@@ -1,0 +1,41 @@
+import { fileURLToPath } from 'node:url'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import pg from 'pg'
+import * as schema from './schema.ts'
+
+export { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+export * from './catalog.ts'
+export * from './schema.ts'
+export { schema }
+
+export type Db = ReturnType<typeof createDb>
+
+export function createDb(connectionString: string) {
+  const pool = new pg.Pool({ connectionString, max: 10 })
+  return drizzle(pool, { schema, casing: 'snake_case' })
+}
+
+let shared: Db | undefined
+
+/** Process-wide database handle, created on first use from DATABASE_URL. */
+export function getDb(): Db {
+  if (!shared) {
+    const url = process.env.DATABASE_URL
+    if (!url) throw new Error('DATABASE_URL is not set')
+    shared = createDb(url)
+  }
+  return shared
+}
+
+/**
+ * Creates extensions and schemas the app relies on, then applies Drizzle migrations.
+ * Mastra keeps its own tables in the separate `mastra` schema.
+ */
+export async function migrateDb(db: Db = getDb()) {
+  await db.$client.query('create extension if not exists vector')
+  await db.$client.query('create extension if not exists pg_trgm')
+  await db.$client.query('create schema if not exists mastra')
+  const migrationsFolder = process.env.MIGRATIONS_DIR ?? fileURLToPath(new URL('../drizzle', import.meta.url))
+  await migrate(db, { migrationsFolder })
+}

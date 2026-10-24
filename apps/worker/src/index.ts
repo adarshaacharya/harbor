@@ -1,0 +1,43 @@
+import { createWhatsAppAdapter } from '@omni/channels'
+import { getDb } from '@omni/db'
+import { type AiReplyJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
+import { PgBoss } from 'pg-boss'
+import { processInboundEvent } from './inbound.ts'
+import { processAiReply, processSend } from './reply.ts'
+
+const databaseUrl = process.env.DATABASE_URL
+if (!databaseUrl) throw new Error('DATABASE_URL is not set')
+
+const db = getDb()
+const whatsapp = createWhatsAppAdapter({
+  appSecret: process.env.META_APP_SECRET,
+  accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
+  graphVersion: process.env.META_GRAPH_VERSION,
+})
+
+const boss = new PgBoss(databaseUrl)
+boss.on('error', (err) => console.error('[pg-boss]', err))
+await boss.start()
+// The server creates queues on start; creating them here too keeps the worker independent of start order.
+for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
+
+await boss.work<InboundWebhookJob>(QUEUES.inboundWebhook, async ([job]) => {
+  if (job) await processInboundEvent(db, boss, whatsapp, job.data.eventId)
+})
+
+await boss.work<AiReplyJob>(QUEUES.aiReply, async ([job]) => {
+  if (job) await processAiReply(db, boss, job.data.conversationId, job.data.messageId)
+})
+
+await boss.work<SendMessageJob>(QUEUES.sendMessage, async ([job]) => {
+  if (job) await processSend(db, whatsapp, job.data.messageId)
+})
+
+console.info('worker started')
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, async () => {
+    await boss.stop()
+    process.exit(0)
+  })
+}

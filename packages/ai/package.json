@@ -1,0 +1,20 @@
+{
+  "name": "@omni/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mastra/core": "^1.79.0",
+    "@mastra/memory": "^1.39.0",
+    "@mastra/pg": "^1.32.0",
+    "@omni/db": "workspace:*",
+    "@omni/shared": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

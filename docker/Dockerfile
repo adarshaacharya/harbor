@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+FROM node:24-alpine AS base
+RUN corepack enable
+WORKDIR /app
+# Flat node_modules so bundled workspace code resolves its npm deps from /app/node_modules.
+RUN echo "node-linker=hoisted" > .npmrc
+
+FROM base AS build
+COPY . .
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @omni/server --filter @omni/worker --filter @omni/web build
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/server/package.json apps/server/
+COPY apps/worker/package.json apps/worker/
+COPY packages/db/package.json packages/db/
+COPY packages/ai/package.json packages/ai/
+COPY packages/channels/package.json packages/channels/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --frozen-lockfile --prod --filter @omni/server... --filter @omni/worker...
+
+FROM node:24-alpine AS runtime
+ENV NODE_ENV=production \
+    WEB_DIST=apps/web/dist \
+    MIGRATIONS_DIR=/app/packages/db/drizzle
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/apps/server/dist ./apps/server/dist
+COPY --from=build /app/apps/worker/dist ./apps/worker/dist
+COPY --from=build /app/apps/web/dist ./apps/web/dist
+COPY --from=build /app/packages/db/drizzle ./packages/db/drizzle
+EXPOSE 3000
+CMD ["node", "apps/server/dist/index.js"]

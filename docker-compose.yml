@@ -1,0 +1,43 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: ["node", "apps/server/dist/index.js"]
+    ports: ["3000:3000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: ["node", "apps/worker/dist/index.js"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
+    depends_on:
+      app:
+        condition: service_started
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: omni
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-omni}
+      POSTGRES_DB: omni
+    ports: ["5432:5432"]
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U omni -d omni"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped

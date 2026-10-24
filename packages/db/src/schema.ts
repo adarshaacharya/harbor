@@ -1,0 +1,183 @@
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+export const channelEnum = pgEnum('channel', ['whatsapp', 'instagram', 'messenger', 'email', 'widget'])
+export const conversationStatusEnum = pgEnum('conversation_status', ['open', 'pending', 'resolved'])
+export const messageDirectionEnum = pgEnum('message_direction', ['inbound', 'outbound'])
+export const senderTypeEnum = pgEnum('sender_type', ['contact', 'user', 'ai', 'system'])
+export const messageStatusEnum = pgEnum('message_status', [
+  'received',
+  'pending',
+  'sent',
+  'delivered',
+  'read',
+  'failed',
+])
+
+const timestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+}
+
+/** A connected channel account: one WhatsApp number, IG account, FB page, mailbox or widget. */
+export const inboxes = pgTable(
+  'inboxes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    channel: channelEnum('channel').notNull(),
+    name: text('name').notNull(),
+    /** Channel-side account id, e.g. the WhatsApp phone_number_id. */
+    externalAccountId: text('external_account_id').notNull(),
+    aiEnabled: boolean('ai_enabled').notNull().default(true),
+    config: jsonb('config').$type<Record<string, unknown>>().notNull().default({}),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('inboxes_channel_account_uq').on(t.channel, t.externalAccountId)],
+)
+
+export const contacts = pgTable('contacts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name'),
+  phone: text('phone'),
+  email: text('email'),
+  attributes: jsonb('attributes').$type<Record<string, unknown>>().notNull().default({}),
+  ...timestamps,
+})
+
+/** Links a channel user (wa_id, IGSID, PSID, email) to one contact, so one person = one profile. */
+export const contactIdentities = pgTable(
+  'contact_identities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    channel: channelEnum('channel').notNull(),
+    externalId: text('external_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('contact_identities_channel_external_uq').on(t.channel, t.externalId),
+    index('contact_identities_contact_idx').on(t.contactId),
+  ],
+)
+
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    inboxId: uuid('inbox_id')
+      .notNull()
+      .references(() => inboxes.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    status: conversationStatusEnum('status').notNull().default('open'),
+    assigneeUserId: text('assignee_user_id'),
+    aiEnabled: boolean('ai_enabled').notNull().default(true),
+    labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+    /** End of the 24-hour customer service window (WhatsApp, Instagram, Messenger). */
+    windowExpiresAt: timestamp('window_expires_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('conversations_inbox_status_last_idx').on(t.inboxId, t.status, t.lastMessageAt.desc()),
+    index('conversations_contact_idx').on(t.contactId),
+  ],
+)
+
+export type Attachment = { type: string; mediaId?: string; url?: string; mimeType?: string }
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    direction: messageDirectionEnum('direction').notNull(),
+    senderType: senderTypeEnum('sender_type').notNull(),
+    senderUserId: text('sender_user_id'),
+    content: text('content').notNull().default(''),
+    attachments: jsonb('attachments').$type<Attachment[]>().notNull().default([]),
+    /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */
+    externalId: text('external_id'),
+    status: messageStatusEnum('status').notNull(),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('messages_conversation_created_idx').on(t.conversationId, t.createdAt),
+    uniqueIndex('messages_external_id_uq').on(t.externalId).where(sql`${t.externalId} is not null`),
+  ],
+)
+
+/** Raw webhook payloads, stored before processing for idempotency, retries and replay. */
+export const webhookEvents = pgTable(
+  'webhook_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    source: channelEnum('source').notNull(),
+    payload: jsonb('payload').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    error: text('error'),
+  },
+  (t) => [index('webhook_events_unprocessed_idx').on(t.receivedAt).where(sql`${t.processedAt} is null`)],
+)
+
+/** Catalogue item the AI can quote. Prices and stock live on variants. */
+export const products = pgTable(
+  'products',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    description: text('description'),
+    /** ISO 4217 code, e.g. USD, NPR, INR. */
+    currency: text('currency').notNull().default('USD'),
+    active: boolean('active').notNull().default(true),
+    ...timestamps,
+  },
+  // Trigram index for fuzzy name search ("kurta", "kurtha", "Kurta set").
+  (t) => [index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops'))],
+)
+
+/** A sellable option of a product, e.g. "Red / XL". Every product has at least one. */
+export const productVariants = pgTable(
+  'product_variants',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    label: text('label').notNull().default('Default'),
+    sku: text('sku'),
+    price: numeric('price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    stock: integer('stock').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index('product_variants_product_idx').on(t.productId)],
+)
+
+export type Inbox = typeof inboxes.$inferSelect
+export type Contact = typeof contacts.$inferSelect
+export type Conversation = typeof conversations.$inferSelect
+export type Message = typeof messages.$inferSelect
+export type Product = typeof products.$inferSelect
+export type ProductVariant = typeof productVariants.$inferSelect
