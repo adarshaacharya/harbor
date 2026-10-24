@@ -16,4 +16,5 @@
  *      --font-roboto: 'Roboto', var(--font-sans);
  *   }
  */
-export const fonts = ['inter', 'manrope', 'system'] as const
+// The first entry is the default font.
+export const fonts = ['manrope', 'inter', 'system'] as const
