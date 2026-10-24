@@ -78,3 +78,17 @@ export type ProductItem = {
   active: boolean
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
+
+/** Postgres NOTIFY channel fed by database triggers on messages and conversations. */
+export const REALTIME_CHANNEL = 'omni_events'
+
+/** Pushed to browsers over the /ws WebSocket. */
+export type RealtimeEvent =
+  | {
+      type: 'change'
+      table: 'messages' | 'conversations'
+      op: 'insert' | 'update'
+      id: string
+      conversationId: string
+    }
+  | { type: 'ping' }

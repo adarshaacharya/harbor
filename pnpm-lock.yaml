@@ -40,13 +40,25 @@ importers:
       hono:
         specifier: ^4.13.13
         version: 4.13.13
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       pg-boss:
         specifier: ^12.38.0
         version: 12.38.0(@opentelemetry/api@1.10.0)
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      "@types/pg":
+        specifier: ^8.23.1
+        version: 8.23.1
+      "@types/ws":
+        specifier: ^8.18.2
+        version: 8.18.2
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(jiti@2.7.0)(postcss@8.5.31)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
@@ -2825,6 +2837,10 @@ packages:
   "@types/unist@3.0.3":
     resolution:
       { integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q== }
+
+  "@types/ws@8.18.2":
+    resolution:
+      { integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w== }
 
   "@typescript/typescript-aix-ppc64@7.0.2":
     resolution:
@@ -6646,6 +6662,10 @@ snapshots:
       csstype: 3.2.3
 
   "@types/unist@3.0.3": {}
+
+  "@types/ws@8.18.2":
+    dependencies:
+      "@types/node": 26.6.5
 
   "@typescript/typescript-aix-ppc64@7.0.2":
     optional: true

@@ -30,8 +30,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
-// Polling keeps the skeleton simple; WebSocket push replaces it in v0.1.
-const LIVE_INTERVAL_MS = 3000
+// WebSocket events (useRealtime) trigger refetches; this slow poll is only a safety net.
+const LIVE_INTERVAL_MS = 60_000
 
 export const conversationsQuery = queryOptions({
   queryKey: ['conversations'],

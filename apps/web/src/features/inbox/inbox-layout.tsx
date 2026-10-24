@@ -17,6 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { conversationsQuery } from '@/lib/api'
 import { cn, getDisplayNameInitials } from '@/lib/utils'
+import { useRealtime } from './use-realtime'
 
 export function contactLabel(contact: { name: string | null; phone: string | null }) {
   return contact.name ?? contact.phone ?? 'Unknown'
@@ -24,6 +25,7 @@ export function contactLabel(contact: { name: string | null; phone: string | nul
 
 export function InboxLayout() {
   const { data: conversations = [], isPending, error } = useQuery(conversationsQuery)
+  const { connected } = useRealtime()
   const { conversationId } = useParams({ strict: false })
   const [search, setSearch] = useState('')
 
@@ -48,7 +50,13 @@ export function InboxLayout() {
           <div className={cn('flex w-full flex-col gap-3 sm:w-64 lg:w-80', conversationId && 'hidden sm:flex')}>
             <div className="flex items-center justify-between">
               <h1 className="text-2xl font-bold">Inbox</h1>
-              <Badge variant="secondary">{conversations.length}</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" title={connected ? 'Live updates on' : 'Reconnecting to live updates'}>
+                  <span className={cn('size-2 rounded-full', connected ? 'bg-primary' : 'bg-muted-foreground')} />
+                  {connected ? 'Live' : 'Reconnecting'}
+                </Badge>
+                <Badge variant="secondary">{conversations.length}</Badge>
+              </div>
             </div>
 
             <InputGroup>
