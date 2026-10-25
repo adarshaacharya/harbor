@@ -29,6 +29,13 @@
       "when": 1792873926629,
       "tag": "0003_realtime_notify_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792874705882,
+      "tag": "0004_realtime_contacts",
+      "breakpoints": true
     }
   ]
 }

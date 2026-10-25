@@ -1,15 +1,19 @@
 import { createTool } from '@mastra/core/tools'
-import { conversations, eq, getDb, searchProducts, sql } from '@omni/db'
+import { conversations, eq, getDb, mergeCustomerProfile, searchProducts, sql } from '@omni/db'
 import { z } from 'zod'
 
 /** Request-context keys the worker sets before each agent run. */
 export type AgentContext = { conversationId: string; contactId: string }
 
-function conversationIdFrom(context: { requestContext?: { get(key: string): unknown } }) {
-  const id = context.requestContext?.get('conversationId')
-  if (typeof id !== 'string') throw new Error('conversationId missing from request context')
+type ToolContext = { requestContext?: { get(key: string): unknown } }
+
+function fromContext(context: ToolContext, key: keyof AgentContext) {
+  const id = context.requestContext?.get(key)
+  if (typeof id !== 'string') throw new Error(`${key} missing from request context`)
   return id
 }
+
+const conversationIdFrom = (context: ToolContext) => fromContext(context, 'conversationId')
 
 export const addLabelTool = createTool({
   id: 'add-label',
@@ -76,5 +80,32 @@ export const searchProductsTool = createTool({
         variants: p.variants.map((v) => ({ label: v.label, price: v.price, inStock: v.stock > 0, stock: v.stock })),
       })),
     }
+  },
+})
+
+export const updateCustomerProfileTool = createTool({
+  id: 'update-customer-profile',
+  description:
+    'Save details the customer has clearly shared about themselves, so you remember them next time: ' +
+    'name, email, phone, delivery address, city, preferred language, sizes, preferences or useful notes. ' +
+    'Only save what the customer actually said; never guess. Send only the fields that are new or changed.',
+  inputSchema: z.object({
+    name: z.string().max(200).optional(),
+    email: z.string().max(200).optional(),
+    phone: z.string().max(40).optional(),
+    address: z.string().max(300).optional().describe('Delivery address as the customer wrote it'),
+    city: z.string().max(100).optional(),
+    language: z.string().max(60).optional().describe('e.g. "Romanised Nepali", "English", "Hindi"'),
+    sizes: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe('Sizes by product type, e.g. { "kurta": "XL", "shoes": "42" }'),
+    preferences: z.array(z.string().max(120)).max(10).optional().describe('e.g. "likes red", "prefers cotton"'),
+    notes: z.array(z.string().max(300)).max(5).optional().describe('e.g. "prefers cash on delivery"'),
+  }),
+  outputSchema: z.object({ ok: z.boolean() }),
+  execute: async (input, context) => {
+    const saved = await mergeCustomerProfile(getDb(), fromContext(context, 'contactId'), input)
+    return { ok: Boolean(saved) }
   },
 })

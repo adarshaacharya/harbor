@@ -1,3 +1,4 @@
+import type { CustomerAttributes } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -55,7 +56,7 @@ export const contacts = pgTable('contacts', {
   name: text('name'),
   phone: text('phone'),
   email: text('email'),
-  attributes: jsonb('attributes').$type<Record<string, unknown>>().notNull().default({}),
+  attributes: jsonb('attributes').$type<CustomerAttributes>().notNull().default({}),
   ...timestamps,
 })
 

@@ -31,8 +31,13 @@ export function useRealtime() {
       socket.onmessage = (message) => {
         const event = JSON.parse(message.data) as RealtimeEvent
         if (event.type !== 'change') return
+        if (event.table === 'contacts') {
+          void queryClient.invalidateQueries({ queryKey: ['contacts', event.id] })
+          void queryClient.invalidateQueries({ queryKey: ['conversations'], exact: true })
+          return
+        }
         void queryClient.invalidateQueries({ queryKey: ['conversations'], exact: true })
-        if (event.table === 'messages') {
+        if (event.table === 'messages' && event.conversationId) {
           void queryClient.invalidateQueries({ queryKey: ['conversations', event.conversationId, 'messages'] })
         }
       }

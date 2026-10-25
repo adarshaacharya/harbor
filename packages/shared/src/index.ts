@@ -86,9 +86,39 @@ export const REALTIME_CHANNEL = 'omni_events'
 export type RealtimeEvent =
   | {
       type: 'change'
-      table: 'messages' | 'conversations'
+      table: 'messages' | 'conversations' | 'contacts'
       op: 'insert' | 'update'
       id: string
-      conversationId: string
+      /** Null for contact changes. */
+      conversationId: string | null
     }
   | { type: 'ping' }
+
+/** Structured customer memory, stored on contacts.attributes. */
+export const customerAttributes = z.object({
+  address: z.string().trim().max(300).optional(),
+  city: z.string().trim().max(100).optional(),
+  language: z.string().trim().max(60).optional(),
+  /** Sizes by product type, e.g. { kurta: 'XL', shoes: '42' }. */
+  sizes: z.record(z.string().trim().max(40), z.string().trim().max(20)).optional(),
+  preferences: z.array(z.string().trim().max(120)).max(30).optional(),
+  notes: z.array(z.string().trim().max(300)).max(30).optional(),
+})
+export type CustomerAttributes = z.infer<typeof customerAttributes>
+
+export type CustomerProfile = {
+  id: string
+  name: string | null
+  phone: string | null
+  email: string | null
+  attributes: CustomerAttributes
+  identities: { channel: Channel; externalId: string }[]
+}
+
+/** Staff edits from the inbox replace the given fields wholesale. */
+export const updateContactBody = customerAttributes.extend({
+  name: z.string().trim().max(200).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  email: z.email().max(200).nullable().optional(),
+})
+export type UpdateContactBody = z.infer<typeof updateContactBody>

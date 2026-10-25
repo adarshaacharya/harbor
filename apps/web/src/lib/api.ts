@@ -1,9 +1,11 @@
 import type {
   ConversationListItem,
   CreateProductBody,
+  CustomerProfile,
   MessageItem,
   ProductItem,
   SendMessageBody,
+  UpdateContactBody,
   UpdateVariantBody,
 } from '@omni/shared'
 import { queryOptions } from '@tanstack/react-query'
@@ -70,3 +72,12 @@ export const updateVariant = (productId: string, variantId: string, body: Update
   request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteProduct = (productId: string) => request<void>(`/products/${productId}`, { method: 'DELETE' })
+
+export const contactQuery = (contactId: string) =>
+  queryOptions({
+    queryKey: ['contacts', contactId],
+    queryFn: () => request<CustomerProfile>(`/contacts/${contactId}`),
+  })
+
+export const updateContact = (contactId: string, body: UpdateContactBody) =>
+  request<CustomerProfile>(`/contacts/${contactId}`, { method: 'PATCH', body: JSON.stringify(body) })

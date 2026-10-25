@@ -6,6 +6,7 @@ import * as schema from './schema.ts'
 
 export { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 export * from './catalog.ts'
+export * from './contacts.ts'
 export * from './schema.ts'
 export { schema }
 

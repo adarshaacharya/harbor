@@ -9,6 +9,7 @@ import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
 import { createRealtimeHub } from './realtime.ts'
 import { apiRoutes } from './routes/api.ts'
+import { contactRoutes } from './routes/contacts.ts'
 import { productRoutes } from './routes/products.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 
@@ -55,6 +56,7 @@ app.route(
 )
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
+app.route('/api/contacts', contactRoutes({ db }))
 
 // Live inbox updates: browsers subscribe here and refetch what changed.
 app.get(
