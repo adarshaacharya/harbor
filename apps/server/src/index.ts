@@ -10,11 +10,12 @@ import { createMiddleware } from 'hono/factory'
 import { logger } from 'hono/logger'
 import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
-import { auth, needsSetup } from './auth.ts'
+import { type AuthEnv, auth, needsSetup } from './auth.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { apiRoutes } from './routes/api.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
+import { orderRoutes } from './routes/orders.ts'
 import { productRoutes } from './routes/products.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
@@ -85,9 +86,10 @@ app.get('/widget-demo', (c) => {
 <script src="/widget.js" data-key="${key}" async></script></body></html>`)
 })
 
-const requireSession = createMiddleware(async (c, next) => {
+const requireSession = createMiddleware<AuthEnv>(async (c, next) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers })
   if (!session) return c.json({ error: 'Unauthorized' }, 401)
+  c.set('user', { id: session.user.id, name: session.user.name })
   await next()
 })
 app.use('/api/*', requireSession)
@@ -97,6 +99,7 @@ app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))
 app.route('/api/inboxes', inboxRoutes({ db }))
+app.route('/api/orders', orderRoutes({ db, boss }))
 
 // Live inbox updates: browsers subscribe here and refetch what changed.
 app.get(

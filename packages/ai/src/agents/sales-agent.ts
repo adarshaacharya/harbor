@@ -1,7 +1,14 @@
 import { Agent } from '@mastra/core/agent'
 import { Memory } from '@mastra/memory'
 import { describeProfile, getCustomerProfile, getDb } from '@omni/db'
-import { addLabelTool, handoverTool, searchProductsTool, updateCustomerProfileTool } from '../tools.ts'
+import {
+  addLabelTool,
+  checkOrdersTool,
+  handoverTool,
+  placeOrderTool,
+  searchProductsTool,
+  updateCustomerProfileTool,
+} from '../tools.ts'
 
 const BASE_INSTRUCTIONS = `
 You are the customer messaging assistant for a small business, replying on WhatsApp, Instagram, Messenger, email and website chat.
@@ -20,6 +27,14 @@ Customer memory:
 - When the customer shares their name, address, city, sizes, preferences or similar details, call update-customer-profile with just the new or changed fields.
 - Use the profile below to personalise replies: greet them by name, suggest products in their known size.
 - Do not ask again for details already in the profile; confirm them instead, e.g. "Same address in Lalitpur?".
+
+Orders:
+- When the customer wants to buy, make sure you know the exact variant and quantity, their name, phone number and delivery address. Take what you can from the profile and ask only for what is missing.
+- Before placing, sum up the items, quantities and total from search-products and ask the customer to confirm. Never place an order they have not confirmed.
+- After they confirm, call place-order with the variantId values from search-products. If it returns an error (for example out of stock), tell the customer and offer alternatives.
+- Then give them the order number and say a teammate will confirm it shortly. Do not call it confirmed, and do not promise delivery dates or delivery charges; a teammate confirms those.
+- If they change the order before it is confirmed, call place-order again with the full updated order.
+- For questions about an existing order, call check-orders and answer from it. To change or cancel an order that is already confirmed, call handover-to-human.
 `.trim()
 
 export const salesAgent = new Agent({
@@ -34,7 +49,7 @@ export const salesAgent = new Agent({
   },
   // Mastra model router string. DeepSeek reads DEEPSEEK_API_KEY.
   model: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
-  tools: { searchProductsTool, updateCustomerProfileTool, addLabelTool, handoverTool },
+  tools: { searchProductsTool, updateCustomerProfileTool, placeOrderTool, checkOrdersTool, addLabelTool, handoverTool },
   // Mastra keeps the conversation history; customer facts live in our contacts table instead of working memory.
   memory: new Memory({ options: { lastMessages: 20 } }),
 })

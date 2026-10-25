@@ -19,10 +19,12 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
+import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { conversationsQuery, messagesQuery, sendMessage, setAiEnabled } from '@/lib/api'
 import { getDisplayNameInitials } from '@/lib/utils'
+import { CustomerOrders } from '../orders/customer-orders'
 import { CustomerPanel } from './customer-panel'
 import { contactLabel } from './inbox-layout'
 
@@ -117,6 +119,8 @@ export function ConversationView() {
                     <SheetDescription>What the AI and your team know about this customer.</SheetDescription>
                   </SheetHeader>
                   <CustomerPanel contactId={conversation.contact.id} />
+                  <Separator />
+                  <CustomerOrders contactId={conversation.contact.id} />
                 </SheetContent>
               </Sheet>
             </div>
@@ -134,26 +138,36 @@ export function ConversationView() {
                         <MarkerContent>{group.day}</MarkerContent>
                       </Marker>
                     </MessageScrollerItem>
-                    {group.messages.map((m) => (
-                      <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
-                        <Message align={m.direction === 'inbound' ? 'start' : 'end'}>
-                          <MessageContent>
-                            <Bubble
-                              align={m.direction === 'inbound' ? 'start' : 'end'}
-                              variant={
-                                m.direction === 'inbound' ? 'muted' : m.senderType === 'ai' ? 'tinted' : 'default'
-                              }
-                            >
-                              <BubbleContent className="whitespace-pre-wrap">{m.content}</BubbleContent>
-                            </Bubble>
-                            <MessageFooter>
-                              {senderLabel[m.senderType]} · {format(new Date(m.createdAt), 'h:mm a')}
-                              {m.direction === 'outbound' && m.status !== 'sent' && ` · ${m.status}`}
-                            </MessageFooter>
-                          </MessageContent>
-                        </Message>
-                      </MessageScrollerItem>
-                    ))}
+                    {group.messages.map((m) =>
+                      m.senderType === 'system' ? (
+                        <MessageScrollerItem key={m.id} messageId={m.id}>
+                          <Marker className="justify-center py-1 text-xs">
+                            <MarkerContent>
+                              {m.content} · {format(new Date(m.createdAt), 'h:mm a')}
+                            </MarkerContent>
+                          </Marker>
+                        </MessageScrollerItem>
+                      ) : (
+                        <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
+                          <Message align={m.direction === 'inbound' ? 'start' : 'end'}>
+                            <MessageContent>
+                              <Bubble
+                                align={m.direction === 'inbound' ? 'start' : 'end'}
+                                variant={
+                                  m.direction === 'inbound' ? 'muted' : m.senderType === 'ai' ? 'tinted' : 'default'
+                                }
+                              >
+                                <BubbleContent className="whitespace-pre-wrap">{m.content}</BubbleContent>
+                              </Bubble>
+                              <MessageFooter>
+                                {senderLabel[m.senderType]} · {format(new Date(m.createdAt), 'h:mm a')}
+                                {m.direction === 'outbound' && m.status !== 'sent' && ` · ${m.status}`}
+                              </MessageFooter>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      ),
+                    )}
                   </Fragment>
                 ))}
               </MessageScrollerContent>
@@ -196,6 +210,8 @@ export function ConversationView() {
       {conversation && (
         <aside className="hidden w-80 shrink-0 overflow-y-auto rounded-md border bg-card xl:block">
           <CustomerPanel contactId={conversation.contact.id} />
+          <Separator />
+          <CustomerOrders contactId={conversation.contact.id} />
         </aside>
       )}
     </div>

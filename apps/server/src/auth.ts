@@ -47,4 +47,6 @@ export const auth = betterAuth({
 })
 
 export type AuthSession = typeof auth.$Infer.Session
+/** Hono context for routes behind requireSession: the signed-in teammate. */
+export type AuthEnv = { Variables: { user: { id: string; name: string } } }
 export const needsSetup = async () => (await countUsers()) === 0

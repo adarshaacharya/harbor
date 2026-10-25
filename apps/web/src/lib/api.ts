@@ -1,10 +1,14 @@
 import type {
+  CancelOrderBody,
   ConversationListItem,
   CreateProductBody,
   CreateWidgetInboxBody,
   CustomerProfile,
   InboxItem,
   MessageItem,
+  OrderActionBody,
+  OrderStatus,
+  OrderView,
   ProductItem,
   SendMessageBody,
   UpdateContactBody,
@@ -91,3 +95,27 @@ export const inboxesQuery = queryOptions({
 
 export const createWidgetInbox = (body: CreateWidgetInboxBody) =>
   request<InboxItem>('/inboxes/widget', { method: 'POST', body: JSON.stringify(body) })
+
+export const ordersQuery = (status?: OrderStatus) =>
+  queryOptions({
+    queryKey: ['orders', 'list', status ?? 'all'],
+    queryFn: () => request<OrderView[]>(`/orders${status ? `?status=${status}` : ''}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const orderCountsQuery = queryOptions({
+  queryKey: ['orders', 'counts'],
+  queryFn: () => request<Partial<Record<OrderStatus, number>>>('/orders/counts'),
+  refetchInterval: LIVE_INTERVAL_MS,
+})
+
+export const contactOrdersQuery = (contactId: string) =>
+  queryOptions({
+    queryKey: ['orders', 'contact', contactId],
+    queryFn: () => request<OrderView[]>(`/orders?contactId=${contactId}`),
+  })
+
+export type OrderAction = 'confirm' | 'fulfill' | 'cancel'
+
+export const updateOrderStatus = (orderId: string, action: OrderAction, body: OrderActionBody | CancelOrderBody) =>
+  request<OrderView>(`/orders/${orderId}/${action}`, { method: 'POST', body: JSON.stringify(body) })

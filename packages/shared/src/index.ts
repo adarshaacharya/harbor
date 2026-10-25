@@ -86,10 +86,10 @@ export const REALTIME_CHANNEL = 'omni_events'
 export type RealtimeEvent =
   | {
       type: 'change'
-      table: 'messages' | 'conversations' | 'contacts'
+      table: 'messages' | 'conversations' | 'contacts' | 'orders'
       op: 'insert' | 'update'
       id: string
-      /** Null for contact changes. */
+      /** Null for contact changes and orders placed outside a conversation. */
       conversationId: string | null
     }
   | { type: 'ping' }
@@ -167,3 +167,60 @@ export type InboxItem = {
 
 /** Channels where Meta enforces the 24-hour customer service window. */
 export const WINDOWED_CHANNELS: readonly Channel[] = ['whatsapp', 'instagram', 'messenger']
+
+/** Orders: the AI places them as pending; a teammate confirms, fulfils or cancels. */
+export const ORDER_STATUSES = ['pending', 'confirmed', 'fulfilled', 'cancelled'] as const
+export type OrderStatus = (typeof ORDER_STATUSES)[number]
+
+export type OrderLine = {
+  id: string
+  variantId: string | null
+  productName: string
+  variantLabel: string
+  unitPrice: number
+  quantity: number
+}
+
+export type OrderView = {
+  id: string
+  number: number
+  status: OrderStatus
+  currency: string
+  total: number
+  customerName: string | null
+  phone: string | null
+  address: string | null
+  paymentMethod: string | null
+  notes: string | null
+  createdBy: 'contact' | 'user' | 'ai' | 'system'
+  contact: { id: string; name: string | null; phone: string | null }
+  conversationId: string | null
+  lines: OrderLine[]
+  cancelReason: string | null
+  createdAt: string
+  confirmedAt: string | null
+  fulfilledAt: string | null
+  cancelledAt: string | null
+}
+
+/** Staff order actions. `notify` is sent to the customer in the order's conversation when given. */
+export const orderActionBody = z.object({ notify: z.string().trim().max(4096).optional() })
+export const cancelOrderBody = orderActionBody.extend({ reason: z.string().trim().max(300).optional() })
+export type OrderActionBody = z.infer<typeof orderActionBody>
+export type CancelOrderBody = z.infer<typeof cancelOrderBody>
+
+/** "NPR 2,500" or "USD 12.50": the currency code reads the same in every language. */
+export function formatMoney(amount: number, currency: string) {
+  try {
+    return new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'code',
+      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    })
+      .format(amount)
+      .replace(/\u00a0/g, ' ')
+  } catch {
+    return `${currency} ${amount}`
+  }
+}

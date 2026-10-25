@@ -15,9 +15,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useRealtimeStatus } from '@/context/realtime-provider'
 import { conversationsQuery } from '@/lib/api'
 import { cn, getDisplayNameInitials } from '@/lib/utils'
-import { useRealtime } from './use-realtime'
 
 export function contactLabel(contact: { name: string | null; phone: string | null }) {
   return contact.name ?? contact.phone ?? 'Unknown'
@@ -25,7 +25,7 @@ export function contactLabel(contact: { name: string | null; phone: string | nul
 
 export function InboxLayout() {
   const { data: conversations = [], isPending, error } = useQuery(conversationsQuery)
-  const { connected } = useRealtime()
+  const { connected } = useRealtimeStatus()
   const { conversationId } = useParams({ strict: false })
   const [search, setSearch] = useState('')
 

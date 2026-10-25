@@ -1,14 +1,19 @@
 import type { RealtimeEvent } from '@omni/shared'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 
 const MAX_BACKOFF_MS = 15_000
 
+const RealtimeContext = createContext({ connected: false })
+
+/** Whether the live update socket is connected, for status badges. */
+export const useRealtimeStatus = () => useContext(RealtimeContext)
+
 /**
- * Subscribes to /ws and refetches the conversation list and the affected thread on every change.
+ * One /ws connection for the signed-in app. Each change refetches the queries it affects.
  * Reconnects with exponential backoff and refetches everything after a reconnect, in case events were missed.
  */
-export function useRealtime() {
+export function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [connected, setConnected] = useState(false)
 
@@ -23,7 +28,10 @@ export function useRealtime() {
       socket = new WebSocket(`${protocol}//${window.location.host}/ws`)
 
       socket.onopen = () => {
-        if (attempts > 0) void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+        if (attempts > 0) {
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          void queryClient.invalidateQueries({ queryKey: ['orders'] })
+        }
         attempts = 0
         setConnected(true)
       }
@@ -31,6 +39,10 @@ export function useRealtime() {
       socket.onmessage = (message) => {
         const event = JSON.parse(message.data) as RealtimeEvent
         if (event.type !== 'change') return
+        if (event.table === 'orders') {
+          void queryClient.invalidateQueries({ queryKey: ['orders'] })
+          return
+        }
         if (event.table === 'contacts') {
           void queryClient.invalidateQueries({ queryKey: ['contacts', event.id] })
           void queryClient.invalidateQueries({ queryKey: ['conversations'], exact: true })
@@ -58,5 +70,5 @@ export function useRealtime() {
     }
   }, [queryClient])
 
-  return { connected }
+  return <RealtimeContext.Provider value={{ connected }}>{children}</RealtimeContext.Provider>
 }

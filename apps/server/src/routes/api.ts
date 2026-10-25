@@ -1,12 +1,14 @@
 import { zValidator } from '@hono/zod-validator'
 import { contacts, conversations, type Db, desc, eq, inboxes, messages, sql } from '@omni/db'
-import { type ConversationListItem, type MessageItem, QUEUES, type SendMessageJob, sendMessageBody } from '@omni/shared'
+import { type ConversationListItem, type MessageItem, sendMessageBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
+import type { AuthEnv } from '../auth.ts'
+import { queueTeammateMessage } from '../outbound.ts'
 
 export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
-  const app = new Hono()
+  const app = new Hono<AuthEnv>()
 
   app.get('/conversations', async (c) => {
     const rows = await db
@@ -73,14 +75,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .where(eq(conversations.id, conversationId))
     if (!conversation) return c.json({ error: 'Conversation not found' }, 404)
 
-    const [message] = await db
-      .insert(messages)
-      .values({ conversationId, direction: 'outbound', senderType: 'user', content: text, status: 'pending' })
-      .returning({ id: messages.id })
-    if (!message) return c.json({ error: 'Insert failed' }, 500)
-
-    await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversationId))
-    await boss.send(QUEUES.sendMessage, { messageId: message.id } satisfies SendMessageJob, { retryLimit: 3 })
+    const message = await queueTeammateMessage({ db, boss }, conversationId, text, c.get('user').id)
     return c.json({ id: message.id }, 201)
   })
 

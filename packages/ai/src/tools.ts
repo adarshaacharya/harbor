@@ -1,5 +1,16 @@
 import { createTool } from '@mastra/core/tools'
-import { conversations, eq, getDb, mergeCustomerProfile, searchProducts, sql } from '@omni/db'
+import {
+  conversations,
+  eq,
+  getDb,
+  listOrders,
+  mergeCustomerProfile,
+  OrderError,
+  placeOrder,
+  searchProducts,
+  sql,
+} from '@omni/db'
+import { formatMoney } from '@omni/shared'
 import { z } from 'zod'
 
 /** Request-context keys the worker sets before each agent run. */
@@ -15,6 +26,13 @@ function fromContext(context: ToolContext, key: keyof AgentContext) {
 
 const conversationIdFrom = (context: ToolContext) => fromContext(context, 'conversationId')
 
+async function addLabel(conversationId: string, label: string) {
+  await getDb()
+    .update(conversations)
+    .set({ labels: sql`array(select distinct unnest(${conversations.labels} || array[${label}]::text[]))` })
+    .where(eq(conversations.id, conversationId))
+}
+
 export const addLabelTool = createTool({
   id: 'add-label',
   description: 'Add a short label to the current conversation, e.g. "lead", "order", "complaint", "price-question".',
@@ -23,11 +41,7 @@ export const addLabelTool = createTool({
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ label }, context) => {
-    const conversationId = conversationIdFrom(context)
-    await getDb()
-      .update(conversations)
-      .set({ labels: sql`array(select distinct unnest(${conversations.labels} || array[${label}]::text[]))` })
-      .where(eq(conversations.id, conversationId))
+    await addLabel(conversationIdFrom(context), label)
     return { ok: true }
   },
 })
@@ -66,7 +80,15 @@ export const searchProductsTool = createTool({
         name: z.string(),
         description: z.string().nullable(),
         currency: z.string(),
-        variants: z.array(z.object({ label: z.string(), price: z.number(), inStock: z.boolean(), stock: z.number() })),
+        variants: z.array(
+          z.object({
+            variantId: z.string(),
+            label: z.string(),
+            price: z.number(),
+            inStock: z.boolean(),
+            stock: z.number(),
+          }),
+        ),
       }),
     ),
   }),
@@ -77,7 +99,13 @@ export const searchProductsTool = createTool({
         name: p.name,
         description: p.description,
         currency: p.currency,
-        variants: p.variants.map((v) => ({ label: v.label, price: v.price, inStock: v.stock > 0, stock: v.stock })),
+        variants: p.variants.map((v) => ({
+          variantId: v.id,
+          label: v.label,
+          price: v.price,
+          inStock: v.stock > 0,
+          stock: v.stock,
+        })),
       })),
     }
   },
@@ -107,5 +135,102 @@ export const updateCustomerProfileTool = createTool({
   execute: async (input, context) => {
     const saved = await mergeCustomerProfile(getDb(), fromContext(context, 'contactId'), input)
     return { ok: Boolean(saved) }
+  },
+})
+
+export const placeOrderTool = createTool({
+  id: 'place-order',
+  description:
+    'Place the order once the customer has confirmed the items, quantities and total. The order waits for a ' +
+    'teammate to approve it. Calling this again before approval replaces the pending order with the new one, ' +
+    'so always send the full order. Prices are taken from the catalogue.',
+  inputSchema: z.object({
+    items: z
+      .array(
+        z.object({
+          variantId: z.string().describe('variantId from search-products'),
+          quantity: z.number().int().min(1).max(99),
+        }),
+      )
+      .min(1)
+      .max(20),
+    customerName: z.string().max(200),
+    phone: z.string().max(40),
+    address: z.string().max(300).describe('Delivery address as the customer wrote it'),
+    paymentMethod: z.string().max(60).optional().describe('Only if the customer said, e.g. "cash on delivery"'),
+    notes: z.string().max(500).optional().describe('Anything the team should know, e.g. "gift wrap"'),
+  }),
+  outputSchema: z.object({
+    ok: z.boolean(),
+    error: z.string().optional(),
+    orderNumber: z.number().optional(),
+    status: z.string().optional(),
+    total: z.string().optional(),
+    replacedPendingOrder: z.boolean().optional(),
+  }),
+  execute: async (input, context) => {
+    const conversationId = conversationIdFrom(context)
+    const contactId = fromContext(context, 'contactId')
+    const db = getDb()
+    try {
+      const order = await placeOrder(db, { ...input, contactId, conversationId, createdBy: 'ai' })
+      await addLabel(conversationId, 'order')
+      // Remember delivery details for next time, so the customer is not asked again.
+      await mergeCustomerProfile(db, contactId, {
+        name: input.customerName,
+        phone: input.phone,
+        address: input.address,
+      })
+      return {
+        ok: true,
+        orderNumber: order.number,
+        status: 'awaiting approval by the team',
+        total: formatMoney(order.total, order.currency),
+        replacedPendingOrder: order.updated,
+      }
+    } catch (err) {
+      if (err instanceof OrderError) return { ok: false, error: err.message }
+      throw err
+    }
+  },
+})
+
+const orderStatusText = {
+  pending: 'received, waiting for the team to confirm',
+  confirmed: 'confirmed, being prepared',
+  fulfilled: 'fulfilled (sent or handed over)',
+  cancelled: 'cancelled',
+} as const
+
+export const checkOrdersTool = createTool({
+  id: 'check-orders',
+  description: "List this customer's recent orders with their status, items and totals.",
+  inputSchema: z.object({}),
+  outputSchema: z.object({
+    orders: z.array(
+      z.object({
+        orderNumber: z.number(),
+        status: z.string(),
+        items: z.array(z.string()),
+        total: z.string(),
+        placedAt: z.string(),
+        cancelReason: z.string().nullable(),
+      }),
+    ),
+  }),
+  execute: async (_input, context) => {
+    const found = await listOrders(getDb(), { contactId: fromContext(context, 'contactId'), limit: 5 })
+    return {
+      orders: found.map((o) => ({
+        orderNumber: o.number,
+        status: orderStatusText[o.status],
+        items: o.lines.map(
+          (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
+        ),
+        total: formatMoney(o.total, o.currency),
+        placedAt: o.createdAt.slice(0, 10),
+        cancelReason: o.cancelReason,
+      })),
+    }
   },
 })
