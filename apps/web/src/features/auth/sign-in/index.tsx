@@ -1,41 +1,78 @@
-import { Link, useSearch } from '@tanstack/react-router'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { AuthLayout } from '../auth-layout'
-import { UserAuthForm } from './components/user-auth-form'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { type FormEvent, useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
+import { authClient } from '@/lib/auth-client'
+import { AuthShell } from '../auth-shell'
 
 export function SignIn() {
+  const navigate = useNavigate()
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string>()
+  const [pending, setPending] = useState(false)
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    setPending(true)
+    setError(undefined)
+    const { error: failure } = await authClient.signIn.email({ email, password })
+    setPending(false)
+    if (failure) {
+      setError(failure.message ?? 'Could not sign in.')
+      return
+    }
+    // Only follow same-app paths, never an external URL from the query string.
+    const target = redirect?.startsWith('/') && !redirect.startsWith('//') ? redirect : '/inbox'
+    await navigate({ to: target, replace: true })
+  }
 
   return (
-    <AuthLayout>
-      <Card className="max-w-sm gap-4">
-        <CardHeader>
-          <CardTitle className="text-lg tracking-tight">Sign in</CardTitle>
-          <CardDescription>
-            Enter your email and password below to log into <br className="max-sm:hidden" /> your account. Don't have an
-            account?{' '}
-            <Link to="/sign-up" className="text-nowrap underline underline-offset-4 hover:text-primary">
-              Sign Up
-            </Link>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <UserAuthForm redirectTo={redirect} />
-        </CardContent>
-        <CardFooter>
-          <p className="px-8 text-center text-sm text-muted-foreground">
-            By clicking sign in, you agree to our{' '}
-            <a href="/terms" className="underline underline-offset-4 hover:text-primary">
-              Terms of Service
-            </a>{' '}
-            and{' '}
-            <a href="/privacy" className="underline underline-offset-4 hover:text-primary">
-              Privacy Policy
-            </a>
-            .
-          </p>
-        </CardFooter>
-      </Card>
-    </AuthLayout>
+    <AuthShell>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <p className="text-sm text-muted-foreground">Sign in to your team inbox.</p>
+      </div>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <form onSubmit={onSubmit}>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" disabled={pending}>
+            {pending && <Spinner data-icon="inline-start" />}
+            Sign in
+          </Button>
+        </FieldGroup>
+      </form>
+      <p className="text-sm text-muted-foreground">New to the team? Ask your admin to add you.</p>
+    </AuthShell>
   )
 }

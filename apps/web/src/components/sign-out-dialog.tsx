@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { useAuthStore } from '@/stores/auth-store'
+import { authClient } from '@/lib/auth-client'
 
 interface SignOutDialogProps {
   open: boolean
@@ -10,10 +11,11 @@ interface SignOutDialogProps {
 export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { auth } = useAuthStore()
+  const queryClient = useQueryClient()
 
-  const handleSignOut = () => {
-    auth.reset()
+  const handleSignOut = async () => {
+    await authClient.signOut()
+    queryClient.clear()
     // Preserve current location for redirect after sign-in
     const currentPath = location.href
     navigate({

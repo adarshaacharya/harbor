@@ -2,12 +2,6 @@ import { Bell, Inbox, Monitor, Package, Palette, Settings, UserCog, Wrench, Zap 
 import type { SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
-  // Placeholder until auth (Better Auth) is wired in.
-  user: {
-    name: 'Workspace owner',
-    email: 'owner@example.com',
-    avatar: '',
-  },
   teams: [
     {
       name: 'Omnichannel',

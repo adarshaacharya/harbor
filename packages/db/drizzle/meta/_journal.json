@@ -36,6 +36,13 @@
       "when": 1792874705882,
       "tag": "0004_realtime_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792909626221,
+      "tag": "0005_auth",
+      "breakpoints": true
     }
   ]
 }

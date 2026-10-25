@@ -4,9 +4,11 @@ import { createWhatsAppAdapter } from '@omni/channels'
 import { getDb, migrateDb } from '@omni/db'
 import { QUEUES } from '@omni/shared'
 import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import { logger } from 'hono/logger'
 import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
+import { auth, needsSetup } from './auth.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { apiRoutes } from './routes/api.ts'
 import { contactRoutes } from './routes/contacts.ts'
@@ -15,6 +17,7 @@ import { webhookRoutes } from './routes/webhooks.ts'
 
 const env = {
   databaseUrl: required('DATABASE_URL'),
+  authSecret: required('BETTER_AUTH_SECRET'),
   port: Number(process.env.PORT ?? 3000),
   verifyToken: process.env.META_VERIFY_TOKEN ?? '',
   appSecret: process.env.META_APP_SECRET,
@@ -54,6 +57,19 @@ app.route(
     allowUnsigned: !env.production && !env.appSecret,
   }),
 )
+
+// Auth. Order matters: these public routes are registered before the session guard below.
+app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
+app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup() }))
+
+const requireSession = createMiddleware(async (c, next) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers })
+  if (!session) return c.json({ error: 'Unauthorized' }, 401)
+  await next()
+})
+app.use('/api/*', requireSession)
+app.use('/ws', requireSession)
+
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))

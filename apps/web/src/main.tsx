@@ -23,7 +23,11 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error) => {
-      if (error instanceof ApiError && error.status >= 500) toast.error('Server error, retrying…')
+      if (error instanceof ApiError && error.status === 401) {
+        void router.navigate({ to: '/sign-in', search: { redirect: router.state.location.href } })
+      } else if (error instanceof ApiError && error.status >= 500) {
+        toast.error('Server error, retrying…')
+      }
     },
   }),
 })

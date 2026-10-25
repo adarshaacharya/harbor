@@ -1,12 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { SignIn } from '@/features/auth/sign-in'
-
-const searchSchema = z.object({
-  redirect: z.string().optional(),
-})
+import { authClient, fetchNeedsSetup } from '@/lib/auth-client'
 
 export const Route = createFileRoute('/(auth)/sign-in')({
+  validateSearch: z.object({ redirect: z.string().optional() }),
+  beforeLoad: async () => {
+    if (await fetchNeedsSetup()) throw redirect({ to: '/setup' })
+    const { data } = await authClient.getSession()
+    if (data) throw redirect({ to: '/inbox' })
+  },
   component: SignIn,
-  validateSearch: searchSchema,
 })
