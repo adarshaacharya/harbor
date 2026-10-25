@@ -30,6 +30,7 @@ export type ConversationListItem = {
   lastMessageAt: string | null
   contact: { id: string; name: string | null; phone: string | null }
   lastMessage: string | null
+  lastMessageSender: 'contact' | 'user' | 'ai' | 'system' | null
 }
 
 export type MessageItem = {

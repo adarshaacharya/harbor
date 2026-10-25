@@ -1,22 +1,23 @@
-import { Separator } from '@/components/ui/separator'
-
 type ContentSectionProps = {
   title: string
   desc: string
-  children: React.JSX.Element
+  children: React.ReactNode
+  /** Right side of the heading row, e.g. a primary action. */
+  action?: React.ReactNode
 }
 
-export function ContentSection({ title, desc, children }: ContentSectionProps) {
+/** One settings page: heading, description and its content. */
+export function ContentSection({ title, desc, children, action }: ContentSectionProps) {
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex-none">
-        <h3 className="text-lg font-medium">{title}</h3>
-        <p className="text-sm text-muted-foreground">{desc}</p>
+    <section className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="text-[13px] text-muted-foreground">{desc}</p>
+        </div>
+        {action}
       </div>
-      <Separator className="my-4 flex-none" />
-      <div className="faded-bottom h-full w-full overflow-y-auto scroll-smooth pe-4 pb-12">
-        <div className="-mx-1 px-1.5 lg:max-w-xl">{children}</div>
-      </div>
-    </div>
+      {children}
+    </section>
   )
 }

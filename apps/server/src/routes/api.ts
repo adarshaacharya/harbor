@@ -26,6 +26,11 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           where m.conversation_id = ${conversations.id}
           order by m.created_at desc limit 1
         )`,
+        lastMessageSender: sql<ConversationListItem['lastMessageSender']>`(
+          select m.sender_type from ${messages} m
+          where m.conversation_id = ${conversations.id}
+          order by m.created_at desc limit 1
+        )`,
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -41,6 +46,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       lastMessageAt: r.lastMessageAt?.toISOString() ?? null,
       contact: { id: r.contactId, name: r.contactName, phone: r.contactPhone },
       lastMessage: r.lastMessage,
+      lastMessageSender: r.lastMessageSender,
     }))
     return c.json(items)
   })

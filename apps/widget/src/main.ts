@@ -16,7 +16,7 @@ const icons = {
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.5c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg>',
   close:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l15-7-5 15-2.5-6.5z" fill="currentColor"/></svg>',
+  send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 }
 
 class OmnichannelWidget extends HTMLElement {
@@ -133,7 +133,9 @@ class OmnichannelWidget extends HTMLElement {
     this.open = force ?? !this.open
     const panel = this.$('.panel')
     panel.hidden = !this.open
-    this.$('.launcher').setAttribute('aria-expanded', String(this.open))
+    const launcher = this.$('.launcher')
+    launcher.setAttribute('aria-expanded', String(this.open))
+    launcher.setAttribute('aria-label', this.open ? 'Close chat' : 'Open chat')
     if (this.open) {
       this.unread = 0
       this.seenCount = this.messages.filter((m) => m.from === 'business').length
@@ -151,6 +153,7 @@ class OmnichannelWidget extends HTMLElement {
   private applyTheme() {
     this.style.setProperty('--omni-accent', this.config.color)
     this.$('.title').textContent = this.config.name
+    this.$('.avatar').textContent = this.config.name.trim().charAt(0).toUpperCase()
   }
 
   private render() {
@@ -158,9 +161,10 @@ class OmnichannelWidget extends HTMLElement {
       <style>${styles}</style>
       <section class="panel" role="dialog" aria-label="Chat" hidden>
         <header>
-          <div>
+          <div class="avatar" aria-hidden="true"></div>
+          <div class="heading">
             <div class="title"></div>
-            <div class="subtitle">Usually replies in seconds</div>
+            <div class="subtitle">Replies in seconds</div>
           </div>
           <button class="icon close" aria-label="Close chat">${icons.close}</button>
         </header>
@@ -172,7 +176,7 @@ class OmnichannelWidget extends HTMLElement {
         </form>
         <footer>Powered by <a href="https://github.com/adarshaacharya/omnichannel" target="_blank" rel="noopener">Omnichannel</a></footer>
       </section>
-      <button class="launcher" aria-label="Open chat" aria-expanded="false">${icons.chat}<span class="badge" hidden></span></button>
+      <button class="launcher" aria-label="Open chat" aria-expanded="false"><span class="icon-chat">${icons.chat}</span><span class="icon-close">${icons.close}</span><span class="badge" hidden></span></button>
     `
     this.$('.launcher').addEventListener('click', () => this.toggle())
     this.$('.close').addEventListener('click', () => this.toggle(false))

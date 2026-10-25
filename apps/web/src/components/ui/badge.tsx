@@ -16,6 +16,13 @@ const badgeVariants = cva(
           'border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60',
         outline:
           'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+        // Soft status tints: readable labels without competing with primary buttons.
+        soft: 'border-transparent bg-primary/12 text-primary dark:bg-primary/18',
+        success: 'border-transparent bg-success/14 text-success',
+        warning: 'border-transparent bg-warning/16 text-warning',
+        ai: 'border-transparent bg-ai-soft text-ai',
+        muted: 'border-transparent bg-muted text-muted-foreground',
+        danger: 'border-transparent bg-destructive/12 text-destructive',
       },
     },
     defaultVariants: {

@@ -4,19 +4,15 @@ import { getRouteApi } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
+import { PageHeader } from '@/components/layout/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { orderCountsQuery, ordersQuery } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { OrderActions } from './order-actions'
 import { OrderCard } from './order-card'
 import { lineName, orderCustomer, statusMeta } from './order-utils'
@@ -51,39 +47,34 @@ export function Orders() {
 
   return (
     <>
-      <Header>
-        <Search className="me-auto" />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
-      </Header>
-
-      <Main>
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold">Orders</h1>
-          <p className="text-muted-foreground">
-            The AI places orders as pending. Confirming one takes its items off stock.
-          </p>
-        </div>
-
+      <PageHeader title="Orders" />
+      <div className="flex shrink-0 items-center gap-3 overflow-x-auto border-b px-3 py-2 md:px-4">
         <Tabs value={status} onValueChange={(value) => navigate({ search: { status: value as OrdersTab } })}>
-          <div className="-mx-4 overflow-x-auto px-4 pb-1">
-            <TabsList>
-              {tabs.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value}>
-                  {tab.label}
-                  {tab.value !== 'all' && (counts[tab.value] ?? 0) > 0 && (
-                    <Badge variant={tab.value === 'pending' ? 'default' : 'secondary'} className="px-1.5 tabular-nums">
-                      {counts[tab.value]}
-                    </Badge>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
+          <TabsList className="h-8">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value} className="text-[13px]">
+                {tab.label}
+                {tab.value !== 'all' && (counts[tab.value] ?? 0) > 0 && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 text-[11px] tabular-nums',
+                      tab.value === 'pending' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {counts[tab.value]}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </Tabs>
+        <p className="ms-auto hidden shrink-0 text-xs text-muted-foreground lg:block">
+          The AI places orders as pending. Confirming takes items off stock.
+        </p>
+      </div>
 
-        <div className="mt-4">
+      <Main className="max-w-6xl md:py-4">
+        <div>
           {isPending && <Skeleton className="h-48 w-full" />}
           {error && <p className="text-sm text-destructive">Could not load orders.</p>}
           {!isPending && !error && orders.length === 0 && (
@@ -120,25 +111,29 @@ export function Orders() {
 
 function OrdersTable({ orders, onOpen }: { orders: OrderView[]; onOpen: (id: string) => void }) {
   return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-20">Order</TableHead>
-            <TableHead>Customer</TableHead>
-            <TableHead>Items</TableHead>
-            <TableHead className="text-end">Total</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Placed</TableHead>
-            <TableHead className="w-0">
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full min-w-[44rem] text-[13px]">
+        <thead>
+          <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
+            <th className="w-20 px-3 py-2 text-start font-medium">Order</th>
+            <th className="px-3 py-2 text-start font-medium">Customer</th>
+            <th className="px-3 py-2 text-start font-medium">Items</th>
+            <th className="px-3 py-2 text-end font-medium">Total</th>
+            <th className="px-3 py-2 text-start font-medium">Status</th>
+            <th className="px-3 py-2 text-start font-medium">Placed</th>
+            <th className="w-0 px-3 py-2">
               <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
           {orders.map((order) => (
-            <TableRow key={order.id} className="cursor-pointer" onClick={() => onOpen(order.id)}>
-              <TableCell>
+            <tr
+              key={order.id}
+              className="cursor-pointer border-b last:border-b-0 hover:bg-accent/40"
+              onClick={() => onOpen(order.id)}
+            >
+              <td className="px-3 py-2.5">
                 <button
                   type="button"
                   className="font-semibold tabular-nums underline-offset-4 hover:underline"
@@ -149,33 +144,38 @@ function OrdersTable({ orders, onOpen }: { orders: OrderView[]; onOpen: (id: str
                 >
                   #{order.number}
                 </button>
-              </TableCell>
-              <TableCell>
+              </td>
+              <td className="px-3 py-2.5">
                 <div className="flex flex-col">
-                  <span>{orderCustomer(order)}</span>
+                  <span className="font-medium">{orderCustomer(order)}</span>
                   {order.phone && <span className="text-xs text-muted-foreground">{order.phone}</span>}
                 </div>
-              </TableCell>
-              <TableCell className="max-w-64 truncate text-muted-foreground">
+              </td>
+              <td className="max-w-72 truncate px-3 py-2.5 text-muted-foreground">
                 {order.lines.map((l) => `${l.quantity} × ${lineName(l)}`).join(', ')}
-              </TableCell>
-              <TableCell className="text-end font-medium tabular-nums">
+              </td>
+              <td
+                className={cn(
+                  'px-3 py-2.5 text-end whitespace-nowrap tabular-nums',
+                  order.status === 'cancelled' ? 'text-muted-foreground line-through' : 'font-medium',
+                )}
+              >
                 {formatMoney(order.total, order.currency)}
-              </TableCell>
-              <TableCell>
+              </td>
+              <td className="px-3 py-2.5">
                 <Badge variant={statusMeta[order.status].variant}>{statusMeta[order.status].label}</Badge>
-              </TableCell>
-              <TableCell className="text-muted-foreground">
+              </td>
+              <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
                 {formatDistanceToNowStrict(new Date(order.createdAt), { addSuffix: true })}
-              </TableCell>
+              </td>
               {/* Actions open their own dialog; keep clicks from also opening the order sheet. */}
-              <TableCell onClick={(e) => e.stopPropagation()}>
+              <td className="px-3 py-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                 <OrderActions order={order} size="xs" />
-              </TableCell>
-            </TableRow>
+              </td>
+            </tr>
           ))}
-        </TableBody>
-      </Table>
+        </tbody>
+      </table>
     </div>
   )
 }

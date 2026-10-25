@@ -33,7 +33,7 @@ export function Setup() {
   return (
     <AuthShell>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Set up your inbox</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Set up your inbox</h1>
         <p className="text-sm text-muted-foreground">Create the admin account. You can add teammates afterwards.</p>
       </div>
       {error && (

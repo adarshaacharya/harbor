@@ -34,7 +34,7 @@ export function SignIn() {
   return (
     <AuthShell>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Welcome back</h1>
         <p className="text-sm text-muted-foreground">Sign in to your team inbox.</p>
       </div>
       {error && (

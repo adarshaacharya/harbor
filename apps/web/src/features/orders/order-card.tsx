@@ -5,6 +5,7 @@ import { MessageSquare } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
+import { cn } from '@/lib/utils'
 import { OrderActions } from './order-actions'
 import { lineName, orderCustomer, statusMeta } from './order-utils'
 
@@ -24,19 +25,24 @@ export function OrderCard({
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-3" data-status={order.status}>
       <div className="flex items-center gap-2">
-        <span className="font-semibold tabular-nums">#{order.number}</span>
+        <span className="text-[13px] font-semibold tabular-nums">#{order.number}</span>
         <Badge variant={meta.variant}>{meta.label}</Badge>
-        <span className={closed ? 'ms-auto text-muted-foreground line-through' : 'ms-auto font-semibold'}>
+        <span
+          className={cn(
+            'ms-auto whitespace-nowrap tabular-nums',
+            closed ? 'text-muted-foreground line-through' : 'font-semibold',
+          )}
+        >
           {formatMoney(order.total, order.currency)}
         </span>
       </div>
 
-      <ul className="flex flex-col gap-1 text-sm">
+      <ul className="flex flex-col gap-1 text-[13px]">
         {order.lines.map((line) => (
           <li key={line.id} className="flex gap-2">
             <span className="text-muted-foreground tabular-nums">{line.quantity} ×</span>
             <span className="min-w-0 flex-1">{lineName(line)}</span>
-            <span className="text-muted-foreground tabular-nums">
+            <span className="whitespace-nowrap text-muted-foreground tabular-nums">
               {formatMoney(line.unitPrice * line.quantity, order.currency)}
             </span>
           </li>
@@ -45,7 +51,7 @@ export function OrderCard({
 
       <Separator />
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
         <dt className="text-muted-foreground">Customer</dt>
         <dd>
           {orderCustomer(order)}
@@ -58,7 +64,7 @@ export function OrderCard({
         {order.paymentMethod && (
           <>
             <dt className="text-muted-foreground">Payment</dt>
-            <dd className="capitalize">{order.paymentMethod}</dd>
+            <dd className="first-letter:uppercase">{order.paymentMethod}</dd>
           </>
         )}
         {order.notes && (

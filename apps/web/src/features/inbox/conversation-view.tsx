@@ -2,15 +2,9 @@ import type { MessageItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, Bot, IdCard, SendHorizontal, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowUp, Bot, Info, PanelRight, Sparkles, UserRound } from 'lucide-react'
 import { type FormEvent, Fragment, useState } from 'react'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
-import { Marker, MarkerContent } from '@/components/ui/marker'
-import { Message, MessageContent, MessageFooter } from '@/components/ui/message'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -19,21 +13,22 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
-import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { conversationsQuery, messagesQuery, sendMessage, setAiEnabled } from '@/lib/api'
-import { getDisplayNameInitials } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { CustomerOrders } from '../orders/customer-orders'
+import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { CustomerPanel } from './customer-panel'
-import { contactLabel } from './inbox-layout'
 
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
+const GROUP_GAP_MS = 5 * 60_000
 
 function dayLabel(date: Date) {
   if (isToday(date)) return 'Today'
   if (isYesterday(date)) return 'Yesterday'
-  return format(date, 'd MMM yyyy')
+  return format(date, 'EEEE, d MMM')
 }
 
 function groupByDay(messages: MessageItem[]) {
@@ -47,6 +42,17 @@ function groupByDay(messages: MessageItem[]) {
   return groups
 }
 
+/** Consecutive messages from the same sender within a few minutes read as one block; only the last shows its time. */
+function endsRun(messages: MessageItem[], index: number) {
+  const current = messages[index]
+  const next = messages[index + 1]
+  if (!current || !next) return true
+  return (
+    next.senderType !== current.senderType ||
+    new Date(next.createdAt).getTime() - new Date(current.createdAt).getTime() > GROUP_GAP_MS
+  )
+}
+
 export function ConversationView() {
   const { conversationId } = useParams({ from: '/_authenticated/inbox/$conversationId' })
   const queryClient = useQueryClient()
@@ -54,6 +60,7 @@ export function ConversationView() {
   const { data: conversations = [] } = useQuery(conversationsQuery)
   const conversation = conversations.find((c) => c.id === conversationId)
   const [text, setText] = useState('')
+  const [showDetails, setShowDetails] = useState(true)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['conversations'] })
   const send = useMutation({
@@ -74,100 +81,96 @@ export function ConversationView() {
   }
 
   const name = conversation ? contactLabel(conversation.contact) : 'Conversation'
+  const aiOn = conversation?.aiEnabled ?? false
 
   return (
-    <div className="flex min-w-0 flex-1 gap-4">
-      <div className="flex min-w-0 flex-1 flex-col rounded-md border bg-card">
-        <div className="flex items-center gap-3 border-b p-3">
-          <Button asChild size="icon-sm" variant="ghost" className="sm:hidden">
+    <div className="flex min-w-0 flex-1">
+      <section aria-label={`Conversation with ${name}`} className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+          <Button asChild size="icon-sm" variant="ghost" className="-ms-1 md:hidden">
             <Link to="/inbox" aria-label="Back to inbox">
               <ArrowLeft className="rtl:rotate-180" />
             </Link>
           </Button>
-          <Avatar>
-            <AvatarFallback>{getDisplayNameInitials(name)}</AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate font-medium">{name}</span>
-            <span className="truncate text-xs text-muted-foreground capitalize">
-              {conversation?.contact.phone} · {conversation?.channel}
-            </span>
+          {conversation && <ContactAvatar name={name} size="sm" />}
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-sm font-semibold">{name}</span>
+            {conversation && (
+              <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+                {channelMeta[conversation.channel].label}
+                {conversation.contact.phone && ` · ${conversation.contact.phone}`}
+              </span>
+            )}
           </div>
+
           {conversation && (
-            <div className="ms-auto flex items-center gap-2">
-              <Badge variant={conversation.aiEnabled ? 'default' : 'secondary'} className="hidden md:inline-flex">
-                {conversation.aiEnabled ? 'AI replying' : 'Human handling'}
-              </Badge>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={toggleAi.isPending}
-                onClick={() => toggleAi.mutate(!conversation.aiEnabled)}
+            <div className="ms-auto flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium sm:flex',
+                  aiOn ? 'bg-ai-soft text-ai' : 'bg-warning/15 text-warning',
+                )}
               >
-                {conversation.aiEnabled ? <UserRound data-icon="inline-start" /> : <Bot data-icon="inline-start" />}
-                {conversation.aiEnabled ? 'Take over' : 'Hand back to AI'}
+                {aiOn ? <Bot className="size-3.5" /> : <UserRound className="size-3.5" />}
+                {aiOn ? 'AI replying' : 'You’re handling'}
+              </span>
+              <Button size="sm" variant="outline" disabled={toggleAi.isPending} onClick={() => toggleAi.mutate(!aiOn)}>
+                {aiOn ? 'Take over' : 'Hand back to AI'}
               </Button>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="hidden xl:inline-flex"
+                    aria-label={showDetails ? 'Hide customer details' : 'Show customer details'}
+                    aria-pressed={showDetails}
+                    onClick={() => setShowDetails((v) => !v)}
+                  >
+                    <PanelRight />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{showDetails ? 'Hide details' : 'Show details'}</TooltipContent>
+              </Tooltip>
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button size="icon-sm" variant="outline" className="xl:hidden" aria-label="Customer details">
-                    <IdCard />
+                  <Button size="icon-sm" variant="ghost" className="xl:hidden" aria-label="Customer details">
+                    <Info />
                   </Button>
                 </SheetTrigger>
-                <SheetContent className="overflow-y-auto">
-                  <SheetHeader>
-                    <SheetTitle>Customer</SheetTitle>
-                    <SheetDescription>What the AI and your team know about this customer.</SheetDescription>
+                <SheetContent className="gap-0 overflow-y-auto p-0">
+                  <SheetHeader className="border-b">
+                    <SheetTitle className="text-sm">Customer</SheetTitle>
+                    <SheetDescription className="sr-only">
+                      What the AI and your team know about {name}.
+                    </SheetDescription>
                   </SheetHeader>
-                  <CustomerPanel contactId={conversation.contact.id} />
-                  <Separator />
-                  <CustomerOrders contactId={conversation.contact.id} />
+                  <DetailsPanel contactId={conversation.contact.id} />
                 </SheetContent>
               </Sheet>
             </div>
           )}
-        </div>
+        </header>
 
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">
             <MessageScrollerViewport>
-              <MessageScrollerContent className="p-4">
+              <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
                 {groupByDay(messages).map((group) => (
                   <Fragment key={group.day}>
                     <MessageScrollerItem messageId={`day-${group.day}`}>
-                      <Marker variant="separator">
-                        <MarkerContent>{group.day}</MarkerContent>
-                      </Marker>
+                      <div className="my-3 flex items-center gap-3 text-xs text-faint-foreground">
+                        <span className="h-px flex-1 bg-border" />
+                        {group.day}
+                        <span className="h-px flex-1 bg-border" />
+                      </div>
                     </MessageScrollerItem>
-                    {group.messages.map((m) =>
-                      m.senderType === 'system' ? (
-                        <MessageScrollerItem key={m.id} messageId={m.id}>
-                          <Marker className="justify-center py-1 text-xs">
-                            <MarkerContent>
-                              {m.content} · {format(new Date(m.createdAt), 'h:mm a')}
-                            </MarkerContent>
-                          </Marker>
-                        </MessageScrollerItem>
-                      ) : (
-                        <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
-                          <Message align={m.direction === 'inbound' ? 'start' : 'end'}>
-                            <MessageContent>
-                              <Bubble
-                                align={m.direction === 'inbound' ? 'start' : 'end'}
-                                variant={
-                                  m.direction === 'inbound' ? 'muted' : m.senderType === 'ai' ? 'tinted' : 'default'
-                                }
-                              >
-                                <BubbleContent className="whitespace-pre-wrap">{m.content}</BubbleContent>
-                              </Bubble>
-                              <MessageFooter>
-                                {senderLabel[m.senderType]} · {format(new Date(m.createdAt), 'h:mm a')}
-                                {m.direction === 'outbound' && m.status !== 'sent' && ` · ${m.status}`}
-                              </MessageFooter>
-                            </MessageContent>
-                          </Message>
-                        </MessageScrollerItem>
-                      ),
-                    )}
+                    {group.messages.map((m, i) => (
+                      <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
+                        <MessageRow message={m} last={endsRun(group.messages, i)} />
+                      </MessageScrollerItem>
+                    ))}
                   </Fragment>
                 ))}
               </MessageScrollerContent>
@@ -176,12 +179,13 @@ export function ConversationView() {
           </MessageScroller>
         </MessageScrollerProvider>
 
-        <form onSubmit={onSubmit} className="border-t p-3">
-          <InputGroup>
-            <InputGroupTextarea
-              placeholder="Type a reply…"
+        <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+          <div className="rounded-lg border bg-background shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
+            <textarea
+              aria-label={`Reply to ${name}`}
+              placeholder={`Reply to ${name}…`}
               value={text}
-              rows={2}
+              rows={1}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -189,30 +193,80 @@ export function ConversationView() {
                   onSubmit()
                 }
               }}
+              className="field-sizing-content block max-h-48 min-h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm outline-none placeholder:text-faint-foreground"
             />
-            <InputGroupAddon align="block-end">
-              <span className="text-xs text-muted-foreground">Enter to send, Shift+Enter for a new line</span>
-              <InputGroupButton
+            <div className="flex items-center gap-2 px-2 pb-2">
+              <span className="ps-1 text-xs text-faint-foreground">
+                {aiOn ? 'The AI keeps replying until you take over.' : 'Enter to send · Shift+Enter for a new line'}
+              </span>
+              <Button
                 type="submit"
-                size="sm"
-                variant="default"
-                className="ms-auto"
+                size="icon-sm"
+                className="ms-auto rounded-full"
                 disabled={send.isPending || !text.trim()}
+                aria-label="Send"
               >
-                {send.isPending ? <Spinner data-icon="inline-start" /> : <SendHorizontal data-icon="inline-start" />}
-                Send
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
+                {send.isPending ? <Spinner /> : <ArrowUp />}
+              </Button>
+            </div>
+          </div>
+          {send.error && <p className="mt-1.5 text-xs text-destructive">Not sent: {send.error.message}</p>}
         </form>
-      </div>
+      </section>
 
-      {conversation && (
-        <aside className="hidden w-80 shrink-0 overflow-y-auto rounded-md border bg-card xl:block">
-          <CustomerPanel contactId={conversation.contact.id} />
-          <Separator />
-          <CustomerOrders contactId={conversation.contact.id} />
+      {conversation && showDetails && (
+        <aside aria-label="Customer details" className="hidden w-80 shrink-0 overflow-y-auto border-s xl:block">
+          <DetailsPanel contactId={conversation.contact.id} />
         </aside>
+      )}
+    </div>
+  )
+}
+
+function DetailsPanel({ contactId }: { contactId: string }) {
+  return (
+    <div className="flex flex-col divide-y">
+      <CustomerPanel contactId={contactId} />
+      <CustomerOrders contactId={contactId} />
+    </div>
+  )
+}
+
+function MessageRow({ message: m, last }: { message: MessageItem; last: boolean }) {
+  if (m.senderType === 'system') {
+    return (
+      <div className="my-3 flex justify-center">
+        <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+          {m.content} · {format(new Date(m.createdAt), 'h:mm a')}
+        </span>
+      </div>
+    )
+  }
+
+  const inbound = m.direction === 'inbound'
+  const failed = m.status === 'failed'
+  return (
+    <div className={cn('flex flex-col', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
+      <div
+        className={cn(
+          'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:max-w-[75%]',
+          inbound && 'bg-muted text-foreground',
+          m.senderType === 'ai' && 'bg-ai-soft text-foreground ring-1 ring-ai/15 ring-inset',
+          m.senderType === 'user' && 'bg-primary text-primary-foreground',
+          last && (inbound ? 'rounded-bl-md' : 'rounded-br-md'),
+          failed && 'opacity-60',
+        )}
+      >
+        {m.content}
+      </div>
+      {last && (
+        <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
+          {m.senderType === 'ai' && <Sparkles className="size-3 text-ai" />}
+          {senderLabel[m.senderType]} · {format(new Date(m.createdAt), 'h:mm a')}
+          {!inbound && m.status !== 'sent' && m.status !== 'received' && (
+            <span className={cn(failed && 'font-medium text-destructive')}>· {failed ? 'Not sent' : m.status}</span>
+          )}
+        </span>
       )}
     </div>
   )

@@ -15,7 +15,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -41,9 +40,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ContactAvatar } from '@/features/inbox/channel'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { authClient } from '@/lib/auth-client'
-import { getDisplayNameInitials } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
 
 type Member = {
@@ -98,27 +97,26 @@ export function SettingsTeam() {
   }
 
   return (
-    <ContentSection title="Team" desc="Add teammates and choose what they can do.">
-      <>
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              {members.length} {members.length === 1 ? 'member' : 'members'}
-            </p>
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <UserPlus data-icon="inline-start" />
-              Add teammate
-            </Button>
-          </div>
+    <ContentSection
+      title="Team"
+      desc="Add teammates and choose what they can do. Admins manage settings; agents work the inbox."
+      action={
+        <Button size="sm" onClick={() => setAdding(true)}>
+          <UserPlus data-icon="inline-start" />
+          Add teammate
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {isPending && <Skeleton className="h-40 w-full" />}
+        {error && <p className="text-sm text-destructive">Could not load the team.</p>}
 
-          {isPending && <Skeleton className="h-40 w-full" />}
-          {error && <p className="text-sm text-destructive">Could not load the team.</p>}
-
-          {!isPending && !error && (
+        {!isPending && !error && (
+          <div className="overflow-hidden rounded-lg border">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Member</TableHead>
+                <TableRow className="bg-muted/50 text-xs hover:bg-muted/50">
+                  <TableHead className="h-9 ps-3">Member</TableHead>
                   <TableHead className="w-32">Role</TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
@@ -129,10 +127,10 @@ export function SettingsTeam() {
                 ))}
               </TableBody>
             </Table>
-          )}
-        </div>
+          </div>
+        )}
         <AddTeammateDialog open={adding} onOpenChange={setAdding} />
-      </>
+      </div>
     </ContentSection>
   )
 }
@@ -178,16 +176,14 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
 
   return (
     <TableRow>
-      <TableCell>
+      <TableCell className="ps-3">
         <div className="flex items-center gap-3">
-          <Avatar className="size-8">
-            <AvatarFallback>{getDisplayNameInitials(member.name || member.email)}</AvatarFallback>
-          </Avatar>
+          <ContactAvatar name={member.name || member.email} />
           <div className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-2 truncate font-medium">
+            <span className="flex items-center gap-2 truncate text-[13px] font-medium">
               {member.name}
-              {isSelf && <Badge variant="secondary">You</Badge>}
-              {member.banned && <Badge variant="destructive">Disabled</Badge>}
+              {isSelf && <Badge variant="muted">You</Badge>}
+              {member.banned && <Badge variant="danger">Disabled</Badge>}
             </span>
             <span className="truncate text-xs text-muted-foreground">
               {member.email} · joined {format(new Date(member.createdAt), 'd MMM yyyy')}

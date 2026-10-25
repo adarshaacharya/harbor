@@ -6,7 +6,6 @@ import { LayoutProvider } from '@/context/layout-provider'
 import { RealtimeProvider } from '@/context/realtime-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { getCookie } from '@/lib/cookies'
-import { cn } from '@/lib/utils'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -22,18 +21,8 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
             <SkipToMain />
             <AppSidebar />
             <SidebarInset
-              className={cn(
-                // Set content container, so we can use container queries
-                '@container/content',
-
-                // If layout is fixed, set the height
-                // to 100svh to prevent overflow
-                'has-data-[layout=fixed]:h-svh',
-
-                // If layout is fixed and sidebar is inset,
-                // set the height to 100svh - spacing (total margins) to prevent overflow
-                'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]',
-              )}
+              // Pages fill the panel exactly; each page scrolls inside its own Main or panes.
+              className="@container/content h-svh min-w-0 overflow-hidden md:peer-data-[variant=inset]:h-[calc(100svh-1rem)]"
             >
               {children ?? <Outlet />}
             </SidebarInset>

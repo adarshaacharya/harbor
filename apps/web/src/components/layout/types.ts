@@ -1,11 +1,5 @@
 import type { LinkProps } from '@tanstack/react-router'
 
-type Team = {
-  name: string
-  logo: React.ElementType
-  plan: string
-}
-
 type BaseNavItem = {
   title: string
   badge?: string
@@ -30,8 +24,9 @@ type NavGroup = {
 }
 
 type SidebarData = {
-  teams: Team[]
   navGroups: NavGroup[]
+  /** Pinned to the bottom of the sidebar, above the user menu. */
+  footerItems: NavLink[]
 }
 
 export type { NavCollapsible, NavGroup, NavItem, NavLink, SidebarData }

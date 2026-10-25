@@ -3,17 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Brain, Pencil } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { contactQuery, updateContact } from '@/lib/api'
-import { getDisplayNameInitials } from '@/lib/utils'
+import { ContactAvatar, channelMeta } from './channel'
 
 /** Customer memory: what the AI and the team know about this person. */
 export function CustomerPanel({ contactId }: { contactId: string }) {
@@ -38,9 +36,33 @@ export function CustomerPanel({ contactId }: { contactId: string }) {
 
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-2 py-1">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-[13px] break-words">{value || <span className="text-faint-foreground">—</span>}</dd>
+    </div>
+  )
+}
+
+function Chips({
+  label,
+  values,
+  variant = 'secondary',
+}: {
+  label: string
+  values: string[]
+  variant?: 'secondary' | 'outline'
+}) {
+  if (values.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm">{value || <span className="text-muted-foreground">Not known</span>}</span>
+      <div className="flex flex-wrap gap-1">
+        {values.map((v) => (
+          <Badge key={v} variant={variant} className="font-normal">
+            {v}
+          </Badge>
+        ))}
+      </div>
     </div>
   )
 }
@@ -48,71 +70,37 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 function ProfileView({ profile, onEdit }: { profile: CustomerProfile; onEdit: () => void }) {
   const a = profile.attributes
   const name = profile.name ?? profile.phone ?? 'Unknown'
-  const sizes = Object.entries(a.sizes ?? {})
+  const sizes = Object.entries(a.sizes ?? {}).map(([type, size]) => `${type} · ${size}`)
+  const channels = [...new Set(profile.identities.map((i) => channelMeta[i.channel].label))]
 
   return (
     <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center gap-3">
-        <Avatar className="size-10">
-          <AvatarFallback>{getDisplayNameInitials(name)}</AvatarFallback>
-        </Avatar>
+        <ContactAvatar name={name} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium">{name}</span>
-          <div className="flex flex-wrap gap-1">
-            {profile.identities.map((i) => (
-              <Badge key={`${i.channel}-${i.externalId}`} variant="outline" className="capitalize">
-                {i.channel}
-              </Badge>
-            ))}
-          </div>
+          <span className="truncate text-sm font-semibold">{name}</span>
+          <span className="truncate text-xs text-muted-foreground">{channels.join(', ')}</span>
         </div>
         <Button size="icon-sm" variant="ghost" aria-label="Edit customer" onClick={onEdit}>
           <Pencil />
         </Button>
       </div>
 
-      <Separator />
-
-      <div className="flex flex-col gap-3">
+      <dl className="flex flex-col">
         <Row label="Phone" value={profile.phone} />
         <Row label="Email" value={profile.email} />
         <Row label="Address" value={a.address} />
         <Row label="City" value={a.city} />
         <Row label="Language" value={a.language} />
-      </div>
+      </dl>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs text-muted-foreground">Sizes</span>
-        {sizes.length ? (
-          <div className="flex flex-wrap gap-1">
-            {sizes.map(([type, size]) => (
-              <Badge key={type} variant="secondary">
-                {type} · {size}
-              </Badge>
-            ))}
-          </div>
-        ) : (
-          <span className="text-sm text-muted-foreground">Not known</span>
-        )}
-      </div>
-
-      {(a.preferences?.length ?? 0) > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">Preferences</span>
-          <div className="flex flex-wrap gap-1">
-            {a.preferences?.map((p) => (
-              <Badge key={p} variant="outline">
-                {p}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      )}
+      <Chips label="Sizes" values={sizes} />
+      <Chips label="Preferences" values={a.preferences ?? []} variant="outline" />
 
       {(a.notes?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">Notes</span>
-          <ul className="flex flex-col gap-1 text-sm">
+          <ul className="flex list-disc flex-col gap-1 ps-4 text-[13px]">
             {a.notes?.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -120,8 +108,8 @@ function ProfileView({ profile, onEdit }: { profile: CustomerProfile; onEdit: ()
         </div>
       )}
 
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Brain className="size-3.5" />
+      <p className="flex items-start gap-1.5 rounded-md bg-ai-soft px-2.5 py-2 text-xs text-muted-foreground">
+        <Brain className="mt-px size-3.5 shrink-0 text-ai" />
         The AI reads this before every reply and saves new details itself.
       </p>
     </div>

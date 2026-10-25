@@ -44,15 +44,17 @@ export function SettingsChannels() {
   const [creating, setCreating] = useState(false)
 
   return (
-    <ContentSection title="Channels" desc="Where customers reach you. Every channel lands in the same inbox.">
+    <ContentSection
+      title="Channels"
+      desc="Where customers reach you. Every channel lands in the same inbox."
+      action={
+        <Button size="sm" onClick={() => setCreating(true)}>
+          <Plus data-icon="inline-start" />
+          Add website chat
+        </Button>
+      }
+    >
       <div className="flex flex-col gap-4">
-        <div className="flex justify-end">
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus data-icon="inline-start" />
-            Add website chat
-          </Button>
-        </div>
-
         {isPending && <Skeleton className="h-32 w-full" />}
 
         {!isPending && inboxes.length === 0 && (
@@ -97,7 +99,7 @@ function ChannelCard({ inbox }: { inbox: InboxItem }) {
         </CardDescription>
         <CardAction className="flex items-center gap-2">
           {color && <span className="size-4 rounded-full border" style={{ backgroundColor: color }} />}
-          <Badge variant={inbox.aiEnabled ? 'default' : 'secondary'}>{inbox.aiEnabled ? 'AI on' : 'AI off'}</Badge>
+          <Badge variant={inbox.aiEnabled ? 'ai' : 'muted'}>{inbox.aiEnabled ? 'AI on' : 'AI off'}</Badge>
         </CardAction>
       </CardHeader>
       {isWidget && (

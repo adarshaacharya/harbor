@@ -1,11 +1,11 @@
 import { formatMoney, type OrderLine, type OrderStatus, type OrderView } from '@omni/shared'
 import type { OrderAction } from '@/lib/api'
 
-export const statusMeta: Record<OrderStatus, { label: string; variant: 'default' | 'secondary' | 'outline' }> = {
-  pending: { label: 'Awaiting approval', variant: 'default' },
-  confirmed: { label: 'Confirmed', variant: 'secondary' },
+export const statusMeta: Record<OrderStatus, { label: string; variant: 'soft' | 'success' | 'outline' | 'muted' }> = {
+  pending: { label: 'Awaiting approval', variant: 'soft' },
+  confirmed: { label: 'Confirmed', variant: 'success' },
   fulfilled: { label: 'Fulfilled', variant: 'outline' },
-  cancelled: { label: 'Cancelled', variant: 'outline' },
+  cancelled: { label: 'Cancelled', variant: 'muted' },
 }
 
 export const lineName = (line: OrderLine) =>
