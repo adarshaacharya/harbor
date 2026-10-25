@@ -1,16 +1,96 @@
 import { zValidator } from '@hono/zod-validator'
-import { contacts, conversations, type Db, desc, eq, inboxes, messages, sql } from '@omni/db'
-import { type ConversationListItem, type MessageItem, sendMessageBody } from '@omni/shared'
+import {
+  and,
+  contacts,
+  conversationReads,
+  conversations,
+  type Db,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  inboxes,
+  isNull,
+  labels,
+  messages,
+  or,
+  type SQL,
+  sql,
+  users,
+} from '@omni/db'
+import {
+  type ConversationCounts,
+  type ConversationListItem,
+  conversationFilters,
+  type MessageItem,
+  sendMessageBody,
+  type TeamMember,
+  updateConversationBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
+import { forbidden } from '../authorize.ts'
 import { queueTeammateMessage } from '../outbound.ts'
+
+const escapeLike = (value: string) => value.replace(/[%_\\]/g, '\\$&')
 
 export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<AuthEnv>()
 
-  app.get('/conversations', async (c) => {
+  /** Customer messages this teammate has not seen yet in a conversation. */
+  const unreadFor = (userId: string) => sql<number>`(
+    select count(*)::int from ${messages} m
+    where m.conversation_id = ${conversations.id} and m.direction = 'inbound'
+      and m.created_at > coalesce(
+        (select r.last_read_at from ${conversationReads} r
+         where r.conversation_id = ${conversations.id} and r.user_id = ${userId}),
+        'epoch'::timestamptz)
+  )`
+
+  /** Activity lines in the thread ("Resolved by Sam"). Customers and the AI never see them. */
+  const addNotes = async (conversationId: string, notes: string[]) => {
+    if (notes.length === 0) return
+    await db.insert(messages).values(
+      notes.map((content) => ({
+        conversationId,
+        direction: 'outbound' as const,
+        senderType: 'system' as const,
+        content,
+        status: 'sent' as const,
+      })),
+    )
+  }
+
+  /** The inbox list query; `id` narrows it to one conversation for the thread header. */
+  async function listConversations(userId: string, f: z.output<typeof conversationFilters>, id?: string) {
+    const filters: (SQL | undefined)[] = [
+      id ? eq(conversations.id, id) : undefined,
+      f.status === 'active' ? inArray(conversations.status, ['open', 'pending']) : undefined,
+      f.status === 'resolved' ? eq(conversations.status, 'resolved') : undefined,
+      f.view === 'mine' ? eq(conversations.assigneeUserId, userId) : undefined,
+      f.view === 'unassigned' ? isNull(conversations.assigneeUserId) : undefined,
+      f.channel ? eq(inboxes.channel, f.channel) : undefined,
+      f.label ? sql`${f.label} = any(${conversations.labels})` : undefined,
+      f.handler ? eq(conversations.aiEnabled, f.handler === 'ai') : undefined,
+    ]
+    if (f.q) {
+      const pattern = `%${escapeLike(f.q)}%`
+      filters.push(
+        or(
+          ilike(contacts.name, pattern),
+          ilike(contacts.phone, pattern),
+          sql`exists (select 1 from ${messages} m where m.conversation_id = ${conversations.id} and m.content ilike ${pattern})`,
+        ),
+      )
+    }
+
+    // The preview skips private notes so the list shows what the customer saw.
+    const lastVisible = (column: 'content' | 'sender_type') =>
+      sql.raw(`(select m.${column} from messages m where m.conversation_id = conversations.id
+        and not m.is_private order by m.created_at desc limit 1)`)
+
     const rows = await db
       .select({
         id: conversations.id,
@@ -18,23 +98,21 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         status: conversations.status,
         aiEnabled: conversations.aiEnabled,
         lastMessageAt: conversations.lastMessageAt,
+        labels: conversations.labels,
         contactId: contacts.id,
         contactName: contacts.name,
         contactPhone: contacts.phone,
-        lastMessage: sql<string | null>`(
-          select m.content from ${messages} m
-          where m.conversation_id = ${conversations.id}
-          order by m.created_at desc limit 1
-        )`,
-        lastMessageSender: sql<ConversationListItem['lastMessageSender']>`(
-          select m.sender_type from ${messages} m
-          where m.conversation_id = ${conversations.id}
-          order by m.created_at desc limit 1
-        )`,
+        assigneeId: users.id,
+        assigneeName: users.name,
+        lastMessage: sql<string | null>`${lastVisible('content')}`,
+        lastMessageSender: sql<ConversationListItem['lastMessageSender']>`${lastVisible('sender_type')}`,
+        unreadCount: unreadFor(userId),
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
       .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+      .leftJoin(users, eq(users.id, conversations.assigneeUserId))
+      .where(and(...filters))
       .orderBy(desc(conversations.lastMessageAt))
       .limit(100)
 
@@ -47,33 +125,82 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       contact: { id: r.contactId, name: r.contactName, phone: r.contactPhone },
       lastMessage: r.lastMessage,
       lastMessageSender: r.lastMessageSender,
+      assignee: r.assigneeId ? { id: r.assigneeId, name: r.assigneeName ?? '' } : null,
+      labels: r.labels,
+      unreadCount: r.unreadCount,
     }))
-    return c.json(items)
+    return items
+  }
+
+  app.get('/conversations', zValidator('query', conversationFilters), async (c) =>
+    c.json(await listConversations(c.get('user').id, c.req.valid('query'))),
+  )
+
+  // Tab counts for the inbox views, within a status filter.
+  app.get(
+    '/conversations/counts',
+    zValidator('query', z.object({ status: conversationFilters.shape.status })),
+    async (c) => {
+      const { status } = c.req.valid('query')
+      const userId = c.get('user').id
+      const [row] = await db
+        .select({
+          mine: sql<number>`(count(*) filter (where ${conversations.assigneeUserId} = ${userId}))::int`,
+          unassigned: sql<number>`(count(*) filter (where ${conversations.assigneeUserId} is null))::int`,
+          all: sql<number>`count(*)::int`,
+          unread: sql<number>`(count(*) filter (where ${unreadFor(userId)} > 0))::int`,
+        })
+        .from(conversations)
+        .where(
+          status === 'active'
+            ? inArray(conversations.status, ['open', 'pending'])
+            : status === 'resolved'
+              ? eq(conversations.status, 'resolved')
+              : undefined,
+        )
+      return c.json((row ?? { mine: 0, unassigned: 0, all: 0, unread: 0 }) satisfies ConversationCounts)
+    },
+  )
+
+  app.get('/conversations/:id', async (c) => {
+    const [item] = await listConversations(
+      c.get('user').id,
+      conversationFilters.parse({ status: 'all' }),
+      c.req.param('id'),
+    )
+    if (!item) return c.json({ error: 'Conversation not found' }, 404)
+    return c.json(item)
   })
 
   app.get('/conversations/:id/messages', async (c) => {
     const rows = await db
-      .select()
+      .select({ message: messages, senderName: users.name })
       .from(messages)
+      .leftJoin(users, eq(users.id, messages.senderUserId))
       .where(eq(messages.conversationId, c.req.param('id')))
       .orderBy(messages.createdAt)
       .limit(500)
 
-    const items: MessageItem[] = rows.map((m) => ({
+    const items: MessageItem[] = rows.map(({ message: m, senderName }) => ({
       id: m.id,
       direction: m.direction,
       senderType: m.senderType,
+      sender: m.senderUserId ? { id: m.senderUserId, name: senderName ?? 'Former teammate' } : null,
       content: m.content,
       status: m.status,
+      isPrivate: m.isPrivate,
+      mentions: m.mentions,
       createdAt: m.createdAt.toISOString(),
     }))
     return c.json(items)
   })
 
-  // A teammate replies: store as pending, then the worker sends it with retries.
+  // A teammate replies (queued and sent by the worker) or writes a private note (stored only).
   app.post('/conversations/:id/messages', zValidator('json', sendMessageBody), async (c) => {
     const conversationId = c.req.param('id')
-    const { text } = c.req.valid('json')
+    const { text, private: isPrivate, mentions = [] } = c.req.valid('json')
+    const user = c.get('user')
+    if (!c.get('ability').can('create', 'Message')) return forbidden(c)
 
     const [conversation] = await db
       .select({ id: conversations.id })
@@ -81,20 +208,137 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .where(eq(conversations.id, conversationId))
     if (!conversation) return c.json({ error: 'Conversation not found' }, 404)
 
-    const message = await queueTeammateMessage({ db, boss }, conversationId, text, c.get('user').id)
+    if (isPrivate) {
+      const known = mentions.length
+        ? (await db.select({ id: users.id }).from(users).where(inArray(users.id, mentions))).map((u) => u.id)
+        : []
+      const [note] = await db
+        .insert(messages)
+        .values({
+          conversationId,
+          direction: 'outbound',
+          senderType: 'user',
+          senderUserId: user.id,
+          content: text,
+          status: 'sent',
+          isPrivate: true,
+          mentions: known,
+        })
+        .returning({ id: messages.id })
+      return c.json({ id: note?.id }, 201)
+    }
+
+    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id)
     return c.json({ id: message.id }, 201)
   })
 
-  // Turn the AI on or off for one conversation (handover / take back).
+  // Status, assignee and labels. Each change leaves an activity line in the thread.
+  app.patch('/conversations/:id', zValidator('json', updateConversationBody), async (c) => {
+    const id = c.req.param('id')
+    const body = c.req.valid('json')
+    const user = c.get('user')
+    const ability = c.get('ability')
+    if (!ability.can('update', 'Conversation')) return forbidden(c)
+    if (body.assigneeUserId !== undefined && !ability.can('assign', 'Conversation')) return forbidden(c)
+
+    const [current] = await db.select().from(conversations).where(eq(conversations.id, id))
+    if (!current) return c.json({ error: 'Conversation not found' }, 404)
+
+    const set: Partial<typeof conversations.$inferInsert> = {}
+    const notes: string[] = []
+
+    if (body.status && body.status !== current.status) {
+      set.status = body.status
+      if (body.status === 'resolved') {
+        // Next time the customer writes, the AI picks the conversation up again.
+        set.resolvedAt = new Date()
+        set.aiEnabled = true
+        notes.push(`Resolved by ${user.name}`)
+      } else if (current.status === 'resolved') {
+        set.resolvedAt = null
+        notes.push(`Reopened by ${user.name}`)
+      }
+    }
+
+    if (body.assigneeUserId !== undefined && body.assigneeUserId !== current.assigneeUserId) {
+      if (body.assigneeUserId === null) {
+        notes.push(`Unassigned by ${user.name}`)
+      } else {
+        const [assignee] = await db
+          .select({ id: users.id, name: users.name })
+          .from(users)
+          .where(eq(users.id, body.assigneeUserId))
+        if (!assignee) return c.json({ error: 'Teammate not found' }, 400)
+        notes.push(
+          assignee.id === user.id
+            ? `${user.name} took the conversation`
+            : `Assigned to ${assignee.name} by ${user.name}`,
+        )
+      }
+      set.assigneeUserId = body.assigneeUserId
+    }
+
+    if (body.labels) {
+      const names = [...new Set(body.labels)]
+      if (names.length)
+        await db
+          .insert(labels)
+          .values(names.map((name) => ({ name })))
+          .onConflictDoNothing()
+      set.labels = names
+    }
+
+    if (Object.keys(set).length) await db.update(conversations).set(set).where(eq(conversations.id, id))
+    await addNotes(id, notes)
+    return c.json({ id })
+  })
+
+  // Take over from the AI (assigns to you if nobody has it) or hand back.
   app.post('/conversations/:id/ai', zValidator('json', z.object({ enabled: z.boolean() })), async (c) => {
     const { enabled } = c.req.valid('json')
-    const [updated] = await db
+    const user = c.get('user')
+    if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
+    const id = c.req.param('id')
+    const [current] = await db.select().from(conversations).where(eq(conversations.id, id))
+    if (!current) return c.json({ error: 'Conversation not found' }, 404)
+    if (current.aiEnabled === enabled) return c.json({ id, aiEnabled: enabled })
+
+    await db
       .update(conversations)
-      .set({ aiEnabled: enabled, status: enabled ? 'open' : 'pending' })
-      .where(eq(conversations.id, c.req.param('id')))
-      .returning({ id: conversations.id })
-    if (!updated) return c.json({ error: 'Conversation not found' }, 404)
-    return c.json({ id: updated.id, aiEnabled: enabled })
+      .set({
+        aiEnabled: enabled,
+        status: enabled ? 'open' : 'pending',
+        ...(!enabled && !current.assigneeUserId && { assigneeUserId: user.id }),
+      })
+      .where(eq(conversations.id, id))
+    await addNotes(id, [
+      enabled ? `${user.name} handed the conversation back to the AI` : `${user.name} took over from the AI`,
+    ])
+    return c.json({ id, aiEnabled: enabled })
+  })
+
+  // Mark a conversation read up to now for the signed-in teammate.
+  app.post('/conversations/:id/read', async (c) => {
+    const conversationId = c.req.param('id')
+    const userId = c.get('user').id
+    await db
+      .insert(conversationReads)
+      .values({ conversationId, userId, lastReadAt: new Date() })
+      .onConflictDoUpdate({
+        target: [conversationReads.conversationId, conversationReads.userId],
+        set: { lastReadAt: new Date() },
+      })
+    return c.body(null, 204)
+  })
+
+  // Teammates, for assignment and @mentions. Disabled accounts are left out.
+  app.get('/users', async (c) => {
+    const rows = await db
+      .select({ id: users.id, name: users.name, email: users.email, image: users.image, role: users.role })
+      .from(users)
+      .where(or(isNull(users.banned), eq(users.banned, false)))
+      .orderBy(users.name)
+    return c.json(rows.map((u): TeamMember => ({ ...u, role: u.role ?? 'agent' })))
   })
 
   return app

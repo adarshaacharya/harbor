@@ -8,11 +8,13 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { users } from './auth-schema.ts'
 
 export const channelEnum = pgEnum('channel', ['whatsapp', 'instagram', 'messenger', 'email', 'widget'])
 export const conversationStatusEnum = pgEnum('conversation_status', ['open', 'pending', 'resolved'])
@@ -95,11 +97,14 @@ export const conversations = pgTable(
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
     /** End of the 24-hour customer service window (WhatsApp, Instagram, Messenger). */
     windowExpiresAt: timestamp('window_expires_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     index('conversations_inbox_status_last_idx').on(t.inboxId, t.status, t.lastMessageAt.desc()),
     index('conversations_contact_idx').on(t.contactId),
+    index('conversations_assignee_idx').on(t.assigneeUserId),
+    index('conversations_labels_idx').using('gin', t.labels),
   ],
 )
 
@@ -121,13 +126,52 @@ export const messages = pgTable(
     externalId: text('external_id'),
     status: messageStatusEnum('status').notNull(),
     error: text('error'),
+    /** Internal note between teammates: never sent to the customer and never shown to the AI. */
+    isPrivate: boolean('is_private').notNull().default(false),
+    /** User ids @mentioned in a note. */
+    mentions: text('mentions').array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('messages_conversation_created_idx').on(t.conversationId, t.createdAt),
     uniqueIndex('messages_external_id_uq').on(t.externalId).where(sql`${t.externalId} is not null`),
+    // Inbox search matches words anywhere in a message.
+    index('messages_content_trgm_idx').using('gin', t.content.op('gin_trgm_ops')),
   ],
 )
+
+/** How far each teammate has read each conversation; unread = customer messages after lastReadAt. */
+export const conversationReads = pgTable(
+  'conversation_reads',
+  {
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.userId] })],
+)
+
+/** Named, coloured tags. Conversations store label names in conversations.labels. */
+export const labels = pgTable('labels', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull().unique(),
+  color: text('color').notNull().default('#8B8B8B'),
+  description: text('description'),
+  ...timestamps,
+})
+
+/** Saved replies teammates insert with "/shortcut". {{name}} and {{first_name}} are filled in. */
+export const cannedResponses = pgTable('canned_responses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shortcut: text('shortcut').notNull().unique(),
+  content: text('content').notNull(),
+  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  ...timestamps,
+})
 
 /** Raw webhook payloads, stored before processing for idempotency, retries and replay. */
 export const webhookEvents = pgTable(
@@ -243,6 +287,8 @@ export type Conversation = typeof conversations.$inferSelect
 export type Message = typeof messages.$inferSelect
 export type Product = typeof products.$inferSelect
 export type ProductVariant = typeof productVariants.$inferSelect
+export type Label = typeof labels.$inferSelect
+export type CannedResponse = typeof cannedResponses.$inferSelect
 export type Order = typeof orders.$inferSelect
 export type OrderItem = typeof orderItems.$inferSelect
 

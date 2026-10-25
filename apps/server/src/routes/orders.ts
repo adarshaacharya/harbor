@@ -14,6 +14,7 @@ import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
 import { queueTeammateMessage } from '../outbound.ts'
 
 export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
@@ -51,21 +52,21 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return { order }
   }
 
-  app.post('/:id/confirm', zValidator('json', orderActionBody), async (c) => {
+  app.post('/:id/confirm', can('update', 'Order'), zValidator('json', orderActionBody), async (c) => {
     const id = c.req.param('id')
     const user = c.get('user')
     const result = await act(id, () => confirmOrder(db, id, user), c.req.valid('json').notify, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 
-  app.post('/:id/fulfill', zValidator('json', orderActionBody), async (c) => {
+  app.post('/:id/fulfill', can('update', 'Order'), zValidator('json', orderActionBody), async (c) => {
     const id = c.req.param('id')
     const user = c.get('user')
     const result = await act(id, () => fulfillOrder(db, id, user), c.req.valid('json').notify, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 
-  app.post('/:id/cancel', zValidator('json', cancelOrderBody), async (c) => {
+  app.post('/:id/cancel', can('update', 'Order'), zValidator('json', cancelOrderBody), async (c) => {
     const id = c.req.param('id')
     const user = c.get('user')
     const { reason, notify } = c.req.valid('json')

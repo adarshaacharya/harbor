@@ -7,7 +7,6 @@ import {
   type Db,
   desc,
   eq,
-  inArray,
   inboxes,
   messages,
   webhookEvents,
@@ -77,21 +76,35 @@ async function storeInboundMessage(db: Db, m: InboundMessage) {
       await tx.insert(contactIdentities).values({ contactId, channel: m.channel, externalId: m.from })
     }
 
-    // Conversation: reuse the latest unresolved one for this inbox and contact.
-    const [open] = await tx
+    // Conversation: one thread per customer per inbox, like the chat apps customers use.
+    // A resolved one is reopened (the AI picks it up again) instead of starting a new thread.
+    const [latest] = await tx
       .select()
       .from(conversations)
-      .where(
-        and(
-          eq(conversations.inboxId, inbox.id),
-          eq(conversations.contactId, contactId),
-          inArray(conversations.status, ['open', 'pending']),
-        ),
-      )
+      .where(and(eq(conversations.inboxId, inbox.id), eq(conversations.contactId, contactId)))
       .orderBy(desc(conversations.lastMessageAt))
       .limit(1)
-    const conversation =
-      open ?? (await tx.insert(conversations).values({ inboxId: inbox.id, contactId }).returning()).at(0)
+    let conversation = latest
+    if (!conversation) {
+      conversation = (await tx.insert(conversations).values({ inboxId: inbox.id, contactId }).returning()).at(0)
+    } else if (conversation.status === 'resolved') {
+      conversation =
+        (
+          await tx
+            .update(conversations)
+            .set({ status: 'open', resolvedAt: null })
+            .where(eq(conversations.id, conversation.id))
+            .returning()
+        ).at(0) ?? conversation
+      await tx.insert(messages).values({
+        conversationId: conversation.id,
+        direction: 'outbound',
+        senderType: 'system',
+        content: 'Reopened by a new customer message',
+        status: 'sent',
+        createdAt: new Date(m.timestamp.getTime() - 1),
+      })
+    }
     if (!conversation) throw new Error('conversation insert failed')
 
     const [message] = await tx

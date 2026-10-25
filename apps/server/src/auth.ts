@@ -1,4 +1,5 @@
 import { getDb, schema } from '@omni/db'
+import type { AppAbility } from '@omni/shared/ability'
 import { ac, roles } from '@omni/shared/permissions'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -47,6 +48,8 @@ export const auth = betterAuth({
 })
 
 export type AuthSession = typeof auth.$Infer.Session
-/** Hono context for routes behind requireSession: the signed-in teammate. */
-export type AuthEnv = { Variables: { user: { id: string; name: string } } }
+/** Hono context for routes behind requireSession: the signed-in teammate and what they may do. */
+export type AuthEnv = {
+  Variables: { user: { id: string; name: string; role: string }; ability: AppAbility }
+}
 export const needsSetup = async () => (await countUsers()) === 0

@@ -3,6 +3,8 @@ import { zValidator } from '@hono/zod-validator'
 import { type Db, desc, inboxes } from '@omni/db'
 import { createWidgetInboxBody, type InboxItem } from '@omni/shared'
 import { Hono } from 'hono'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
 
 const toItem = (row: typeof inboxes.$inferSelect): InboxItem => ({
   id: row.id,
@@ -15,7 +17,7 @@ const toItem = (row: typeof inboxes.$inferSelect): InboxItem => ({
 })
 
 export function inboxRoutes({ db }: { db: Db }) {
-  const app = new Hono()
+  const app = new Hono<AuthEnv>()
 
   app.get('/', async (c) => {
     const rows = await db.select().from(inboxes).orderBy(desc(inboxes.createdAt))
@@ -23,7 +25,7 @@ export function inboxRoutes({ db }: { db: Db }) {
   })
 
   // A widget inbox is identified by a public key that goes into the embed snippet.
-  app.post('/widget', zValidator('json', createWidgetInboxBody), async (c) => {
+  app.post('/widget', can('create', 'Inbox'), zValidator('json', createWidgetInboxBody), async (c) => {
     const { name, greeting, color } = c.req.valid('json')
     const [row] = await db
       .insert(inboxes)

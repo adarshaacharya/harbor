@@ -1,6 +1,7 @@
 import type { RealtimeEvent } from '@omni/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
+import { invalidateConversations } from '@/lib/api'
 
 const MAX_BACKOFF_MS = 15_000
 
@@ -29,7 +30,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
       socket.onopen = () => {
         if (attempts > 0) {
-          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          invalidateConversations(queryClient)
+          void queryClient.invalidateQueries({ queryKey: ['messages'] })
           void queryClient.invalidateQueries({ queryKey: ['orders'] })
         }
         attempts = 0
@@ -45,12 +47,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         }
         if (event.table === 'contacts') {
           void queryClient.invalidateQueries({ queryKey: ['contacts', event.id] })
-          void queryClient.invalidateQueries({ queryKey: ['conversations'], exact: true })
+          void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
           return
         }
-        void queryClient.invalidateQueries({ queryKey: ['conversations'], exact: true })
+        invalidateConversations(queryClient)
         if (event.table === 'messages' && event.conversationId) {
-          void queryClient.invalidateQueries({ queryKey: ['conversations', event.conversationId, 'messages'] })
+          void queryClient.invalidateQueries({ queryKey: ['messages', event.conversationId] })
         }
       }
 

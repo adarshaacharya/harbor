@@ -111,7 +111,8 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
 
     return c.json(
       rows
-        .filter((m) => m.senderType !== 'system')
+        // Visitors never see activity lines or teammates' private notes.
+        .filter((m) => m.senderType !== 'system' && !m.isPrivate)
         .map(
           (m): WidgetMessage => ({
             id: m.id,

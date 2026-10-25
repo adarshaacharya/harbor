@@ -43,7 +43,7 @@ export function ContactAvatar({
 }) {
   const meta = channel ? channelMeta[channel] : undefined
   return (
-    <span className={cn('relative inline-flex shrink-0', className)}>
+    <span className={cn('relative inline-flex h-fit shrink-0', className)}>
       <span
         style={{ '--avatar-h': hueFor(name) } as CSSProperties}
         className={cn(

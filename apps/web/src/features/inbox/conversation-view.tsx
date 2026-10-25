@@ -1,9 +1,22 @@
-import type { MessageItem } from '@omni/shared'
+import type { ConversationListItem, MessageItem, UpdateConversationBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, ArrowUp, Bot, Info, PanelRight, Sparkles, UserRound } from 'lucide-react'
-import { type FormEvent, Fragment, useState } from 'react'
+import {
+  ArrowLeft,
+  Bot,
+  Check,
+  ChevronDown,
+  Info,
+  Lock,
+  PanelRight,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  UserRound,
+} from 'lucide-react'
+import { Fragment, type ReactNode, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   MessageScroller,
@@ -14,13 +27,24 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { conversationsQuery, messagesQuery, sendMessage, setAiEnabled } from '@/lib/api'
+import { useAbility } from '@/hooks/use-ability'
+import {
+  conversationQuery,
+  invalidateConversations,
+  markConversationRead,
+  messagesQuery,
+  sendMessage,
+  setAiEnabled,
+  updateConversation,
+  usersQuery,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { CustomerOrders } from '../orders/customer-orders'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
+import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
+import { AssigneePicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
 
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
 const GROUP_GAP_MS = 5 * 60_000
@@ -42,53 +66,76 @@ function groupByDay(messages: MessageItem[]) {
   return groups
 }
 
+const runKey = (m: MessageItem) => `${m.senderType}:${m.isPrivate}:${m.sender?.id ?? ''}`
+
 /** Consecutive messages from the same sender within a few minutes read as one block; only the last shows its time. */
 function endsRun(messages: MessageItem[], index: number) {
   const current = messages[index]
   const next = messages[index + 1]
   if (!current || !next) return true
   return (
-    next.senderType !== current.senderType ||
+    runKey(next) !== runKey(current) ||
     new Date(next.createdAt).getTime() - new Date(current.createdAt).getTime() > GROUP_GAP_MS
   )
+}
+
+/** Shared conversation mutations with optimistic list refresh. */
+function useConversationActions(conversationId: string) {
+  const queryClient = useQueryClient()
+  const refresh = () => invalidateConversations(queryClient)
+  const update = useMutation({
+    mutationFn: (body: UpdateConversationBody) => updateConversation(conversationId, body),
+    onSuccess: refresh,
+    onError: (err) => toast.error(err.message),
+  })
+  const toggleAi = useMutation({
+    mutationFn: (enabled: boolean) => setAiEnabled(conversationId, enabled),
+    onSuccess: refresh,
+    onError: (err) => toast.error(err.message),
+  })
+  return { update, toggleAi }
 }
 
 export function ConversationView() {
   const { conversationId } = useParams({ from: '/_authenticated/inbox/$conversationId' })
   const queryClient = useQueryClient()
+  const ability = useAbility()
   const { data: messages = [] } = useQuery(messagesQuery(conversationId))
-  const { data: conversations = [] } = useQuery(conversationsQuery)
-  const conversation = conversations.find((c) => c.id === conversationId)
-  const [text, setText] = useState('')
+  const { data: conversation } = useQuery(conversationQuery(conversationId))
   const [showDetails, setShowDetails] = useState(true)
+  const { update, toggleAi } = useConversationActions(conversationId)
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['conversations'] })
+  // Opening a conversation (and every new message while it is open) marks it read.
+  const latest = messages.at(-1)?.id
+  useEffect(() => {
+    if (!latest) return
+    markConversationRead(conversationId)
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
+        void queryClient.invalidateQueries({ queryKey: ['conversation-counts'] })
+      })
+      .catch(() => {})
+  }, [conversationId, latest, queryClient])
+
   const send = useMutation({
-    mutationFn: (body: string) => sendMessage(conversationId, { text: body }),
+    mutationFn: (input: { text: string; private: boolean; mentions: string[] }) => sendMessage(conversationId, input),
     onSuccess: () => {
-      setText('')
-      void refresh()
+      void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
+      invalidateConversations(queryClient)
     },
   })
-  const toggleAi = useMutation({
-    mutationFn: (enabled: boolean) => setAiEnabled(conversationId, enabled),
-    onSuccess: refresh,
-  })
-
-  function onSubmit(e?: FormEvent) {
-    e?.preventDefault()
-    if (text.trim() && !send.isPending) send.mutate(text.trim())
-  }
 
   const name = conversation ? contactLabel(conversation.contact) : 'Conversation'
   const aiOn = conversation?.aiEnabled ?? false
+  const resolved = conversation?.status === 'resolved'
+  const canUpdate = ability.can('update', 'Conversation')
 
   return (
     <div className="flex min-w-0 flex-1">
       <section aria-label={`Conversation with ${name}`} className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <Button asChild size="icon-sm" variant="ghost" className="-ms-1 md:hidden">
-            <Link to="/inbox" aria-label="Back to inbox">
+            <Link to="/inbox" search={true} aria-label="Back to inbox">
               <ArrowLeft className="rtl:rotate-180" />
             </Link>
           </Button>
@@ -96,7 +143,7 @@ export function ConversationView() {
           <div className="flex min-w-0 items-baseline gap-2">
             <span className="truncate text-sm font-semibold">{name}</span>
             {conversation && (
-              <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+              <span className="hidden truncate text-xs text-muted-foreground lg:inline">
                 {channelMeta[conversation.channel].label}
                 {conversation.contact.phone && ` · ${conversation.contact.phone}`}
               </span>
@@ -105,18 +152,48 @@ export function ConversationView() {
 
           {conversation && (
             <div className="ms-auto flex items-center gap-1.5">
-              <span
-                className={cn(
-                  'hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium sm:flex',
-                  aiOn ? 'bg-ai-soft text-ai' : 'bg-warning/15 text-warning',
-                )}
-              >
-                {aiOn ? <Bot className="size-3.5" /> : <UserRound className="size-3.5" />}
-                {aiOn ? 'AI replying' : 'You’re handling'}
-              </span>
-              <Button size="sm" variant="outline" disabled={toggleAi.isPending} onClick={() => toggleAi.mutate(!aiOn)}>
-                {aiOn ? 'Take over' : 'Hand back to AI'}
-              </Button>
+              {ability.can('assign', 'Conversation') && (
+                <AssigneePicker
+                  value={conversation.assignee?.id ?? null}
+                  onChange={(assigneeUserId) => update.mutate({ assigneeUserId })}
+                >
+                  <Button size="sm" variant="ghost" className="hidden gap-1.5 px-2 sm:inline-flex">
+                    {conversation.assignee ? (
+                      <ContactAvatar name={conversation.assignee.name} size="sm" className="[&>span]:size-5" />
+                    ) : (
+                      <span className="flex size-5 items-center justify-center rounded-full border border-dashed">
+                        <UserRound className="size-3 text-muted-foreground" />
+                      </span>
+                    )}
+                    <span className="max-w-24 truncate">{conversation.assignee?.name ?? 'Assign'}</span>
+                    <ChevronDown className="size-3 text-muted-foreground" />
+                  </Button>
+                </AssigneePicker>
+              )}
+
+              {canUpdate && !resolved && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={toggleAi.isPending}
+                  onClick={() => toggleAi.mutate(!aiOn)}
+                  className={cn(aiOn ? 'text-foreground' : 'text-ai')}
+                >
+                  {aiOn ? <UserRound /> : <Bot />}
+                  <span className="hidden sm:inline">{aiOn ? 'Take over' : 'Hand to AI'}</span>
+                </Button>
+              )}
+              {canUpdate && (
+                <Button
+                  size="sm"
+                  variant={resolved ? 'outline' : 'default'}
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ status: resolved ? 'open' : 'resolved' })}
+                >
+                  {resolved ? <RotateCcw /> : <Check />}
+                  {resolved ? 'Reopen' : 'Resolve'}
+                </Button>
+              )}
 
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -124,7 +201,7 @@ export function ConversationView() {
                     size="icon-sm"
                     variant="ghost"
                     className="hidden xl:inline-flex"
-                    aria-label={showDetails ? 'Hide customer details' : 'Show customer details'}
+                    aria-label={showDetails ? 'Hide details' : 'Show details'}
                     aria-pressed={showDetails}
                     onClick={() => setShowDetails((v) => !v)}
                   >
@@ -135,23 +212,30 @@ export function ConversationView() {
               </Tooltip>
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button size="icon-sm" variant="ghost" className="xl:hidden" aria-label="Customer details">
+                  <Button size="icon-sm" variant="ghost" className="xl:hidden" aria-label="Details">
                     <Info />
                   </Button>
                 </SheetTrigger>
                 <SheetContent className="gap-0 overflow-y-auto p-0">
                   <SheetHeader className="border-b">
-                    <SheetTitle className="text-sm">Customer</SheetTitle>
+                    <SheetTitle className="text-sm">Details</SheetTitle>
                     <SheetDescription className="sr-only">
-                      What the AI and your team know about {name}.
+                      Conversation, customer and orders for {name}.
                     </SheetDescription>
                   </SheetHeader>
-                  <DetailsPanel contactId={conversation.contact.id} />
+                  <DetailsPanel conversation={conversation} />
                 </SheetContent>
               </Sheet>
             </div>
           )}
         </header>
+
+        {resolved && (
+          <div className="flex shrink-0 items-center justify-center gap-1.5 border-b bg-success/8 px-4 py-1.5 text-xs text-success">
+            <Check className="size-3.5" />
+            Resolved. A new message from the customer reopens it and the AI picks it up.
+          </div>
+        )}
 
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">
@@ -179,56 +263,141 @@ export function ConversationView() {
           </MessageScroller>
         </MessageScrollerProvider>
 
-        <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
-          <div className="rounded-lg border bg-background shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
-            <textarea
-              aria-label={`Reply to ${name}`}
-              placeholder={`Reply to ${name}…`}
-              value={text}
-              rows={1}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  onSubmit()
-                }
-              }}
-              className="field-sizing-content block max-h-48 min-h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm outline-none placeholder:text-faint-foreground"
-            />
-            <div className="flex items-center gap-2 px-2 pb-2">
-              <span className="ps-1 text-xs text-faint-foreground">
-                {aiOn ? 'The AI keeps replying until you take over.' : 'Enter to send · Shift+Enter for a new line'}
-              </span>
-              <Button
-                type="submit"
-                size="icon-sm"
-                className="ms-auto rounded-full"
-                disabled={send.isPending || !text.trim()}
-                aria-label="Send"
-              >
-                {send.isPending ? <Spinner /> : <ArrowUp />}
-              </Button>
-            </div>
-          </div>
-          {send.error && <p className="mt-1.5 text-xs text-destructive">Not sent: {send.error.message}</p>}
-        </form>
+        {ability.can('create', 'Message') && (
+          <Composer
+            key={conversationId}
+            contactName={conversation?.contact.name ?? null}
+            aiOn={aiOn}
+            pending={send.isPending}
+            error={send.error?.message}
+            onSend={(text, options) => send.mutateAsync({ text, ...options })}
+          />
+        )}
       </section>
 
       {conversation && showDetails && (
-        <aside aria-label="Customer details" className="hidden w-80 shrink-0 overflow-y-auto border-s xl:block">
-          <DetailsPanel contactId={conversation.contact.id} />
+        <aside aria-label="Details" className="hidden w-80 shrink-0 overflow-y-auto border-s xl:block">
+          <DetailsPanel conversation={conversation} />
         </aside>
       )}
     </div>
   )
 }
 
-function DetailsPanel({ contactId }: { contactId: string }) {
+function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-8 grid-cols-[5.5rem_1fr] items-center gap-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+
+const statusText = { open: 'Open', pending: 'Waiting on team', resolved: 'Resolved' } as const
+
+function DetailsPanel({ conversation }: { conversation: ConversationListItem }) {
+  const ability = useAbility()
+  const colorFor = useLabelColors()
+  const { update } = useConversationActions(conversation.id)
+  const setLabels = (labels: string[]) => update.mutate({ labels })
+  const canUpdate = ability.can('update', 'Conversation')
+
   return (
     <div className="flex flex-col divide-y">
-      <CustomerPanel contactId={contactId} />
-      <CustomerOrders contactId={contactId} />
+      <section className="flex flex-col gap-1 p-4" aria-label="Conversation">
+        <h3 className="mb-1 text-[13px] font-semibold">Conversation</h3>
+        <DetailRow label="Status">
+          <span className="flex items-center gap-1.5 text-[13px]">
+            <span
+              className={cn(
+                'size-2 rounded-full',
+                conversation.status === 'resolved'
+                  ? 'bg-success'
+                  : conversation.status === 'pending'
+                    ? 'bg-warning'
+                    : 'bg-ai',
+              )}
+            />
+            {statusText[conversation.status]}
+            <span className="text-faint-foreground">· {conversation.aiEnabled ? 'AI replying' : 'Team replying'}</span>
+          </span>
+        </DetailRow>
+        <DetailRow label="Assignee">
+          {ability.can('assign', 'Conversation') ? (
+            <AssigneePicker
+              align="start"
+              value={conversation.assignee?.id ?? null}
+              onChange={(assigneeUserId) => update.mutate({ assigneeUserId })}
+            >
+              <button
+                type="button"
+                className="-ms-1.5 flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-accent"
+              >
+                {conversation.assignee ? (
+                  <>
+                    <ContactAvatar name={conversation.assignee.name} size="sm" className="[&>span]:size-5" />
+                    <span className="truncate">{conversation.assignee.name}</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">Unassigned</span>
+                )}
+                <ChevronDown className="size-3 text-muted-foreground" />
+              </button>
+            </AssigneePicker>
+          ) : (
+            <span className="text-[13px]">{conversation.assignee?.name ?? 'Unassigned'}</span>
+          )}
+        </DetailRow>
+        <DetailRow label="Labels">
+          <div className="flex flex-wrap items-center gap-1 py-1">
+            {conversation.labels.map((l) => (
+              <LabelChip
+                key={l}
+                name={l}
+                color={colorFor(l)}
+                onRemove={canUpdate ? () => setLabels(conversation.labels.filter((x) => x !== l)) : undefined}
+              />
+            ))}
+            {canUpdate && (
+              <LabelPicker value={conversation.labels} onChange={setLabels}>
+                <button
+                  type="button"
+                  aria-label="Add label"
+                  className="inline-flex h-5 items-center gap-0.5 rounded-full border border-dashed px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <Plus className="size-3" />
+                  {conversation.labels.length === 0 && 'Add'}
+                </button>
+              </LabelPicker>
+            )}
+          </div>
+        </DetailRow>
+      </section>
+      <CustomerPanel contactId={conversation.contact.id} />
+      <CustomerOrders contactId={conversation.contact.id} />
     </div>
+  )
+}
+
+/** Highlights "@Name" for teammates mentioned in a note. */
+function NoteText({ content, mentions }: { content: string; mentions: string[] }) {
+  const { data: users = [] } = useQuery(usersQuery)
+  const names = users.filter((u) => mentions.includes(u.id)).map((u) => `@${u.name}`)
+  if (names.length === 0) return <>{content}</>
+  const pattern = new RegExp(`(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g')
+  return (
+    <>
+      {content.split(pattern).map((part, i) =>
+        names.includes(part) ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: split parts have no stable id
+          <span key={i} className="rounded bg-warning/20 px-0.5 font-medium">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
   )
 }
 
@@ -236,15 +405,32 @@ function MessageRow({ message: m, last }: { message: MessageItem; last: boolean 
   if (m.senderType === 'system') {
     return (
       <div className="my-3 flex justify-center">
-        <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+        <span className="max-w-[90%] rounded-full bg-muted px-3 py-1 text-center text-xs text-muted-foreground">
           {m.content} · {format(new Date(m.createdAt), 'h:mm a')}
         </span>
       </div>
     )
   }
 
+  if (m.isPrivate) {
+    return (
+      <div className={cn('flex flex-col items-end', last ? 'mb-3' : 'mb-0.5')}>
+        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]">
+          <NoteText content={m.content} mentions={m.mentions} />
+        </div>
+        {last && (
+          <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
+            <Lock className="size-3 text-warning" />
+            Note · {m.sender?.name ?? 'Teammate'} · {format(new Date(m.createdAt), 'h:mm a')}
+          </span>
+        )}
+      </div>
+    )
+  }
+
   const inbound = m.direction === 'inbound'
   const failed = m.status === 'failed'
+  const who = m.senderType === 'user' && m.sender ? m.sender.name : senderLabel[m.senderType]
   return (
     <div className={cn('flex flex-col', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
       <div
@@ -262,7 +448,7 @@ function MessageRow({ message: m, last }: { message: MessageItem; last: boolean 
       {last && (
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
           {m.senderType === 'ai' && <Sparkles className="size-3 text-ai" />}
-          {senderLabel[m.senderType]} · {format(new Date(m.createdAt), 'h:mm a')}
+          {who} · {format(new Date(m.createdAt), 'h:mm a')}
           {!inbound && m.status !== 'sent' && m.status !== 'received' && (
             <span className={cn(failed && 'font-medium text-destructive')}>· {failed ? 'Not sent' : m.status}</span>
           )}

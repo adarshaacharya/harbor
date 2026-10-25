@@ -158,7 +158,7 @@ function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: ()
     mutationFn: (body: UpdateContactBody) => updateContact(profile.id, body),
     onSuccess: (updated) => {
       queryClient.setQueryData(['contacts', profile.id], updated)
-      void queryClient.invalidateQueries({ queryKey: ['conversations'], exact: true })
+      void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
       toast.success('Customer saved')
       onDone()
     },

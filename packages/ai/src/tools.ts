@@ -3,6 +3,7 @@ import {
   conversations,
   eq,
   getDb,
+  labels,
   listOrders,
   mergeCustomerProfile,
   OrderError,
@@ -27,6 +28,8 @@ function fromContext(context: ToolContext, key: keyof AgentContext) {
 const conversationIdFrom = (context: ToolContext) => fromContext(context, 'conversationId')
 
 async function addLabel(conversationId: string, label: string) {
+  // New labels the AI invents show up in label settings, where the team can recolour or merge them.
+  await getDb().insert(labels).values({ name: label }).onConflictDoNothing()
   await getDb()
     .update(conversations)
     .set({ labels: sql`array(select distinct unnest(${conversations.labels} || array[${label}]::text[]))` })

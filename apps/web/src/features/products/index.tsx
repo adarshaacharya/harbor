@@ -32,6 +32,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { useAbility } from '@/hooks/use-ability'
 import { createProduct, deleteProduct, productsQuery, updateVariant } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -41,6 +42,7 @@ export function Products() {
   const { data: products = [], isPending, error } = useQuery(productsQuery)
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
+  const ability = useAbility()
 
   const query = search.trim().toLowerCase()
   const filtered = products.filter(
@@ -66,10 +68,12 @@ export function Products() {
           )
         }
         actions={
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus data-icon="inline-start" />
-            Add product
-          </Button>
+          ability.can('create', 'Product') && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus data-icon="inline-start" />
+              Add product
+            </Button>
+          )
         }
       />
       <div className="flex shrink-0 items-center gap-3 border-b px-3 py-2 md:px-4">
@@ -102,7 +106,7 @@ export function Products() {
               <EmptyTitle>No products yet</EmptyTitle>
               <EmptyDescription>Add your first product so the AI can quote prices and stock.</EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
+            <EmptyContent hidden={!ability.can('create', 'Product')}>
               <Button size="sm" onClick={() => setAdding(true)}>
                 Add product
               </Button>
@@ -147,6 +151,7 @@ export function Products() {
 function ProductRows({ product }: { product: ProductItem }) {
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
+  const canDelete = useAbility().can('delete', 'Product')
   const remove = useMutation({
     mutationFn: () => deleteProduct(product.id),
     onSuccess: () => {
@@ -168,38 +173,42 @@ function ProductRows({ product }: { product: ProductItem }) {
           )}
         </td>
         <td className="px-2 py-2 text-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${product.name}`}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
-                <Trash2 />
-                Delete product
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <AlertDialog open={confirming} onOpenChange={setConfirming}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete {product.name}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  The AI stops offering it right away. Past orders keep their item names and prices.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep it</AlertDialogCancel>
-                <AlertDialogAction
-                  className={buttonVariants({ variant: 'destructive' })}
-                  onClick={() => remove.mutate()}
-                >
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {canDelete && (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${product.name}`}>
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+                    <Trash2 />
+                    Delete product
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <AlertDialog open={confirming} onOpenChange={setConfirming}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete {product.name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      The AI stops offering it right away. Past orders keep their item names and prices.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Keep it</AlertDialogCancel>
+                    <AlertDialogAction
+                      className={buttonVariants({ variant: 'destructive' })}
+                      onClick={() => remove.mutate()}
+                    >
+                      Delete
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
+          )}
         </td>
       </tr>
       {product.variants.map((v) => (

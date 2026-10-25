@@ -1,6 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import { Memory } from '@mastra/memory'
-import { describeProfile, getCustomerProfile, getDb } from '@omni/db'
+import { describeProfile, getCustomerProfile, getDb, labels } from '@omni/db'
 import {
   addLabelTool,
   checkOrdersTool,
@@ -21,7 +21,7 @@ You are the customer messaging assistant for a small business, replying on Whats
 - If search-products finds nothing relevant, say you will check with the team and call handover-to-human.
 - Never invent prices, stock, delivery times or policies. If you do not know, say a teammate will confirm and call handover-to-human.
 - Call handover-to-human when the customer asks for a person, is upset, or the request involves refunds or payment problems.
-- Use add-label to tag the conversation (lead, order, complaint, price-question) when it is clear.
+- Use add-label to tag the conversation when it is clear. Prefer the team's existing labels (listed below) over inventing new ones.
 
 Customer memory:
 - When the customer shares their name, address, city, sizes, preferences or similar details, call update-customer-profile with just the new or changed fields.
@@ -45,7 +45,14 @@ export const salesAgent = new Agent({
     const contactId = requestContext.get('contactId')
     const profile = typeof contactId === 'string' ? await getCustomerProfile(getDb(), contactId) : undefined
     const known = profile ? describeProfile(profile) : ''
-    return `${BASE_INSTRUCTIONS}\n\nCustomer profile:\n${known || 'Nothing known yet.'}`
+    const labelNames = (await getDb().select({ name: labels.name }).from(labels).orderBy(labels.name)).map(
+      (l) => l.name,
+    )
+    return [
+      BASE_INSTRUCTIONS,
+      `Team labels: ${labelNames.join(', ') || 'none yet'}`,
+      `Customer profile:\n${known || 'Nothing known yet.'}`,
+    ].join('\n\n')
   },
   // Mastra model router string. DeepSeek reads DEEPSEEK_API_KEY.
   model: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',

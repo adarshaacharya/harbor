@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { type OrderAction, updateOrderStatus } from '@/lib/api'
+import { invalidateConversations, type OrderAction, updateOrderStatus } from '@/lib/api'
 import { defaultMessage, itemCount } from './order-utils'
 
 /** The buttons that move an order forward, each behind a dialog with an optional customer message. */
@@ -92,7 +92,7 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
     onSuccess: () => {
       toast.success(`Order #${order.number} ${copy[action].done}`)
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      invalidateConversations(queryClient)
       onDone()
     },
   })

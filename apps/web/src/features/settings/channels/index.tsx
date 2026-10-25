@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { useAbility } from '@/hooks/use-ability'
 import { createWidgetInbox, inboxesQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
 
@@ -42,16 +43,19 @@ const copy = (text: string, label: string) =>
 export function SettingsChannels() {
   const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
   const [creating, setCreating] = useState(false)
+  const ability = useAbility()
 
   return (
     <ContentSection
       title="Channels"
       desc="Where customers reach you. Every channel lands in the same inbox."
       action={
-        <Button size="sm" onClick={() => setCreating(true)}>
-          <Plus data-icon="inline-start" />
-          Add website chat
-        </Button>
+        ability.can('create', 'Inbox') && (
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus data-icon="inline-start" />
+            Add website chat
+          </Button>
+        )
       }
     >
       <div className="flex flex-col gap-4">

@@ -1,20 +1,28 @@
 import type {
   CancelOrderBody,
+  CannedResponseBody,
+  CannedResponseItem,
+  ConversationCounts,
+  ConversationFilters,
   ConversationListItem,
   CreateProductBody,
   CreateWidgetInboxBody,
   CustomerProfile,
   InboxItem,
+  LabelBody,
+  LabelItem,
   MessageItem,
   OrderActionBody,
   OrderStatus,
   OrderView,
   ProductItem,
   SendMessageBody,
+  TeamMember,
   UpdateContactBody,
+  UpdateConversationBody,
   UpdateVariantBody,
 } from '@omni/shared'
-import { queryOptions } from '@tanstack/react-query'
+import { type QueryClient, queryOptions } from '@tanstack/react-query'
 
 export class ApiError extends Error {
   constructor(
@@ -41,15 +49,35 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 // WebSocket events (useRealtime) trigger refetches; this slow poll is only a safety net.
 const LIVE_INTERVAL_MS = 60_000
 
-export const conversationsQuery = queryOptions({
-  queryKey: ['conversations'],
-  queryFn: () => request<ConversationListItem[]>('/conversations'),
-  refetchInterval: LIVE_INTERVAL_MS,
-})
+const toQuery = (params: Record<string, string | undefined>) => {
+  const entries = Object.entries(params).filter((e): e is [string, string] => Boolean(e[1]))
+  return entries.length ? `?${new URLSearchParams(entries)}` : ''
+}
+
+export const conversationListQuery = (filters: ConversationFilters) =>
+  queryOptions({
+    queryKey: ['conversation-list', filters],
+    queryFn: () => request<ConversationListItem[]>(`/conversations${toQuery(filters)}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+    placeholderData: (previous) => previous,
+  })
+
+export const conversationCountsQuery = (status: NonNullable<ConversationFilters['status']> = 'active') =>
+  queryOptions({
+    queryKey: ['conversation-counts', status],
+    queryFn: () => request<ConversationCounts>(`/conversations/counts?status=${status}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const conversationQuery = (conversationId: string) =>
+  queryOptions({
+    queryKey: ['conversation', conversationId],
+    queryFn: () => request<ConversationListItem>(`/conversations/${conversationId}`),
+  })
 
 export const messagesQuery = (conversationId: string) =>
   queryOptions({
-    queryKey: ['conversations', conversationId, 'messages'],
+    queryKey: ['messages', conversationId],
     queryFn: () => request<MessageItem[]>(`/conversations/${conversationId}/messages`),
     refetchInterval: LIVE_INTERVAL_MS,
   })
@@ -65,6 +93,53 @@ export const setAiEnabled = (conversationId: string, enabled: boolean) =>
     method: 'POST',
     body: JSON.stringify({ enabled }),
   })
+
+export const updateConversation = (conversationId: string, body: UpdateConversationBody) =>
+  request<{ id: string }>(`/conversations/${conversationId}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const markConversationRead = (conversationId: string) =>
+  request<void>(`/conversations/${conversationId}/read`, { method: 'POST' })
+
+export const usersQuery = queryOptions({
+  queryKey: ['users'],
+  queryFn: () => request<TeamMember[]>('/users'),
+  staleTime: 60_000,
+})
+
+export const labelsQuery = queryOptions({
+  queryKey: ['labels'],
+  queryFn: () => request<LabelItem[]>('/labels'),
+  staleTime: 30_000,
+})
+
+export const createLabel = (body: LabelBody) =>
+  request<LabelItem>('/labels', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateLabel = (id: string, body: Partial<LabelBody>) =>
+  request<LabelItem>(`/labels/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteLabel = (id: string) => request<void>(`/labels/${id}`, { method: 'DELETE' })
+
+export const cannedResponsesQuery = queryOptions({
+  queryKey: ['canned-responses'],
+  queryFn: () => request<CannedResponseItem[]>('/canned-responses'),
+  staleTime: 30_000,
+})
+
+export const createCannedResponse = (body: CannedResponseBody) =>
+  request<{ id: string }>('/canned-responses', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateCannedResponse = (id: string, body: Partial<CannedResponseBody>) =>
+  request<{ id: string }>(`/canned-responses/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteCannedResponse = (id: string) => request<void>(`/canned-responses/${id}`, { method: 'DELETE' })
+
+/** Refetches everything that shows conversations: the list, tab counts and thread headers. */
+export function invalidateConversations(queryClient: QueryClient) {
+  for (const key of ['conversation-list', 'conversation-counts', 'conversation']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}
 
 export const productsQuery = queryOptions({
   queryKey: ['products'],

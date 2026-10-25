@@ -19,8 +19,32 @@ export type SendMessageJob = { messageId: string }
 
 export const sendMessageBody = z.object({
   text: z.string().trim().min(1).max(4096),
+  /** A private note for teammates instead of a reply to the customer. */
+  private: z.boolean().optional(),
+  /** User ids @mentioned in a note. */
+  mentions: z.array(z.string().max(64)).max(20).optional(),
 })
 export type SendMessageBody = z.infer<typeof sendMessageBody>
+
+/** Inbox list filters. "active" = open or pending. */
+export const conversationFilters = z.object({
+  view: z.enum(['mine', 'unassigned', 'all']).default('all'),
+  status: z.enum(['active', 'resolved', 'all']).default('active'),
+  channel: z.enum(CHANNELS).optional(),
+  label: z.string().max(60).optional(),
+  handler: z.enum(['ai', 'human']).optional(),
+  q: z.string().trim().max(100).optional(),
+})
+export type ConversationFilters = z.input<typeof conversationFilters>
+
+export type ConversationCounts = { mine: number; unassigned: number; all: number; unread: number }
+
+export const updateConversationBody = z.object({
+  status: z.enum(CONVERSATION_STATUSES).optional(),
+  assigneeUserId: z.string().max(64).nullable().optional(),
+  labels: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+})
+export type UpdateConversationBody = z.infer<typeof updateConversationBody>
 
 export type ConversationListItem = {
   id: string
@@ -31,15 +55,63 @@ export type ConversationListItem = {
   contact: { id: string; name: string | null; phone: string | null }
   lastMessage: string | null
   lastMessageSender: 'contact' | 'user' | 'ai' | 'system' | null
+  assignee: { id: string; name: string } | null
+  labels: string[]
+  unreadCount: number
 }
 
 export type MessageItem = {
   id: string
   direction: 'inbound' | 'outbound'
   senderType: 'contact' | 'user' | 'ai' | 'system'
+  /** The teammate who wrote it, for replies and notes. */
+  sender: { id: string; name: string } | null
   content: string
   status: string
+  isPrivate: boolean
+  mentions: string[]
   createdAt: string
+}
+
+export type TeamMember = { id: string; name: string; email: string; image: string | null; role: string }
+
+export type LabelItem = { id: string; name: string; color: string; description: string | null; count: number }
+
+export const labelBody = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u, 'Letters, numbers, spaces, - and _'),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Hex colour, e.g. #3B82F6'),
+  description: z.string().trim().max(200).nullable().optional(),
+})
+export type LabelBody = z.infer<typeof labelBody>
+
+export type CannedResponseItem = {
+  id: string
+  shortcut: string
+  content: string
+  createdBy: { id: string; name: string } | null
+  updatedAt: string
+}
+
+export const cannedResponseBody = z.object({
+  shortcut: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[a-z0-9][a-z0-9_-]*$/, 'Lowercase letters, numbers, - and _'),
+  content: z.string().trim().min(1).max(2000),
+})
+export type CannedResponseBody = z.infer<typeof cannedResponseBody>
+
+/** Fills {{name}} and {{first_name}} in a saved reply. */
+export function fillTemplate(content: string, contact: { name: string | null }) {
+  const name = contact.name?.trim() || ''
+  return content.replace(/\{\{\s*first_name\s*\}\}/gi, name.split(/\s+/)[0] ?? '').replace(/\{\{\s*name\s*\}\}/gi, name)
 }
 
 export const variantInput = z.object({

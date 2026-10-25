@@ -22,6 +22,9 @@ importers:
 
   apps/server:
     dependencies:
+      "@casl/ability":
+        specifier: ^7.0.2
+        version: 7.0.2
       "@hono/node-server":
         specifier: ^2.1.5
         version: 2.1.5(hono@4.13.13)
@@ -71,6 +74,9 @@ importers:
 
   apps/web:
     dependencies:
+      "@casl/ability":
+        specifier: ^7.0.2
+        version: 7.0.2
       "@fontsource-variable/inter":
         specifier: ^5.3.0
         version: 5.3.0
@@ -326,6 +332,9 @@ importers:
 
   packages/shared:
     dependencies:
+      "@casl/ability":
+        specifier: ^7.0.2
+        version: 7.0.2
       better-auth:
         specifier: ^1.7.12
         version: 1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)
@@ -642,6 +651,10 @@ packages:
     engines: { node: ">=14.21.3" }
     cpu: [x64]
     os: [win32]
+
+  "@casl/ability@7.0.2":
+    resolution:
+      { integrity: sha512-NOYbLTaw080a1Na4CpBtyGpL+i9NZhtGGt/tPrrNpLEv8EawFusHZCgc58ewyPBiZ0NER0iudB0et+IP8xJbLg== }
 
   "@chat-adapter/catalog@4.43.0":
     resolution:
@@ -3108,6 +3121,22 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  "@ucast/core@2.0.0":
+    resolution:
+      { integrity: sha512-4XVx6LzPXZGvnZO5jp39cm/G4UvuwvEdtmg+9+4+zl6uFkCcB7UJacvtMYeBE56GJVT99Zqy6Pii7dGJq3Kz9Q== }
+
+  "@ucast/js@4.0.1":
+    resolution:
+      { integrity: sha512-9O5xPBvwEWQk2WvO69Eh2WJB8QljVZ2vRVdFvfnKjlZwWXcYxp1lqLBhwXBU1AtuSgCvKhJPkXdjKJggUmAmQQ== }
+
+  "@ucast/mongo2js@2.0.0":
+    resolution:
+      { integrity: sha512-vNBZzRnsfLr/TSxEoxz6W6hHQ5tmWsfEeC0nCq5z8RezC1AqIRy3cfHm8AGvlGtcn+cTSFQcZremfqnz6wm+nQ== }
+
+  "@ucast/mongo@3.0.0":
+    resolution:
+      { integrity: sha512-kwuSH+kdB4GCR0LGhy/PEDm4PCflur89AlK82kNiYD0FvsA8A/p+0sx7m+/R8mMFAlmlkAd3VXp7sM/cLLYWYg== }
+
   "@vitejs/plugin-react@6.1.2":
     resolution:
       { integrity: sha512-fhJNGUdscQa4HkI0xFxwonWyhnVReCPDbXI7FH7jmzpnVCrFQI7PRrhWecO263610vOrs9tr2Y4xcf8uAdFxbw== }
@@ -5257,6 +5286,10 @@ snapshots:
   "@biomejs/cli-win32-x64@2.6.3":
     optional: true
 
+  "@casl/ability@7.0.2":
+    dependencies:
+      "@ucast/mongo2js": 2.0.0
+
   "@chat-adapter/catalog@4.43.0": {}
 
   "@corvu/utils@0.4.2(solid-js@1.9.17)":
@@ -7003,6 +7036,22 @@ snapshots:
 
   "@typescript/typescript-win32-x64@7.0.2":
     optional: true
+
+  "@ucast/core@2.0.0": {}
+
+  "@ucast/js@4.0.1":
+    dependencies:
+      "@ucast/core": 2.0.0
+
+  "@ucast/mongo2js@2.0.0":
+    dependencies:
+      "@ucast/core": 2.0.0
+      "@ucast/js": 4.0.1
+      "@ucast/mongo": 3.0.0
+
+  "@ucast/mongo@3.0.0":
+    dependencies:
+      "@ucast/core": 2.0.0
 
   "@vitejs/plugin-react@6.1.2(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))":
     dependencies:

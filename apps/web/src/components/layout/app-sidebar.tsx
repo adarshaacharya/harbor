@@ -14,7 +14,7 @@ import {
 import { useLayout } from '@/context/layout-provider'
 import { useSearch } from '@/context/search-provider'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { orderCountsQuery } from '@/lib/api'
+import { conversationCountsQuery, orderCountsQuery } from '@/lib/api'
 import { sidebarData } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
@@ -23,14 +23,19 @@ export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const { setOpen: setSearchOpen } = useSearch()
   const user = useCurrentUser()
-  // Orders waiting for approval show as a count next to Orders.
-  const { data: counts } = useQuery(orderCountsQuery)
-  const pending = counts?.pending ?? 0
+  // Unread conversations next to Inbox, orders waiting for approval next to Orders.
+  const { data: orderCounts } = useQuery(orderCountsQuery)
+  const { data: conversationCounts } = useQuery(conversationCountsQuery('active'))
+  const badges: Record<string, number> = {
+    '/inbox': conversationCounts?.unread ?? 0,
+    '/orders': orderCounts?.pending ?? 0,
+  }
   const navGroups = sidebarData.navGroups.map((group) => ({
     ...group,
-    items: group.items.map((item) =>
-      item.url === '/orders' && pending > 0 ? { ...item, badge: String(pending) } : item,
-    ),
+    items: group.items.map((item) => {
+      const count = typeof item.url === 'string' ? badges[item.url] : undefined
+      return count ? { ...item, badge: String(count) } : item
+    }),
   }))
 
   return (

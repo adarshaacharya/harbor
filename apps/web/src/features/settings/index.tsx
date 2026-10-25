@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router'
-import { Palette, Radio, Users } from 'lucide-react'
+import { Palette, Radio, Tag, Users, Zap } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
 import { SidebarNav } from './components/sidebar-nav'
 
@@ -9,6 +9,8 @@ const sections = [
     items: [
       { title: 'Channels', href: '/settings/channels', icon: Radio },
       { title: 'Team', href: '/settings/team', icon: Users },
+      { title: 'Labels', href: '/settings/labels', icon: Tag },
+      { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap },
     ],
   },
   {

@@ -1,0 +1,200 @@
+import type { CannedResponseItem } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { MoreHorizontal, Pencil, Plus, Trash2, Zap } from 'lucide-react'
+import { type FormEvent, useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { Textarea } from '@/components/ui/textarea'
+import { useAbility } from '@/hooks/use-ability'
+import { cannedResponsesQuery, createCannedResponse, deleteCannedResponse, updateCannedResponse } from '@/lib/api'
+import { ContentSection } from '../components/content-section'
+
+export function SettingsCanned() {
+  const { data: items = [], isPending } = useQuery(cannedResponsesQuery)
+  const ability = useAbility()
+  const [editing, setEditing] = useState<CannedResponseItem | 'new' | null>(null)
+
+  return (
+    <ContentSection
+      title="Saved replies"
+      desc="Answers you send often. In any chat, type / and the shortcut to insert one."
+      action={
+        ability.can('create', 'CannedResponse') && (
+          <Button size="sm" onClick={() => setEditing('new')}>
+            <Plus data-icon="inline-start" />
+            New reply
+          </Button>
+        )
+      }
+    >
+      {isPending && <Skeleton className="h-40 w-full" />}
+      {!isPending && items.length === 0 && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Zap />
+            </EmptyMedia>
+            <EmptyTitle>No saved replies yet</EmptyTitle>
+            <EmptyDescription>
+              Save answers like delivery times, payment options or your return policy.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      {items.length > 0 && (
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {items.map((item) => (
+            <CannedRow key={item.id} item={item} onEdit={() => setEditing(item)} />
+          ))}
+        </ul>
+      )}
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-lg">
+          {editing !== null && (
+            <CannedForm
+              key={editing === 'new' ? 'new' : editing.id}
+              item={editing === 'new' ? null : editing}
+              onDone={() => setEditing(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </ContentSection>
+  )
+}
+
+function CannedRow({ item, onEdit }: { item: CannedResponseItem; onEdit: () => void }) {
+  const queryClient = useQueryClient()
+  const ability = useAbility()
+  const subject = { __type: 'CannedResponse' as const, createdByUserId: item.createdBy?.id ?? null }
+  const canEdit = ability.can('update', subject)
+  const canDelete = ability.can('delete', subject)
+  const remove = useMutation({
+    mutationFn: () => deleteCannedResponse(item.id),
+    onSuccess: () => {
+      toast.success(`Deleted /${item.shortcut}`)
+      void queryClient.invalidateQueries({ queryKey: ['canned-responses'] })
+    },
+  })
+
+  return (
+    <li className="flex items-start gap-3 px-3 py-3">
+      <code className="mt-0.5 shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs">/{item.shortcut}</code>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="line-clamp-2 text-[13px] whitespace-pre-wrap">{item.content}</p>
+        {item.createdBy && <span className="text-xs text-faint-foreground">by {item.createdBy.name}</span>}
+      </div>
+      {(canEdit || canDelete) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon-sm" variant="ghost" aria-label={`Actions for /${item.shortcut}`}>
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {canEdit && (
+              <DropdownMenuItem onClick={onEdit}>
+                <Pencil />
+                Edit
+              </DropdownMenuItem>
+            )}
+            {canDelete && (
+              <DropdownMenuItem variant="destructive" onClick={() => remove.mutate()}>
+                <Trash2 />
+                Delete
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </li>
+  )
+}
+
+function CannedForm({ item, onDone }: { item: CannedResponseItem | null; onDone: () => void }) {
+  const queryClient = useQueryClient()
+  const [shortcut, setShortcut] = useState(item?.shortcut ?? '')
+  const [content, setContent] = useState(item?.content ?? '')
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { shortcut: shortcut.trim(), content: content.trim() }
+      return item ? updateCannedResponse(item.id, body) : createCannedResponse(body)
+    },
+    onSuccess: () => {
+      toast.success(item ? 'Saved reply updated' : `Created /${shortcut.trim()}`)
+      void queryClient.invalidateQueries({ queryKey: ['canned-responses'] })
+      onDone()
+    },
+  })
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    save.mutate()
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-6">
+      <DialogHeader>
+        <DialogTitle>{item ? 'Edit saved reply' : 'New saved reply'}</DialogTitle>
+        <DialogDescription>Teammates insert it by typing / and the shortcut in the reply box.</DialogDescription>
+      </DialogHeader>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="canned-shortcut">Shortcut</FieldLabel>
+          <div className="flex items-center rounded-md border focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+            <span className="ps-3 text-[13px] text-muted-foreground">/</span>
+            <input
+              id="canned-shortcut"
+              required
+              maxLength={40}
+              placeholder="delivery"
+              value={shortcut}
+              onChange={(e) => setShortcut(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
+              className="h-9 flex-1 bg-transparent px-1 text-sm outline-none"
+            />
+          </div>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="canned-content">Reply</FieldLabel>
+          <Textarea
+            id="canned-content"
+            required
+            rows={5}
+            maxLength={2000}
+            placeholder="Hi {{first_name}}! We deliver inside the valley in 1–2 days."
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+          />
+          <FieldDescription>
+            <code className="text-xs">{'{{name}}'}</code> and <code className="text-xs">{'{{first_name}}'}</code> are
+            replaced with the customer’s name.
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
+      {save.error && <p className="text-[13px] text-destructive">{save.error.message}</p>}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={save.isPending || !shortcut.trim() || !content.trim()}>
+          {save.isPending && <Spinner data-icon="inline-start" />}
+          {item ? 'Save' : 'Create'}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
