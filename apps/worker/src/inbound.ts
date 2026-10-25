@@ -12,16 +12,20 @@ import {
   messages,
   webhookEvents,
 } from '@omni/db'
-import { type AiReplyJob, QUEUES } from '@omni/shared'
+import { type AiReplyJob, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
 
+export type Adapters = Partial<Record<Channel, ChannelAdapter>>
+
 /** Turns one stored webhook event into contacts, conversations and messages, then queues AI replies. */
-export async function processInboundEvent(db: Db, boss: PgBoss, adapter: ChannelAdapter, eventId: string) {
+export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapters, eventId: string) {
   const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.id, eventId))
   if (!event || event.processedAt) return
 
+  const adapter = adapters[event.source]
+  if (!adapter) throw new Error(`no adapter for ${event.source}`)
   for (const item of adapter.parseWebhook(event.payload)) {
     if (item.kind === 'status') {
       await db
@@ -108,7 +112,10 @@ async function storeInboundMessage(db: Db, m: InboundMessage) {
 
     await tx
       .update(conversations)
-      .set({ lastMessageAt: m.timestamp, windowExpiresAt: new Date(m.timestamp.getTime() + WINDOW_MS) })
+      .set({
+        lastMessageAt: m.timestamp,
+        windowExpiresAt: WINDOWED_CHANNELS.includes(m.channel) ? new Date(m.timestamp.getTime() + WINDOW_MS) : null,
+      })
       .where(eq(conversations.id, conversation.id))
 
     return {

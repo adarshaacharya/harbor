@@ -1,19 +1,22 @@
-import { createWhatsAppAdapter } from '@omni/channels'
+import { createWhatsAppAdapter, createWidgetAdapter } from '@omni/channels'
 import { getDb } from '@omni/db'
 import { type AiReplyJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
-import { processInboundEvent } from './inbound.ts'
+import { type Adapters, processInboundEvent } from './inbound.ts'
 import { processAiReply, processSend } from './reply.ts'
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 
 const db = getDb()
-const whatsapp = createWhatsAppAdapter({
-  appSecret: process.env.META_APP_SECRET,
-  accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
-  graphVersion: process.env.META_GRAPH_VERSION,
-})
+const adapters: Adapters = {
+  whatsapp: createWhatsAppAdapter({
+    appSecret: process.env.META_APP_SECRET,
+    accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
+    graphVersion: process.env.META_GRAPH_VERSION,
+  }),
+  widget: createWidgetAdapter(),
+}
 
 const boss = new PgBoss(databaseUrl)
 boss.on('error', (err) => console.error('[pg-boss]', err))
@@ -22,7 +25,7 @@ await boss.start()
 for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
 
 await boss.work<InboundWebhookJob>(QUEUES.inboundWebhook, async ([job]) => {
-  if (job) await processInboundEvent(db, boss, whatsapp, job.data.eventId)
+  if (job) await processInboundEvent(db, boss, adapters, job.data.eventId)
 })
 
 await boss.work<AiReplyJob>(QUEUES.aiReply, async ([job]) => {
@@ -30,7 +33,7 @@ await boss.work<AiReplyJob>(QUEUES.aiReply, async ([job]) => {
 })
 
 await boss.work<SendMessageJob>(QUEUES.sendMessage, async ([job]) => {
-  if (job) await processSend(db, whatsapp, job.data.messageId)
+  if (job) await processSend(db, adapters, job.data.messageId)
 })
 
 console.info('worker started')

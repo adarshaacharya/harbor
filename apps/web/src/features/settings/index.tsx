@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router'
-import { Bell, Monitor, Palette, UserCog, Users, Wrench } from 'lucide-react'
+import { Bell, Monitor, Palette, Radio, UserCog, Users, Wrench } from 'lucide-react'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -19,6 +19,11 @@ const sidebarNavItems = [
     title: 'Account',
     href: '/settings/account',
     icon: <Wrench size={18} />,
+  },
+  {
+    title: 'Channels',
+    href: '/settings/channels',
+    icon: <Radio size={18} />,
   },
   {
     title: 'Team',

@@ -1,4 +1,4 @@
-import { Bell, Inbox, Monitor, Package, Palette, Settings, UserCog, Users, Wrench, Zap } from 'lucide-react'
+import { Bell, Inbox, Monitor, Package, Palette, Radio, Settings, UserCog, Users, Wrench, Zap } from 'lucide-react'
 import type { SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
@@ -41,6 +41,11 @@ export const sidebarData: SidebarData = {
               title: 'Account',
               url: '/settings/account',
               icon: Wrench,
+            },
+            {
+              title: 'Channels',
+              url: '/settings/channels',
+              icon: Radio,
             },
             {
               title: 'Team',

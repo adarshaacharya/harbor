@@ -8,7 +8,7 @@ RUN echo "node-linker=hoisted" > .npmrc
 FROM base AS build
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @omni/server --filter @omni/worker --filter @omni/web build
+RUN pnpm --filter @omni/server --filter @omni/worker --filter @omni/web --filter @omni/widget build
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -23,12 +23,14 @@ RUN pnpm install --frozen-lockfile --prod --filter @omni/server... --filter @omn
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production \
     WEB_DIST=apps/web/dist \
-    MIGRATIONS_DIR=/app/packages/db/drizzle
+    MIGRATIONS_DIR=/app/packages/db/drizzle \
+    WIDGET_FILE=/app/apps/widget/dist/widget.js
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/apps/server/dist ./apps/server/dist
 COPY --from=build /app/apps/worker/dist ./apps/worker/dist
 COPY --from=build /app/apps/web/dist ./apps/web/dist
+COPY --from=build /app/apps/widget/dist ./apps/widget/dist
 COPY --from=build /app/packages/db/drizzle ./packages/db/drizzle
 EXPOSE 3000
 CMD ["node", "apps/server/dist/index.js"]

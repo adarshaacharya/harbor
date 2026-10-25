@@ -122,3 +122,48 @@ export const updateContactBody = customerAttributes.extend({
   email: z.email().max(200).nullable().optional(),
 })
 export type UpdateContactBody = z.infer<typeof updateContactBody>
+
+/** Website chat widget: public config, visitor-facing messages, and admin inbox types. */
+export type WidgetConfig = { name: string; greeting: string; color: string }
+
+export type WidgetMessage = {
+  id: string
+  from: 'visitor' | 'business'
+  senderType: 'contact' | 'user' | 'ai' | 'system'
+  content: string
+  createdAt: string
+}
+
+export const widgetMessageBody = z.object({ text: z.string().trim().min(1).max(2000) })
+
+/** Payload the server stores for a visitor message; parsed by the widget channel adapter. */
+export type WidgetInboundPayload = {
+  inboxKey: string
+  visitorId: string
+  messageId: string
+  text: string
+  sentAt: string
+}
+
+export const createWidgetInboxBody = z.object({
+  name: z.string().trim().min(1).max(80),
+  greeting: z.string().trim().max(300).default('Hi! How can we help you today?'),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Hex colour, e.g. #D4441F')
+    .default('#D4441F'),
+})
+export type CreateWidgetInboxBody = z.infer<typeof createWidgetInboxBody>
+
+export type InboxItem = {
+  id: string
+  channel: Channel
+  name: string
+  externalAccountId: string
+  aiEnabled: boolean
+  config: Record<string, unknown>
+  createdAt: string
+}
+
+/** Channels where Meta enforces the 24-hour customer service window. */
+export const WINDOWED_CHANNELS: readonly Channel[] = ['whatsapp', 'instagram', 'messenger']

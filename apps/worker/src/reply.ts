@@ -1,8 +1,8 @@
 import { generateReply } from '@omni/ai'
-import type { ChannelAdapter } from '@omni/channels'
 import { and, contactIdentities, conversations, type Db, eq, inboxes, messages } from '@omni/db'
 import { QUEUES, type SendMessageJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
+import type { Adapters } from './inbound.ts'
 
 /** Runs the AI agent for one inbound message and queues its reply. */
 export async function processAiReply(db: Db, boss: PgBoss, conversationId: string, messageId: string) {
@@ -30,7 +30,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
 }
 
 /** Delivers one pending outbound message through its channel. */
-export async function processSend(db: Db, adapter: ChannelAdapter, messageId: string) {
+export async function processSend(db: Db, adapters: Adapters, messageId: string) {
   const [row] = await db
     .select({ message: messages, inbox: inboxes, conversation: conversations })
     .from(messages)
@@ -51,6 +51,9 @@ export async function processSend(db: Db, adapter: ChannelAdapter, messageId: st
   if (!identity) throw new Error(`no ${row.inbox.channel} identity for contact ${row.conversation.contactId}`)
 
   // Free-form messages are only allowed inside the 24-hour window; templates come later.
+  const adapter = adapters[row.inbox.channel]
+  if (!adapter) throw new Error(`no adapter for ${row.inbox.channel}`)
+
   if (row.conversation.windowExpiresAt && row.conversation.windowExpiresAt < new Date()) {
     await db
       .update(messages)

@@ -1,0 +1,17 @@
+{
+  "name": "@omni/widget",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build",
+    "preview": "vite --port 5174",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@omni/shared": "workspace:*",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

@@ -51,7 +51,7 @@ export type WhatsAppConfig = {
 }
 
 export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
-  const graphVersion = config.graphVersion ?? 'v23.0'
+  const graphVersion = config.graphVersion ?? 'v25.0'
 
   return {
     channel: 'whatsapp',

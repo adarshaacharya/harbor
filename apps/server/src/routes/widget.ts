@@ -1,0 +1,151 @@
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
+import { getConnInfo } from '@hono/node-server/conninfo'
+import { zValidator } from '@hono/zod-validator'
+import { and, contactIdentities, conversations, type Db, eq, inArray, inboxes, messages, webhookEvents } from '@omni/db'
+import {
+  type InboundWebhookJob,
+  QUEUES,
+  type WidgetConfig,
+  type WidgetInboundPayload,
+  type WidgetMessage,
+  widgetMessageBody,
+} from '@omni/shared'
+import { type Context, Hono } from 'hono'
+import { cors } from 'hono/cors'
+import type { PgBoss } from 'pg-boss'
+import { z } from 'zod'
+import { rateLimit } from '../rate-limit.ts'
+
+type Deps = { db: Db; boss: PgBoss; secret: string }
+
+/**
+ * Public API for the website chat widget. It runs on other people's websites, so CORS is open and
+ * there are no cookies: each visitor holds a signed token that only unlocks their own conversation.
+ */
+export function widgetRoutes({ db, boss, secret }: Deps) {
+  const app = new Hono()
+  app.use('*', cors({ origin: '*', allowHeaders: ['Content-Type', 'Authorization'], allowMethods: ['GET', 'POST'] }))
+
+  const sign = (inboxKey: string, visitorId: string) =>
+    createHmac('sha256', secret).update(`widget:${inboxKey}:${visitorId}`).digest('base64url')
+
+  function visitorFrom(inboxKey: string, header: string | undefined) {
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined
+    const [visitorId, signature] = token?.split('.') ?? []
+    if (!visitorId || !signature) return null
+    const expected = Buffer.from(sign(inboxKey, visitorId))
+    const received = Buffer.from(signature)
+    return expected.length === received.length && timingSafeEqual(expected, received) ? visitorId : null
+  }
+
+  async function findInbox(key: string) {
+    const [inbox] = await db
+      .select()
+      .from(inboxes)
+      .where(and(eq(inboxes.channel, 'widget'), eq(inboxes.externalAccountId, key)))
+    return inbox
+  }
+
+  const sessionLimit = rateLimit({ windowMs: 60_000, max: 20 })
+  const messageLimit = rateLimit({ windowMs: 60_000, max: 30 })
+  // Forwarding headers are client-controlled unless a trusted proxy (e.g. Cloudflare Tunnel) sets them.
+  const trustProxy = process.env.TRUST_PROXY === 'true'
+  const clientIp = (c: Context) =>
+    (trustProxy && (c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0]?.trim())) ||
+    getConnInfo(c).remote.address ||
+    'unknown'
+
+  app.get('/:key/config', async (c) => {
+    const inbox = await findInbox(c.req.param('key'))
+    if (!inbox) return c.json({ error: 'Unknown widget' }, 404)
+    const config = inbox.config as Partial<WidgetConfig>
+    return c.json({
+      name: inbox.name,
+      greeting: config.greeting ?? 'Hi! How can we help you today?',
+      color: config.color ?? '#D4441F',
+    } satisfies WidgetConfig)
+  })
+
+  // Returns the visitor's existing identity when its token is valid, otherwise a new one.
+  // No contact is created here; that happens on the first real message.
+  app.post('/:key/session', zValidator('json', z.object({ token: z.string().max(200).optional() })), async (c) => {
+    const key = c.req.param('key')
+    if (!sessionLimit(clientIp(c))) return c.json({ error: 'Too many requests' }, 429)
+    if (!(await findInbox(key))) return c.json({ error: 'Unknown widget' }, 404)
+    const { token } = c.req.valid('json')
+    const existing = token ? visitorFrom(key, `Bearer ${token}`) : null
+    const visitorId = existing ?? randomUUID()
+    return c.json({ token: `${visitorId}.${sign(key, visitorId)}` })
+  })
+
+  app.get('/:key/messages', async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    const inbox = await findInbox(key)
+    if (!inbox) return c.json({ error: 'Unknown widget' }, 404)
+
+    const [identity] = await db
+      .select({ contactId: contactIdentities.contactId })
+      .from(contactIdentities)
+      .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
+    if (!identity) return c.json([])
+
+    const convIds = await db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(and(eq(conversations.inboxId, inbox.id), eq(conversations.contactId, identity.contactId)))
+    if (convIds.length === 0) return c.json([])
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(
+        inArray(
+          messages.conversationId,
+          convIds.map((r) => r.id),
+        ),
+      )
+      .orderBy(messages.createdAt)
+      .limit(300)
+
+    return c.json(
+      rows
+        .filter((m) => m.senderType !== 'system')
+        .map(
+          (m): WidgetMessage => ({
+            id: m.id,
+            from: m.direction === 'inbound' ? 'visitor' : 'business',
+            senderType: m.senderType,
+            content: m.content,
+            createdAt: m.createdAt.toISOString(),
+          }),
+        ),
+    )
+  })
+
+  // Stored as a raw event and processed by the worker, exactly like a WhatsApp webhook.
+  app.post('/:key/messages', zValidator('json', widgetMessageBody), async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    if (!messageLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many messages' }, 429)
+    if (!(await findInbox(key))) return c.json({ error: 'Unknown widget' }, 404)
+
+    const payload: WidgetInboundPayload = {
+      inboxKey: key,
+      visitorId,
+      messageId: `widget:${randomUUID()}`,
+      text: c.req.valid('json').text,
+      sentAt: new Date().toISOString(),
+    }
+    const [event] = await db
+      .insert(webhookEvents)
+      .values({ source: 'widget', payload })
+      .returning({ id: webhookEvents.id })
+    if (event) await boss.send(QUEUES.inboundWebhook, { eventId: event.id } satisfies InboundWebhookJob)
+    return c.json({ ok: true }, 202)
+  })
+
+  return app
+}

@@ -50,6 +50,7 @@ apps/
   server/     Hono API, Meta webhooks, serves the built SPA
   worker/     pg-boss jobs: inbound processing, AI replies, sending
   web/        React inbox
+  widget/     Embeddable website chat widget (one script tag)
 packages/
   db/         Drizzle schema, migrations, client
   ai/         Mastra instance, agents, tools

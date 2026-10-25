@@ -1,7 +1,9 @@
 import type {
   ConversationListItem,
   CreateProductBody,
+  CreateWidgetInboxBody,
   CustomerProfile,
+  InboxItem,
   MessageItem,
   ProductItem,
   SendMessageBody,
@@ -81,3 +83,11 @@ export const contactQuery = (contactId: string) =>
 
 export const updateContact = (contactId: string, body: UpdateContactBody) =>
   request<CustomerProfile>(`/contacts/${contactId}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const inboxesQuery = queryOptions({
+  queryKey: ['inboxes'],
+  queryFn: () => request<InboxItem[]>('/inboxes'),
+})
+
+export const createWidgetInbox = (body: CreateWidgetInboxBody) =>
+  request<InboxItem>('/inboxes/widget', { method: 'POST', body: JSON.stringify(body) })

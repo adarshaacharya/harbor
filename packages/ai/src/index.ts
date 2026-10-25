@@ -35,5 +35,11 @@ export async function generateReply({ conversationId, contactId, text }: ReplyIn
     memory: { thread: conversationId, resource: contactId },
     requestContext,
   })
-  return { text: result.text }
+  // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
+  // should get only the final answer: the last step that produced text.
+  const finalText = result.steps
+    .map((step) => step.text?.trim())
+    .filter(Boolean)
+    .at(-1)
+  return { text: finalText ?? result.text.trim() }
 }

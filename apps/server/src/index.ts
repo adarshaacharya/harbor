@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createWhatsAppAdapter } from '@omni/channels'
@@ -12,8 +14,10 @@ import { auth, needsSetup } from './auth.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { apiRoutes } from './routes/api.ts'
 import { contactRoutes } from './routes/contacts.ts'
+import { inboxRoutes } from './routes/inboxes.ts'
 import { productRoutes } from './routes/products.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
+import { widgetRoutes } from './routes/widget.ts'
 
 const env = {
   databaseUrl: required('DATABASE_URL'),
@@ -62,6 +66,25 @@ app.route(
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup() }))
 
+// Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
+app.route('/api/widget', widgetRoutes({ db, boss, secret: env.authSecret }))
+const widgetFile = process.env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))
+app.get('/widget.js', async (c) => {
+  const script = await readFile(widgetFile, 'utf8').catch(() => null)
+  if (!script) return c.text('// widget not built: run pnpm --filter @omni/widget build', 404)
+  c.header('Content-Type', 'application/javascript; charset=utf-8')
+  c.header('Cache-Control', 'public, max-age=300')
+  return c.body(script)
+})
+// A blank page with the widget on it, for trying a widget before embedding it anywhere.
+app.get('/widget-demo', (c) => {
+  const key = (c.req.query('key') ?? '').replace(/[^\w-]/g, '')
+  return c.html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Widget test page</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:64px auto;padding:0 16px;color:#1c1917}</style></head>
+<body><h1>Widget test page</h1><p>This stands in for your website. Use the chat bubble in the corner to message your inbox.</p>
+<script src="/widget.js" data-key="${key}" async></script></body></html>`)
+})
+
 const requireSession = createMiddleware(async (c, next) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers })
   if (!session) return c.json({ error: 'Unauthorized' }, 401)
@@ -73,6 +96,7 @@ app.use('/ws', requireSession)
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))
+app.route('/api/inboxes', inboxRoutes({ db }))
 
 // Live inbox updates: browsers subscribe here and refetch what changed.
 app.get(
