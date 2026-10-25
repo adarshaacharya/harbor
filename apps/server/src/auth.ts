@@ -1,20 +1,14 @@
 import { getDb, schema } from '@omni/db'
+import { ac, roles } from '@omni/shared/permissions'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
-import { createAccessControl } from 'better-auth/plugins/access'
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { admin } from 'better-auth/plugins/admin'
-import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access'
-
-// Two roles: admins manage the team and settings, agents work the inbox.
-const ac = createAccessControl(defaultStatements)
-export const roles = {
-  admin: ac.newRole({ ...adminAc.statements }),
-  agent: ac.newRole({ ...userAc.statements }),
-}
 
 const db = getDb()
 const countUsers = () => db.$count(schema.users)
+
+const SELF_PROTECTED = new Set(['/admin/set-role', '/admin/ban-user', '/admin/remove-user'])
 
 const production = process.env.NODE_ENV === 'production'
 const publicUrl = process.env.PUBLIC_URL ?? 'http://localhost:3000'
@@ -40,6 +34,13 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === '/sign-up/email' && (await countUsers()) > 0) {
         throw new APIError('FORBIDDEN', { message: 'Sign-up is closed. Ask an admin to add you.' })
+      }
+      // Admins cannot demote, ban or remove themselves, so the workspace always keeps an admin.
+      if (SELF_PROTECTED.has(ctx.path)) {
+        const session = await getSessionFromCtx(ctx)
+        if (session && ctx.body?.userId === session.user.id) {
+          throw new APIError('FORBIDDEN', { message: 'You cannot change your own role or access.' })
+        }
       }
     }),
   },
