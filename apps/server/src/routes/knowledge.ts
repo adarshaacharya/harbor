@@ -1,6 +1,5 @@
-import { lookup } from 'node:dns/promises'
-import { isIP } from 'node:net'
 import { zValidator } from '@hono/zod-validator'
+import { assertPublicUrl, UnsafeUrlError } from '@omni/ai'
 import { type Db, desc, eq, knowledgeSources, rebuildChunks } from '@omni/db'
 import {
   KNOWLEDGE_FILE_TYPES,
@@ -38,35 +37,13 @@ const toItem = (row: Row): KnowledgeSource => ({
 
 class SourceError extends Error {}
 
-/** Loopback, private, link-local and similar addresses: the server must not fetch these for a user. */
-function isPrivateAddress(ip: string) {
-  if (isIP(ip) === 6) {
-    const v6 = ip.toLowerCase()
-    if (v6.startsWith('::ffff:')) return isPrivateAddress(v6.slice(7))
-    return v6 === '::1' || v6 === '::' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6)
+async function assertPublic(raw: string) {
+  try {
+    return await assertPublicUrl(raw)
+  } catch (err) {
+    if (err instanceof UnsafeUrlError) throw new SourceError(err.message)
+    throw err
   }
-  const [a = 0, b = 0] = ip.split('.').map(Number)
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224
-  )
-}
-
-async function assertPublicUrl(raw: string) {
-  const url = new URL(raw)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new SourceError('Only http and https links work')
-  const host = url.hostname.replace(/^\[|\]$/g, '')
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => [])
-  if (addresses.length === 0) throw new SourceError('That website could not be found')
-  if (addresses.some((a) => isPrivateAddress(a.address)))
-    throw new SourceError('That address is not on the public internet')
-  return url
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -96,7 +73,7 @@ function htmlToText(html: string) {
 
 /** Follows up to three redirects by hand, checking each hop is a public address. */
 async function fetchPage(raw: string) {
-  let url = await assertPublicUrl(raw)
+  let url = await assertPublic(raw)
   for (let hop = 0; hop < 4; hop++) {
     const res = await fetch(url, {
       redirect: 'manual',
@@ -107,7 +84,7 @@ async function fetchPage(raw: string) {
     })
     const location = res.headers.get('location')
     if (res.status >= 300 && res.status < 400 && location) {
-      url = await assertPublicUrl(new URL(location, url).toString())
+      url = await assertPublic(new URL(location, url).toString())
       continue
     }
     if (!res.ok) throw new SourceError(`The website answered ${res.status}`)

@@ -1,6 +1,7 @@
 import type {
   AiProviderId,
   AiTone,
+  AiToolParam,
   Attachment,
   AutoAssignMode,
   BroadcastAudience,
@@ -620,6 +621,41 @@ export const playbookRuns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('playbook_runs_playbook_idx').on(t.playbookId, t.createdAt)],
+)
+
+/** A shop's own API the AI can call, defined in Settings → AI tools. */
+export const aiTools = pgTable('ai_tools', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  kind: text('kind').$type<'lookup' | 'action'>().notNull().default('lookup'),
+  method: text('method').$type<'GET' | 'POST'>().notNull().default('GET'),
+  url: text('url').notNull(),
+  params: jsonb('params').$type<AiToolParam[]>().notNull().default([]),
+  auth: text('auth').$type<'none' | 'bearer' | 'basic' | 'apikey'>().notNull().default('none'),
+  authHeader: text('auth_header'),
+  secretEncrypted: text('secret_encrypted'),
+  enabled: boolean('enabled').notNull().default(true),
+  ...timestamps,
+})
+
+/** Every call the AI (or a test) made to a custom tool. */
+export const aiToolCalls = pgTable(
+  'ai_tool_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    toolId: uuid('tool_id')
+      .notNull()
+      .references(() => aiTools.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    input: jsonb('input').$type<Record<string, unknown>>().notNull().default({}),
+    ok: boolean('ok').notNull(),
+    status: integer('status'),
+    durationMs: integer('duration_ms').notNull(),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ai_tool_calls_tool_idx').on(t.toolId, t.createdAt.desc())],
 )
 
 export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order', 'payment'])

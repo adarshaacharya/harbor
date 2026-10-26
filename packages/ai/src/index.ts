@@ -7,6 +7,8 @@ import type { Channel } from '@omni/shared'
 import { salesAgent } from './agents/sales-agent.ts'
 
 export { resolveModel } from './agents/sales-agent.ts'
+export { callTool } from './custom-tools.ts'
+export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 
 import type { AgentContext, ReplyPhotos } from './tools.ts'
 
@@ -94,7 +96,12 @@ export async function testReply(history: ChatTurn[]) {
     step.toolCalls.map((call) => {
       const { toolName, args } = call.payload
       const describe = describeStep[toolName]
-      return { tool: toolName, summary: describe ? describe((args ?? {}) as Record<string, unknown>) : toolName }
+      const summary = describe
+        ? describe((args ?? {}) as Record<string, unknown>)
+        : toolName.startsWith('custom-')
+          ? `Called ${toolName.slice(7).replaceAll('-', ' ')} with ${JSON.stringify(args ?? {})}`
+          : toolName
+      return { tool: toolName, summary }
     }),
   )
   const text = result.steps

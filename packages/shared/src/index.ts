@@ -1268,3 +1268,71 @@ export const playbookBody = z.object({
   enabled: z.boolean(),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
+
+/** An input the AI fills in when it calls a custom tool. */
+export const aiToolParam = z.object({
+  name: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{0,39}$/, 'Lowercase letters, numbers and _'),
+  description: z.string().trim().min(1).max(200),
+  type: z.enum(['string', 'number', 'boolean']),
+  required: z.boolean(),
+})
+export type AiToolParam = z.infer<typeof aiToolParam>
+
+export const AI_TOOL_AUTH = ['none', 'bearer', 'basic', 'apikey'] as const
+
+/**
+ * A shop's own API the AI may call. The URL (and API-key header) can use {param} for inputs and
+ * {customer.name} {customer.phone} {customer.email}, which come from the profile, never from the AI.
+ */
+export type AiTool = {
+  id: string
+  name: string
+  description: string
+  kind: 'lookup' | 'action'
+  method: 'GET' | 'POST'
+  url: string
+  params: AiToolParam[]
+  auth: (typeof AI_TOOL_AUTH)[number]
+  /** For "apikey": the header name, e.g. X-Api-Key. */
+  authHeader: string | null
+  hasSecret: boolean
+  enabled: boolean
+  stats: { calls7d: number; failed7d: number; lastAt: string | null }
+}
+
+export const aiToolBody = z.object({
+  name: z.string().trim().min(1).max(60),
+  description: z.string().trim().min(10).max(600),
+  kind: z.enum(['lookup', 'action']),
+  method: z.enum(['GET', 'POST']),
+  url: z.string().trim().max(1000).startsWith('https://', 'Use an https:// address'),
+  params: z.array(aiToolParam).max(10),
+  auth: z.enum(AI_TOOL_AUTH),
+  authHeader: z.string().trim().max(60).nullable(),
+  /** Sent only when changing it: the token, "user:password", or the API key. */
+  secret: z.string().trim().min(1).max(500).optional(),
+  enabled: z.boolean(),
+})
+export type AiToolBody = z.infer<typeof aiToolBody>
+
+export type AiToolCall = {
+  id: string
+  ok: boolean
+  status: number | null
+  durationMs: number
+  input: Record<string, unknown>
+  error: string | null
+  conversationId: string | null
+  createdAt: string
+}
+
+export type AiToolTestResult = {
+  ok: boolean
+  status: number | null
+  durationMs: number
+  body: string
+  error: string | null
+}

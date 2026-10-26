@@ -16,6 +16,7 @@ import { type AuthEnv, auth, needsSetup } from './auth.ts'
 import { pushNotification } from './push.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { aiRoutes } from './routes/ai.ts'
+import { aiToolRoutes } from './routes/ai-tools.ts'
 import { apiRoutes } from './routes/api.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
@@ -154,6 +155,7 @@ app.route('/api/notifications', notificationRoutes({ db }))
 app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db }))
+app.route('/api/ai-tools', aiToolRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
 app.route('/api/payments', paymentRoutes({ db }))

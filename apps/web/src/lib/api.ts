@@ -1,6 +1,10 @@
 import type {
   AiModelBody,
   AiSettings,
+  AiTool,
+  AiToolBody,
+  AiToolCall,
+  AiToolTestResult,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -452,3 +456,27 @@ export const savePlaybook = (body: PlaybookBody, id?: string) =>
   request<Playbook>(id ? `/playbooks/${id}` : '/playbooks', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
 
 export const deletePlaybook = (id: string) => request<{ ok: true }>(`/playbooks/${id}`, { method: 'DELETE' })
+
+export const aiToolsQuery = queryOptions({
+  queryKey: ['ai-tools'],
+  queryFn: () => request<AiTool[]>('/ai-tools'),
+})
+
+export const aiToolCallsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['ai-tools', id, 'calls'],
+    queryFn: () => request<AiToolCall[]>(`/ai-tools/${id}/calls`),
+  })
+
+export const saveAiTool = (body: AiToolBody, id?: string) =>
+  request<AiTool>(id ? `/ai-tools/${id}` : '/ai-tools', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+
+export const deleteAiTool = (id: string) => request<{ ok: true }>(`/ai-tools/${id}`, { method: 'DELETE' })
+
+export const testAiTool = (
+  body: AiToolBody & {
+    id?: string
+    input: Record<string, string | number | boolean>
+    customer?: Record<string, string>
+  },
+) => request<AiToolTestResult>('/ai-tools/test', { method: 'POST', body: JSON.stringify(body) })

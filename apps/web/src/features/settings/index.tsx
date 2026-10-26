@@ -10,6 +10,7 @@ import {
   FileText,
   MessageSquareReply,
   Palette,
+  Plug,
   Radio,
   Sparkles,
   Store,
@@ -48,6 +49,7 @@ export function Settings() {
       items: [
         { title: 'AI assistant', href: '/settings/ai', icon: Sparkles },
         { title: 'Playbooks', href: '/settings/playbooks', icon: Workflow },
+        { title: 'AI tools', href: '/settings/ai-tools', icon: Plug },
         { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
         { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
       ],

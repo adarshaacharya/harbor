@@ -16,6 +16,7 @@ import {
   workspaceSettings,
 } from '@omni/db'
 import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
+import { customTools } from '../custom-tools.ts'
 import {
   addLabelTool,
   addNoteTool,
@@ -126,6 +127,9 @@ async function shopInstructions(settings: AiSettingsRow) {
       ].join('\n'),
     )
   }
+  parts.push(
+    'Tools whose names start with "custom-" call the shop\'s own systems (couriers, stock, bookings). Use them when their description fits, answer from what they return in plain words, and never show raw data or links you were not given. If one fails, say a teammate will check.',
+  )
   if (knowledge.inline) parts.push(`Shop knowledge (answer from this):\n${knowledge.inline}`)
   else if (knowledge.titles.length) {
     parts.push(
@@ -198,7 +202,9 @@ export const salesAgent = new Agent({
       .join('\n\n')
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
-  tools: {
+  // Built-in tools plus the shop's own API tools, read on every run.
+  tools: async () => ({
+    ...(await customTools()),
     searchProductsTool,
     searchKnowledgeTool,
     sendProductPhotosTool,
@@ -212,5 +218,5 @@ export const salesAgent = new Agent({
     assignChatTool,
     addNoteTool,
     handoverTool,
-  },
+  }),
 })

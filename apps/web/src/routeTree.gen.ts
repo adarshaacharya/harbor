@@ -31,6 +31,7 @@ import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authenticated/settings/ai'
 import { Route as AuthenticatedSettingsAiModelRouteImport } from './routes/_authenticated/settings/ai-model'
+import { Route as AuthenticatedSettingsAiToolsRouteImport } from './routes/_authenticated/settings/ai-tools'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
@@ -164,6 +165,12 @@ const AuthenticatedSettingsAiModelRoute =
     path: '/ai-model',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsAiToolsRoute =
+  AuthenticatedSettingsAiToolsRouteImport.update({
+    id: '/ai-tools',
+    path: '/ai-tools',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsAppearanceRoute =
   AuthenticatedSettingsAppearanceRouteImport.update({
     id: '/appearance',
@@ -258,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
+  '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
@@ -292,6 +300,7 @@ export interface FileRoutesByTo {
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
+  '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
@@ -330,6 +339,7 @@ export interface FileRoutesById {
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/_authenticated/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/_authenticated/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
+  '/_authenticated/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/inbox/$conversationId'
     | '/settings/ai'
     | '/settings/ai-model'
+    | '/settings/ai-tools'
     | '/settings/appearance'
     | '/settings/channels'
     | '/settings/comments'
@@ -402,6 +413,7 @@ export interface FileRouteTypes {
     | '/inbox/$conversationId'
     | '/settings/ai'
     | '/settings/ai-model'
+    | '/settings/ai-tools'
     | '/settings/appearance'
     | '/settings/channels'
     | '/settings/comments'
@@ -439,6 +451,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inbox/$conversationId'
     | '/_authenticated/settings/ai'
     | '/_authenticated/settings/ai-model'
+    | '/_authenticated/settings/ai-tools'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/channels'
     | '/_authenticated/settings/comments'
@@ -628,6 +641,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAiModelRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/ai-tools': {
+      id: '/_authenticated/settings/ai-tools'
+      path: '/ai-tools'
+      fullPath: '/settings/ai-tools'
+      preLoaderRoute: typeof AuthenticatedSettingsAiToolsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/appearance': {
       id: '/_authenticated/settings/appearance'
       path: '/appearance'
@@ -742,6 +762,7 @@ const AuthenticatedInboxRouteRouteWithChildren =
 interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAiRoute: typeof AuthenticatedSettingsAiRoute
   AuthenticatedSettingsAiModelRoute: typeof AuthenticatedSettingsAiModelRoute
+  AuthenticatedSettingsAiToolsRoute: typeof AuthenticatedSettingsAiToolsRoute
   AuthenticatedSettingsAppearanceRoute: typeof AuthenticatedSettingsAppearanceRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
@@ -762,6 +783,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
   {
     AuthenticatedSettingsAiRoute: AuthenticatedSettingsAiRoute,
     AuthenticatedSettingsAiModelRoute: AuthenticatedSettingsAiModelRoute,
+    AuthenticatedSettingsAiToolsRoute: AuthenticatedSettingsAiToolsRoute,
     AuthenticatedSettingsAppearanceRoute: AuthenticatedSettingsAppearanceRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
     AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,
