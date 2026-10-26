@@ -1,8 +1,14 @@
-import { createMetaMessagingAdapter, createWhatsAppAdapter, createWidgetAdapter } from '@omni/channels'
+import {
+  createEmailAdapter,
+  createMetaMessagingAdapter,
+  createWhatsAppAdapter,
+  createWidgetAdapter,
+} from '@omni/channels'
 import { getDb } from '@omni/db'
 import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
 import { processBroadcast } from './broadcast.ts'
+import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { processAiReply, processSend } from './reply.ts'
 
@@ -26,6 +32,7 @@ const adapters: Adapters = {
     graphVersion: process.env.META_GRAPH_VERSION,
     publicUrl: process.env.PUBLIC_URL,
   }),
+  email: createEmailAdapter({ account: (accountId) => loadEmailAccount(db, accountId) }),
 }
 
 const boss = new PgBoss(databaseUrl)
@@ -50,10 +57,13 @@ await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
   if (job) await processBroadcast(db, boss, job.data.broadcastId)
 })
 
+const stopEmail = startEmailPolling(db, boss)
+
 console.info('worker started')
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
+    stopEmail()
     await boss.stop()
     process.exit(0)
   })

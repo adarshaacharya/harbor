@@ -1,4 +1,4 @@
-import type { Channel } from '@omni/shared'
+import type { Attachment, Channel, EmailMeta } from '@omni/shared'
 
 /** A send that failed. Permanent failures (bad setup, rejected by the channel) are not worth retrying. */
 export class ChannelError extends Error {
@@ -28,6 +28,10 @@ export type InboundMessage = {
   media?: { id: string; mimeType?: string; name?: string }
   /** Photos already stored under /uploads (the website widget uploads them first). */
   images?: string[]
+  /** Files already stored under /uploads, of any type (email attachments). */
+  files?: Attachment[]
+  /** Email only: headers for threading replies. */
+  email?: EmailMeta
 }
 
 export type StatusUpdate = {
@@ -83,6 +87,17 @@ export type OutboundTemplate = {
   params: { header: string[]; body: string[] }
 }
 
+/** One email with everything in it: text, files and the headers that keep it in the customer's thread. */
+export type OutboundEmail = {
+  accountId: string
+  to: string
+  text: string
+  subject: string
+  inReplyTo?: string
+  references?: string[]
+  files: { bytes: Uint8Array; mimeType: string; name?: string }[]
+}
+
 export type DownloadedMedia = { bytes: Uint8Array; mimeType: string }
 
 export interface ChannelAdapter {
@@ -97,6 +112,8 @@ export interface ChannelAdapter {
   sendTemplate?(message: OutboundTemplate): Promise<{ externalId: string }>
   /** The customer's display name, for channels whose webhooks do not include it. */
   lookupName?(userId: string): Promise<string | undefined>
+  /** Email sends text and files together in one message, threaded to the customer's last email. */
+  sendEmail?(message: OutboundEmail): Promise<{ externalId: string }>
   /** Channels that hold inbound files until we fetch them. */
   downloadMedia?(mediaId: string, maxBytes: number): Promise<DownloadedMedia>
 }

@@ -129,12 +129,19 @@ export const salesAgent = new Agent({
     const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
     const known = profile ? describeProfile(profile) : ''
     const labelNames = (await db.select({ name: labels.name }).from(labels).orderBy(labels.name)).map((l) => l.name)
+    const email =
+      requestContext.get('channel') === 'email'
+        ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
+        : ''
     return [
       await shopInstructions(settings),
       BASE_INSTRUCTIONS,
+      email,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile:\n${known || 'Nothing known yet.'}`,
-    ].join('\n\n')
+    ]
+      .filter(Boolean)
+      .join('\n\n')
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
   tools: {

@@ -1,12 +1,37 @@
 import { randomBytes } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
-import { conversations, type Db, desc, eq, inboxes, sql } from '@omni/db'
-import { createWidgetInboxBody, type InboxItem, updateInboxBody } from '@omni/shared'
+import { type EmailAccount, verifyEmailAccount } from '@omni/channels'
+import { conversations, type Db, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
+import {
+  connectEmailBody,
+  createWidgetInboxBody,
+  type EmailInboxConfig,
+  type EmailInboxPublic,
+  type InboxItem,
+  updateInboxBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 type Stats = { chats30d: number; lastMessageAt: Date | string | null }
+
+/** Email passwords and polling state stay on the server. */
+function publicConfig(row: typeof inboxes.$inferSelect): Record<string, unknown> {
+  if (row.channel !== 'email') return row.config
+  const { address, username, fromName, imap, smtp, lastCheckedAt, lastError, passwordEncrypted } =
+    row.config as EmailInboxConfig
+  return {
+    address,
+    username,
+    fromName,
+    imap,
+    smtp,
+    lastCheckedAt,
+    lastError,
+    connected: Boolean(passwordEncrypted),
+  } satisfies EmailInboxPublic & { connected: boolean }
+}
 
 const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => ({
   id: row.id,
@@ -14,7 +39,7 @@ const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => (
   name: row.name,
   externalAccountId: row.externalAccountId,
   aiEnabled: row.aiEnabled,
-  config: row.config,
+  config: publicConfig(row),
   createdAt: row.createdAt.toISOString(),
   chats30d: stats?.chats30d ?? 0,
   lastMessageAt: stats?.lastMessageAt ? new Date(stats.lastMessageAt).toISOString() : null,
@@ -51,6 +76,59 @@ export function inboxRoutes({ db }: { db: Db }) {
       .returning()
     if (!row) return c.json({ error: 'Could not create the widget' }, 500)
     return c.json(toItem(row), 201)
+  })
+
+  // Logs in to IMAP and SMTP before saving, so a wrong password is caught here and not on the first send.
+  // Connecting an address again updates its settings and keeps its history.
+  app.post('/email', can('create', 'Inbox'), zValidator('json', connectEmailBody), async (c) => {
+    const body = c.req.valid('json')
+    const address = body.address.toLowerCase()
+    const account: EmailAccount = {
+      address,
+      username: body.username || address,
+      password: body.password,
+      fromName: body.fromName || undefined,
+      imap: body.imap,
+      smtp: body.smtp,
+    }
+    const problem = await verifyEmailAccount(account)
+    if (problem) return c.json({ error: problem }, 422)
+
+    const [existing] = await db
+      .select()
+      .from(inboxes)
+      .where(sql`${inboxes.channel} = 'email' and ${inboxes.externalAccountId} = ${address}`)
+    const config: EmailInboxConfig = {
+      address,
+      username: account.username,
+      passwordEncrypted: encryptSecret(body.password),
+      fromName: account.fromName,
+      imap: body.imap,
+      smtp: body.smtp,
+      // Same mailbox: keep the polling position so nothing is fetched twice.
+      state: (existing?.config as EmailInboxConfig | undefined)?.state,
+      lastError: null,
+    }
+    const [row] = await db
+      .insert(inboxes)
+      .values({ channel: 'email', name: body.fromName || address, externalAccountId: address, config })
+      .onConflictDoUpdate({ target: [inboxes.channel, inboxes.externalAccountId], set: { config } })
+      .returning()
+    if (!row) return c.json({ error: 'Could not save the mailbox' }, 500)
+    return c.json(toItem(row), existing ? 200 : 201)
+  })
+
+  // Stops checking and sending mail but keeps the conversations; connect again to resume.
+  app.post('/:id/disconnect', can('update', 'Inbox'), async (c) => {
+    const [inbox] = await db
+      .select()
+      .from(inboxes)
+      .where(eq(inboxes.id, c.req.param('id')))
+    if (inbox?.channel !== 'email') return c.json({ error: 'Only email inboxes can be disconnected here' }, 400)
+    const { passwordEncrypted: _, ...config } = inbox.config as EmailInboxConfig
+    const [row] = await db.update(inboxes).set({ config }).where(eq(inboxes.id, inbox.id)).returning()
+    if (!row) return c.json({ error: 'Channel not found' }, 404)
+    return c.json(toItem(row))
   })
 
   /** Turn AI replies on or off for a whole channel, or rename it. */

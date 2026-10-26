@@ -7,6 +7,7 @@ import {
   type Db,
   desc,
   eq,
+  ilike,
   inArray,
   inboxes,
   lte,
@@ -141,7 +142,10 @@ async function alreadyStored(db: Db, externalId: string) {
 
 /** Stores the message's files under /uploads. A failed download keeps the channel's media id instead. */
 async function collectAttachments(adapter: ChannelAdapter, m: InboundMessage): Promise<Attachment[]> {
-  const images: Attachment[] = (m.images ?? []).map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) }))
+  const images: Attachment[] = [
+    ...(m.images ?? []).map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
+    ...(m.files ?? []),
+  ]
   if (!m.media) return images
   const file: Attachment = { type: m.type, mediaId: m.media.id, mimeType: m.media.mimeType, name: m.media.name }
   try {
@@ -174,10 +178,22 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       .from(contactIdentities)
       .where(and(eq(contactIdentities.channel, m.channel), eq(contactIdentities.externalId, m.from)))
     let contactId = identity?.contactId
+    if (!contactId && m.channel === 'email') {
+      // A customer already known by this address (imported, or given in a chat) keeps one profile.
+      const [known] = await tx.select({ id: contacts.id }).from(contacts).where(ilike(contacts.email, m.from)).limit(1)
+      if (known) {
+        contactId = known.id
+        await tx.insert(contactIdentities).values({ contactId, channel: m.channel, externalId: m.from })
+      }
+    }
     if (!contactId) {
       const [contact] = await tx
         .insert(contacts)
-        .values({ name: m.contactName ?? null, phone: m.channel === 'whatsapp' ? m.from : null })
+        .values({
+          name: m.contactName ?? null,
+          phone: m.channel === 'whatsapp' ? m.from : null,
+          email: m.channel === 'email' ? m.from : null,
+        })
         .returning({ id: contacts.id })
       if (!contact) throw new Error('contact insert failed')
       contactId = contact.id
@@ -223,6 +239,7 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
         senderType: 'contact',
         content: m.text,
         attachments,
+        email: m.email,
         externalId: m.externalId,
         status: 'received',
         createdAt: m.timestamp,

@@ -199,6 +199,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       content: m.content,
       attachments: m.attachments,
       template: m.template,
+      subject: m.email?.subject ?? null,
       status: m.status,
       isPrivate: m.isPrivate,
       mentions: m.mentions,

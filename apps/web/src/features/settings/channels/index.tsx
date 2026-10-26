@@ -1,10 +1,9 @@
-import type { InboxItem } from '@omni/shared'
+import type { EmailInboxPublic, InboxItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Copy, ExternalLink, Mail, MessageCircle, Plus, Sparkles } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,9 +21,10 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { channelMeta } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
-import { createWidgetInbox, inboxesQuery, updateInbox } from '@/lib/api'
+import { createWidgetInbox, disconnectInbox, inboxesQuery, updateInbox } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { EmailDialog } from './email-dialog'
 
 const channelName: Record<InboxItem['channel'], string> = {
   whatsapp: 'WhatsApp Business',
@@ -48,6 +48,7 @@ export function SettingsChannels() {
   const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
   const [creating, setCreating] = useState(false)
   const [connecting, setConnecting] = useState<MetaChannel | null>(null)
+  const [connectingEmail, setConnectingEmail] = useState(false)
   const ability = useAbility()
 
   return (
@@ -77,18 +78,24 @@ export function SettingsChannels() {
           {META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
             <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting(ch)} />
           ))}
-          <div className="flex items-center gap-3 border-t bg-sidebar px-4 py-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-input text-muted-foreground">
-              <Mail className="size-4" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-medium text-foreground">Email</span>
-              <span className="text-xs text-muted-foreground">
-                Forward your shop email so those chats land here too
+          {ability.can('create', 'Inbox') && (
+            <div className="flex items-center gap-3 border-t px-4 py-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-input text-muted-foreground">
+                <Mail className="size-4" />
               </span>
-            </span>
-            <Badge variant="muted">Coming soon</Badge>
-          </div>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium text-foreground">
+                  {inboxes.some((i) => i.channel === 'email') ? 'Another mailbox' : 'Email'}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Your shop mailbox on Gmail, Zoho or your own domain
+                </span>
+              </span>
+              <Button variant="outline" size="sm" onClick={() => setConnectingEmail(true)}>
+                Connect
+              </Button>
+            </div>
+          )}
         </SettingsBox>
       )}
       <div className="flex gap-2.5 rounded-[10px] border border-ai-border bg-ai-soft p-3 text-foreground">
@@ -100,6 +107,7 @@ export function SettingsChannels() {
       </div>
       <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
       <ConnectDialog channel={connecting} onClose={() => setConnecting(null)} />
+      <EmailDialog open={connectingEmail} onOpenChange={setConnectingEmail} />
     </ContentSection>
   )
 }
@@ -232,9 +240,30 @@ function ChannelRow({ inbox }: { inbox: InboxItem }) {
     onError: (err) => toast.error(err.message),
   })
   const on = toggle.isPending ? Boolean(toggle.variables) : inbox.aiEnabled
-  const status = inbox.lastMessageAt
-    ? `${isWidget ? 'Live' : 'Connected'} · last message ${formatDistanceToNowStrict(new Date(inbox.lastMessageAt), { addSuffix: true })}`
-    : `${isWidget ? 'Live' : 'Connected'} · no messages yet`
+  const email = inbox.channel === 'email' ? (inbox.config as EmailInboxPublic & { connected?: boolean }) : null
+  const [editingEmail, setEditingEmail] = useState(false)
+  const disconnect = useMutation({
+    mutationFn: () => disconnectInbox(inbox.id),
+    onSuccess: () => {
+      toast.success('Mailbox disconnected. Its conversations are kept.')
+      void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
+    },
+  })
+  const lastMessage = inbox.lastMessageAt
+    ? `last message ${formatDistanceToNowStrict(new Date(inbox.lastMessageAt), { addSuffix: true })}`
+    : 'no messages yet'
+  const health: { tone: 'ok' | 'off' | 'error'; text: string } = !email
+    ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
+    : !email.connected
+      ? { tone: 'off', text: 'Disconnected · not checking mail' }
+      : email.lastError
+        ? { tone: 'error', text: email.lastError }
+        : {
+            tone: 'ok',
+            text: email.lastCheckedAt
+              ? `Checked ${formatDistanceToNowStrict(new Date(email.lastCheckedAt), { addSuffix: true })} · ${lastMessage}`
+              : 'Connected · first check within a minute',
+          }
 
   return (
     <div className="border-t">
@@ -250,9 +279,21 @@ function ChannelRow({ inbox }: { inbox: InboxItem }) {
                 {isWidget ? inbox.name : inbox.name || inbox.externalAccountId}
               </span>
             </div>
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="size-1.5 shrink-0 rounded-full bg-success" />
-              {status}
+            <span
+              className={cn(
+                'flex items-center gap-1.5 text-xs',
+                health.tone === 'error' ? 'text-destructive' : 'text-muted-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'size-1.5 shrink-0 rounded-full',
+                  health.tone === 'ok' && 'bg-success',
+                  health.tone === 'off' && 'bg-muted-foreground/50',
+                  health.tone === 'error' && 'bg-destructive',
+                )}
+              />
+              <span className="truncate">{health.text}</span>
             </span>
           </div>
         </div>
@@ -270,6 +311,19 @@ function ChannelRow({ inbox }: { inbox: InboxItem }) {
           />
         </div>
       </div>
+      {email && canEdit && (
+        <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">
+          <Button variant="outline" size="sm" onClick={() => setEditingEmail(true)}>
+            {email.connected ? 'Mailbox settings' : 'Reconnect'}
+          </Button>
+          {email.connected && (
+            <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
+              Disconnect
+            </Button>
+          )}
+          <EmailDialog open={editingEmail} onOpenChange={setEditingEmail} existing={email} />
+        </div>
+      )}
       {isWidget && (
         <div className="grid gap-4 px-4 pb-4 md:grid-cols-[minmax(0,1fr)_240px] md:ps-16">
           <div className="flex min-w-0 flex-col gap-2">

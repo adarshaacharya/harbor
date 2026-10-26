@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Info,
   Lock,
+  Mail,
   PanelRight,
   Plus,
   RotateCcw,
@@ -258,7 +259,11 @@ export function ConversationView() {
                     </MessageScrollerItem>
                     {group.messages.map((m, i) => (
                       <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
-                        <MessageRow message={m} last={endsRun(group.messages, i)} />
+                        <MessageRow
+                          message={m}
+                          last={endsRun(group.messages, i)}
+                          subject={newSubject(group.messages, i)}
+                        />
                       </MessageScrollerItem>
                     ))}
                   </Fragment>
@@ -418,7 +423,17 @@ function NoteText({ content, mentions }: { content: string; mentions: string[] }
   )
 }
 
-function MessageRow({ message: m, last }: { message: MessageItem; last: boolean }) {
+const baseSubject = (subject: string | null) => subject?.replace(/^(re|fwd?):\s*/gi, '').trim() ?? ''
+
+/** An email's subject, shown when it starts a new topic rather than on every reply. */
+function newSubject(list: MessageItem[], i: number) {
+  const m = list[i]
+  if (!m?.subject || m.direction !== 'inbound') return undefined
+  const previous = list.slice(0, i).findLast((x) => x.subject)
+  return previous && baseSubject(previous.subject) === baseSubject(m.subject) ? undefined : m.subject
+}
+
+function MessageRow({ message: m, last, subject }: { message: MessageItem; last: boolean; subject?: string }) {
   if (m.senderType === 'system') {
     return (
       <div className="my-3 flex justify-center">
@@ -453,6 +468,12 @@ function MessageRow({ message: m, last }: { message: MessageItem; last: boolean 
   const who = m.senderType === 'user' && m.sender ? m.sender.name : senderLabel[m.senderType]
   return (
     <div className={cn('flex flex-col gap-1', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
+      {subject && (
+        <span className="flex max-w-[85%] items-center gap-1.5 px-1 text-xs text-muted-foreground sm:max-w-[75%]">
+          <Mail className="size-3 shrink-0" />
+          <span className="truncate font-medium text-foreground">{subject}</span>
+        </span>
+      )}
       <div className={cn('contents', failed && '[&>*]:opacity-60')}>
         <MessageAttachments attachments={m.attachments} align={inbound ? 'start' : 'end'} />
         {m.content && (

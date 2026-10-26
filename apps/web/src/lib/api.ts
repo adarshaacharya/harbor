@@ -6,6 +6,7 @@ import type {
   CannedResponseBody,
   CannedResponseItem,
   ConfirmOrderBody,
+  ConnectEmailBody,
   ContactList,
   ContactListQuery,
   ConversationCounts,
@@ -375,3 +376,9 @@ export const deleteKnowledge = (id: string) => request<{ ok: true }>(`/knowledge
 
 export const createOrder = (body: CreateOrderBody) =>
   request<OrderView>('/orders', { method: 'POST', body: JSON.stringify(body) })
+
+export const connectEmail = (body: ConnectEmailBody) =>
+  request<InboxItem>('/inboxes/email', { method: 'POST', body: JSON.stringify(body) })
+
+export const disconnectInbox = (inboxId: string) =>
+  request<InboxItem>(`/inboxes/${inboxId}/disconnect`, { method: 'POST' })

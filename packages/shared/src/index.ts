@@ -111,6 +111,8 @@ export type MessageItem = {
   attachments: Attachment[]
   /** Set when the message was a WhatsApp template. */
   template: SentTemplate | null
+  /** Email only: the subject line. */
+  subject: string | null
   status: string
   isPrivate: boolean
   mentions: string[]
@@ -958,3 +960,92 @@ export const pushSubscriptionBody = z.object({
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
 })
 export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBody>
+
+/** Email headers kept with each email message, so replies thread correctly in the customer's mail app. */
+export type EmailMeta = {
+  subject: string
+  messageId: string
+  inReplyTo?: string
+  references?: string[]
+}
+
+export type MailServer = { host: string; port: number; secure: boolean }
+
+/**
+ * Common providers' server settings. Gmail, Yahoo, iCloud and Zoho need an app password (2-step
+ * verification on). Outlook and Microsoft 365 only allow OAuth for IMAP, which is not supported yet.
+ */
+export const EMAIL_PRESETS = [
+  {
+    id: 'gmail',
+    label: 'Gmail / Google Workspace',
+    imap: { host: 'imap.gmail.com', port: 993, secure: true },
+    smtp: { host: 'smtp.gmail.com', port: 465, secure: true },
+    help: 'Turn on 2-Step Verification, then create an app password at myaccount.google.com/apppasswords.',
+  },
+  {
+    id: 'zoho',
+    label: 'Zoho Mail',
+    imap: { host: 'imap.zoho.com', port: 993, secure: true },
+    smtp: { host: 'smtp.zoho.com', port: 465, secure: true },
+    help: 'Enable IMAP in Zoho Mail settings, and use an app-specific password if 2FA is on.',
+  },
+  {
+    id: 'yahoo',
+    label: 'Yahoo Mail',
+    imap: { host: 'imap.mail.yahoo.com', port: 993, secure: true },
+    smtp: { host: 'smtp.mail.yahoo.com', port: 465, secure: true },
+    help: 'Create an app password in Yahoo Account Security.',
+  },
+  {
+    id: 'icloud',
+    label: 'iCloud Mail',
+    imap: { host: 'imap.mail.me.com', port: 993, secure: true },
+    smtp: { host: 'smtp.mail.me.com', port: 587, secure: false },
+    help: 'Create an app-specific password at appleid.apple.com.',
+  },
+  {
+    id: 'custom',
+    label: 'Other (your host’s mail server)',
+    imap: { host: '', port: 993, secure: true },
+    smtp: { host: '', port: 465, secure: true },
+    help: 'Find the IMAP and SMTP settings in your hosting or mail provider’s help pages.',
+  },
+] as const
+
+const mailServer = z.object({
+  host: z.string().trim().min(3).max(200),
+  port: z.number().int().min(1).max(65535),
+  secure: z.boolean(),
+})
+
+export const connectEmailBody = z.object({
+  address: z.email().max(200),
+  /** Login name, when it differs from the address. */
+  username: z.string().trim().max(200).optional(),
+  password: z.string().min(1).max(400),
+  fromName: z.string().trim().max(80).optional(),
+  imap: mailServer,
+  smtp: mailServer,
+})
+export type ConnectEmailBody = z.infer<typeof connectEmailBody>
+
+/** What an email inbox keeps in `inboxes.config`. The password never leaves the server. */
+export type EmailInboxConfig = {
+  address: string
+  username: string
+  passwordEncrypted: string
+  fromName?: string
+  imap: MailServer
+  smtp: MailServer
+  /** Polling position in INBOX. */
+  state?: { uidValidity: string; lastUid: number }
+  lastCheckedAt?: string
+  lastError?: string | null
+}
+
+/** The parts of an email inbox's settings the browser may see. */
+export type EmailInboxPublic = Pick<
+  EmailInboxConfig,
+  'address' | 'username' | 'fromName' | 'imap' | 'smtp' | 'lastCheckedAt' | 'lastError'
+>

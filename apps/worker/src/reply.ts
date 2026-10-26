@@ -10,8 +10,10 @@ import {
   getAiSettingsCached,
   gt,
   inboxes,
+  isNotNull,
   messages,
   ne,
+  workspaceSettings,
 } from '@omni/db'
 import { type Attachment, attachmentLabel, QUEUES, type SendMessageJob } from '@omni/shared'
 import { mimeTypeOf, readUpload } from '@omni/storage'
@@ -82,7 +84,16 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
 
   const history = await chatHistory(db, conversationId)
   if (history.at(-1)?.role !== 'user') return // someone already answered
-  const { text, photos } = await generateReply({ conversationId, contactId: conversation.contactId, history })
+  const [inbox] = await db
+    .select({ channel: inboxes.channel })
+    .from(inboxes)
+    .where(eq(inboxes.id, conversation.inboxId))
+  const { text, photos } = await generateReply({
+    conversationId,
+    contactId: conversation.contactId,
+    channel: inbox?.channel,
+    history,
+  })
 
   // The agent may have handed over during the run; a handover reply is still sent to the customer.
   if (!text.trim() && photos.length === 0) return
@@ -104,6 +115,29 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
 
   await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversationId))
   await boss.send(QUEUES.sendMessage, { messageId: reply.id } satisfies SendMessageJob, { retryLimit: 3 })
+}
+
+/**
+ * Subject and threading headers for a reply: "Re:" the latest email in the conversation (theirs or ours),
+ * so it lands in the same thread in the customer's mail app.
+ */
+async function emailThread(db: Db, conversationId: string, messageId: string) {
+  const [last] = await db
+    .select({ email: messages.email })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), ne(messages.id, messageId), isNotNull(messages.email)))
+    .orderBy(desc(messages.createdAt))
+    .limit(1)
+  if (!last?.email) {
+    const [shop] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
+    return { subject: `Message from ${shop?.name ?? 'us'}` }
+  }
+  const { subject, messageId: parent, references = [] } = last.email
+  return {
+    subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`,
+    inReplyTo: parent,
+    references: [...references, parent].slice(-20),
+  }
 }
 
 /** Delivers one pending outbound message through its channel. */
@@ -143,6 +177,20 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
 
   try {
     const target = { accountId: row.inbox.externalAccountId, to: identity.externalId }
+    if (adapter.sendEmail) {
+      const thread = await emailThread(db, row.conversation.id, messageId)
+      const files = await Promise.all(
+        row.message.attachments
+          .filter((a) => a.url)
+          .map(async (a) => ({ ...(await readUpload(a.url ?? '')), name: a.name })),
+      )
+      const { externalId } = await adapter.sendEmail({ ...target, ...thread, text: row.message.content, files })
+      await db
+        .update(messages)
+        .set({ status: 'sent', externalId, error: null, email: { ...thread, messageId: externalId } })
+        .where(eq(messages.id, messageId))
+      return
+    }
     if (template) {
       if (!adapter.sendTemplate) throw new Error(`${row.inbox.channel} does not support templates`)
       const { externalId } = await adapter.sendTemplate({ ...target, ...template })

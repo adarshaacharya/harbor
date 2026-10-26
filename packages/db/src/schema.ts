@@ -6,6 +6,7 @@ import type {
   BroadcastVariables,
   BusinessProfile,
   CustomerAttributes,
+  EmailMeta,
   SentTemplate,
   TemplateComponent,
 } from '@omni/shared'
@@ -137,6 +138,8 @@ export const messages = pgTable(
     attachments: jsonb('attachments').$type<Attachment[]>().notNull().default([]),
     /** WhatsApp template this message was sent as (needed outside the 24-hour window). */
     template: jsonb('template').$type<SentTemplate>(),
+    /** Email only: subject and threading headers. */
+    email: jsonb('email').$type<EmailMeta>(),
     /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */
     externalId: text('external_id'),
     status: messageStatusEnum('status').notNull(),

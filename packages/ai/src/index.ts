@@ -3,6 +3,7 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import { PostgresStore } from '@mastra/pg'
+import type { Channel } from '@omni/shared'
 import { salesAgent } from './agents/sales-agent.ts'
 
 export { resolveModel } from './agents/sales-agent.ts'
@@ -27,18 +28,19 @@ export function getMastra(): Mastra {
 /** One turn of the chat as the model sees it: the customer is the user, the business (AI or staff) the assistant. */
 export type ChatTurn = { role: 'user'; content: string } | { role: 'assistant'; content: string }
 
-export type ReplyInput = AgentContext & { history: ChatTurn[] }
+export type ReplyInput = AgentContext & { channel?: Channel; history: ChatTurn[] }
 
 /**
  * Runs the sales agent on the latest customer message.
  * History comes from our messages table rather than Mastra memory, so replies a teammate sent and
  * messages that arrived while the AI was off are part of what the AI sees.
  */
-export async function generateReply({ conversationId, contactId, history }: ReplyInput) {
+export async function generateReply({ conversationId, contactId, channel, history }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
-  const requestContext = new RequestContext<AgentContext & { photos: ReplyPhotos }>()
+  const requestContext = new RequestContext<AgentContext & { channel?: Channel; photos: ReplyPhotos }>()
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
+  if (channel) requestContext.set('channel', channel)
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
 

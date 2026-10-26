@@ -11,6 +11,13 @@
   },
   "dependencies": {
     "@omni/shared": "workspace:*",
+    "imapflow": "2.2.11",
+    "mailparser": "3.9.37",
+    "nodemailer": "10.0.16",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "@types/nodemailer": "^8.0.2"
   }
 }

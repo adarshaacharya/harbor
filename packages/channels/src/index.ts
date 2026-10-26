@@ -1,3 +1,12 @@
+export {
+  cleanEmailText,
+  createEmailAdapter,
+  type EmailAccount,
+  type FetchedEmail,
+  fetchNewEmails,
+  type MailboxState,
+  verifyEmailAccount,
+} from './email.ts'
 export { createMetaMessagingAdapter, type MetaMessagingConfig } from './meta-messaging.ts'
 export * from './types.ts'
 export { createWhatsAppAdapter, createWhatsAppTemplates, type RemoteTemplate, type WhatsAppConfig } from './whatsapp.ts'
