@@ -1041,3 +1041,27 @@ export const approvals = pgTable(
   },
   (t) => [index('approvals_conversation_idx').on(t.conversationId, t.status)],
 )
+
+/**
+ * A personal access token for outside AI agents (Claude, ChatGPT, Hermes…) to work with one shop over MCP,
+ * as the teammate who made it. Only a hash is stored; the token is shown once.
+ */
+export const apiTokens = pgTable(
+  'api_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** "read": look things up. "write": also make confirmed changes, within the teammate's role. */
+    scope: text('scope').$type<'read' | 'write'>().notNull().default('read'),
+    tokenHash: text('token_hash').notNull(),
+    hint: text('hint').notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('api_tokens_hash_uq').on(t.tokenHash)],
+)

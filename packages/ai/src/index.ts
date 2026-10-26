@@ -21,6 +21,7 @@ export { callTool } from './custom-tools.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
+export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 

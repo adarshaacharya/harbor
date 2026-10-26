@@ -31,6 +31,7 @@ import { Route as AuthenticatedOrdersIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProductsIndexRouteImport } from './routes/_authenticated/products/index'
 import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authenticated/reports/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
+import { Route as AuthenticatedSettingsAgentsRouteImport } from './routes/_authenticated/settings/agents'
 import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authenticated/settings/ai'
 import { Route as AuthenticatedSettingsAiModelRouteImport } from './routes/_authenticated/settings/ai-model'
 import { Route as AuthenticatedSettingsAiPermissionsRouteImport } from './routes/_authenticated/settings/ai-permissions'
@@ -170,6 +171,12 @@ const AuthenticatedSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsAgentsRoute =
+  AuthenticatedSettingsAgentsRouteImport.update({
+    id: '/agents',
+    path: '/agents',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsAiRoute = AuthenticatedSettingsAiRouteImport.update({
   id: '/ai',
   path: '/ai',
@@ -298,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/503': typeof errors503Route
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
+  '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
@@ -338,6 +346,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
+  '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
@@ -382,6 +391,7 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
+  '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/_authenticated/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/_authenticated/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/_authenticated/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
@@ -426,6 +436,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/errors/$error'
     | '/inbox/$conversationId'
+    | '/settings/agents'
     | '/settings/ai'
     | '/settings/ai-model'
     | '/settings/ai-permissions'
@@ -466,6 +477,7 @@ export interface FileRouteTypes {
     | '/'
     | '/errors/$error'
     | '/inbox/$conversationId'
+    | '/settings/agents'
     | '/settings/ai'
     | '/settings/ai-model'
     | '/settings/ai-permissions'
@@ -509,6 +521,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/errors/$error'
     | '/_authenticated/inbox/$conversationId'
+    | '/_authenticated/settings/agents'
     | '/_authenticated/settings/ai'
     | '/_authenticated/settings/ai-model'
     | '/_authenticated/settings/ai-permissions'
@@ -706,6 +719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/agents': {
+      id: '/_authenticated/settings/agents'
+      path: '/agents'
+      fullPath: '/settings/agents'
+      preLoaderRoute: typeof AuthenticatedSettingsAgentsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/ai': {
       id: '/_authenticated/settings/ai'
       path: '/ai'
@@ -860,6 +880,7 @@ const AuthenticatedInboxRouteRouteWithChildren =
   )
 
 interface AuthenticatedSettingsRouteRouteChildren {
+  AuthenticatedSettingsAgentsRoute: typeof AuthenticatedSettingsAgentsRoute
   AuthenticatedSettingsAiRoute: typeof AuthenticatedSettingsAiRoute
   AuthenticatedSettingsAiModelRoute: typeof AuthenticatedSettingsAiModelRoute
   AuthenticatedSettingsAiPermissionsRoute: typeof AuthenticatedSettingsAiPermissionsRoute
@@ -883,6 +904,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
 
 const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteChildren =
   {
+    AuthenticatedSettingsAgentsRoute: AuthenticatedSettingsAgentsRoute,
     AuthenticatedSettingsAiRoute: AuthenticatedSettingsAiRoute,
     AuthenticatedSettingsAiModelRoute: AuthenticatedSettingsAiModelRoute,
     AuthenticatedSettingsAiPermissionsRoute:

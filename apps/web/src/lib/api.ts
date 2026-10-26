@@ -9,6 +9,7 @@ import type {
   AiToolCall,
   AiToolTestResult,
   AiVoiceBody,
+  ApiTokenItem,
   ApprovalItem,
   ApproveLearningBody,
   AutopilotSettings,
@@ -699,3 +700,15 @@ export const decideApproval = (id: string, approve: boolean, text?: string) =>
     method: 'POST',
     body: JSON.stringify(approve && text ? { text } : {}),
   })
+
+// --- Outside AI agents (MCP) ---------------------------------------------------------------------
+
+export const agentTokensQuery = queryOptions({
+  queryKey: ['agent-tokens'],
+  queryFn: () => request<ApiTokenItem[]>('/agent-tokens'),
+})
+
+export const createAgentToken = (body: { name: string; scope: 'read' | 'write' }) =>
+  request<{ token: string }>('/agent-tokens', { method: 'POST', body: JSON.stringify(body) })
+
+export const revokeAgentToken = (id: string) => request<{ ok: true }>(`/agent-tokens/${id}`, { method: 'DELETE' })

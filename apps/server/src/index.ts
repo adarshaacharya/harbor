@@ -28,6 +28,7 @@ import { inboxRoutes } from './routes/inboxes.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { learningRoutes } from './routes/learning.ts'
+import { apiTokenRoutes, mcpEndpoint } from './routes/mcp.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { payRoutes } from './routes/pay.ts'
@@ -116,6 +117,9 @@ app.route(
   }),
 )
 
+// Outside AI agents (Claude, ChatGPT, Hermes…) over MCP, with their own bearer tokens.
+app.route('/mcp', mcpEndpoint({ db, boss }))
+
 // Auth. Order matters: these public routes are registered before the session guard below.
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup() }))
@@ -172,6 +176,7 @@ app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/learning', learningRoutes({ db }))
 app.route('/api/approvals', approvalRoutes({ db, boss }))
+app.route('/api/agent-tokens', apiTokenRoutes({ db }))
 app.route('/api/telegram', telegramRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))

@@ -1757,3 +1757,21 @@ export type ApprovalItem = {
 }
 
 export const approveBody = z.object({ text: z.string().trim().min(1).max(4000).optional() })
+
+// --- Outside AI agents (MCP) ---------------------------------------------------------------------
+
+export type ApiTokenItem = {
+  id: string
+  name: string
+  scope: 'read' | 'write'
+  hint: string
+  owner: string
+  mine: boolean
+  lastUsedAt: string | null
+  createdAt: string
+}
+
+export const createApiTokenBody = z.object({
+  name: z.string().trim().min(1, 'Name it, e.g. "Claude on my laptop"').max(60),
+  scope: z.enum(['read', 'write']),
+})

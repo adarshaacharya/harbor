@@ -225,6 +225,13 @@
       "when": 1793054157450,
       "tag": "0031_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1793054888595,
+      "tag": "0032_api_tokens",
+      "breakpoints": true
     }
   ]
 }

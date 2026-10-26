@@ -348,3 +348,9 @@ export function shopAssistant(database: Db = getDb()) {
     },
   })
 }
+
+/** The assistant's tools, for outside agents over MCP (see mcp.ts). Changes need confirmed=true. */
+export const assistantTools = {
+  read: { shopStats, findOrders, findCustomers, findChats, stockLevels },
+  write: { updateStock, updatePrice, orderAction, setAi, messageCustomer },
+}
