@@ -1,16 +1,20 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  and,
   cancelOrder,
   confirmOrder,
+  conversations,
   countOrdersByStatus,
   type Db,
+  eq,
   fulfillOrder,
   getOrder,
   listOrders,
   markOrderPaid,
   OrderError,
+  placeOrder,
 } from '@omni/db'
-import { cancelOrderBody, confirmOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
+import { cancelOrderBody, confirmOrderBody, createOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -33,6 +37,37 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const order = await getOrder(db, c.req.param('id'))
     if (!order) return c.json({ error: 'Order not found' }, 404)
     return c.json(order)
+  })
+
+  app.post('/', can('create', 'Order'), zValidator('json', createOrderBody), async (c) => {
+    const user = c.get('user')
+    const { confirm, deliveryFee, notify, ...input } = c.req.valid('json')
+    if (input.conversationId) {
+      const [chat] = await db
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(and(eq(conversations.id, input.conversationId), eq(conversations.contactId, input.contactId)))
+      if (!chat) return c.json({ error: 'That chat belongs to another customer' }, 400)
+    }
+
+    let placed: Awaited<ReturnType<typeof placeOrder>>
+    try {
+      placed = await placeOrder(db, { ...input, createdBy: 'user', actorUserId: user.id, replacePending: false })
+    } catch (err) {
+      if (err instanceof OrderError) return c.json({ error: err.message }, 409)
+      throw err
+    }
+    if (confirm) {
+      try {
+        await confirmOrder(db, placed.id, user, { deliveryFee })
+      } catch (err) {
+        if (!(err instanceof OrderError)) throw err
+        // Stock can change between placing and confirming; the order stays, awaiting approval.
+        return c.json({ error: `Order #${placed.number} was saved but not confirmed: ${err.message}` }, 409)
+      }
+    }
+    if (input.conversationId && notify) await queueTeammateMessage({ db, boss }, input.conversationId, notify, user.id)
+    return c.json(await getOrder(db, placed.id), 201)
   })
 
   /** Runs a status change, then sends the teammate's message to the customer if they wrote one. */

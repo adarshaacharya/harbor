@@ -35,7 +35,7 @@ export function defineAbilityFor(user: AbilityUser | null | undefined): AppAbili
     // Agents work the inbox: reply, write notes, assign, resolve, approve orders and keep stock right.
     can(['read', 'update', 'assign'], 'Conversation')
     can(['read', 'create'], 'Message')
-    can(['read', 'update'], 'Order')
+    can(['read', 'create', 'update'], 'Order')
     can(['read', 'update'], 'Product')
     can('read', ['Label', 'Inbox', 'Team', 'CannedResponse', 'Workspace', 'Template', 'Broadcast', 'Report'])
     can(['read', 'create', 'update'], 'Contact')

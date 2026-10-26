@@ -663,6 +663,28 @@ export type OrderView = {
 /** Staff order actions. `notify` is sent to the customer in the order's conversation when given. */
 export const orderActionBody = z.object({ notify: z.string().trim().max(4096).optional() })
 export const cancelOrderBody = orderActionBody.extend({ reason: z.string().trim().max(300).optional() })
+/** A teammate taking an order by hand, usually from a chat. Prices always come from the catalogue. */
+export const createOrderBody = z.object({
+  contactId: z.uuid(),
+  conversationId: z.uuid().nullable(),
+  items: z
+    .array(z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(999) }))
+    .min(1)
+    .max(50),
+  customerName: z.string().trim().max(200).optional(),
+  phone: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(300).optional(),
+  city: z.string().trim().max(80).optional(),
+  paymentMethod: z.string().trim().max(60).optional(),
+  notes: z.string().trim().max(500).optional(),
+  /** Confirm straight away (takes stock off) instead of leaving it awaiting approval. */
+  confirm: z.boolean(),
+  deliveryFee: z.number().min(0).max(1_000_000).optional(),
+  /** Message sent in the chat after the order is saved. */
+  notify: z.string().trim().max(4000).optional(),
+})
+export type CreateOrderBody = z.infer<typeof createOrderBody>
+
 export const confirmOrderBody = orderActionBody.extend({ deliveryFee: z.number().min(0).max(1_000_000).optional() })
 export type ConfirmOrderBody = z.infer<typeof confirmOrderBody>
 export type OrderActionBody = z.infer<typeof orderActionBody>

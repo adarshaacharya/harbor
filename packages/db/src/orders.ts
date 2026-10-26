@@ -32,6 +32,11 @@ export type PlaceOrderInput = {
   notes?: string
   /** Staff placing an order for a customer. */
   actorUserId?: string
+  /**
+   * The AI updates the chat's pending order in place. Staff creating a new order get an error instead,
+   * so they never overwrite an order the AI took without noticing.
+   */
+  replacePending?: boolean
 }
 
 export type Actor = { id: string; name: string }
@@ -120,6 +125,9 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           .for('update')
       : []
 
+    if (existing && input.replacePending === false) {
+      throw new OrderError(`This chat already has order #${existing.number} waiting for approval`)
+    }
     let order: { id: string; number: number }
     let total = subtotal
     if (existing) {

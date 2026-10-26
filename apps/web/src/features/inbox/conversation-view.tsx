@@ -391,7 +391,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
         </DetailRow>
       </section>
       <CustomerPanel contactId={conversation.contact.id} />
-      <CustomerOrders contactId={conversation.contact.id} />
+      <CustomerOrders contactId={conversation.contact.id} conversationId={conversation.id} />
     </div>
   )
 }

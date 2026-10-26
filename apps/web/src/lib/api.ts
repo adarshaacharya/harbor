@@ -13,6 +13,7 @@ import type {
   ConversationListItem,
   CreateBroadcastBody,
   CreateContactBody,
+  CreateOrderBody,
   CreateProductBody,
   CreateTemplateBody,
   CreateWidgetInboxBody,
@@ -371,3 +372,6 @@ export const updateKnowledge = (id: string, body: { title?: string; content?: st
 export const refreshKnowledge = (id: string) => request<KnowledgeSource>(`/knowledge/${id}/refresh`, { method: 'POST' })
 
 export const deleteKnowledge = (id: string) => request<{ ok: true }>(`/knowledge/${id}`, { method: 'DELETE' })
+
+export const createOrder = (body: CreateOrderBody) =>
+  request<OrderView>('/orders', { method: 'POST', body: JSON.stringify(body) })
