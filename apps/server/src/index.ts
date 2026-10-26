@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -20,8 +21,10 @@ import { inboxRoutes } from './routes/inboxes.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { productRoutes } from './routes/products.ts'
+import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
+import { workspaceRoutes } from './routes/workspace.ts'
 
 const env = {
   databaseUrl: required('DATABASE_URL'),
@@ -30,6 +33,7 @@ const env = {
   verifyToken: process.env.META_VERIFY_TOKEN ?? '',
   appSecret: process.env.META_APP_SECRET,
   webDist: process.env.WEB_DIST,
+  uploadDir: resolve(process.env.UPLOAD_DIR ?? 'data/uploads'),
   production: process.env.NODE_ENV === 'production',
 }
 
@@ -55,6 +59,16 @@ await realtime.start()
 const app = new Hono()
 app.use(logger())
 app.get('/health', (c) => c.json({ ok: true }))
+// Uploaded product photos. Public, so customers' chat apps can load them; names are random.
+app.use(
+  '/uploads/*',
+  serveStatic({ root: env.uploadDir, rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
+  async (c, next) => {
+    c.header('Cache-Control', 'public, max-age=31536000, immutable')
+    c.header('X-Content-Type-Options', 'nosniff')
+    await next()
+  },
+)
 app.route(
   '/webhooks',
   webhookRoutes({
@@ -107,6 +121,8 @@ app.route('/api/inboxes', inboxRoutes({ db }))
 app.route('/api/orders', orderRoutes({ db, boss }))
 app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
+app.route('/api/workspace', workspaceRoutes({ db }))
+app.route('/api/uploads', uploadRoutes({ dir: env.uploadDir }))
 
 // Live inbox updates: browsers subscribe here and refetch what changed.
 app.get(

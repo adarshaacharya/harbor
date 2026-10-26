@@ -1,33 +1,34 @@
-import { Outlet } from '@tanstack/react-router'
-import { AppSidebar } from '@/components/layout/app-sidebar'
+import { Outlet, useRouterState } from '@tanstack/react-router'
 import { SkipToMain } from '@/components/skip-to-main'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { LayoutProvider } from '@/context/layout-provider'
 import { RealtimeProvider } from '@/context/realtime-provider'
 import { SearchProvider } from '@/context/search-provider'
-import { getCookie } from '@/lib/cookies'
+import { cn } from '@/lib/utils'
+import { AppRail, TabBar } from './app-rail'
+import { TopBar } from './top-bar'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
-  const defaultOpen = getCookie('sidebar_state') !== 'false'
+  // On phones an open chat takes the whole screen, like WhatsApp; the back button leads out.
+  const inThread = useRouterState({ select: (s) => /^\/inbox\/[^/]+/.test(s.location.pathname) })
   return (
     <RealtimeProvider>
       <SearchProvider>
-        <LayoutProvider>
-          <SidebarProvider defaultOpen={defaultOpen}>
-            <SkipToMain />
-            <AppSidebar />
-            <SidebarInset
-              // Pages fill the panel exactly; each page scrolls inside its own Main or panes.
-              className="@container/content h-svh min-w-0 overflow-hidden md:peer-data-[variant=inset]:h-[calc(100svh-1rem)]"
-            >
+        <SkipToMain />
+        <div className="flex h-svh overflow-hidden bg-background">
+          <AppRail />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className={cn(inThread && 'max-md:hidden')}>
+              <TopBar />
+            </div>
+            <div id="content" className="@container/content flex min-h-0 flex-1 flex-col">
               {children ?? <Outlet />}
-            </SidebarInset>
-          </SidebarProvider>
-        </LayoutProvider>
+            </div>
+            {!inThread && <TabBar />}
+          </div>
+        </div>
       </SearchProvider>
     </RealtimeProvider>
   )

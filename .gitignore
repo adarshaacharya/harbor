@@ -5,6 +5,8 @@ dist
 .env.*
 !.env.example
 /data/
+# Uploaded product photos in development (the server runs from apps/server).
+/apps/server/data/
 *.log
 .DS_Store
 .mastra

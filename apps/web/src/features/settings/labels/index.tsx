@@ -1,6 +1,6 @@
 import type { LabelItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MoreHorizontal, Pencil, Plus, Tag, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Plus, Sparkles, Tag, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -55,10 +55,10 @@ export function SettingsLabels() {
   return (
     <ContentSection
       title="Labels"
-      desc="Tag conversations to sort and filter them. The AI adds labels too, and new ones it invents appear here."
+      desc="Tag conversations to sort and filter them. The AI adds labels too, and new ones it creates appear here."
       action={
         canManage && (
-          <Button size="sm" onClick={() => setEditing('new')}>
+          <Button onClick={() => setEditing('new')} className="max-md:h-10">
             <Plus data-icon="inline-start" />
             New label
           </Button>
@@ -78,7 +78,7 @@ export function SettingsLabels() {
         </Empty>
       )}
       {labels.length > 0 && (
-        <ul className="divide-y overflow-hidden rounded-lg border">
+        <ul className="divide-y overflow-hidden rounded-xl border">
           {labels.map((label) => (
             <LabelRow key={label.id} label={label} canManage={canManage} onEdit={() => setEditing(label)} />
           ))}
@@ -106,20 +106,35 @@ function LabelRow({ label, canManage, onEdit }: { label: LabelItem; canManage: b
   })
 
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
+    <li className="flex items-center gap-3 px-4 py-3">
       <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.color }} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] font-medium">{label.name}</span>
-        {label.description && <span className="truncate text-xs text-muted-foreground">{label.description}</span>}
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium text-foreground">{label.name}</span>
+          {label.createdBy === 'ai' && (
+            <span className="inline-flex h-4.5 shrink-0 items-center gap-1 rounded-[5px] bg-ai-soft px-1.5 text-[11px] font-medium text-ai">
+              <Sparkles className="size-2.5" />
+              Created by the AI
+            </span>
+          )}
+        </span>
+        <span className={cn('truncate text-xs', label.description ? 'text-muted-foreground' : 'text-faint-foreground')}>
+          {label.description || 'No description'}
+        </span>
       </div>
-      <span className="shrink-0 text-xs text-faint-foreground tabular-nums">
+      <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
         {label.count} {label.count === 1 ? 'chat' : 'chats'}
       </span>
       {canManage && (
         <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${label.name}`}>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Actions for ${label.name}`}
+                className="size-7 text-muted-foreground"
+              >
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>

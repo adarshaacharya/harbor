@@ -75,7 +75,15 @@ export type MessageItem = {
 
 export type TeamMember = { id: string; name: string; email: string; image: string | null; role: string }
 
-export type LabelItem = { id: string; name: string; color: string; description: string | null; count: number }
+export type LabelItem = {
+  id: string
+  name: string
+  color: string
+  description: string | null
+  count: number
+  /** 'ai' when the AI invented it while tagging a chat. */
+  createdBy: 'user' | 'ai'
+}
 
 export const labelBody = z.object({
   name: z
@@ -121,6 +129,14 @@ export const variantInput = z.object({
   stock: z.number().int().min(0).default(0),
 })
 
+export type VariantInput = z.input<typeof variantInput>
+
+/** Files the server stored under /uploads, e.g. "/uploads/2f1c….jpg". */
+export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
+export const MAX_PRODUCT_IMAGES = 8
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
+
 export const createProductBody = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).optional(),
@@ -129,9 +145,21 @@ export const createProductBody = z.object({
     .trim()
     .regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. USD')
     .default('USD'),
+  images: z.array(z.string().regex(UPLOAD_PATH)).max(MAX_PRODUCT_IMAGES).default([]),
+  active: z.boolean().default(true),
   variants: z.array(variantInput).min(1).max(100),
 })
-export type CreateProductBody = z.infer<typeof createProductBody>
+
+export const updateProductBody = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000),
+    active: z.boolean(),
+    images: z.array(z.string().regex(UPLOAD_PATH)).max(MAX_PRODUCT_IMAGES),
+  })
+  .partial()
+export type UpdateProductBody = z.infer<typeof updateProductBody>
+export type CreateProductBody = z.input<typeof createProductBody>
 
 // Written out instead of variantInput.partial(): Zod 4 applies defaults inside optional fields,
 // which would reset label and stock on a price-only update.
@@ -149,6 +177,7 @@ export type ProductItem = {
   description: string | null
   currency: string
   active: boolean
+  images: string[]
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
@@ -236,7 +265,25 @@ export type InboxItem = {
   aiEnabled: boolean
   config: Record<string, unknown>
   createdAt: string
+  /** Conversations with a message in the last 30 days. */
+  chats30d: number
+  lastMessageAt: string | null
 }
+
+export const updateInboxBody = z.object({ aiEnabled: z.boolean(), name: z.string().trim().min(1).max(80) }).partial()
+export type UpdateInboxBody = z.infer<typeof updateInboxBody>
+
+export type WorkspaceSettings = { name: string; currency: string; deliveryFee: number }
+export const workspaceSettingsBody = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. NPR'),
+    deliveryFee: z.number().min(0).max(1_000_000),
+  })
+  .partial()
 
 /** Channels where Meta enforces the 24-hour customer service window. */
 export const WINDOWED_CHANNELS: readonly Channel[] = ['whatsapp', 'instagram', 'messenger']
@@ -248,27 +295,53 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export type OrderLine = {
   id: string
   variantId: string | null
+  productId: string | null
   productName: string
   variantLabel: string
   unitPrice: number
   quantity: number
+  /** The product's cover photo, if it has one. */
+  image: string | null
+  /** Current stock of the variant, or null when it left the catalogue. */
+  stock: number | null
 }
+
+export const ORDER_EVENT_KINDS = ['placed', 'updated', 'confirmed', 'fulfilled', 'cancelled', 'paid'] as const
+export type OrderEvent = {
+  id: string
+  kind: (typeof ORDER_EVENT_KINDS)[number]
+  actorType: 'contact' | 'user' | 'ai' | 'system'
+  actorName: string | null
+  detail: string | null
+  quote: string | null
+  createdAt: string
+}
+
+export type PaymentStatus = 'unpaid' | 'paid'
 
 export type OrderView = {
   id: string
   number: number
   status: OrderStatus
   currency: string
+  subtotal: number
+  deliveryFee: number
   total: number
   customerName: string | null
   phone: string | null
   address: string | null
+  city: string | null
   paymentMethod: string | null
+  paymentStatus: PaymentStatus
+  paidAt: string | null
   notes: string | null
   createdBy: 'contact' | 'user' | 'ai' | 'system'
   contact: { id: string; name: string | null; phone: string | null }
   conversationId: string | null
+  /** Channel of the chat the order came from. */
+  channel: Channel | null
   lines: OrderLine[]
+  history: OrderEvent[]
   cancelReason: string | null
   createdAt: string
   confirmedAt: string | null
@@ -279,6 +352,8 @@ export type OrderView = {
 /** Staff order actions. `notify` is sent to the customer in the order's conversation when given. */
 export const orderActionBody = z.object({ notify: z.string().trim().max(4096).optional() })
 export const cancelOrderBody = orderActionBody.extend({ reason: z.string().trim().max(300).optional() })
+export const confirmOrderBody = orderActionBody.extend({ deliveryFee: z.number().min(0).max(1_000_000).optional() })
+export type ConfirmOrderBody = z.infer<typeof confirmOrderBody>
 export type OrderActionBody = z.infer<typeof orderActionBody>
 export type CancelOrderBody = z.infer<typeof cancelOrderBody>
 

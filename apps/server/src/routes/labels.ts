@@ -16,6 +16,7 @@ export function labelRoutes({ db }: { db: Db }) {
         name: labels.name,
         color: labels.color,
         description: labels.description,
+        createdBy: sql<'user' | 'ai'>`case when ${labels.createdBy} = 'ai' then 'ai' else 'user' end`,
         count: sql<number>`(select count(*)::int from ${conversations} where ${labels.name} = any(${conversations.labels}))`,
       })
       .from(labels)
@@ -24,7 +25,11 @@ export function labelRoutes({ db }: { db: Db }) {
   })
 
   app.post('/', can('create', 'Label'), zValidator('json', labelBody), async (c) => {
-    const [created] = await db.insert(labels).values(c.req.valid('json')).onConflictDoNothing().returning()
+    const [created] = await db
+      .insert(labels)
+      .values({ ...c.req.valid('json'), createdBy: 'user', createdByUserId: c.get('user').id })
+      .onConflictDoNothing()
+      .returning()
     if (!created) return c.json({ error: 'A label with that name already exists' }, 409)
     return c.json(created, 201)
   })

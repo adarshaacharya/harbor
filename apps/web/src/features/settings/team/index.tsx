@@ -39,11 +39,11 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { authClient } from '@/lib/auth-client'
-import { ContentSection } from '../components/content-section'
+import { cn } from '@/lib/utils'
+import { ContentSection, SettingsBox } from '../components/content-section'
 
 type Member = {
   id: string
@@ -56,9 +56,12 @@ type Member = {
 
 const roleLabel: Record<Role, string> = { admin: 'Admin', agent: 'Agent' }
 const roleHelp: Record<Role, string> = {
-  admin: 'Manages the team, products and settings',
-  agent: 'Answers conversations in the inbox',
+  admin: 'Manages the team, channels, products and settings.',
+  agent: 'Answers conversations, takes over from the AI and confirms orders.',
 }
+
+const COLS =
+  'grid grid-cols-[minmax(0,1fr)_104px_28px] items-center gap-2 md:grid-cols-[minmax(0,1fr)_140px_32px] md:gap-3'
 
 /** Throws the Better Auth error so React Query surfaces it. */
 async function unwrap<T>(promise: Promise<{ data: T | null; error: { message?: string } | null }>) {
@@ -99,38 +102,38 @@ export function SettingsTeam() {
   return (
     <ContentSection
       title="Team"
-      desc="Add teammates and choose what they can do. Admins manage settings; agents work the inbox."
+      desc="Add teammates and choose what they can do. Admins manage settings, agents work the inbox."
       action={
-        <Button size="sm" onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)} className="max-md:h-10">
           <UserPlus data-icon="inline-start" />
           Add teammate
         </Button>
       }
     >
-      <div className="flex flex-col gap-4">
-        {isPending && <Skeleton className="h-40 w-full" />}
-        {error && <p className="text-sm text-destructive">Could not load the team.</p>}
+      {isPending && <Skeleton className="h-40 w-full rounded-xl" />}
+      {error && <p className="text-destructive">Could not load the team.</p>}
 
-        {!isPending && !error && (
-          <div className="overflow-hidden rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/50 text-xs hover:bg-muted/50">
-                  <TableHead className="h-9 ps-3">Member</TableHead>
-                  <TableHead className="w-32">Role</TableHead>
-                  <TableHead className="w-10" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.map((m) => (
-                  <MemberRow key={m.id} member={m} isSelf={m.email === me?.email} />
-                ))}
-              </TableBody>
-            </Table>
+      {!isPending && !error && (
+        <SettingsBox>
+          <div className={cn(COLS, 'h-8.5 bg-sidebar px-4 text-xs text-muted-foreground')}>
+            <span>Member</span>
+            <span>Role</span>
+            <span />
           </div>
-        )}
-        <AddTeammateDialog open={adding} onOpenChange={setAdding} />
+          {members.map((m) => (
+            <MemberRow key={m.id} member={m} isSelf={m.email === me?.email} />
+          ))}
+        </SettingsBox>
+      )}
+      <div className="grid gap-2.5 md:grid-cols-2">
+        {ROLES.map((r) => (
+          <div key={r} className="flex flex-col gap-0.5 rounded-[10px] bg-sidebar px-3.5 py-3">
+            <span className="font-medium text-foreground">{roleLabel[r]}</span>
+            <span className="text-muted-foreground">{roleHelp[r]}</span>
+          </div>
+        ))}
       </div>
+      <AddTeammateDialog open={adding} onOpenChange={setAdding} />
     </ContentSection>
   )
 }
@@ -175,29 +178,28 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
   })
 
   return (
-    <TableRow>
-      <TableCell className="ps-3">
-        <div className="flex items-center gap-3">
-          <ContactAvatar name={member.name || member.email} />
-          <div className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-2 truncate text-[13px] font-medium">
-              {member.name}
-              {isSelf && <Badge variant="muted">You</Badge>}
-              {member.banned && <Badge variant="danger">Disabled</Badge>}
-            </span>
-            <span className="truncate text-xs text-muted-foreground">
-              {member.email} · joined {format(new Date(member.createdAt), 'd MMM yyyy')}
-            </span>
-          </div>
+    <div className={cn(COLS, 'border-t px-4 py-3')}>
+      <div className={cn('flex min-w-0 items-center gap-3', member.banned && 'opacity-70')}>
+        <ContactAvatar name={member.name || member.email} className="[&>span:first-child]:size-8.5" />
+        <div className="flex min-w-0 flex-col">
+          <span className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+            {member.name}
+            {isSelf && <Badge variant="muted">You</Badge>}
+            {member.banned && <Badge variant="danger">Sign-in disabled</Badge>}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {member.email}
+            <span className="max-md:hidden"> · joined {format(new Date(member.createdAt), 'd MMM yyyy')}</span>
+          </span>
         </div>
-      </TableCell>
-      <TableCell>
+      </div>
+      <div>
         <Select
           value={role}
           disabled={isSelf || setRole.isPending}
           onValueChange={(value) => setRole.mutate(value as Role)}
         >
-          <SelectTrigger size="sm" aria-label={`Role for ${member.name}`}>
+          <SelectTrigger size="sm" aria-label={`Role for ${member.name}`} className="w-full max-md:h-10">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -210,8 +212,8 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
             </SelectGroup>
           </SelectContent>
         </Select>
-      </TableCell>
-      <TableCell>
+      </div>
+      <div className="flex justify-end">
         {!isSelf && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -261,8 +263,8 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
           email={member.email}
           password={newPassword ?? ''}
         />
-      </TableCell>
-    </TableRow>
+      </div>
+    </div>
   )
 }
 

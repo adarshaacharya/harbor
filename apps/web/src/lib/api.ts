@@ -2,6 +2,7 @@ import type {
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
+  ConfirmOrderBody,
   ConversationCounts,
   ConversationFilters,
   ConversationListItem,
@@ -20,7 +21,11 @@ import type {
   TeamMember,
   UpdateContactBody,
   UpdateConversationBody,
+  UpdateInboxBody,
+  UpdateProductBody,
   UpdateVariantBody,
+  VariantInput,
+  WorkspaceSettings,
 } from '@omni/shared'
 import { type QueryClient, queryOptions } from '@tanstack/react-query'
 
@@ -36,7 +41,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    // FormData sets its own multipart content type with the boundary.
+    headers: init?.body instanceof FormData ? init.headers : { 'Content-Type': 'application/json', ...init?.headers },
   })
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
@@ -154,6 +160,31 @@ export const updateVariant = (productId: string, variantId: string, body: Update
 
 export const deleteProduct = (productId: string) => request<void>(`/products/${productId}`, { method: 'DELETE' })
 
+export const updateProduct = (productId: string, body: UpdateProductBody) =>
+  request<ProductItem>(`/products/${productId}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const createVariant = (productId: string, body: VariantInput) =>
+  request<ProductItem>(`/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(body) })
+
+export const deleteVariant = (productId: string, variantId: string) =>
+  request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'DELETE' })
+
+/** Uploads one product photo and returns its /uploads path. */
+export function uploadImage(file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return request<{ path: string }>('/uploads', { method: 'POST', body })
+}
+
+export const workspaceQuery = queryOptions({
+  queryKey: ['workspace'],
+  queryFn: () => request<WorkspaceSettings>('/workspace'),
+  staleTime: 5 * 60_000,
+})
+
+export const updateWorkspace = (body: Partial<WorkspaceSettings>) =>
+  request<WorkspaceSettings>('/workspace', { method: 'PATCH', body: JSON.stringify(body) })
+
 export const contactQuery = (contactId: string) =>
   queryOptions({
     queryKey: ['contacts', contactId],
@@ -167,6 +198,9 @@ export const inboxesQuery = queryOptions({
   queryKey: ['inboxes'],
   queryFn: () => request<InboxItem[]>('/inboxes'),
 })
+
+export const updateInbox = (inboxId: string, body: UpdateInboxBody) =>
+  request<InboxItem>(`/inboxes/${inboxId}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const createWidgetInbox = (body: CreateWidgetInboxBody) =>
   request<InboxItem>('/inboxes/widget', { method: 'POST', body: JSON.stringify(body) })
@@ -192,5 +226,10 @@ export const contactOrdersQuery = (contactId: string) =>
 
 export type OrderAction = 'confirm' | 'fulfill' | 'cancel'
 
-export const updateOrderStatus = (orderId: string, action: OrderAction, body: OrderActionBody | CancelOrderBody) =>
-  request<OrderView>(`/orders/${orderId}/${action}`, { method: 'POST', body: JSON.stringify(body) })
+export const updateOrderStatus = (
+  orderId: string,
+  action: OrderAction,
+  body: OrderActionBody | CancelOrderBody | ConfirmOrderBody,
+) => request<OrderView>(`/orders/${orderId}/${action}`, { method: 'POST', body: JSON.stringify(body) })
+
+export const markOrderPaid = (orderId: string) => request<OrderView>(`/orders/${orderId}/paid`, { method: 'POST' })

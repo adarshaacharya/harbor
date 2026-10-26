@@ -29,7 +29,7 @@ const conversationIdFrom = (context: ToolContext) => fromContext(context, 'conve
 
 async function addLabel(conversationId: string, label: string) {
   // New labels the AI invents show up in label settings, where the team can recolour or merge them.
-  await getDb().insert(labels).values({ name: label }).onConflictDoNothing()
+  await getDb().insert(labels).values({ name: label, createdBy: 'ai' }).onConflictDoNothing()
   await getDb()
     .update(conversations)
     .set({ labels: sql`array(select distinct unnest(${conversations.labels} || array[${label}]::text[]))` })
@@ -160,6 +160,7 @@ export const placeOrderTool = createTool({
     customerName: z.string().max(200),
     phone: z.string().max(40),
     address: z.string().max(300).describe('Delivery address as the customer wrote it'),
+    city: z.string().max(80).optional().describe('City or town of the address, e.g. "Lalitpur"'),
     paymentMethod: z.string().max(60).optional().describe('Only if the customer said, e.g. "cash on delivery"'),
     notes: z.string().max(500).optional().describe('Anything the team should know, e.g. "gift wrap"'),
   }),
@@ -183,6 +184,7 @@ export const placeOrderTool = createTool({
         name: input.customerName,
         phone: input.phone,
         address: input.address,
+        ...(input.city ? { city: input.city } : {}),
       })
       return {
         ok: true,

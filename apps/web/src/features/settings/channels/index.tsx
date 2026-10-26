@@ -1,11 +1,11 @@
 import type { InboxItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Code2, Copy, Globe, MessageCircle, Plus } from 'lucide-react'
+import { formatDistanceToNowStrict } from 'date-fns'
+import { Copy, ExternalLink, Mail, MessageCircle, Plus, Sparkles } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -14,18 +14,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { channelMeta } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
-import { createWidgetInbox, inboxesQuery } from '@/lib/api'
-import { ContentSection } from '../components/content-section'
+import { createWidgetInbox, inboxesQuery, updateInbox } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { ContentSection, SettingsBox } from '../components/content-section'
 
-const channelLabel: Record<InboxItem['channel'], string> = {
-  whatsapp: 'WhatsApp',
+const channelName: Record<InboxItem['channel'], string> = {
+  whatsapp: 'WhatsApp Business',
   instagram: 'Instagram',
   messenger: 'Messenger',
   email: 'Email',
@@ -40,6 +42,8 @@ const embedSnippet = (key: string) => `<script src="${serverOrigin()}/widget.js"
 const copy = (text: string, label: string) =>
   navigator.clipboard.writeText(text).then(() => toast.success(`${label} copied`))
 
+const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_120px_130px]'
+
 export function SettingsChannels() {
   const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
   const [creating, setCreating] = useState(false)
@@ -48,87 +52,153 @@ export function SettingsChannels() {
   return (
     <ContentSection
       title="Channels"
-      desc="Where customers reach you. Every channel lands in the same inbox."
+      desc="Where customers reach you. Every channel lands in the same inbox, and you choose where the AI replies on its own."
       action={
         ability.can('create', 'Inbox') && (
-          <Button size="sm" onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating(true)} className="max-md:h-10">
             <Plus data-icon="inline-start" />
             Add website chat
           </Button>
         )
       }
     >
-      <div className="flex flex-col gap-4">
-        {isPending && <Skeleton className="h-32 w-full" />}
-
-        {!isPending && inboxes.length === 0 && (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <MessageCircle />
-              </EmptyMedia>
-              <EmptyTitle>No channels yet</EmptyTitle>
-              <EmptyDescription>
-                Add a website chat widget, or connect WhatsApp in your Meta app. WhatsApp numbers appear here after
-                their first message.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
-
-        {inboxes.map((inbox) => (
-          <ChannelCard key={inbox.id} inbox={inbox} />
-        ))}
-
-        <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
+      {isPending && <Skeleton className="h-48 w-full rounded-xl" />}
+      {!isPending && (
+        <SettingsBox>
+          <div className={cn(COLS, 'h-8.5 bg-sidebar px-4 text-xs text-muted-foreground')}>
+            <span>Channel</span>
+            <span className="hidden text-end md:block">Chats, 30 days</span>
+            <span className="text-end">AI replies</span>
+          </div>
+          {inboxes.map((inbox) => (
+            <ChannelRow key={inbox.id} inbox={inbox} />
+          ))}
+          <div className="flex items-center gap-3 border-t bg-sidebar px-4 py-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-input text-muted-foreground">
+              <Mail className="size-4" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium text-foreground">Email</span>
+              <span className="text-xs text-muted-foreground">
+                Forward your shop email so those chats land here too
+              </span>
+            </span>
+            <Badge variant="muted">Coming soon</Badge>
+          </div>
+        </SettingsBox>
+      )}
+      <div className="flex gap-2.5 rounded-[10px] border border-ai-border bg-ai-soft p-3 text-foreground">
+        <Sparkles className="mt-0.5 size-3.5 shrink-0 text-ai" />
+        <span className="text-pretty">
+          With AI replies off, a teammate answers every message on that channel. Meta’s 24-hour window applies on
+          WhatsApp, Instagram and Messenger.
+        </span>
       </div>
+      <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
     </ContentSection>
   )
 }
 
-function ChannelCard({ inbox }: { inbox: InboxItem }) {
+function ChannelRow({ inbox }: { inbox: InboxItem }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Inbox')
+  const meta = channelMeta[inbox.channel]
   const isWidget = inbox.channel === 'widget'
-  const color = typeof inbox.config.color === 'string' ? inbox.config.color : undefined
+  const color = typeof inbox.config.color === 'string' ? inbox.config.color : '#D4441F'
+  const greeting = typeof inbox.config.greeting === 'string' ? inbox.config.greeting : null
+  const toggle = useMutation({
+    mutationFn: (aiEnabled: boolean) => updateInbox(inbox.id, { aiEnabled }),
+    onSuccess: (saved) => {
+      toast.success(`AI replies ${saved.aiEnabled ? 'on' : 'off'} for ${saved.name}`)
+      void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const on = toggle.isPending ? Boolean(toggle.variables) : inbox.aiEnabled
+  const status = inbox.lastMessageAt
+    ? `${isWidget ? 'Live' : 'Connected'} · last message ${formatDistanceToNowStrict(new Date(inbox.lastMessageAt), { addSuffix: true })}`
+    : `${isWidget ? 'Live' : 'Connected'} · no messages yet`
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {isWidget ? <Globe className="size-4" /> : <MessageCircle className="size-4" />}
-          {inbox.name}
-        </CardTitle>
-        <CardDescription>
-          {channelLabel[inbox.channel]}
-          {!isWidget && ` · ${inbox.externalAccountId}`}
-        </CardDescription>
-        <CardAction className="flex items-center gap-2">
-          {color && <span className="size-4 rounded-full border" style={{ backgroundColor: color }} />}
-          <Badge variant={inbox.aiEnabled ? 'ai' : 'muted'}>{inbox.aiEnabled ? 'AI on' : 'AI off'}</Badge>
-        </CardAction>
-      </CardHeader>
-      {isWidget && (
-        <CardContent className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
-            Paste this before <code>&lt;/body&gt;</code> on your website:
-          </p>
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
-            <code>{embedSnippet(inbox.externalAccountId)}</code>
-          </pre>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => copy(embedSnippet(inbox.externalAccountId), 'Snippet')}>
-              <Copy data-icon="inline-start" />
-              Copy snippet
-            </Button>
-            <Button size="sm" variant="ghost" asChild>
-              <a href={`${serverOrigin()}/widget-demo?key=${inbox.externalAccountId}`} target="_blank" rel="noreferrer">
-                <Code2 data-icon="inline-start" />
-                Open test page
-              </a>
-            </Button>
+    <div className="border-t">
+      <div className={cn(COLS, 'px-4 py-3.5')}>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-[9px]', meta.className)}>
+            <meta.icon className="size-4.25" strokeWidth={2.2} />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 md:flex-nowrap">
+              <span className="font-medium whitespace-nowrap text-foreground">{channelName[inbox.channel]}</span>
+              <span className="truncate text-muted-foreground">
+                {isWidget ? inbox.name : inbox.name || inbox.externalAccountId}
+              </span>
+            </div>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="size-1.5 shrink-0 rounded-full bg-success" />
+              {status}
+            </span>
           </div>
-        </CardContent>
+        </div>
+        <span className="hidden text-end text-foreground tabular-nums md:block">{inbox.chats30d}</span>
+        <div className="flex items-center justify-end gap-2">
+          <span aria-hidden="true" className={cn('text-xs font-medium', on ? 'text-ai' : 'text-muted-foreground')}>
+            {on ? 'On' : 'Off'}
+          </span>
+          <Switch
+            checked={on}
+            disabled={!canEdit || toggle.isPending}
+            onCheckedChange={(value) => toggle.mutate(value)}
+            aria-label={`AI replies on ${channelName[inbox.channel]} ${inbox.name}`}
+            className="data-[state=checked]:bg-ai"
+          />
+        </div>
+      </div>
+      {isWidget && (
+        <div className="grid gap-4 px-4 pb-4 md:grid-cols-[minmax(0,1fr)_240px] md:ps-16">
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className="text-muted-foreground">
+              Paste this before <code className="font-mono text-xs">&lt;/body&gt;</code> on your website:
+            </span>
+            <pre className="rounded-lg bg-muted px-3 py-2.5 font-mono text-xs break-all whitespace-pre-wrap text-foreground">
+              {embedSnippet(inbox.externalAccountId)}
+            </pre>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => copy(embedSnippet(inbox.externalAccountId), 'Snippet')}>
+                <Copy data-icon="inline-start" />
+                Copy snippet
+              </Button>
+              <Button variant="outline" asChild>
+                <a
+                  href={`${serverOrigin()}/widget-demo?key=${inbox.externalAccountId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink data-icon="inline-start" />
+                  Open test page
+                </a>
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 rounded-[10px] border bg-sidebar p-3">
+            <span className="text-xs text-muted-foreground">Visitors see</span>
+            {greeting && (
+              <span className="self-start rounded-[12px_12px_12px_4px] border bg-background px-2.75 py-2 text-foreground">
+                {greeting}
+              </span>
+            )}
+            <span className="mt-auto flex items-center gap-2">
+              <span
+                className="flex size-7 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: color }}
+              >
+                <MessageCircle className="size-3.5" />
+              </span>
+              <span className="font-mono text-xs text-muted-foreground">{color}</span>
+            </span>
+          </div>
+        </div>
       )}
-    </Card>
+    </div>
   )
 }
 

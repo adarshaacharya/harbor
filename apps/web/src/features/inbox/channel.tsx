@@ -17,7 +17,7 @@ export function contactLabel(contact: { name: string | null; phone: string | nul
 }
 
 /** Stable hue per name, so a customer keeps the same avatar colour everywhere. */
-function hueFor(name: string) {
+export function hueFor(name: string) {
   let hash = 0
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360
   return hash

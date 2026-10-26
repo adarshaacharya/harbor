@@ -26,9 +26,12 @@
   --ring: oklch(0.588 0.187 34.9 / 45%);
 
   --success: oklch(0.6 0.13 155);
+  --success-foreground: oklch(0.48 0.12 155);
   --warning: oklch(0.7 0.15 65);
+  --warning-foreground: oklch(0.52 0.13 65);
   --ai: oklch(0.55 0.2 292);
   --ai-soft: oklch(0.97 0.02 292);
+  --ai-border: oklch(0.9 0.05 292);
 
   --chart-1: oklch(0.588 0.187 34.9);
   --chart-2: oklch(0.55 0.2 292);
@@ -68,9 +71,12 @@
   --ring: oklch(0.699 0.165 36.7 / 50%);
 
   --success: oklch(0.7 0.13 155);
+  --success-foreground: oklch(0.76 0.13 155);
   --warning: oklch(0.78 0.14 70);
+  --warning-foreground: oklch(0.8 0.13 70);
   --ai: oklch(0.72 0.15 292);
   --ai-soft: oklch(0.26 0.04 292);
+  --ai-border: oklch(0.35 0.07 292);
 
   --chart-1: oklch(0.699 0.165 36.7);
   --chart-2: oklch(0.72 0.15 292);
@@ -112,9 +118,12 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-ai: var(--ai);
   --color-ai-soft: var(--ai-soft);
+  --color-ai-border: var(--ai-border);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

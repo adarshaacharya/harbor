@@ -1,24 +1,26 @@
 import type { ReactNode } from 'react'
-import { SidebarTrigger } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
 
 type PageHeaderProps = {
   title: ReactNode
-  /** Small inline context after the title, e.g. a count or live status. */
-  meta?: ReactNode
-  /** Right-aligned actions. */
+  /** One line under the title saying what the page is for. Hidden on phones. */
+  description?: ReactNode
+  /** Right-aligned actions, e.g. "Add product". */
   actions?: ReactNode
   className?: string
 }
 
-/** The slim bar at the top of every page inside the content panel. */
-export function PageHeader({ title, meta, actions, className }: PageHeaderProps) {
+/** Page title block at the top of a scrolling page, like Linear and Stripe. */
+export function PageHeader({ title, description, actions, className }: PageHeaderProps) {
   return (
-    <header className={cn('flex h-12 shrink-0 items-center gap-2 border-b px-3 md:px-4', className)}>
-      <SidebarTrigger className="-ms-1 md:hidden" />
-      <h1 className="truncate text-sm font-semibold">{title}</h1>
-      {meta && <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">{meta}</div>}
-      {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}
-    </header>
+    <div className={cn('flex shrink-0 items-end gap-4 px-4 pt-4 pb-1 md:px-7 md:pt-5.5 md:pb-4.5', className)}>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground md:text-xl md:tracking-[-0.015em]">
+          {title}
+        </h1>
+        {description && <p className="hidden text-muted-foreground md:block">{description}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+    </div>
   )
 }

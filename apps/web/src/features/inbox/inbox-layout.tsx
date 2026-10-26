@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRealtimeStatus } from '@/context/realtime-provider'
 import { conversationCountsQuery, conversationListQuery, labelsQuery } from '@/lib/api'
@@ -72,7 +71,6 @@ export function InboxLayout() {
         className={cn('flex w-full shrink-0 flex-col border-e md:w-80 lg:w-[22rem]', conversationId && 'max-md:hidden')}
       >
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-          <SidebarTrigger className="-ms-1 md:hidden" />
           <h1 className="text-sm font-semibold">Inbox</h1>
           <span
             className="flex items-center gap-1.5 text-xs text-muted-foreground"

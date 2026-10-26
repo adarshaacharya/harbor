@@ -1,8 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { and, type Db, eq, getProduct, listProducts, products, productVariants } from '@omni/db'
-import { createProductBody, updateVariantBody, variantInput } from '@omni/shared'
+import { createProductBody, updateProductBody, updateVariantBody, variantInput } from '@omni/shared'
 import { Hono } from 'hono'
-import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -22,25 +21,15 @@ export function productRoutes({ db }: { db: Db }) {
     return c.json(await getProduct(db, id), 201)
   })
 
-  app.patch(
-    '/:id',
-    can('update', 'Product'),
-    zValidator(
-      'json',
-      z
-        .object({ name: z.string().trim().min(1).max(200), description: z.string().max(2000), active: z.boolean() })
-        .partial(),
-    ),
-    async (c) => {
-      const [updated] = await db
-        .update(products)
-        .set(c.req.valid('json'))
-        .where(eq(products.id, c.req.param('id')))
-        .returning({ id: products.id })
-      if (!updated) return c.json({ error: 'Product not found' }, 404)
-      return c.json(await getProduct(db, updated.id))
-    },
-  )
+  app.patch('/:id', can('update', 'Product'), zValidator('json', updateProductBody), async (c) => {
+    const [updated] = await db
+      .update(products)
+      .set(c.req.valid('json'))
+      .where(eq(products.id, c.req.param('id')))
+      .returning({ id: products.id })
+    if (!updated) return c.json({ error: 'Product not found' }, 404)
+    return c.json(await getProduct(db, updated.id))
+  })
 
   app.delete('/:id', can('delete', 'Product'), async (c) => {
     const [deleted] = await db
@@ -69,7 +58,7 @@ export function productRoutes({ db }: { db: Db }) {
     return c.json(await getProduct(db, productId))
   })
 
-  app.delete('/:id/variants/:variantId', async (c) => {
+  app.delete('/:id/variants/:variantId', can('delete', 'Product'), async (c) => {
     const productId = c.req.param('id')
     const [deleted] = await db
       .delete(productVariants)

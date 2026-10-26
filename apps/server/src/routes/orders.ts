@@ -7,9 +7,10 @@ import {
   fulfillOrder,
   getOrder,
   listOrders,
+  markOrderPaid,
   OrderError,
 } from '@omni/db'
-import { cancelOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
+import { cancelOrderBody, confirmOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -52,10 +53,11 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return { order }
   }
 
-  app.post('/:id/confirm', can('update', 'Order'), zValidator('json', orderActionBody), async (c) => {
+  app.post('/:id/confirm', can('update', 'Order'), zValidator('json', confirmOrderBody), async (c) => {
     const id = c.req.param('id')
     const user = c.get('user')
-    const result = await act(id, () => confirmOrder(db, id, user), c.req.valid('json').notify, user.id)
+    const { notify, deliveryFee } = c.req.valid('json')
+    const result = await act(id, () => confirmOrder(db, id, user, { deliveryFee }), notify, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 
@@ -71,6 +73,13 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const user = c.get('user')
     const { reason, notify } = c.req.valid('json')
     const result = await act(id, () => cancelOrder(db, id, user, reason), notify, user.id)
+    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
+  })
+
+  app.post('/:id/paid', can('update', 'Order'), async (c) => {
+    const id = c.req.param('id')
+    const user = c.get('user')
+    const result = await act(id, () => markOrderPaid(db, id, user), undefined, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 

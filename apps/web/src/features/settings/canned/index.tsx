@@ -33,7 +33,7 @@ export function SettingsCanned() {
       desc="Answers you send often. In any chat, type / and the shortcut to insert one."
       action={
         ability.can('create', 'CannedResponse') && (
-          <Button size="sm" onClick={() => setEditing('new')}>
+          <Button onClick={() => setEditing('new')} className="max-md:h-10">
             <Plus data-icon="inline-start" />
             New reply
           </Button>
@@ -55,7 +55,7 @@ export function SettingsCanned() {
         </Empty>
       )}
       {items.length > 0 && (
-        <ul className="divide-y overflow-hidden rounded-lg border">
+        <ul className="divide-y overflow-hidden rounded-xl border">
           {items.map((item) => (
             <CannedRow key={item.id} item={item} onEdit={() => setEditing(item)} />
           ))}
@@ -91,16 +91,34 @@ function CannedRow({ item, onEdit }: { item: CannedResponseItem; onEdit: () => v
   })
 
   return (
-    <li className="flex items-start gap-3 px-3 py-3">
-      <code className="mt-0.5 shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs">/{item.shortcut}</code>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="line-clamp-2 text-[13px] whitespace-pre-wrap">{item.content}</p>
-        {item.createdBy && <span className="text-xs text-faint-foreground">by {item.createdBy.name}</span>}
+    <li className="relative grid gap-1.5 px-4 py-3.5 md:grid-cols-[150px_minmax(0,1fr)_28px] md:gap-4">
+      <code className="self-start justify-self-start rounded-md bg-muted px-1.75 py-0.5 font-mono text-xs text-foreground">
+        /{item.shortcut}
+      </code>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="line-clamp-3 text-pretty whitespace-pre-wrap text-foreground">
+          {item.content.split(/(\{\{\w+\}\})/).map((part, i) =>
+            /^\{\{/.test(part) ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
+              <code key={i} className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">
+                {part}
+              </code>
+            ) : (
+              part
+            ),
+          )}
+        </p>
+        {item.createdBy && <span className="text-xs text-muted-foreground">by {item.createdBy.name}</span>}
       </div>
       {(canEdit || canDelete) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label={`Actions for /${item.shortcut}`}>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Actions for /${item.shortcut}`}
+              className="size-7 text-muted-foreground max-md:absolute max-md:end-2.5 max-md:top-2.5"
+            >
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>

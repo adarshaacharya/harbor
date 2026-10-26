@@ -9,15 +9,20 @@ type ContentSectionProps = {
 /** One settings page: heading, description and its content. */
 export function ContentSection({ title, desc, children, action }: ContentSectionProps) {
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="text-[13px] text-muted-foreground">{desc}</p>
+    <section className="flex flex-col gap-5.5">
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.75">
+          <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground md:text-[17px]">{title}</h2>
+          <p className="text-pretty text-muted-foreground">{desc}</p>
         </div>
         {action}
       </div>
       {children}
     </section>
   )
+}
+
+/** The bordered box settings lists sit in, with an optional column header row. */
+export function SettingsBox({ children }: { children: React.ReactNode }) {
+  return <div className="overflow-hidden rounded-xl border">{children}</div>
 }

@@ -2,17 +2,20 @@ import { Link, useLocation } from '@tanstack/react-router'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type Section = { title: string; items: { title: string; href: string; icon: LucideIcon }[] }
+type Section = { title: string; items: { title: string; href: string; icon: LucideIcon; count?: number }[] }
 
-/** Settings sections: a vertical list on desktop, a scrollable row of pills on phones. */
+/** Settings sections: a list with counts on desktop, a scrolling row of chips on phones. */
 export function SidebarNav({ sections }: { sections: Section[] }) {
   const { pathname } = useLocation()
 
   return (
-    <nav aria-label="Settings" className="flex gap-1 overflow-x-auto p-2 md:flex-col md:gap-4 md:p-3">
+    <nav
+      aria-label="Settings"
+      className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pt-3 pb-2.5 md:flex-col md:gap-4.5 md:overflow-visible md:p-0"
+    >
       {sections.map((section) => (
-        <div key={section.title} className="flex gap-1 md:flex-col md:gap-0.5">
-          <span className="hidden px-2 pb-1 text-xs font-medium text-faint-foreground md:block">{section.title}</span>
+        <div key={section.title} className="flex gap-1.5 md:flex-col md:gap-0.5">
+          <span className="hidden px-2.5 pb-1 text-xs font-medium text-faint-foreground md:block">{section.title}</span>
           {section.items.map((item) => {
             const active = pathname === item.href
             return (
@@ -21,12 +24,22 @@ export function SidebarNav({ sections }: { sections: Section[] }) {
                 to={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
-                  active && 'bg-accent font-medium text-accent-foreground',
+                  'flex shrink-0 items-center gap-1.5 whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  // Phone: chips
+                  'h-9 rounded-full border px-3 font-medium',
+                  active ? 'border-foreground bg-foreground text-background' : 'bg-background text-foreground',
+                  // Desktop: list rows
+                  'md:h-8 md:gap-2.5 md:rounded-[7px] md:border-0 md:px-2.5 md:font-normal',
+                  active
+                    ? 'md:bg-sidebar-accent md:font-medium md:text-foreground'
+                    : 'md:bg-transparent md:text-muted-foreground md:hover:bg-accent md:hover:text-foreground',
                 )}
               >
-                <item.icon className="size-4" />
-                {item.title}
+                <item.icon className="size-3.5 md:size-4" />
+                <span className="md:flex-1">{item.title}</span>
+                {item.count !== undefined && (
+                  <span className="hidden text-xs text-faint-foreground tabular-nums md:inline">{item.count}</span>
+                )}
               </Link>
             )
           })}

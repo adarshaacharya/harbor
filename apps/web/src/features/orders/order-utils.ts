@@ -1,9 +1,10 @@
 import { formatMoney, type OrderLine, type OrderStatus, type OrderView } from '@omni/shared'
+import { differenceInCalendarDays, format } from 'date-fns'
 import type { OrderAction } from '@/lib/api'
 
 export const statusMeta: Record<OrderStatus, { label: string; variant: 'soft' | 'success' | 'outline' | 'muted' }> = {
   pending: { label: 'Awaiting approval', variant: 'soft' },
-  confirmed: { label: 'Confirmed', variant: 'success' },
+  confirmed: { label: 'To ship', variant: 'success' },
   fulfilled: { label: 'Fulfilled', variant: 'outline' },
   cancelled: { label: 'Cancelled', variant: 'muted' },
 }
@@ -13,11 +14,58 @@ export const lineName = (line: OrderLine) =>
 
 export const itemCount = (order: OrderView) => order.lines.reduce((sum, l) => sum + l.quantity, 0)
 
+export const itemsText = (order: OrderView) => {
+  const n = itemCount(order)
+  return `${n} ${n === 1 ? 'item' : 'items'}`
+}
+
 export const orderCustomer = (order: OrderView) =>
   order.customerName ?? order.contact.name ?? order.contact.phone ?? 'Unknown'
 
+const isCash = (method: string) => /\b(cash|cod)\b/i.test(method)
+
+/** How the customer pays, and what the team still has to do about it. */
+export function paymentInfo(order: OrderView) {
+  const method = order.paymentMethod?.trim()
+  const label = !method
+    ? 'Not chosen yet'
+    : isCash(method)
+      ? 'Cash on delivery'
+      : method.replace(/^\w/, (c) => c.toUpperCase())
+  const note =
+    order.paymentStatus === 'paid'
+      ? 'Paid'
+      : order.status === 'cancelled'
+        ? 'Not paid'
+        : !method
+          ? 'Ask the customer'
+          : isCash(method)
+            ? 'Collect on delivery'
+            : 'Check the payment'
+  return { label, note, paid: order.paymentStatus === 'paid', cash: Boolean(method && isCash(method)) }
+}
+
+/** "Jhamsikhel" over "Lalitpur": the first part of the address, and the city. */
+export function deliverTo(order: OrderView) {
+  const parts = (order.address ?? '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+  return { area: parts[0] ?? 'No address yet', city: order.city ?? (parts.length > 1 ? parts.at(-1) : '') ?? '' }
+}
+
+/** Day heading for the order list: Today, Yesterday, then the weekday and date. */
+export function dayLabel(iso: string) {
+  const date = new Date(iso)
+  const days = differenceInCalendarDays(new Date(), date)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return format(date, 'EEEE')
+  return format(date, 'd MMMM yyyy')
+}
+
 /** Prefilled customer message for each action. Staff can edit it, e.g. to write in the customer's language. */
-export function defaultMessage(action: OrderAction, order: OrderView) {
+export function defaultMessage(action: OrderAction, order: OrderView, deliveryFee = order.deliveryFee) {
   const firstName = orderCustomer(order).split(' ')[0]
   const greeting = firstName && firstName !== 'Unknown' ? `Hi ${firstName}, ` : ''
   if (action === 'confirm') {
@@ -28,7 +76,8 @@ export function defaultMessage(action: OrderAction, order: OrderView) {
       `${greeting}your order #${order.number} is confirmed.`,
       '',
       ...lines,
-      `Total: ${formatMoney(order.total, order.currency)}`,
+      ...(deliveryFee > 0 ? [`Delivery – ${formatMoney(deliveryFee, order.currency)}`] : []),
+      `Total: ${formatMoney(order.subtotal + deliveryFee, order.currency)}`,
       ...(order.address ? ['', `Delivering to: ${order.address}`] : []),
     ].join('\n')
   }

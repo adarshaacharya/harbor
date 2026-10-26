@@ -16,7 +16,8 @@ export const Route = createRootRouteWithContext<{
         <NavigationProgress />
         <Outlet />
         <Toaster duration={5000} />
-        {import.meta.env.MODE === 'development' && (
+        {/* Opt in with VITE_DEVTOOLS=true in apps/web/.env.local; the toggles cover the rail and panels. */}
+        {import.meta.env.DEV && import.meta.env.VITE_DEVTOOLS === 'true' && (
           <>
             <ReactQueryDevtools buttonPosition="bottom-left" />
             <TanStackRouterDevtools position="bottom-right" />

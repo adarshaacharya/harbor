@@ -16,16 +16,17 @@ const fontLabel: Record<(typeof fonts)[number], string> = { inter: 'Inter', syst
 /** A miniature of the app in one theme: sidebar, list rows and a panel. */
 function ThemePreview({ dark }: { dark: boolean }) {
   return (
-    <div className={cn('flex h-20 gap-1.5 rounded-md p-1.5', dark ? 'bg-[#121212]' : 'bg-[#f6f6f6]')}>
-      <div className="flex w-1/4 flex-col gap-1 pt-1">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className={cn('h-1.5 rounded-full', dark ? 'bg-white/15' : 'bg-black/10')} />
+    <div className={cn('flex h-21 gap-1.5 rounded-lg p-1.5', dark ? 'bg-[#161616]' : 'bg-[#f5f5f5]')}>
+      <div className="flex w-4 flex-col items-center gap-1.5 pt-0.5">
+        <div className="size-2.5 rounded-[3px] bg-[#E0552D]" />
+        {[0, 1].map((i) => (
+          <div key={i} className={cn('size-2 rounded-[3px]', dark ? 'bg-white/15' : 'bg-black/15')} />
         ))}
       </div>
       <div
         className={cn(
-          'flex flex-1 flex-col gap-1.5 rounded border p-1.5',
-          dark ? 'border-white/10 bg-[#171717]' : 'border-black/5 bg-white',
+          'flex flex-1 flex-col gap-1.5 rounded-[5px] border p-1.75',
+          dark ? 'border-white/7 bg-[#202020]' : 'border-black/7 bg-white',
         )}
       >
         <div className={cn('h-1.5 w-1/2 rounded-full', dark ? 'bg-white/25' : 'bg-black/20')} />
@@ -44,16 +45,16 @@ export function SettingsAppearance() {
     <ContentSection title="Appearance" desc="How the app looks on this device. Changes apply right away.">
       <div className="flex flex-col gap-8">
         <fieldset>
-          <legend className="mb-3 text-[13px] font-medium">Theme</legend>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <legend className="mb-2.5 font-medium text-foreground">Theme</legend>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {themes.map((t) => {
               const selected = theme === t.value
               return (
                 <label
                   key={t.value}
                   className={cn(
-                    'flex cursor-pointer flex-col gap-2 rounded-lg border p-2 transition-colors hover:bg-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-ring',
-                    selected && 'border-primary ring-1 ring-primary',
+                    'flex cursor-pointer flex-col gap-2 rounded-xl border p-2 transition-colors hover:bg-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                    selected && 'border-foreground ring-1 ring-foreground',
                   )}
                 >
                   <input
@@ -75,7 +76,7 @@ export function SettingsAppearance() {
                   <span className="flex items-center gap-1.5 px-0.5 text-[13px]">
                     <t.icon className="size-3.5 text-muted-foreground" />
                     {t.label}
-                    {selected && <Check className="ms-auto size-3.5 text-primary" />}
+                    {selected && <Check className="ms-auto size-3.5 text-foreground" />}
                   </span>
                 </label>
               )
@@ -84,15 +85,15 @@ export function SettingsAppearance() {
         </fieldset>
 
         <fieldset>
-          <legend className="mb-3 text-[13px] font-medium">Font</legend>
+          <legend className="mb-2.5 font-medium text-foreground">Font</legend>
           <div className="flex flex-wrap gap-2">
             {fonts.map((f) => (
               <label
                 key={f}
                 className={cn(
                   `font-${f}`,
-                  'flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-[13px] transition-colors hover:bg-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-ring',
-                  font === f && 'border-primary ring-1 ring-primary',
+                  'flex h-11 cursor-pointer items-center gap-2 rounded-[9px] border px-3.5 text-[13px] text-foreground transition-colors hover:bg-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-ring md:h-9',
+                  font === f && 'border-foreground ring-1 ring-foreground',
                 )}
               >
                 <input
@@ -103,6 +104,7 @@ export function SettingsAppearance() {
                   onChange={() => setFont(f)}
                   className="sr-only"
                 />
+                <span className="text-[15px] font-semibold">Aa</span>
                 {fontLabel[f]}
               </label>
             ))}

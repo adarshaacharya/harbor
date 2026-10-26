@@ -1,0 +1,60 @@
+import { useQuery } from '@tanstack/react-query'
+import { Search, Sparkles, Zap } from 'lucide-react'
+import { useSearch } from '@/context/search-provider'
+import { inboxesQuery, workspaceQuery } from '@/lib/api'
+import { UserMenu } from './user-menu'
+
+/** Shop name, search and whether the AI is answering, above every page. */
+export function TopBar() {
+  const { setOpen } = useSearch()
+  const { data: workspace } = useQuery(workspaceQuery)
+  const { data: inboxes = [] } = useQuery(inboxesQuery)
+  const aiChannels = inboxes.filter((i) => i.aiEnabled).length
+  const shop = workspace?.name ?? ''
+
+  return (
+    <header className="flex h-12 shrink-0 items-center gap-2.5 border-b px-4 md:gap-4 md:ps-6 md:pe-5">
+      <span className="flex size-6.5 items-center justify-center rounded-md bg-primary text-primary-foreground md:hidden">
+        <Zap className="size-3.25" fill="currentColor" />
+      </span>
+      <span className="truncate font-semibold text-foreground md:font-medium">{shop}</span>
+      <div className="hidden flex-1 justify-center md:flex">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-keyshortcuts="Meta+K Control+K"
+          className="flex h-8 w-full max-w-105 items-center gap-2 rounded-lg bg-muted px-2.5 text-faint-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Search className="size-3.5" />
+          <span className="flex-1 text-start">Search chats, orders, products</span>
+          <kbd className="rounded border bg-background px-1.25 font-sans text-[11px] leading-4">⌘K</kbd>
+        </button>
+      </div>
+      {inboxes.length > 0 && (
+        <span
+          className={
+            aiChannels
+              ? 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-ai-soft px-2.5 text-xs font-medium text-ai md:inline-flex'
+              : 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground md:inline-flex'
+          }
+        >
+          <Sparkles className="size-3" />
+          {aiChannels
+            ? `AI assistant on · ${aiChannels} ${aiChannels === 1 ? 'channel' : 'channels'}`
+            : 'AI assistant off'}
+        </span>
+      )}
+      <div className="ms-auto flex items-center gap-1 md:hidden">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Search"
+          className="flex size-11 items-center justify-center text-muted-foreground"
+        >
+          <Search className="size-4.5" />
+        </button>
+        <UserMenu side="bottom" />
+      </div>
+    </header>
+  )
+}

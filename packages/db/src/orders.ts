@@ -1,7 +1,18 @@
-import { formatMoney, type OrderStatus, type OrderView } from '@omni/shared'
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { formatMoney, type OrderEvent, type OrderStatus, type OrderView } from '@omni/shared'
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
-import { contacts, conversations, messages, orderItems, orders, products, productVariants } from './schema.ts'
+import {
+  contacts,
+  conversations,
+  inboxes,
+  messages,
+  orderEvents,
+  orderItems,
+  orders,
+  products,
+  productVariants,
+} from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -16,8 +27,11 @@ export type PlaceOrderInput = {
   customerName?: string
   phone?: string
   address?: string
+  city?: string
   paymentMethod?: string
   notes?: string
+  /** Staff placing an order for a customer. */
+  actorUserId?: string
 }
 
 export type Actor = { id: string; name: string }
@@ -32,6 +46,24 @@ async function addNote(tx: Tx, conversationId: string | null, content: string) {
 }
 
 const itemName = (product: string, label: string) => (label === 'Default' ? product : `${product} (${label})`)
+
+const money = (amount: number) => Math.round(amount * 100) / 100
+
+async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {
+  await tx.insert(orderEvents).values(event)
+}
+
+/** The customer's latest message, kept with an AI order as their confirmation in their own words. */
+async function lastCustomerMessage(tx: Tx, conversationId: string | null) {
+  if (!conversationId) return null
+  const [row] = await tx
+    .select({ content: messages.content })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.senderType, 'contact')))
+    .orderBy(desc(messages.createdAt))
+    .limit(1)
+  return row?.content.slice(0, 500) || null
+}
 
 /**
  * Creates a pending order, or replaces the conversation's pending order if there is one, so a customer
@@ -67,12 +99,14 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     if (quantity > v.stock) throw new OrderError(`Only ${v.stock} left of ${name}`)
     return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice: v.price, quantity }
   })
-  const total = Math.round(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) * 100) / 100
+  const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
+  const units = lines.reduce((n, l) => n + l.quantity, 0)
 
   const details = {
     customerName: input.customerName,
     phone: input.phone,
     address: input.address,
+    city: input.city,
     paymentMethod: input.paymentMethod,
     notes: input.notes,
   }
@@ -80,19 +114,21 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
   return db.transaction(async (tx) => {
     const [existing] = input.conversationId
       ? await tx
-          .select({ id: orders.id, number: orders.number })
+          .select({ id: orders.id, number: orders.number, deliveryFee: orders.deliveryFee })
           .from(orders)
           .where(and(eq(orders.conversationId, input.conversationId), eq(orders.status, 'pending')))
           .for('update')
       : []
 
     let order: { id: string; number: number }
+    let total = subtotal
     if (existing) {
       // Fields left out keep their earlier values (the AI often resends only what changed).
       const changes = Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined))
+      total = money(subtotal + existing.deliveryFee)
       await tx
         .update(orders)
-        .set({ ...changes, currency, total })
+        .set({ ...changes, currency, subtotal, total })
         .where(eq(orders.id, existing.id))
       await tx.delete(orderItems).where(eq(orderItems.orderId, existing.id))
       order = existing
@@ -105,6 +141,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           conversationId: input.conversationId,
           createdBy: input.createdBy,
           currency,
+          subtotal,
           total,
         })
         .returning({ id: orders.id, number: orders.number })
@@ -112,6 +149,14 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       order = created
     }
     await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order.id })))
+    await addEvent(tx, {
+      orderId: order.id,
+      kind: existing ? 'updated' : 'placed',
+      actorType: input.createdBy,
+      actorUserId: input.actorUserId,
+      detail: `${units} ${units === 1 ? 'item' : 'items'} · ${formatMoney(total, currency)}`,
+      quote: input.createdBy === 'ai' ? await lastCustomerMessage(tx, input.conversationId) : null,
+    })
 
     const by = input.createdBy === 'ai' ? 'AI' : 'a teammate'
     await addNote(
@@ -125,40 +170,83 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
 
 async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contact: typeof contacts.$inferSelect }[]) {
   if (rows.length === 0) return []
-  const items = await db
-    .select()
-    .from(orderItems)
-    .where(
-      inArray(
-        orderItems.orderId,
-        rows.map((r) => r.order.id),
+  const ids = rows.map((r) => r.order.id)
+  const [items, events, channels] = await Promise.all([
+    db
+      .select({
+        item: orderItems,
+        productId: productVariants.productId,
+        stock: productVariants.stock,
+        images: products.images,
+      })
+      .from(orderItems)
+      .leftJoin(productVariants, eq(productVariants.id, orderItems.variantId))
+      .leftJoin(products, eq(products.id, productVariants.productId))
+      .where(inArray(orderItems.orderId, ids)),
+    db
+      .select({ event: orderEvents, actorName: users.name })
+      .from(orderEvents)
+      .leftJoin(users, eq(users.id, orderEvents.actorUserId))
+      .where(inArray(orderEvents.orderId, ids))
+      .orderBy(asc(orderEvents.createdAt)),
+    db
+      .select({ conversationId: conversations.id, channel: inboxes.channel })
+      .from(conversations)
+      .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+      .where(
+        inArray(
+          conversations.id,
+          rows.flatMap((r) => (r.order.conversationId ? [r.order.conversationId] : [])),
+        ),
       ),
-    )
+  ])
   return rows.map(
     ({ order: o, contact }): OrderView => ({
       id: o.id,
       number: o.number,
       status: o.status,
       currency: o.currency,
+      subtotal: o.subtotal,
+      deliveryFee: o.deliveryFee,
       total: o.total,
       customerName: o.customerName,
       phone: o.phone,
       address: o.address,
+      city: o.city,
       paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      paidAt: o.paidAt?.toISOString() ?? null,
       notes: o.notes,
       createdBy: o.createdBy,
       contact: { id: contact.id, name: contact.name, phone: contact.phone },
       conversationId: o.conversationId,
+      channel: channels.find((c) => c.conversationId === o.conversationId)?.channel ?? null,
       lines: items
-        .filter((i) => i.orderId === o.id)
-        .map((i) => ({
+        .filter(({ item }) => item.orderId === o.id)
+        .map(({ item: i, productId, stock, images }) => ({
           id: i.id,
           variantId: i.variantId,
+          productId,
           productName: i.productName,
           variantLabel: i.variantLabel,
           unitPrice: i.unitPrice,
           quantity: i.quantity,
+          image: images?.[0] ?? null,
+          stock,
         })),
+      history: events
+        .filter(({ event }) => event.orderId === o.id)
+        .map(
+          ({ event: e, actorName }): OrderEvent => ({
+            id: e.id,
+            kind: e.kind,
+            actorType: e.actorType,
+            actorName,
+            detail: e.detail,
+            quote: e.quote,
+            createdAt: e.createdAt.toISOString(),
+          }),
+        ),
       cancelReason: o.cancelReason,
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
@@ -212,7 +300,7 @@ async function lockOrder(tx: Tx, id: string, allowed: OrderStatus[], action: str
 }
 
 /** Approves a pending order and takes its items off stock. Fails without changes if anything ran out. */
-export async function confirmOrder(db: Db, id: string, actor: Actor) {
+export async function confirmOrder(db: Db, id: string, actor: Actor, options: { deliveryFee?: number } = {}) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending'], 'confirmed')
     if (!order) return undefined
@@ -237,10 +325,20 @@ export async function confirmOrder(db: Db, id: string, actor: Actor) {
       }
     }
 
+    const deliveryFee = options.deliveryFee ?? order.deliveryFee
+    const total = money(order.subtotal + deliveryFee)
     await tx
       .update(orders)
-      .set({ status: 'confirmed', confirmedAt: new Date(), confirmedByUserId: actor.id })
+      .set({ status: 'confirmed', confirmedAt: new Date(), confirmedByUserId: actor.id, deliveryFee, total })
       .where(eq(orders.id, id))
+    const units = lines.reduce((n, l) => n + l.quantity, 0)
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'confirmed',
+      actorType: 'user',
+      actorUserId: actor.id,
+      detail: `${units} ${units === 1 ? 'item' : 'items'} taken off stock`,
+    })
     await addNote(tx, order.conversationId, `Order #${order.number} confirmed by ${actor.name}`)
     return order.id
   })
@@ -251,6 +349,7 @@ export async function fulfillOrder(db: Db, id: string, actor: Actor) {
     const order = await lockOrder(tx, id, ['confirmed'], 'marked fulfilled')
     if (!order) return undefined
     await tx.update(orders).set({ status: 'fulfilled', fulfilledAt: new Date() }).where(eq(orders.id, id))
+    await addEvent(tx, { orderId: id, kind: 'fulfilled', actorType: 'user', actorUserId: actor.id })
     await addNote(tx, order.conversationId, `Order #${order.number} marked fulfilled by ${actor.name}`)
     return order.id
   })
@@ -277,11 +376,37 @@ export async function cancelOrder(db: Db, id: string, actor: Actor, reason?: str
       .update(orders)
       .set({ status: 'cancelled', cancelledAt: new Date(), cancelReason: reason || null })
       .where(eq(orders.id, id))
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'cancelled',
+      actorType: 'user',
+      actorUserId: actor.id,
+      detail: reason || (order.status === 'confirmed' ? 'Items put back in stock' : null),
+    })
     await addNote(
       tx,
       order.conversationId,
       `Order #${order.number} cancelled by ${actor.name}${reason ? `: ${reason}` : ''}`,
     )
+    return order.id
+  })
+}
+
+/** Records that the customer paid (cash collected, or an eSewa/Khalti/bank transfer checked). */
+export async function markOrderPaid(db: Db, id: string, actor: Actor) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['pending', 'confirmed', 'fulfilled'], 'marked paid')
+    if (!order) return undefined
+    if (order.paymentStatus === 'paid') throw new OrderError(`Order #${order.number} is already paid`)
+    await tx.update(orders).set({ paymentStatus: 'paid', paidAt: new Date() }).where(eq(orders.id, id))
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'paid',
+      actorType: 'user',
+      actorUserId: actor.id,
+      detail: formatMoney(order.total, order.currency),
+    })
+    await addNote(tx, order.conversationId, `Order #${order.number} marked paid by ${actor.name}`)
     return order.id
   })
 }

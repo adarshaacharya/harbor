@@ -30,6 +30,7 @@ import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_a
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
 import { Route as AuthenticatedSettingsLabelsRouteImport } from './routes/_authenticated/settings/labels'
 import { Route as AuthenticatedSettingsSavedRepliesRouteImport } from './routes/_authenticated/settings/saved-replies'
+import { Route as AuthenticatedSettingsShopRouteImport } from './routes/_authenticated/settings/shop'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated/settings/team'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -146,6 +147,12 @@ const AuthenticatedSettingsSavedRepliesRoute =
     path: '/saved-replies',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsShopRoute =
+  AuthenticatedSettingsShopRouteImport.update({
+    id: '/shop',
+    path: '/shop',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsTeamRoute =
   AuthenticatedSettingsTeamRouteImport.update({
     id: '/team',
@@ -170,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
+  '/settings/shop': typeof AuthenticatedSettingsShopRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/inbox/': typeof AuthenticatedInboxIndexRoute
   '/orders/': typeof AuthenticatedOrdersIndexRoute
@@ -191,6 +199,7 @@ export interface FileRoutesByTo {
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
+  '/settings/shop': typeof AuthenticatedSettingsShopRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/inbox': typeof AuthenticatedInboxIndexRoute
   '/orders': typeof AuthenticatedOrdersIndexRoute
@@ -216,6 +225,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/_authenticated/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/_authenticated/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
+  '/_authenticated/settings/shop': typeof AuthenticatedSettingsShopRoute
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/_authenticated/inbox/': typeof AuthenticatedInboxIndexRoute
   '/_authenticated/orders/': typeof AuthenticatedOrdersIndexRoute
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/settings/channels'
     | '/settings/labels'
     | '/settings/saved-replies'
+    | '/settings/shop'
     | '/settings/team'
     | '/inbox/'
     | '/orders/'
@@ -262,6 +273,7 @@ export interface FileRouteTypes {
     | '/settings/channels'
     | '/settings/labels'
     | '/settings/saved-replies'
+    | '/settings/shop'
     | '/settings/team'
     | '/inbox'
     | '/orders'
@@ -286,6 +298,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/channels'
     | '/_authenticated/settings/labels'
     | '/_authenticated/settings/saved-replies'
+    | '/_authenticated/settings/shop'
     | '/_authenticated/settings/team'
     | '/_authenticated/inbox/'
     | '/_authenticated/orders/'
@@ -453,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsSavedRepliesRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/shop': {
+      id: '/_authenticated/settings/shop'
+      path: '/shop'
+      fullPath: '/settings/shop'
+      preLoaderRoute: typeof AuthenticatedSettingsShopRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/team': {
       id: '/_authenticated/settings/team'
       path: '/team'
@@ -485,6 +505,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
   AuthenticatedSettingsLabelsRoute: typeof AuthenticatedSettingsLabelsRoute
   AuthenticatedSettingsSavedRepliesRoute: typeof AuthenticatedSettingsSavedRepliesRoute
+  AuthenticatedSettingsShopRoute: typeof AuthenticatedSettingsShopRoute
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
 }
@@ -496,6 +517,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsLabelsRoute: AuthenticatedSettingsLabelsRoute,
     AuthenticatedSettingsSavedRepliesRoute:
       AuthenticatedSettingsSavedRepliesRoute,
+    AuthenticatedSettingsShopRoute: AuthenticatedSettingsShopRoute,
     AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,
     AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
   }

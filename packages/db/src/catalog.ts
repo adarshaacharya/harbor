@@ -8,6 +8,7 @@ export type CatalogProduct = {
   description: string | null
   currency: string
   active: boolean
+  images: string[]
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
@@ -29,6 +30,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     description: p.description,
     currency: p.currency,
     active: p.active,
+    images: p.images,
     variants: variants
       .filter((v) => v.productId === p.id)
       .map((v) => ({ id: v.id, label: v.label, sku: v.sku, price: v.price, stock: v.stock })),

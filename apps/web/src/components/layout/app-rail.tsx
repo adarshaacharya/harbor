@@ -1,0 +1,112 @@
+import { Link, useRouterState } from '@tanstack/react-router'
+import { Zap } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { sidebarData } from './data/sidebar-data'
+import type { NavLink } from './types'
+import { useNavBadges } from './use-nav-badges'
+import { UserMenu } from './user-menu'
+
+const mainItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
+
+function RailItem({ item, active, badge }: { item: NavLink; active: boolean; badge?: number }) {
+  const Icon = item.icon
+  return (
+    <Link
+      to={item.url}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group flex w-14 flex-col items-center gap-0.75 rounded-lg py-1.5 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:[&>span:first-child]:ring-2 focus-visible:[&>span:first-child]:ring-ring/50',
+        active && 'text-foreground',
+      )}
+    >
+      <span
+        className={cn(
+          'relative flex h-7.5 w-10 items-center justify-center rounded-lg transition-colors group-hover:bg-sidebar-accent',
+          active && 'bg-sidebar-accent',
+        )}
+      >
+        {Icon && <Icon className="size-4.5" />}
+        {badge ? (
+          <span className="absolute -end-0.5 -top-0.75 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums ring-2 ring-sidebar">
+            {badge > 99 ? '99+' : badge}
+            <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>
+          </span>
+        ) : null}
+      </span>
+      <span className={cn('text-[11px] font-medium', active && 'font-semibold')}>{item.title}</span>
+    </Link>
+  )
+}
+
+/** Desktop navigation: a 64px icon rail with labels, like Linear and Slack. */
+export function AppRail() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const badges = useNavBadges()
+  const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+
+  return (
+    <nav
+      aria-label="Main"
+      className="hidden w-16 shrink-0 flex-col items-center gap-1 border-e bg-sidebar py-2.5 md:flex"
+    >
+      <Link
+        to="/inbox"
+        aria-label="Home"
+        className="mb-3 flex size-7.5 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+      >
+        <Zap className="size-3.75" fill="currentColor" />
+      </Link>
+      {mainItems.map((item) => (
+        <RailItem key={item.title} item={item} active={isActive(String(item.url))} badge={badges[String(item.url)]} />
+      ))}
+      <div className="mt-auto flex flex-col items-center gap-2.5">
+        {sidebarData.footerItems.map((item) => (
+          <RailItem key={item.title} item={item} active={isActive(String(item.url))} />
+        ))}
+        <UserMenu />
+      </div>
+    </nav>
+  )
+}
+
+/** Phone navigation: a bottom tab bar with the same four sections. */
+export function TabBar() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const badges = useNavBadges()
+  const items = [...mainItems, ...sidebarData.footerItems]
+  const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+
+  return (
+    <nav
+      aria-label="Main"
+      className="grid shrink-0 grid-cols-4 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {items.map((item) => {
+        const Icon = item.icon
+        const active = isActive(String(item.url))
+        const badge = badges[String(item.url)]
+        return (
+          <Link
+            key={item.title}
+            to={item.url}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex h-15 flex-col items-center justify-center gap-0.75 text-muted-foreground',
+              active && 'text-foreground',
+            )}
+          >
+            <span className="relative flex">
+              {Icon && <Icon className="size-5" />}
+              {badge ? (
+                <span className="absolute -end-2.5 -top-1.25 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums ring-2 ring-sidebar">
+                  {badge > 99 ? '99+' : badge}
+                </span>
+              ) : null}
+            </span>
+            <span className={cn('text-[11px] font-medium', active && 'font-semibold')}>{item.title}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
