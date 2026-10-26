@@ -28,19 +28,27 @@ export function getMastra(): Mastra {
 /** One turn of the chat as the model sees it: the customer is the user, the business (AI or staff) the assistant. */
 export type ChatTurn = { role: 'user'; content: string } | { role: 'assistant'; content: string }
 
-export type ReplyInput = AgentContext & { channel?: Channel; history: ChatTurn[] }
+export type ReplyInput = AgentContext & {
+  channel?: Channel
+  history: ChatTurn[]
+  /** Set for a scheduled nudge: what the AI planned to follow up about. */
+  followUp?: string
+}
 
 /**
  * Runs the sales agent on the latest customer message.
  * History comes from our messages table rather than Mastra memory, so replies a teammate sent and
  * messages that arrived while the AI was off are part of what the AI sees.
  */
-export async function generateReply({ conversationId, contactId, channel, history }: ReplyInput) {
+export async function generateReply({ conversationId, contactId, channel, history, followUp }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
-  const requestContext = new RequestContext<AgentContext & { channel?: Channel; photos: ReplyPhotos }>()
+  const requestContext = new RequestContext<
+    AgentContext & { channel?: Channel; followUp?: string; photos: ReplyPhotos }
+  >()
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
   if (channel) requestContext.set('channel', channel)
+  if (followUp) requestContext.set('followUp', followUp)
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
 
@@ -64,6 +72,7 @@ const describeStep: Record<string, (args: Record<string, unknown>) => string> = 
   checkOrdersTool: () => "Checked the customer's orders (none in a test)",
   addLabelTool: (a) => `Would add the label “${a.label}”`,
   handoverTool: (a) => `Would hand over to a teammate: ${a.reason}`,
+  scheduleFollowUpTool: (a) => `Would follow up in ${a.inHours}h: ${a.reason}`,
   sendPaymentLinkTool: (a) => `Got the payment link for order #${a.orderNumber}`,
 }
 

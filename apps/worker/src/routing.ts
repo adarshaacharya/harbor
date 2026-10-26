@@ -4,6 +4,7 @@ import {
   conversations,
   type Db,
   eq,
+  followUps,
   getAiSettingsCached,
   getWorkspace,
   isNull,
@@ -22,6 +23,11 @@ const AWAY_REPEAT_MS = 8 * 60 * 60 * 1000
  * is closed and the AI is not answering, tell the customer when someone will be back.
  */
 export async function routeInbound(db: Db, boss: PgBoss, conversationId: string, aiEnabled: boolean) {
+  // A customer writing first makes any planned nudge pointless.
+  await db
+    .update(followUps)
+    .set({ status: 'canceled', note: 'Customer replied' })
+    .where(and(eq(followUps.conversationId, conversationId), eq(followUps.status, 'scheduled')))
   const workspace = await getWorkspace(db)
   const aiReplying = aiEnabled && (await getAiSettingsCached(db)).enabled
   if (workspace.autoAssign === 'all' || (workspace.autoAssign === 'needed' && !aiReplying)) {

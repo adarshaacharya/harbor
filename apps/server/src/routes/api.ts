@@ -8,6 +8,7 @@ import {
   type Db,
   desc,
   eq,
+  followUps,
   ilike,
   inArray,
   inboxes,
@@ -26,6 +27,7 @@ import {
   type ConversationCounts,
   type ConversationListItem,
   conversationFilters,
+  type FollowUpItem,
   type MessageItem,
   renderTemplate,
   sendMessageBody,
@@ -398,6 +400,23 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   })
 
   // Teammates, for assignment and @mentions. Disabled accounts are left out.
+  app.get('/conversations/:id/follow-up', async (c) => {
+    const [row] = await db
+      .select({ id: followUps.id, dueAt: followUps.dueAt, reason: followUps.reason })
+      .from(followUps)
+      .where(and(eq(followUps.conversationId, c.req.param('id')), eq(followUps.status, 'scheduled')))
+    return c.json(row ? ({ ...row, dueAt: row.dueAt.toISOString() } satisfies FollowUpItem) : null)
+  })
+
+  app.delete('/conversations/:id/follow-up', async (c) => {
+    if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
+    await db
+      .update(followUps)
+      .set({ status: 'canceled', note: `Canceled by ${c.get('user').name}` })
+      .where(and(eq(followUps.conversationId, c.req.param('id')), eq(followUps.status, 'scheduled')))
+    return c.json({ ok: true })
+  })
+
   app.get('/users', async (c) => {
     const rows = await db
       .select({

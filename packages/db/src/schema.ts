@@ -581,6 +581,23 @@ export const paymentAttempts = pgTable(
   ],
 )
 
+/** A nudge the AI scheduled for a customer who went quiet. Skipped if they reply first. */
+export const followUps = pgTable(
+  'follow_ups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    reason: text('reason').notNull(),
+    status: text('status').$type<'scheduled' | 'sent' | 'skipped' | 'canceled'>().notNull().default('scheduled'),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('follow_ups_one_scheduled_uq').on(t.conversationId).where(sql`${t.status} = 'scheduled'`)],
+)
+
 export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order', 'payment'])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

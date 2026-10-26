@@ -10,6 +10,7 @@ import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, typ
 import { PgBoss } from 'pg-boss'
 import { processBroadcast } from './broadcast.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
+import { startFollowUps } from './follow-ups.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { processAiReply, processSend } from './reply.ts'
 
@@ -59,6 +60,7 @@ await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
 })
 
 const stopEmail = startEmailPolling(db, boss)
+const stopFollowUps = startFollowUps(db, boss)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -70,6 +72,7 @@ console.info('worker started')
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     stopEmail()
+    stopFollowUps()
     clearInterval(paymentCheck)
     await boss.stop()
     process.exit(0)

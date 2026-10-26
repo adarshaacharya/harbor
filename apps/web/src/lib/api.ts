@@ -21,6 +21,7 @@ import type {
   CreateTemplateBody,
   CreateWidgetInboxBody,
   CustomerProfile,
+  FollowUpItem,
   ImportContactsBody,
   InboxItem,
   KnowledgeSource,
@@ -429,3 +430,13 @@ export const savePaymentProvider = (
 
 export const sendPaymentLink = (orderId: string) =>
   request<{ url: string; sent: boolean }>(`/orders/${orderId}/payment-link`, { method: 'POST' })
+
+export const followUpQuery = (conversationId: string) =>
+  queryOptions({
+    queryKey: ['follow-up', conversationId],
+    queryFn: () => request<FollowUpItem | null>(`/conversations/${conversationId}/follow-up`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const cancelFollowUp = (conversationId: string) =>
+  request<{ ok: true }>(`/conversations/${conversationId}/follow-up`, { method: 'DELETE' })

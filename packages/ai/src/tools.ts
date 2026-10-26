@@ -4,6 +4,7 @@ import {
   autoAssign,
   conversations,
   eq,
+  followUps,
   getDb,
   getProduct,
   getWorkspace,
@@ -363,5 +364,54 @@ export const sendPaymentLinkTool = createTool({
       if (err instanceof PaymentError) return { ok: false, error: err.message }
       throw err
     }
+  },
+})
+
+const MAX_UNANSWERED_NUDGES = 2
+
+export const scheduleFollowUpTool = createTool({
+  id: 'schedule-follow-up',
+  description:
+    'Plan one short nudge if the customer does not reply, e.g. after sending a payment link or when they went quiet ' +
+    'while choosing. It is cancelled automatically if they write first. Calling again replaces the planned one.',
+  inputSchema: z.object({
+    inHours: z.number().min(1).max(72).describe('Hours from now, e.g. 4 for later today, 20 for tomorrow'),
+    reason: z.string().min(3).max(200).describe('What to follow up about, e.g. "payment for order #1004"'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), dueAt: z.string().optional(), error: z.string().optional() }),
+  execute: async ({ inHours, reason }, context) => {
+    if (isTest(context)) return { ok: true, dueAt: new Date(Date.now() + inHours * 3_600_000).toISOString() }
+    const conversationId = conversationIdFrom(context)
+    const db = getDb()
+    const [conversation] = await db
+      .select({ windowExpiresAt: conversations.windowExpiresAt })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId))
+    let dueAt = new Date(Date.now() + inHours * 3_600_000)
+    // On WhatsApp, Instagram and Messenger a nudge must go out while the 24-hour window is open.
+    const closes = conversation?.windowExpiresAt
+    if (closes) {
+      const latest = new Date(closes.getTime() - 15 * 60_000)
+      if (latest.getTime() < Date.now() + 30 * 60_000) {
+        return { ok: false, error: 'The messaging window closes too soon for a follow-up' }
+      }
+      if (dueAt > latest) dueAt = latest
+    }
+    const [{ nudges = 0 } = {}] = await db
+      .execute<{ nudges: number }>(sql`
+      select count(*)::int as nudges from follow_ups f
+      where f.conversation_id = ${conversationId} and f.status = 'sent'
+        and f.created_at > coalesce((select max(m.created_at) from messages m
+          where m.conversation_id = ${conversationId} and m.direction = 'inbound'), 'epoch')`)
+      .then((r) => r.rows)
+    if (nudges >= MAX_UNANSWERED_NUDGES) {
+      return { ok: false, error: 'Already followed up twice without a reply; wait for the customer' }
+    }
+    await db
+      .update(followUps)
+      .set({ status: 'canceled', note: 'Replaced by a newer follow-up' })
+      .where(and(eq(followUps.conversationId, conversationId), eq(followUps.status, 'scheduled')))
+    await db.insert(followUps).values({ conversationId, dueAt, reason })
+    return { ok: true, dueAt: dueAt.toISOString() }
   },
 })

@@ -18,6 +18,7 @@ import {
   checkOrdersTool,
   handoverTool,
   placeOrderTool,
+  scheduleFollowUpTool,
   searchKnowledgeTool,
   searchProductsTool,
   sendPaymentLinkTool,
@@ -53,6 +54,7 @@ Orders:
 - Then give them the order number and say a teammate will confirm it shortly. Do not call it confirmed, and do not promise delivery dates or delivery charges; a teammate confirms those.
 - If they change the order before it is confirmed, call place-order again with the full updated order.
 - When the customer wants to pay online (eSewa, Khalti, card), call send-payment-link with the order number and put the link in your reply with the total. If it says no method is set up, offer cash on delivery or say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
+- After sending a payment link, or when a customer goes quiet in the middle of choosing or ordering, call schedule-follow-up (usually 3–20 hours) with what to follow up about. Do not schedule one after a goodbye, a complaint, or a handover.
 - For questions about an existing order, call check-orders and answer from it. To change or cancel an order that is already confirmed, call handover-to-human.
 `.trim()
 
@@ -155,6 +157,10 @@ export const salesAgent = new Agent({
           .filter(Boolean)
           .join('\n')
       : ''
+    const followUp = requestContext.get('followUp') as string | undefined
+    const followUpRules = followUp
+      ? `FOLLOW-UP: the customer has not replied since the last business message. You planned this nudge about: ${followUp}. Write ONE short, warm message that makes it easy to continue (no pressure, no repeating everything). Reply with exactly SKIP only if the customer clearly declined, asked not to be contacted, or the matter is already settled; "I'll think about it" or silence is exactly when to nudge. The last user turn is a note about the silence, not the customer's words.`
+      : ''
     const email =
       requestContext.get('channel') === 'email'
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
@@ -164,6 +170,7 @@ export const salesAgent = new Agent({
       BASE_INSTRUCTIONS,
       email,
       commentRules,
+      followUpRules,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile:\n${known || 'Nothing known yet.'}`,
     ]
@@ -179,6 +186,7 @@ export const salesAgent = new Agent({
     placeOrderTool,
     checkOrdersTool,
     sendPaymentLinkTool,
+    scheduleFollowUpTool,
     addLabelTool,
     handoverTool,
   },

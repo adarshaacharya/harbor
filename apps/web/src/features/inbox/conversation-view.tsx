@@ -1,8 +1,9 @@
 import type { ConversationListItem, MessageItem, UpdateConversationBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { format, isToday, isYesterday } from 'date-fns'
+import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
 import {
+  AlarmClock,
   ArrowLeft,
   Bot,
   Check,
@@ -31,7 +32,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAbility } from '@/hooks/use-ability'
 import {
+  cancelFollowUp,
   conversationQuery,
+  followUpQuery,
   invalidateConversations,
   markConversationRead,
   messagesQuery,
@@ -274,6 +277,7 @@ export function ConversationView() {
           </MessageScroller>
         </MessageScrollerProvider>
 
+        <FollowUpBar conversationId={conversationId} />
         {ability.can('create', 'Message') && (
           <Composer
             key={conversationId}
@@ -504,6 +508,37 @@ function MessageRow({ message: m, last, subject }: { message: MessageItem; last:
           )}
         </span>
       )}
+    </div>
+  )
+}
+
+/** The nudge the AI planned for this chat, with a way to call it off. */
+function FollowUpBar({ conversationId }: { conversationId: string }) {
+  const queryClient = useQueryClient()
+  const { data: followUp } = useQuery(followUpQuery(conversationId))
+  const cancel = useMutation({
+    mutationFn: () => cancelFollowUp(conversationId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['follow-up', conversationId] }),
+  })
+  if (!followUp) return null
+  const due = new Date(followUp.dueAt)
+  return (
+    <div className="mx-auto mb-2 w-full max-w-3xl px-4">
+      <div className="flex items-center gap-2 rounded-lg bg-ai-soft px-3 py-2 text-xs text-foreground">
+        <AlarmClock className="size-3.5 shrink-0 text-ai" />
+        <span className="min-w-0 flex-1 truncate">
+          AI will follow up {formatDistanceToNowStrict(due, { addSuffix: true })} if they don’t reply ·{' '}
+          <span className="text-muted-foreground">{followUp.reason}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => cancel.mutate()}
+          disabled={cancel.isPending}
+          className="shrink-0 font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   )
 }

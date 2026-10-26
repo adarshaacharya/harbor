@@ -34,7 +34,7 @@ function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
 }
 
 /** The latest part of the chat, oldest first. Notes and activity lines stay out. */
-async function chatHistory(db: Db, conversationId: string): Promise<ChatTurn[]> {
+export async function chatHistory(db: Db, conversationId: string): Promise<ChatTurn[]> {
   const rows = await db
     .select({ senderType: messages.senderType, content: messages.content, attachments: messages.attachments })
     .from(messages)

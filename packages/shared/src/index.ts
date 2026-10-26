@@ -1248,3 +1248,5 @@ export const paymentProviderBody = z.object({
   /** Only sent when changing keys: Khalti/Stripe { secretKey }, eSewa { productCode, secretKey }. */
   credentials: z.record(z.string(), z.string().trim().min(1).max(300)).optional(),
 })
+
+export type FollowUpItem = { id: string; dueAt: string; reason: string }
