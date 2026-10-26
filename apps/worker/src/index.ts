@@ -1,4 +1,4 @@
-import { createWhatsAppAdapter, createWidgetAdapter } from '@omni/channels'
+import { createMetaMessagingAdapter, createWhatsAppAdapter, createWidgetAdapter } from '@omni/channels'
 import { getDb } from '@omni/db'
 import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
@@ -17,6 +17,15 @@ const adapters: Adapters = {
     graphVersion: process.env.META_GRAPH_VERSION,
   }),
   widget: createWidgetAdapter(),
+  messenger: createMetaMessagingAdapter('messenger', {
+    accessToken: process.env.MESSENGER_PAGE_ACCESS_TOKEN,
+    graphVersion: process.env.META_GRAPH_VERSION,
+  }),
+  instagram: createMetaMessagingAdapter('instagram', {
+    accessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
+    graphVersion: process.env.META_GRAPH_VERSION,
+    publicUrl: process.env.PUBLIC_URL,
+  }),
 }
 
 const boss = new PgBoss(databaseUrl)

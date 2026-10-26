@@ -278,6 +278,7 @@ export function ConversationView() {
             error={send.error?.message}
             onSend={(text, options) => send.mutateAsync({ text, ...options })}
             windowClosed={windowClosed}
+            channelLabel={conversation ? channelMeta[conversation.channel].label : undefined}
             onTemplate={whatsapp ? () => setPickingTemplate(true) : undefined}
           />
         )}

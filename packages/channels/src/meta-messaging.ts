@@ -1,0 +1,176 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { z } from 'zod'
+import { type ChannelAdapter, ChannelError, type InboundEvent, type OutboundMedia, type OutboundText } from './types.ts'
+
+const attachment = z.object({
+  type: z.string(),
+  payload: z.looseObject({ url: z.string().optional() }).nullish(),
+})
+
+const messagingEvent = z.object({
+  sender: z.object({ id: z.string() }),
+  recipient: z.object({ id: z.string() }),
+  timestamp: z.number(),
+  message: z
+    .object({
+      mid: z.string(),
+      text: z.string().optional(),
+      is_echo: z.boolean().optional(),
+      attachments: z.array(attachment).optional(),
+    })
+    .optional(),
+  delivery: z.object({ mids: z.array(z.string()).optional() }).optional(),
+  read: z.object({ watermark: z.number() }).optional(),
+})
+
+const webhook = z.object({
+  object: z.string(),
+  entry: z.array(z.object({ id: z.string(), messaging: z.array(messagingEvent).optional() })),
+})
+
+export type MetaMessagingConfig = {
+  appSecret?: string
+  /** A Page access token (Messenger), or the token for the Instagram account. */
+  accessToken?: string
+  graphVersion?: string
+  /** Public address of this server; Messenger and Instagram fetch outgoing photos from it. */
+  publicUrl?: string
+}
+
+const fileType = { image: 'image', video: 'video', audio: 'audio', file: 'document' } as const
+
+/**
+ * Messenger and Instagram Direct share Meta's Messenger Platform: the same webhook events
+ * (object "page" or "instagram") and the same Send API, addressed through the Page or Instagram account.
+ */
+export function createMetaMessagingAdapter(
+  channel: 'messenger' | 'instagram',
+  config: MetaMessagingConfig,
+): ChannelAdapter {
+  const graphVersion = config.graphVersion ?? 'v25.0'
+  const object = channel === 'messenger' ? 'page' : 'instagram'
+
+  function token() {
+    if (!config.accessToken) {
+      const name = channel === 'messenger' ? 'MESSENGER_PAGE_ACCESS_TOKEN' : 'INSTAGRAM_ACCESS_TOKEN'
+      throw new ChannelError(`${name} is not configured`, true)
+    }
+    return config.accessToken
+  }
+
+  async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const res = await fetch(`https://graph.facebook.com/${graphVersion}/${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${token()}`, ...init.headers },
+    })
+    const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
+    if (!res.ok) {
+      const permanent = res.status >= 400 && res.status < 500 && res.status !== 429
+      const label = channel === 'messenger' ? 'Messenger' : 'Instagram'
+      throw new ChannelError(`${label}: ${body.error?.message ?? `request failed (${res.status})`}`, permanent)
+    }
+    return body
+  }
+
+  async function send(accountId: string, to: string, message: Record<string, unknown>) {
+    const body = await graph<{ message_id?: string }>(`${accountId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipient: { id: to }, messaging_type: 'RESPONSE', message }),
+    })
+    if (!body.message_id) throw new Error(`${channel} send returned no message id`)
+    return { externalId: body.message_id }
+  }
+
+  return {
+    channel,
+
+    verifySignature(rawBody, signatureHeader) {
+      if (!config.appSecret || !signatureHeader?.startsWith('sha256=')) return false
+      const expected = createHmac('sha256', config.appSecret).update(rawBody, 'utf8').digest()
+      const received = Buffer.from(signatureHeader.slice('sha256='.length), 'hex')
+      return received.length === expected.length && timingSafeEqual(received, expected)
+    },
+
+    parseWebhook(payload) {
+      const parsed = webhook.safeParse(payload)
+      if (!parsed.success || parsed.data.object !== object) return []
+      const events: InboundEvent[] = []
+      for (const entry of parsed.data.entry) {
+        for (const e of entry.messaging ?? []) {
+          // Echoes are the business's own sends (from here or Meta's apps); our copies are already stored.
+          if (e.message && !e.message.is_echo) {
+            const file = e.message.attachments?.find((a) => a.payload?.url && a.type in fileType)
+            events.push({
+              kind: 'message',
+              channel,
+              accountId: e.recipient.id,
+              accountLabel: channel === 'messenger' ? 'Messenger' : 'Instagram',
+              from: e.sender.id,
+              externalId: e.message.mid,
+              timestamp: new Date(e.timestamp),
+              type: file ? fileType[file.type as keyof typeof fileType] : 'text',
+              text: e.message.text ?? '',
+              // The CDN link expires, so the worker downloads it right away.
+              media: file?.payload?.url ? { id: file.payload.url } : undefined,
+            })
+          }
+          for (const mid of e.delivery?.mids ?? []) {
+            events.push({ kind: 'status', channel, externalId: mid, status: 'delivered' })
+          }
+          if (e.read) events.push({ kind: 'read', channel, from: e.sender.id, watermark: new Date(e.read.watermark) })
+        }
+      }
+      return events
+    },
+
+    sendText: ({ accountId, to, text }: OutboundText) => send(accountId, to, { text }),
+
+    async sendMedia({ accountId, to, type, file, path, caption }: OutboundMedia) {
+      const kind = type === 'image' ? 'image' : 'file'
+      let sent: { externalId: string }
+      if (channel === 'messenger') {
+        // Messenger takes the file itself, so this works before the server is public.
+        const form = new FormData()
+        form.append('recipient', JSON.stringify({ id: to }))
+        form.append('messaging_type', 'RESPONSE')
+        form.append('message', JSON.stringify({ attachment: { type: kind, payload: { is_reusable: false } } }))
+        form.append(
+          'filedata',
+          new Blob([file.bytes as Uint8Array<ArrayBuffer>], { type: file.mimeType }),
+          file.name ?? 'file',
+        )
+        const body = await graph<{ message_id?: string }>(`${accountId}/messages`, { method: 'POST', body: form })
+        if (!body.message_id) throw new Error('messenger send returned no message id')
+        sent = { externalId: body.message_id }
+      } else {
+        // Instagram only fetches attachments from a link, so the photo must be reachable from the internet.
+        const base = config.publicUrl?.replace(/\/$/, '')
+        if (!base || /\/\/(localhost|127\.|\[::1\])/.test(base)) {
+          throw new ChannelError('Instagram needs PUBLIC_URL set to a public address to send photos', true)
+        }
+        sent = await send(accountId, to, { attachment: { type: kind, payload: { url: `${base}${path}` } } })
+      }
+      // Neither platform has captions; the text follows as its own message.
+      if (caption) sent = await send(accountId, to, { text: caption })
+      return sent
+    },
+
+    async lookupName(userId) {
+      const fields = channel === 'messenger' ? 'first_name,last_name' : 'name,username'
+      const profile = await graph<{ first_name?: string; last_name?: string; name?: string; username?: string }>(
+        `${userId}?fields=${fields}`,
+      ).catch(() => undefined)
+      if (!profile) return undefined
+      return [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.name || profile.username
+    },
+
+    async downloadMedia(url, maxBytes) {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`${channel} media download failed (${res.status})`)
+      const bytes = new Uint8Array(await res.arrayBuffer())
+      if (bytes.byteLength > maxBytes) throw new Error(`file is ${bytes.byteLength} bytes`)
+      return { bytes, mimeType: res.headers.get('content-type') ?? 'application/octet-stream' }
+    },
+  }
+}

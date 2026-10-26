@@ -47,6 +47,7 @@ const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-col
 export function SettingsChannels() {
   const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
   const [creating, setCreating] = useState(false)
+  const [connecting, setConnecting] = useState<MetaChannel | null>(null)
   const ability = useAbility()
 
   return (
@@ -73,6 +74,9 @@ export function SettingsChannels() {
           {inboxes.map((inbox) => (
             <ChannelRow key={inbox.id} inbox={inbox} />
           ))}
+          {META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
+            <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting(ch)} />
+          ))}
           <div className="flex items-center gap-3 border-t bg-sidebar px-4 py-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-input text-muted-foreground">
               <Mail className="size-4" />
@@ -95,7 +99,120 @@ export function SettingsChannels() {
         </span>
       </div>
       <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
+      <ConnectDialog channel={connecting} onClose={() => setConnecting(null)} />
     </ContentSection>
+  )
+}
+
+const META_CHANNELS = ['whatsapp', 'instagram', 'messenger'] as const
+type MetaChannel = (typeof META_CHANNELS)[number]
+
+const connectHint: Record<MetaChannel, string> = {
+  whatsapp: 'Your WhatsApp Business number, through the WhatsApp Cloud API',
+  instagram: 'Direct messages to your Instagram professional account',
+  messenger: 'Messages to your Facebook Page',
+}
+
+function ConnectRow({ channel, onConnect }: { channel: MetaChannel; onConnect: () => void }) {
+  const meta = channelMeta[channel]
+  return (
+    <div className="flex items-center gap-3 border-t px-4 py-3">
+      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-[9px] opacity-50', meta.className)}>
+        <meta.icon className="size-4.25" strokeWidth={2.2} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium text-foreground">{channelName[channel]}</span>
+        <span className="text-xs text-muted-foreground">{connectHint[channel]}</span>
+      </span>
+      <Button variant="outline" size="sm" onClick={onConnect}>
+        Connect
+      </Button>
+    </div>
+  )
+}
+
+/** Each Meta channel is set up in the shop's own Meta app; these are the exact steps and values to paste. */
+const connectSteps: Record<MetaChannel, { env: string[]; fields: string; steps: string[] }> = {
+  whatsapp: {
+    env: ['META_APP_SECRET', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_BUSINESS_ACCOUNT_ID'],
+    fields: 'messages, message_template_status_update',
+    steps: [
+      'In your Meta app at developers.facebook.com, add the WhatsApp product and add your business number.',
+      'Create a permanent access token for a system user with whatsapp_business_messaging and whatsapp_business_management.',
+    ],
+  },
+  messenger: {
+    env: ['META_APP_SECRET', 'MESSENGER_PAGE_ACCESS_TOKEN'],
+    fields: 'messages, message_deliveries, message_reads',
+    steps: [
+      'In your Meta app, add the Messenger product and connect your Facebook Page.',
+      'Generate a Page access token for that Page (pages_messaging permission).',
+    ],
+  },
+  instagram: {
+    env: ['META_APP_SECRET', 'INSTAGRAM_ACCESS_TOKEN', 'PUBLIC_URL'],
+    fields: 'messages, messaging_seen',
+    steps: [
+      'Make your Instagram a professional account and link it to your Facebook Page.',
+      'In your Meta app, add Instagram messaging and generate a token with instagram_manage_messages. PUBLIC_URL must be this server’s public address so photos can be sent.',
+    ],
+  },
+}
+
+function ConnectDialog({ channel, onClose }: { channel: MetaChannel | null; onClose: () => void }) {
+  const info = channel ? connectSteps[channel] : null
+  const url = channel ? `${serverOrigin()}/webhooks/${channel}` : ''
+  return (
+    <Dialog open={Boolean(channel)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        {channel && info && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Connect {channelName[channel]}</DialogTitle>
+              <DialogDescription>
+                Messages go straight from Meta to your server. Nothing passes through anyone else.
+              </DialogDescription>
+            </DialogHeader>
+            <ol className="flex list-decimal flex-col gap-3 ps-5 text-[13px] marker:text-muted-foreground">
+              {info.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+              <li>
+                Add these to the server’s <code className="font-mono text-xs">.env</code> and restart:
+                <span className="mt-1.5 flex flex-wrap gap-1.5">
+                  {info.env.map((name) => (
+                    <code key={name} className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+                      {name}
+                    </code>
+                  ))}
+                </span>
+              </li>
+              <li>
+                In Webhooks, use this callback URL with your{' '}
+                <code className="font-mono text-xs">META_VERIFY_TOKEN</code> as the verify token, and subscribe to{' '}
+                <span className="font-medium">{info.fields}</span>:
+                <span className="mt-1.5 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 font-mono text-xs">{url}</code>
+                  <Button size="sm" variant="outline" onClick={() => copy(url, 'Callback URL')}>
+                    <Copy data-icon="inline-start" />
+                    Copy
+                  </Button>
+                </span>
+                {/localhost|127\.0\.0\.1/.test(url) && (
+                  <span className="mt-1.5 block text-xs text-muted-foreground">
+                    Meta cannot reach localhost. Use your public address, or a tunnel such as Cloudflare Tunnel.
+                  </span>
+                )}
+              </li>
+              <li>Send yourself a test message. The channel appears here as soon as the first one arrives.</li>
+            </ol>
+            <DialogFooter>
+              <Button onClick={onClose}>Done</Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
 

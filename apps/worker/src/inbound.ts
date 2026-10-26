@@ -7,7 +7,9 @@ import {
   type Db,
   desc,
   eq,
+  inArray,
   inboxes,
+  lte,
   messages,
   messageTemplates,
   webhookEvents,
@@ -31,10 +33,17 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
   if (!adapter) throw new Error(`no adapter for ${event.source}`)
   for (const item of adapter.parseWebhook(event.payload)) {
     if (item.kind === 'status') {
+      // Receipts can arrive out of order; a late "delivered" must not undo "read".
+      const earlier = { sent: ['pending'], delivered: ['pending', 'sent'] } as const
+      const from = item.status === 'sent' || item.status === 'delivered' ? earlier[item.status] : undefined
       await db
         .update(messages)
         .set({ status: item.status, error: item.error ?? null })
-        .where(eq(messages.externalId, item.externalId))
+        .where(and(eq(messages.externalId, item.externalId), from ? inArray(messages.status, [...from]) : undefined))
+      continue
+    }
+    if (item.kind === 'read') {
+      await markReadUpTo(db, item.channel, item.from, item.watermark)
       continue
     }
     if (item.kind === 'template') {
@@ -46,6 +55,9 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
     }
 
     if (await alreadyStored(db, item.externalId)) continue
+    if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
+      item.contactName = await adapter.lookupName(item.from)
+    }
     const attachments = await collectAttachments(adapter, item)
     const stored = await storeInboundMessage(db, item, attachments)
     // A bare STOP/START only changes broadcast consent; the AI does not answer it.
@@ -83,6 +95,43 @@ async function applyOptOut(db: Db, contactId: string, conversationId: string, te
     status: 'sent',
   })
   return true
+}
+
+async function knownSender(db: Db, m: InboundMessage) {
+  const [row] = await db
+    .select({ id: contactIdentities.id })
+    .from(contactIdentities)
+    .where(and(eq(contactIdentities.channel, m.channel), eq(contactIdentities.externalId, m.from)))
+  return Boolean(row)
+}
+
+/** Everything we sent this customer on the channel up to the watermark has been read. */
+async function markReadUpTo(db: Db, channel: Channel, from: string, watermark: Date) {
+  await db
+    .update(messages)
+    .set({ status: 'read' })
+    .where(
+      and(
+        eq(messages.direction, 'outbound'),
+        inArray(messages.status, ['sent', 'delivered']),
+        lte(messages.createdAt, watermark),
+        inArray(
+          messages.conversationId,
+          db
+            .select({ id: conversations.id })
+            .from(conversations)
+            .innerJoin(inboxes, and(eq(inboxes.id, conversations.inboxId), eq(inboxes.channel, channel)))
+            .innerJoin(
+              contactIdentities,
+              and(
+                eq(contactIdentities.contactId, conversations.contactId),
+                eq(contactIdentities.channel, channel),
+                eq(contactIdentities.externalId, from),
+              ),
+            ),
+        ),
+      ),
+    )
 }
 
 async function alreadyStored(db: Db, externalId: string) {

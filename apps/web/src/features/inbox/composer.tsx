@@ -93,6 +93,7 @@ export function Composer({
   onSend,
   onTemplate,
   windowClosed = false,
+  channelLabel = 'WhatsApp',
 }: {
   contactName: string | null
   aiOn: boolean
@@ -102,6 +103,8 @@ export function Composer({
   onTemplate?: () => void
   /** Past the 24-hour window, only templates (and notes) can be sent. */
   windowClosed?: boolean
+  /** Names the channel in the closed-window notice. */
+  channelLabel?: string
   onSend: (text: string, options: { private: boolean; mentions: string[]; images: string[] }) => Promise<unknown>
 }) {
   const [mode, setMode] = useState<ComposerMode>('reply')
@@ -295,8 +298,10 @@ export function Composer({
               <Clock className="size-4" />
             </span>
             <p className="min-w-0 flex-[1_1_240px] text-[13px] text-muted-foreground">
-              <span className="font-medium text-foreground">The 24-hour reply window has closed.</span> WhatsApp only
-              delivers approved templates until {name} writes again.
+              <span className="font-medium text-foreground">The 24-hour reply window has closed.</span>{' '}
+              {onTemplate
+                ? `WhatsApp only delivers approved templates until ${name} writes again.`
+                : `${channelLabel} only allows replies within 24 hours of the customer’s last message. You can reply when ${name} writes again.`}
             </p>
             {onTemplate && (
               <Button type="button" size="sm" onClick={onTemplate}>

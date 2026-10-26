@@ -4,7 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import * as schema from './schema.ts'
 
-export { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
+export { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm'
 export * from './audience.ts'
 export * from './catalog.ts'
 export * from './contacts.ts'

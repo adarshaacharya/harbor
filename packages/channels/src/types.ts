@@ -48,7 +48,16 @@ export type TemplateStatusUpdate = {
   reason?: string
 }
 
-export type InboundEvent = InboundMessage | StatusUpdate | TemplateStatusUpdate
+/** Messenger and Instagram report reads as "everything up to this time", not per message. */
+export type ReadUpTo = {
+  kind: 'read'
+  channel: Channel
+  /** The customer who read. */
+  from: string
+  watermark: Date
+}
+
+export type InboundEvent = InboundMessage | StatusUpdate | TemplateStatusUpdate | ReadUpTo
 
 export type OutboundText = {
   accountId: string
@@ -61,6 +70,8 @@ export type OutboundMedia = {
   to: string
   type: 'image' | 'document'
   file: { bytes: Uint8Array; mimeType: string; name?: string }
+  /** Where the file is served, e.g. "/uploads/ab12.jpg", for channels that fetch it by link. */
+  path: string
   caption?: string
 }
 
@@ -84,6 +95,8 @@ export interface ChannelAdapter {
   sendMedia?(message: OutboundMedia): Promise<{ externalId: string }>
   /** Pre-approved messages, the only kind allowed once the 24-hour window has closed. */
   sendTemplate?(message: OutboundTemplate): Promise<{ externalId: string }>
+  /** The customer's display name, for channels whose webhooks do not include it. */
+  lookupName?(userId: string): Promise<string | undefined>
   /** Channels that hold inbound files until we fetch them. */
   downloadMedia?(mediaId: string, maxBytes: number): Promise<DownloadedMedia>
 }

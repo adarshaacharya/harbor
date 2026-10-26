@@ -146,6 +146,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
         ...target,
         type: file.type === 'image' ? 'image' : 'document',
         file: { ...(await readUpload(file.url ?? '')), name: file.name },
+        path: file.url ?? '',
         caption: last ? caption : undefined,
       })
       externalId = sent?.externalId ?? externalId

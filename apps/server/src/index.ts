@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { createWhatsAppAdapter, createWhatsAppTemplates } from '@omni/channels'
+import { createMetaMessagingAdapter, createWhatsAppAdapter, createWhatsAppTemplates } from '@omni/channels'
 import { getDb, migrateDb } from '@omni/db'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
@@ -81,7 +81,12 @@ app.route(
   webhookRoutes({
     db,
     boss,
-    whatsapp,
+    // Only signatures are checked here; the worker holds the tokens that send.
+    adapters: {
+      whatsapp,
+      messenger: createMetaMessagingAdapter('messenger', { appSecret: env.appSecret }),
+      instagram: createMetaMessagingAdapter('instagram', { appSecret: env.appSecret }),
+    },
     verifyToken: env.verifyToken,
     allowUnsigned: !env.production && !env.appSecret,
   }),
