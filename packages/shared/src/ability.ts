@@ -19,6 +19,7 @@ export type Subject =
   | 'Template'
   | 'Contact'
   | 'Broadcast'
+  | 'Report'
   | { __type: 'CannedResponse'; createdByUserId: string | null }
 
 export type AppAbility = MongoAbility<[Action, Subject]>
@@ -36,7 +37,7 @@ export function defineAbilityFor(user: AbilityUser | null | undefined): AppAbili
     can(['read', 'create'], 'Message')
     can(['read', 'update'], 'Order')
     can(['read', 'update'], 'Product')
-    can('read', ['Label', 'Inbox', 'Team', 'CannedResponse', 'Workspace', 'Template', 'Broadcast'])
+    can('read', ['Label', 'Inbox', 'Team', 'CannedResponse', 'Workspace', 'Template', 'Broadcast', 'Report'])
     can(['read', 'create', 'update'], 'Contact')
     can('create', 'CannedResponse')
     // Their own saved replies only.

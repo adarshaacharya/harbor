@@ -683,3 +683,67 @@ export function formatMoney(amount: number, currency: string) {
     return `${currency} ${amount}`
   }
 }
+
+export const REPORT_RANGES = [7, 30, 90] as const
+
+const validTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Days are counted in the viewer's time zone, so "today" and the busiest hours match their clock. */
+export const reportQuery = z.object({
+  days: z.coerce
+    .number()
+    .refine((d) => (REPORT_RANGES as readonly number[]).includes(d))
+    .default(30),
+  tz: z.string().max(64).refine(validTimeZone, 'Unknown time zone').default('UTC'),
+})
+export type ReportQuery = { days: (typeof REPORT_RANGES)[number]; tz: string }
+
+/** Times are seconds; null when nothing was answered in the range. */
+export type ReportSummary = {
+  /** Chats where a customer wrote in the range. */
+  conversations: number
+  /** Of those, chats the AI answered with no teammate reply. */
+  aiAlone: number
+  /** Chats still waiting for any reply. */
+  unanswered: number
+  firstReply: number | null
+  aiFirstReply: number | null
+  teamFirstReply: number | null
+  orders: number
+  sales: number
+  aiOrders: number
+}
+
+export type ReportData = {
+  days: number
+  currency: string
+  current: ReportSummary
+  previous: ReportSummary
+  /** One entry per day in the range, oldest first; chats count on the day the customer first wrote. */
+  daily: { date: string; channels: Partial<Record<Channel, number>>; orders: number; sales: number }[]
+  channels: {
+    channel: Channel
+    conversations: number
+    aiAlone: number
+    firstReply: number | null
+    orders: number
+    sales: number
+  }[]
+  team: {
+    userId: string
+    name: string
+    image: string | null
+    replies: number
+    conversations: number
+    firstReply: number | null
+  }[]
+  /** Customer messages by weekday (Monday first) and hour. */
+  hours: number[][]
+}

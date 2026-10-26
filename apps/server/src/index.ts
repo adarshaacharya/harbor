@@ -23,6 +23,7 @@ import { labelRoutes } from './routes/labels.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { productRoutes } from './routes/products.ts'
+import { reportRoutes } from './routes/reports.ts'
 import { templateRoutes } from './routes/templates.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
@@ -136,6 +137,7 @@ app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
 app.route('/api/notifications', notificationRoutes({ db }))
 app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
+app.route('/api/reports', reportRoutes({ db }))
 app.route(
   '/api/templates',
   templateRoutes({

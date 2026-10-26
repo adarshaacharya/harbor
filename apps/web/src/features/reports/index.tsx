@@ -1,0 +1,345 @@
+import { type Channel, formatMoney, REPORT_RANGES, type ReportData, type ReportSummary } from '@omni/shared'
+import { useQuery } from '@tanstack/react-query'
+import { getRouteApi } from '@tanstack/react-router'
+import { format, parseISO } from 'date-fns'
+import { ArrowDown, ArrowUp, ChartColumn } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { type Stat, StatStrip } from '@/components/data/stat-strip'
+import { ViewTabs } from '@/components/data/view-tabs'
+import { PageHeader } from '@/components/layout/page-header'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ContactAvatar, channelMeta } from '@/features/inbox/channel'
+import { reportQuery } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { BarChart, type BarRow, HourHeatmap, Legend, type Series } from './charts'
+
+const route = getRouteApi('/_authenticated/reports/')
+
+// Brand hues stepped for each theme, in an order where neighbours in a stack stay apart for
+// colour-blind readers (checked with the dataviz palette validator).
+const CHANNEL_ORDER: Channel[] = ['whatsapp', 'messenger', 'instagram', 'email', 'widget']
+const channelColor: Record<Channel, string> = {
+  whatsapp: 'bg-[#1DAA55] dark:bg-[#1E9E50]',
+  messenger: 'bg-[#0084FF] dark:bg-[#1F82E0]',
+  instagram: 'bg-[#E1306C] dark:bg-[#E0457A]',
+  email: 'bg-[#7C5CD6] dark:bg-[#8D78E3]',
+  widget: 'bg-[#E8673C] dark:bg-[#E26A3E]',
+}
+
+/** "8s", "12m", "3h 20m", "2d 4h". */
+export function formatDuration(seconds: number | null) {
+  if (seconds === null) return '—'
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`
+  const days = Math.floor(hours / 24)
+  return hours % 24 ? `${days}d ${hours % 24}h` : `${days}d`
+}
+
+const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0)
+
+/** Axis labels skip the currency: "12K". The tooltip shows full amounts. */
+const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
+/** Change against the previous period. `lowerIsBetter` flips the colour, e.g. for reply time. */
+function Delta({
+  now,
+  before,
+  days,
+  lowerIsBetter,
+  points,
+}: {
+  now: number | null
+  before: number | null
+  days: number
+  lowerIsBetter?: boolean
+  /** Show the difference in percentage points instead of a relative change. */
+  points?: boolean
+}) {
+  if (now === null || before === null || (!points && before === 0)) return null
+  const change = points ? now - before : Math.round(((now - before) / before) * 100)
+  if (change === 0) return null
+  const good = lowerIsBetter ? change < 0 : change > 0
+  const Icon = change > 0 ? ArrowUp : ArrowDown
+  return (
+    <span
+      title={`Compared with the ${days} days before`}
+      className={cn(
+        'inline-flex items-center gap-0.5 text-xs font-medium tabular-nums',
+        good ? 'text-success-foreground' : 'text-destructive',
+      )}
+    >
+      <Icon className="size-3" strokeWidth={2.5} />
+      {Math.abs(change)}
+      {points ? ' pts' : '%'}
+    </span>
+  )
+}
+
+function Panel({
+  title,
+  description,
+  action,
+  className,
+  children,
+}: {
+  title: string
+  description?: string
+  action?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section className={cn('flex min-w-0 flex-col gap-4 rounded-[10px] border p-4 md:p-5', className)}>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+function summaryStats(r: ReportData): Stat[] {
+  const { current: c, previous: p, days } = r
+  const aiRate = (s: ReportSummary) => (s.conversations ? pct(s.aiAlone, s.conversations) : null)
+  return [
+    {
+      label: 'Conversations',
+      value: c.conversations.toLocaleString(),
+      aside: <Delta now={c.conversations} before={p.conversations} days={days} />,
+      hint: c.unanswered ? `${c.unanswered} still waiting for a reply` : 'Chats where a customer wrote',
+      phoneHint: c.unanswered ? `${c.unanswered} waiting` : 'Customer chats',
+      tone: c.unanswered ? 'attention' : undefined,
+    },
+    {
+      label: 'First reply',
+      value: formatDuration(c.firstReply),
+      aside: <Delta now={c.firstReply} before={p.firstReply} days={days} lowerIsBetter />,
+      hint: `AI ${formatDuration(c.aiFirstReply)} · Team ${formatDuration(c.teamFirstReply)} (median)`,
+      phoneHint: 'Median wait',
+    },
+    {
+      label: 'AI handled alone',
+      value: `${aiRate(c) ?? 0}%`,
+      aside: <Delta now={aiRate(c)} before={aiRate(p)} days={days} points />,
+      hint: `${c.aiAlone} of ${c.conversations} chats, no teammate needed`,
+      phoneHint: `${c.aiAlone} chats`,
+    },
+    {
+      label: 'Sales',
+      value: formatMoney(c.sales, r.currency),
+      aside: <Delta now={c.sales} before={p.sales} days={days} />,
+      hint: `${c.orders} ${c.orders === 1 ? 'order' : 'orders'}${c.aiOrders ? ` · ${c.aiOrders} taken by AI` : ''}`,
+      phoneHint: `${c.orders} orders`,
+    },
+  ]
+}
+
+const dayLabel = (date: string, days: number) => format(parseISO(date), days > 7 ? 'd MMM' : 'EEE')
+
+export function Reports() {
+  const days = route.useSearch().days ?? 30
+  const navigate = route.useNavigate()
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const { data, isPending, isError, error } = useQuery(reportQuery({ days, tz }))
+
+  return (
+    <div className="@container/reports flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
+      <PageHeader
+        title="Reports"
+        description="How your chats, AI and sales are going."
+        actions={
+          <ViewTabs
+            label="Time range"
+            value={String(days)}
+            onChange={(v) => {
+              const next = Number(v) as (typeof REPORT_RANGES)[number]
+              void navigate({ search: { days: next === 30 ? undefined : next }, replace: true })
+            }}
+            tabs={REPORT_RANGES.map((d) => ({ value: String(d), label: `${d} days` }))}
+          />
+        }
+      />
+
+      {isError && (
+        <p className="mx-4 rounded-[10px] border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive md:mx-7">
+          Could not load reports: {error.message}
+        </p>
+      )}
+
+      {isPending && (
+        <div className="flex flex-col gap-4 px-4 md:px-7">
+          <Skeleton className="h-24 rounded-[10px]" />
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Skeleton className="h-80 rounded-[10px] lg:col-span-2" />
+            <Skeleton className="h-80 rounded-[10px]" />
+          </div>
+        </div>
+      )}
+
+      {data && <ReportBody data={data} />}
+    </div>
+  )
+}
+
+function ReportBody({ data }: { data: ReportData }) {
+  const { days, currency } = data
+  const present = new Set(data.channels.map((c) => c.channel))
+  const series: Series[] = CHANNEL_ORDER.filter((c) => present.has(c)).map((c) => ({
+    key: c,
+    label: channelMeta[c].label,
+    className: channelColor[c],
+  }))
+  const chatRows: BarRow[] = data.daily.map((d) => ({
+    key: d.date,
+    label: dayLabel(d.date, days),
+    title: format(parseISO(d.date), 'EEEE, d MMM'),
+    values: d.channels,
+  }))
+  const salesRows: BarRow[] = data.daily.map((d) => ({
+    key: d.date,
+    label: dayLabel(d.date, days),
+    title: `${format(parseISO(d.date), 'EEEE, d MMM')} · ${d.orders} ${d.orders === 1 ? 'order' : 'orders'}`,
+    values: { sales: d.sales },
+  }))
+  const totalChats = data.current.conversations
+
+  return (
+    <div className="flex flex-col gap-4">
+      <StatStrip stats={summaryStats(data)} />
+
+      <div className="grid gap-4 px-4 md:px-7 @5xl/reports:grid-cols-3">
+        <Panel
+          title="Conversations"
+          description="By the day the customer first wrote"
+          action={series.length > 1 && <Legend series={series} />}
+          className="@5xl/reports:col-span-2"
+        >
+          <BarChart
+            label="Conversations per day by channel"
+            rows={chatRows}
+            series={series.length ? series : [{ key: 'none', label: 'Chats', className: 'bg-primary' }]}
+            empty="No customer messages in this range"
+          />
+        </Panel>
+
+        <Panel title="Channels" description={`Last ${days} days`}>
+          {data.channels.length === 0 ? (
+            <p className="text-muted-foreground">No channel activity yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {data.channels.map((c) => {
+                const meta = channelMeta[c.channel]
+                return (
+                  <li key={c.channel} className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'flex size-5 items-center justify-center rounded-md [&_svg]:size-3',
+                          meta.className,
+                        )}
+                      >
+                        <meta.icon strokeWidth={2.5} />
+                      </span>
+                      <span className="flex-1 font-medium text-foreground">{meta.label}</span>
+                      <span className="font-medium text-foreground tabular-nums">{c.conversations}</span>
+                      <span className="w-9 text-end text-xs text-muted-foreground tabular-nums">
+                        {pct(c.conversations, totalChats)}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div
+                        style={{ width: `${pct(c.conversations, totalChats)}%` }}
+                        className={cn('h-full rounded-full', channelColor[c.channel])}
+                      />
+                    </div>
+                    <p className="flex flex-wrap gap-x-2.5 text-xs text-muted-foreground">
+                      <span>AI alone {pct(c.aiAlone, c.conversations)}%</span>
+                      <span>Reply {formatDuration(c.firstReply)}</span>
+                      {c.sales > 0 && <span className="text-foreground">{formatMoney(c.sales, currency)}</span>}
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          title="Sales"
+          description={`In ${currency}, orders not cancelled, by the day they were placed`}
+          className="@5xl/reports:col-span-2"
+        >
+          <BarChart
+            label="Sales per day"
+            rows={salesRows}
+            series={[{ key: 'sales', label: 'Sales', className: 'bg-primary' }]}
+            format={(n) => formatMoney(n, currency)}
+            formatAxis={compact}
+            empty="No orders in this range"
+          />
+        </Panel>
+
+        <Panel title="Team" description="Replies sent by each teammate">
+          {data.team.length === 0 ? (
+            <p className="text-muted-foreground">
+              {data.current.aiAlone > 0 ? 'The AI handled every chat on its own.' : 'No teammate replies yet.'}
+            </p>
+          ) : (
+            <table className="w-full text-[13px]">
+              <thead className="text-xs text-muted-foreground">
+                <tr>
+                  <th className="pb-2 text-start font-normal">Teammate</th>
+                  <th className="pb-2 ps-3 text-end font-normal whitespace-nowrap">Replies</th>
+                  <th className="pb-2 ps-3 text-end font-normal whitespace-nowrap">Chats</th>
+                  <th
+                    className="pb-2 ps-3 text-end font-normal whitespace-nowrap"
+                    title="Median time to their first reply"
+                  >
+                    First reply
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.team.map((m) => (
+                  <tr key={m.userId} className="border-t">
+                    <td className="py-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <ContactAvatar name={m.name} size="sm" />
+                        <span className="truncate font-medium text-foreground">{m.name}</span>
+                      </span>
+                    </td>
+                    <td className="py-2 ps-3 text-end tabular-nums">{m.replies}</td>
+                    <td className="py-2 ps-3 text-end tabular-nums">{m.conversations}</td>
+                    <td className="py-2 ps-3 text-end tabular-nums">{formatDuration(m.firstReply)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Panel>
+
+        <Panel
+          title="Busiest hours"
+          description="When customers message you, in your time zone"
+          className="@5xl/reports:col-span-3"
+        >
+          {data.hours.flat().some((n) => n > 0) ? (
+            <HourHeatmap hours={data.hours} />
+          ) : (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <ChartColumn className="size-4" />
+              Not enough messages yet to show a pattern.
+            </p>
+          )}
+        </Panel>
+      </div>
+    </div>
+  )
+}

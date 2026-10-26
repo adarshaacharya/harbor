@@ -26,6 +26,8 @@ import type {
   OrderStatus,
   OrderView,
   ProductItem,
+  ReportData,
+  ReportQuery,
   SendMessageBody,
   SendTemplateBody,
   TeamMember,
@@ -304,3 +306,11 @@ export const updateOrderStatus = (
 ) => request<OrderView>(`/orders/${orderId}/${action}`, { method: 'POST', body: JSON.stringify(body) })
 
 export const markOrderPaid = (orderId: string) => request<OrderView>(`/orders/${orderId}/paid`, { method: 'POST' })
+
+export const reportQuery = (params: ReportQuery) =>
+  queryOptions({
+    queryKey: ['reports', params],
+    queryFn: () => request<ReportData>(`/reports${toQuery(params)}`),
+    placeholderData: (previous) => previous,
+    refetchInterval: LIVE_INTERVAL_MS,
+  })

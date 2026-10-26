@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Outlet } from '@tanstack/react-router'
-import { Bell, FileText, Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
+import { Link, Outlet } from '@tanstack/react-router'
+import { Bell, ChartColumn, FileText, Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
 import { cannedResponsesQuery, inboxesQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
 import { SidebarNav } from './components/sidebar-nav'
 
@@ -33,8 +33,16 @@ export function Settings() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px] md:flex-row md:overflow-hidden">
-      <div className="px-4 pt-4 pb-1 md:hidden">
+      <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-1 md:hidden">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">Settings</h1>
+        {/* The phone tab bar has no room for Reports, so it lives here. */}
+        <Link
+          to="/reports"
+          className="flex h-9 items-center gap-1.5 rounded-full border px-3 font-medium text-foreground"
+        >
+          <ChartColumn className="size-4" />
+          Reports
+        </Link>
       </div>
       <aside className="sticky top-0 z-10 shrink-0 bg-background md:static md:flex md:w-58 md:flex-col md:gap-4.5 md:border-e md:px-3 md:py-5.5">
         <h1 className="hidden px-2.5 text-xl font-semibold tracking-[-0.015em] text-foreground md:block">Settings</h1>

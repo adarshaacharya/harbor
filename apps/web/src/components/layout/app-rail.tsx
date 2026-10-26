@@ -73,8 +73,11 @@ export function AppRail() {
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
-  // Five fit a phone; broadcasts are reached from the Customers page there.
-  const items = [...mainItems.filter((i) => i.url !== '/broadcasts'), ...sidebarData.footerItems]
+  // Five fit a phone; broadcasts are reached from the Customers page and reports from Settings there.
+  const items = [
+    ...mainItems.filter((i) => i.url !== '/broadcasts' && i.url !== '/reports'),
+    ...sidebarData.footerItems,
+  ]
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
