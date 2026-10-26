@@ -9,6 +9,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '@/components/ui/trace'
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
 import { goalQuery, stopGoal } from '@/lib/api'
@@ -74,38 +84,45 @@ export function GoalSheet({ goalId, onClose }: { goalId: string | null; onClose:
                   </span>
                 )}
               </div>
-              <ol className="flex flex-col gap-3.5">
+              <Trace className="gap-3">
                 {goal.events?.map((e) => {
                   const meta = EVENT[e.kind]
+                  const line = (
+                    <TraceLine status={e.kind === 'failed' ? 'error' : undefined}>
+                      <TraceIcon>
+                        <meta.icon className={meta.tone} />
+                      </TraceIcon>
+                      <TraceTitle className="text-foreground">{meta.label}</TraceTitle>
+                      <TraceDescription>{format(new Date(e.createdAt), 'd MMM, HH:mm')}</TraceDescription>
+                    </TraceLine>
+                  )
                   return (
-                    <li key={e.id} className="flex gap-2.5">
-                      <meta.icon className={cn('mt-0.5 size-3.5 shrink-0', meta.tone)} />
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-baseline gap-2">
-                          <span className="font-medium text-foreground">{meta.label}</span>
-                          <span className="text-xs text-faint-foreground">
-                            {format(new Date(e.createdAt), 'd MMM, HH:mm')}
-                          </span>
-                          {e.hasTrace && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setWhy({ messageId: e.traceMessageId, eventId: e.traceMessageId ? null : e.id })
-                              }
-                              className="ms-auto text-xs font-medium text-ai hover:underline"
-                            >
-                              Why?
-                            </button>
-                          )}
-                        </span>
-                        {e.detail && (
-                          <span className="text-pretty whitespace-pre-wrap text-muted-foreground">{e.detail}</span>
-                        )}
-                      </div>
-                    </li>
+                    <div key={e.id} className="flex items-start gap-2">
+                      {e.detail ? (
+                        <TraceCollapsible defaultOpen={e.kind !== 'created'} className="flex-1">
+                          <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+                          <TraceCollapsibleContent className="text-[13px] text-pretty whitespace-pre-wrap">
+                            {e.detail}
+                          </TraceCollapsibleContent>
+                        </TraceCollapsible>
+                      ) : (
+                        <div className="flex-1">{line}</div>
+                      )}
+                      {e.hasTrace && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setWhy({ messageId: e.traceMessageId, eventId: e.traceMessageId ? null : e.id })
+                          }
+                          className="mt-0.5 shrink-0 text-xs font-medium text-ai hover:underline"
+                        >
+                          Why?
+                        </button>
+                      )}
+                    </div>
                   )
                 })}
-              </ol>
+              </Trace>
               <div className="flex flex-wrap gap-2">
                 {goal.conversationId && (
                   <Button asChild variant="outline" size="sm">

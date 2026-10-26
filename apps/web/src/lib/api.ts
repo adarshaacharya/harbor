@@ -533,7 +533,10 @@ export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
 
 export const askAssistant = (messages: PlaygroundTurn[]) =>
-  request<{ text: string; tools: string[] }>('/ai/assistant', { method: 'POST', body: JSON.stringify({ messages }) })
+  request<{ text: string; tools: string[]; needsConfirmation: boolean }>('/ai/assistant', {
+    method: 'POST',
+    body: JSON.stringify({ messages }),
+  })
 
 export const explainQuery = (messageId: string) =>
   queryOptions({

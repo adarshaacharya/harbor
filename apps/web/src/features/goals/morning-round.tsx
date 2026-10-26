@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
 import { autopilotQuery, roundsQuery, runRound } from '@/lib/api'
@@ -61,19 +62,21 @@ export function MorningRound() {
       </div>
       {latest?.report && <p className="text-pretty whitespace-pre-wrap text-foreground">{latest.report}</p>}
       {latest && latest.actions.length > 0 && (
-        <ul className="flex flex-col gap-1 border-t pt-3">
+        <Trace className="border-t pt-3">
           {latest.actions.map((a) => (
-            <li key={`${a.kind}-${a.detail}`} className="flex gap-2 text-xs text-muted-foreground">
-              <ClipboardCheck className="mt-px size-3.5 shrink-0 text-ai" />
-              <span>
+            <TraceLine key={`${a.kind}-${a.detail}`}>
+              <TraceIcon>
+                <ClipboardCheck className="text-ai" />
+              </TraceIcon>
+              <TraceTitle className="whitespace-normal">
                 <span className="font-medium text-foreground">
                   {a.kind === 'reminded' ? 'Reminded' : a.kind === 'assigned' ? 'Assigned' : 'Started a goal'}
                 </span>{' '}
                 · {a.detail}
-              </span>
-            </li>
+              </TraceTitle>
+            </TraceLine>
           ))}
-        </ul>
+        </Trace>
       )}
       {!latest && (
         <p className="text-muted-foreground">

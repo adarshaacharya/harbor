@@ -1,12 +1,22 @@
 import type { PlaygroundReply, PlaygroundTurn } from '@omni/shared'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowUp, RotateCcw, Sparkles, Wrench } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { ArrowUp, LoaderCircle, RotateCcw, Sparkles, Wrench } from 'lucide-react'
+import { type KeyboardEvent, useState } from 'react'
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
+import { Message, MessageContent } from '@/components/ui/message'
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
+import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { tryAssistant } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 type Turn = PlaygroundTurn & { photos?: string[]; steps?: PlaygroundReply['steps']; error?: boolean }
 
@@ -19,7 +29,6 @@ const STARTERS = ['Do you have this in XL?', 'How much is delivery to Pokhara?',
 export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
-  const end = useRef<HTMLDivElement>(null)
 
   const ask = useMutation({
     mutationFn: (history: Turn[]) =>
@@ -36,11 +45,6 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
       ]),
     onError: (err) => setTurns((t) => [...t, { role: 'assistant', content: err.message, error: true }]),
   })
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll whenever a turn is added or the AI starts thinking
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [turns.length, ask.isPending])
 
   function send(message = text) {
     const content = message.trim()
@@ -76,98 +80,115 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 text-[13px]">
+        <div className="min-h-0 flex-1">
+          <MessageScrollerProvider autoScroll>
+            <MessageScroller>
+              <MessageScrollerViewport>
+                <MessageScrollerContent aria-busy={ask.isPending} className="gap-5 px-4 py-4 text-[13px]">
+                  {turns.length === 0 && (
+                    <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
+                      <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Sparkles className="size-5" />
+                      </span>
+                      <p className="text-muted-foreground">Ask what your customers usually ask.</p>
+                    </div>
+                  )}
+                  {turns.map((turn, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only
+                    <MessageScrollerItem key={i} messageId={String(i)} scrollAnchor={turn.role === 'user'}>
+                      <Message align={turn.role === 'user' ? 'end' : 'start'}>
+                        <MessageContent className="gap-2">
+                          {turn.steps && turn.steps.length > 0 && (
+                            <Trace>
+                              {turn.steps.map((step, j) => (
+                                // biome-ignore lint/suspicious/noArrayIndexKey: steps keep their order
+                                <TraceLine key={j}>
+                                  <TraceIcon>
+                                    <Wrench />
+                                  </TraceIcon>
+                                  <TraceTitle className="whitespace-normal">{step.summary}</TraceTitle>
+                                </TraceLine>
+                              ))}
+                            </Trace>
+                          )}
+                          {turn.photos && turn.photos.length > 0 && (
+                            <div className="flex gap-1.5">
+                              {turn.photos.map((src) => (
+                                <img key={src} src={src} alt="" className="size-20 rounded-lg border object-cover" />
+                              ))}
+                            </div>
+                          )}
+                          <Bubble
+                            align={turn.role === 'user' ? 'end' : 'start'}
+                            variant={turn.error ? 'destructive' : turn.role === 'user' ? 'default' : 'muted'}
+                          >
+                            <BubbleContent className="whitespace-pre-wrap">{turn.content}</BubbleContent>
+                          </Bubble>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  ))}
+                  {ask.isPending && (
+                    <MessageScrollerItem messageId="thinking">
+                      <Trace>
+                        <TraceLine status="running">
+                          <TraceIcon>
+                            <LoaderCircle className="animate-spin" />
+                          </TraceIcon>
+                          <TraceTitle>Writing a reply</TraceTitle>
+                        </TraceLine>
+                      </Trace>
+                    </MessageScrollerItem>
+                  )}
+                </MessageScrollerContent>
+              </MessageScrollerViewport>
+              <MessageScrollerButton />
+            </MessageScroller>
+          </MessageScrollerProvider>
+        </div>
+
+        <div className="flex flex-col gap-2 border-t p-3">
           {turns.length === 0 && (
-            <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Sparkles className="size-5" />
-              </span>
-              <p className="text-muted-foreground">Ask what your customers usually ask.</p>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {STARTERS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => send(s)}
-                    className="rounded-full border px-3 py-1.5 text-xs transition-colors hover:bg-accent"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {turns.map((turn, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only
-            <div key={i} className={cn('flex flex-col gap-1.5', turn.role === 'user' ? 'items-end' : 'items-start')}>
-              {turn.steps && turn.steps.length > 0 && (
-                <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-                  {turn.steps.map((step, j) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: steps keep their order
-                    <li key={j} className="flex items-start gap-1.5">
-                      <Wrench className="mt-0.5 size-3 shrink-0" />
-                      {step.summary}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {turn.photos && turn.photos.length > 0 && (
-                <div className="flex gap-1.5">
-                  {turn.photos.map((src) => (
-                    <img key={src} src={src} alt="" className="size-20 rounded-lg border object-cover" />
-                  ))}
-                </div>
-              )}
-              <p
-                className={cn(
-                  'max-w-[85%] rounded-2xl px-3.5 py-2 whitespace-pre-wrap',
-                  turn.role === 'user' && 'rounded-br-md bg-primary text-primary-foreground',
-                  turn.role === 'assistant' && !turn.error && 'rounded-bl-md bg-muted text-foreground',
-                  turn.error && 'rounded-bl-md border border-destructive/30 bg-destructive/5 text-destructive',
-                )}
-              >
-                {turn.content}
-              </p>
-            </div>
-          ))}
-
-          {ask.isPending && (
-            <div className="flex w-fit items-center gap-1 rounded-2xl rounded-bl-md bg-muted px-3.5 py-3" role="status">
-              <span className="sr-only">The assistant is writing</span>
-              {[0, 150, 300].map((delay) => (
-                <span
-                  key={delay}
-                  style={{ animationDelay: `${delay}ms` }}
-                  className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60"
-                />
+            <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
+              {STARTERS.map((s) => (
+                <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => send(s)}>
+                  {s}
+                </Button>
               ))}
             </div>
           )}
-          <div ref={end} />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              send()
+            }}
+          >
+            <InputGroup>
+              <InputGroupTextarea
+                aria-label="Message as a customer"
+                rows={1}
+                placeholder="Message as a customer…"
+                value={text}
+                maxLength={4000}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKeyDown}
+                className="max-h-32 min-h-10"
+              />
+              <InputGroupAddon align="block-end">
+                <InputGroupButton
+                  type="submit"
+                  size="icon-sm"
+                  variant="default"
+                  className="ms-auto rounded-full"
+                  aria-label="Send"
+                  disabled={!text.trim() || ask.isPending}
+                >
+                  <ArrowUp />
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+          </form>
         </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            send()
-          }}
-          className="flex items-end gap-2 border-t p-3"
-        >
-          <Textarea
-            aria-label="Message as a customer"
-            rows={1}
-            placeholder="Message as a customer…"
-            value={text}
-            maxLength={4000}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            className="max-h-32 min-h-10 resize-none"
-          />
-          <Button type="submit" size="icon" aria-label="Send" disabled={!text.trim() || ask.isPending}>
-            <ArrowUp />
-          </Button>
-        </form>
       </SheetContent>
     </Sheet>
   )

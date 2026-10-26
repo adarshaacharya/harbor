@@ -4,6 +4,16 @@ import { ChevronRight, CircleAlert, CircleCheck, Lightbulb, Sparkles } from 'luc
 import { type ReactNode, useState } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '@/components/ui/trace'
 import { explainGoalEventQuery, explainQuery, explainRoundQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -48,38 +58,49 @@ function Disclosure({
   )
 }
 
+/** One step as a trace row: thinking opens to its text, a tool call to what went in and came out. */
 function Step({ step }: { step: AiRunStep }) {
   if (step.kind === 'thinking') {
     return (
-      <li className="flex gap-2.5">
-        <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <p className="text-[13px] leading-relaxed text-muted-foreground italic">{step.text}</p>
-      </li>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine>
+            <TraceIcon>
+              <Lightbulb />
+            </TraceIcon>
+            <TraceTitle>Thought</TraceTitle>
+            <TraceDescription className="max-w-64 truncate">{step.text.slice(0, 80)}</TraceDescription>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="text-[13px] whitespace-pre-wrap italic">
+          {step.text}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
     )
   }
-  const Icon = step.ok ? CircleCheck : CircleAlert
   return (
-    <li className="flex gap-2.5">
-      <Icon className={cn('mt-0.5 size-3.5 shrink-0', step.ok ? 'text-success' : 'text-destructive')} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="text-[13px] text-foreground">
-          <span className="font-medium">{step.label}</span>{' '}
-          <span className="text-muted-foreground">{gist(step.input)}</span>
-          <span className="ms-1.5 text-xs text-faint-foreground tabular-nums">{seconds(step.ms)}</span>
-        </span>
+    <TraceCollapsible>
+      <TraceCollapsibleTrigger>
+        <TraceLine status={step.ok ? undefined : 'error'}>
+          <TraceIcon>{step.ok ? <CircleCheck className="text-success" /> : <CircleAlert />}</TraceIcon>
+          <TraceTitle>
+            {step.label} <span className="text-faint-foreground">{gist(step.input)}</span>
+          </TraceTitle>
+          <TraceDescription>{seconds(step.ms)}</TraceDescription>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className="grid gap-1.5">
         {step.error && <span className="text-xs text-destructive">{step.error}</span>}
-        <Disclosure summary="What went in and came out">
-          <div className="grid gap-1.5">
-            <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap">
-              {pretty(step.input)}
-            </pre>
-            <pre className="max-h-56 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap">
-              {pretty(step.output)}
-            </pre>
-          </div>
-        </Disclosure>
-      </div>
-    </li>
+        <span className="text-[11px] font-medium text-muted-foreground">Asked</span>
+        <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap">
+          {pretty(step.input)}
+        </pre>
+        <span className="text-[11px] font-medium text-muted-foreground">Got back</span>
+        <pre className="max-h-56 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap">
+          {pretty(step.output)}
+        </pre>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   )
 }
 
@@ -136,12 +157,12 @@ export function ExplainSheet({
                 {data.steps.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground">It answered straight away, without tools.</p>
                 ) : (
-                  <ol className="flex flex-col gap-3.5">
+                  <Trace className="gap-2.5">
                     {data.steps.map((step, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: steps are a fixed, ordered record
                       <Step key={i} step={step} />
                     ))}
-                  </ol>
+                  </Trace>
                 )}
               </section>
               <section className="flex flex-col gap-2">

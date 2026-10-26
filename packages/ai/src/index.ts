@@ -211,8 +211,11 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
     .map((s) => s.text?.trim())
     .filter(Boolean)
     .at(-1)
+  const calls = result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload))
   return {
     text: (text ?? result.text).trim(),
-    tools: result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload.toolName)),
+    tools: calls.map((c) => c.toolName),
+    // A change previewed but not yet confirmed: the app shows Go ahead / Cancel buttons.
+    needsConfirmation: calls.some((c) => (c.args as { confirmed?: boolean } | undefined)?.confirmed === false),
   }
 }
