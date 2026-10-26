@@ -4,12 +4,16 @@ import type {
   AiToolParam,
   Attachment,
   AutoAssignMode,
+  AutopilotSettings,
   BroadcastAudience,
   BroadcastVariables,
   BusinessHours,
   BusinessProfile,
   CustomerAttributes,
   EmailMeta,
+  GoalEventItem,
+  GoalKind,
+  GoalStatus,
   SentTemplate,
   TemplateComponent,
 } from '@omni/shared'
@@ -464,6 +468,8 @@ export const aiSettings = pgTable('ai_settings', {
   voiceModel: text('voice_model'),
   voiceKeyEncrypted: text('voice_key_encrypted'),
   voiceKeyHint: text('voice_key_hint'),
+  /** Which goals start on their own and their limits (see DEFAULT_AUTOPILOT). Null: the defaults. */
+  autopilot: jsonb('autopilot').$type<AutopilotSettings>(),
   ...timestamps,
 })
 
@@ -719,7 +725,14 @@ export const aiToolCalls = pgTable(
   (t) => [index('ai_tool_calls_tool_idx').on(t.toolId, t.createdAt.desc())],
 )
 
-export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order', 'payment'])
+export const notificationKindEnum = pgEnum('notification_kind', [
+  'mention',
+  'assigned',
+  'handover',
+  'order',
+  'payment',
+  'goal',
+])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
 export const notifications = pgTable(
@@ -802,4 +815,62 @@ export const broadcastRecipients = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('broadcast_recipients_uq').on(t.broadcastId, t.contactId)],
+)
+
+/**
+ * Something the AI keeps working on across hours or days until it is done: get an order paid, tell a
+ * customer an item is back, or an objective a teammate gave it. The worker wakes it when it is due or
+ * when the shop changes (a payment, a restock), and each step is an AI run with a trace.
+ */
+export const goals = pgTable(
+  'goals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    kind: text('kind').$type<GoalKind>().notNull(),
+    objective: text('objective').notNull(),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+    variantId: uuid('variant_id').references(() => productVariants.id, { onDelete: 'cascade' }),
+    status: text('status').$type<GoalStatus>().notNull().default('active'),
+    /** When the worker looks at it next; null while it waits for an event (a restock) or once it ended. */
+    nextCheckAt: timestamp('next_check_at', { withTimezone: true }),
+    /** Customer messages sent for it so far. */
+    attempts: integer('attempts').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(2),
+    /** Hours between messages. */
+    gapHours: numeric('gap_hours', { precision: 6, scale: 2, mode: 'number' }).notNull().default(20),
+    deadlineAt: timestamp('deadline_at', { withTimezone: true }),
+    outcome: text('outcome'),
+    createdBy: senderTypeEnum('created_by').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('goals_due_idx').on(t.nextCheckAt).where(sql`${t.status} = 'active'`),
+    index('goals_conversation_idx').on(t.conversationId),
+    // One payment goal per order.
+    uniqueIndex('goals_order_kind_uq').on(t.orderId, t.kind).where(sql`${t.orderId} is not null`),
+  ],
+)
+
+/** A goal's history: what the AI did or decided at each step. */
+export const goalEvents = pgTable(
+  'goal_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    goalId: uuid('goal_id')
+      .notNull()
+      .references(() => goals.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<GoalEventItem['kind']>().notNull(),
+    detail: text('detail').notNull().default(''),
+    /** The message the AI sent at this step; its trace explains it. */
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    aiTraceId: text('ai_trace_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('goal_events_goal_idx').on(t.goalId, t.createdAt)],
 )

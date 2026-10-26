@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Target,
   UserRound,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
@@ -46,6 +47,8 @@ import {
   usersQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { GiveGoalDialog } from '../goals/give-goal-dialog'
+import { GoalBar } from '../goals/goal-bar'
 import { CustomerOrders } from '../orders/customer-orders'
 import { TemplatePicker } from '../templates/template-picker'
 import { MessageAttachments } from './attachments'
@@ -119,6 +122,7 @@ export function ConversationView() {
   const [showDetails, setShowDetails] = useState(true)
   const [pickingTemplate, setPickingTemplate] = useState(false)
   const [explaining, setExplaining] = useState<string | null>(null)
+  const [givingGoal, setGivingGoal] = useState(false)
   const { update, toggleAi, summarize } = useConversationActions(conversationId)
 
   // Opening a conversation (and every new message while it is open) marks it read.
@@ -205,6 +209,22 @@ export function ConversationView() {
                 </TooltipTrigger>
                 <TooltipContent>Summarise this chat (added as a note for your team)</TooltipContent>
               </Tooltip>
+              {canUpdate && !resolved && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="Give the AI a goal"
+                      onClick={() => setGivingGoal(true)}
+                      className="text-ai"
+                    >
+                      <Target />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Give the AI a goal for this chat</TooltipContent>
+                </Tooltip>
+              )}
               {canUpdate && !resolved && (
                 <Button
                   size="sm"
@@ -303,7 +323,9 @@ export function ConversationView() {
         </MessageScrollerProvider>
 
         <FollowUpBar conversationId={conversationId} />
+        <GoalBar conversationId={conversationId} />
         <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
+        <GiveGoalDialog conversationId={conversationId} open={givingGoal} onOpenChange={setGivingGoal} />
         {ability.can('create', 'Message') && (
           <Composer
             key={conversationId}

@@ -11,11 +11,13 @@ import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts
 export { resolveModel } from './agents/sales-agent.ts'
 export { REWRITE_MODES, type RewriteMode, rewriteDraft, suggestReply, summarizeChat } from './copilot.ts'
 export { callTool } from './custom-tools.ts'
+export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 
+import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import type { AgentContext, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
@@ -53,6 +55,8 @@ export type ReplyInput = AgentContext & {
   history: ChatTurn[]
   /** Set for a scheduled nudge: what the AI planned to follow up about. */
   followUp?: string
+  /** Set for a goal step: the goal the AI works on (see goal-tools.ts). */
+  goal?: GoalStep
 }
 
 /**
@@ -60,15 +64,23 @@ export type ReplyInput = AgentContext & {
  * History comes from our messages table rather than Mastra memory, so replies a teammate sent and
  * messages that arrived while the AI was off are part of what the AI sees.
  */
-export async function generateReply({ conversationId, contactId, channel, history, followUp }: ReplyInput) {
+export async function generateReply({ conversationId, contactId, channel, history, followUp, goal }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
   const requestContext = new RequestContext<
-    AgentContext & { channel?: Channel; followUp?: string; photos: ReplyPhotos }
+    AgentContext & {
+      channel?: Channel
+      followUp?: string
+      photos: ReplyPhotos
+      goal?: GoalStep
+      goalDecision?: GoalDecision
+      chatGoals?: unknown
+    }
   >()
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
   if (channel) requestContext.set('channel', channel)
   if (followUp) requestContext.set('followUp', followUp)
+  if (goal) requestContext.set('goal', goal)
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
 
@@ -79,7 +91,12 @@ export async function generateReply({ conversationId, contactId, channel, histor
     .map((step) => step.text?.trim())
     .filter(Boolean)
     .at(-1)
-  return { text: finalText ?? result.text.trim(), photos, traceId: result.traceId }
+  return {
+    text: finalText ?? result.text.trim(),
+    photos,
+    traceId: result.traceId,
+    goalDecision: requestContext.get('goalDecision'),
+  }
 }
 
 // Keyed by the names the tools are registered under in the agent's `tools`.

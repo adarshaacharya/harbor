@@ -4,7 +4,7 @@ import { ChevronRight, CircleAlert, CircleCheck, Lightbulb, Sparkles } from 'luc
 import { type ReactNode, useState } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { explainQuery } from '@/lib/api'
+import { explainGoalEventQuery, explainQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`)
@@ -84,15 +84,26 @@ function Step({ step }: { step: AiRunStep }) {
 }
 
 /** “Why?” for one AI reply: its thinking, every tool it used, and what it was told. */
-export function ExplainSheet({ messageId, onClose }: { messageId: string | null; onClose: () => void }) {
-  const { data, isPending, error } = useQuery({ ...explainQuery(messageId ?? ''), enabled: Boolean(messageId) })
+export function ExplainSheet({
+  messageId,
+  goalEventId = null,
+  onClose,
+}: {
+  messageId: string | null
+  /** A goal step that sent no message (it waited, finished or gave up). */
+  goalEventId?: string | null
+  onClose: () => void
+}) {
+  const byMessage = useQuery({ ...explainQuery(messageId ?? ''), enabled: Boolean(messageId) })
+  const byGoalEvent = useQuery({ ...explainGoalEventQuery(goalEventId ?? ''), enabled: Boolean(goalEventId) })
+  const { data, isPending, error } = goalEventId ? byGoalEvent : byMessage
   return (
-    <Sheet open={messageId !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={messageId !== null || goalEventId !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="border-b px-4 py-3.5">
           <SheetTitle className="flex items-center gap-2">
             <Sparkles className="size-4 text-ai" />
-            Why the AI replied this
+            {goalEventId ? 'Why the AI decided this' : 'Why the AI replied this'}
           </SheetTitle>
           <SheetDescription>What it read, thought and did, step by step.</SheetDescription>
         </SheetHeader>

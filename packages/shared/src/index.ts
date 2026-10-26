@@ -255,7 +255,7 @@ export type ProductItem = {
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
-export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order', 'payment'] as const
+export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order', 'payment', 'goal'] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
 /** One item in a teammate's bell. */
@@ -302,6 +302,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
         title: `New order${n.order ? ` #${n.order.number}` : ''} from ${n.conversation?.contactName ?? 'a customer'}`,
         body: `${n.body} · awaiting approval`,
       }
+    case 'goal':
+      return { title: `The AI needs you in ${notificationChat(n)}`, body: n.body }
   }
 }
 
@@ -1481,3 +1483,83 @@ export type AiRunExplanation = {
   /** Everything the AI was told before the chat: shop settings, playbooks, knowledge, customer profile. */
   instructions: string
 }
+
+// --- Autopilot: goals the AI keeps working on across hours and days ---------------------------------
+
+export const GOAL_KINDS = ['collect_payment', 'restock_notice', 'custom'] as const
+export type GoalKind = (typeof GOAL_KINDS)[number]
+export const GOAL_STATUSES = ['active', 'done', 'failed', 'cancelled'] as const
+export type GoalStatus = (typeof GOAL_STATUSES)[number]
+
+/** Which goals start on their own, and the limits every goal keeps to. */
+export type AutopilotSettings = {
+  collectPayment: {
+    enabled: boolean
+    /** First reminder this many hours after an unpaid online order is placed. */
+    firstAfterHours: number
+    /** Hours between reminders. */
+    gapHours: number
+    maxReminders: number
+  }
+  restockNotice: { enabled: boolean }
+  /** No customer messages between these local times (shop time zone). */
+  quietHours: { from: string; to: string }
+}
+
+export const DEFAULT_AUTOPILOT: AutopilotSettings = {
+  collectPayment: { enabled: true, firstAfterHours: 3, gapHours: 20, maxReminders: 2 },
+  restockNotice: { enabled: true },
+  quietHours: { from: '21:00', to: '08:00' },
+}
+
+const quietClock = z.string().regex(/^\d{2}:\d{2}$/, 'Use HH:MM')
+export const autopilotSettingsBody = z.object({
+  collectPayment: z.object({
+    enabled: z.boolean(),
+    firstAfterHours: z.number().min(0.5).max(72),
+    gapHours: z.number().min(1).max(72),
+    maxReminders: z.number().int().min(1).max(5),
+  }),
+  restockNotice: z.object({ enabled: z.boolean() }),
+  quietHours: z.object({ from: quietClock, to: quietClock }),
+})
+
+export type GoalEventItem = {
+  id: string
+  kind: 'created' | 'messaged' | 'waiting' | 'done' | 'failed' | 'cancelled' | 'note'
+  detail: string
+  /** The AI step behind it, for the Why? inspector. */
+  hasTrace: boolean
+  traceMessageId: string | null
+  createdAt: string
+}
+
+export type GoalItem = {
+  id: string
+  kind: GoalKind
+  objective: string
+  status: GoalStatus
+  conversationId: string | null
+  contactName: string | null
+  orderNumber: number | null
+  nextCheckAt: string | null
+  attempts: number
+  maxAttempts: number
+  deadlineAt: string | null
+  outcome: string | null
+  createdBy: 'ai' | 'user' | 'system'
+  createdAt: string
+  completedAt: string | null
+  events?: GoalEventItem[]
+}
+
+/** A teammate giving the AI a goal for a chat. */
+export const createGoalBody = z.object({
+  conversationId: z.uuid(),
+  objective: z.string().trim().min(10, 'Say what the AI should get done').max(500),
+  checkInHours: z.number().min(0.5).max(72),
+  maxMessages: z.number().int().min(1).max(5),
+  /** Give up after this many days. */
+  days: z.number().int().min(1).max(30),
+})
+export type CreateGoalBody = z.infer<typeof createGoalBody>

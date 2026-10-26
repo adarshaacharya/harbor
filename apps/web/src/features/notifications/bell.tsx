@@ -2,7 +2,7 @@ import type { NotificationItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { AtSign, BadgeCheck, Bell, Hand, Settings2, ShoppingBag, UserPlus } from 'lucide-react'
+import { AtSign, BadgeCheck, Bell, Hand, Settings2, ShoppingBag, Target, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { markNotificationsRead, notificationsQuery } from '@/lib/api'
@@ -15,6 +15,7 @@ const kindStyle = {
   handover: { icon: Hand, tone: 'bg-ai-soft text-ai' },
   order: { icon: ShoppingBag, tone: 'bg-success/15 text-success-foreground' },
   payment: { icon: BadgeCheck, tone: 'bg-success/15 text-success-foreground' },
+  goal: { icon: Target, tone: 'bg-ai-soft text-ai' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

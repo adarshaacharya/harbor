@@ -1,0 +1,122 @@
+import { createTool } from '@mastra/core/tools'
+import { and, endGoal, eq, getAutopilot, getDb, goals, searchProducts, startGoal } from '@omni/db'
+import { z } from 'zod'
+
+type ToolContext = { requestContext?: { get(key: string): unknown; set(key: string, value: unknown): void } }
+
+/** What a goal step decided, for the worker to act on after the run. */
+export type GoalDecision =
+  | { type: 'wait'; hours: number; reason: string }
+  | { type: 'done'; outcome: string }
+  | { type: 'give_up'; reason: string }
+
+/** The goal a scheduled step works on (set by the worker), absent in live chat. */
+export type GoalStep = { id: string; objective: string; kind: string; attempt: number; maxAttempts: number }
+
+/** Active goals in the chat as the AI sees them, numbered from 1. */
+export type ChatGoal = { id: string; objective: string }
+
+const isTest = (context: ToolContext) => context.requestContext?.get('test') === true
+const step = (context: ToolContext) => context.requestContext?.get('goal') as GoalStep | undefined
+const decide = (context: ToolContext, decision: GoalDecision) => context.requestContext?.set('goalDecision', decision)
+
+export const goalWaitTool = createTool({
+  id: 'goal-wait',
+  description:
+    'Goal steps only: send nothing now and look again later, e.g. when the customer said they will pay tonight ' +
+    'or a teammate is handling it.',
+  inputSchema: z.object({
+    hours: z.number().min(1).max(72),
+    reason: z.string().min(3).max(200).describe('Why waiting is right, e.g. "Said she will pay after 6pm"'),
+  }),
+  outputSchema: z.object({ ok: z.boolean() }),
+  execute: async ({ hours, reason }, context) => {
+    decide(context, { type: 'wait', hours, reason })
+    return { ok: true }
+  },
+})
+
+export const goalGiveUpTool = createTool({
+  id: 'goal-give-up',
+  description:
+    'Goal steps only: stop working on the goal and tell the team, when it cannot be reached (the customer ' +
+    'declined, wants something you cannot do, or asked not to be contacted).',
+  inputSchema: z.object({ reason: z.string().min(3).max(300) }),
+  outputSchema: z.object({ ok: z.boolean() }),
+  execute: async ({ reason }, context) => {
+    decide(context, { type: 'give_up', reason })
+    return { ok: true }
+  },
+})
+
+export const goalDoneTool = createTool({
+  id: 'goal-done',
+  description:
+    'Mark a goal reached or no longer needed, e.g. the customer paid, chose cash on delivery, or cancelled. ' +
+    'In live chat pass the goal number from the list of active goals.',
+  inputSchema: z.object({
+    goal: z.number().int().min(1).optional().describe('Number of the goal in the active goals list (live chat)'),
+    outcome: z.string().min(3).max(300).describe('What happened, e.g. "Customer will pay cash on delivery"'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
+  execute: async ({ goal, outcome }, context) => {
+    if (step(context)) {
+      decide(context, { type: 'done', outcome })
+      return { ok: true }
+    }
+    const listed = (context.requestContext?.get('chatGoals') as ChatGoal[] | undefined) ?? []
+    const target = listed[(goal ?? 1) - 1]
+    if (!target) return { ok: false, error: 'No such goal in this chat' }
+    if (isTest(context)) return { ok: true }
+    await endGoal(getDb(), target.id, 'done', outcome)
+    return { ok: true }
+  },
+})
+
+export const notifyWhenBackTool = createTool({
+  id: 'notify-when-back-in-stock',
+  description:
+    'When the customer wants a product or size that is out of stock: remember it, and you will message them ' +
+    'yourself as soon as it is restocked. Tell them you will let them know.',
+  inputSchema: z.object({
+    product: z.string().min(2).describe('Product name as in search-products'),
+    variant: z.string().optional().describe('Variant label, e.g. "Red / XL", if they named one'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
+  execute: async ({ product, variant }, context) => {
+    if (isTest(context)) return { ok: true }
+    const conversationId = context.requestContext?.get('conversationId') as string | undefined
+    const contactId = context.requestContext?.get('contactId') as string | undefined
+    if (!conversationId || !contactId) return { ok: false, error: 'Not in a customer chat' }
+    const db = getDb()
+    if (!(await getAutopilot(db)).restockNotice.enabled) {
+      return { ok: false, error: 'The shop has restock alerts turned off; say a teammate will let them know' }
+    }
+    const [match] = await searchProducts(db, product, 1)
+    if (!match) return { ok: false, error: `No product matches “${product}”` }
+    const wanted = variant?.toLowerCase().trim()
+    const choice =
+      match.variants.find((v) => wanted && v.label.toLowerCase() === wanted) ??
+      match.variants.find((v) => wanted && v.label.toLowerCase().includes(wanted)) ??
+      (match.variants.length === 1 ? match.variants[0] : undefined)
+    if (!choice) return { ok: false, error: `Ask which option of ${match.name} they want` }
+    if (choice.stock > 0) return { ok: false, error: `${match.name} (${choice.label}) is in stock now` }
+    const [existing] = await db
+      .select({ id: goals.id })
+      .from(goals)
+      .where(and(eq(goals.conversationId, conversationId), eq(goals.variantId, choice.id), eq(goals.status, 'active')))
+    if (existing) return { ok: true }
+    const name = choice.label === 'Default' ? match.name : `${match.name} (${choice.label})`
+    await startGoal(db, {
+      kind: 'restock_notice',
+      objective: `Tell the customer when ${name} is back in stock, and offer to order or keep one for them`,
+      conversationId,
+      contactId,
+      variantId: choice.id,
+      maxAttempts: 1,
+      deadlineAt: new Date(Date.now() + 30 * 86_400_000),
+      createdBy: 'ai',
+    })
+    return { ok: true }
+  },
+})

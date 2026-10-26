@@ -2,6 +2,7 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import {
   type AiSettingsRow,
+  activeGoals,
   asc,
   decryptSecret,
   describeProfile,
@@ -17,6 +18,14 @@ import {
 } from '@omni/db'
 import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
 import { customTools } from '../custom-tools.ts'
+import {
+  type ChatGoal,
+  type GoalStep,
+  goalDoneTool,
+  goalGiveUpTool,
+  goalWaitTool,
+  notifyWhenBackTool,
+} from '../goal-tools.ts'
 import {
   addLabelTool,
   addNoteTool,
@@ -185,6 +194,26 @@ export const salesAgent = new Agent({
     const followUpRules = followUp
       ? `FOLLOW-UP: the customer has not replied since the last business message. You planned this nudge about: ${followUp}. Write ONE short, warm message that makes it easy to continue (no pressure, no repeating everything). Reply with exactly SKIP only if the customer clearly declined, asked not to be contacted, or the matter is already settled; "I'll think about it" or silence is exactly when to nudge. The last user turn is a note about the silence, not the customer's words.`
       : ''
+    // Goals: in live chat the AI may settle one; in a scheduled goal step it works on one.
+    const conversationId = requestContext.get('conversationId')
+    const chatGoals: ChatGoal[] =
+      typeof conversationId === 'string'
+        ? (await activeGoals(db, conversationId)).map((g) => ({ id: g.id, objective: g.objective }))
+        : []
+    requestContext.set('chatGoals', chatGoals)
+    const goal = requestContext.get('goal') as GoalStep | undefined
+    const goalRules = goal
+      ? [
+          `GOAL STEP: you are working on this goal on your own, not answering a new message: "${goal.objective}". This would be message ${goal.attempt} of at most ${goal.maxAttempts}. The last user turn is a note about the goal, not the customer's words.`,
+          'Read the chat, then do exactly one of these:',
+          '- Write ONE short, warm message to the customer that moves the goal forward (use your tools, e.g. send-payment-link, check-orders, search-products). No pressure and no repeating everything.',
+          '- Call goal-done if it is already reached or no longer needed (paid, chose cash on delivery, cancelled, bought elsewhere).',
+          '- Call goal-wait if messaging now would be wrong (they said when they will act, or a teammate is handling it).',
+          '- Call goal-give-up if it cannot be reached (they declined or asked not to be contacted).',
+        ].join('\n')
+      : chatGoals.length
+        ? `Active goals in this chat (you are following these up on your own):\n${chatGoals.map((g, i) => `${i + 1}. ${g.objective}`).join('\n')}\nIf the customer's message settles one (they paid, chose cash on delivery, cancelled, no longer want it), call goal-done with its number.`
+        : ''
     const email =
       requestContext.get('channel') === 'email'
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
@@ -195,6 +224,7 @@ export const salesAgent = new Agent({
       email,
       commentRules,
       followUpRules,
+      goalRules,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile:\n${known || 'Nothing known yet.'}`,
     ]
@@ -203,8 +233,12 @@ export const salesAgent = new Agent({
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
   // Built-in tools plus the shop's own API tools, read on every run.
-  tools: async () => ({
+  tools: async ({ requestContext }) => ({
     ...(await customTools()),
+    goalDoneTool,
+    notifyWhenBackTool,
+    // Waiting or giving up only make sense while working on a goal.
+    ...(requestContext.get('goal') ? { goalWaitTool, goalGiveUpTool } : {}),
     searchProductsTool,
     searchKnowledgeTool,
     sendProductPhotosTool,

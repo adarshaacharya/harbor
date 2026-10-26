@@ -22,6 +22,7 @@ import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { commentRoutes } from './routes/comments.ts'
 import { contactRoutes } from './routes/contacts.ts'
+import { goalRoutes } from './routes/goals.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
@@ -161,6 +162,7 @@ app.use('/ws', requireSession)
 
 app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
+app.route('/api/goals', goalRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))

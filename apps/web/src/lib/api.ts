@@ -8,6 +8,7 @@ import type {
   AiToolCall,
   AiToolTestResult,
   AiVoiceBody,
+  AutopilotSettings,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -24,6 +25,7 @@ import type {
   ConversationListItem,
   CreateBroadcastBody,
   CreateContactBody,
+  CreateGoalBody,
   CreateOrderBody,
   CreateProductBody,
   CreateShopBody,
@@ -31,6 +33,7 @@ import type {
   CreateWidgetInboxBody,
   CustomerProfile,
   FollowUpItem,
+  GoalItem,
   ImportContactsBody,
   InboxItem,
   KnowledgeSource,
@@ -565,3 +568,40 @@ export const resetTeammatePassword = (userId: string, password: string) =>
 
 export const connectMeta = (body: ConnectMetaBody) =>
   request<InboxItem>('/inboxes/meta', { method: 'POST', body: JSON.stringify(body) })
+
+// --- Autopilot -----------------------------------------------------------------------------------
+
+export const goalsQuery = (filter: { status?: 'active' | 'ended' | 'all'; conversationId?: string } = {}) =>
+  queryOptions({
+    queryKey: ['goals', filter],
+    queryFn: () => request<GoalItem[]>(`/goals${toQuery(filter)}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const goalQuery = (id: string) =>
+  queryOptions({ queryKey: ['goals', 'one', id], queryFn: () => request<GoalItem>(`/goals/${id}`) })
+
+export const goalStatsQuery = queryOptions({
+  queryKey: ['goals', 'stats'],
+  queryFn: () => request<{ active: number; done: number; failed: number; paid: number }>('/goals/stats'),
+})
+
+export const autopilotQuery = queryOptions({
+  queryKey: ['autopilot'],
+  queryFn: () => request<AutopilotSettings>('/goals/autopilot'),
+})
+
+export const saveAutopilot = (body: AutopilotSettings) =>
+  request<AutopilotSettings>('/goals/autopilot', { method: 'PUT', body: JSON.stringify(body) })
+
+export const createGoal = (body: CreateGoalBody) =>
+  request<{ id: string }>('/goals', { method: 'POST', body: JSON.stringify(body) })
+
+export const stopGoal = (id: string) => request<{ ok: true }>(`/goals/${id}/stop`, { method: 'POST' })
+
+export const explainGoalEventQuery = (eventId: string) =>
+  queryOptions({
+    queryKey: ['explain', 'goal-event', eventId],
+    queryFn: () => request<AiRunExplanation>(`/goals/events/${eventId}/explain`),
+    staleTime: Number.POSITIVE_INFINITY,
+  })
