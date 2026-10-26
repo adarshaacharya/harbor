@@ -1775,3 +1775,13 @@ export const createApiTokenBody = z.object({
   name: z.string().trim().min(1, 'Name it, e.g. "Claude on my laptop"').max(60),
   scope: z.enum(['read', 'write']),
 })
+
+/** An AI app (Claude, ChatGPT…) a teammate connected to this shop by signing in. */
+export type ConnectedAppItem = {
+  id: string
+  name: string
+  icon: string | null
+  uri: string | null
+  scope: 'read' | 'write'
+  createdAt: string
+}

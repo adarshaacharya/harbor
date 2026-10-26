@@ -1,3 +1,6 @@
+import { cimd } from '@better-auth/cimd'
+import { fetchClientMetadataResource } from '@better-auth/cimd/node'
+import { mcp } from '@better-auth/mcp'
 import { getDb, inShop, schema, workspaceSettings } from '@omni/db'
 import type { ShopRole, ShopSummary } from '@omni/shared'
 import type { AppAbility } from '@omni/shared/ability'
@@ -5,6 +8,7 @@ import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
+import { jwt } from 'better-auth/plugins'
 import { admin } from 'better-auth/plugins/admin'
 import { organization } from 'better-auth/plugins/organization'
 
@@ -15,6 +19,8 @@ const SELF_PROTECTED = new Set(['/admin/set-role', '/admin/ban-user', '/admin/re
 
 const production = process.env.NODE_ENV === 'production'
 const publicUrl = process.env.PUBLIC_URL ?? 'http://localhost:3000'
+// Where the web app's pages live: the same server in production, the Vite dev server in development.
+const appUrl = production ? publicUrl : 'http://localhost:5173'
 
 export const auth = betterAuth({
   appName: 'Omnichannel',
@@ -25,6 +31,28 @@ export const auth = betterAuth({
   trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173'],
   plugins: [
     admin({ ac, roles, defaultRole: 'agent', adminRoles: ['admin'] }),
+    // Sign-in for outside AI apps (Claude, ChatGPT) connecting to /mcp: OAuth 2.1 with the shop picked on
+    // our consent page. The token carries that shop and whether changes were allowed.
+    jwt(),
+    mcp({
+      loginPage: `${appUrl}/sign-in`,
+      consentPage: `${appUrl}/connect`,
+      resource: `${publicUrl}/mcp`,
+      scopes: ['openid', 'profile', 'offline_access', 'shop:read', 'shop:write'],
+      postLogin: {
+        page: `${appUrl}/connect`,
+        shouldRedirect: () => false,
+        // The consent page makes the chosen shop the active one right before approving.
+        consentReferenceId: ({ session }) =>
+          (session as { activeOrganizationId?: string | null }).activeOrganizationId ?? undefined,
+      },
+      customAccessTokenClaims: ({ referenceId }) => (referenceId ? { shop: referenceId } : {}),
+      // Apps that don't publish a client metadata document yet register themselves (RFC 7591). They still
+      // need a teammate to sign in and approve on the consent page.
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+    }),
+    cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
     // Shops. Anyone signed in can start one; its team is added from Settings → Team.
     organization({
       ac: shopAc,

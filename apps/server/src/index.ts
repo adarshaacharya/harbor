@@ -117,7 +117,17 @@ app.route(
   }),
 )
 
-// Outside AI agents (Claude, ChatGPT, Hermes…) over MCP, with their own bearer tokens.
+// OAuth discovery for AI apps connecting to /mcp (RFC 9728 resource metadata, RFC 8414 server metadata).
+// Better Auth serves them; these root paths are where clients look.
+app.get('/.well-known/oauth-protected-resource/*', (c) => auth.handler(c.req.raw))
+app.get('/.well-known/oauth-protected-resource', (c) => auth.handler(c.req.raw))
+for (const doc of ['oauth-authorization-server', 'openid-configuration']) {
+  app.get(`/.well-known/${doc}/api/auth`, (c) =>
+    auth.handler(new Request(new URL(`/api/auth/.well-known/${doc}`, c.req.url), c.req.raw)),
+  )
+}
+
+// Outside AI agents (Claude, ChatGPT, Hermes…) over MCP: personal tokens or OAuth sign-in.
 app.route('/mcp', mcpEndpoint({ db, boss }))
 
 // Auth. Order matters: these public routes are registered before the session guard below.

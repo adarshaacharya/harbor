@@ -21,6 +21,7 @@ import type {
   CommentRuleBody,
   ConfirmOrderBody,
   ConnectEmailBody,
+  ConnectedAppItem,
   ConnectMetaBody,
   ContactList,
   ContactListQuery,
@@ -710,5 +711,18 @@ export const agentTokensQuery = queryOptions({
 
 export const createAgentToken = (body: { name: string; scope: 'read' | 'write' }) =>
   request<{ token: string }>('/agent-tokens', { method: 'POST', body: JSON.stringify(body) })
+
+export const agentInfoQuery = queryOptions({
+  queryKey: ['agent-tokens', 'info'],
+  queryFn: () => request<{ url: string; public: boolean }>('/agent-tokens/info'),
+  staleTime: Number.POSITIVE_INFINITY,
+})
+
+export const connectedAppsQuery = queryOptions({
+  queryKey: ['agent-tokens', 'apps'],
+  queryFn: () => request<ConnectedAppItem[]>('/agent-tokens/apps'),
+})
+
+export const disconnectApp = (id: string) => request<{ ok: true }>(`/agent-tokens/apps/${id}`, { method: 'DELETE' })
 
 export const revokeAgentToken = (id: string) => request<{ ok: true }>(`/agent-tokens/${id}`, { method: 'DELETE' })

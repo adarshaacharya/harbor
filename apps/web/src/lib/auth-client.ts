@@ -1,10 +1,16 @@
+import { oauthProviderClient } from '@better-auth/oauth-provider/client'
 import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
 import { adminClient, organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 
 // Same origin as the app: the server (or the Vite proxy in development) serves /api/auth.
 export const authClient = createAuthClient({
-  plugins: [adminClient({ ac, roles }), organizationClient({ ac: shopAc, roles: shopRoles })],
+  plugins: [
+    adminClient({ ac, roles }),
+    organizationClient({ ac: shopAc, roles: shopRoles }),
+    // On the sign-in and consent pages of an AI app's connect flow, sends the signed OAuth query along.
+    oauthProviderClient(),
+  ],
 })
 
 export async function fetchNeedsSetup() {

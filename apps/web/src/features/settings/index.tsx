@@ -57,7 +57,7 @@ export function Settings() {
         { title: 'AI permissions', href: '/settings/ai-permissions', icon: ShieldCheck },
         { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
         { title: 'Telegram assistant', href: '/settings/telegram', icon: Send },
-        { title: 'AI agents (MCP)', href: '/settings/agents', icon: Bot },
+        { title: 'AI agents', href: '/settings/agents', icon: Bot },
       ],
     },
     {

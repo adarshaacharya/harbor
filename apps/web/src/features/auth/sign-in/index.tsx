@@ -21,11 +21,16 @@ export function SignIn() {
     validators: { onChange: signInForm },
     onSubmit: async ({ value }) => {
       setError(null)
-      const { error: failure } = await authClient.signIn.email({ email: value.email.trim(), password: value.password })
+      const { data, error: failure } = await authClient.signIn.email({
+        email: value.email.trim(),
+        password: value.password,
+      })
       if (failure) {
         setError(new Error(failure.message ?? 'Could not sign in.'))
         return
       }
+      // Connecting an AI app: the auth client is already taking them on to the consent page.
+      if ((data as { redirect?: boolean } | null)?.redirect) return
       // Only follow same-app paths, never an external URL from the query string.
       const target = redirect?.startsWith('/') && !redirect.startsWith('//') ? redirect : '/inbox'
       await navigate({ to: target, replace: true })

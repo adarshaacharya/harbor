@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as authConnectRouteImport } from './routes/(auth)/connect'
 import { Route as authNewShopRouteImport } from './routes/(auth)/new-shop'
 import { Route as authSetupRouteImport } from './routes/(auth)/setup'
 import { Route as authSignInRouteImport } from './routes/(auth)/sign-in'
@@ -54,6 +55,11 @@ import { Route as AuthenticatedSkillsIndexRouteImport } from './routes/_authenti
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const authConnectRoute = authConnectRouteImport.update({
+  id: '/(auth)/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const authNewShopRoute = authNewShopRouteImport.update({
@@ -295,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/inbox': typeof AuthenticatedInboxRouteRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
+  '/connect': typeof authConnectRoute
   '/new-shop': typeof authNewShopRoute
   '/setup': typeof authSetupRoute
   '/sign-in': typeof authSignInRoute
@@ -335,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/skills/': typeof AuthenticatedSkillsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/connect': typeof authConnectRoute
   '/new-shop': typeof authNewShopRoute
   '/setup': typeof authSetupRoute
   '/sign-in': typeof authSignInRoute
@@ -380,6 +388,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/_authenticated/inbox': typeof AuthenticatedInboxRouteRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
+  '/(auth)/connect': typeof authConnectRoute
   '/(auth)/new-shop': typeof authNewShopRoute
   '/(auth)/setup': typeof authSetupRoute
   '/(auth)/sign-in': typeof authSignInRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/'
     | '/inbox'
     | '/settings'
+    | '/connect'
     | '/new-shop'
     | '/setup'
     | '/sign-in'
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/skills/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/connect'
     | '/new-shop'
     | '/setup'
     | '/sign-in'
@@ -510,6 +521,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/_authenticated/inbox'
     | '/_authenticated/settings'
+    | '/(auth)/connect'
     | '/(auth)/new-shop'
     | '/(auth)/setup'
     | '/(auth)/sign-in'
@@ -553,6 +565,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  authConnectRoute: typeof authConnectRoute
   authNewShopRoute: typeof authNewShopRoute
   authSetupRoute: typeof authSetupRoute
   authSignInRoute: typeof authSignInRoute
@@ -570,6 +583,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(auth)/connect': {
+      id: '/(auth)/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof authConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(auth)/new-shop': {
@@ -967,6 +987,7 @@ const AuthenticatedRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  authConnectRoute: authConnectRoute,
   authNewShopRoute: authNewShopRoute,
   authSetupRoute: authSetupRoute,
   authSignInRoute: authSignInRoute,
