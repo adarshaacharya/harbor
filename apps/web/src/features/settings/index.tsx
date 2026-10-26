@@ -12,6 +12,7 @@ import {
   Palette,
   Plug,
   Radio,
+  Send,
   Sparkles,
   Store,
   Tag,
@@ -52,6 +53,7 @@ export function Settings() {
         { title: 'AI tools', href: '/settings/ai-tools', icon: Plug },
         { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
         { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
+        { title: 'Telegram assistant', href: '/settings/telegram', icon: Send },
       ],
     },
     {

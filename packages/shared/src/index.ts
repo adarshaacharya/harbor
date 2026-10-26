@@ -1563,3 +1563,27 @@ export const createGoalBody = z.object({
   days: z.number().int().min(1).max(30),
 })
 export type CreateGoalBody = z.infer<typeof createGoalBody>
+
+// --- Telegram: the team's line to the shop assistant ---------------------------------------------
+
+export type TelegramStatus = {
+  bot: { username: string; digestTime: string | null } | null
+  /** The signed-in teammate's own link. */
+  me: { linked: boolean; telegramName: string | null }
+  /** Everyone linked in this shop (owners and admins see this). */
+  linked: { userId: string; name: string; telegramName: string | null; linkedAt: string }[]
+}
+
+export const connectTelegramBody = z.object({
+  token: z
+    .string()
+    .trim()
+    .regex(/^\d{5,}:[\w-]{30,}$/, 'Paste the whole token @BotFather gave you, like 123456:ABC-…'),
+})
+
+export const telegramDigestBody = z.object({
+  digestTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .nullable(),
+})

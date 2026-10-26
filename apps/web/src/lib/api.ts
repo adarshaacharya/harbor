@@ -62,6 +62,7 @@ import type {
   SocialCommentItem,
   SocialPost,
   TeamMember,
+  TelegramStatus,
   UpdateAiSettingsBody,
   UpdateContactBody,
   UpdateConversationBody,
@@ -605,3 +606,26 @@ export const explainGoalEventQuery = (eventId: string) =>
     queryFn: () => request<AiRunExplanation>(`/goals/events/${eventId}/explain`),
     staleTime: Number.POSITIVE_INFINITY,
   })
+
+// --- Telegram ------------------------------------------------------------------------------------
+
+export const telegramQuery = queryOptions({
+  queryKey: ['telegram'],
+  queryFn: () => request<TelegramStatus>('/telegram'),
+})
+
+export const connectTelegram = (token: string) =>
+  request<{ username: string }>('/telegram/bot', { method: 'PUT', body: JSON.stringify({ token }) })
+
+export const disconnectTelegram = () => request<{ ok: true }>('/telegram/bot', { method: 'DELETE' })
+
+export const setDigestTime = (digestTime: string | null) =>
+  request<{ ok: true }>('/telegram/bot', { method: 'PATCH', body: JSON.stringify({ digestTime }) })
+
+export const linkTelegram = () =>
+  request<{ code: string; url: string; minutes: number }>('/telegram/link', { method: 'POST' })
+
+export const unlinkTelegram = (userId?: string) =>
+  request<{ ok: true }>(userId ? `/telegram/links/${userId}` : '/telegram/link', { method: 'DELETE' })
+
+export const testTelegram = () => request<{ ok: true }>('/telegram/test', { method: 'POST' })

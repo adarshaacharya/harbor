@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils'
+
 type ContentSectionProps = {
   title: string
   desc: string
@@ -23,6 +25,6 @@ export function ContentSection({ title, desc, children, action }: ContentSection
 }
 
 /** The bordered box settings lists sit in, with an optional column header row. */
-export function SettingsBox({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-hidden rounded-xl border">{children}</div>
+export function SettingsBox({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('overflow-hidden rounded-xl border', className)}>{children}</div>
 }

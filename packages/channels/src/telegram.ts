@@ -1,0 +1,99 @@
+/**
+ * Telegram Bot API: the shop's private bot for its team (not customers). Plain HTTPS calls with the
+ * bot token; the worker polls getUpdates, so it works without a public address.
+ */
+const API = () => process.env.TELEGRAM_API_URL ?? 'https://api.telegram.org'
+
+export type TelegramButton = { text: string; data?: string; url?: string }
+
+export type TelegramUpdate = {
+  update_id: number
+  message?: {
+    message_id: number
+    chat: { id: number; type: string }
+    from?: { first_name?: string; username?: string }
+    text?: string
+  }
+  callback_query?: {
+    id: string
+    data?: string
+    from: { id: number; first_name?: string }
+    message?: { message_id: number; chat: { id: number } }
+  }
+}
+
+export class TelegramError extends Error {}
+
+async function call<T>(
+  token: string,
+  method: string,
+  body: Record<string, unknown> = {},
+  timeoutMs = 15_000,
+): Promise<T> {
+  const res = await fetch(`${API()}/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  const json = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string }
+  if (!json.ok) throw new TelegramError(json.description ?? `Telegram ${method} failed (${res.status})`)
+  return json.result as T
+}
+
+const keyboard = (buttons?: TelegramButton[][]) =>
+  buttons?.length
+    ? {
+        reply_markup: {
+          inline_keyboard: buttons.map((row) =>
+            row.map((b) => (b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })),
+          ),
+        },
+      }
+    : {}
+
+export const telegram = {
+  /** Who the bot is; also checks the token. */
+  getMe: (token: string) => call<{ id: number; username: string; first_name: string }>(token, 'getMe'),
+
+  getUpdates: (token: string, offset: number) =>
+    call<TelegramUpdate[]>(token, 'getUpdates', { offset, timeout: 0, allowed_updates: ['message', 'callback_query'] }),
+
+  /** `html` is Telegram's HTML subset: <b>, <i>, <a href>, <code>. */
+  sendMessage: (token: string, chatId: string, html: string, buttons?: TelegramButton[][]) =>
+    call<{ message_id: number }>(token, 'sendMessage', {
+      chat_id: chatId,
+      text: html,
+      parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
+      ...keyboard(buttons),
+    }),
+
+  editMessage: (token: string, chatId: string, messageId: number, html: string) =>
+    call(token, 'editMessageText', { chat_id: chatId, message_id: messageId, text: html, parse_mode: 'HTML' }),
+
+  answerCallback: (token: string, callbackId: string, text?: string) =>
+    call(token, 'answerCallbackQuery', { callback_query_id: callbackId, text }),
+
+  /** "typing…" while the assistant thinks. */
+  typing: (token: string, chatId: string) =>
+    call(token, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined),
+}
+
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
+ * The assistant writes **bold** and [label](/app/path) links (as in the app). Telegram gets HTML, with app
+ * paths made absolute so a tap opens the right page.
+ */
+export function toTelegramHtml(markdown: string, publicUrl: string) {
+  const base = publicUrl.replace(/\/$/, '')
+  return escapeHtml(markdown)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, href: string) => {
+      const url = href.startsWith('/') ? `${base}${href}` : href
+      return /^https?:\/\//.test(url) ? `<a href="${url.replace(/"/g, '&quot;')}">${label}</a>` : label
+    })
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+}
+
+export { escapeHtml as escapeTelegram }

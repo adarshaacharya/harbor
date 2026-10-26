@@ -36,11 +36,13 @@ import { pushRoutes } from './routes/push.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { teamRoutes } from './routes/team.ts'
+import { telegramRoutes } from './routes/telegram.ts'
 import { templateRoutes } from './routes/templates.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
 import { workspaceRoutes } from './routes/workspace.ts'
+import { telegramNotification } from './telegram-alerts.ts'
 
 const env = {
   databaseUrl: required('DATABASE_URL'),
@@ -69,10 +71,11 @@ for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
 
 const whatsapp = createWhatsAppAdapter({ appSecret: env.appSecret })
 
-// New bell items also go to each teammate's devices as push notifications.
+// New bell items also go to each teammate's devices (push) and their linked Telegram.
 const realtime = createRealtimeHub(env.databaseUrl, (event) => {
   if (event.type === 'change' && event.table === 'notifications' && event.op === 'insert') {
     pushNotification(db, event.id).catch((err) => console.error('[push]', err))
+    telegramNotification(db, event.id).catch((err) => console.error('[telegram]', err.message))
   }
 })
 await realtime.start()
@@ -163,6 +166,7 @@ app.use('/ws', requireSession)
 app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
+app.route('/api/telegram', telegramRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))

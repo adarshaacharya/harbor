@@ -9,6 +9,7 @@ export {
 } from './email.ts'
 export * from './meta-accounts.ts'
 export { createMetaMessagingAdapter, type MetaMessagingConfig } from './meta-messaging.ts'
+export * from './telegram.ts'
 export * from './types.ts'
 export {
   createWhatsAppAdapter,

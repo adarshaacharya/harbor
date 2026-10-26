@@ -14,6 +14,7 @@ import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { processAiReply, processSend } from './reply.ts'
+import { startTelegram } from './telegram.ts'
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
@@ -58,6 +59,7 @@ await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
 const stopEmail = startEmailPolling(db, boss)
 const stopFollowUps = startFollowUps(db, boss)
 const stopGoals = startGoals(db, boss)
+const stopTelegram = startTelegram(db, boss)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -71,6 +73,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopEmail()
     stopFollowUps()
     stopGoals()
+    stopTelegram()
     clearInterval(paymentCheck)
     await boss.stop()
     process.exit(0)

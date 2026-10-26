@@ -874,3 +874,57 @@ export const goalEvents = pgTable(
   },
   (t) => [index('goal_events_goal_idx').on(t.goalId, t.createdAt)],
 )
+
+/** The shop's Telegram bot: the owner's and team's line to the shop assistant, alerts and the daily digest. */
+export const telegramBots = pgTable('telegram_bots', {
+  shopId: shopId().primaryKey(),
+  tokenEncrypted: text('token_encrypted').notNull(),
+  botId: text('bot_id').notNull(),
+  username: text('username').notNull(),
+  /** getUpdates offset: the next update to read. */
+  updateOffset: integer('update_offset').notNull().default(0),
+  /** Local time (shop time zone) for the daily digest, e.g. "08:00"; null = no digest. */
+  digestTime: text('digest_time').default('08:00'),
+  /** Local date of the last digest, so it goes out once a day. */
+  lastDigestOn: text('last_digest_on'),
+  ...timestamps,
+})
+
+/** A teammate's Telegram chat with the shop's bot. Pending while `chatId` is empty and the code is fresh. */
+export const telegramLinks = pgTable(
+  'telegram_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    code: text('code'),
+    codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }),
+    chatId: text('chat_id'),
+    telegramName: text('telegram_name'),
+    linkedAt: timestamp('linked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('telegram_links_user_uq').on(t.shopId, t.userId),
+    uniqueIndex('telegram_links_chat_uq').on(t.shopId, t.chatId).where(sql`${t.chatId} is not null`),
+    uniqueIndex('telegram_links_code_uq').on(t.code).where(sql`${t.code} is not null`),
+  ],
+)
+
+/** Turns of a teammate's chat with the shop assistant outside the app (Telegram), for context. */
+export const assistantTurns = pgTable(
+  'assistant_turns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<'user' | 'assistant'>().notNull(),
+    content: text('content').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('assistant_turns_user_idx').on(t.userId, t.createdAt)],
+)
