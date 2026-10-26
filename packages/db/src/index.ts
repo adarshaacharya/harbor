@@ -26,6 +26,7 @@ export {
 export * from './ai.ts'
 export * from './audience.ts'
 export * from './catalog.ts'
+export * from './channels.ts'
 export * from './contacts.ts'
 export * from './notifications.ts'
 export * from './orders.ts'

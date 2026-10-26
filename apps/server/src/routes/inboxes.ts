@@ -1,13 +1,17 @@
 import { randomBytes } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
-import { type EmailAccount, verifyEmailAccount } from '@omni/channels'
-import { conversations, type Db, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
+import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@omni/channels'
+import { conversations, type Db, desc, encryptSecret, eq, inboxes, organizations, sql } from '@omni/db'
 import {
   connectEmailBody,
+  connectMetaBody,
   createWidgetInboxBody,
   type EmailInboxConfig,
   type EmailInboxPublic,
   type InboxItem,
+  META_CHANNELS,
+  type MetaInboxConfig,
+  type MetaInboxPublic,
   updateInboxBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
@@ -16,8 +20,28 @@ import { can } from '../authorize.ts'
 
 type Stats = { chats30d: number; lastMessageAt: Date | string | null }
 
-/** Email passwords and polling state stay on the server. */
-function publicConfig(row: typeof inboxes.$inferSelect): Record<string, unknown> {
+/** Email passwords, access tokens and polling state stay on the server. */
+const ENV_TOKEN = {
+  whatsapp: 'WHATSAPP_ACCESS_TOKEN',
+  messenger: 'MESSENGER_PAGE_ACCESS_TOKEN',
+  instagram: 'INSTAGRAM_ACCESS_TOKEN',
+} as const
+
+function publicConfig(row: typeof inboxes.$inferSelect, singleShop = false): Record<string, unknown> {
+  if ((META_CHANNELS as readonly string[]).includes(row.channel)) {
+    const { accessTokenEncrypted, tokenHint, businessAccountId, disconnectedAt } = row.config as MetaInboxConfig
+    return {
+      connected: Boolean(accessTokenEncrypted),
+      tokenHint: tokenHint ?? null,
+      businessAccountId: businessAccountId ?? null,
+      // A single-shop install may still send with the token in .env (see metaCredentials).
+      serverToken:
+        !accessTokenEncrypted &&
+        !disconnectedAt &&
+        singleShop &&
+        Boolean(process.env[ENV_TOKEN[row.channel as keyof typeof ENV_TOKEN]]),
+    } satisfies MetaInboxPublic
+  }
   if (row.channel !== 'email') return row.config
   const { address, username, fromName, imap, smtp, lastCheckedAt, lastError, passwordEncrypted } =
     row.config as EmailInboxConfig
@@ -33,13 +57,13 @@ function publicConfig(row: typeof inboxes.$inferSelect): Record<string, unknown>
   } satisfies EmailInboxPublic & { connected: boolean }
 }
 
-const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => ({
+const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats, singleShop = false): InboxItem => ({
   id: row.id,
   channel: row.channel,
   name: row.name,
   externalAccountId: row.externalAccountId,
   aiEnabled: row.aiEnabled,
-  config: publicConfig(row),
+  config: publicConfig(row, singleShop),
   createdAt: row.createdAt.toISOString(),
   chats30d: stats?.chats30d ?? 0,
   lastMessageAt: stats?.lastMessageAt ? new Date(stats.lastMessageAt).toISOString() : null,
@@ -59,7 +83,8 @@ export function inboxRoutes({ db }: { db: Db }) {
       .leftJoin(conversations, eq(conversations.inboxId, inboxes.id))
       .groupBy(inboxes.id)
       .orderBy(desc(inboxes.createdAt))
-    return c.json(rows.map((r) => toItem(r.inbox, r)))
+    const singleShop = (await db.$count(organizations)) <= 1
+    return c.json(rows.map((r) => toItem(r.inbox, r, singleShop)))
   })
 
   // A widget inbox is identified by a public key that goes into the embed snippet.
@@ -118,15 +143,58 @@ export function inboxRoutes({ db }: { db: Db }) {
     return c.json(toItem(row), existing ? 200 : 201)
   })
 
+  // A shop's own WhatsApp number, Page or Instagram account, with its own token. Meta is asked first, so a
+  // wrong ID or token is caught here. An account another shop connected cannot be taken over.
+  app.post('/meta', can('create', 'Inbox'), zValidator('json', connectMetaBody), async (c) => {
+    const { channel, accountId, accessToken, businessAccountId } = c.req.valid('json')
+    let name: string
+    try {
+      name = await verifyMetaAccount(channel, accountId, { accessToken, businessAccountId })
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Meta did not accept this token' }, 422)
+    }
+    const config: MetaInboxConfig = {
+      accessTokenEncrypted: encryptSecret(accessToken),
+      tokenHint: accessToken.slice(-4),
+      businessAccountId,
+      connectedAt: new Date().toISOString(),
+    }
+    try {
+      const [existing] = await db
+        .select({ id: inboxes.id, config: inboxes.config })
+        .from(inboxes)
+        .where(sql`${inboxes.channel} = ${channel} and ${inboxes.externalAccountId} = ${accountId}`)
+      const [row] = existing
+        ? await db
+            .update(inboxes)
+            .set({ config: { ...existing.config, ...config, disconnectedAt: undefined } })
+            .where(eq(inboxes.id, existing.id))
+            .returning()
+        : await db.insert(inboxes).values({ channel, name, externalAccountId: accountId, config }).returning()
+      if (!row) return c.json({ error: 'Could not save the channel' }, 500)
+      return c.json(toItem(row), existing ? 200 : 201)
+    } catch {
+      // The unique account index: the row exists, but in another shop (row-level security hides it).
+      return c.json({ error: 'This account is already connected to another shop' }, 409)
+    }
+  })
+
   // Stops checking and sending mail but keeps the conversations; connect again to resume.
   app.post('/:id/disconnect', can('update', 'Inbox'), async (c) => {
     const [inbox] = await db
       .select()
       .from(inboxes)
       .where(eq(inboxes.id, c.req.param('id')))
-    if (inbox?.channel !== 'email') return c.json({ error: 'Only email inboxes can be disconnected here' }, 400)
-    const { passwordEncrypted: _, ...config } = inbox.config as EmailInboxConfig
-    const [row] = await db.update(inboxes).set({ config }).where(eq(inboxes.id, inbox.id)).returning()
+    if (!inbox) return c.json({ error: 'Channel not found' }, 404)
+    if (inbox.channel === 'widget') return c.json({ error: 'Delete a widget instead' }, 400)
+    // Mail: the password goes. WhatsApp, Messenger, Instagram: the token goes.
+    const {
+      passwordEncrypted: _p,
+      accessTokenEncrypted: _t,
+      ...config
+    } = inbox.config as EmailInboxConfig & MetaInboxConfig
+    const disconnected = inbox.channel === 'email' ? config : { ...config, disconnectedAt: new Date().toISOString() }
+    const [row] = await db.update(inboxes).set({ config: disconnected }).where(eq(inboxes.id, inbox.id)).returning()
     if (!row) return c.json({ error: 'Channel not found' }, 404)
     return c.json(toItem(row))
   })

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { createMetaMessagingAdapter, createWhatsAppAdapter, createWhatsAppTemplates } from '@omni/channels'
+import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
@@ -178,33 +178,8 @@ app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
 app.route('/api/payments', paymentRoutes({ db }))
 app.route('/api/playbooks', playbookRoutes({ db }))
-app.route(
-  '/api/comments',
-  commentRoutes({
-    db,
-    adapters: {
-      messenger: createMetaMessagingAdapter('messenger', {
-        accessToken: process.env.MESSENGER_PAGE_ACCESS_TOKEN,
-        graphVersion: process.env.META_GRAPH_VERSION,
-      }),
-      instagram: createMetaMessagingAdapter('instagram', {
-        accessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
-        graphVersion: process.env.META_GRAPH_VERSION,
-      }),
-    },
-  }),
-)
-app.route(
-  '/api/templates',
-  templateRoutes({
-    db,
-    templates: createWhatsAppTemplates({
-      accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
-      businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID,
-      graphVersion: process.env.META_GRAPH_VERSION,
-    }),
-  }),
-)
+app.route('/api/comments', commentRoutes({ db }))
+app.route('/api/templates', templateRoutes({ db }))
 app.route('/api/uploads', uploadRoutes())
 
 // Live inbox updates: browsers subscribe here and refetch what changed.

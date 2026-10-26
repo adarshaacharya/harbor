@@ -19,6 +19,7 @@ import {
 import { QUEUES, type SendMessageJob } from '@omni/shared'
 import { mimeTypeOf, readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
+import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
 
 // WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
@@ -138,8 +139,17 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
   if (!identity) throw new Error(`no ${row.inbox.channel} identity for contact ${row.conversation.contactId}`)
 
   // Free-form messages are only allowed inside the 24-hour window; templates come later.
-  const adapter = adapters[row.inbox.channel]
-  if (!adapter) throw new Error(`no adapter for ${row.inbox.channel}`)
+  const adapter = await adapterFor(db, adapters, row.inbox.channel, row.inbox.externalAccountId)
+  if (!adapter) {
+    await db
+      .update(messages)
+      .set({
+        status: 'failed',
+        error: `${row.inbox.channel} is not connected: add its access token in Settings → Channels`,
+      })
+      .where(eq(messages.id, messageId))
+    return
+  }
 
   const { template } = row.message
   // Templates are exactly what Meta allows after the window; everything else waits for the customer.

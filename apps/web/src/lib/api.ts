@@ -16,6 +16,7 @@ import type {
   CommentRuleBody,
   ConfirmOrderBody,
   ConnectEmailBody,
+  ConnectMetaBody,
   ContactList,
   ContactListQuery,
   ConversationCounts,
@@ -79,6 +80,22 @@ export class ApiError extends Error {
   }
 }
 
+/** Route errors are strings; request validation errors are a ZodError whose message lists the issues. */
+function errorMessage(error: string | { message?: string } | undefined) {
+  if (typeof error === 'string' || !error?.message) return error as string | undefined
+  try {
+    const issues = JSON.parse(error.message) as { message?: string }[]
+    return (
+      issues
+        .map((i) => i.message)
+        .filter(Boolean)
+        .join('. ') || undefined
+    )
+  } catch {
+    return error.message
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const shop = getShopId()
   const res = await fetch(`/api${path}`, {
@@ -91,8 +108,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   })
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null
-    throw new ApiError(res.status, body?.error ?? `${res.status} ${res.statusText}`)
+    const body = (await res.json().catch(() => null)) as { error?: string | { message?: string } } | null
+    throw new ApiError(res.status, errorMessage(body?.error) ?? `${res.status} ${res.statusText}`)
   }
   if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
@@ -545,3 +562,6 @@ export const removeTeammate = (userId: string) => request<{ ok: true }>(`/team/$
 
 export const resetTeammatePassword = (userId: string, password: string) =>
   request<{ ok: true }>(`/team/${userId}/password`, { method: 'POST', body: JSON.stringify({ password }) })
+
+export const connectMeta = (body: ConnectMetaBody) =>
+  request<InboxItem>('/inboxes/meta', { method: 'POST', body: JSON.stringify(body) })

@@ -21,6 +21,7 @@ import {
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
 import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
+import { adapterFor } from './channel-adapters.ts'
 import { processComment } from './comments.ts'
 import { routeInbound } from './routing.ts'
 
@@ -50,7 +51,13 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
       }
       await inShop(shop, async () => {
         if (item.kind === 'comment') await processComment(db, adapters, item)
-        else await processMessage(db, boss, adapter, item)
+        else
+          await processMessage(
+            db,
+            boss,
+            (await adapterFor(db, adapters, item.channel, item.accountId)) ?? adapter,
+            item,
+          )
       })
       continue
     }

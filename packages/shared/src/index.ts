@@ -1216,6 +1216,48 @@ export type EmailInboxPublic = Pick<
   'address' | 'username' | 'fromName' | 'imap' | 'smtp' | 'lastCheckedAt' | 'lastError'
 >
 
+/** WhatsApp, Messenger and Instagram: each shop connects its own account with its own access token. */
+export const META_CHANNELS = ['whatsapp', 'messenger', 'instagram'] as const
+export type MetaChannel = (typeof META_CHANNELS)[number]
+
+export const connectMetaBody = z.object({
+  channel: z.enum(META_CHANNELS),
+  /** WhatsApp phone number ID, Facebook Page ID or Instagram account ID. */
+  accountId: z
+    .string()
+    .trim()
+    .regex(/^\d{5,30}$/, 'Numbers only, as shown in Meta'),
+  accessToken: z.string().trim().min(20, 'Paste the whole access token').max(1000),
+  /** WhatsApp only: the WhatsApp Business Account ID, for templates. */
+  businessAccountId: z
+    .string()
+    .trim()
+    .regex(/^\d{5,30}$/)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+})
+export type ConnectMetaBody = z.infer<typeof connectMetaBody>
+
+/** What a WhatsApp, Messenger or Instagram inbox keeps in `inboxes.config`. The token never leaves the server. */
+export type MetaInboxConfig = {
+  accessTokenEncrypted?: string
+  /** Last 4 characters, so the team can tell which token is saved. */
+  tokenHint?: string
+  businessAccountId?: string
+  connectedAt?: string
+  /** Set by Disconnect: nothing is sent from this account, not even with the .env token. */
+  disconnectedAt?: string
+}
+
+/** The parts the browser may see. */
+export type MetaInboxPublic = {
+  connected: boolean
+  tokenHint: string | null
+  businessAccountId: string | null
+  /** No token saved here, but a single-shop install sends with the one in .env. */
+  serverToken: boolean
+}
+
 export const AGENT_STATUSES = ['online', 'away'] as const
 export type AgentStatus = (typeof AGENT_STATUSES)[number]
 

@@ -1,12 +1,11 @@
 import { zValidator } from '@hono/zod-validator'
-import type { createWhatsAppTemplates, RemoteTemplate } from '@omni/channels'
-import { asc, type Db, eq, messageTemplates } from '@omni/db'
+import { type RemoteTemplate, whatsAppTemplatesFor } from '@omni/channels'
+import { asc, type Db, eq, messageTemplates, metaCredentials } from '@omni/db'
 import { createTemplateBody, type MessageTemplate, templateVariables } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
-type Templates = ReturnType<typeof createWhatsAppTemplates>
 type Body = ReturnType<typeof createTemplateBody.parse>
 
 const toItem = (t: typeof messageTemplates.$inferSelect): MessageTemplate => ({
@@ -69,18 +68,20 @@ async function save(db: Db, t: RemoteTemplate) {
 }
 
 /** WhatsApp templates: listed from our mirror, created and synced through Meta. */
-export function templateRoutes({ db, templates }: { db: Db; templates: Templates }) {
+export function templateRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
+  // The shop's own WhatsApp Business Account and token.
+  const shopTemplates = async () => whatsAppTemplatesFor(await metaCredentials(db, 'whatsapp'))
 
   app.get('/', can('read', 'Template'), async (c) => {
     const rows = await db.select().from(messageTemplates).orderBy(asc(messageTemplates.name))
-    return c.json({ connected: templates.configured, items: rows.map(toItem) })
+    return c.json({ connected: (await shopTemplates()).configured, items: rows.map(toItem) })
   })
 
   // Pulls every template from Meta; ones deleted there disappear here too.
   app.post('/sync', can('manage', 'Template'), async (c) => {
     try {
-      const remote = await templates.list()
+      const remote = await (await shopTemplates()).list()
       for (const t of remote) await save(db, t)
       const keep = new Set(remote.map((t) => `${t.name}:${t.language}`))
       for (const row of await db.select().from(messageTemplates)) {
@@ -102,7 +103,7 @@ export function templateRoutes({ db, templates }: { db: Db; templates: Templates
     }
     try {
       const components = toComponents(body)
-      const created = await templates.create({
+      const created = await (await shopTemplates()).create({
         name: body.name,
         language: body.language,
         category: body.category,
@@ -130,7 +131,7 @@ export function templateRoutes({ db, templates }: { db: Db; templates: Templates
       .where(eq(messageTemplates.id, c.req.param('id')))
     if (!row) return c.json({ error: 'Template not found' }, 404)
     try {
-      await templates.remove(row.name)
+      await (await shopTemplates()).remove(row.name)
       await db.delete(messageTemplates).where(eq(messageTemplates.name, row.name))
       return c.json({ ok: true })
     } catch (err) {

@@ -7,6 +7,7 @@ export {
   type MailboxState,
   verifyEmailAccount,
 } from './email.ts'
+export * from './meta-accounts.ts'
 export { createMetaMessagingAdapter, type MetaMessagingConfig } from './meta-messaging.ts'
 export * from './types.ts'
 export {

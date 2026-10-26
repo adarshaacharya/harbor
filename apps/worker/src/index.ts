@@ -18,22 +18,13 @@ const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 
 const db = getDb()
+// These read webhooks. Sending as a shop's WhatsApp, Messenger or Instagram account uses that shop's own
+// token (see channel-adapters.ts), so they hold none.
 const adapters: Adapters = {
-  whatsapp: createWhatsAppAdapter({
-    appSecret: process.env.META_APP_SECRET,
-    accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
-    graphVersion: process.env.META_GRAPH_VERSION,
-  }),
+  whatsapp: createWhatsAppAdapter({ appSecret: process.env.META_APP_SECRET }),
   widget: createWidgetAdapter(),
-  messenger: createMetaMessagingAdapter('messenger', {
-    accessToken: process.env.MESSENGER_PAGE_ACCESS_TOKEN,
-    graphVersion: process.env.META_GRAPH_VERSION,
-  }),
-  instagram: createMetaMessagingAdapter('instagram', {
-    accessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
-    graphVersion: process.env.META_GRAPH_VERSION,
-    publicUrl: process.env.PUBLIC_URL,
-  }),
+  messenger: createMetaMessagingAdapter('messenger', {}),
+  instagram: createMetaMessagingAdapter('instagram', {}),
   email: createEmailAdapter({ account: (accountId) => loadEmailAccount(db, accountId) }),
 }
 

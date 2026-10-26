@@ -1,13 +1,11 @@
 import { zValidator } from '@hono/zod-validator'
-import type { ChannelAdapter } from '@omni/channels'
-import { and, commentRules, type Db, desc, eq, inboxes, socialComments, sql } from '@omni/db'
+import { metaAdapter } from '@omni/channels'
+import { commentRules, type Db, desc, eq, metaCredentials, socialComments, sql } from '@omni/db'
 import { type CommentRule, commentRuleBody, type SocialCommentItem } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
-
-type MetaAdapters = Partial<Record<'instagram' | 'messenger', ChannelAdapter>>
 
 // "Replied" = the customer wrote in the chat after the comment that started it.
 const statsQuery = sql<{ rule_id: string; matched: number; sent: number; replied: number }>`
@@ -36,7 +34,7 @@ const toRule = (row: typeof commentRules.$inferSelect, stats?: CommentRule['stat
 })
 
 /** Comment-to-DM rules, the comments they acted on, and the posts they can watch. */
-export function commentRoutes({ db, adapters }: { db: Db; adapters: MetaAdapters }) {
+export function commentRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/rules', can('read', 'Workspace'), async (c) => {
@@ -101,15 +99,12 @@ export function commentRoutes({ db, adapters }: { db: Db; adapters: MetaAdapters
     zValidator('query', z.object({ channel: z.enum(['instagram', 'messenger']) })),
     async (c) => {
       const { channel } = c.req.valid('query')
-      const adapter = adapters[channel]
-      const [inbox] = await db
-        .select({ accountId: inboxes.externalAccountId })
-        .from(inboxes)
-        .where(and(eq(inboxes.channel, channel)))
-        .limit(1)
-      if (!adapter?.listPosts || !inbox) return c.json({ posts: [], error: 'Connect this channel first' })
+      const credentials = await metaCredentials(db, channel)
+      const adapter = credentials && metaAdapter(channel, credentials)
+      if (!adapter?.listPosts || !credentials?.accountId)
+        return c.json({ posts: [], error: 'Connect this channel first' })
       try {
-        return c.json({ posts: await adapter.listPosts(inbox.accountId, 18), error: null })
+        return c.json({ posts: await adapter.listPosts(credentials.accountId, 18), error: null })
       } catch (err) {
         return c.json({ posts: [], error: err instanceof Error ? err.message : 'Could not load posts' })
       }

@@ -22,6 +22,7 @@ import {
   sql,
 } from '@omni/db'
 import { fillCommentMessage, formatMoney } from '@omni/shared'
+import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
 
 const PRIVATE_REPLY_DAYS = 7
@@ -199,7 +200,7 @@ export async function processComment(db: Db, adapters: Adapters, c: InboundComme
     .limit(1)
   if (recent) return skip('Already sent this person a DM for this post today')
 
-  const adapter = adapters[c.channel]
+  const adapter = await adapterFor(db, adapters, c.channel, c.accountId)
   try {
     if (!adapter?.sendPrivateReply) throw new ChannelError(`${c.channel} cannot send private replies`, true)
     const product = await productFacts(db, rule.productId)
