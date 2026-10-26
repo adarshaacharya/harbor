@@ -5,6 +5,7 @@ import {
   contactIdentities,
   conversations,
   type Db,
+  deliverAiMessage,
   desc,
   eq,
   getAiSettingsCached,
@@ -16,8 +17,7 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
-import { QUEUES, type SendMessageJob } from '@omni/shared'
-import { mimeTypeOf, readUpload } from '@omni/storage'
+import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
@@ -74,22 +74,8 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   // The customer wrote again while the AI was thinking; that message's job answers everything.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 
-  const [reply] = await db
-    .insert(messages)
-    .values({
-      conversationId,
-      direction: 'outbound',
-      senderType: 'ai',
-      content: text,
-      aiTraceId: traceId ?? null,
-      attachments: photos.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
-      status: 'pending',
-    })
-    .returning({ id: messages.id })
-  if (!reply) return
-
-  await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversationId))
-  await boss.send(QUEUES.sendMessage, { messageId: reply.id } satisfies SendMessageJob, { retryLimit: 3 })
+  // Sent now, or held as a draft for a teammate when the shop approves replies first (AI permissions).
+  await deliverAiMessage(db, boss, { kind: 'reply', conversationId, text, photos, traceId })
 }
 
 /**

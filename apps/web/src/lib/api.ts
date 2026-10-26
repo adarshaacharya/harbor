@@ -1,6 +1,7 @@
 import type {
   AddTeammateBody,
   AiModelBody,
+  AiPermissions,
   AiRunExplanation,
   AiSettings,
   AiTool,
@@ -8,6 +9,7 @@ import type {
   AiToolCall,
   AiToolTestResult,
   AiVoiceBody,
+  ApprovalItem,
   ApproveLearningBody,
   AutopilotSettings,
   BroadcastItem,
@@ -674,3 +676,26 @@ export const approveLearning = (id: string, body: ApproveLearningBody) =>
   request<{ ok: true }>(`/learning/${id}/approve`, { method: 'POST', body: JSON.stringify(body) })
 
 export const rejectLearning = (id: string) => request<{ ok: true }>(`/learning/${id}/reject`, { method: 'POST' })
+
+// --- AI permissions and approvals ----------------------------------------------------------------
+
+export const permissionsQuery = queryOptions({
+  queryKey: ['ai-permissions'],
+  queryFn: () => request<AiPermissions>('/approvals/permissions'),
+})
+
+export const savePermissions = (body: AiPermissions) =>
+  request<AiPermissions>('/approvals/permissions', { method: 'PUT', body: JSON.stringify(body) })
+
+export const approvalsQuery = (conversationId?: string) =>
+  queryOptions({
+    queryKey: ['approvals', conversationId ?? 'all'],
+    queryFn: () => request<ApprovalItem[]>(`/approvals${conversationId ? `?conversationId=${conversationId}` : ''}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const decideApproval = (id: string, approve: boolean, text?: string) =>
+  request<{ ok: true; done: string }>(`/approvals/${id}/${approve ? 'approve' : 'reject'}`, {
+    method: 'POST',
+    body: JSON.stringify(approve && text ? { text } : {}),
+  })

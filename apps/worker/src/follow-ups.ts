@@ -4,6 +4,7 @@ import {
   asc,
   conversations,
   type Db,
+  deliverAiMessage,
   desc,
   eq,
   followUps,
@@ -13,7 +14,6 @@ import {
   lte,
   messages,
 } from '@omni/db'
-import { QUEUES, type SendMessageJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
 const CHECK_MS = 60_000
@@ -76,20 +76,7 @@ async function send(db: Db, boss: PgBoss, f: FollowUp) {
       .where(eq(followUps.id, f.id))
     return
   }
-  const [nudge] = await db
-    .insert(messages)
-    .values({
-      conversationId: f.conversationId,
-      direction: 'outbound',
-      senderType: 'ai',
-      content: text,
-      status: 'pending',
-      aiTraceId: traceId ?? null,
-    })
-    .returning({ id: messages.id })
-  if (!nudge) return
-  await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, f.conversationId))
-  await boss.send(QUEUES.sendMessage, { messageId: nudge.id } satisfies SendMessageJob, { retryLimit: 3 })
+  await deliverAiMessage(db, boss, { kind: 'nudge', conversationId: f.conversationId, text, traceId })
 }
 
 /**

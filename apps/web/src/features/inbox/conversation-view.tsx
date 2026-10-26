@@ -47,6 +47,7 @@ import {
   usersQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ApprovalBar } from '../goals/approval-bar'
 import { GiveGoalDialog } from '../goals/give-goal-dialog'
 import { GoalBar } from '../goals/goal-bar'
 import { QuestionBar } from '../goals/question-bar'
@@ -326,6 +327,7 @@ export function ConversationView() {
         <FollowUpBar conversationId={conversationId} />
         <GoalBar conversationId={conversationId} />
         <QuestionBar conversationId={conversationId} />
+        <ApprovalBar conversationId={conversationId} />
         <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
         <GiveGoalDialog conversationId={conversationId} open={givingGoal} onOpenChange={setGivingGoal} />
         {ability.can('create', 'Message') && (

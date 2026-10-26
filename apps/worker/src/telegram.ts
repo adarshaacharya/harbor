@@ -1,4 +1,4 @@
-import { askShopAssistant } from '@omni/ai'
+import { ApprovalError, askShopAssistant, decideApproval } from '@omni/ai'
 import { escapeTelegram, TelegramError, type TelegramUpdate, telegram, toTelegramHtml } from '@omni/channels'
 import {
   and,
@@ -138,11 +138,41 @@ async function answerOnTelegram(db: Db, boss: PgBoss, bot: Bot, chatId: string, 
 }
 
 /** Buttons on alerts, e.g. "Confirm order". Checked against the teammate's role in the shop. */
-async function button(db: Db, bot: Bot, update: NonNullable<TelegramUpdate['callback_query']>) {
+async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<TelegramUpdate['callback_query']>) {
   const chatId = String(update.message?.chat.id ?? update.from.id)
   const teammate = await linkedTeammate(db, chatId)
   const [action, id] = (update.data ?? '').split(':')
   if (!teammate || !id) return telegram.answerCallback(bot.token, update.id, 'Not allowed')
+  if (action === 'approve' || action === 'reject') {
+    if (!defineAbilityFor({ id: teammate.id, role: teammate.role }).can('update', 'Conversation')) {
+      return telegram.answerCallback(bot.token, update.id, 'Your role cannot do that')
+    }
+    try {
+      const done = await decideApproval(
+        db,
+        boss,
+        id,
+        { id: teammate.id, name: teammate.name },
+        { approve: action === 'approve' },
+      )
+      await telegram.answerCallback(bot.token, update.id, done)
+      if (update.message) {
+        await telegram.editMessage(
+          bot.token,
+          chatId,
+          update.message.message_id,
+          `${action === 'approve' ? '✅' : '🗑'} ${escapeTelegram(done)} by ${escapeTelegram(teammate.name)}.`,
+        )
+      }
+    } catch (err) {
+      await telegram.answerCallback(
+        bot.token,
+        update.id,
+        err instanceof ApprovalError ? err.message : 'Could not do that',
+      )
+    }
+    return
+  }
   if (action === 'confirm') {
     if (!defineAbilityFor({ id: teammate.id, role: teammate.role }).can('update', 'Order')) {
       return telegram.answerCallback(bot.token, update.id, 'Your role cannot confirm orders')
@@ -168,7 +198,7 @@ async function button(db: Db, bot: Bot, update: NonNullable<TelegramUpdate['call
 }
 
 async function handle(db: Db, boss: PgBoss, bot: Bot, update: TelegramUpdate) {
-  if (update.callback_query) return button(db, bot, update.callback_query)
+  if (update.callback_query) return button(db, boss, bot, update.callback_query)
   const message = update.message
   // Private chats only: the bot is a one-to-one line, not a group member.
   if (!message?.text || message.chat.type !== 'private') return

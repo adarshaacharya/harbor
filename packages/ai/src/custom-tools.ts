@@ -1,5 +1,15 @@
 import { createTool } from '@mastra/core/tools'
-import { aiToolCalls, aiTools, type Db, decryptSecret, eq, getCustomerProfile, getDb } from '@omni/db'
+import {
+  aiToolCalls,
+  aiTools,
+  type Db,
+  decryptSecret,
+  eq,
+  getCustomerProfile,
+  getDb,
+  getPermissions,
+  requestApproval,
+} from '@omni/db'
 import type { AiToolParam, AiToolTestResult } from '@omni/shared'
 import { z } from 'zod'
 import { assertPublicUrl, UnsafeUrlError } from './net.ts'
@@ -100,7 +110,11 @@ type RunContext = { requestContext?: { get(key: string): unknown } }
 
 /** The shop's enabled custom tools as agent tools, built fresh for each run so edits apply at once. */
 export async function customTools(db: Db = getDb()) {
-  const rows = await db.select().from(aiTools).where(eq(aiTools.enabled, true)).limit(20)
+  const permissions = await getPermissions(db)
+  const rows = (await db.select().from(aiTools).where(eq(aiTools.enabled, true)).limit(20)).filter(
+    // AI permissions: "never" hides the shop's action tools from the AI.
+    (row) => row.kind !== 'action' || permissions.customActions !== 'never',
+  )
   return Object.fromEntries(
     rows.map((row) => {
       const shape: Record<string, z.ZodType> = Object.fromEntries(row.params.map((p) => [p.name, zodFor(p)]))
@@ -129,6 +143,26 @@ export async function customTools(db: Db = getDb()) {
           }
           if (test && row.kind === 'action') {
             return { ok: true, status: null, result: '(test run: the action was not sent)' }
+          }
+          const chat = get('conversationId')
+          // "Ask me": a teammate approves the call; the AI tells the customer it is being confirmed.
+          if (row.kind === 'action' && permissions.customActions === 'ask' && typeof chat === 'string') {
+            const shown = Object.entries(params)
+              .map(([k, v]) => `${k}: ${String(v)}`)
+              .join(', ')
+            await requestApproval(db, {
+              kind: 'custom_action',
+              conversationId: chat,
+              summary: `Run “${row.name}”${shown ? ` (${shown})` : ''}`,
+              payload: { toolId: row.id, input: params },
+            })
+            return {
+              ok: false,
+              status: null,
+              result: '',
+              error:
+                'A teammate is confirming this now. Tell the customer it will be done shortly; do not call it again.',
+            }
           }
           const contactId = get('contactId')
           const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined

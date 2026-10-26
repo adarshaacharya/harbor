@@ -1,7 +1,9 @@
 import type {
+  AiPermissions,
   AiProviderId,
   AiTone,
   AiToolParam,
+  ApprovalKind,
   Attachment,
   AutoAssignMode,
   AutopilotSettings,
@@ -472,6 +474,8 @@ export const aiSettings = pgTable('ai_settings', {
   voiceKeyHint: text('voice_key_hint'),
   /** Which goals start on their own and their limits (see DEFAULT_AUTOPILOT). Null: the defaults. */
   autopilot: jsonb('autopilot').$type<AutopilotSettings>(),
+  /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
+  permissions: jsonb('permissions').$type<AiPermissions>(),
   ...timestamps,
 })
 
@@ -737,6 +741,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'payment',
   'goal',
   'question',
+  'approval',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -1010,4 +1015,29 @@ export const learningRounds = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('learning_rounds_day_uq').on(t.shopId, t.ranOn)],
+)
+
+/** Something the AI wants to do that waits for a teammate (AI permissions set to "Ask me"). */
+export const approvals = pgTable(
+  'approvals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    kind: text('kind').$type<ApprovalKind>().notNull(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    summary: text('summary').notNull(),
+    /** Reply and nudge drafts: the text and photos to send. Others: what to run. */
+    text: text('text'),
+    photos: text('photos').array().notNull().default(sql`'{}'::text[]`),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
+    aiTraceId: text('ai_trace_id'),
+    status: text('status').$type<'pending' | 'approved' | 'rejected'>().notNull().default('pending'),
+    decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('approvals_conversation_idx').on(t.conversationId, t.status)],
 )

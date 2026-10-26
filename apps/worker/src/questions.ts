@@ -1,6 +1,6 @@
 import { chatHistory, generateReply } from '@omni/ai'
-import { conversations, type Db, eq, inboxes, messages, notifyTeam, ownerQuestions } from '@omni/db'
-import { QUEUES, type SendMessageJob, WINDOWED_CHANNELS } from '@omni/shared'
+import { conversations, type Db, deliverAiMessage, eq, inboxes, notifyTeam, ownerQuestions } from '@omni/db'
+import { WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
 /** A teammate answered the AI's question: the AI passes it on to the customer, in their language. */
@@ -38,19 +38,11 @@ export async function relayOwnerAnswer(db: Db, boss: PgBoss, questionId: string)
   })
   const text = result.text.trim()
   if (!text) return
-  const [sent] = await db
-    .insert(messages)
-    .values({
-      conversationId: conversation.id,
-      direction: 'outbound',
-      senderType: 'ai',
-      content: text,
-      attachments: result.photos.map((url) => ({ type: 'image', url })),
-      status: 'pending',
-      aiTraceId: result.traceId ?? null,
-    })
-    .returning({ id: messages.id })
-  if (!sent) return
-  await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversation.id))
-  await boss.send(QUEUES.sendMessage, { messageId: sent.id } satisfies SendMessageJob, { retryLimit: 3 })
+  await deliverAiMessage(db, boss, {
+    kind: 'reply',
+    conversationId: conversation.id,
+    text,
+    photos: result.photos,
+    traceId: result.traceId,
+  })
 }

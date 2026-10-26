@@ -4,6 +4,7 @@ import {
   and,
   conversations,
   type Db,
+  deliverAiMessage,
   endGoal,
   eq,
   followUps,
@@ -16,12 +17,11 @@ import {
   gt,
   inboxes,
   inShop,
-  messages,
   notifyTeam,
   sql,
   startGoal,
 } from '@omni/db'
-import { QUEUES, type SendMessageJob, WINDOWED_CHANNELS } from '@omni/shared'
+import { WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 import { runDueRounds } from './rounds.ts'
 
@@ -363,22 +363,24 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
     await addGoalEvent(db, goal.id, 'note', 'The AI had nothing to send', { aiTraceId: result.traceId })
     return later(new Date(Date.now() + goal.gapHours * HOUR))
   }
-  const [sent] = await db
-    .insert(messages)
-    .values({
-      conversationId: conversation.id,
-      direction: 'outbound',
-      senderType: 'ai',
-      content: text,
-      attachments: result.photos.map((url) => ({ type: 'image', url })),
-      status: 'pending',
-      aiTraceId: result.traceId ?? null,
+  const delivery = await deliverAiMessage(db, boss, {
+    kind: 'nudge',
+    conversationId: conversation.id,
+    text,
+    photos: result.photos,
+    traceId: result.traceId,
+    goalId: goal.id,
+  })
+  if (delivery.held) {
+    await addGoalEvent(db, goal.id, 'waiting', `Draft waiting for a teammate’s OK: ${text.slice(0, 240)}`, {
+      aiTraceId: result.traceId,
     })
-    .returning({ id: messages.id })
-  if (!sent) return
-  await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversation.id))
-  await boss.send(QUEUES.sendMessage, { messageId: sent.id } satisfies SendMessageJob, { retryLimit: 3 })
-  await addGoalEvent(db, goal.id, 'messaged', text.slice(0, 280), { messageId: sent.id, aiTraceId: result.traceId })
+  } else {
+    await addGoalEvent(db, goal.id, 'messaged', text.slice(0, 280), {
+      messageId: delivery.messageId,
+      aiTraceId: result.traceId,
+    })
+  }
 
   // A restock alert is one message; other goals check again after the gap, inside the messaging window.
   if (ONE_MESSAGE[goal.kind]) return void (await endGoal(db, goal.id, 'done', ONE_MESSAGE[goal.kind] as string))
@@ -403,7 +405,7 @@ async function runDueGoals(db: Db, boss: PgBoss) {
   for (const { id, shop_id } of rows) {
     await inShop(shop_id, async () => {
       const [goal] = await db.select().from(goals).where(eq(goals.id, id))
-      if (!goal || goal.status !== 'active') return
+      if (goal?.status !== 'active') return
       try {
         await runGoalStep(db, boss, goal)
       } catch (err) {

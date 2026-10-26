@@ -258,7 +258,16 @@ export type ProductItem = {
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
-export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order', 'payment', 'goal', 'question'] as const
+export const NOTIFICATION_KINDS = [
+  'mention',
+  'assigned',
+  'handover',
+  'order',
+  'payment',
+  'goal',
+  'question',
+  'approval',
+] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
 /** One item in a teammate's bell. */
@@ -309,6 +318,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: `The AI needs you in ${notificationChat(n)}`, body: n.body }
     case 'question':
       return { title: `The AI is asking you about ${notificationChat(n)}`, body: n.body }
+    case 'approval':
+      return { title: `Approve the AI’s message in ${notificationChat(n)}`, body: n.body }
   }
 }
 
@@ -1691,3 +1702,58 @@ export type LearnedSkill = {
   ledToOrder: number
   createdAt: string
 }
+
+// --- AI permissions and approvals ----------------------------------------------------------------
+
+export type PermissionMode = 'auto' | 'ask' | 'never'
+
+/** What the AI may do on its own, what needs a teammate's OK, and what it never does. */
+export type AiPermissions = {
+  /** Replies to customers' messages. "ask" = the AI drafts, a teammate sends. */
+  replies: 'auto' | 'ask'
+  /** Follow-ups and autopilot goal messages. */
+  nudges: PermissionMode
+  paymentLinks: PermissionMode
+  /** The shop's own "action" tools (bookings, courier pickups…). */
+  customActions: PermissionMode
+  orders: 'auto' | 'never'
+  photos: 'auto' | 'never'
+}
+
+export const DEFAULT_PERMISSIONS: AiPermissions = {
+  replies: 'auto',
+  nudges: 'auto',
+  paymentLinks: 'auto',
+  customActions: 'ask',
+  orders: 'auto',
+  photos: 'auto',
+}
+
+const mode = z.enum(['auto', 'ask', 'never'])
+export const aiPermissionsBody = z.object({
+  replies: z.enum(['auto', 'ask']),
+  nudges: mode,
+  paymentLinks: mode,
+  customActions: mode,
+  orders: z.enum(['auto', 'never']),
+  photos: z.enum(['auto', 'never']),
+})
+
+export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'custom_action'] as const
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number]
+
+/** Something the AI wants to do that waits for a teammate: a draft reply, a payment link, a custom action. */
+export type ApprovalItem = {
+  id: string
+  kind: ApprovalKind
+  conversationId: string
+  /** The draft text (reply, nudge) or what will happen (payment link, action). */
+  summary: string
+  text: string | null
+  photos: string[]
+  status: 'pending' | 'approved' | 'rejected'
+  hasTrace: boolean
+  createdAt: string
+}
+
+export const approveBody = z.object({ text: z.string().trim().min(1).max(4000).optional() })

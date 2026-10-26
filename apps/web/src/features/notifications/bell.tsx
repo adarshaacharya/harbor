@@ -9,6 +9,7 @@ import {
   Hand,
   MessageCircleQuestion,
   Settings2,
+  ShieldCheck,
   ShoppingBag,
   Target,
   UserPlus,
@@ -27,6 +28,7 @@ const kindStyle = {
   payment: { icon: BadgeCheck, tone: 'bg-success/15 text-success-foreground' },
   goal: { icon: Target, tone: 'bg-ai-soft text-ai' },
   question: { icon: MessageCircleQuestion, tone: 'bg-ai-soft text-ai' },
+  approval: { icon: ShieldCheck, tone: 'bg-ai-soft text-ai' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

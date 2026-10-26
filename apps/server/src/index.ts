@@ -18,6 +18,7 @@ import { createRealtimeHub } from './realtime.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { aiToolRoutes } from './routes/ai-tools.ts'
 import { apiRoutes } from './routes/api.ts'
+import { approvalRoutes } from './routes/approvals.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { commentRoutes } from './routes/comments.ts'
@@ -170,6 +171,7 @@ app.route('/api/team', teamRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/learning', learningRoutes({ db }))
+app.route('/api/approvals', approvalRoutes({ db, boss }))
 app.route('/api/telegram', telegramRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))

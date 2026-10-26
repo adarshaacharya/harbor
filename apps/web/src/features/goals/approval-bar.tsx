@@ -1,0 +1,88 @@
+import type { ApprovalItem } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { useAbility } from '@/hooks/use-ability'
+import { approvalsQuery, decideApproval } from '@/lib/api'
+
+const TITLE: Record<ApprovalItem['kind'], string> = {
+  reply: 'AI draft reply',
+  nudge: 'AI draft follow-up',
+  payment_link: 'The AI wants to send a payment link',
+  custom_action: 'The AI wants to run an action',
+}
+
+/** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
+export function ApprovalBar({ conversationId }: { conversationId: string }) {
+  const { data = [] } = useQuery(approvalsQuery(conversationId))
+  const canDecide = useAbility().can('update', 'Conversation')
+  if (data.length === 0) return null
+  return (
+    <div className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-1.5 px-4">
+      {data.map((item) => (
+        <ApprovalCard key={item.id} item={item} conversationId={conversationId} canDecide={canDecide} />
+      ))}
+    </div>
+  )
+}
+
+function ApprovalCard({
+  item,
+  conversationId,
+  canDecide,
+}: {
+  item: ApprovalItem
+  conversationId: string
+  canDecide: boolean
+}) {
+  const queryClient = useQueryClient()
+  const draft = item.kind === 'reply' || item.kind === 'nudge'
+  const [text, setText] = useState(item.text ?? '')
+  const decide = useMutation({
+    mutationFn: (approve: boolean) => decideApproval(item.id, approve, draft && text !== item.text ? text : undefined),
+    onSuccess: ({ done }) => {
+      toast.success(done)
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+      void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-ai-border bg-ai-soft px-3 py-2.5 text-xs text-foreground">
+      <span className="flex items-center gap-2">
+        <ShieldCheck className="size-3.5 shrink-0 text-ai" />
+        <span className="font-medium">{TITLE[item.kind]}</span>
+        {!draft && <span className="text-muted-foreground">· {item.summary}</span>}
+      </span>
+      {draft && (
+        <Textarea
+          aria-label="Draft"
+          value={text}
+          disabled={!canDecide}
+          onChange={(e) => setText(e.target.value)}
+          className="min-h-16 resize-y bg-background text-[13px]"
+        />
+      )}
+      {item.photos.length > 0 && (
+        <div className="flex gap-1.5">
+          {item.photos.map((src) => (
+            <img key={src} src={src} alt="" className="size-12 rounded-md border object-cover" />
+          ))}
+        </div>
+      )}
+      {canDecide && (
+        <div className="flex gap-2">
+          <Button size="sm" disabled={decide.isPending || (draft && !text.trim())} onClick={() => decide.mutate(true)}>
+            {draft ? 'Send' : 'Approve'}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+            {draft ? 'Discard' : 'Decline'}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

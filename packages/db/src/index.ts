@@ -24,6 +24,7 @@ export {
   sql,
 } from 'drizzle-orm'
 export * from './ai.ts'
+export * from './approvals.ts'
 export * from './audience.ts'
 export * from './catalog.ts'
 export * from './channels.ts'

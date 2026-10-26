@@ -1,6 +1,7 @@
 import { escapeTelegram, type TelegramButton, telegram } from '@omni/channels'
 import {
   and,
+  approvals,
   type Db,
   decryptSecret,
   desc,
@@ -36,8 +37,25 @@ export async function telegramNotification(db: Db, notificationId: string) {
   const { title, body } = describeNotification(item)
   const buttons: TelegramButton[] = []
   if (item.kind === 'order' && row.orderId) buttons.push({ text: '✅ Confirm order', data: `confirm:${row.orderId}` })
+  // A held draft or action: approve or discard it from Telegram.
+  let draft = ''
+  if (item.kind === 'approval' && item.conversation) {
+    const [pending] = await db
+      .select({ id: approvals.id, text: approvals.text })
+      .from(approvals)
+      .where(and(eq(approvals.conversationId, item.conversation.id), eq(approvals.status, 'pending')))
+      .orderBy(desc(approvals.createdAt))
+      .limit(1)
+    if (pending) {
+      buttons.push(
+        { text: '✅ Approve', data: `approve:${pending.id}` },
+        { text: 'Discard', data: `reject:${pending.id}` },
+      )
+      if (pending.text) draft = `\n\n<i>${escapeTelegram(pending.text.slice(0, 900))}</i>`
+    }
+  }
   buttons.push({ text: 'Open', url: `${publicUrl()}${notificationPath(item)}` })
-  let text = `<b>${escapeTelegram(title)}</b>${body ? `\n${escapeTelegram(body)}` : ''}`
+  let text = `<b>${escapeTelegram(title)}</b>${draft || (body ? `\n${escapeTelegram(body)}` : '')}`
   // A question: a Reply to this message is the answer (the worker finds it by the tag).
   if (item.kind === 'question' && item.conversation) {
     const [question] = await db

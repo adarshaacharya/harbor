@@ -10,6 +10,7 @@ import {
   getAiSettingsCached,
   getCustomerProfile,
   getDb,
+  getPermissions,
   getWorkspace,
   knowledgeForPrompt,
   labels,
@@ -216,6 +217,19 @@ export const salesAgent = new Agent({
       : chatGoals.length
         ? `Active goals in this chat (you are following these up on your own):\n${chatGoals.map((g, i) => `${i + 1}. ${g.objective}`).join('\n')}\nIf the customer's message settles one (they paid, chose cash on delivery, cancelled, no longer want it), call goal-done with its number.`
         : ''
+    // The shop's AI permissions: say what the AI cannot do, so it never offers it.
+    const permissions = await getPermissions(db)
+    const limits = [
+      permissions.orders === 'never'
+        ? 'You cannot place orders. Collect what they want and their details, then say a teammate will confirm the order, and call add-team-note with the details.'
+        : '',
+      permissions.paymentLinks === 'never'
+        ? 'You cannot send payment links. If they want to pay online, say a teammate will send the link.'
+        : '',
+      permissions.photos === 'never' ? 'You cannot send product photos; describe the product instead.' : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
     const email =
       requestContext.get('channel') === 'email'
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
@@ -227,6 +241,7 @@ export const salesAgent = new Agent({
       commentRules,
       followUpRules,
       goalRules,
+      limits,
       ownerAnswer
         ? `THE TEAM ANSWERED: you asked the team "${ownerAnswer.question}" and they answered: "${ownerAnswer.answer}". Pass this on to the customer in your own words, in their language, and carry on from there (e.g. offer to place the order). Do not say it came from a system. The last user turn is a note about this, not the customer's words.`
         : '',
@@ -237,26 +252,36 @@ export const salesAgent = new Agent({
       .join('\n\n')
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
-  // Built-in tools plus the shop's own API tools, read on every run.
-  tools: async ({ requestContext }) => ({
-    ...(await customTools()),
-    goalDoneTool,
-    notifyWhenBackTool,
-    askOwnerTool,
-    // Waiting or giving up only make sense while working on a goal.
-    ...(requestContext.get('goal') ? { goalWaitTool, goalGiveUpTool } : {}),
-    searchProductsTool,
-    searchKnowledgeTool,
-    sendProductPhotosTool,
-    updateCustomerProfileTool,
-    placeOrderTool,
-    checkOrdersTool,
-    sendPaymentLinkTool,
-    scheduleFollowUpTool,
-    addLabelTool,
-    followPlaybookTool,
-    assignChatTool,
-    addNoteTool,
-    handoverTool,
-  }),
+  // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
+  tools: async ({ requestContext }) => {
+    const permissions = await getPermissions(getDb())
+    const all = {
+      ...(await customTools()),
+      goalDoneTool,
+      notifyWhenBackTool,
+      askOwnerTool,
+      // Waiting or giving up only make sense while working on a goal.
+      ...(requestContext.get('goal') ? { goalWaitTool, goalGiveUpTool } : {}),
+      searchProductsTool,
+      searchKnowledgeTool,
+      sendProductPhotosTool,
+      updateCustomerProfileTool,
+      placeOrderTool,
+      checkOrdersTool,
+      sendPaymentLinkTool,
+      scheduleFollowUpTool,
+      addLabelTool,
+      followPlaybookTool,
+      assignChatTool,
+      addNoteTool,
+      handoverTool,
+    }
+    const { placeOrderTool: order, sendProductPhotosTool: photos, sendPaymentLinkTool: payment, ...rest } = all
+    return {
+      ...rest,
+      ...(permissions.orders === 'never' ? {} : { placeOrderTool: order }),
+      ...(permissions.photos === 'never' ? {} : { sendProductPhotosTool: photos }),
+      ...(permissions.paymentLinks === 'never' ? {} : { sendPaymentLinkTool: payment }),
+    }
+  },
 })

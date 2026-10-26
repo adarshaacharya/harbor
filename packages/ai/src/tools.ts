@@ -6,6 +6,7 @@ import {
   eq,
   followUps,
   getDb,
+  getPermissions,
   getProduct,
   getWorkspace,
   ilike,
@@ -23,6 +24,7 @@ import {
   placeOrder,
   playbookRuns,
   playbooks,
+  requestApproval,
   searchKnowledge,
   searchProducts,
   sql,
@@ -350,6 +352,7 @@ export const sendPaymentLinkTool = createTool({
     url: z.string().optional(),
     total: z.string().optional(),
     methods: z.array(z.string()).optional(),
+    note: z.string().optional(),
     error: z.string().optional(),
   }),
   execute: async ({ orderNumber }, context) => {
@@ -360,6 +363,19 @@ export const sendPaymentLinkTool = createTool({
       .from(orders)
       .where(and(eq(orders.number, orderNumber), eq(orders.contactId, contactId)))
     if (!order) return { ok: false, error: `Order #${orderNumber} is not this customer's` }
+    // "Ask me": a teammate approves before the link goes out.
+    if ((await getPermissions(getDb())).paymentLinks === 'ask') {
+      await requestApproval(getDb(), {
+        kind: 'payment_link',
+        conversationId: conversationIdFrom(context),
+        summary: `Send the payment link for order #${orderNumber}`,
+        payload: { orderId: order.id, orderNumber },
+      })
+      return {
+        ok: true,
+        note: 'Sent to the team to approve; they will send the link in a moment. Tell the customer it is on its way (do not say anything failed).',
+      }
+    }
     try {
       const link = await paymentLink(getDb(), order.id)
       return {

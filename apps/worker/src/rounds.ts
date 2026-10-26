@@ -1,15 +1,5 @@
-import { runLearningRound, runTodaysRound } from '@omni/ai'
-import {
-  type Db,
-  eq,
-  getAutopilot,
-  getWorkspace,
-  inShop,
-  learningRounds,
-  opsRounds,
-  organizations,
-  shopDate,
-} from '@omni/db'
+import { runTodaysRound } from '@omni/ai'
+import { type Db, eq, getAutopilot, getWorkspace, inShop, opsRounds, organizations, shopDate } from '@omni/db'
 
 const localClock = (timezone: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(

@@ -1,0 +1,63 @@
+import { zValidator } from '@hono/zod-validator'
+import { ApprovalError, decideApproval } from '@omni/ai'
+import { aiSettings, and, approvals, type Db, desc, eq, getAiSettings, getPermissions } from '@omni/db'
+import { type ApprovalItem, aiPermissionsBody, approveBody } from '@omni/shared'
+import { type Context, Hono } from 'hono'
+import type { PgBoss } from 'pg-boss'
+import { z } from 'zod'
+import type { AuthEnv } from '../auth.ts'
+import { can, forbidden } from '../authorize.ts'
+
+const toItem = (a: typeof approvals.$inferSelect): ApprovalItem => ({
+  id: a.id,
+  kind: a.kind,
+  conversationId: a.conversationId,
+  summary: a.summary,
+  text: a.text,
+  photos: a.photos,
+  status: a.status,
+  hasTrace: Boolean(a.aiTraceId),
+  createdAt: a.createdAt.toISOString(),
+})
+
+/** What the AI may do alone, and the drafts and actions waiting for a teammate's OK. */
+export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
+  const app = new Hono<AuthEnv>()
+
+  app.get('/permissions', async (c) => c.json(await getPermissions(db)))
+
+  app.put('/permissions', can('update', 'Workspace'), zValidator('json', aiPermissionsBody), async (c) => {
+    await getAiSettings(db)
+    await db.update(aiSettings).set({ permissions: c.req.valid('json') })
+    return c.json(await getPermissions(db))
+  })
+
+  app.get('/', zValidator('query', z.object({ conversationId: z.uuid().optional() })), async (c) => {
+    const { conversationId } = c.req.valid('query')
+    const rows = await db
+      .select()
+      .from(approvals)
+      .where(
+        and(eq(approvals.status, 'pending'), conversationId ? eq(approvals.conversationId, conversationId) : undefined),
+      )
+      .orderBy(desc(approvals.createdAt))
+      .limit(100)
+    return c.json(rows.map(toItem))
+  })
+
+  const decide = (approve: boolean) => async (c: Context<AuthEnv>) => {
+    if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
+    const body = approve ? approveBody.parse(await c.req.json().catch(() => ({}))) : {}
+    try {
+      const done = await decideApproval(db, boss, c.req.param('id') ?? '', c.get('user'), { approve, text: body.text })
+      return c.json({ ok: true, done })
+    } catch (err) {
+      if (err instanceof ApprovalError) return c.json({ error: err.message }, 409)
+      throw err
+    }
+  }
+  app.post('/:id/approve', decide(true))
+  app.post('/:id/reject', decide(false))
+
+  return app
+}
