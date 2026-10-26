@@ -28,6 +28,7 @@ import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { payRoutes } from './routes/pay.ts'
 import { paymentRoutes } from './routes/payments.ts'
+import { playbookRoutes } from './routes/playbooks.ts'
 import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
 import { reportRoutes } from './routes/reports.ts'
@@ -156,6 +157,7 @@ app.route('/api/ai', aiRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
 app.route('/api/payments', paymentRoutes({ db }))
+app.route('/api/playbooks', playbookRoutes({ db }))
 app.route(
   '/api/comments',
   commentRoutes({

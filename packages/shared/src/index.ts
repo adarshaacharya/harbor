@@ -1250,3 +1250,21 @@ export const paymentProviderBody = z.object({
 })
 
 export type FollowUpItem = { id: string; dueAt: string; reason: string }
+
+export type Playbook = {
+  id: string
+  name: string
+  /** When it applies, in the owner's words. */
+  trigger: string
+  /** What the AI should do. */
+  instructions: string
+  enabled: boolean
+  runs: { total: number; last7d: number; lastAt: string | null }
+}
+export const playbookBody = z.object({
+  name: z.string().trim().min(1).max(80),
+  trigger: z.string().trim().min(3).max(500),
+  instructions: z.string().trim().min(3).max(1500),
+  enabled: z.boolean(),
+})
+export type PlaybookBody = z.infer<typeof playbookBody>

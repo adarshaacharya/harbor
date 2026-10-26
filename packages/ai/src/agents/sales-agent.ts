@@ -2,20 +2,26 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import {
   type AiSettingsRow,
+  asc,
   decryptSecret,
   describeProfile,
+  eq,
   getAiSettingsCached,
   getCustomerProfile,
   getDb,
   getWorkspace,
   knowledgeForPrompt,
   labels,
+  playbooks,
   workspaceSettings,
 } from '@omni/db'
 import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
 import {
   addLabelTool,
+  addNoteTool,
+  assignChatTool,
   checkOrdersTool,
+  followPlaybookTool,
   handoverTool,
   placeOrderTool,
   scheduleFollowUpTool,
@@ -78,6 +84,12 @@ async function shopInstructions(settings: AiSettingsRow) {
   const db = getDb()
   const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
   const knowledge = await knowledgeForPrompt(db)
+  const activePlaybooks = await db
+    .select({ name: playbooks.name, trigger: playbooks.trigger, instructions: playbooks.instructions })
+    .from(playbooks)
+    .where(eq(playbooks.enabled, true))
+    .orderBy(asc(playbooks.createdAt))
+    .limit(20)
   const shop = await getWorkspace(db)
   const hours = shopStatus(shop.businessHours, shop.timezone)
   const who = settings.assistantName
@@ -104,6 +116,14 @@ async function shopInstructions(settings: AiSettingsRow) {
   if (settings.avoid.trim()) {
     parts.push(
       `Never do or discuss the following. If the customer asks about it, say a teammate will help and call handover-to-human:\n${settings.avoid.trim()}`,
+    )
+  }
+  if (activePlaybooks.length) {
+    parts.push(
+      [
+        'Playbooks: the shop\'s own procedures. When the chat matches a playbook\'s "when", call follow-playbook with its name once, then carry out its steps with your tools (assign-chat, add-team-note, add-label, schedule-follow-up, handover-to-human…) alongside your reply. Follow the most specific one if several match; ignore playbooks that do not match.',
+        ...activePlaybooks.map((p) => `### ${p.name}\nWhen: ${p.trigger}\nDo: ${p.instructions}`),
+      ].join('\n'),
     )
   }
   if (knowledge.inline) parts.push(`Shop knowledge (answer from this):\n${knowledge.inline}`)
@@ -188,6 +208,9 @@ export const salesAgent = new Agent({
     sendPaymentLinkTool,
     scheduleFollowUpTool,
     addLabelTool,
+    followPlaybookTool,
+    assignChatTool,
+    addNoteTool,
     handoverTool,
   },
 })

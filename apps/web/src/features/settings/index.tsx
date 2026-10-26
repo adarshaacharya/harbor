@@ -15,6 +15,7 @@ import {
   Store,
   Tag,
   Users,
+  Workflow,
   Zap,
 } from 'lucide-react'
 import { cannedResponsesQuery, inboxesQuery, knowledgeQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
@@ -46,6 +47,7 @@ export function Settings() {
       title: 'AI',
       items: [
         { title: 'AI assistant', href: '/settings/ai', icon: Sparkles },
+        { title: 'Playbooks', href: '/settings/playbooks', icon: Workflow },
         { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
         { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
       ],

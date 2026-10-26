@@ -8,17 +8,24 @@ import {
   getDb,
   getProduct,
   getWorkspace,
+  ilike,
+  isNull,
   labels,
   listOrders,
   mergeCustomerProfile,
+  messages,
   notifyTeam,
   notifyUsers,
   OrderError,
+  or,
   orders,
   placeOrder,
+  playbookRuns,
+  playbooks,
   searchKnowledge,
   searchProducts,
   sql,
+  users,
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { paymentLink } from '@omni/payments/service'
@@ -413,5 +420,105 @@ export const scheduleFollowUpTool = createTool({
       .where(and(eq(followUps.conversationId, conversationId), eq(followUps.status, 'scheduled')))
     await db.insert(followUps).values({ conversationId, dueAt, reason })
     return { ok: true, dueAt: dueAt.toISOString() }
+  },
+})
+
+/** Teammates matched loosely by name or email, for tools that take a person the owner named in a playbook. */
+async function findTeammate(name: string) {
+  const db = getDb()
+  const needle = `%${name.trim().replace(/[%_\\]/g, '\\$&')}%`
+  const [user] = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(
+      and(or(ilike(users.name, needle), ilike(users.email, needle)), or(isNull(users.banned), eq(users.banned, false))),
+    )
+    .limit(1)
+  return user
+}
+
+const systemNote = (conversationId: string, content: string) =>
+  getDb()
+    .insert(messages)
+    .values({ conversationId, direction: 'outbound', senderType: 'system', content, status: 'sent' })
+
+export const followPlaybookTool = createTool({
+  id: 'follow-playbook',
+  description:
+    "Call this once when the chat matches one of the shop's playbooks, before carrying out its steps, so the team " +
+    'can see which playbook you followed. Use the playbook name exactly as listed.',
+  inputSchema: z.object({ name: z.string().min(1).max(80) }),
+  outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
+  execute: async ({ name }, context) => {
+    if (isTest(context)) return { ok: true }
+    const conversationId = conversationIdFrom(context)
+    const db = getDb()
+    const [playbook] = await db
+      .select({ id: playbooks.id, name: playbooks.name })
+      .from(playbooks)
+      .where(and(ilike(playbooks.name, name.trim()), eq(playbooks.enabled, true)))
+      .limit(1)
+    if (!playbook) return { ok: false, error: 'No enabled playbook has that name' }
+    await db.insert(playbookRuns).values({ playbookId: playbook.id, conversationId })
+    await systemNote(conversationId, `Following playbook “${playbook.name}”`)
+    return { ok: true }
+  },
+})
+
+export const assignChatTool = createTool({
+  id: 'assign-chat',
+  description:
+    "Give this chat to a teammate (by name) or, without a name, to whoever is online, when a playbook or the shop's " +
+    'instructions say so. Unlike handover-to-human, you keep replying unless told otherwise.',
+  inputSchema: z.object({ teammate: z.string().max(80).optional().describe('Name as the owner wrote it, e.g. "Ram"') }),
+  outputSchema: z.object({ ok: z.boolean(), assignedTo: z.string().optional(), error: z.string().optional() }),
+  execute: async ({ teammate }, context) => {
+    if (isTest(context)) return { ok: true, assignedTo: teammate ?? 'the next online teammate' }
+    const conversationId = conversationIdFrom(context)
+    const db = getDb()
+    if (!teammate) {
+      const picked = await autoAssign(db, conversationId)
+      return picked
+        ? { ok: true, assignedTo: picked.name }
+        : { ok: false, error: 'Nobody is online, or it is already assigned' }
+    }
+    const user = await findTeammate(teammate)
+    if (!user) return { ok: false, error: `No teammate called ${teammate}` }
+    await db.update(conversations).set({ assigneeUserId: user.id }).where(eq(conversations.id, conversationId))
+    await systemNote(conversationId, `Assigned to ${user.name} by the AI`)
+    await notifyUsers(db, [user.id], { kind: 'assigned', conversationId, actorType: 'ai', body: '' })
+    return { ok: true, assignedTo: user.name }
+  },
+})
+
+export const addNoteTool = createTool({
+  id: 'add-team-note',
+  description:
+    'Leave a private note in this chat for the team (the customer never sees it), e.g. a summary of a bulk enquiry. ' +
+    'Name a teammate to @mention and notify them.',
+  inputSchema: z.object({
+    text: z.string().min(1).max(1000),
+    mention: z.string().max(80).optional().describe('Teammate to notify, by name'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
+  execute: async ({ text, mention }, context) => {
+    if (isTest(context)) return { ok: true }
+    const conversationId = conversationIdFrom(context)
+    const db = getDb()
+    const user = mention ? await findTeammate(mention) : undefined
+    if (mention && !user) return { ok: false, error: `No teammate called ${mention}` }
+    await db.insert(messages).values({
+      conversationId,
+      direction: 'outbound',
+      senderType: 'ai',
+      // The note's own @mention is enough; add one only when the AI did not write it.
+      content: user && !text.includes('@') ? `@${user.name} ${text}` : text,
+      isPrivate: true,
+      mentions: user ? [user.id] : [],
+      status: 'sent',
+    })
+    if (user)
+      await notifyUsers(db, [user.id], { kind: 'mention', conversationId, actorType: 'ai', body: text.slice(0, 200) })
+    return { ok: true }
   },
 })

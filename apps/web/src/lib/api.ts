@@ -35,6 +35,8 @@ import type {
   OrderStatus,
   OrderView,
   PaymentSettings,
+  Playbook,
+  PlaybookBody,
   PlaygroundReply,
   PlaygroundTurn,
   ProductItem,
@@ -440,3 +442,13 @@ export const followUpQuery = (conversationId: string) =>
 
 export const cancelFollowUp = (conversationId: string) =>
   request<{ ok: true }>(`/conversations/${conversationId}/follow-up`, { method: 'DELETE' })
+
+export const playbooksQuery = queryOptions({
+  queryKey: ['playbooks'],
+  queryFn: () => request<Playbook[]>('/playbooks'),
+})
+
+export const savePlaybook = (body: PlaybookBody, id?: string) =>
+  request<Playbook>(id ? `/playbooks/${id}` : '/playbooks', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+
+export const deletePlaybook = (id: string) => request<{ ok: true }>(`/playbooks/${id}`, { method: 'DELETE' })

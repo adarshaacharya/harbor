@@ -460,7 +460,8 @@ function MessageRow({ message: m, last, subject }: { message: MessageItem; last:
         {last && (
           <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
             <Lock className="size-3 text-warning" />
-            Note · {m.sender?.name ?? 'Teammate'} · {format(new Date(m.createdAt), 'h:mm a')}
+            Note · {m.senderType === 'ai' ? 'AI' : (m.sender?.name ?? 'Teammate')} ·{' '}
+            {format(new Date(m.createdAt), 'h:mm a')}
           </span>
         )}
       </div>

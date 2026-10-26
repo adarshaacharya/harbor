@@ -598,6 +598,30 @@ export const followUps = pgTable(
   (t) => [uniqueIndex('follow_ups_one_scheduled_uq').on(t.conversationId).where(sql`${t.status} = 'scheduled'`)],
 )
 
+/** Plain-language procedures the AI follows when a chat matches their "when". */
+export const playbooks = pgTable('playbooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  trigger: text('trigger').notNull(),
+  instructions: text('instructions').notNull(),
+  enabled: boolean('enabled').notNull().default(true),
+  ...timestamps,
+})
+
+/** Each time the AI followed a playbook in a chat. */
+export const playbookRuns = pgTable(
+  'playbook_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    playbookId: uuid('playbook_id')
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('playbook_runs_playbook_idx').on(t.playbookId, t.createdAt)],
+)
+
 export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order', 'payment'])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

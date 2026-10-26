@@ -72,6 +72,9 @@ const describeStep: Record<string, (args: Record<string, unknown>) => string> = 
   checkOrdersTool: () => "Checked the customer's orders (none in a test)",
   addLabelTool: (a) => `Would add the label “${a.label}”`,
   handoverTool: (a) => `Would hand over to a teammate: ${a.reason}`,
+  followPlaybookTool: (a) => `Followed playbook “${a.name}”`,
+  assignChatTool: (a) => `Would assign the chat to ${a.teammate ?? 'the next online teammate'}`,
+  addNoteTool: (a) => `Would leave a team note${a.mention ? ` for ${a.mention}` : ''}: ${a.text}`,
   scheduleFollowUpTool: (a) => `Would follow up in ${a.inHours}h: ${a.reason}`,
   sendPaymentLinkTool: (a) => `Got the payment link for order #${a.orderNumber}`,
 }
