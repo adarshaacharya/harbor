@@ -14,6 +14,7 @@ import type {
   GoalEventItem,
   GoalKind,
   GoalStatus,
+  Learning,
   OpsRound,
   SentTemplate,
   TemplateComponent,
@@ -671,6 +672,8 @@ export const playbooks = pgTable('playbooks', {
   trigger: text('trigger').notNull(),
   instructions: text('instructions').notNull(),
   enabled: boolean('enabled').notNull().default(true),
+  /** 'ai' for skills the AI learned (approved by a teammate on the Skills page). */
+  source: text('source').$type<'user' | 'ai'>().notNull().default('user'),
   ...timestamps,
 })
 
@@ -968,4 +971,43 @@ export const opsRounds = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('ops_rounds_day_uq').on(t.shopId, t.ranOn)],
+)
+
+/** A skill, piece of knowledge or unanswered question the AI suggests from the shop's chats. */
+export const learnings = pgTable(
+  'learnings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    kind: text('kind').$type<Learning['kind']>().notNull(),
+    status: text('status').$type<Learning['status']>().notNull().default('proposed'),
+    title: text('title').notNull(),
+    trigger: text('trigger'),
+    content: text('content').notNull(),
+    reason: text('reason').notNull().default(''),
+    conversationIds: uuid('conversation_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    count: integer('count').notNull().default(1),
+    /** What it became once approved: the playbook or knowledge source. */
+    playbookId: uuid('playbook_id').references(() => playbooks.id, { onDelete: 'set null' }),
+    knowledgeSourceId: uuid('knowledge_source_id').references(() => knowledgeSources.id, { onDelete: 'set null' }),
+    decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('learnings_status_idx').on(t.shopId, t.status, t.createdAt.desc())],
+)
+
+/** Each evening's learning round (one per shop per local day). */
+export const learningRounds = pgTable(
+  'learning_rounds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    ranOn: text('ran_on').notNull(),
+    status: text('status').$type<'running' | 'done' | 'failed'>().notNull().default('running'),
+    summary: text('summary').notNull().default(''),
+    aiTraceId: text('ai_trace_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('learning_rounds_day_uq').on(t.shopId, t.ranOn)],
 )

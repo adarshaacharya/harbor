@@ -1,12 +1,22 @@
-import { runTodaysRound } from '@omni/ai'
-import { type Db, eq, getAutopilot, getWorkspace, inShop, opsRounds, organizations, shopDate } from '@omni/db'
+import { runLearningRound, runTodaysRound } from '@omni/ai'
+import {
+  type Db,
+  eq,
+  getAutopilot,
+  getWorkspace,
+  inShop,
+  learningRounds,
+  opsRounds,
+  organizations,
+  shopDate,
+} from '@omni/db'
 
 const localClock = (timezone: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
     new Date(),
   )
 
-/** Starts each shop's morning round once its local round time has passed today. */
+/** Starts each shop's morning round and evening learning round once their local times have passed today. */
 export async function runDueRounds(db: Db) {
   const shops = await db.select({ id: organizations.id }).from(organizations)
   for (const { id } of shops) {

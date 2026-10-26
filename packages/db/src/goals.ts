@@ -22,6 +22,7 @@ export async function getAutopilot(db: Db): Promise<AutopilotSettings> {
     winBack: { ...DEFAULT_AUTOPILOT.winBack, ...saved?.winBack },
     afterDelivery: { ...DEFAULT_AUTOPILOT.afterDelivery, ...saved?.afterDelivery },
     morningRound: { ...DEFAULT_AUTOPILOT.morningRound, ...saved?.morningRound },
+    learning: { ...DEFAULT_AUTOPILOT.learning, ...saved?.learning },
     quietHours: { ...DEFAULT_AUTOPILOT.quietHours, ...saved?.quietHours },
   }
 }

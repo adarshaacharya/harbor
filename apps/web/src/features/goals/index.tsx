@@ -152,6 +152,7 @@ const rulesForm = z.object({
     afterDays: z.string().transform(Number).pipe(z.number().int().min(1).max(30)),
   }),
   morningRound: autopilotSettingsBody.shape.morningRound,
+  learning: autopilotSettingsBody.shape.learning,
   quietHours: autopilotSettingsBody.shape.quietHours,
 })
 
@@ -167,6 +168,7 @@ const asForm = (s: AutopilotSettings) => ({
   winBack: { enabled: s.winBack.enabled, silentHours: String(s.winBack.silentHours) },
   afterDelivery: { enabled: s.afterDelivery.enabled, afterDays: String(s.afterDelivery.afterDays) },
   morningRound: s.morningRound,
+  learning: s.learning,
   quietHours: s.quietHours,
 })
 
@@ -204,6 +206,7 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
         winBack: { enabled: value.winBack.enabled, silentHours: Number(value.winBack.silentHours) },
         afterDelivery: { enabled: value.afterDelivery.enabled, afterDays: Number(value.afterDelivery.afterDays) },
         morningRound: value.morningRound,
+        learning: value.learning,
         quietHours: value.quietHours,
       }),
   })
@@ -301,6 +304,33 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
                   <Input
                     type="time"
                     aria-label="Morning round time"
+                    value={field.state.value}
+                    disabled={!canEdit}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    className="h-8 w-28"
+                  />
+                  your time
+                </div>
+              )}
+            </form.Field>
+          </div>
+          <div className="flex flex-col gap-3">
+            <form.AppField name="learning.enabled">
+              {(field) => (
+                <field.SwitchField
+                  label="Evening learning round"
+                  description="The AI studies the day's chats and suggests skills and knowledge on the Skills page. Nothing is used until you approve it."
+                  disabled={!canEdit}
+                />
+              )}
+            </form.AppField>
+            <form.Field name="learning.time">
+              {(field) => (
+                <div className="flex items-center gap-2 ps-0.5 text-xs text-muted-foreground">
+                  At
+                  <Input
+                    type="time"
+                    aria-label="Learning round time"
                     value={field.state.value}
                     disabled={!canEdit}
                     onChange={(e) => field.handleChange(e.target.value)}

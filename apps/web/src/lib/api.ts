@@ -8,6 +8,7 @@ import type {
   AiToolCall,
   AiToolTestResult,
   AiVoiceBody,
+  ApproveLearningBody,
   AutopilotSettings,
   BroadcastItem,
   CancelOrderBody,
@@ -40,6 +41,8 @@ import type {
   KnowledgeSourceDetail,
   LabelBody,
   LabelItem,
+  LearnedSkill,
+  Learning,
   MessageItem,
   MessageTemplate,
   NotificationList,
@@ -659,3 +662,26 @@ export const explainRoundQuery = (roundId: string) =>
     queryFn: () => request<AiRunExplanation>(`/goals/rounds/${roundId}/explain`),
     staleTime: Number.POSITIVE_INFINITY,
   })
+
+// --- Learning ------------------------------------------------------------------------------------
+
+export const learningsQuery = (status: 'proposed' | 'decided' = 'proposed') =>
+  queryOptions({ queryKey: ['learning', status], queryFn: () => request<Learning[]>(`/learning?status=${status}`) })
+
+export const learnedSkillsQuery = queryOptions({
+  queryKey: ['learning', 'skills'],
+  queryFn: () => request<LearnedSkill[]>('/learning/skills'),
+})
+
+export const learningRoundQuery = queryOptions({
+  queryKey: ['learning', 'round'],
+  queryFn: () =>
+    request<{ status: string; summary: string; ranOn: string; createdAt: string } | null>('/learning/rounds'),
+})
+
+export const runLearning = () => request<{ suggested: number }>('/learning/run', { method: 'POST' })
+
+export const approveLearning = (id: string, body: ApproveLearningBody) =>
+  request<{ ok: true }>(`/learning/${id}/approve`, { method: 'POST', body: JSON.stringify(body) })
+
+export const rejectLearning = (id: string) => request<{ ok: true }>(`/learning/${id}/reject`, { method: 'POST' })

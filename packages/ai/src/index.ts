@@ -5,10 +5,12 @@ import { RequestContext } from '@mastra/core/request-context'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
 import type { Channel } from '@omni/shared'
+import { learningAgent } from './agents/learning-agent.ts'
 import { opsAgent } from './agents/ops-agent.ts'
 import { salesAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 
+export { runLearningRound } from './agents/learning-agent.ts'
 export { runTodaysRound } from './agents/ops-agent.ts'
 export { resolveModel } from './agents/sales-agent.ts'
 export { REWRITE_MODES, type RewriteMode, rewriteDraft, suggestReply, summarizeChat } from './copilot.ts'
@@ -30,7 +32,7 @@ export function getMastra(): Mastra {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
     instance = new Mastra({
-      agents: { salesAgent, shopAssistant: shopAssistant(), opsAgent },
+      agents: { salesAgent, shopAssistant: shopAssistant(), opsAgent, learningAgent },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
       // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector.
       // Only the storage exporter: nothing leaves the server. Secrets in span data are redacted.

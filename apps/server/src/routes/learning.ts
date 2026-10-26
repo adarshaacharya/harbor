@@ -1,0 +1,152 @@
+import { zValidator } from '@hono/zod-validator'
+import { runLearningRound } from '@omni/ai'
+import {
+  and,
+  clearAiSettingsCache,
+  type Db,
+  desc,
+  eq,
+  inArray,
+  knowledgeSources,
+  learningRounds,
+  learnings,
+  playbooks,
+  rebuildChunks,
+  sql,
+} from '@omni/db'
+import { approveLearningBody, type LearnedSkill, type Learning } from '@omni/shared'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+
+const toItem = (r: typeof learnings.$inferSelect): Learning => ({
+  id: r.id,
+  kind: r.kind,
+  status: r.status,
+  title: r.title,
+  trigger: r.trigger,
+  content: r.content,
+  reason: r.reason,
+  conversationIds: r.conversationIds,
+  count: r.count,
+  createdAt: r.createdAt.toISOString(),
+})
+
+/** Skills and knowledge the AI suggests from experience, and the skills it has learned so far. */
+export function learningRoutes({ db }: { db: Db }) {
+  const app = new Hono<AuthEnv>()
+
+  app.get(
+    '/',
+    zValidator('query', z.object({ status: z.enum(['proposed', 'decided']).default('proposed') })),
+    async (c) => {
+      const decided = c.req.valid('query').status === 'decided'
+      const rows = await db
+        .select()
+        .from(learnings)
+        .where(decided ? inArray(learnings.status, ['approved', 'rejected']) : eq(learnings.status, 'proposed'))
+        .orderBy(desc(learnings.createdAt))
+        .limit(100)
+      return c.json(rows.map(toItem))
+    },
+  )
+
+  // Learned skills with how they worked: uses, and chats that ended in an order within three days.
+  app.get('/skills', async (c) => {
+    const { rows } = await db.execute<{
+      id: string
+      name: string
+      trigger: string
+      instructions: string
+      enabled: boolean
+      uses: number
+      led_to_order: number
+      created_at: Date
+    }>(sql`
+      select p.id, p.name, p.trigger, p.instructions, p.enabled, p.created_at,
+        (select count(*)::int from playbook_runs r where r.playbook_id = p.id) as uses,
+        (select count(distinct r.conversation_id)::int from playbook_runs r join orders o on o.conversation_id = r.conversation_id
+          and o.created_at between r.created_at and r.created_at + interval '3 days' and o.status <> 'cancelled'
+          where r.playbook_id = p.id) as led_to_order
+      from playbooks p where p.source = 'ai' order by p.created_at desc`)
+    return c.json(
+      rows.map(
+        (r): LearnedSkill => ({
+          id: r.id,
+          name: r.name,
+          trigger: r.trigger,
+          instructions: r.instructions,
+          enabled: r.enabled,
+          uses: r.uses,
+          ledToOrder: r.led_to_order,
+          createdAt: new Date(r.created_at).toISOString(),
+        }),
+      ),
+    )
+  })
+
+  app.get('/rounds', async (c) => {
+    const [latest] = await db.select().from(learningRounds).orderBy(desc(learningRounds.createdAt)).limit(1)
+    return c.json(
+      latest
+        ? {
+            status: latest.status,
+            summary: latest.summary,
+            ranOn: latest.ranOn,
+            createdAt: latest.createdAt.toISOString(),
+          }
+        : null,
+    )
+  })
+
+  app.post('/run', can('update', 'Workspace'), async (c) => {
+    const result = await runLearningRound({ again: true })
+    return result ? c.json({ suggested: result.suggested }) : c.json({ error: 'A round is already running' }, 409)
+  })
+
+  // Approving turns a skill into a playbook the AI follows, and knowledge (or an answered gap) into knowledge.
+  app.post('/:id/approve', can('update', 'Workspace'), zValidator('json', approveLearningBody), async (c) => {
+    const [item] = await db
+      .select()
+      .from(learnings)
+      .where(and(eq(learnings.id, c.req.param('id')), eq(learnings.status, 'proposed')))
+    if (!item) return c.json({ error: 'Already decided' }, 409)
+    const { title, trigger, content } = c.req.valid('json')
+    const decided = { status: 'approved' as const, decidedByUserId: c.get('user').id, decidedAt: new Date() }
+    if (item.kind === 'skill') {
+      if (!trigger) return c.json({ error: 'Say when the skill applies' }, 400)
+      const [playbook] = await db
+        .insert(playbooks)
+        .values({ name: title, trigger, instructions: content, source: 'ai', enabled: true })
+        .returning({ id: playbooks.id })
+      await db
+        .update(learnings)
+        .set({ ...decided, playbookId: playbook?.id })
+        .where(eq(learnings.id, item.id))
+    } else {
+      // A gap is approved with the team's answer: the question is the title, the answer the knowledge.
+      const [source] = await db
+        .insert(knowledgeSources)
+        .values({ kind: 'text', title, content, createdByUserId: c.get('user').id })
+        .returning()
+      if (source) await rebuildChunks(db, source.id, content, title)
+      await db
+        .update(learnings)
+        .set({ ...decided, knowledgeSourceId: source?.id })
+        .where(eq(learnings.id, item.id))
+    }
+    clearAiSettingsCache()
+    return c.json({ ok: true })
+  })
+
+  app.post('/:id/reject', can('update', 'Workspace'), async (c) => {
+    await db
+      .update(learnings)
+      .set({ status: 'rejected', decidedByUserId: c.get('user').id, decidedAt: new Date() })
+      .where(and(eq(learnings.id, c.req.param('id')), eq(learnings.status, 'proposed')))
+    return c.json({ ok: true })
+  })
+
+  return app
+}

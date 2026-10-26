@@ -1522,6 +1522,8 @@ export type AutopilotSettings = {
   afterDelivery: { enabled: boolean; afterDays: number }
   /** The daily ops round: the AI reviews the shop at this local time and acts within these rules. */
   morningRound: { enabled: boolean; time: string }
+  /** The evening learning round: the AI studies the day's chats and suggests skills and knowledge. */
+  learning: { enabled: boolean; time: string }
   /** No customer messages between these local times (shop time zone). */
   quietHours: { from: string; to: string }
 }
@@ -1534,6 +1536,7 @@ export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   afterDelivery: { enabled: false, afterDays: 2 },
   // Before the default 08:00 Telegram summary, so the summary includes it.
   morningRound: { enabled: true, time: '07:30' },
+  learning: { enabled: true, time: '21:30' },
   quietHours: { from: '21:00', to: '08:00' },
 }
 
@@ -1550,6 +1553,7 @@ export const autopilotSettingsBody = z.object({
   winBack: z.object({ enabled: z.boolean(), silentHours: z.number().min(2).max(72) }),
   afterDelivery: z.object({ enabled: z.boolean(), afterDays: z.number().int().min(1).max(30) }),
   morningRound: z.object({ enabled: z.boolean(), time: quietClock }),
+  learning: z.object({ enabled: z.boolean(), time: quietClock }),
   quietHours: z.object({ from: quietClock, to: quietClock }),
 })
 
@@ -1639,5 +1643,51 @@ export type OpsRound = {
   report: string
   actions: { kind: 'reminded' | 'assigned' | 'goal'; detail: string }[]
   hasTrace: boolean
+  createdAt: string
+}
+
+// --- Learning: skills and knowledge the AI suggests from experience ---------------------------------
+
+export const LEARNING_KINDS = ['skill', 'knowledge', 'gap'] as const
+export type LearningKind = (typeof LEARNING_KINDS)[number]
+
+/**
+ * Something the AI learned and suggests: a skill (a playbook it would follow), a piece of knowledge, or a
+ * question customers keep asking that nobody has answered yet. Nothing is used until a teammate approves.
+ */
+export type Learning = {
+  id: string
+  kind: LearningKind
+  status: 'proposed' | 'approved' | 'rejected'
+  title: string
+  /** Skill: when it applies. */
+  trigger: string | null
+  /** Skill: the steps. Knowledge: the text. Gap: the question as customers ask it. */
+  content: string
+  /** Why the AI suggests it, e.g. "You answered this for Hannah on 27 Oct". */
+  reason: string
+  conversationIds: string[]
+  /** How many times customers asked (gaps). */
+  count: number
+  createdAt: string
+}
+
+export const approveLearningBody = z.object({
+  title: z.string().trim().min(1).max(120),
+  trigger: z.string().trim().max(500).optional(),
+  content: z.string().trim().min(3, 'Fill this in').max(4000),
+})
+export type ApproveLearningBody = z.infer<typeof approveLearningBody>
+
+/** A learned skill (a playbook the AI wrote) with how it has worked out. */
+export type LearnedSkill = {
+  id: string
+  name: string
+  trigger: string
+  instructions: string
+  enabled: boolean
+  uses: number
+  /** Chats where it was used that ended in an order within three days. */
+  ledToOrder: number
   createdAt: string
 }
