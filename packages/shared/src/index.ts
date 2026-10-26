@@ -1520,6 +1520,8 @@ export type AutopilotSettings = {
   winBack: { enabled: boolean; silentHours: number }
   /** Ask how it went (and for a review) this many days after an order is fulfilled. */
   afterDelivery: { enabled: boolean; afterDays: number }
+  /** The daily ops round: the AI reviews the shop at this local time and acts within these rules. */
+  morningRound: { enabled: boolean; time: string }
   /** No customer messages between these local times (shop time zone). */
   quietHours: { from: string; to: string }
 }
@@ -1530,6 +1532,8 @@ export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   codCheck: { enabled: true },
   winBack: { enabled: false, silentHours: 8 },
   afterDelivery: { enabled: false, afterDays: 2 },
+  // Before the default 08:00 Telegram summary, so the summary includes it.
+  morningRound: { enabled: true, time: '07:30' },
   quietHours: { from: '21:00', to: '08:00' },
 }
 
@@ -1545,6 +1549,7 @@ export const autopilotSettingsBody = z.object({
   codCheck: z.object({ enabled: z.boolean() }),
   winBack: z.object({ enabled: z.boolean(), silentHours: z.number().min(2).max(72) }),
   afterDelivery: z.object({ enabled: z.boolean(), afterDays: z.number().int().min(1).max(30) }),
+  morningRound: z.object({ enabled: z.boolean(), time: quietClock }),
   quietHours: z.object({ from: quietClock, to: quietClock }),
 })
 
@@ -1625,3 +1630,14 @@ export type OwnerQuestion = {
 }
 
 export const answerQuestionBody = z.object({ answer: z.string().trim().min(1, 'Write your answer').max(2000) })
+
+/** One daily ops round: what the AI found and did, in its own words. */
+export type OpsRound = {
+  id: string
+  ranOn: string
+  status: 'running' | 'done' | 'failed'
+  report: string
+  actions: { kind: 'reminded' | 'assigned' | 'goal'; detail: string }[]
+  hasTrace: boolean
+  createdAt: string
+}

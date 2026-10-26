@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { explainTrace } from '@omni/ai'
+import { explainTrace, runTodaysRound } from '@omni/ai'
 import {
   aiSettings,
   and,
@@ -14,11 +14,19 @@ import {
   goalEvents,
   goals,
   inArray,
+  opsRounds,
   orders,
   sql,
   startGoal,
 } from '@omni/db'
-import { autopilotSettingsBody, createGoalBody, type GoalEventItem, type GoalItem, type GoalStatus } from '@omni/shared'
+import {
+  autopilotSettingsBody,
+  createGoalBody,
+  type GoalEventItem,
+  type GoalItem,
+  type GoalStatus,
+  type OpsRound,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -108,6 +116,40 @@ export function goalRoutes({ db }: { db: Db }) {
   })
 
   app.get('/autopilot', async (c) => c.json(await getAutopilot(db)))
+
+  // The latest morning rounds, newest first.
+  app.get('/rounds', async (c) => {
+    const rows = await db.select().from(opsRounds).orderBy(desc(opsRounds.createdAt)).limit(7)
+    return c.json(
+      rows.map(
+        (r): OpsRound => ({
+          id: r.id,
+          ranOn: r.ranOn,
+          status: r.status,
+          report: r.report,
+          actions: r.actions,
+          hasTrace: Boolean(r.aiTraceId),
+          createdAt: r.createdAt.toISOString(),
+        }),
+      ),
+    )
+  })
+
+  // "Run now": today's round again, waiting for the result (about half a minute).
+  app.post('/rounds/run', can('update', 'Workspace'), async (c) => {
+    const round = await runTodaysRound({ again: true })
+    return round ? c.json({ ok: true }) : c.json({ error: 'A round is already running' }, 409)
+  })
+
+  app.get('/rounds/:id/explain', async (c) => {
+    const [round] = await db
+      .select({ traceId: opsRounds.aiTraceId })
+      .from(opsRounds)
+      .where(eq(opsRounds.id, c.req.param('id')))
+    if (!round?.traceId) return c.json({ error: 'No AI trace for this round' }, 404)
+    const explained = await explainTrace(round.traceId)
+    return explained ? c.json(explained) : c.json({ error: 'The trace is no longer available' }, 404)
+  })
 
   app.put('/autopilot', can('update', 'Workspace'), zValidator('json', autopilotSettingsBody), async (c) => {
     await getAiSettings(db)

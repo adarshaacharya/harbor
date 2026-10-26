@@ -15,8 +15,10 @@ import {
   inShop,
   members,
   OrderError,
+  opsRounds,
   ownerQuestions,
   requireShopId,
+  shopDate,
   sql,
   telegramBots,
   telegramLinks,
@@ -270,6 +272,11 @@ export async function buildDigest(db: Db) {
     low.length ? `Low stock: ${low.map((l) => `${escapeTelegram(l.name)} (${l.stock})`).join(', ')}` : '',
   ].filter(Boolean)
   if (todo.length) lines.push('', '<b>Needs you</b>', ...todo.map((t) => `• ${t}`))
+  const [round] = await db
+    .select({ report: opsRounds.report })
+    .from(opsRounds)
+    .where(and(eq(opsRounds.ranOn, shopDate(shop.timezone)), eq(opsRounds.status, 'done')))
+  if (round?.report) lines.push('', '<b>My morning round</b>', escapeTelegram(round.report))
   else lines.push('', 'Nothing needs you right now. 🙌')
   lines.push('', 'Reply here to ask me anything.')
   return lines.join('\n')

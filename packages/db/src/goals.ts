@@ -21,6 +21,7 @@ export async function getAutopilot(db: Db): Promise<AutopilotSettings> {
     codCheck: { ...DEFAULT_AUTOPILOT.codCheck, ...saved?.codCheck },
     winBack: { ...DEFAULT_AUTOPILOT.winBack, ...saved?.winBack },
     afterDelivery: { ...DEFAULT_AUTOPILOT.afterDelivery, ...saved?.afterDelivery },
+    morningRound: { ...DEFAULT_AUTOPILOT.morningRound, ...saved?.morningRound },
     quietHours: { ...DEFAULT_AUTOPILOT.quietHours, ...saved?.quietHours },
   }
 }
@@ -82,3 +83,7 @@ export const activeGoals = (db: Db, conversationId: string) =>
     .from(goals)
     .where(and(eq(goals.conversationId, conversationId), eq(goals.status, 'active')))
     .orderBy(desc(goals.createdAt))
+
+/** Today's local date in the shop's time zone, e.g. "2026-10-27". */
+export const shopDate = (timezone: string, at = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)

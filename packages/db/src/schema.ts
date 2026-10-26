@@ -14,6 +14,7 @@ import type {
   GoalEventItem,
   GoalKind,
   GoalStatus,
+  OpsRound,
   SentTemplate,
   TemplateComponent,
 } from '@omni/shared'
@@ -950,4 +951,21 @@ export const ownerQuestions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('owner_questions_conversation_idx').on(t.conversationId, t.status)],
+)
+
+/** The AI's daily look over the shop: one per shop per local day. */
+export const opsRounds = pgTable(
+  'ops_rounds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Local date (shop time zone), e.g. 2026-10-27. */
+    ranOn: text('ran_on').notNull(),
+    status: text('status').$type<OpsRound['status']>().notNull().default('running'),
+    report: text('report').notNull().default(''),
+    actions: jsonb('actions').$type<OpsRound['actions']>().notNull().default([]),
+    aiTraceId: text('ai_trace_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('ops_rounds_day_uq').on(t.shopId, t.ranOn)],
 )

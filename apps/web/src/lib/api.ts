@@ -43,6 +43,7 @@ import type {
   MessageItem,
   MessageTemplate,
   NotificationList,
+  OpsRound,
   OrderActionBody,
   OrderStatus,
   OrderView,
@@ -644,3 +645,14 @@ export const answerQuestion = (id: string, answer: string) =>
   request<{ ok: true }>(`/questions/${id}/answer`, { method: 'POST', body: JSON.stringify({ answer }) })
 
 export const dismissQuestion = (id: string) => request<{ ok: true }>(`/questions/${id}/dismiss`, { method: 'POST' })
+
+export const roundsQuery = queryOptions({ queryKey: ['rounds'], queryFn: () => request<OpsRound[]>('/goals/rounds') })
+
+export const runRound = () => request<{ ok: true }>('/goals/rounds/run', { method: 'POST' })
+
+export const explainRoundQuery = (roundId: string) =>
+  queryOptions({
+    queryKey: ['explain', 'round', roundId],
+    queryFn: () => request<AiRunExplanation>(`/goals/rounds/${roundId}/explain`),
+    staleTime: Number.POSITIVE_INFINITY,
+  })

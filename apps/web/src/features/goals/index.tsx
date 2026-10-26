@@ -21,6 +21,7 @@ import { autopilotQuery, goalStatsQuery, goalsQuery, saveAutopilot, workspaceQue
 import { cn } from '@/lib/utils'
 import { GoalSheet } from './goal-sheet'
 import { GOAL_KIND_LABEL, GOAL_STATUS_LABEL, nextStep } from './labels'
+import { MorningRound } from './morning-round'
 
 const KIND_ICON = {
   collect_payment: CreditCard,
@@ -68,7 +69,8 @@ export function Autopilot() {
       <StatStrip stats={strip} />
       <div className="grid gap-6 px-4 pt-5 pb-10 md:px-7 @min-[1100px]/autopilot:grid-cols-[minmax(0,1fr)_340px]">
         <section className="flex min-w-0 flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
+          <MorningRound />
+          <div className="mt-2 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-foreground">Goals</h2>
             <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
               <TabsList>
@@ -149,6 +151,7 @@ const rulesForm = z.object({
     enabled: z.boolean(),
     afterDays: z.string().transform(Number).pipe(z.number().int().min(1).max(30)),
   }),
+  morningRound: autopilotSettingsBody.shape.morningRound,
   quietHours: autopilotSettingsBody.shape.quietHours,
 })
 
@@ -163,6 +166,7 @@ const asForm = (s: AutopilotSettings) => ({
   codCheck: s.codCheck,
   winBack: { enabled: s.winBack.enabled, silentHours: String(s.winBack.silentHours) },
   afterDelivery: { enabled: s.afterDelivery.enabled, afterDays: String(s.afterDelivery.afterDays) },
+  morningRound: s.morningRound,
   quietHours: s.quietHours,
 })
 
@@ -199,6 +203,7 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
         codCheck: value.codCheck,
         winBack: { enabled: value.winBack.enabled, silentHours: Number(value.winBack.silentHours) },
         afterDelivery: { enabled: value.afterDelivery.enabled, afterDays: Number(value.afterDelivery.afterDays) },
+        morningRound: value.morningRound,
         quietHours: value.quietHours,
       }),
   })
@@ -279,6 +284,33 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
               />
             )}
           </form.AppField>
+          <div className="flex flex-col gap-3">
+            <form.AppField name="morningRound.enabled">
+              {(field) => (
+                <field.SwitchField
+                  label="Morning round"
+                  description="Once a day the AI reviews the shop, reminds teammates, assigns waiting chats and starts follow-ups. It never messages customers itself."
+                  disabled={!canEdit}
+                />
+              )}
+            </form.AppField>
+            <form.Field name="morningRound.time">
+              {(field) => (
+                <div className="flex items-center gap-2 ps-0.5 text-xs text-muted-foreground">
+                  At
+                  <Input
+                    type="time"
+                    aria-label="Morning round time"
+                    value={field.state.value}
+                    disabled={!canEdit}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    className="h-8 w-28"
+                  />
+                  your time
+                </div>
+              )}
+            </form.Field>
+          </div>
           <form.AppField name="codCheck.enabled">
             {(field) => (
               <field.SwitchField

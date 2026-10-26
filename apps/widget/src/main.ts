@@ -38,6 +38,8 @@ class OmnichannelWidget extends HTMLElement {
   private unread = 0
   private seenCount = 0
   private typingSince = 0
+  /** "team" once a teammate handles the chat: no instant-reply promise and no typing dots. */
+  private mode: 'ai' | 'team' = 'ai'
   private timer: ReturnType<typeof setTimeout> | undefined
   private readonly root: ShadowRoot
 
@@ -97,9 +99,21 @@ class OmnichannelWidget extends HTMLElement {
       const res = await fetch(`${this.api}/api/widget/${this.key}/messages`, {
         headers: { Authorization: `Bearer ${this.token}` },
       })
-      if (res.ok) this.receive((await res.json()) as WidgetMessage[])
+      if (res.ok) {
+        this.setMode(res.headers.get('X-Chat-Mode') === 'team' ? 'team' : 'ai')
+        this.receive((await res.json()) as WidgetMessage[])
+      }
     } catch {}
     this.timer = setTimeout(() => void this.poll(), this.open ? OPEN_POLL_MS : CLOSED_POLL_MS)
+  }
+
+  private setMode(mode: 'ai' | 'team') {
+    if (mode === this.mode) return
+    this.mode = mode
+    if (mode === 'team') this.typingSince = 0
+    const subtitle = this.root.querySelector('.subtitle')
+    if (subtitle) subtitle.textContent = mode === 'ai' ? 'Replies in seconds' : 'A teammate will reply soon'
+    this.renderMessages()
   }
 
   private receive(next: WidgetMessage[]) {
@@ -126,7 +140,8 @@ class OmnichannelWidget extends HTMLElement {
     const id = `local-${Date.now()}`
     const previews = files.map((f) => URL.createObjectURL(f))
     this.pending.push({ id, content: text, previews })
-    this.typingSince = Date.now()
+    // Only the AI answers in seconds; a teammate's reply should not be promised with typing dots.
+    if (this.mode === 'ai') this.typingSince = Date.now()
     this.renderMessages()
     const fail = (message: string) => {
       for (const url of previews) URL.revokeObjectURL(url)

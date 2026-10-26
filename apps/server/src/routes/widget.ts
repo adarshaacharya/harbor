@@ -7,6 +7,7 @@ import {
   conversations,
   type Db,
   eq,
+  getAiSettingsCached,
   inArray,
   inboxes,
   inShop,
@@ -36,7 +37,15 @@ type Deps = { db: Db; boss: PgBoss; secret: string }
  */
 export function widgetRoutes({ db, boss, secret }: Deps) {
   const app = new Hono()
-  app.use('*', cors({ origin: '*', allowHeaders: ['Content-Type', 'Authorization'], allowMethods: ['GET', 'POST'] }))
+  app.use(
+    '*',
+    cors({
+      origin: '*',
+      allowHeaders: ['Content-Type', 'Authorization'],
+      allowMethods: ['GET', 'POST'],
+      exposeHeaders: ['X-Chat-Mode'],
+    }),
+  )
   // The widget key says which shop's inbox this is; everything after runs inside that shop.
   app.use('/:key/*', async (c, next) => {
     const [inbox] = await db
@@ -111,13 +120,19 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .select({ contactId: contactIdentities.contactId })
       .from(contactIdentities)
       .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
+    // "ai" while the AI answers, "team" once a teammate handles the chat: the widget then stops promising
+    // instant replies.
+    const aiOn = inbox.aiEnabled && (await getAiSettingsCached(db)).enabled
+    c.header('X-Chat-Mode', aiOn ? 'ai' : 'team')
     if (!identity) return c.json([])
 
     const convIds = await db
-      .select({ id: conversations.id })
+      .select({ id: conversations.id, aiEnabled: conversations.aiEnabled, lastMessageAt: conversations.lastMessageAt })
       .from(conversations)
       .where(and(eq(conversations.inboxId, inbox.id), eq(conversations.contactId, identity.contactId)))
     if (convIds.length === 0) return c.json([])
+    const latest = [...convIds].sort((a, b) => (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0))[0]
+    if (latest && !latest.aiEnabled) c.header('X-Chat-Mode', 'team')
 
     const rows = await db
       .select()

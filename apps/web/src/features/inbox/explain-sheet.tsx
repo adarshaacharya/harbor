@@ -4,7 +4,7 @@ import { ChevronRight, CircleAlert, CircleCheck, Lightbulb, Sparkles } from 'luc
 import { type ReactNode, useState } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { explainGoalEventQuery, explainQuery } from '@/lib/api'
+import { explainGoalEventQuery, explainQuery, explainRoundQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`)
@@ -87,18 +87,25 @@ function Step({ step }: { step: AiRunStep }) {
 export function ExplainSheet({
   messageId,
   goalEventId = null,
+  roundId = null,
   onClose,
 }: {
   messageId: string | null
   /** A goal step that sent no message (it waited, finished or gave up). */
   goalEventId?: string | null
+  /** A morning round of the ops agent. */
+  roundId?: string | null
   onClose: () => void
 }) {
   const byMessage = useQuery({ ...explainQuery(messageId ?? ''), enabled: Boolean(messageId) })
   const byGoalEvent = useQuery({ ...explainGoalEventQuery(goalEventId ?? ''), enabled: Boolean(goalEventId) })
-  const { data, isPending, error } = goalEventId ? byGoalEvent : byMessage
+  const byRound = useQuery({ ...explainRoundQuery(roundId ?? ''), enabled: Boolean(roundId) })
+  const { data, isPending, error } = roundId ? byRound : goalEventId ? byGoalEvent : byMessage
   return (
-    <Sheet open={messageId !== null || goalEventId !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet
+      open={messageId !== null || goalEventId !== null || roundId !== null}
+      onOpenChange={(open) => !open && onClose()}
+    >
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="border-b px-4 py-3.5">
           <SheetTitle className="flex items-center gap-2">
