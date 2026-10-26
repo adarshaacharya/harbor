@@ -1491,7 +1491,14 @@ export type AiRunExplanation = {
 
 // --- Autopilot: goals the AI keeps working on across hours and days ---------------------------------
 
-export const GOAL_KINDS = ['collect_payment', 'restock_notice', 'custom'] as const
+export const GOAL_KINDS = [
+  'collect_payment',
+  'restock_notice',
+  'custom',
+  'confirm_cod',
+  'win_back',
+  'after_delivery',
+] as const
 export type GoalKind = (typeof GOAL_KINDS)[number]
 export const GOAL_STATUSES = ['active', 'done', 'failed', 'cancelled'] as const
 export type GoalStatus = (typeof GOAL_STATUSES)[number]
@@ -1507,6 +1514,12 @@ export type AutopilotSettings = {
     maxReminders: number
   }
   restockNotice: { enabled: boolean }
+  /** Before dispatching a cash-on-delivery order, confirm address and time with the customer. */
+  codCheck: { enabled: boolean }
+  /** One friendly nudge to people who chatted but never ordered and went quiet this many hours ago. */
+  winBack: { enabled: boolean; silentHours: number }
+  /** Ask how it went (and for a review) this many days after an order is fulfilled. */
+  afterDelivery: { enabled: boolean; afterDays: number }
   /** No customer messages between these local times (shop time zone). */
   quietHours: { from: string; to: string }
 }
@@ -1514,6 +1527,9 @@ export type AutopilotSettings = {
 export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   collectPayment: { enabled: true, firstAfterHours: 3, gapHours: 20, maxReminders: 2 },
   restockNotice: { enabled: true },
+  codCheck: { enabled: true },
+  winBack: { enabled: false, silentHours: 8 },
+  afterDelivery: { enabled: false, afterDays: 2 },
   quietHours: { from: '21:00', to: '08:00' },
 }
 
@@ -1526,6 +1542,9 @@ export const autopilotSettingsBody = z.object({
     maxReminders: z.number().int().min(1).max(5),
   }),
   restockNotice: z.object({ enabled: z.boolean() }),
+  codCheck: z.object({ enabled: z.boolean() }),
+  winBack: z.object({ enabled: z.boolean(), silentHours: z.number().min(2).max(72) }),
+  afterDelivery: z.object({ enabled: z.boolean(), afterDays: z.number().int().min(1).max(30) }),
   quietHours: z.object({ from: quietClock, to: quietClock }),
 })
 

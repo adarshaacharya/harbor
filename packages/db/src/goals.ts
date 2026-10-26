@@ -18,6 +18,9 @@ export async function getAutopilot(db: Db): Promise<AutopilotSettings> {
   return {
     collectPayment: { ...DEFAULT_AUTOPILOT.collectPayment, ...saved?.collectPayment },
     restockNotice: { ...DEFAULT_AUTOPILOT.restockNotice, ...saved?.restockNotice },
+    codCheck: { ...DEFAULT_AUTOPILOT.codCheck, ...saved?.codCheck },
+    winBack: { ...DEFAULT_AUTOPILOT.winBack, ...saved?.winBack },
+    afterDelivery: { ...DEFAULT_AUTOPILOT.afterDelivery, ...saved?.afterDelivery },
     quietHours: { ...DEFAULT_AUTOPILOT.quietHours, ...saved?.quietHours },
   }
 }

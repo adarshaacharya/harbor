@@ -4,7 +4,7 @@ import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { BellRing, CreditCard, PackageCheck, Target } from 'lucide-react'
+import { BellRing, CreditCard, HeartHandshake, PackageCheck, Star, Target, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -22,7 +22,14 @@ import { cn } from '@/lib/utils'
 import { GoalSheet } from './goal-sheet'
 import { GOAL_KIND_LABEL, GOAL_STATUS_LABEL, nextStep } from './labels'
 
-const KIND_ICON = { collect_payment: CreditCard, restock_notice: PackageCheck, custom: Target } as const
+const KIND_ICON = {
+  collect_payment: CreditCard,
+  restock_notice: PackageCheck,
+  custom: Target,
+  confirm_cod: Truck,
+  win_back: HeartHandshake,
+  after_delivery: Star,
+} as const
 
 const STATUS_TONE: Record<GoalItem['status'], 'ai' | 'success' | 'danger' | 'muted'> = {
   active: 'ai',
@@ -133,6 +140,15 @@ const rulesForm = z.object({
     maxReminders: z.string().transform(Number).pipe(z.number().int().min(1).max(5)),
   }),
   restockNotice: autopilotSettingsBody.shape.restockNotice,
+  codCheck: autopilotSettingsBody.shape.codCheck,
+  winBack: z.object({
+    enabled: z.boolean(),
+    silentHours: z.string().transform(Number).pipe(z.number().min(2).max(72)),
+  }),
+  afterDelivery: z.object({
+    enabled: z.boolean(),
+    afterDays: z.string().transform(Number).pipe(z.number().int().min(1).max(30)),
+  }),
   quietHours: autopilotSettingsBody.shape.quietHours,
 })
 
@@ -144,6 +160,9 @@ const asForm = (s: AutopilotSettings) => ({
     maxReminders: String(s.collectPayment.maxReminders),
   },
   restockNotice: s.restockNotice,
+  codCheck: s.codCheck,
+  winBack: { enabled: s.winBack.enabled, silentHours: String(s.winBack.silentHours) },
+  afterDelivery: { enabled: s.afterDelivery.enabled, afterDays: String(s.afterDelivery.afterDays) },
   quietHours: s.quietHours,
 })
 
@@ -177,16 +196,27 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
           maxReminders: Number(value.collectPayment.maxReminders),
         },
         restockNotice: value.restockNotice,
+        codCheck: value.codCheck,
+        winBack: { enabled: value.winBack.enabled, silentHours: Number(value.winBack.silentHours) },
+        afterDelivery: { enabled: value.afterDelivery.enabled, afterDays: Number(value.afterDelivery.afterDays) },
         quietHours: value.quietHours,
       }),
   })
   const dirty = useStore(form.store, (s) => s.isDirty)
   const paymentsOn = useStore(form.store, (s) => s.values.collectPayment.enabled)
+  const winBackOn = useStore(form.store, (s) => s.values.winBack.enabled)
+  const afterDeliveryOn = useStore(form.store, (s) => s.values.afterDelivery.enabled)
 
   const numberField = (
-    name: 'collectPayment.firstAfterHours' | 'collectPayment.gapHours' | 'collectPayment.maxReminders',
+    name:
+      | 'collectPayment.firstAfterHours'
+      | 'collectPayment.gapHours'
+      | 'collectPayment.maxReminders'
+      | 'winBack.silentHours'
+      | 'afterDelivery.afterDays',
     label: string,
     suffix: string,
+    on = paymentsOn,
   ) => (
     <form.Field name={name}>
       {(field) => (
@@ -199,7 +229,7 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
               id={field.name}
               inputMode="decimal"
               value={field.state.value}
-              disabled={!canEdit || !paymentsOn}
+              disabled={!canEdit || !on}
               onBlur={field.handleBlur}
               onChange={(e) => field.handleChange(e.target.value)}
               aria-invalid={!field.state.meta.isValid}
@@ -249,6 +279,43 @@ function RulesForm({ settings }: { settings: AutopilotSettings }) {
               />
             )}
           </form.AppField>
+          <form.AppField name="codCheck.enabled">
+            {(field) => (
+              <field.SwitchField
+                label="Check cash-on-delivery orders"
+                description="Before a confirmed cash-on-delivery order goes out, the AI confirms the address, phone and a good time. If they want to cancel, you are told."
+                disabled={!canEdit}
+              />
+            )}
+          </form.AppField>
+          <div className="flex flex-col gap-3">
+            <form.AppField name="winBack.enabled">
+              {(field) => (
+                <field.SwitchField
+                  label="Win back quiet leads"
+                  description="One friendly nudge to someone who chatted but never ordered and went quiet. Never again for 30 days."
+                  disabled={!canEdit}
+                />
+              )}
+            </form.AppField>
+            <div className={cn('ps-0.5', !winBackOn && 'opacity-50')}>
+              {numberField('winBack.silentHours', 'After quiet for', 'hours', winBackOn)}
+            </div>
+          </div>
+          <div className="flex flex-col gap-3">
+            <form.AppField name="afterDelivery.enabled">
+              {(field) => (
+                <field.SwitchField
+                  label="Follow up after delivery"
+                  description="Asks how the order went, invites a review or photo, and mentions what goes with it."
+                  disabled={!canEdit}
+                />
+              )}
+            </form.AppField>
+            <div className={cn('ps-0.5', !afterDeliveryOn && 'opacity-50')}>
+              {numberField('afterDelivery.afterDays', 'Days after it went out', 'days', afterDeliveryOn)}
+            </div>
+          </div>
           <Field>
             <FieldLabel className="flex items-center gap-1.5">
               <BellRing className="size-3.5 text-muted-foreground" />

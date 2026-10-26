@@ -5,6 +5,9 @@ export const GOAL_KIND_LABEL: Record<GoalItem['kind'], string> = {
   collect_payment: 'Collect payment',
   restock_notice: 'Back-in-stock alert',
   custom: 'Goal from a teammate',
+  confirm_cod: 'Cash-on-delivery check',
+  win_back: 'Quiet lead',
+  after_delivery: 'After delivery',
 }
 
 export const GOAL_STATUS_LABEL: Record<GoalItem['status'], string> = {
