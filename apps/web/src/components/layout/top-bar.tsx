@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Search, Sparkles, Zap } from 'lucide-react'
+import { useState } from 'react'
 import { useSearch } from '@/context/search-provider'
+import { AssistantSheet } from '@/features/assistant/assistant-sheet'
 import { NotificationBell } from '@/features/notifications/bell'
 import { aiSettingsQuery, inboxesQuery, workspaceQuery } from '@/lib/api'
 import { UserMenu } from './user-menu'
@@ -9,6 +11,7 @@ import { UserMenu } from './user-menu'
 /** Shop name, search and whether the AI is answering, above every page. */
 export function TopBar() {
   const { setOpen } = useSearch()
+  const [asking, setAsking] = useState(false)
   const { data: workspace } = useQuery(workspaceQuery)
   const { data: inboxes = [] } = useQuery(inboxesQuery)
   const { data: ai } = useQuery(aiSettingsQuery)
@@ -49,8 +52,25 @@ export function TopBar() {
             : 'AI assistant off'}
         </Link>
       )}
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        aria-label="Ask your shop"
+        title="Ask your shop"
+        className="hidden size-8 items-center justify-center rounded-lg text-ai transition-colors hover:bg-ai-soft md:flex"
+      >
+        <Sparkles className="size-4" />
+      </button>
       <NotificationBell className="hidden md:flex" />
       <div className="ms-auto flex items-center gap-1 md:hidden">
+        <button
+          type="button"
+          onClick={() => setAsking(true)}
+          aria-label="Ask your shop"
+          className="flex size-11 items-center justify-center text-ai"
+        >
+          <Sparkles className="size-4.5" />
+        </button>
         <NotificationBell className="size-11" />
         <button
           type="button"
@@ -62,6 +82,7 @@ export function TopBar() {
         </button>
         <UserMenu side="bottom" />
       </div>
+      <AssistantSheet open={asking} onOpenChange={setAsking} />
     </header>
   )
 }

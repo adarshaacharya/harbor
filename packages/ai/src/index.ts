@@ -5,6 +5,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import { PostgresStore } from '@mastra/pg'
 import type { Channel } from '@omni/shared'
 import { salesAgent } from './agents/sales-agent.ts'
+import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 
 export { resolveModel } from './agents/sales-agent.ts'
 export { REWRITE_MODES, type RewriteMode, rewriteDraft, suggestReply, summarizeChat } from './copilot.ts'
@@ -149,4 +150,24 @@ export async function commentReply(comment: CommentContext) {
     .filter(Boolean)
     .at(-1)
   return (text ?? result.text).trim()
+}
+
+export type AssistantTurn = ChatTurn
+
+/** One turn of the owner assistant, run as the signed-in teammate. */
+export async function askShopAssistant(history: AssistantTurn[], who: AssistantContext) {
+  const requestContext = new RequestContext<AssistantContext>()
+  requestContext.set('userId', who.userId)
+  requestContext.set('userName', who.userName)
+  requestContext.set('role', who.role)
+  requestContext.set('queue', who.queue)
+  const result = await shopAssistant().generate(history, { requestContext, maxSteps: 8 })
+  const text = result.steps
+    .map((s) => s.text?.trim())
+    .filter(Boolean)
+    .at(-1)
+  return {
+    text: (text ?? result.text).trim(),
+    tools: result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload.toolName)),
+  }
 }

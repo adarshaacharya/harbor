@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { resolveModel, rewriteDraft, testModel, testReply } from '@omni/ai'
+import { askShopAssistant, resolveModel, rewriteDraft, testModel, testReply } from '@omni/ai'
 import {
   type AiSettingsRow,
   aiSettings,
@@ -19,6 +19,7 @@ import {
   updateAiSettingsBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
+import type { PgBoss } from 'pg-boss'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -49,7 +50,7 @@ export function modelError(err: unknown) {
   return message.split('\n')[0]?.slice(0, 200) ?? 'The model did not answer'
 }
 
-export function aiRoutes({ db }: { db: Db }) {
+export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/settings', can('read', 'Workspace'), async (c) => c.json(toSettings(await getAiSettings(db))))
@@ -147,6 +148,22 @@ export function aiRoutes({ db }: { db: Db }) {
             error: res.status === 401 ? 'The API key was not accepted' : `The provider answered ${res.status}`,
           },
     )
+  })
+
+  // The owner assistant, run as the signed-in teammate so their role limits what it can change.
+  app.post('/assistant', zValidator('json', playgroundBody), async (c) => {
+    const user = c.get('user')
+    try {
+      const reply = await askShopAssistant(c.req.valid('json').messages, {
+        userId: user.id,
+        userName: user.name,
+        role: user.role,
+        queue: boss,
+      })
+      return c.json(reply)
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
+    }
   })
 
   // Teammates' copilot: rewrite a draft before sending.
