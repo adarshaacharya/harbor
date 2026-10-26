@@ -14,6 +14,7 @@
     "@omni/channels": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/shared": "workspace:*",
+    "@omni/storage": "workspace:*",
     "pg-boss": "^12.38.0"
   },
   "devDependencies": {

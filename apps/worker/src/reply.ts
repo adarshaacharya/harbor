@@ -1,15 +1,26 @@
 import { type ChatTurn, generateReply } from '@omni/ai'
 import { and, contactIdentities, conversations, type Db, desc, eq, gt, inboxes, messages, ne } from '@omni/db'
-import { QUEUES, type SendMessageJob } from '@omni/shared'
+import { type Attachment, attachmentLabel, QUEUES, type SendMessageJob } from '@omni/shared'
+import { mimeTypeOf, readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import type { Adapters } from './inbound.ts'
 
 const HISTORY_LIMIT = 30
+// WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
+const MAX_CAPTION = 1024
+
+/** "[Customer sent a photo]" / "[Sent 2 photos]": the model cannot see files, but should know they were there. */
+function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
+  if (attachments.length === 0) return ''
+  const label = attachmentLabel(attachments[0]?.type ?? '').toLowerCase()
+  const what = attachments.length === 1 ? `a ${label}` : `${attachments.length} ${label}s`
+  return fromCustomer ? `[Customer sent ${what}]` : `[Sent ${what}]`
+}
 
 /** The latest part of the chat, oldest first. Notes and activity lines stay out. */
 async function chatHistory(db: Db, conversationId: string): Promise<ChatTurn[]> {
   const rows = await db
-    .select({ senderType: messages.senderType, content: messages.content })
+    .select({ senderType: messages.senderType, content: messages.content, attachments: messages.attachments })
     .from(messages)
     .where(
       and(
@@ -22,8 +33,12 @@ async function chatHistory(db: Db, conversationId: string): Promise<ChatTurn[]> 
     .limit(HISTORY_LIMIT)
   return rows
     .reverse()
-    .filter((m) => m.content.trim())
-    .map((m) => ({ role: m.senderType === 'contact' ? 'user' : 'assistant', content: m.content }))
+    .map((m): ChatTurn => {
+      const fromCustomer = m.senderType === 'contact'
+      const content = [describeFiles(m.attachments, fromCustomer), m.content.trim()].filter(Boolean).join('\n')
+      return { role: fromCustomer ? 'user' : 'assistant', content }
+    })
+    .filter((m) => m.content)
 }
 
 async function hasNewerCustomerMessage(db: Db, conversationId: string, after: Date) {
@@ -52,16 +67,23 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
 
   const history = await chatHistory(db, conversationId)
   if (history.at(-1)?.role !== 'user') return // someone already answered
-  const { text } = await generateReply({ conversationId, contactId: conversation.contactId, history })
+  const { text, photos } = await generateReply({ conversationId, contactId: conversation.contactId, history })
 
   // The agent may have handed over during the run; a handover reply is still sent to the customer.
-  if (!text.trim()) return
+  if (!text.trim() && photos.length === 0) return
   // The customer wrote again while the AI was thinking; that message's job answers everything.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.createdAt)) return
 
   const [reply] = await db
     .insert(messages)
-    .values({ conversationId, direction: 'outbound', senderType: 'ai', content: text, status: 'pending' })
+    .values({
+      conversationId,
+      direction: 'outbound',
+      senderType: 'ai',
+      content: text,
+      attachments: photos.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
+      status: 'pending',
+    })
     .returning({ id: messages.id })
   if (!reply) return
 
@@ -103,11 +125,27 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
   }
 
   try {
-    const { externalId } = await adapter.sendText({
-      accountId: row.inbox.externalAccountId,
-      to: identity.externalId,
-      text: row.message.content,
-    })
+    const target = { accountId: row.inbox.externalAccountId, to: identity.externalId }
+    const { content, attachments } = row.message
+    const files = adapter.sendMedia ? attachments.filter((a) => a.url) : []
+    // Photos first, the text as the caption of the last one when it fits, like a person sharing photos.
+    const caption = content && content.length <= MAX_CAPTION ? content : undefined
+    let externalId = ''
+    for (const [i, file] of files.entries()) {
+      const last = i === files.length - 1
+      const sent = await adapter.sendMedia?.({
+        ...target,
+        type: file.type === 'image' ? 'image' : 'document',
+        file: { ...(await readUpload(file.url ?? '')), name: file.name },
+        caption: last ? caption : undefined,
+      })
+      externalId = sent?.externalId ?? externalId
+    }
+    if (content && (files.length === 0 || !caption)) {
+      externalId = (await adapter.sendText({ ...target, text: content })).externalId
+    }
+    // Clients that read files back themselves (the widget) still need an id for an image-only message.
+    if (!externalId) externalId = (await adapter.sendText({ ...target, text: content })).externalId
     await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
   } catch (err) {
     await db

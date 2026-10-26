@@ -14,7 +14,10 @@ export type InboundMessage = {
   timestamp: Date
   type: string
   text: string
-  media?: { id: string; mimeType?: string }
+  /** A file still held by the channel; the worker downloads and stores it. */
+  media?: { id: string; mimeType?: string; name?: string }
+  /** Photos already stored under /uploads (the website widget uploads them first). */
+  images?: string[]
 }
 
 export type StatusUpdate = {
@@ -33,10 +36,24 @@ export type OutboundText = {
   text: string
 }
 
+export type OutboundMedia = {
+  accountId: string
+  to: string
+  type: 'image' | 'document'
+  file: { bytes: Uint8Array; mimeType: string; name?: string }
+  caption?: string
+}
+
+export type DownloadedMedia = { bytes: Uint8Array; mimeType: string }
+
 export interface ChannelAdapter {
   channel: Channel
   /** Checks the webhook signature against the raw request body. */
   verifySignature(rawBody: string, signatureHeader: string | undefined): boolean
   parseWebhook(payload: unknown): InboundEvent[]
   sendText(message: OutboundText): Promise<{ externalId: string }>
+  /** Channels that deliver files themselves. Without it, files are stored and read by the client (widget). */
+  sendMedia?(message: OutboundMedia): Promise<{ externalId: string }>
+  /** Channels that hold inbound files until we fetch them. */
+  downloadMedia?(mediaId: string, maxBytes: number): Promise<DownloadedMedia>
 }

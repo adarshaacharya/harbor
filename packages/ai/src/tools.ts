@@ -3,23 +3,29 @@ import {
   conversations,
   eq,
   getDb,
+  getProduct,
   labels,
   listOrders,
   mergeCustomerProfile,
+  notifyTeam,
+  notifyUsers,
   OrderError,
   placeOrder,
   searchProducts,
   sql,
 } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { formatMoney, MAX_MESSAGE_IMAGES } from '@omni/shared'
 import { z } from 'zod'
 
 /** Request-context keys the worker sets before each agent run. */
 export type AgentContext = { conversationId: string; contactId: string }
 
+/** Photos the agent picked during a run; they go out with its reply. */
+export type ReplyPhotos = string[]
+
 type ToolContext = { requestContext?: { get(key: string): unknown } }
 
-function fromContext(context: ToolContext, key: keyof AgentContext) {
+function fromContext(context: ToolContext, key: 'conversationId' | 'contactId') {
   const id = context.requestContext?.get(key)
   if (typeof id !== 'string') throw new Error(`${key} missing from request context`)
   return id
@@ -60,10 +66,16 @@ export const handoverTool = createTool({
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ reason }, context) => {
     const conversationId = conversationIdFrom(context)
-    await getDb()
+    const db = getDb()
+    const [conversation] = await db
       .update(conversations)
       .set({ aiEnabled: false, status: 'pending' })
       .where(eq(conversations.id, conversationId))
+      .returning({ assigneeUserId: conversations.assigneeUserId })
+    // The assignee hears about it; an unassigned chat goes to the whole team.
+    const notice = { kind: 'handover', conversationId, actorType: 'ai', body: reason } as const
+    if (conversation?.assigneeUserId) await notifyUsers(db, [conversation.assigneeUserId], notice)
+    else await notifyTeam(db, notice)
     console.info(`[ai] handover on ${conversationId}: ${reason}`)
     return { ok: true }
   },
@@ -80,9 +92,11 @@ export const searchProductsTool = createTool({
   outputSchema: z.object({
     results: z.array(
       z.object({
+        productId: z.string(),
         name: z.string(),
         description: z.string().nullable(),
         currency: z.string(),
+        photos: z.number().describe('How many photos send-product-photos can send'),
         variants: z.array(
           z.object({
             variantId: z.string(),
@@ -99,9 +113,11 @@ export const searchProductsTool = createTool({
     const found = await searchProducts(getDb(), query)
     return {
       results: found.map((p) => ({
+        productId: p.id,
         name: p.name,
         description: p.description,
         currency: p.currency,
+        photos: p.images.length,
         variants: p.variants.map((v) => ({
           variantId: v.id,
           label: v.label,
@@ -111,6 +127,31 @@ export const searchProductsTool = createTool({
         })),
       })),
     }
+  },
+})
+
+export const sendProductPhotosTool = createTool({
+  id: 'send-product-photos',
+  description:
+    'Attach photos of a product to your reply, when the customer asks to see it or a photo would help them ' +
+    'choose. Use productId from search-products. The photos are sent just before your reply text.',
+  inputSchema: z.object({
+    productId: z.uuid().describe('productId from search-products'),
+    count: z.number().int().min(1).max(MAX_MESSAGE_IMAGES).optional().describe('How many photos, default 2'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), attached: z.number(), error: z.string().optional() }),
+  execute: async ({ productId, count = 2 }, context) => {
+    const outbox = context.requestContext?.get('photos') as ReplyPhotos | undefined
+    if (!outbox) throw new Error('photos missing from request context')
+    const product = await getProduct(getDb(), productId)
+    if (!product?.active) return { ok: false, attached: 0, error: 'No such product' }
+    if (product.images.length === 0) {
+      return { ok: false, attached: 0, error: 'This product has no photos yet; a teammate can send some' }
+    }
+    const room = MAX_MESSAGE_IMAGES - outbox.length
+    const picked = product.images.filter((url) => !outbox.includes(url)).slice(0, Math.min(count, room))
+    outbox.push(...picked)
+    return { ok: picked.length > 0, attached: picked.length }
   },
 })
 
@@ -179,6 +220,15 @@ export const placeOrderTool = createTool({
     try {
       const order = await placeOrder(db, { ...input, contactId, conversationId, createdBy: 'ai' })
       await addLabel(conversationId, 'order')
+      if (!order.updated) {
+        await notifyTeam(db, {
+          kind: 'order',
+          conversationId,
+          orderId: order.id,
+          actorType: 'ai',
+          body: `${order.lines.length} ${order.lines.length === 1 ? 'item' : 'items'} · ${formatMoney(order.total, order.currency)}`,
+        })
+      }
       // Remember delivery details for next time, so the customer is not asked again.
       await mergeCustomerProfile(db, contactId, {
         name: input.customerName,

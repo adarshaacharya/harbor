@@ -1,5 +1,6 @@
 import { conversations, type Db, eq, messages } from '@omni/db'
 import { QUEUES, type SendMessageJob } from '@omni/shared'
+import { mimeTypeOf } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
 /** Stores a teammate's message as pending and queues it; the worker delivers it with retries. */
@@ -8,6 +9,7 @@ export async function queueTeammateMessage(
   conversationId: string,
   text: string,
   userId: string,
+  images: string[] = [],
 ) {
   const [message] = await db
     .insert(messages)
@@ -17,6 +19,7 @@ export async function queueTeammateMessage(
       senderType: 'user',
       senderUserId: userId,
       content: text,
+      attachments: images.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
       status: 'pending',
     })
     .returning({ id: messages.id })

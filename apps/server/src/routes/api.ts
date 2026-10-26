@@ -13,6 +13,7 @@ import {
   isNull,
   labels,
   messages,
+  notifyUsers,
   or,
   type SQL,
   sql,
@@ -27,6 +28,7 @@ import {
   type TeamMember,
   updateConversationBody,
 } from '@omni/shared'
+import { mimeTypeOf } from '@omni/storage'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -87,7 +89,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
 
     // The preview skips private notes so the list shows what the customer saw.
-    const lastVisible = (column: 'content' | 'sender_type') =>
+    const lastVisible = (column: 'content' | 'sender_type' | "attachments->0->>'type'") =>
       sql.raw(`(select m.${column} from messages m where m.conversation_id = conversations.id
         and not m.is_private order by m.created_at desc limit 1)`)
 
@@ -106,6 +108,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         assigneeName: users.name,
         lastMessage: sql<string | null>`${lastVisible('content')}`,
         lastMessageSender: sql<ConversationListItem['lastMessageSender']>`${lastVisible('sender_type')}`,
+        lastMessageAttachment: sql<string | null>`${lastVisible("attachments->0->>'type'")}`,
         unreadCount: unreadFor(userId),
       })
       .from(conversations)
@@ -125,6 +128,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       contact: { id: r.contactId, name: r.contactName, phone: r.contactPhone },
       lastMessage: r.lastMessage,
       lastMessageSender: r.lastMessageSender,
+      lastMessageAttachment: r.lastMessageAttachment,
       assignee: r.assigneeId ? { id: r.assigneeId, name: r.assigneeName ?? '' } : null,
       labels: r.labels,
       unreadCount: r.unreadCount,
@@ -187,6 +191,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       senderType: m.senderType,
       sender: m.senderUserId ? { id: m.senderUserId, name: senderName ?? 'Former teammate' } : null,
       content: m.content,
+      attachments: m.attachments,
       status: m.status,
       isPrivate: m.isPrivate,
       mentions: m.mentions,
@@ -198,7 +203,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // A teammate replies (queued and sent by the worker) or writes a private note (stored only).
   app.post('/conversations/:id/messages', zValidator('json', sendMessageBody), async (c) => {
     const conversationId = c.req.param('id')
-    const { text, private: isPrivate, mentions = [] } = c.req.valid('json')
+    const { text, images, private: isPrivate, mentions = [] } = c.req.valid('json')
     const user = c.get('user')
     if (!c.get('ability').can('create', 'Message')) return forbidden(c)
 
@@ -220,15 +225,23 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           senderType: 'user',
           senderUserId: user.id,
           content: text,
+          attachments: images.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
           status: 'sent',
           isPrivate: true,
           mentions: known,
         })
         .returning({ id: messages.id })
+      await notifyUsers(db, known, {
+        kind: 'mention',
+        conversationId,
+        actorType: 'user',
+        actorUserId: user.id,
+        body: text,
+      })
       return c.json({ id: note?.id }, 201)
     }
 
-    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id)
+    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id, images)
     return c.json({ id: message.id }, 201)
   })
 
@@ -290,6 +303,14 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
     if (Object.keys(set).length) await db.update(conversations).set(set).where(eq(conversations.id, id))
     await addNotes(id, notes)
+    if (set.assigneeUserId) {
+      await notifyUsers(db, [set.assigneeUserId], {
+        kind: 'assigned',
+        conversationId: id,
+        actorType: 'user',
+        actorUserId: user.id,
+      })
+    }
     return c.json({ id })
   })
 

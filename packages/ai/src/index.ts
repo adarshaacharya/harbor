@@ -2,7 +2,7 @@ import { Mastra } from '@mastra/core'
 import { RequestContext } from '@mastra/core/request-context'
 import { PostgresStore } from '@mastra/pg'
 import { salesAgent } from './agents/sales-agent.ts'
-import type { AgentContext } from './tools.ts'
+import type { AgentContext, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
 
@@ -31,9 +31,11 @@ export type ReplyInput = AgentContext & { history: ChatTurn[] }
  */
 export async function generateReply({ conversationId, contactId, history }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
-  const requestContext = new RequestContext<AgentContext>()
+  const requestContext = new RequestContext<AgentContext & { photos: ReplyPhotos }>()
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
+  const photos: ReplyPhotos = []
+  requestContext.set('photos', photos)
 
   const result = await agent.generate(history, { requestContext })
   // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
@@ -42,5 +44,5 @@ export async function generateReply({ conversationId, contactId, history }: Repl
     .map((step) => step.text?.trim())
     .filter(Boolean)
     .at(-1)
-  return { text: finalText ?? result.text.trim() }
+  return { text: finalText ?? result.text.trim(), photos }
 }

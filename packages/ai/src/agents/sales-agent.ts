@@ -6,6 +6,7 @@ import {
   handoverTool,
   placeOrderTool,
   searchProductsTool,
+  sendProductPhotosTool,
   updateCustomerProfileTool,
 } from '../tools.ts'
 
@@ -22,6 +23,8 @@ You are the customer messaging assistant for a small business, replying on Whats
 - Call handover-to-human when the customer asks for a person, is upset, or the request involves refunds or payment problems.
 - Earlier business replies in the chat may have been written by a teammate. Stay consistent with what they told the customer.
 - Tool results from earlier messages are not kept. Call search-products again before quoting or ordering.
+- When the customer asks to see a product, or a photo would help them choose, call send-product-photos. The photos go out with your reply, so refer to them naturally ("Here it is in maroon"). If a product has no photos, say a teammate can send some.
+- You cannot see photos the customer sends; they show as [Customer sent a photo]. If one comes without a question, ask briefly what they would like to know, e.g. whether they want that item or something similar. If it looks like a payment screenshot or a problem with an order, call handover-to-human.
 - Use add-label to tag the conversation when it is clear. Prefer the team's existing labels (listed below) over inventing new ones.
 
 Customer memory:
@@ -57,5 +60,13 @@ export const salesAgent = new Agent({
   },
   // Mastra model router string. DeepSeek reads DEEPSEEK_API_KEY.
   model: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
-  tools: { searchProductsTool, updateCustomerProfileTool, placeOrderTool, checkOrdersTool, addLabelTool, handoverTool },
+  tools: {
+    searchProductsTool,
+    sendProductPhotosTool,
+    updateCustomerProfileTool,
+    placeOrderTool,
+    checkOrdersTool,
+    addLabelTool,
+    handoverTool,
+  },
 })

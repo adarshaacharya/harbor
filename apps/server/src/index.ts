@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -7,6 +6,7 @@ import { createWhatsAppAdapter } from '@omni/channels'
 import { getDb, migrateDb } from '@omni/db'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
+import { uploadDir } from '@omni/storage'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { logger } from 'hono/logger'
@@ -19,6 +19,7 @@ import { cannedRoutes } from './routes/canned.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
 import { labelRoutes } from './routes/labels.ts'
+import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { productRoutes } from './routes/products.ts'
 import { uploadRoutes } from './routes/uploads.ts'
@@ -33,7 +34,7 @@ const env = {
   verifyToken: process.env.META_VERIFY_TOKEN ?? '',
   appSecret: process.env.META_APP_SECRET,
   webDist: process.env.WEB_DIST,
-  uploadDir: resolve(process.env.UPLOAD_DIR ?? 'data/uploads'),
+  uploadDir: uploadDir(),
   production: process.env.NODE_ENV === 'production',
 }
 
@@ -59,15 +60,19 @@ await realtime.start()
 const app = new Hono()
 app.use(logger())
 app.get('/health', (c) => c.json({ ok: true }))
-// Uploaded product photos. Public, so customers' chat apps can load them; names are random.
+// Product photos and chat files. Public, so the widget and customers' chat apps can load them;
+// names are random and unguessable.
 app.use(
   '/uploads/*',
-  serveStatic({ root: env.uploadDir, rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
   async (c, next) => {
+    await next()
+    if (!c.res.ok) return
     c.header('Cache-Control', 'public, max-age=31536000, immutable')
     c.header('X-Content-Type-Options', 'nosniff')
-    await next()
+    // Unknown file types download instead of opening in the browser.
+    if (c.req.path.endsWith('.bin')) c.header('Content-Disposition', 'attachment')
   },
+  serveStatic({ root: env.uploadDir, rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
 )
 app.route(
   '/webhooks',
@@ -122,7 +127,8 @@ app.route('/api/orders', orderRoutes({ db, boss }))
 app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
-app.route('/api/uploads', uploadRoutes({ dir: env.uploadDir }))
+app.route('/api/notifications', notificationRoutes({ db }))
+app.route('/api/uploads', uploadRoutes())
 
 // Live inbox updates: browsers subscribe here and refetch what changed.
 app.get(

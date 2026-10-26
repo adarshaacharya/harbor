@@ -16,6 +16,7 @@ export function createWidgetAdapter(): ChannelAdapter {
     parseWebhook(payload) {
       const p = payload as Partial<WidgetInboundPayload>
       if (!p.inboxKey || !p.visitorId || !p.messageId || typeof p.text !== 'string') return []
+      const images = p.images ?? []
       const event: InboundEvent = {
         kind: 'message',
         channel: 'widget',
@@ -23,8 +24,9 @@ export function createWidgetAdapter(): ChannelAdapter {
         from: p.visitorId,
         externalId: p.messageId,
         timestamp: p.sentAt ? new Date(p.sentAt) : new Date(),
-        type: 'text',
+        type: images.length > 0 ? 'image' : 'text',
         text: p.text,
+        images,
       }
       return [event]
     },

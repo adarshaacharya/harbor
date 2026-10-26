@@ -71,6 +71,13 @@
       "when": 1792986812372,
       "tag": "0009_design_backend",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793008493694,
+      "tag": "0010_notifications",
+      "breakpoints": true
     }
   ]
 }

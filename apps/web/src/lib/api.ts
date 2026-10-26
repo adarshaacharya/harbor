@@ -13,6 +13,7 @@ import type {
   LabelBody,
   LabelItem,
   MessageItem,
+  NotificationList,
   OrderActionBody,
   OrderStatus,
   OrderView,
@@ -175,6 +176,15 @@ export function uploadImage(file: File) {
   body.append('file', file)
   return request<{ path: string }>('/uploads', { method: 'POST', body })
 }
+
+export const notificationsQuery = queryOptions({
+  queryKey: ['notifications'],
+  queryFn: () => request<NotificationList>('/notifications'),
+})
+
+/** Marks the given notifications read, or all of them. */
+export const markNotificationsRead = (ids?: string[]) =>
+  request<{ ok: true }>('/notifications/read', { method: 'POST', body: JSON.stringify({ ids }) })
 
 export const workspaceQuery = queryOptions({
   queryKey: ['workspace'],

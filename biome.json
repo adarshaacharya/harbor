@@ -8,6 +8,7 @@
       "!**/drizzle",
       "!.claude",
       "!skills-lock.json",
+      "!pnpm-lock.yaml",
       "!**/routeTree.gen.ts",
       "!**/components/ui",
       "!**/public"

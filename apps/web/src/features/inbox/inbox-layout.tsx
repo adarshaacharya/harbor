@@ -1,7 +1,7 @@
-import { CHANNELS, type ConversationListItem } from '@omni/shared'
+import { attachmentLabel, CHANNELS, type ConversationListItem } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, Outlet, useParams } from '@tanstack/react-router'
-import { Bot, Check, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
+import { Bot, Check, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -321,7 +321,10 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
         <div className="flex items-center gap-2">
           <span className={cn('line-clamp-1 flex-1 text-[13px]', unread ? 'text-foreground' : 'text-muted-foreground')}>
             {prefix && <span className="text-faint-foreground">{prefix}</span>}
-            {c.lastMessage ?? ''}
+            {c.lastMessageAttachment && (
+              <Image aria-hidden className="me-1 inline size-3.5 -translate-y-px align-middle text-faint-foreground" />
+            )}
+            {c.lastMessage || (c.lastMessageAttachment ? attachmentLabel(c.lastMessageAttachment) : '')}
           </span>
           {unread ? (
             <span className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">

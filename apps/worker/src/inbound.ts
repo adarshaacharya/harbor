@@ -11,10 +11,13 @@ import {
   messages,
   webhookEvents,
 } from '@omni/db'
-import { type AiReplyJob, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
+import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
+import { mimeTypeOf, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
+// WhatsApp allows up to 16 MB for video and 100 MB for documents; bigger files stay on the phone.
+const MAX_MEDIA_BYTES = 25 * 1024 * 1024
 
 export type Adapters = Partial<Record<Channel, ChannelAdapter>>
 
@@ -34,8 +37,11 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
       continue
     }
 
-    const stored = await storeInboundMessage(db, item)
-    if (stored?.aiEnabled && item.text) {
+    if (await alreadyStored(db, item.externalId)) continue
+    const attachments = await collectAttachments(adapter, item)
+    const stored = await storeInboundMessage(db, item, attachments)
+    // Photos wake the AI too: it cannot see them, but it can ask what the customer is looking for.
+    if (stored?.aiEnabled && (item.text || attachments.length > 0)) {
       await boss.send(
         QUEUES.aiReply,
         { conversationId: stored.conversationId, messageId: stored.messageId } satisfies AiReplyJob,
@@ -48,7 +54,28 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
   await db.update(webhookEvents).set({ processedAt: new Date() }).where(eq(webhookEvents.id, eventId))
 }
 
-async function storeInboundMessage(db: Db, m: InboundMessage) {
+async function alreadyStored(db: Db, externalId: string) {
+  const [row] = await db.select({ id: messages.id }).from(messages).where(eq(messages.externalId, externalId))
+  return Boolean(row)
+}
+
+/** Stores the message's files under /uploads. A failed download keeps the channel's media id instead. */
+async function collectAttachments(adapter: ChannelAdapter, m: InboundMessage): Promise<Attachment[]> {
+  const images: Attachment[] = (m.images ?? []).map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) }))
+  if (!m.media) return images
+  const file: Attachment = { type: m.type, mediaId: m.media.id, mimeType: m.media.mimeType, name: m.media.name }
+  try {
+    if (!adapter.downloadMedia) throw new Error(`${adapter.channel} cannot download media`)
+    const { bytes, mimeType } = await adapter.downloadMedia(m.media.id, MAX_MEDIA_BYTES)
+    file.url = await saveUpload(bytes, mimeType)
+    file.mimeType = mimeType
+  } catch (err) {
+    console.warn(`[inbound] kept ${m.type} ${m.media.id} without a copy:`, err instanceof Error ? err.message : err)
+  }
+  return [...images, file]
+}
+
+async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attachment[]) {
   return db.transaction(async (tx) => {
     // Inbox: auto-created the first time a message arrives for a channel account.
     const [inbox] = await tx
@@ -115,7 +142,7 @@ async function storeInboundMessage(db: Db, m: InboundMessage) {
         direction: 'inbound',
         senderType: 'contact',
         content: m.text,
-        attachments: m.media ? [{ type: m.type, mediaId: m.media.id, mimeType: m.media.mimeType }] : [],
+        attachments,
         externalId: m.externalId,
         status: 'received',
         createdAt: m.timestamp,

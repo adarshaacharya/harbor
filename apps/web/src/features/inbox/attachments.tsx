@@ -1,0 +1,159 @@
+import { type Attachment, attachmentLabel } from '@omni/shared'
+import { ChevronLeft, ChevronRight, Download, FileText, ImageOff } from 'lucide-react'
+import { useState } from 'react'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
+
+const isVisual = (a: Attachment) => (a.type === 'image' || a.type === 'sticker') && a.url
+
+/** Photos, voice notes, videos and files on a message, above its text. */
+export function MessageAttachments({ attachments, align }: { attachments: Attachment[]; align: 'start' | 'end' }) {
+  const [open, setOpen] = useState<number | null>(null)
+  const images = attachments.filter(isVisual)
+  const others = attachments.filter((a) => !isVisual(a))
+  if (attachments.length === 0) return null
+
+  return (
+    <div
+      className={cn('flex max-w-[85%] flex-col gap-1 sm:max-w-[75%]', align === 'end' ? 'items-end' : 'items-start')}
+    >
+      {images.length > 0 && (
+        <div
+          className={cn('grid gap-1 overflow-hidden rounded-2xl', images.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}
+        >
+          {images.map((a, i) => (
+            <button
+              key={a.url}
+              type="button"
+              onClick={() => setOpen(i)}
+              aria-label={`Open photo ${i + 1} of ${images.length}`}
+              className={cn(
+                'block overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                a.type === 'sticker' && 'bg-transparent',
+                // With three photos the first spans the row, like WhatsApp albums.
+                images.length === 3 && i === 0 && 'col-span-2',
+              )}
+            >
+              <img
+                src={a.url}
+                alt=""
+                loading="lazy"
+                className={cn(
+                  'object-cover transition-opacity hover:opacity-90',
+                  images.length === 1 ? 'max-h-80 w-auto max-w-full sm:max-w-72' : 'aspect-square w-full sm:w-36',
+                  images.length === 3 && i === 0 && 'aspect-[2/1] sm:w-full',
+                  a.type === 'sticker' && 'size-32 object-contain',
+                )}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+      {others.map((a, i) => (
+        <OtherFile key={a.url ?? a.mediaId ?? i} attachment={a} />
+      ))}
+      {open !== null && <PhotoViewer images={images.map((a) => a.url ?? '')} index={open} onIndex={setOpen} />}
+    </div>
+  )
+}
+
+function OtherFile({ attachment: a }: { attachment: Attachment }) {
+  const label = attachmentLabel(a.type)
+  if (!a.url) {
+    return (
+      <span className="flex items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs text-muted-foreground">
+        <ImageOff className="size-3.5" />
+        {label} could not be downloaded. It is still on the customer's phone.
+      </span>
+    )
+  }
+  if (a.type === 'audio') {
+    // biome-ignore lint/a11y/useMediaCaption: customers' voice notes come without captions
+    return <audio controls preload="none" src={a.url} aria-label={label} className="h-10 w-64 max-w-full" />
+  }
+  if (a.type === 'video') {
+    return (
+      // biome-ignore lint/a11y/useMediaCaption: customers' videos come without captions
+      <video
+        controls
+        preload="metadata"
+        src={a.url}
+        aria-label={label}
+        className="max-h-80 max-w-72 rounded-2xl bg-black"
+      />
+    )
+  }
+  const ext = a.url.split('.').pop()?.toUpperCase()
+  return (
+    <a
+      href={a.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      download={a.name}
+      className="flex max-w-72 items-center gap-2.5 rounded-xl border bg-background px-3 py-2 text-sm transition-colors hover:bg-accent"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+        <FileText className="size-4" />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">{a.name ?? label}</span>
+        <span className="text-xs text-muted-foreground">{ext === 'BIN' ? 'File' : ext}</span>
+      </span>
+      <Download className="ms-auto size-3.5 shrink-0 text-muted-foreground" />
+    </a>
+  )
+}
+
+function PhotoViewer({
+  images,
+  index,
+  onIndex,
+}: {
+  images: string[]
+  index: number
+  onIndex: (i: number | null) => void
+}) {
+  const step = (by: number) => onIndex((index + by + images.length) % images.length)
+  const many = images.length > 1
+  return (
+    <Dialog open onOpenChange={(o) => !o && onIndex(null)}>
+      <DialogContent
+        className="max-w-[min(92vw,1100px)] gap-0 border-0 bg-transparent p-0 shadow-none sm:max-w-[min(92vw,1100px)]"
+        onKeyDown={(e) => {
+          if (!many) return
+          if (e.key === 'ArrowRight') step(1)
+          if (e.key === 'ArrowLeft') step(-1)
+        }}
+      >
+        <DialogTitle className="sr-only">
+          Photo {index + 1} of {images.length}
+        </DialogTitle>
+        <DialogDescription className="sr-only">Use the arrow keys to see the other photos.</DialogDescription>
+        <img src={images[index]} alt="" className="mx-auto max-h-[85vh] max-w-full rounded-lg object-contain" />
+        {many && (
+          <>
+            <button
+              type="button"
+              aria-label="Previous photo"
+              onClick={() => step(-1)}
+              className="absolute start-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 shadow-md"
+            >
+              <ChevronLeft className="size-4 rtl:rotate-180" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next photo"
+              onClick={() => step(1)}
+              className="absolute end-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 shadow-md"
+            >
+              <ChevronRight className="size-4 rtl:rotate-180" />
+            </button>
+            <span className="absolute inset-x-0 -bottom-8 text-center text-xs text-white/80 tabular-nums">
+              {index + 1} / {images.length}
+            </span>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -1,4 +1,4 @@
-import type { CustomerAttributes } from '@omni/shared'
+import type { Attachment, CustomerAttributes } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -107,8 +107,6 @@ export const conversations = pgTable(
     index('conversations_labels_idx').using('gin', t.labels),
   ],
 )
-
-export type Attachment = { type: string; mediaId?: string; url?: string; mimeType?: string }
 
 export const messages = pgTable(
   'messages',
@@ -346,3 +344,26 @@ export const workspaceSettings = pgTable('workspace_settings', {
   deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
   ...timestamps,
 })
+
+export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order'])
+
+/** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: notificationKindEnum('kind').notNull(),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+    actorType: senderTypeEnum('actor_type').notNull(),
+    actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The note text, handover reason or order summary. */
+    body: text('body').notNull().default(''),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
+)

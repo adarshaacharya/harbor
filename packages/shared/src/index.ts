@@ -17,14 +17,49 @@ export type InboundWebhookJob = { eventId: string }
 export type AiReplyJob = { conversationId: string; messageId: string }
 export type SendMessageJob = { messageId: string }
 
-export const sendMessageBody = z.object({
-  text: z.string().trim().min(1).max(4096),
-  /** A private note for teammates instead of a reply to the customer. */
-  private: z.boolean().optional(),
-  /** User ids @mentioned in a note. */
-  mentions: z.array(z.string().max(64)).max(20).optional(),
-})
-export type SendMessageBody = z.infer<typeof sendMessageBody>
+/** Images people upload, stored under /uploads, e.g. "/uploads/2f1c….jpg". */
+export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
+export const MAX_MESSAGE_IMAGES = 4
+
+/**
+ * A file on a message. `url` is our /uploads path once the file is stored; a file the channel
+ * could not hand over keeps only its channel-side `mediaId`. `type` follows WhatsApp's names.
+ */
+export type Attachment = {
+  type: 'image' | 'sticker' | 'audio' | 'video' | 'document' | (string & {})
+  url?: string
+  mimeType?: string
+  /** Original file name, for documents. */
+  name?: string
+  mediaId?: string
+}
+
+const attachmentNames: Record<string, string> = {
+  image: 'Photo',
+  sticker: 'Sticker',
+  audio: 'Voice message',
+  video: 'Video',
+  document: 'File',
+}
+/** "Photo", "Voice message"… for previews where only text fits. */
+export const attachmentLabel = (type: string) => attachmentNames[type] ?? 'File'
+
+const messageImages = z.array(z.string().regex(UPLOAD_PATH)).max(MAX_MESSAGE_IMAGES).default([])
+
+export const sendMessageBody = z
+  .object({
+    text: z.string().trim().max(4096).default(''),
+    /** Uploaded image paths sent with the message, from POST /api/uploads. */
+    images: messageImages,
+    /** A private note for teammates instead of a reply to the customer. */
+    private: z.boolean().optional(),
+    /** User ids @mentioned in a note. */
+    mentions: z.array(z.string().max(64)).max(20).optional(),
+  })
+  .refine((b) => b.text || b.images.length > 0, 'Write a message or attach a photo')
+export type SendMessageBody = z.input<typeof sendMessageBody>
 
 /** Inbox list filters. "active" = open or pending. */
 export const conversationFilters = z.object({
@@ -55,6 +90,8 @@ export type ConversationListItem = {
   contact: { id: string; name: string | null; phone: string | null }
   lastMessage: string | null
   lastMessageSender: 'contact' | 'user' | 'ai' | 'system' | null
+  /** Attachment type of the last message, for "Photo" previews when it has no text. */
+  lastMessageAttachment: string | null
   assignee: { id: string; name: string } | null
   labels: string[]
   unreadCount: number
@@ -67,6 +104,7 @@ export type MessageItem = {
   /** The teammate who wrote it, for replies and notes. */
   sender: { id: string; name: string } | null
   content: string
+  attachments: Attachment[]
   status: string
   isPrivate: boolean
   mentions: string[]
@@ -131,11 +169,7 @@ export const variantInput = z.object({
 
 export type VariantInput = z.input<typeof variantInput>
 
-/** Files the server stored under /uploads, e.g. "/uploads/2f1c….jpg". */
-export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
 export const MAX_PRODUCT_IMAGES = 8
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
-export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 
 export const createProductBody = z.object({
   name: z.string().trim().min(1).max(200),
@@ -181,6 +215,26 @@ export type ProductItem = {
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
+export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order'] as const
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+/** One item in a teammate's bell. */
+export type NotificationItem = {
+  id: string
+  kind: NotificationKind
+  actor: { type: 'contact' | 'user' | 'ai' | 'system'; name: string | null }
+  conversation: { id: string; contactName: string | null; channel: Channel } | null
+  order: { id: string; number: number } | null
+  body: string
+  read: boolean
+  createdAt: string
+}
+
+export type NotificationList = { items: NotificationItem[]; unread: number }
+
+/** Marks the given notifications read, or all of them when ids is left out. */
+export const markNotificationsReadBody = z.object({ ids: z.array(z.uuid()).max(100).optional() })
+
 /** Postgres NOTIFY channel fed by database triggers on messages and conversations. */
 export const REALTIME_CHANNEL = 'omni_events'
 
@@ -188,11 +242,15 @@ export const REALTIME_CHANNEL = 'omni_events'
 export type RealtimeEvent =
   | {
       type: 'change'
-      table: 'messages' | 'conversations' | 'contacts' | 'orders'
+      table: 'messages' | 'conversations' | 'contacts' | 'orders' | 'notifications'
       op: 'insert' | 'update'
       id: string
       /** Null for contact changes and orders placed outside a conversation. */
       conversationId: string | null
+      /** Messages only: who wrote it, so browsers can alert on new customer messages. */
+      senderType: 'contact' | 'user' | 'ai' | 'system' | null
+      /** Notifications only: whose bell it belongs to. */
+      userId: string | null
     }
   | { type: 'ping' }
 
@@ -233,10 +291,14 @@ export type WidgetMessage = {
   from: 'visitor' | 'business'
   senderType: 'contact' | 'user' | 'ai' | 'system'
   content: string
+  /** Paths are relative to the inbox server, e.g. "/uploads/….jpg". */
+  attachments: Attachment[]
   createdAt: string
 }
 
-export const widgetMessageBody = z.object({ text: z.string().trim().min(1).max(2000) })
+export const widgetMessageBody = z
+  .object({ text: z.string().trim().max(2000).default(''), images: messageImages })
+  .refine((b) => b.text || b.images.length > 0, 'Write a message or attach a photo')
 
 /** Payload the server stores for a visitor message; parsed by the widget channel adapter. */
 export type WidgetInboundPayload = {
@@ -244,6 +306,8 @@ export type WidgetInboundPayload = {
   visitorId: string
   messageId: string
   text: string
+  /** Photos the visitor uploaded, already stored under /uploads. */
+  images?: string[]
   sentAt: string
 }
 

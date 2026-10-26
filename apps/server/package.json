@@ -16,6 +16,7 @@
     "@omni/channels": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/shared": "workspace:*",
+    "@omni/storage": "workspace:*",
     "better-auth": "^1.7.12",
     "hono": "^4.13.13",
     "pg": "^8.23.1",

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Search, Sparkles, Zap } from 'lucide-react'
 import { useSearch } from '@/context/search-provider'
+import { NotificationBell } from '@/features/notifications/bell'
 import { inboxesQuery, workspaceQuery } from '@/lib/api'
 import { UserMenu } from './user-menu'
 
@@ -44,7 +45,9 @@ export function TopBar() {
             : 'AI assistant off'}
         </span>
       )}
+      <NotificationBell className="hidden md:flex" />
       <div className="ms-auto flex items-center gap-1 md:hidden">
+        <NotificationBell className="size-11" />
         <button
           type="button"
           onClick={() => setOpen(true)}

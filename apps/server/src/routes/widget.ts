@@ -15,6 +15,7 @@ import { cors } from 'hono/cors'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import { rateLimit } from '../rate-limit.ts'
+import { imageBodyLimit, storeImage } from './uploads.ts'
 
 type Deps = { db: Db; boss: PgBoss; secret: string }
 
@@ -48,6 +49,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
 
   const sessionLimit = rateLimit({ windowMs: 60_000, max: 20 })
   const messageLimit = rateLimit({ windowMs: 60_000, max: 30 })
+  const uploadLimit = rateLimit({ windowMs: 60_000, max: 10 })
   // Forwarding headers are client-controlled unless a trusted proxy (e.g. Cloudflare Tunnel) sets them.
   const trustProxy = process.env.TRUST_PROXY === 'true'
   const clientIp = (c: Context) =>
@@ -119,10 +121,22 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
             from: m.direction === 'inbound' ? 'visitor' : 'business',
             senderType: m.senderType,
             content: m.content,
+            // Only stored files; a teammate's view of a failed download means nothing to the visitor.
+            attachments: m.attachments.filter((a) => a.url),
             createdAt: m.createdAt.toISOString(),
           }),
         ),
     )
+  })
+
+  // A photo the visitor attaches; its path is then sent in the message body.
+  app.post('/:key/uploads', imageBodyLimit, async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    if (!uploadLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many uploads' }, 429)
+    if (!(await findInbox(key))) return c.json({ error: 'Unknown widget' }, 404)
+    return storeImage(c)
   })
 
   // Stored as a raw event and processed by the worker, exactly like a WhatsApp webhook.
@@ -138,6 +152,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       visitorId,
       messageId: `widget:${randomUUID()}`,
       text: c.req.valid('json').text,
+      images: c.req.valid('json').images,
       sentAt: new Date().toISOString(),
     }
     const [event] = await db

@@ -1,10 +1,12 @@
-import { fillTemplate } from '@omni/shared'
+import { fillTemplate, MAX_MESSAGE_IMAGES, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUp, Lock, MessageSquare, Zap } from 'lucide-react'
-import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react'
+import { ArrowUp, ImagePlus, Lock, MessageSquare, X, Zap } from 'lucide-react'
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { cannedResponsesQuery, usersQuery } from '@/lib/api'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cannedResponsesQuery, uploadImage, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContactAvatar } from './channel'
 
@@ -25,6 +27,64 @@ function tokenAt(text: string, caret: number) {
   }
 }
 
+type Draft = { id: string; preview: string; path?: string }
+
+/** Photos attached to the message being written. Each uploads as soon as it is added. */
+function useImageDrafts() {
+  const [drafts, setDrafts] = useState<Draft[]>([])
+  const live = useRef(drafts)
+  live.current = drafts
+  useEffect(
+    () => () => {
+      for (const d of live.current) URL.revokeObjectURL(d.preview)
+    },
+    [],
+  )
+
+  function add(files: File[]) {
+    const room = MAX_MESSAGE_IMAGES - live.current.length
+    if (files.length > room) toast.error(`Up to ${MAX_MESSAGE_IMAGES} photos per message`)
+    for (const file of files.slice(0, Math.max(room, 0))) {
+      if (!UPLOAD_TYPES.includes(file.type as (typeof UPLOAD_TYPES)[number])) {
+        toast.error(`${file.name}: use a JPG, PNG, WebP or GIF image`)
+        continue
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        toast.error(`${file.name} is over 5 MB`)
+        continue
+      }
+      const draft: Draft = { id: crypto.randomUUID(), preview: URL.createObjectURL(file) }
+      setDrafts((d) => [...d, draft])
+      uploadImage(file)
+        .then(({ path }) => setDrafts((d) => d.map((x) => (x.id === draft.id ? { ...x, path } : x))))
+        .catch((err: Error) => {
+          toast.error(`${file.name}: ${err.message}`)
+          remove(draft.id)
+        })
+    }
+  }
+
+  function remove(id: string) {
+    setDrafts((d) => {
+      const gone = d.find((x) => x.id === id)
+      if (gone) URL.revokeObjectURL(gone.preview)
+      return d.filter((x) => x.id !== id)
+    })
+  }
+
+  function clear() {
+    for (const d of live.current) URL.revokeObjectURL(d.preview)
+    setDrafts([])
+  }
+
+  return { drafts, add, remove, clear, uploading: drafts.some((d) => !d.path) }
+}
+
+const imagesIn = (list: DataTransferItemList | FileList | null | undefined) =>
+  [...(list ?? [])]
+    .map((item) => (item instanceof File ? item : item.kind === 'file' ? item.getAsFile() : null))
+    .filter((f): f is File => Boolean(f?.type.startsWith('image/')))
+
 export function Composer({
   contactName,
   aiOn,
@@ -36,7 +96,7 @@ export function Composer({
   aiOn: boolean
   pending: boolean
   error?: string
-  onSend: (text: string, options: { private: boolean; mentions: string[] }) => Promise<unknown>
+  onSend: (text: string, options: { private: boolean; mentions: string[]; images: string[] }) => Promise<unknown>
 }) {
   const [mode, setMode] = useState<ComposerMode>('reply')
   const [text, setText] = useState('')
@@ -44,6 +104,9 @@ export function Composer({
   const [highlight, setHighlight] = useState(0)
   const mentioned = useRef(new Map<string, string>())
   const input = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const photos = useImageDrafts()
+  const [dragging, setDragging] = useState(false)
   const { data: canned = [] } = useQuery(cannedResponsesQuery)
   const { data: users = [] } = useQuery(usersQuery)
   const note = mode === 'note'
@@ -93,11 +156,13 @@ export function Composer({
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     const body = text.trim()
-    if (!body || pending) return
+    const images = photos.drafts.flatMap((d) => (d.path ? [d.path] : []))
+    if ((!body && images.length === 0) || pending || photos.uploading) return
     // Only people still @named in the final text count as mentioned.
     const mentions = note ? [...mentioned.current].filter(([, n]) => body.includes(`@${n}`)).map(([id]) => id) : []
-    await onSend(body, { private: note, mentions })
+    await onSend(body, { private: note, mentions, images })
     setText('')
+    photos.clear()
     mentioned.current.clear()
   }
 
@@ -127,7 +192,23 @@ export function Composer({
   }
 
   return (
-    <form onSubmit={submit} className="relative mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+    <form
+      onSubmit={submit}
+      onDragOver={(e) => {
+        if (![...e.dataTransfer.types].includes('Files')) return
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        photos.add(imagesIn(e.dataTransfer.files))
+      }}
+      className="relative mx-auto w-full max-w-3xl shrink-0 px-4 pb-4"
+    >
       {open && (
         <div
           role="listbox"
@@ -162,12 +243,19 @@ export function Composer({
 
       <div
         className={cn(
-          'rounded-lg border shadow-xs transition-colors focus-within:ring-3',
+          'relative rounded-lg border shadow-xs transition-colors focus-within:ring-3',
           note
             ? 'border-warning/40 bg-warning/6 focus-within:border-warning/60 focus-within:ring-warning/15'
             : 'bg-background focus-within:border-ring focus-within:ring-ring/20',
+          dragging && 'border-ring ring-3 ring-ring/20',
         )}
       >
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-lg bg-background/90 text-sm font-medium text-muted-foreground">
+            <ImagePlus className="size-4" />
+            Drop photos to attach
+          </div>
+        )}
         <div className="flex items-center gap-1 px-2 pt-2" role="tablist" aria-label="Message type">
           {(
             [
@@ -194,6 +282,28 @@ export function Composer({
             </button>
           ))}
         </div>
+        {photos.drafts.length > 0 && (
+          <ul aria-label="Attached photos" className="flex flex-wrap gap-2 px-3 pt-2.5">
+            {photos.drafts.map((d, i) => (
+              <li key={d.id} className="group relative size-16 overflow-hidden rounded-md border bg-muted">
+                <img src={d.preview} alt={`Attachment ${i + 1}`} className="size-full object-cover" />
+                {!d.path && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-background/60">
+                    <Spinner className="size-4" />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Remove photo ${i + 1}`}
+                  onClick={() => photos.remove(d.id)}
+                  className="absolute end-1 top-1 flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={input}
           aria-label={note ? 'Private note for your team' : `Reply to ${name}`}
@@ -206,9 +316,42 @@ export function Composer({
           onKeyDown={onKeyDown}
           onClick={(e) => setToken(tokenAt(text, e.currentTarget.selectionStart))}
           onBlur={() => setToken(null)}
+          onPaste={(e) => {
+            const pasted = imagesIn(e.clipboardData.items)
+            if (pasted.length === 0) return
+            e.preventDefault()
+            photos.add(pasted)
+          }}
           className="field-sizing-content block max-h-48 min-h-11 w-full resize-none bg-transparent px-3 pt-2 pb-1 text-sm outline-none placeholder:text-faint-foreground"
         />
-        <div className="flex items-center gap-2 px-2 pb-2">
+        <div className="flex items-center gap-1 px-2 pb-2">
+          <input
+            ref={fileInput}
+            type="file"
+            accept={UPLOAD_TYPES.join(',')}
+            multiple
+            hidden
+            onChange={(e) => {
+              photos.add([...(e.target.files ?? [])])
+              e.target.value = ''
+            }}
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Attach photos"
+                disabled={photos.drafts.length >= MAX_MESSAGE_IMAGES}
+                onClick={() => fileInput.current?.click()}
+                className="shrink-0 text-muted-foreground"
+              >
+                <ImagePlus />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Attach photos · or paste and drop them here</TooltipContent>
+          </Tooltip>
           <span className="truncate ps-1 text-xs text-faint-foreground">
             {note
               ? 'Only your team sees notes. The customer and the AI never do.'
@@ -220,7 +363,7 @@ export function Composer({
             type="submit"
             size="icon-sm"
             className={cn('ms-auto shrink-0 rounded-full', note && 'bg-warning text-white hover:bg-warning/90')}
-            disabled={pending || !text.trim()}
+            disabled={pending || photos.uploading || (!text.trim() && photos.drafts.length === 0)}
             aria-label={note ? 'Add note' : 'Send'}
           >
             {pending ? <Spinner /> : <ArrowUp />}

@@ -6,6 +6,11 @@ import { styles } from './styles.ts'
  * Embed: <script src="https://your-inbox.example/widget.js" data-key="wk_..." async></script>
  */
 
+// Same limits as the server (@omni/shared), repeated so the widget bundle stays free of zod.
+const MAX_IMAGES = 4
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+
 const OPEN_POLL_MS = 2000
 const CLOSED_POLL_MS = 10_000
 const TYPING_TIMEOUT_MS = 45_000
@@ -16,6 +21,8 @@ const icons = {
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.5c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg>',
   close:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  photo:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.6" fill="currentColor"/><path d="M4 17l4.5-4.5 3 3L15 12l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 }
 
@@ -25,7 +32,8 @@ class OmnichannelWidget extends HTMLElement {
   private token = ''
   private config: WidgetConfig = { name: 'Chat', greeting: 'Hi! How can we help?', color: '#D4441F' }
   private messages: WidgetMessage[] = []
-  private pending: { id: string; content: string }[] = []
+  /** Messages shown before the server has stored them; previews are local object URLs. */
+  private pending: { id: string; content: string; previews: string[] }[] = []
   private open = false
   private unread = 0
   private seenCount = 0
@@ -100,8 +108,13 @@ class OmnichannelWidget extends HTMLElement {
     const changed = next.length !== this.messages.length
     this.messages = next
     // Drop optimistic copies once the server has stored them.
-    const stored = new Set(next.filter((m) => m.from === 'visitor').map((m) => m.content))
-    this.pending = this.pending.filter((p) => !stored.has(p.content))
+    const key = (content: string, files: number) => `${files}:${content}`
+    const stored = new Set(next.filter((m) => m.from === 'visitor').map((m) => key(m.content, m.attachments.length)))
+    this.pending = this.pending.filter((p) => {
+      const done = stored.has(key(p.content, p.previews.length))
+      if (done) for (const url of p.previews) URL.revokeObjectURL(url)
+      return !done
+    })
     if (newBusiness > 0) this.typingSince = 0
     if (!this.open && this.seenCount < businessCount(next)) this.unread = businessCount(next) - this.seenCount
     if (this.open) this.seenCount = businessCount(next)
@@ -109,24 +122,54 @@ class OmnichannelWidget extends HTMLElement {
     this.renderBadge()
   }
 
-  private async send(text: string) {
+  private async send(text: string, files: File[] = []) {
     const id = `local-${Date.now()}`
-    this.pending.push({ id, content: text })
+    const previews = files.map((f) => URL.createObjectURL(f))
+    this.pending.push({ id, content: text, previews })
     this.typingSince = Date.now()
     this.renderMessages()
-    const res = await fetch(`${this.api}/api/widget/${this.key}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
-      body: JSON.stringify({ text }),
-    }).catch(() => null)
-    if (!res?.ok) {
+    const fail = (message: string) => {
+      for (const url of previews) URL.revokeObjectURL(url)
       this.pending = this.pending.filter((p) => p.id !== id)
       this.typingSince = 0
       this.renderMessages()
-      this.showError(res?.status === 429 ? 'You are sending messages too fast.' : 'Message not sent. Try again.')
-      return
+      this.showError(message)
+    }
+
+    const images: string[] = []
+    for (const file of files) {
+      const body = new FormData()
+      body.append('file', file)
+      const res = await fetch(`${this.api}/api/widget/${this.key}/uploads`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.token}` },
+        body,
+      }).catch(() => null)
+      if (!res?.ok) {
+        const reason = (await res?.json().catch(() => null)) as { error?: string } | null
+        return fail(reason?.error ?? 'Photo not sent. Try again.')
+      }
+      images.push(((await res.json()) as { path: string }).path)
+    }
+
+    const res = await fetch(`${this.api}/api/widget/${this.key}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
+      body: JSON.stringify({ text, images }),
+    }).catch(() => null)
+    if (!res?.ok) {
+      return fail(res?.status === 429 ? 'You are sending messages too fast.' : 'Message not sent. Try again.')
     }
     setTimeout(() => void this.poll(), 600)
+  }
+
+  /** Photos are sent as soon as they are picked, each batch as one message. */
+  private sendPhotos(list: FileList | File[]) {
+    const files = [...list]
+    const ok = files.filter((f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_IMAGE_BYTES)
+    if (ok.length < files.length) this.showError('Photos must be JPG, PNG, WebP or GIF, up to 5 MB.')
+    if (ok.length > MAX_IMAGES) this.showError(`Up to ${MAX_IMAGES} photos at a time.`)
+    if (ok.length > 0) void this.send('', ok.slice(0, MAX_IMAGES))
   }
 
   private toggle(force?: boolean) {
@@ -171,6 +214,8 @@ class OmnichannelWidget extends HTMLElement {
         <ol class="messages" aria-live="polite"></ol>
         <div class="error" role="alert" hidden></div>
         <form>
+          <button class="icon attach" type="button" aria-label="Send a photo">${icons.photo}</button>
+          <input class="file" type="file" accept="${IMAGE_TYPES.join(',')}" multiple hidden>
           <textarea rows="1" maxlength="2000" placeholder="Type a message…" aria-label="Message"></textarea>
           <button class="icon send" type="submit" aria-label="Send">${icons.send}</button>
         </form>
@@ -203,25 +248,70 @@ class OmnichannelWidget extends HTMLElement {
         submit()
       }
     })
+    const fileInput = this.$('.file') as HTMLInputElement
+    this.$('.attach').addEventListener('click', () => fileInput.click())
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files) this.sendPhotos(fileInput.files)
+      fileInput.value = ''
+    })
+    input.addEventListener('paste', (e) => {
+      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
+      if (files.length === 0) return
+      e.preventDefault()
+      this.sendPhotos(files)
+    })
     input.addEventListener('input', () => {
       input.style.height = ''
       input.style.height = `${Math.min(input.scrollHeight, 120)}px`
     })
   }
 
-  private bubble(from: 'visitor' | 'business', text: string, extraClass = '') {
+  private bubble(from: 'visitor' | 'business', text: string, extraClass = '', images: string[] = []) {
     const li = document.createElement('li')
     li.className = `msg ${from} ${extraClass}`.trim()
-    li.textContent = text
+    if (images.length === 0) {
+      li.textContent = text
+      return li
+    }
+    li.classList.add('has-media')
+    const grid = document.createElement('div')
+    grid.className = `photos${images.length > 1 ? ' many' : ''}`
+    for (const src of images) {
+      const link = document.createElement('a')
+      link.href = src
+      link.target = '_blank'
+      link.rel = 'noopener'
+      const img = document.createElement('img')
+      img.src = src
+      img.alt = ''
+      img.loading = 'lazy'
+      img.addEventListener('load', () => this.scrollToEnd(), { once: true })
+      link.append(img)
+      grid.append(link)
+    }
+    li.append(grid)
+    if (text) {
+      const caption = document.createElement('div')
+      caption.className = 'caption'
+      caption.textContent = text
+      li.append(caption)
+    }
     return li
+  }
+
+  /** Server paths ("/uploads/…") resolved against the inbox server, since the widget runs on another site. */
+  private fileUrls(m: WidgetMessage) {
+    return m.attachments
+      .filter((a) => a.url && (a.type === 'image' || a.type === 'sticker'))
+      .map((a) => `${this.api}${a.url}`)
   }
 
   private renderMessages() {
     const list = this.$('.messages')
     list.replaceChildren(
       this.bubble('business', this.config.greeting),
-      ...this.messages.map((m) => this.bubble(m.from, m.content)),
-      ...this.pending.map((p) => this.bubble('visitor', p.content, 'sending')),
+      ...this.messages.map((m) => this.bubble(m.from, m.content, '', this.fileUrls(m))),
+      ...this.pending.map((p) => this.bubble('visitor', p.content, 'sending', p.previews)),
     )
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {
       const typing = this.bubble('business', '', 'typing')

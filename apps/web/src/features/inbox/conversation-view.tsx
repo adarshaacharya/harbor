@@ -41,6 +41,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { CustomerOrders } from '../orders/customer-orders'
+import { MessageAttachments } from './attachments'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
@@ -118,7 +119,8 @@ export function ConversationView() {
   }, [conversationId, latest, queryClient])
 
   const send = useMutation({
-    mutationFn: (input: { text: string; private: boolean; mentions: string[] }) => sendMessage(conversationId, input),
+    mutationFn: (input: { text: string; private: boolean; mentions: string[]; images: string[] }) =>
+      sendMessage(conversationId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       invalidateConversations(queryClient)
@@ -414,10 +416,13 @@ function MessageRow({ message: m, last }: { message: MessageItem; last: boolean 
 
   if (m.isPrivate) {
     return (
-      <div className={cn('flex flex-col items-end', last ? 'mb-3' : 'mb-0.5')}>
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]">
-          <NoteText content={m.content} mentions={m.mentions} />
-        </div>
+      <div className={cn('flex flex-col items-end gap-1', last ? 'mb-3' : 'mb-0.5')}>
+        <MessageAttachments attachments={m.attachments} align="end" />
+        {m.content && (
+          <div className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]">
+            <NoteText content={m.content} mentions={m.mentions} />
+          </div>
+        )}
         {last && (
           <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
             <Lock className="size-3 text-warning" />
@@ -432,18 +437,22 @@ function MessageRow({ message: m, last }: { message: MessageItem; last: boolean 
   const failed = m.status === 'failed'
   const who = m.senderType === 'user' && m.sender ? m.sender.name : senderLabel[m.senderType]
   return (
-    <div className={cn('flex flex-col', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
-      <div
-        className={cn(
-          'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:max-w-[75%]',
-          inbound && 'bg-muted text-foreground',
-          m.senderType === 'ai' && 'bg-ai-soft text-foreground ring-1 ring-ai/15 ring-inset',
-          m.senderType === 'user' && 'bg-primary text-primary-foreground',
-          last && (inbound ? 'rounded-bl-md' : 'rounded-br-md'),
-          failed && 'opacity-60',
+    <div className={cn('flex flex-col gap-1', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
+      <div className={cn('contents', failed && '[&>*]:opacity-60')}>
+        <MessageAttachments attachments={m.attachments} align={inbound ? 'start' : 'end'} />
+        {m.content && (
+          <div
+            className={cn(
+              'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:max-w-[75%]',
+              inbound && 'bg-muted text-foreground',
+              m.senderType === 'ai' && 'bg-ai-soft text-foreground ring-1 ring-ai/15 ring-inset',
+              m.senderType === 'user' && 'bg-primary text-primary-foreground',
+              last && (inbound ? 'rounded-bl-md' : 'rounded-br-md'),
+            )}
+          >
+            {m.content}
+          </div>
         )}
-      >
-        {m.content}
       </div>
       {last && (
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">

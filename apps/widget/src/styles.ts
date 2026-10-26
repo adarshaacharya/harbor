@@ -113,6 +113,8 @@ header {
 .subtitle::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
 .icon { background: transparent; color: inherit; padding: 6px; border-radius: 8px; }
 .icon:hover { background: rgba(255, 255, 255, 0.15); }
+.attach { color: var(--omni-muted); padding: 5px; margin-left: -6px; flex: none; }
+.attach:hover { color: var(--omni-text); background: var(--omni-surface); }
 
 .messages {
   flex: 1;
@@ -125,6 +127,7 @@ header {
   gap: 6px;
 }
 .msg {
+  flex: none;
   max-width: 82%;
   padding: 8px 12px;
   border-radius: 18px;
@@ -136,6 +139,15 @@ header {
 .msg.business { align-self: flex-start; background: var(--omni-surface); border-bottom-left-radius: 6px; }
 .msg.visitor { align-self: flex-end; background: var(--omni-accent); color: #fff; border-bottom-right-radius: 6px; }
 .msg.sending { opacity: 0.6; }
+.msg.has-media { padding: 3px; overflow: hidden; }
+/* A photo without text stands on its own, without a bubble around it. */
+.msg.has-media:not(:has(.caption)) { padding: 0; background: transparent; border-radius: 15px; }
+.photos { display: grid; gap: 3px; border-radius: 15px; overflow: hidden; }
+.photos.many { grid-template-columns: 1fr 1fr; }
+.photos a { display: block; }
+.photos img { display: block; width: 100%; max-height: 240px; object-fit: cover; background: rgba(0, 0, 0, 0.06); }
+.photos.many img { aspect-ratio: 1; }
+.msg.has-media .caption { padding: 5px 9px 4px; }
 .msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
 .msg.typing span {
   width: 6px;

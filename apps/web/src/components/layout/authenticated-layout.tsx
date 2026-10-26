@@ -2,6 +2,7 @@ import { Outlet, useRouterState } from '@tanstack/react-router'
 import { SkipToMain } from '@/components/skip-to-main'
 import { RealtimeProvider } from '@/context/realtime-provider'
 import { SearchProvider } from '@/context/search-provider'
+import { LiveAlerts } from '@/features/notifications/live-alerts'
 import { cn } from '@/lib/utils'
 import { AppRail, TabBar } from './app-rail'
 import { TopBar } from './top-bar'
@@ -17,6 +18,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
     <RealtimeProvider>
       <SearchProvider>
         <SkipToMain />
+        <LiveAlerts />
         <div className="flex h-svh overflow-hidden bg-background">
           <AppRail />
           <div className="flex min-w-0 flex-1 flex-col">

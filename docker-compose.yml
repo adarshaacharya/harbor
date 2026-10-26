@@ -8,6 +8,10 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
+      UPLOAD_DIR: /app/data/uploads
+    # Photos and chat files, shared with the worker.
+    volumes:
+      - ./data/uploads:/app/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -21,6 +25,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
+      UPLOAD_DIR: /app/data/uploads
+    volumes:
+      - ./data/uploads:/app/data/uploads
     depends_on:
       app:
         condition: service_started

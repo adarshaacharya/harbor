@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Outlet } from '@tanstack/react-router'
-import { Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
+import { Bell, Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
 import { cannedResponsesQuery, inboxesQuery, labelsQuery, usersQuery } from '@/lib/api'
 import { SidebarNav } from './components/sidebar-nav'
 
@@ -22,7 +22,10 @@ export function Settings() {
     },
     {
       title: 'You',
-      items: [{ title: 'Appearance', href: '/settings/appearance', icon: Palette }],
+      items: [
+        { title: 'Notifications', href: '/settings/notifications', icon: Bell },
+        { title: 'Appearance', href: '/settings/appearance', icon: Palette },
+      ],
     },
   ]
 
