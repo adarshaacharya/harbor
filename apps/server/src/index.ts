@@ -15,6 +15,7 @@ import { WebSocketServer } from 'ws'
 import { type AuthEnv, auth, needsSetup } from './auth.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { apiRoutes } from './routes/api.ts'
+import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
@@ -129,6 +130,7 @@ app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
 app.route('/api/notifications', notificationRoutes({ db }))
+app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route(
   '/api/templates',
   templateRoutes({

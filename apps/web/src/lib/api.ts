@@ -1,15 +1,21 @@
 import type {
+  BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
   ConfirmOrderBody,
+  ContactList,
+  ContactListQuery,
   ConversationCounts,
   ConversationFilters,
   ConversationListItem,
+  CreateBroadcastBody,
+  CreateContactBody,
   CreateProductBody,
   CreateTemplateBody,
   CreateWidgetInboxBody,
   CustomerProfile,
+  ImportContactsBody,
   InboxItem,
   LabelBody,
   LabelItem,
@@ -59,8 +65,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 // WebSocket events (useRealtime) trigger refetches; this slow poll is only a safety net.
 const LIVE_INTERVAL_MS = 60_000
 
-const toQuery = (params: Record<string, string | undefined>) => {
-  const entries = Object.entries(params).filter((e): e is [string, string] => Boolean(e[1]))
+const toQuery = (params: Record<string, string | number | undefined>) => {
+  const entries = Object.entries(params).flatMap(([k, v]) => (v === undefined || v === '' ? [] : [[k, String(v)]]))
   return entries.length ? `?${new URLSearchParams(entries)}` : ''
 }
 
@@ -212,6 +218,43 @@ export const workspaceQuery = queryOptions({
 
 export const updateWorkspace = (body: Partial<WorkspaceSettings>) =>
   request<WorkspaceSettings>('/workspace', { method: 'PATCH', body: JSON.stringify(body) })
+
+export const contactsQuery = (filters: ContactListQuery) =>
+  queryOptions({
+    queryKey: ['contacts', 'list', filters],
+    queryFn: () => request<ContactList>(`/contacts${toQuery(filters)}`),
+    placeholderData: (previous) => previous,
+  })
+
+export const createContact = (body: CreateContactBody) =>
+  request<{ id: string }>('/contacts', { method: 'POST', body: JSON.stringify(body) })
+
+export const importContacts = (body: ImportContactsBody) =>
+  request<{ created: number; updated: number; skipped: { row: number; reason: string }[] }>('/contacts/import', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const deleteContact = (contactId: string) =>
+  request<{ ok: true }>(`/contacts/${contactId}`, { method: 'DELETE' })
+
+export const broadcastsQuery = queryOptions({
+  queryKey: ['broadcasts'],
+  queryFn: () => request<BroadcastItem[]>('/broadcasts'),
+  // Delivery counts move as WhatsApp reports back.
+  refetchInterval: 10_000,
+})
+
+export const audienceCountQuery = (audience: { type: string; label?: string }) =>
+  queryOptions({
+    queryKey: ['broadcasts', 'audience', audience],
+    queryFn: () => request<{ count: number }>(`/broadcasts/audience${toQuery(audience)}`),
+  })
+
+export const createBroadcast = (body: CreateBroadcastBody) =>
+  request<{ id: string }>('/broadcasts', { method: 'POST', body: JSON.stringify(body) })
+
+export const cancelBroadcast = (id: string) => request<{ ok: true }>(`/broadcasts/${id}/cancel`, { method: 'POST' })
 
 export const contactQuery = (contactId: string) =>
   queryOptions({

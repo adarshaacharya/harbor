@@ -1,0 +1,153 @@
+import { zValidator } from '@hono/zod-validator'
+import { audienceContacts, broadcasts, type Db, eq, inboxes, messageTemplates, sql } from '@omni/db'
+import {
+  type BroadcastAudience,
+  type BroadcastItem,
+  type BroadcastJob,
+  createBroadcastBody,
+  QUEUES,
+  templateVariables,
+} from '@omni/shared'
+import { Hono } from 'hono'
+import type { PgBoss } from 'pg-boss'
+import { z } from 'zod'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+
+type Row = {
+  id: string
+  name: string
+  status: BroadcastItem['status']
+  template: { name: string }
+  audience: BroadcastAudience
+  scheduled_at: Date
+  completed_at: Date | null
+  inbox_id: string
+  inbox_name: string
+  created_by: string | null
+  recipients: number
+  pending: number
+  sent: number
+  delivered: number
+  read: number
+  failed: number
+  replied: number
+}
+
+/**
+ * Delivery is the status of each recipient's message (updated by WhatsApp's status webhooks); a reply
+ * is any customer message in that chat after the broadcast message.
+ */
+const listQuery = (where: ReturnType<typeof sql>) => sql`
+  select b.id, b.name, b.status, b.template, b.audience, b.scheduled_at, b.completed_at,
+    i.id as inbox_id, i.name as inbox_name, u.name as created_by,
+    count(r.id)::int as recipients,
+    (count(*) filter (where m.status = 'pending'))::int as pending,
+    (count(*) filter (where m.status in ('sent', 'delivered', 'read')))::int as sent,
+    (count(*) filter (where m.status in ('delivered', 'read')))::int as delivered,
+    (count(*) filter (where m.status = 'read'))::int as read,
+    (count(*) filter (where m.status = 'failed'))::int as failed,
+    (count(*) filter (where exists (select 1 from messages im where im.conversation_id = m.conversation_id
+      and im.direction = 'inbound' and im.created_at > m.created_at)))::int as replied
+  from broadcasts b
+  join inboxes i on i.id = b.inbox_id
+  left join users u on u.id = b.created_by_user_id
+  left join broadcast_recipients r on r.broadcast_id = b.id
+  left join messages m on m.id = r.message_id
+  ${where}
+  group by b.id, i.id, u.name
+  order by b.scheduled_at desc
+  limit 200`
+
+const toItem = (r: Row): BroadcastItem => ({
+  id: r.id,
+  name: r.name,
+  status: r.status,
+  templateName: r.template.name,
+  inbox: { id: r.inbox_id, name: r.inbox_name },
+  audience: r.audience,
+  scheduledAt: new Date(r.scheduled_at).toISOString(),
+  completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
+  createdBy: r.created_by,
+  counts: {
+    recipients: r.recipients,
+    pending: r.pending,
+    sent: r.sent,
+    delivered: r.delivered,
+    read: r.read,
+    failed: r.failed,
+    replied: r.replied,
+  },
+})
+
+const audienceQuery = z.object({
+  type: z.enum(['all', 'buyers', 'leads', 'label']),
+  label: z.string().max(60).optional(),
+})
+
+export function broadcastRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
+  const app = new Hono<AuthEnv>()
+
+  app.get('/', can('read', 'Broadcast'), async (c) => {
+    const result = await db.execute<Row>(listQuery(sql``))
+    return c.json(result.rows.map(toItem))
+  })
+
+  // How many customers a broadcast would reach right now.
+  app.get('/audience', can('read', 'Broadcast'), zValidator('query', audienceQuery), async (c) => {
+    const { type, label } = c.req.valid('query')
+    if (type === 'label' && !label) return c.json({ count: 0 })
+    const audience: BroadcastAudience = type === 'label' ? { type, label: label ?? '' } : { type }
+    return c.json({ count: (await audienceContacts(db, audience)).length })
+  })
+
+  app.post('/', can('create', 'Broadcast'), zValidator('json', createBroadcastBody), async (c) => {
+    const body = c.req.valid('json')
+    const [inbox] = await db.select().from(inboxes).where(eq(inboxes.id, body.inboxId))
+    if (inbox?.channel !== 'whatsapp') return c.json({ error: 'Pick a WhatsApp number to send from' }, 400)
+
+    const [template] = await db.select().from(messageTemplates).where(eq(messageTemplates.id, body.templateId))
+    if (!template) return c.json({ error: 'Template not found' }, 404)
+    if (template.status !== 'APPROVED') return c.json({ error: 'WhatsApp has not approved this template yet' }, 400)
+    const part = (type: string) => template.components.find((p) => p.type === type)
+    const headerVars = part('HEADER')?.format === 'TEXT' ? templateVariables(part('HEADER')?.text) : 0
+    const { header, body: bodyVars } = body.variables
+    const filled = [...header, ...bodyVars].every((v) => v.source !== 'text' || v.text)
+    if (header.length !== headerVars || bodyVars.length !== templateVariables(part('BODY')?.text) || !filled) {
+      return c.json({ error: 'Choose a value for every variable in the template' }, 400)
+    }
+
+    const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : new Date()
+    const [created] = await db
+      .insert(broadcasts)
+      .values({
+        name: body.name,
+        inboxId: inbox.id,
+        template: { name: template.name, language: template.language, components: template.components },
+        variables: body.variables,
+        audience: body.audience,
+        scheduledAt,
+        createdByUserId: c.get('user').id,
+      })
+      .returning({ id: broadcasts.id })
+    if (!created) throw new Error('broadcast insert failed')
+    await boss.send(QUEUES.broadcast, { broadcastId: created.id } satisfies BroadcastJob, {
+      startAfter: scheduledAt,
+      retryLimit: 2,
+    })
+    return c.json({ id: created.id }, 201)
+  })
+
+  app.post('/:id/cancel', can('update', 'Broadcast'), async (c) => {
+    const id = c.req.param('id')
+    const [row] = await db.select({ status: broadcasts.status }).from(broadcasts).where(eq(broadcasts.id, id))
+    if (!row) return c.json({ error: 'Broadcast not found' }, 404)
+    if (row.status !== 'scheduled' && row.status !== 'sending') {
+      return c.json({ error: 'This broadcast has already finished' }, 400)
+    }
+    await db.update(broadcasts).set({ status: 'cancelled', completedAt: new Date() }).where(eq(broadcasts.id, id))
+    return c.json({ ok: true })
+  })
+
+  return app
+}

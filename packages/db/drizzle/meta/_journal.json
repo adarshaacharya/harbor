@@ -85,6 +85,13 @@
       "when": 1793009772585,
       "tag": "0011_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793010475711,
+      "tag": "0012_contacts_broadcasts",
+      "breakpoints": true
     }
   ]
 }

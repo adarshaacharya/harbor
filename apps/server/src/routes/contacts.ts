@@ -1,21 +1,270 @@
 import { zValidator } from '@hono/zod-validator'
-import { contacts, type Db, eq, getCustomerProfile } from '@omni/db'
-import { updateContactBody } from '@omni/shared'
+import {
+  and,
+  contactIdentities,
+  contacts,
+  type Db,
+  desc,
+  eq,
+  getCustomerProfile,
+  ilike,
+  inArray,
+  labelFilter,
+  labels as labelsTable,
+  or,
+  orders,
+  type SQL,
+  segmentFilter,
+  sql,
+} from '@omni/db'
+import {
+  type ContactList,
+  type ContactListItem,
+  contactListQuery,
+  createContactBody,
+  importContactsBody,
+  normalizePhone,
+  updateContactBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+
+const PAGE_SIZE = 50
+
+// Select-list subqueries name the outer table explicitly; drizzle leaves columns unqualified there.
+const channelsOf = sql<ContactListItem['channels']>`coalesce((select array_agg(distinct ci.channel::text)
+  from contact_identities ci where ci.contact_id = "contacts"."id"), '{}')`
+const labelsOf = sql<string[]>`array(select distinct l from unnest("contacts"."labels" || coalesce((select array_agg(x)
+  from conversations cv, unnest(cv.labels) x where cv.contact_id = "contacts"."id"), '{}')) l order by l)`
+const ordersOf = sql<number>`(select count(*)::int from orders o where o.contact_id = "contacts"."id" and o.status <> 'cancelled')`
+const spentOf = sql<number>`(select coalesce(sum(o.total), 0)::float from orders o
+  where o.contact_id = "contacts"."id" and o.status <> 'cancelled')`
+const lastConversationOf = sql<string | null>`(select cv.id from conversations cv where cv.contact_id = "contacts"."id"
+  order by cv.last_message_at desc nulls last limit 1)`
+const lastMessageOf = sql<Date | null>`(select max(cv.last_message_at) from conversations cv where cv.contact_id = "contacts"."id")`
+
+/** Labels used anywhere become known labels, so they show in label settings and pickers. */
+async function rememberLabels(db: Db, names: string[]) {
+  if (names.length)
+    await db
+      .insert(labelsTable)
+      .values(names.map((name) => ({ name })))
+      .onConflictDoNothing()
+}
+
+/** The contact already known by this WhatsApp number or email, if any. */
+async function findExisting(db: Db, phone: string | null, email: string | undefined) {
+  if (phone) {
+    const [byIdentity] = await db
+      .select({ id: contactIdentities.contactId })
+      .from(contactIdentities)
+      .where(and(eq(contactIdentities.channel, 'whatsapp'), eq(contactIdentities.externalId, phone)))
+    if (byIdentity) return byIdentity.id
+    const [byPhone] = await db.select({ id: contacts.id }).from(contacts).where(eq(contacts.phone, phone))
+    if (byPhone) return byPhone.id
+  }
+  if (email) {
+    const [byEmail] = await db.select({ id: contacts.id }).from(contacts).where(ilike(contacts.email, email))
+    if (byEmail) return byEmail.id
+  }
+  return undefined
+}
+
+async function addWhatsAppIdentity(db: Db, contactId: string, phone: string | null) {
+  if (!phone) return
+  await db.insert(contactIdentities).values({ contactId, channel: 'whatsapp', externalId: phone }).onConflictDoNothing()
+}
+
+const csvCell = (value: unknown) => {
+  const text = value === null || value === undefined ? '' : String(value)
+  // Leading = + - @ would run as a formula in spreadsheet apps.
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
+  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+}
 
 export function contactRoutes({ db }: { db: Db }) {
-  const app = new Hono()
+  const app = new Hono<AuthEnv>()
 
-  app.get('/:id', async (c) => {
+  app.get('/', can('read', 'Contact'), zValidator('query', contactListQuery), async (c) => {
+    const { q, segment, label, page } = c.req.valid('query')
+    const filters: (SQL | undefined)[] = [segmentFilter(segment), label ? labelFilter(label) : undefined]
+    if (q) {
+      const pattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`
+      filters.push(or(ilike(contacts.name, pattern), ilike(contacts.phone, pattern), ilike(contacts.email, pattern)))
+    }
+    const where = and(...filters)
+
+    const rows = await db
+      .select({
+        contact: contacts,
+        channels: channelsOf,
+        labels: labelsOf,
+        orders: ordersOf,
+        spent: spentOf,
+        lastMessageAt: lastMessageOf,
+        lastConversationId: lastConversationOf,
+      })
+      .from(contacts)
+      .where(where)
+      .orderBy(sql`${lastMessageOf} desc nulls last`, desc(contacts.createdAt))
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE)
+
+    const [counted] = await db.select({ total: sql<number>`count(*)::int` }).from(contacts).where(where)
+    const [stats] = await db
+      .select({
+        all: sql<number>`count(*)::int`,
+        buyers: sql<number>`(count(*) filter (where ${segmentFilter('buyers')}))::int`,
+        newThisMonth: sql<number>`(count(*) filter (where ${contacts.createdAt} >= date_trunc('month', now())))::int`,
+        whatsapp: sql<number>`(count(*) filter (where exists (select 1 from contact_identities ci
+          where ci.contact_id = "contacts"."id" and ci.channel = 'whatsapp')))::int`,
+      })
+      .from(contacts)
+
+    const items: ContactListItem[] = rows.map((r) => ({
+      id: r.contact.id,
+      name: r.contact.name,
+      phone: r.contact.phone,
+      email: r.contact.email,
+      channels: r.channels,
+      labels: r.labels,
+      orders: r.orders,
+      spent: r.spent,
+      lastMessageAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
+      lastConversationId: r.lastConversationId,
+      optedOut: r.contact.optedOutAt !== null,
+      createdAt: r.contact.createdAt.toISOString(),
+    }))
+    const all = stats?.all ?? 0
+    const buyers = stats?.buyers ?? 0
+    return c.json({
+      items,
+      total: counted?.total ?? 0,
+      pageSize: PAGE_SIZE,
+      stats: {
+        all,
+        buyers,
+        leads: all - buyers,
+        newThisMonth: stats?.newThisMonth ?? 0,
+        whatsapp: stats?.whatsapp ?? 0,
+      },
+    } satisfies ContactList)
+  })
+
+  // Every customer as CSV, for spreadsheets or moving to another tool.
+  app.get('/export.csv', can('read', 'Contact'), async (c) => {
+    const rows = await db
+      .select({ contact: contacts, labels: labelsOf, orders: ordersOf, spent: spentOf })
+      .from(contacts)
+      .orderBy(desc(contacts.createdAt))
+    const header = ['name', 'phone', 'email', 'city', 'labels', 'orders', 'spent', 'opted_out', 'created_at']
+    const lines = rows.map(({ contact, labels, orders: count, spent }) =>
+      [
+        contact.name,
+        contact.phone,
+        contact.email,
+        contact.attributes.city,
+        labels.join('; '),
+        count,
+        spent,
+        contact.optedOutAt ? 'yes' : '',
+        contact.createdAt.toISOString(),
+      ]
+        .map(csvCell)
+        .join(','),
+    )
+    c.header('Content-Type', 'text/csv; charset=utf-8')
+    c.header('Content-Disposition', `attachment; filename="customers-${new Date().toISOString().slice(0, 10)}.csv"`)
+    return c.body(`${[header.join(','), ...lines].join('\n')}\n`)
+  })
+
+  app.post('/', can('create', 'Contact'), zValidator('json', createContactBody), async (c) => {
+    const body = c.req.valid('json')
+    let phone: string | null = null
+    if (body.phone) {
+      if (!body.phone.startsWith('+'))
+        return c.json({ error: 'Start the number with its country code, e.g. +977' }, 400)
+      phone = normalizePhone(body.phone, '')
+      if (!phone) return c.json({ error: 'That phone number does not look right' }, 400)
+    }
+    if (await findExisting(db, phone, body.email)) {
+      return c.json({ error: 'A customer with that phone or email already exists' }, 409)
+    }
+    const [created] = await db
+      .insert(contacts)
+      .values({ name: body.name, phone, email: body.email ?? null, labels: body.labels })
+      .returning({ id: contacts.id })
+    if (!created) throw new Error('contact insert failed')
+    await addWhatsAppIdentity(db, created.id, phone)
+    await rememberLabels(db, body.labels)
+    return c.json({ id: created.id }, 201)
+  })
+
+  // Rows parsed from a CSV in the browser. Known customers (same number or email) are updated, not duplicated.
+  app.post('/import', can('create', 'Contact'), zValidator('json', importContactsBody), async (c) => {
+    const { countryCode, rows } = c.req.valid('json')
+    let created = 0
+    let updated = 0
+    const skipped: { row: number; reason: string }[] = []
+
+    for (const [i, row] of rows.entries()) {
+      const phone = row.phone ? normalizePhone(row.phone, countryCode) : null
+      const email = row.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email) ? row.email : undefined
+      if (row.phone && !phone) {
+        skipped.push({ row: i + 1, reason: `phone “${row.phone}” does not look right` })
+        continue
+      }
+      if (!phone && !email) {
+        skipped.push({ row: i + 1, reason: 'no phone or email' })
+        continue
+      }
+      const existingId = await findExisting(db, phone, email)
+      if (existingId) {
+        const [current] = await db.select().from(contacts).where(eq(contacts.id, existingId))
+        if (!current) continue
+        await db
+          .update(contacts)
+          .set({
+            name: current.name ?? row.name ?? null,
+            phone: current.phone ?? phone,
+            email: current.email ?? email ?? null,
+            labels: [...new Set([...current.labels, ...row.labels])],
+            attributes:
+              row.city && !current.attributes.city ? { ...current.attributes, city: row.city } : current.attributes,
+          })
+          .where(eq(contacts.id, existingId))
+        await addWhatsAppIdentity(db, existingId, phone)
+        updated += 1
+      } else {
+        const [inserted] = await db
+          .insert(contacts)
+          .values({
+            name: row.name || null,
+            phone,
+            email: email ?? null,
+            labels: row.labels,
+            attributes: row.city ? { city: row.city } : {},
+          })
+          .returning({ id: contacts.id })
+        if (inserted) await addWhatsAppIdentity(db, inserted.id, phone)
+        created += 1
+      }
+    }
+    await rememberLabels(db, [...new Set(rows.flatMap((r) => r.labels))])
+    return c.json({ created, updated, skipped })
+  })
+
+  app.get('/:id', can('read', 'Contact'), async (c) => {
     const profile = await getCustomerProfile(db, c.req.param('id'))
     if (!profile) return c.json({ error: 'Contact not found' }, 404)
     return c.json(profile)
   })
 
   // Staff edits replace each given field as-is (unlike the AI tool, which appends).
-  app.patch('/:id', zValidator('json', updateContactBody), async (c) => {
+  app.patch('/:id', can('update', 'Contact'), zValidator('json', updateContactBody), async (c) => {
     const id = c.req.param('id')
-    const { name, phone, email, ...attributes } = c.req.valid('json')
+    const { name, phone, email, labels, optedOut, ...attributes } = c.req.valid('json')
     const current = await getCustomerProfile(db, id)
     if (!current) return c.json({ error: 'Contact not found' }, 404)
 
@@ -26,9 +275,25 @@ export function contactRoutes({ db }: { db: Db }) {
         ...(name !== undefined && { name }),
         ...(phone !== undefined && { phone }),
         ...(email !== undefined && { email }),
+        ...(labels !== undefined && { labels: [...new Set(labels)] }),
+        ...(optedOut !== undefined && { optedOutAt: optedOut ? new Date() : null }),
       })
       .where(eq(contacts.id, id))
+    if (labels) await rememberLabels(db, labels)
     return c.json(await getCustomerProfile(db, id))
+  })
+
+  // Orders are business records, so a customer who has ordered is kept.
+  app.delete('/:id', can('delete', 'Contact'), async (c) => {
+    const id = c.req.param('id')
+    const [ordered] = await db.select({ id: orders.id }).from(orders).where(eq(orders.contactId, id)).limit(1)
+    if (ordered) return c.json({ error: 'This customer has orders, so they are kept for your records' }, 409)
+    const deleted = await db
+      .delete(contacts)
+      .where(inArray(contacts.id, [id]))
+      .returning({ id: contacts.id })
+    if (deleted.length === 0) return c.json({ error: 'Contact not found' }, 404)
+    return c.json({ ok: true })
   })
 
   return app

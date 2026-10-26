@@ -48,8 +48,10 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
     if (await alreadyStored(db, item.externalId)) continue
     const attachments = await collectAttachments(adapter, item)
     const stored = await storeInboundMessage(db, item, attachments)
+    // A bare STOP/START only changes broadcast consent; the AI does not answer it.
+    const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
     // Photos wake the AI too: it cannot see them, but it can ask what the customer is looking for.
-    if (stored?.aiEnabled && (item.text || attachments.length > 0)) {
+    if (stored?.aiEnabled && !consent && (item.text || attachments.length > 0)) {
       await boss.send(
         QUEUES.aiReply,
         { conversationId: stored.conversationId, messageId: stored.messageId } satisfies AiReplyJob,
@@ -60,6 +62,27 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
   }
 
   await db.update(webhookEvents).set({ processedAt: new Date() }).where(eq(webhookEvents.id, eventId))
+}
+
+const OPT_OUT = /^\s*(stop|unsubscribe)\s*[.!]?\s*$/i
+const OPT_IN = /^\s*(start|subscribe)\s*[.!]?\s*$/i
+
+/** "STOP" leaves broadcasts and "START" rejoins, as WhatsApp's business policy expects. Chats are unaffected. */
+async function applyOptOut(db: Db, contactId: string, conversationId: string, text: string) {
+  const optOut = OPT_OUT.test(text)
+  if (!optOut && !OPT_IN.test(text)) return false
+  await db
+    .update(contacts)
+    .set({ optedOutAt: optOut ? new Date() : null })
+    .where(eq(contacts.id, contactId))
+  await db.insert(messages).values({
+    conversationId,
+    direction: 'outbound',
+    senderType: 'system',
+    content: optOut ? 'Opted out of broadcasts (replied STOP)' : 'Opted back in to broadcasts (replied START)',
+    status: 'sent',
+  })
+  return true
 }
 
 async function alreadyStored(db: Db, externalId: string) {
@@ -168,6 +191,7 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       .where(eq(conversations.id, conversation.id))
 
     return {
+      contactId,
       conversationId: conversation.id,
       messageId: message.id,
       aiEnabled: inbox.aiEnabled && conversation.aiEnabled,

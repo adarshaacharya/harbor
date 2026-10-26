@@ -73,13 +73,14 @@ export function AppRail() {
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
-  const items = [...mainItems, ...sidebarData.footerItems]
+  // Five fit a phone; broadcasts are reached from the Customers page there.
+  const items = [...mainItems.filter((i) => i.url !== '/broadcasts'), ...sidebarData.footerItems]
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
     <nav
       aria-label="Main"
-      className="grid shrink-0 grid-cols-4 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="grid shrink-0 grid-cols-5 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon

@@ -1,7 +1,8 @@
 import { createWhatsAppAdapter, createWidgetAdapter } from '@omni/channels'
 import { getDb } from '@omni/db'
-import { type AiReplyJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
+import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
+import { processBroadcast } from './broadcast.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { processAiReply, processSend } from './reply.ts'
 
@@ -34,6 +35,10 @@ await boss.work<AiReplyJob>(QUEUES.aiReply, async ([job]) => {
 
 await boss.work<SendMessageJob>(QUEUES.sendMessage, async ([job]) => {
   if (job) await processSend(db, adapters, job.data.messageId)
+})
+
+await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
+  if (job) await processBroadcast(db, boss, job.data.broadcastId)
 })
 
 console.info('worker started')

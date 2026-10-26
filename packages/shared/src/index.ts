@@ -11,11 +11,13 @@ export const QUEUES = {
   inboundWebhook: 'inbound.webhook',
   aiReply: 'ai.reply',
   sendMessage: 'message.send',
+  broadcast: 'broadcast.send',
 } as const
 
 export type InboundWebhookJob = { eventId: string }
 export type AiReplyJob = { conversationId: string; messageId: string }
 export type SendMessageJob = { messageId: string }
+export type BroadcastJob = { broadcastId: string }
 
 /** Images people upload, stored under /uploads, e.g. "/uploads/2f1c….jpg". */
 export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
@@ -277,6 +279,146 @@ export type CustomerProfile = {
   email: string | null
   attributes: CustomerAttributes
   identities: { channel: Channel; externalId: string }[]
+  labels: string[]
+  optedOut: boolean
+}
+
+/** Customers page. Buyers have at least one order that was not cancelled; leads have none. */
+export const CONTACT_SEGMENTS = ['all', 'buyers', 'leads'] as const
+export type ContactSegment = (typeof CONTACT_SEGMENTS)[number]
+
+export const contactListQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  segment: z.enum(CONTACT_SEGMENTS).catch('all').default('all'),
+  label: z.string().max(60).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
+})
+export type ContactListQuery = { q?: string; segment?: ContactSegment; label?: string; page?: number }
+
+export type ContactListItem = {
+  id: string
+  name: string | null
+  phone: string | null
+  email: string | null
+  channels: Channel[]
+  /** The customer's own labels plus their chats' labels. */
+  labels: string[]
+  orders: number
+  /** Sum of orders that were not cancelled, in the shop currency. */
+  spent: number
+  lastMessageAt: string | null
+  /** Their most recent chat, for "Open chat". */
+  lastConversationId: string | null
+  optedOut: boolean
+  createdAt: string
+}
+
+export type ContactList = {
+  items: ContactListItem[]
+  total: number
+  pageSize: number
+  stats: { all: number; buyers: number; leads: number; newThisMonth: number; whatsapp: number }
+}
+
+export const createContactBody = z.object({
+  name: z.string().trim().min(1).max(200),
+  phone: z.string().trim().max(40).optional(),
+  email: z
+    .email()
+    .max(200)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  labels: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+})
+export type CreateContactBody = z.input<typeof createContactBody>
+
+export const importContactsBody = z.object({
+  /** Prefixed to phone numbers written without one, e.g. "977". */
+  countryCode: z.string().regex(/^\d{1,4}$/),
+  rows: z
+    .array(
+      z.object({
+        name: z.string().trim().max(200).optional(),
+        phone: z.string().trim().max(40).optional(),
+        email: z.string().trim().max(200).optional(),
+        city: z.string().trim().max(100).optional(),
+        labels: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+      }),
+    )
+    .min(1)
+    .max(5000),
+})
+export type ImportContactsBody = z.input<typeof importContactsBody>
+
+/**
+ * Phone number as WhatsApp ids it: digits only, with country code. Local numbers get `countryCode`
+ * ("9841234567" → "9779841234567"); "+977…" and "00977…" keep theirs.
+ */
+export function normalizePhone(raw: string, countryCode: string) {
+  const trimmed = raw.trim()
+  let digits = trimmed.replace(/\D/g, '')
+  if (!digits) return null
+  if (trimmed.startsWith('+')) return digits.length >= 8 ? digits : null
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  else if (!digits.startsWith(countryCode) || digits.length <= 10) digits = countryCode + digits.replace(/^0+/, '')
+  return digits.length >= 8 && digits.length <= 15 ? digits : null
+}
+
+/** Broadcasts: an approved template to a group of customers on WhatsApp. */
+/** A template variable's value for one customer. Unnamed customers get "there" ("Hi there"). */
+export function broadcastValue(variable: BroadcastVariable, contactName: string | null) {
+  if (variable.source === 'text') return variable.text ?? ''
+  const name = contactName?.trim()
+  if (!name) return 'there'
+  return variable.source === 'first_name' ? (name.split(/\s+/)[0] ?? name) : name
+}
+
+export type BroadcastAudience = { type: 'all' | 'buyers' | 'leads' } | { type: 'label'; label: string }
+/** One source per variable, in order: a customer field or fixed text. */
+export type BroadcastVariable = { source: 'first_name' | 'name' | 'text'; text?: string }
+export type BroadcastVariables = { header: BroadcastVariable[]; body: BroadcastVariable[] }
+
+const broadcastVariable = z.object({
+  source: z.enum(['first_name', 'name', 'text']),
+  text: z.string().trim().max(200).optional(),
+})
+
+export const createBroadcastBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  inboxId: z.uuid(),
+  templateId: z.uuid(),
+  variables: z.object({
+    header: z.array(broadcastVariable).max(1).default([]),
+    body: z.array(broadcastVariable).max(20).default([]),
+  }),
+  audience: z.discriminatedUnion('type', [
+    z.object({ type: z.enum(['all', 'buyers', 'leads']) }),
+    z.object({ type: z.literal('label'), label: z.string().min(1).max(60) }),
+  ]),
+  /** Later than now to schedule; left out to send right away. */
+  scheduledAt: z.iso.datetime().optional(),
+})
+export type CreateBroadcastBody = z.input<typeof createBroadcastBody>
+
+export type BroadcastItem = {
+  id: string
+  name: string
+  status: 'scheduled' | 'sending' | 'sent' | 'cancelled'
+  templateName: string
+  inbox: { id: string; name: string }
+  audience: BroadcastAudience
+  scheduledAt: string
+  completedAt: string | null
+  createdBy: string | null
+  counts: {
+    recipients: number
+    pending: number
+    sent: number
+    delivered: number
+    read: number
+    failed: number
+    replied: number
+  }
 }
 
 /** Staff edits from the inbox replace the given fields wholesale. */
@@ -284,6 +426,9 @@ export const updateContactBody = customerAttributes.extend({
   name: z.string().trim().max(200).nullable().optional(),
   phone: z.string().trim().max(40).nullable().optional(),
   email: z.email().max(200).nullable().optional(),
+  labels: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  /** Staff can opt a customer out of broadcasts, or back in when they ask. */
+  optedOut: z.boolean().optional(),
 })
 export type UpdateContactBody = z.infer<typeof updateContactBody>
 

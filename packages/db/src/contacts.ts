@@ -19,6 +19,8 @@ export async function getCustomerProfile(db: Db, contactId: string): Promise<Cus
     email: contact.email,
     attributes: contact.attributes ?? {},
     identities,
+    labels: contact.labels,
+    optedOut: contact.optedOutAt !== null,
   }
 }
 

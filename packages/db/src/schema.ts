@@ -1,4 +1,11 @@
-import type { Attachment, CustomerAttributes, SentTemplate, TemplateComponent } from '@omni/shared'
+import type {
+  Attachment,
+  BroadcastAudience,
+  BroadcastVariables,
+  CustomerAttributes,
+  SentTemplate,
+  TemplateComponent,
+} from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -59,6 +66,10 @@ export const contacts = pgTable('contacts', {
   phone: text('phone'),
   email: text('email'),
   attributes: jsonb('attributes').$type<CustomerAttributes>().notNull().default({}),
+  /** Labels on the customer themselves (e.g. from an import); their chats' labels count too. */
+  labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
+  /** Set when the customer asked to stop broadcasts (replied STOP). Chats still work. */
+  optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
   ...timestamps,
 })
 
@@ -386,4 +397,44 @@ export const messageTemplates = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex('message_templates_name_language_uq').on(t.name, t.language)],
+)
+
+export const broadcastStatusEnum = pgEnum('broadcast_status', ['scheduled', 'sending', 'sent', 'cancelled'])
+
+/** One template message sent to a group of customers on one WhatsApp number. */
+export const broadcasts = pgTable('broadcasts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  inboxId: uuid('inbox_id')
+    .notNull()
+    .references(() => inboxes.id, { onDelete: 'cascade' }),
+  /** Copied at creation, so later edits to the template do not change what was sent. */
+  template: jsonb('template').$type<{ name: string; language: string; components: TemplateComponent[] }>().notNull(),
+  /** Where each {{n}} comes from: a customer field or fixed text. */
+  variables: jsonb('variables').$type<BroadcastVariables>().notNull(),
+  audience: jsonb('audience').$type<BroadcastAudience>().notNull(),
+  status: broadcastStatusEnum('status').notNull().default('scheduled'),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  ...timestamps,
+})
+
+export const broadcastRecipients = pgTable(
+  'broadcast_recipients',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    broadcastId: uuid('broadcast_id')
+      .notNull()
+      .references(() => broadcasts.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    /** The message in the customer's chat; its status (sent, delivered, read, failed) is the delivery status. */
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    /** Why a customer was left out, e.g. opted out after the broadcast was scheduled. */
+    skipped: text('skipped'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('broadcast_recipients_uq').on(t.broadcastId, t.contactId)],
 )
