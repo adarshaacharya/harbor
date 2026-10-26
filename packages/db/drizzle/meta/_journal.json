@@ -92,6 +92,13 @@
       "when": 1793010475711,
       "tag": "0012_contacts_broadcasts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793022619479,
+      "tag": "0013_ai_settings_knowledge",
+      "breakpoints": true
     }
   ]
 }

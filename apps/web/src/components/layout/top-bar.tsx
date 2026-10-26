@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { Search, Sparkles, Zap } from 'lucide-react'
 import { useSearch } from '@/context/search-provider'
 import { NotificationBell } from '@/features/notifications/bell'
-import { inboxesQuery, workspaceQuery } from '@/lib/api'
+import { aiSettingsQuery, inboxesQuery, workspaceQuery } from '@/lib/api'
 import { UserMenu } from './user-menu'
 
 /** Shop name, search and whether the AI is answering, above every page. */
@@ -10,7 +11,9 @@ export function TopBar() {
   const { setOpen } = useSearch()
   const { data: workspace } = useQuery(workspaceQuery)
   const { data: inboxes = [] } = useQuery(inboxesQuery)
-  const aiChannels = inboxes.filter((i) => i.aiEnabled).length
+  const { data: ai } = useQuery(aiSettingsQuery)
+  // The master switch in AI settings overrides the per-channel switches.
+  const aiChannels = ai?.enabled === false ? 0 : inboxes.filter((i) => i.aiEnabled).length
   const shop = workspace?.name ?? ''
 
   return (
@@ -32,18 +35,19 @@ export function TopBar() {
         </button>
       </div>
       {inboxes.length > 0 && (
-        <span
+        <Link
+          to="/settings/ai"
           className={
             aiChannels
-              ? 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-ai-soft px-2.5 text-xs font-medium text-ai md:inline-flex'
-              : 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground md:inline-flex'
+              ? 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-ai-soft px-2.5 text-xs font-medium text-ai transition-opacity hover:opacity-80 md:inline-flex'
+              : 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground transition-opacity hover:opacity-80 md:inline-flex'
           }
         >
           <Sparkles className="size-3" />
           {aiChannels
             ? `AI assistant on · ${aiChannels} ${aiChannels === 1 ? 'channel' : 'channels'}`
             : 'AI assistant off'}
-        </span>
+        </Link>
       )}
       <NotificationBell className="hidden md:flex" />
       <div className="ms-auto flex items-center gap-1 md:hidden">

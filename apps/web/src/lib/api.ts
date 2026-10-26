@@ -1,4 +1,6 @@
 import type {
+  AiModelBody,
+  AiSettings,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -17,6 +19,8 @@ import type {
   CustomerProfile,
   ImportContactsBody,
   InboxItem,
+  KnowledgeSource,
+  KnowledgeSourceDetail,
   LabelBody,
   LabelItem,
   MessageItem,
@@ -25,12 +29,15 @@ import type {
   OrderActionBody,
   OrderStatus,
   OrderView,
+  PlaygroundReply,
+  PlaygroundTurn,
   ProductItem,
   ReportData,
   ReportQuery,
   SendMessageBody,
   SendTemplateBody,
   TeamMember,
+  UpdateAiSettingsBody,
   UpdateContactBody,
   UpdateConversationBody,
   UpdateInboxBody,
@@ -314,3 +321,53 @@ export const reportQuery = (params: ReportQuery) =>
     placeholderData: (previous) => previous,
     refetchInterval: LIVE_INTERVAL_MS,
   })
+
+export const aiSettingsQuery = queryOptions({
+  queryKey: ['ai-settings'],
+  queryFn: () => request<AiSettings>('/ai/settings'),
+})
+
+export const updateAiSettings = (body: UpdateAiSettingsBody) =>
+  request<AiSettings>('/ai/settings', { method: 'PATCH', body: JSON.stringify(body) })
+
+export const saveAiModel = (body: AiModelBody) =>
+  request<AiSettings>('/ai/model', { method: 'PUT', body: JSON.stringify(body) })
+
+export const testAiModel = (body: AiModelBody) =>
+  request<{ ok: true; reply: string } | { ok: false; error: string }>('/ai/model/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const tryAssistant = (messages: PlaygroundTurn[]) =>
+  request<PlaygroundReply>('/ai/playground', { method: 'POST', body: JSON.stringify({ messages }) })
+
+export const knowledgeQuery = queryOptions({
+  queryKey: ['knowledge'],
+  queryFn: () => request<KnowledgeSource[]>('/knowledge'),
+})
+
+export const knowledgeSourceQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['knowledge', id],
+    queryFn: () => request<KnowledgeSourceDetail>(`/knowledge/${id}`),
+  })
+
+export const addKnowledgeText = (body: { title: string; content: string }) =>
+  request<KnowledgeSource>('/knowledge', { method: 'POST', body: JSON.stringify(body) })
+
+export const addKnowledgeUrl = (url: string) =>
+  request<KnowledgeSource>('/knowledge/url', { method: 'POST', body: JSON.stringify({ url }) })
+
+export function addKnowledgeFile(file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return request<KnowledgeSource>('/knowledge/file', { method: 'POST', body })
+}
+
+export const updateKnowledge = (id: string, body: { title?: string; content?: string; enabled?: boolean }) =>
+  request<KnowledgeSource>(`/knowledge/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const refreshKnowledge = (id: string) => request<KnowledgeSource>(`/knowledge/${id}/refresh`, { method: 'POST' })
+
+export const deleteKnowledge = (id: string) => request<{ ok: true }>(`/knowledge/${id}`, { method: 'DELETE' })

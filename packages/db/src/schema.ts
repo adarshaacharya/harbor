@@ -1,7 +1,10 @@
 import type {
+  AiProviderId,
+  AiTone,
   Attachment,
   BroadcastAudience,
   BroadcastVariables,
+  BusinessProfile,
   CustomerAttributes,
   SentTemplate,
   TemplateComponent,
@@ -9,6 +12,7 @@ import type {
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -357,6 +361,68 @@ export const workspaceSettings = pgTable('workspace_settings', {
   deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
   ...timestamps,
 })
+
+/** How the AI assistant talks, what it knows about the shop and which model it runs on. One row (id = true). */
+export const aiSettings = pgTable('ai_settings', {
+  id: boolean('id').primaryKey().default(true),
+  /** Master switch: off means no AI replies on any channel. */
+  enabled: boolean('enabled').notNull().default(true),
+  assistantName: text('assistant_name').notNull().default(''),
+  tone: text('tone').$type<AiTone>().notNull().default('friendly'),
+  language: text('language').notNull().default('auto'),
+  instructions: text('instructions').notNull().default(''),
+  avoid: text('avoid').notNull().default(''),
+  business: jsonb('business').$type<BusinessProfile>().notNull().default({}),
+  /** Null: use the AI_MODEL env var. */
+  provider: text('provider').$type<AiProviderId>(),
+  model: text('model'),
+  baseUrl: text('base_url'),
+  /** Encrypted with a key derived from BETTER_AUTH_SECRET (see secrets.ts). */
+  apiKeyEncrypted: text('api_key_encrypted'),
+  apiKeyHint: text('api_key_hint'),
+  ...timestamps,
+})
+
+export const knowledgeKindEnum = pgEnum('knowledge_kind', ['text', 'url', 'file'])
+
+/** Something the AI can answer from: a written FAQ or policy, a web page, or an uploaded document. */
+export const knowledgeSources = pgTable('knowledge_sources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: knowledgeKindEnum('kind').notNull(),
+  title: text('title').notNull(),
+  url: text('url'),
+  fileName: text('file_name'),
+  /** Full text: typed for "text", extracted for pages and files. Chunks are rebuilt from it. */
+  content: text('content').notNull().default(''),
+  enabled: boolean('enabled').notNull().default(true),
+  error: text('error'),
+  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  ...timestamps,
+})
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
+
+/**
+ * Passages of a source, searched with Postgres full-text search plus trigram similarity. The 'simple'
+ * dictionary keeps every word as written, so Nepali, romanised Nepali and English all match.
+ */
+export const knowledgeChunks = pgTable(
+  'knowledge_chunks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    content: text('content').notNull(),
+    search: tsvector('search').notNull().generatedAlwaysAs(sql`to_tsvector('simple', content)`),
+  },
+  (t) => [
+    index('knowledge_chunks_source_idx').on(t.sourceId, t.position),
+    index('knowledge_chunks_search_idx').using('gin', t.search),
+    index('knowledge_chunks_trgm_idx').using('gin', t.content.op('gin_trgm_ops')),
+  ],
+)
 
 export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order'])
 

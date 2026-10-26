@@ -14,11 +14,13 @@ import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
 import { type AuthEnv, auth, needsSetup } from './auth.ts'
 import { createRealtimeHub } from './realtime.ts'
+import { aiRoutes } from './routes/ai.ts'
 import { apiRoutes } from './routes/api.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
+import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
@@ -138,6 +140,8 @@ app.route('/api/workspace', workspaceRoutes({ db }))
 app.route('/api/notifications', notificationRoutes({ db }))
 app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))
+app.route('/api/ai', aiRoutes({ db }))
+app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route(
   '/api/templates',
   templateRoutes({

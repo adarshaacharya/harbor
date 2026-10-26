@@ -1,10 +1,23 @@
 import { Agent } from '@mastra/core/agent'
-import { describeProfile, getCustomerProfile, getDb, labels } from '@omni/db'
+import type { MastraModelConfig } from '@mastra/core/llm'
+import {
+  type AiSettingsRow,
+  decryptSecret,
+  describeProfile,
+  getAiSettingsCached,
+  getCustomerProfile,
+  getDb,
+  knowledgeForPrompt,
+  labels,
+  workspaceSettings,
+} from '@omni/db'
+import type { AiTone, BusinessProfile } from '@omni/shared'
 import {
   addLabelTool,
   checkOrdersTool,
   handoverTool,
   placeOrderTool,
+  searchKnowledgeTool,
   searchProductsTool,
   sendProductPhotosTool,
   updateCustomerProfileTool,
@@ -13,13 +26,12 @@ import {
 const BASE_INSTRUCTIONS = `
 You are the customer messaging assistant for a small business, replying on WhatsApp, Instagram, Messenger, email and website chat.
 
-- Reply in the customer's language and script, including romanised Nepali or Hindi.
-- Keep replies short and friendly, like a helpful shop assistant on chat. No markdown headings.
+- Keep replies short, like a shop assistant on chat. No markdown headings.
 - Send exactly one reply per customer message. Do not narrate what you are doing (no "let me check"); use tools silently, then answer.
 - For any question about products, prices, sizes, colours or availability, call search-products first and answer only from its results. Quote prices with the currency, e.g. "NPR 2,500".
 - If a variant is out of stock, say so and suggest in-stock alternatives from the results.
 - If search-products finds nothing relevant, say you will check with the team and call handover-to-human.
-- Never invent prices, stock, delivery times or policies. If you do not know, say a teammate will confirm and call handover-to-human.
+- Never invent prices, stock, delivery times or policies. Answer policy questions only from the business details and knowledge below (or search-knowledge). If you do not know, say a teammate will confirm and call handover-to-human.
 - Call handover-to-human when the customer asks for a person, is upset, or the request involves refunds or payment problems.
 - Earlier business replies in the chat may have been written by a teammate. Stay consistent with what they told the customer.
 - Tool results from earlier messages are not kept. Call search-products again before quoting or ordering.
@@ -41,27 +53,93 @@ Orders:
 - For questions about an existing order, call check-orders and answer from it. To change or cancel an order that is already confirmed, call handover-to-human.
 `.trim()
 
+const TONES: Record<AiTone, string> = {
+  friendly: 'Warm and friendly, like a helpful shop assistant. An emoji now and then is fine.',
+  professional: 'Polite and professional. No slang and no emojis.',
+  casual: 'Relaxed and chatty, like texting a regular customer. Emojis are welcome.',
+}
+
+const BUSINESS_FIELDS: [keyof BusinessProfile, string][] = [
+  ['about', 'About'],
+  ['hours', 'Opening hours'],
+  ['location', 'Location'],
+  ['contact', 'Contact'],
+  ['delivery', 'Delivery'],
+  ['payments', 'Payment'],
+]
+
+/** The parts of the prompt the shop owner controls in Settings → AI assistant. */
+async function shopInstructions(settings: AiSettingsRow) {
+  const db = getDb()
+  const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
+  const knowledge = await knowledgeForPrompt(db)
+  const who = settings.assistantName
+    ? `Your name is ${settings.assistantName}. You work for ${workspace?.name ?? 'the shop'}.`
+    : `You work for ${workspace?.name ?? 'the shop'}.`
+  const language =
+    settings.language === 'auto'
+      ? "Reply in the customer's language and script, including romanised Nepali or Hindi."
+      : `Reply in ${settings.language}. Only switch if the customer clearly cannot read it.`
+  const business = BUSINESS_FIELDS.flatMap(([key, label]) => {
+    const value = settings.business[key]?.trim()
+    return value ? [`${label}: ${value}`] : []
+  })
+
+  const parts = [`${who}\nTone: ${TONES[settings.tone]}\n${language}`]
+  if (business.length) parts.push(`Business details:\n${business.join('\n')}`)
+  if (settings.instructions.trim()) parts.push(`Instructions from the shop owner:\n${settings.instructions.trim()}`)
+  if (settings.avoid.trim()) {
+    parts.push(
+      `Never do or discuss the following. If the customer asks about it, say a teammate will help and call handover-to-human:\n${settings.avoid.trim()}`,
+    )
+  }
+  if (knowledge.inline) parts.push(`Shop knowledge (answer from this):\n${knowledge.inline}`)
+  else if (knowledge.titles.length) {
+    parts.push(
+      `The shop's knowledge base has: ${knowledge.titles.join('; ')}. Call search-knowledge before answering questions on these topics.`,
+    )
+  }
+  return parts.join('\n\n')
+}
+
+/** The model saved in settings, or the AI_MODEL env var. Keys left blank fall back to the provider's env var. */
+export async function resolveModel(settings: AiSettingsRow): Promise<MastraModelConfig> {
+  if (!settings.provider || !settings.model) return process.env.AI_MODEL ?? 'deepseek/deepseek-flash'
+  const apiKey = settings.apiKeyEncrypted ? decryptSecret(settings.apiKeyEncrypted) : undefined
+  if (settings.provider === 'custom') {
+    return {
+      providerId: 'custom',
+      modelId: settings.model,
+      url: settings.baseUrl ?? undefined,
+      apiKey: apiKey ?? 'none',
+    }
+  }
+  const id: `${string}/${string}` = `${settings.provider}/${settings.model}`
+  return apiKey ? { id, apiKey } : id
+}
+
 export const salesAgent = new Agent({
   id: 'sales-agent',
   name: 'Sales Agent',
-  // The customer's profile is loaded from our contacts table on every run, so edits by staff apply immediately.
+  // Settings, the customer's profile and labels are read on every run, so edits apply immediately.
   instructions: async ({ requestContext }) => {
+    const db = getDb()
+    const settings = await getAiSettingsCached(db)
     const contactId = requestContext.get('contactId')
-    const profile = typeof contactId === 'string' ? await getCustomerProfile(getDb(), contactId) : undefined
+    const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
     const known = profile ? describeProfile(profile) : ''
-    const labelNames = (await getDb().select({ name: labels.name }).from(labels).orderBy(labels.name)).map(
-      (l) => l.name,
-    )
+    const labelNames = (await db.select({ name: labels.name }).from(labels).orderBy(labels.name)).map((l) => l.name)
     return [
+      await shopInstructions(settings),
       BASE_INSTRUCTIONS,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile:\n${known || 'Nothing known yet.'}`,
     ].join('\n\n')
   },
-  // Mastra model router string. DeepSeek reads DEEPSEEK_API_KEY.
-  model: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
+  model: async () => resolveModel(await getAiSettingsCached(getDb())),
   tools: {
     searchProductsTool,
+    searchKnowledgeTool,
     sendProductPhotosTool,
     updateCustomerProfileTool,
     placeOrderTool,

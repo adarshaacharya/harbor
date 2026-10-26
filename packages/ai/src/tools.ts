@@ -11,6 +11,7 @@ import {
   notifyUsers,
   OrderError,
   placeOrder,
+  searchKnowledge,
   searchProducts,
   sql,
 } from '@omni/db'
@@ -33,6 +34,9 @@ function fromContext(context: ToolContext, key: 'conversationId' | 'contactId') 
 
 const conversationIdFrom = (context: ToolContext) => fromContext(context, 'conversationId')
 
+/** Playground runs: tools that would change data report success without touching anything. */
+const isTest = (context: ToolContext) => context.requestContext?.get('test') === true
+
 async function addLabel(conversationId: string, label: string) {
   // New labels the AI invents show up in label settings, where the team can recolour or merge them.
   await getDb().insert(labels).values({ name: label, createdBy: 'ai' }).onConflictDoNothing()
@@ -50,6 +54,7 @@ export const addLabelTool = createTool({
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ label }, context) => {
+    if (isTest(context)) return { ok: true }
     await addLabel(conversationIdFrom(context), label)
     return { ok: true }
   },
@@ -65,6 +70,7 @@ export const handoverTool = createTool({
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ reason }, context) => {
+    if (isTest(context)) return { ok: true }
     const conversationId = conversationIdFrom(context)
     const db = getDb()
     const [conversation] = await db
@@ -177,6 +183,7 @@ export const updateCustomerProfileTool = createTool({
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async (input, context) => {
+    if (isTest(context)) return { ok: true }
     const saved = await mergeCustomerProfile(getDb(), fromContext(context, 'contactId'), input)
     return { ok: Boolean(saved) }
   },
@@ -214,6 +221,7 @@ export const placeOrderTool = createTool({
     replacedPendingOrder: z.boolean().optional(),
   }),
   execute: async (input, context) => {
+    if (isTest(context)) return { ok: true, orderNumber: 0, status: 'test run: not saved' }
     const conversationId = conversationIdFrom(context)
     const contactId = fromContext(context, 'contactId')
     const db = getDb()
@@ -274,6 +282,7 @@ export const checkOrdersTool = createTool({
     ),
   }),
   execute: async (_input, context) => {
+    if (isTest(context)) return { orders: [] }
     const found = await listOrders(getDb(), { contactId: fromContext(context, 'contactId'), limit: 5 })
     return {
       orders: found.map((o) => ({
@@ -287,5 +296,24 @@ export const checkOrdersTool = createTool({
         cancelReason: o.cancelReason,
       })),
     }
+  },
+})
+
+export const searchKnowledgeTool = createTool({
+  id: 'search-knowledge',
+  description:
+    "Search the shop's own knowledge base: FAQs, delivery, returns, payment and other policies, and pages " +
+    'the team added. Use it for any question about how the shop works that the business details above do not answer.',
+  inputSchema: z.object({
+    query: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe('Key words in English plus any the customer used, e.g. "return exchange policy days firta"'),
+  }),
+  outputSchema: z.object({ results: z.array(z.object({ source: z.string(), text: z.string() })) }),
+  execute: async ({ query }) => {
+    const hits = await searchKnowledge(getDb(), query)
+    return { results: hits.map((h) => ({ source: h.title, text: h.content })) }
   },
 })

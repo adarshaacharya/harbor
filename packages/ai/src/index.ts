@@ -1,7 +1,12 @@
 import { Mastra } from '@mastra/core'
+import { Agent } from '@mastra/core/agent'
+import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import { PostgresStore } from '@mastra/pg'
 import { salesAgent } from './agents/sales-agent.ts'
+
+export { resolveModel } from './agents/sales-agent.ts'
+
 import type { AgentContext, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
@@ -45,4 +50,53 @@ export async function generateReply({ conversationId, contactId, history }: Repl
     .filter(Boolean)
     .at(-1)
   return { text: finalText ?? result.text.trim(), photos }
+}
+
+// Keyed by the names the tools are registered under in the agent's `tools`.
+const describeStep: Record<string, (args: Record<string, unknown>) => string> = {
+  searchProductsTool: (a) => `Searched products for “${a.query}”`,
+  searchKnowledgeTool: (a) => `Looked up “${a.query}” in the knowledge base`,
+  sendProductPhotosTool: () => 'Attached product photos',
+  updateCustomerProfileTool: (a) => `Would save to the customer profile: ${Object.keys(a).join(', ')}`,
+  placeOrderTool: (a) => `Would place an order (${Array.isArray(a.items) ? a.items.length : 0} items, not saved)`,
+  checkOrdersTool: () => "Checked the customer's orders (none in a test)",
+  addLabelTool: (a) => `Would add the label “${a.label}”`,
+  handoverTool: (a) => `Would hand over to a teammate: ${a.reason}`,
+}
+
+/**
+ * Runs the sales agent on a made-up chat for the settings playground. Tools that change data only
+ * report what they would have done, and no customer or order is involved.
+ */
+export async function testReply(history: ChatTurn[]) {
+  const agent = getMastra().getAgentById('sales-agent')
+  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos }>()
+  const photos: ReplyPhotos = []
+  requestContext.set('test', true)
+  requestContext.set('photos', photos)
+  const result = await agent.generate(history, { requestContext })
+  const steps = result.steps.flatMap((step) =>
+    step.toolCalls.map((call) => {
+      const { toolName, args } = call.payload
+      const describe = describeStep[toolName]
+      return { tool: toolName, summary: describe ? describe((args ?? {}) as Record<string, unknown>) : toolName }
+    }),
+  )
+  const text = result.steps
+    .map((step) => step.text?.trim())
+    .filter(Boolean)
+    .at(-1)
+  return { text: text ?? result.text.trim(), photos, steps }
+}
+
+/** Sends one tiny prompt to check a provider, model and key before saving them. */
+export async function testModel(model: MastraModelConfig) {
+  const agent = new Agent({
+    id: 'model-check',
+    name: 'Model check',
+    instructions: 'Reply with the single word OK.',
+    model,
+  })
+  const result = await agent.generate('Say OK')
+  return result.text.trim().slice(0, 100)
 }

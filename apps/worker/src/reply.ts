@@ -1,6 +1,18 @@
 import { type ChatTurn, generateReply } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
-import { and, contactIdentities, conversations, type Db, desc, eq, gt, inboxes, messages, ne } from '@omni/db'
+import {
+  and,
+  contactIdentities,
+  conversations,
+  type Db,
+  desc,
+  eq,
+  getAiSettingsCached,
+  gt,
+  inboxes,
+  messages,
+  ne,
+} from '@omni/db'
 import { type Attachment, attachmentLabel, QUEUES, type SendMessageJob } from '@omni/shared'
 import { mimeTypeOf, readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -62,6 +74,8 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId))
   const [inbound] = await db.select().from(messages).where(eq(messages.id, messageId))
   if (!conversation?.aiEnabled || !inbound) return
+  // The master switch in Settings → AI assistant turns the AI off on every channel.
+  if (!(await getAiSettingsCached(db)).enabled) return
 
   // When the customer sends several messages in a row, only the job for the newest one answers them all.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.createdAt)) return

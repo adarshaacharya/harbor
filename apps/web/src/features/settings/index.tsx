@@ -1,7 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet } from '@tanstack/react-router'
-import { Bell, ChartColumn, FileText, Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
-import { cannedResponsesQuery, inboxesQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
+import {
+  Bell,
+  BookOpen,
+  ChartColumn,
+  Cpu,
+  FileText,
+  Palette,
+  Radio,
+  Sparkles,
+  Store,
+  Tag,
+  Users,
+  Zap,
+} from 'lucide-react'
+import { cannedResponsesQuery, inboxesQuery, knowledgeQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
 import { SidebarNav } from './components/sidebar-nav'
 
 export function Settings() {
@@ -10,6 +23,7 @@ export function Settings() {
   const { data: labels } = useQuery(labelsQuery)
   const { data: replies } = useQuery(cannedResponsesQuery)
   const { data: templates } = useQuery(templatesQuery)
+  const { data: knowledge } = useQuery(knowledgeQuery)
   const sections = [
     {
       title: 'Workspace',
@@ -20,6 +34,14 @@ export function Settings() {
         { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
         { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length },
         { title: 'Templates', href: '/settings/templates', icon: FileText, count: templates?.items.length },
+      ],
+    },
+    {
+      title: 'AI',
+      items: [
+        { title: 'AI assistant', href: '/settings/ai', icon: Sparkles },
+        { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
+        { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
       ],
     },
     {

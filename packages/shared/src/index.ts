@@ -747,3 +747,153 @@ export type ReportData = {
   /** Customer messages by weekday (Monday first) and hour. */
   hours: number[][]
 }
+
+export const AI_TONES = ['friendly', 'professional', 'casual'] as const
+export type AiTone = (typeof AI_TONES)[number]
+
+/** Facts about the shop the AI can quote. Every field is optional free text. */
+export const businessProfileBody = z.object({
+  about: z.string().max(2000).optional(),
+  hours: z.string().max(500).optional(),
+  location: z.string().max(500).optional(),
+  contact: z.string().max(500).optional(),
+  delivery: z.string().max(2000).optional(),
+  payments: z.string().max(1000).optional(),
+})
+export type BusinessProfile = z.infer<typeof businessProfileBody>
+
+/**
+ * Providers offered in settings, with a few suggested models each. Any model id the provider accepts
+ * works; "custom" is any OpenAI-compatible server (Ollama, LM Studio, vLLM) at a base URL.
+ */
+export const AI_PROVIDERS = [
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    models: ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'],
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    models: ['gpt-5.4-mini', 'gpt-5.4', 'gpt-5-mini'],
+    keyUrl: 'https://platform.openai.com/api-keys',
+  },
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+  },
+  {
+    id: 'google',
+    label: 'Google Gemini',
+    models: ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash'],
+    keyUrl: 'https://aistudio.google.com/apikey',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    models: ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro'],
+    keyUrl: 'https://openrouter.ai/keys',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    models: ['llama-3.3-70b-versatile', 'qwen/qwen3.6-27b'],
+    keyUrl: 'https://console.groq.com/keys',
+  },
+  {
+    id: 'mistral',
+    label: 'Mistral',
+    models: ['mistral-small-latest', 'mistral-medium-latest'],
+    keyUrl: 'https://console.mistral.ai/api-keys',
+  },
+  { id: 'custom', label: 'Other (OpenAI-compatible)', models: [], keyUrl: null },
+] as const
+export type AiProviderId = (typeof AI_PROVIDERS)[number]['id']
+const AI_PROVIDER_IDS = AI_PROVIDERS.map((p) => p.id) as [AiProviderId, ...AiProviderId[]]
+
+export type AiSettings = {
+  enabled: boolean
+  assistantName: string
+  tone: AiTone
+  /** "auto" answers in the customer's language; otherwise a language name such as "English". */
+  language: string
+  instructions: string
+  /** Topics to avoid and cases that always go to a person. */
+  avoid: string
+  business: BusinessProfile
+  /** Null means the server's AI_MODEL env var is used. */
+  provider: AiProviderId | null
+  model: string | null
+  baseUrl: string | null
+  /** Last four characters of the saved key, never the key itself. */
+  apiKeyHint: string | null
+  /** The model the server falls back to when no provider is saved, e.g. "deepseek/deepseek-flash". */
+  envModel: string
+}
+
+export const updateAiSettingsBody = z.object({
+  enabled: z.boolean().optional(),
+  assistantName: z.string().trim().max(40).optional(),
+  tone: z.enum(AI_TONES).optional(),
+  language: z.string().trim().min(1).max(40).optional(),
+  instructions: z.string().max(4000).optional(),
+  avoid: z.string().max(2000).optional(),
+  business: businessProfileBody.optional(),
+})
+export type UpdateAiSettingsBody = z.infer<typeof updateAiSettingsBody>
+
+/** Saving `apiKey` replaces the stored key; leaving it out keeps it; null removes it. */
+export const aiModelBody = z
+  .object({
+    provider: z.enum(AI_PROVIDER_IDS).nullable(),
+    model: z.string().trim().min(1).max(120).nullable(),
+    baseUrl: z.url().max(300).nullable().optional(),
+    apiKey: z.string().trim().min(8).max(400).nullable().optional(),
+  })
+  .refine((b) => b.provider === null || b.model, { message: 'Pick a model', path: ['model'] })
+  .refine((b) => b.provider !== 'custom' || b.baseUrl, { message: 'Enter the server URL', path: ['baseUrl'] })
+export type AiModelBody = z.infer<typeof aiModelBody>
+
+export const KNOWLEDGE_KINDS = ['text', 'url', 'file'] as const
+export type KnowledgeKind = (typeof KNOWLEDGE_KINDS)[number]
+export const KNOWLEDGE_FILE_TYPES = ['application/pdf', 'text/plain', 'text/markdown', 'text/csv'] as const
+export const MAX_KNOWLEDGE_FILE_BYTES = 10 * 1024 * 1024
+
+export type KnowledgeSource = {
+  id: string
+  kind: KnowledgeKind
+  title: string
+  url: string | null
+  fileName: string | null
+  enabled: boolean
+  chars: number
+  /** The first few lines, for the list. */
+  preview: string
+  error: string | null
+  updatedAt: string
+}
+export type KnowledgeSourceDetail = KnowledgeSource & { content: string }
+
+export const knowledgeTextBody = z.object({
+  title: z.string().trim().min(1).max(120),
+  content: z.string().trim().min(1).max(50_000),
+})
+export const knowledgeUrlBody = z.object({ url: z.url().max(500).startsWith('http') })
+export const updateKnowledgeBody = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  content: z.string().trim().min(1).max(200_000).optional(),
+  enabled: z.boolean().optional(),
+})
+
+export type PlaygroundTurn = { role: 'user' | 'assistant'; content: string }
+export const playgroundBody = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(4000) }))
+    .min(1)
+    .max(40),
+})
+/** What the assistant would send, plus the tools it used, so admins can see why. */
+export type PlaygroundReply = { text: string; photos: string[]; steps: { tool: string; summary: string }[] }
