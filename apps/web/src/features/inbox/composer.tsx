@@ -1,6 +1,6 @@
 import { fillTemplate, MAX_MESSAGE_IMAGES, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUp, ImagePlus, Lock, MessageSquare, X, Zap } from 'lucide-react'
+import { ArrowUp, Clock, FileText, ImagePlus, Lock, MessageSquare, X, Zap } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -91,11 +91,17 @@ export function Composer({
   pending,
   error,
   onSend,
+  onTemplate,
+  windowClosed = false,
 }: {
   contactName: string | null
   aiOn: boolean
   pending: boolean
   error?: string
+  /** WhatsApp chats: opens the template picker. */
+  onTemplate?: () => void
+  /** Past the 24-hour window, only templates (and notes) can be sent. */
+  windowClosed?: boolean
   onSend: (text: string, options: { private: boolean; mentions: string[]; images: string[] }) => Promise<unknown>
 }) {
   const [mode, setMode] = useState<ComposerMode>('reply')
@@ -111,6 +117,7 @@ export function Composer({
   const { data: users = [] } = useQuery(usersQuery)
   const note = mode === 'note'
   const name = contactName ?? 'the customer'
+  const locked = windowClosed && !note
 
   const suggestions: Suggestion[] = !token
     ? []
@@ -282,49 +289,69 @@ export function Composer({
             </button>
           ))}
         </div>
-        {photos.drafts.length > 0 && (
-          <ul aria-label="Attached photos" className="flex flex-wrap gap-2 px-3 pt-2.5">
-            {photos.drafts.map((d, i) => (
-              <li key={d.id} className="group relative size-16 overflow-hidden rounded-md border bg-muted">
-                <img src={d.preview} alt={`Attachment ${i + 1}`} className="size-full object-cover" />
-                {!d.path && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-background/60">
-                    <Spinner className="size-4" />
-                  </span>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Remove photo ${i + 1}`}
-                  onClick={() => photos.remove(d.id)}
-                  className="absolute end-1 top-1 flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
-                >
-                  <X className="size-3" />
-                </button>
-              </li>
-            ))}
-          </ul>
+        {locked ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3 pt-2.5 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Clock className="size-4" />
+            </span>
+            <p className="min-w-0 flex-[1_1_240px] text-[13px] text-muted-foreground">
+              <span className="font-medium text-foreground">The 24-hour reply window has closed.</span> WhatsApp only
+              delivers approved templates until {name} writes again.
+            </p>
+            {onTemplate && (
+              <Button type="button" size="sm" onClick={onTemplate}>
+                <FileText data-icon="inline-start" />
+                Send a template
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            {photos.drafts.length > 0 && (
+              <ul aria-label="Attached photos" className="flex flex-wrap gap-2 px-3 pt-2.5">
+                {photos.drafts.map((d, i) => (
+                  <li key={d.id} className="group relative size-16 overflow-hidden rounded-md border bg-muted">
+                    <img src={d.preview} alt={`Attachment ${i + 1}`} className="size-full object-cover" />
+                    {!d.path && (
+                      <span className="absolute inset-0 flex items-center justify-center bg-background/60">
+                        <Spinner className="size-4" />
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove photo ${i + 1}`}
+                      onClick={() => photos.remove(d.id)}
+                      className="absolute end-1 top-1 flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <textarea
+              ref={input}
+              aria-label={note ? 'Private note for your team' : `Reply to ${name}`}
+              placeholder={
+                note ? 'Note for your team. Type @ to mention someone.' : `Reply to ${name}. Type / for saved replies.`
+              }
+              value={text}
+              rows={1}
+              onChange={(e) => update(e.target.value, e.target.selectionStart)}
+              onKeyDown={onKeyDown}
+              onClick={(e) => setToken(tokenAt(text, e.currentTarget.selectionStart))}
+              onBlur={() => setToken(null)}
+              onPaste={(e) => {
+                const pasted = imagesIn(e.clipboardData.items)
+                if (pasted.length === 0) return
+                e.preventDefault()
+                photos.add(pasted)
+              }}
+              className="field-sizing-content block max-h-48 min-h-11 w-full resize-none bg-transparent px-3 pt-2 pb-1 text-sm outline-none placeholder:text-faint-foreground"
+            />
+          </>
         )}
-        <textarea
-          ref={input}
-          aria-label={note ? 'Private note for your team' : `Reply to ${name}`}
-          placeholder={
-            note ? 'Note for your team. Type @ to mention someone.' : `Reply to ${name}. Type / for saved replies.`
-          }
-          value={text}
-          rows={1}
-          onChange={(e) => update(e.target.value, e.target.selectionStart)}
-          onKeyDown={onKeyDown}
-          onClick={(e) => setToken(tokenAt(text, e.currentTarget.selectionStart))}
-          onBlur={() => setToken(null)}
-          onPaste={(e) => {
-            const pasted = imagesIn(e.clipboardData.items)
-            if (pasted.length === 0) return
-            e.preventDefault()
-            photos.add(pasted)
-          }}
-          className="field-sizing-content block max-h-48 min-h-11 w-full resize-none bg-transparent px-3 pt-2 pb-1 text-sm outline-none placeholder:text-faint-foreground"
-        />
-        <div className="flex items-center gap-1 px-2 pb-2">
+        <div className={cn('flex items-center gap-1 px-2 pb-2', locked && 'hidden')}>
           <input
             ref={fileInput}
             type="file"
@@ -352,6 +379,23 @@ export function Composer({
             </TooltipTrigger>
             <TooltipContent>Attach photos · or paste and drop them here</TooltipContent>
           </Tooltip>
+          {onTemplate && !note && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Send a template"
+                  onClick={onTemplate}
+                  className="shrink-0 text-muted-foreground"
+                >
+                  <FileText />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Send a WhatsApp template</TooltipContent>
+            </Tooltip>
+          )}
           <span className="truncate ps-1 text-xs text-faint-foreground">
             {note
               ? 'Only your team sees notes. The customer and the AI never do.'

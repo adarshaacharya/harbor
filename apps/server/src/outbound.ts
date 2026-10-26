@@ -1,5 +1,5 @@
 import { conversations, type Db, eq, messages } from '@omni/db'
-import { QUEUES, type SendMessageJob } from '@omni/shared'
+import { QUEUES, type SendMessageJob, type SentTemplate } from '@omni/shared'
 import { mimeTypeOf } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
@@ -9,7 +9,7 @@ export async function queueTeammateMessage(
   conversationId: string,
   text: string,
   userId: string,
-  images: string[] = [],
+  { images = [], template }: { images?: string[]; template?: SentTemplate } = {},
 ) {
   const [message] = await db
     .insert(messages)
@@ -20,6 +20,7 @@ export async function queueTeammateMessage(
       senderUserId: userId,
       content: text,
       attachments: images.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
+      template,
       status: 'pending',
     })
     .returning({ id: messages.id })

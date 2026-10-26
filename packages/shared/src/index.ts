@@ -92,6 +92,8 @@ export type ConversationListItem = {
   lastMessageSender: 'contact' | 'user' | 'ai' | 'system' | null
   /** Attachment type of the last message, for "Photo" previews when it has no text. */
   lastMessageAttachment: string | null
+  /** WhatsApp, Instagram, Messenger: free-form replies are allowed until then; after it, templates only. */
+  windowExpiresAt: string | null
   assignee: { id: string; name: string } | null
   labels: string[]
   unreadCount: number
@@ -105,6 +107,8 @@ export type MessageItem = {
   sender: { id: string; name: string } | null
   content: string
   attachments: Attachment[]
+  /** Set when the message was a WhatsApp template. */
+  template: SentTemplate | null
   status: string
   isPrivate: boolean
   mentions: string[]
@@ -348,6 +352,104 @@ export const workspaceSettingsBody = z
     deliveryFee: z.number().min(0).max(1_000_000),
   })
   .partial()
+
+/** WhatsApp message templates: the only messages Meta delivers once the 24-hour window has closed. */
+export const TEMPLATE_CATEGORIES = ['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number]
+
+export type TemplateButton = {
+  type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER' | (string & {})
+  text: string
+  url?: string
+}
+
+/** A template part as Meta returns it. Only text headers take variables here. */
+export type TemplateComponent = {
+  type: 'HEADER' | 'BODY' | 'FOOTER' | 'BUTTONS' | (string & {})
+  format?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' | (string & {})
+  text?: string
+  buttons?: TemplateButton[]
+}
+
+export type MessageTemplate = {
+  id: string
+  name: string
+  language: string
+  category: string
+  /** APPROVED, PENDING, REJECTED, PAUSED or DISABLED, as Meta reports it. */
+  status: string
+  components: TemplateComponent[]
+  rejectedReason: string | null
+  updatedAt: string
+}
+
+/** Values for {{1}}, {{2}}… in the header and body. */
+export type TemplateParams = { header: string[]; body: string[] }
+
+/** What a sent template message records: enough to resend it and to show it. */
+export type SentTemplate = { name: string; language: string; params: TemplateParams }
+
+/** How many {{n}} variables a template text uses. */
+export function templateVariables(text: string | undefined) {
+  const numbers = [...(text ?? '').matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]))
+  return numbers.length ? Math.max(...numbers) : 0
+}
+
+const fill = (text: string, values: string[]) =>
+  text.replace(/\{\{(\d+)\}\}/g, (match, n: string) => values[Number(n) - 1] || match)
+
+/** The text the customer sees, for the thread and previews: header, body and footer. */
+export function renderTemplate(components: TemplateComponent[], params: TemplateParams) {
+  const part = (type: string) => components.find((c) => c.type === type)
+  const header = part('HEADER')
+  return [
+    header?.format === 'TEXT' || (header && !header.format) ? fill(header.text ?? '', params.header) : '',
+    fill(part('BODY')?.text ?? '', params.body),
+    part('FOOTER')?.text ?? '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+export const sendTemplateBody = z.object({
+  templateId: z.uuid(),
+  header: z.array(z.string().trim().min(1).max(60)).max(1).default([]),
+  body: z.array(z.string().trim().min(1).max(1024)).max(20).default([]),
+})
+export type SendTemplateBody = z.input<typeof sendTemplateBody>
+
+export const createTemplateBody = z.object({
+  name: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9_]{1,512}$/, 'Lowercase letters, numbers and underscores only'),
+  language: z
+    .string()
+    .trim()
+    .regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'A language code like en, en_US or hi'),
+  category: z.enum(['MARKETING', 'UTILITY']),
+  header: z.string().trim().max(60).optional(),
+  body: z.string().trim().min(1).max(1024),
+  footer: z.string().trim().max(60).optional(),
+  buttons: z
+    .array(
+      z.object({
+        type: z.enum(['QUICK_REPLY', 'URL']),
+        text: z.string().trim().min(1).max(25),
+        url: z.url().optional(),
+      }),
+    )
+    .max(3)
+    .default([]),
+  /** Sample values Meta reviews the template with, one per variable. */
+  examples: z
+    .object({
+      header: z.array(z.string().trim().min(1)).default([]),
+      body: z.array(z.string().trim().min(1)).default([]),
+    })
+    .default({ header: [], body: [] }),
+})
+export type CreateTemplateBody = z.input<typeof createTemplateBody>
 
 /** Channels where Meta enforces the 24-hour customer service window. */
 export const WINDOWED_CHANNELS: readonly Channel[] = ['whatsapp', 'instagram', 'messenger']

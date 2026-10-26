@@ -41,6 +41,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { CustomerOrders } from '../orders/customer-orders'
+import { TemplatePicker } from '../templates/template-picker'
 import { MessageAttachments } from './attachments'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { Composer } from './composer'
@@ -104,6 +105,7 @@ export function ConversationView() {
   const { data: messages = [] } = useQuery(messagesQuery(conversationId))
   const { data: conversation } = useQuery(conversationQuery(conversationId))
   const [showDetails, setShowDetails] = useState(true)
+  const [pickingTemplate, setPickingTemplate] = useState(false)
   const { update, toggleAi } = useConversationActions(conversationId)
 
   // Opening a conversation (and every new message while it is open) marks it read.
@@ -131,6 +133,8 @@ export function ConversationView() {
   const aiOn = conversation?.aiEnabled ?? false
   const resolved = conversation?.status === 'resolved'
   const canUpdate = ability.can('update', 'Conversation')
+  const whatsapp = conversation?.channel === 'whatsapp'
+  const windowClosed = Boolean(conversation?.windowExpiresAt && new Date(conversation.windowExpiresAt) < new Date())
 
   return (
     <div className="flex min-w-0 flex-1">
@@ -273,6 +277,16 @@ export function ConversationView() {
             pending={send.isPending}
             error={send.error?.message}
             onSend={(text, options) => send.mutateAsync({ text, ...options })}
+            windowClosed={windowClosed}
+            onTemplate={whatsapp ? () => setPickingTemplate(true) : undefined}
+          />
+        )}
+        {whatsapp && (
+          <TemplatePicker
+            conversationId={conversationId}
+            contactName={conversation?.contact.name ?? null}
+            open={pickingTemplate}
+            onOpenChange={setPickingTemplate}
           />
         )}
       </section>
@@ -458,6 +472,7 @@ function MessageRow({ message: m, last }: { message: MessageItem; last: boolean 
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
           {m.senderType === 'ai' && <Sparkles className="size-3 text-ai" />}
           {who} · {format(new Date(m.createdAt), 'h:mm a')}
+          {m.template && <span>· Template</span>}
           {!inbound && m.status !== 'sent' && m.status !== 'received' && (
             <span className={cn(failed && 'font-medium text-destructive')}>· {failed ? 'Not sent' : m.status}</span>
           )}

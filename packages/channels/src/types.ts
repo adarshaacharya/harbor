@@ -1,5 +1,15 @@
 import type { Channel } from '@omni/shared'
 
+/** A send that failed. Permanent failures (bad setup, rejected by the channel) are not worth retrying. */
+export class ChannelError extends Error {
+  constructor(
+    message: string,
+    readonly permanent: boolean,
+  ) {
+    super(message)
+  }
+}
+
 export type InboundMessage = {
   kind: 'message'
   channel: Channel
@@ -28,7 +38,17 @@ export type StatusUpdate = {
   error?: string
 }
 
-export type InboundEvent = InboundMessage | StatusUpdate
+/** Meta approved, rejected or paused a template. */
+export type TemplateStatusUpdate = {
+  kind: 'template'
+  channel: Channel
+  name: string
+  language: string
+  status: string
+  reason?: string
+}
+
+export type InboundEvent = InboundMessage | StatusUpdate | TemplateStatusUpdate
 
 export type OutboundText = {
   accountId: string
@@ -44,6 +64,14 @@ export type OutboundMedia = {
   caption?: string
 }
 
+export type OutboundTemplate = {
+  accountId: string
+  to: string
+  name: string
+  language: string
+  params: { header: string[]; body: string[] }
+}
+
 export type DownloadedMedia = { bytes: Uint8Array; mimeType: string }
 
 export interface ChannelAdapter {
@@ -54,6 +82,8 @@ export interface ChannelAdapter {
   sendText(message: OutboundText): Promise<{ externalId: string }>
   /** Channels that deliver files themselves. Without it, files are stored and read by the client (widget). */
   sendMedia?(message: OutboundMedia): Promise<{ externalId: string }>
+  /** Pre-approved messages, the only kind allowed once the 24-hour window has closed. */
+  sendTemplate?(message: OutboundTemplate): Promise<{ externalId: string }>
   /** Channels that hold inbound files until we fetch them. */
   downloadMedia?(mediaId: string, maxBytes: number): Promise<DownloadedMedia>
 }

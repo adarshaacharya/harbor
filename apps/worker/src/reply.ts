@@ -1,4 +1,5 @@
 import { type ChatTurn, generateReply } from '@omni/ai'
+import { ChannelError } from '@omni/channels'
 import { and, contactIdentities, conversations, type Db, desc, eq, gt, inboxes, messages, ne } from '@omni/db'
 import { type Attachment, attachmentLabel, QUEUES, type SendMessageJob } from '@omni/shared'
 import { mimeTypeOf, readUpload } from '@omni/storage'
@@ -116,7 +117,9 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
   const adapter = adapters[row.inbox.channel]
   if (!adapter) throw new Error(`no adapter for ${row.inbox.channel}`)
 
-  if (row.conversation.windowExpiresAt && row.conversation.windowExpiresAt < new Date()) {
+  const { template } = row.message
+  // Templates are exactly what Meta allows after the window; everything else waits for the customer.
+  if (!template && row.conversation.windowExpiresAt && row.conversation.windowExpiresAt < new Date()) {
     await db
       .update(messages)
       .set({ status: 'failed', error: '24-hour window closed; a template message is required' })
@@ -126,6 +129,12 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
 
   try {
     const target = { accountId: row.inbox.externalAccountId, to: identity.externalId }
+    if (template) {
+      if (!adapter.sendTemplate) throw new Error(`${row.inbox.channel} does not support templates`)
+      const { externalId } = await adapter.sendTemplate({ ...target, ...template })
+      await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
+      return
+    }
     const { content, attachments } = row.message
     const files = adapter.sendMedia ? attachments.filter((a) => a.url) : []
     // Photos first, the text as the caption of the last one when it fits, like a person sharing photos.
@@ -148,10 +157,12 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
     if (!externalId) externalId = (await adapter.sendText({ ...target, text: content })).externalId
     await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
   } catch (err) {
-    await db
-      .update(messages)
-      .set({ error: err instanceof Error ? err.message : String(err) })
-      .where(eq(messages.id, messageId))
+    const error = err instanceof Error ? err.message : String(err)
+    if (err instanceof ChannelError && err.permanent) {
+      await db.update(messages).set({ status: 'failed', error }).where(eq(messages.id, messageId))
+      return
+    }
+    await db.update(messages).set({ error }).where(eq(messages.id, messageId))
     throw err // let pg-boss retry
   }
 }

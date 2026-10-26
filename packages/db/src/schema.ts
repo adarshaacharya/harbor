@@ -1,4 +1,4 @@
-import type { Attachment, CustomerAttributes } from '@omni/shared'
+import type { Attachment, CustomerAttributes, SentTemplate, TemplateComponent } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -120,6 +120,8 @@ export const messages = pgTable(
     senderUserId: text('sender_user_id'),
     content: text('content').notNull().default(''),
     attachments: jsonb('attachments').$type<Attachment[]>().notNull().default([]),
+    /** WhatsApp template this message was sent as (needed outside the 24-hour window). */
+    template: jsonb('template').$type<SentTemplate>(),
     /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */
     externalId: text('external_id'),
     status: messageStatusEnum('status').notNull(),
@@ -366,4 +368,22 @@ export const notifications = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
+)
+
+/** WhatsApp templates, mirrored from Meta (the WhatsApp Business Account) by sync and status webhooks. */
+export const messageTemplates = pgTable(
+  'message_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Meta's template id. */
+    externalId: text('external_id'),
+    name: text('name').notNull(),
+    language: text('language').notNull(),
+    category: text('category').notNull(),
+    status: text('status').notNull(),
+    components: jsonb('components').$type<TemplateComponent[]>().notNull().default([]),
+    rejectedReason: text('rejected_reason'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('message_templates_name_language_uq').on(t.name, t.language)],
 )

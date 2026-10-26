@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Outlet } from '@tanstack/react-router'
-import { Bell, Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
-import { cannedResponsesQuery, inboxesQuery, labelsQuery, usersQuery } from '@/lib/api'
+import { Bell, FileText, Palette, Radio, Store, Tag, Users, Zap } from 'lucide-react'
+import { cannedResponsesQuery, inboxesQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
 import { SidebarNav } from './components/sidebar-nav'
 
 export function Settings() {
@@ -9,6 +9,7 @@ export function Settings() {
   const { data: users } = useQuery(usersQuery)
   const { data: labels } = useQuery(labelsQuery)
   const { data: replies } = useQuery(cannedResponsesQuery)
+  const { data: templates } = useQuery(templatesQuery)
   const sections = [
     {
       title: 'Workspace',
@@ -18,6 +19,7 @@ export function Settings() {
         { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
         { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
         { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length },
+        { title: 'Templates', href: '/settings/templates', icon: FileText, count: templates?.items.length },
       ],
     },
     {

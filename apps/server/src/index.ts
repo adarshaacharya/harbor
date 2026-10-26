@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { createWhatsAppAdapter } from '@omni/channels'
+import { createWhatsAppAdapter, createWhatsAppTemplates } from '@omni/channels'
 import { getDb, migrateDb } from '@omni/db'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
@@ -22,6 +22,7 @@ import { labelRoutes } from './routes/labels.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { productRoutes } from './routes/products.ts'
+import { templateRoutes } from './routes/templates.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
@@ -128,6 +129,17 @@ app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
 app.route('/api/notifications', notificationRoutes({ db }))
+app.route(
+  '/api/templates',
+  templateRoutes({
+    db,
+    templates: createWhatsAppTemplates({
+      accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
+      businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+      graphVersion: process.env.META_GRAPH_VERSION,
+    }),
+  }),
+)
 app.route('/api/uploads', uploadRoutes())
 
 // Live inbox updates: browsers subscribe here and refetch what changed.

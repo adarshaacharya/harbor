@@ -7,18 +7,21 @@ import type {
   ConversationFilters,
   ConversationListItem,
   CreateProductBody,
+  CreateTemplateBody,
   CreateWidgetInboxBody,
   CustomerProfile,
   InboxItem,
   LabelBody,
   LabelItem,
   MessageItem,
+  MessageTemplate,
   NotificationList,
   OrderActionBody,
   OrderStatus,
   OrderView,
   ProductItem,
   SendMessageBody,
+  SendTemplateBody,
   TeamMember,
   UpdateContactBody,
   UpdateConversationBody,
@@ -176,6 +179,21 @@ export function uploadImage(file: File) {
   body.append('file', file)
   return request<{ path: string }>('/uploads', { method: 'POST', body })
 }
+
+export const templatesQuery = queryOptions({
+  queryKey: ['templates'],
+  queryFn: () => request<{ connected: boolean; items: MessageTemplate[] }>('/templates'),
+})
+
+export const syncTemplates = () => request<{ synced: number }>('/templates/sync', { method: 'POST' })
+
+export const createTemplate = (body: CreateTemplateBody) =>
+  request<{ id: string; status: string }>('/templates', { method: 'POST', body: JSON.stringify(body) })
+
+export const deleteTemplate = (id: string) => request<{ ok: true }>(`/templates/${id}`, { method: 'DELETE' })
+
+export const sendTemplate = (conversationId: string, body: SendTemplateBody) =>
+  request<{ id: string }>(`/conversations/${conversationId}/template`, { method: 'POST', body: JSON.stringify(body) })
 
 export const notificationsQuery = queryOptions({
   queryKey: ['notifications'],

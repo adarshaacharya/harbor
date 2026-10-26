@@ -13,6 +13,7 @@ import {
   isNull,
   labels,
   messages,
+  messageTemplates,
   notifyUsers,
   or,
   type SQL,
@@ -24,8 +25,11 @@ import {
   type ConversationListItem,
   conversationFilters,
   type MessageItem,
+  renderTemplate,
   sendMessageBody,
+  sendTemplateBody,
   type TeamMember,
+  templateVariables,
   updateConversationBody,
 } from '@omni/shared'
 import { mimeTypeOf } from '@omni/storage'
@@ -100,6 +104,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         status: conversations.status,
         aiEnabled: conversations.aiEnabled,
         lastMessageAt: conversations.lastMessageAt,
+        windowExpiresAt: conversations.windowExpiresAt,
         labels: conversations.labels,
         contactId: contacts.id,
         contactName: contacts.name,
@@ -129,6 +134,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       lastMessage: r.lastMessage,
       lastMessageSender: r.lastMessageSender,
       lastMessageAttachment: r.lastMessageAttachment,
+      windowExpiresAt: r.windowExpiresAt?.toISOString() ?? null,
       assignee: r.assigneeId ? { id: r.assigneeId, name: r.assigneeName ?? '' } : null,
       labels: r.labels,
       unreadCount: r.unreadCount,
@@ -192,6 +198,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       sender: m.senderUserId ? { id: m.senderUserId, name: senderName ?? 'Former teammate' } : null,
       content: m.content,
       attachments: m.attachments,
+      template: m.template,
       status: m.status,
       isPrivate: m.isPrivate,
       mentions: m.mentions,
@@ -241,7 +248,42 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       return c.json({ id: note?.id }, 201)
     }
 
-    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id, images)
+    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id, { images })
+    return c.json({ id: message.id }, 201)
+  })
+
+  // A WhatsApp template, the only thing Meta delivers after the 24-hour window.
+  app.post('/conversations/:id/template', zValidator('json', sendTemplateBody), async (c) => {
+    const conversationId = c.req.param('id')
+    const { templateId, header, body } = c.req.valid('json')
+    if (!c.get('ability').can('create', 'Message')) return forbidden(c)
+
+    const [row] = await db
+      .select({ channel: inboxes.channel })
+      .from(conversations)
+      .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+      .where(eq(conversations.id, conversationId))
+    if (!row) return c.json({ error: 'Conversation not found' }, 404)
+    if (row.channel !== 'whatsapp') return c.json({ error: 'Templates are for WhatsApp chats' }, 400)
+
+    const [template] = await db.select().from(messageTemplates).where(eq(messageTemplates.id, templateId))
+    if (!template) return c.json({ error: 'Template not found' }, 404)
+    if (template.status !== 'APPROVED') return c.json({ error: 'WhatsApp has not approved this template yet' }, 400)
+
+    const part = (type: string) => template.components.find((p) => p.type === type)
+    const headerVars = part('HEADER')?.format === 'TEXT' ? templateVariables(part('HEADER')?.text) : 0
+    if (header.length !== headerVars || body.length !== templateVariables(part('BODY')?.text)) {
+      return c.json({ error: 'Fill in every variable in the template' }, 400)
+    }
+
+    const params = { header, body }
+    const message = await queueTeammateMessage(
+      { db, boss },
+      conversationId,
+      renderTemplate(template.components, params),
+      c.get('user').id,
+      { template: { name: template.name, language: template.language, params } },
+    )
     return c.json({ id: message.id }, 201)
   })
 

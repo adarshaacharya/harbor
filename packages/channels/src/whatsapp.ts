@@ -1,6 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { TemplateComponent } from '@omni/shared'
 import { z } from 'zod'
-import type { ChannelAdapter, InboundEvent, OutboundMedia, OutboundText } from './types.ts'
+import {
+  type ChannelAdapter,
+  ChannelError,
+  type InboundEvent,
+  type OutboundMedia,
+  type OutboundTemplate,
+  type OutboundText,
+} from './types.ts'
 
 const media = z.object({
   id: z.string(),
@@ -28,6 +36,13 @@ const waStatus = z.object({
   errors: z.array(z.object({ title: z.string().optional(), message: z.string().optional() })).optional(),
 })
 
+const templateUpdate = z.object({
+  event: z.string(),
+  message_template_name: z.string(),
+  message_template_language: z.string(),
+  reason: z.string().nullish(),
+})
+
 const waWebhook = z.object({
   object: z.string(),
   entry: z.array(
@@ -35,8 +50,8 @@ const waWebhook = z.object({
       changes: z.array(
         z.object({
           field: z.string(),
-          value: z.object({
-            metadata: z.object({ phone_number_id: z.string(), display_phone_number: z.string().optional() }),
+          value: z.looseObject({
+            metadata: z.object({ phone_number_id: z.string(), display_phone_number: z.string().optional() }).optional(),
             contacts: z
               .array(z.object({ wa_id: z.string(), profile: z.object({ name: z.string() }).optional() }))
               .optional(),
@@ -76,7 +91,21 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
 
       for (const entry of parsed.data.entry) {
         for (const change of entry.changes) {
-          if (change.field !== 'messages') continue
+          if (change.field === 'message_template_status_update') {
+            const update = templateUpdate.safeParse(change.value)
+            if (update.success) {
+              events.push({
+                kind: 'template',
+                channel: 'whatsapp',
+                name: update.data.message_template_name,
+                language: update.data.message_template_language,
+                status: update.data.event,
+                reason: update.data.reason && update.data.reason !== 'NONE' ? update.data.reason : undefined,
+              })
+            }
+            continue
+          }
+          if (change.field !== 'messages' || !change.value.metadata) continue
           const { metadata, contacts = [], messages = [], statuses = [] } = change.value
           const names = new Map(contacts.map((c) => [c.wa_id, c.profile?.name]))
 
@@ -134,6 +163,20 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       return sendMessage(accountId, { to, type, [type]: body })
     },
 
+    sendTemplate: ({ accountId, to, name, language, params }: OutboundTemplate) =>
+      sendMessage(accountId, {
+        to,
+        type: 'template',
+        template: {
+          name,
+          language: { code: language },
+          components: [
+            ...(params.header.length ? [{ type: 'header', parameters: params.header.map(asText) }] : []),
+            ...(params.body.length ? [{ type: 'body', parameters: params.body.map(asText) }] : []),
+          ],
+        },
+      }),
+
     async downloadMedia(mediaId, maxBytes) {
       const info = await graph<{ url?: string; mime_type?: string; file_size?: number }>(mediaId)
       if (!info.url) throw new Error('WhatsApp media has no download url')
@@ -146,8 +189,12 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
     },
   }
 
+  function asText(text: string) {
+    return { type: 'text', text }
+  }
+
   function token() {
-    if (!config.accessToken) throw new Error('WhatsApp access token is not configured')
+    if (!config.accessToken) throw new ChannelError('WhatsApp access token is not configured', true)
     return config.accessToken
   }
 
@@ -157,7 +204,11 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       headers: { Authorization: `Bearer ${token()}`, ...init.headers },
     })
     const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
-    if (!res.ok) throw new Error(`WhatsApp request failed (${res.status}): ${body.error?.message ?? 'unknown error'}`)
+    if (!res.ok) {
+      // 4xx means WhatsApp refused this message (bad number, closed window, unknown template); retrying won't help.
+      const permanent = res.status >= 400 && res.status < 500 && res.status !== 429
+      throw new ChannelError(`WhatsApp: ${body.error?.message ?? `request failed (${res.status})`}`, permanent)
+    }
     return body
   }
 
@@ -170,5 +221,84 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
     const externalId = body.messages?.[0]?.id
     if (!externalId) throw new Error('WhatsApp send returned no message id')
     return { externalId }
+  }
+}
+
+export type RemoteTemplate = {
+  id: string
+  name: string
+  language: string
+  category: string
+  status: string
+  components: TemplateComponent[]
+  rejectedReason: string | null
+}
+
+type GraphTemplate = Omit<RemoteTemplate, 'rejectedReason'> & { rejected_reason?: string }
+
+/**
+ * Template management on the WhatsApp Business Account (not the phone number), used by settings.
+ * Separate from the adapter because it needs the account id and only runs on the server.
+ */
+export function createWhatsAppTemplates(config: WhatsAppConfig & { businessAccountId?: string }) {
+  const graphVersion = config.graphVersion ?? 'v25.0'
+
+  async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (!config.accessToken || !config.businessAccountId) {
+      throw new Error('Connect WhatsApp first: set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID')
+    }
+    const url = path.startsWith('https://') ? path : `https://graph.facebook.com/${graphVersion}/${path}`
+    const res = await fetch(url, {
+      ...init,
+      headers: { Authorization: `Bearer ${config.accessToken}`, ...init.headers },
+    })
+    const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; error_user_msg?: string } }
+    if (!res.ok) {
+      const reason = body.error?.error_user_msg ?? body.error?.message ?? 'unknown error'
+      throw new Error(`WhatsApp said: ${reason}`)
+    }
+    return body
+  }
+
+  const toRemote = (t: GraphTemplate): RemoteTemplate => ({
+    id: t.id,
+    name: t.name,
+    language: t.language,
+    category: t.category,
+    status: t.status,
+    components: t.components ?? [],
+    rejectedReason: t.rejected_reason && t.rejected_reason !== 'NONE' ? t.rejected_reason : null,
+  })
+
+  return {
+    configured: Boolean(config.accessToken && config.businessAccountId),
+
+    /** Every template on the account, following Meta's paging. */
+    async list() {
+      const all: RemoteTemplate[] = []
+      let next: string | undefined =
+        `${config.businessAccountId}/message_templates?fields=id,name,language,category,status,components,rejected_reason&limit=100`
+      while (next) {
+        const page: { data: GraphTemplate[]; paging?: { next?: string } } = await graph(next)
+        all.push(...page.data.map(toRemote))
+        next = page.paging?.next
+      }
+      return all
+    },
+
+    async create(template: { name: string; language: string; category: string; components: unknown[] }) {
+      return graph<{ id: string; status: string; category: string }>(`${config.businessAccountId}/message_templates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(template),
+      })
+    },
+
+    /** Deletes every language of a template, as Meta does when deleting by name. */
+    async remove(name: string) {
+      await graph(`${config.businessAccountId}/message_templates?name=${encodeURIComponent(name)}`, {
+        method: 'DELETE',
+      })
+    },
   }
 }

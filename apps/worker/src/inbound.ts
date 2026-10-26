@@ -9,6 +9,7 @@ import {
   eq,
   inboxes,
   messages,
+  messageTemplates,
   webhookEvents,
 } from '@omni/db'
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
@@ -34,6 +35,13 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
         .update(messages)
         .set({ status: item.status, error: item.error ?? null })
         .where(eq(messages.externalId, item.externalId))
+      continue
+    }
+    if (item.kind === 'template') {
+      await db
+        .update(messageTemplates)
+        .set({ status: item.status, rejectedReason: item.reason ?? null, updatedAt: new Date() })
+        .where(and(eq(messageTemplates.name, item.name), eq(messageTemplates.language, item.language)))
       continue
     }
 
