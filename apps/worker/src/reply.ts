@@ -1,8 +1,45 @@
-import { generateReply } from '@omni/ai'
-import { and, contactIdentities, conversations, type Db, eq, inboxes, messages } from '@omni/db'
+import { type ChatTurn, generateReply } from '@omni/ai'
+import { and, contactIdentities, conversations, type Db, desc, eq, gt, inboxes, messages, ne } from '@omni/db'
 import { QUEUES, type SendMessageJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 import type { Adapters } from './inbound.ts'
+
+const HISTORY_LIMIT = 30
+
+/** The latest part of the chat, oldest first. Notes and activity lines stay out. */
+async function chatHistory(db: Db, conversationId: string): Promise<ChatTurn[]> {
+  const rows = await db
+    .select({ senderType: messages.senderType, content: messages.content })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.isPrivate, false),
+        ne(messages.senderType, 'system'),
+      ),
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(HISTORY_LIMIT)
+  return rows
+    .reverse()
+    .filter((m) => m.content.trim())
+    .map((m) => ({ role: m.senderType === 'contact' ? 'user' : 'assistant', content: m.content }))
+}
+
+async function hasNewerCustomerMessage(db: Db, conversationId: string, after: Date) {
+  const [newer] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.senderType, 'contact'),
+        gt(messages.createdAt, after),
+      ),
+    )
+    .limit(1)
+  return Boolean(newer)
+}
 
 /** Runs the AI agent for one inbound message and queues its reply. */
 export async function processAiReply(db: Db, boss: PgBoss, conversationId: string, messageId: string) {
@@ -10,14 +47,17 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   const [inbound] = await db.select().from(messages).where(eq(messages.id, messageId))
   if (!conversation?.aiEnabled || !inbound) return
 
-  const { text } = await generateReply({
-    conversationId,
-    contactId: conversation.contactId,
-    text: inbound.content,
-  })
+  // When the customer sends several messages in a row, only the job for the newest one answers them all.
+  if (await hasNewerCustomerMessage(db, conversationId, inbound.createdAt)) return
+
+  const history = await chatHistory(db, conversationId)
+  if (history.at(-1)?.role !== 'user') return // someone already answered
+  const { text } = await generateReply({ conversationId, contactId: conversation.contactId, history })
 
   // The agent may have handed over during the run; a handover reply is still sent to the customer.
   if (!text.trim()) return
+  // The customer wrote again while the AI was thinking; that message's job answers everything.
+  if (await hasNewerCustomerMessage(db, conversationId, inbound.createdAt)) return
 
   const [reply] = await db
     .insert(messages)

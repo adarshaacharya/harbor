@@ -39,7 +39,8 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
       await boss.send(
         QUEUES.aiReply,
         { conversationId: stored.conversationId, messageId: stored.messageId } satisfies AiReplyJob,
-        { retryLimit: 2 },
+        // A short wait lets a burst of customer messages land, so the AI answers them together.
+        { retryLimit: 2, startAfter: 2 },
       )
     }
   }

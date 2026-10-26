@@ -1,5 +1,4 @@
 import { Agent } from '@mastra/core/agent'
-import { Memory } from '@mastra/memory'
 import { describeProfile, getCustomerProfile, getDb, labels } from '@omni/db'
 import {
   addLabelTool,
@@ -21,6 +20,8 @@ You are the customer messaging assistant for a small business, replying on Whats
 - If search-products finds nothing relevant, say you will check with the team and call handover-to-human.
 - Never invent prices, stock, delivery times or policies. If you do not know, say a teammate will confirm and call handover-to-human.
 - Call handover-to-human when the customer asks for a person, is upset, or the request involves refunds or payment problems.
+- Earlier business replies in the chat may have been written by a teammate. Stay consistent with what they told the customer.
+- Tool results from earlier messages are not kept. Call search-products again before quoting or ordering.
 - Use add-label to tag the conversation when it is clear. Prefer the team's existing labels (listed below) over inventing new ones.
 
 Customer memory:
@@ -57,6 +58,4 @@ export const salesAgent = new Agent({
   // Mastra model router string. DeepSeek reads DEEPSEEK_API_KEY.
   model: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
   tools: { searchProductsTool, updateCustomerProfileTool, placeOrderTool, checkOrdersTool, addLabelTool, handoverTool },
-  // Mastra keeps the conversation history; customer facts live in our contacts table instead of working memory.
-  memory: new Memory({ options: { lastMessages: 20 } }),
 })
