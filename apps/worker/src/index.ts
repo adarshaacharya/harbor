@@ -4,7 +4,7 @@ import {
   createWhatsAppAdapter,
   createWidgetAdapter,
 } from '@omni/channels'
-import { getDb } from '@omni/db'
+import { broadcasts, conversations, getDb, inShop, messages, shopOf } from '@omni/db'
 import { checkOpenAttempts } from '@omni/payments/service'
 import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
@@ -47,16 +47,20 @@ await boss.work<InboundWebhookJob>(QUEUES.inboundWebhook, async ([job]) => {
   if (job) await processInboundEvent(db, boss, adapters, job.data.eventId)
 })
 
+// Each job runs in the shop its row belongs to (see @omni/db tenant.ts).
 await boss.work<AiReplyJob>(QUEUES.aiReply, async ([job]) => {
-  if (job) await processAiReply(db, boss, job.data.conversationId, job.data.messageId)
+  const shop = job && (await shopOf(db, conversations, job.data.conversationId))
+  if (job && shop) await inShop(shop, () => processAiReply(db, boss, job.data.conversationId, job.data.messageId))
 })
 
 await boss.work<SendMessageJob>(QUEUES.sendMessage, async ([job]) => {
-  if (job) await processSend(db, adapters, job.data.messageId)
+  const shop = job && (await shopOf(db, messages, job.data.messageId))
+  if (job && shop) await inShop(shop, () => processSend(db, adapters, job.data.messageId))
 })
 
 await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
-  if (job) await processBroadcast(db, boss, job.data.broadcastId)
+  const shop = job && (await shopOf(db, broadcasts, job.data.broadcastId))
+  if (job && shop) await inShop(shop, () => processBroadcast(db, boss, job.data.broadcastId))
 })
 
 const stopEmail = startEmailPolling(db, boss)

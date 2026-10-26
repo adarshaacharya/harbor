@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createMetaMessagingAdapter, createWhatsAppAdapter, createWhatsAppTemplates } from '@omni/channels'
-import { getDb, migrateDb } from '@omni/db'
+import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { uploadDir } from '@omni/storage'
@@ -33,6 +33,8 @@ import { playbookRoutes } from './routes/playbooks.ts'
 import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
 import { reportRoutes } from './routes/reports.ts'
+import { shopRoutes } from './routes/shops.ts'
+import { teamRoutes } from './routes/team.ts'
 import { templateRoutes } from './routes/templates.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
@@ -132,17 +134,33 @@ app.get('/widget-demo', (c) => {
 <script src="/widget.js" data-key="${key}" async></script></body></html>`)
 })
 
+/**
+ * Signed-in teammates only. Picks the shop the request works in (the X-Shop-Id header or ?shop= the
+ * browser tab is on, else the session's last shop, else their first) and runs the rest of the request
+ * inside it, so every query only sees that shop. Someone in no shop can only reach /api/shops.
+ */
 const requireSession = createMiddleware<AuthEnv>(async (c, next) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers })
   if (!session) return c.json({ error: 'Unauthorized' }, 401)
-  const user = { id: session.user.id, name: session.user.name, role: session.user.role ?? 'agent' }
+  const shops = await listShops(db, session.user.id)
+  const wanted = c.req.header('x-shop-id') ?? c.req.query('shop') ?? session.session.activeOrganizationId
+  const shop = shops.find((s) => s.id === wanted) ?? shops[0]
+  const user = { id: session.user.id, name: session.user.name, email: session.user.email, role: shop?.role ?? 'agent' }
   c.set('user', user)
-  c.set('ability', defineAbilityFor(user))
-  await next()
+  c.set('shops', shops)
+  c.set('ability', defineAbilityFor(shop ? user : null))
+  if (!shop) {
+    if (c.req.path.startsWith('/api/shops')) return next()
+    return c.json({ error: 'You are not in any shop yet', code: 'NO_SHOP' }, 403)
+  }
+  c.set('shop', shop)
+  await inShop(shop.id, () => next())
 })
 app.use('/api/*', requireSession)
 app.use('/ws', requireSession)
 
+app.route('/api/shops', shopRoutes({ db }))
+app.route('/api/team', teamRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))
@@ -192,8 +210,9 @@ app.route('/api/uploads', uploadRoutes())
 // Live inbox updates: browsers subscribe here and refetch what changed.
 app.get(
   '/ws',
-  upgradeWebSocket(() => ({
-    onOpen: (_event, ws) => realtime.add(ws),
+  upgradeWebSocket((c) => ({
+    onOpen: (_event, ws) =>
+      realtime.add(ws, (c as unknown as { get: (key: 'shop') => AuthEnv['Variables']['shop'] }).get('shop')?.id),
     onClose: (_event, ws) => realtime.remove(ws),
   })),
 )

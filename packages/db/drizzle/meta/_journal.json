@@ -169,6 +169,13 @@
       "when": 1793039713306,
       "tag": "0023_ai_trace",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793043164141,
+      "tag": "0024_multi_shop",
+      "breakpoints": true
     }
   ]
 }

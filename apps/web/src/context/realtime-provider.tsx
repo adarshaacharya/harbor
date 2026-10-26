@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { invalidateConversations } from '@/lib/api'
+import { getShopId } from '@/lib/shop'
 
 const MAX_BACKOFF_MS = 15_000
 
@@ -49,7 +50,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
     function connect() {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      socket = new WebSocket(`${protocol}//${window.location.host}/ws`)
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws?shop=${encodeURIComponent(getShopId() ?? '')}`)
 
       socket.onopen = () => {
         if (attempts > 0) {

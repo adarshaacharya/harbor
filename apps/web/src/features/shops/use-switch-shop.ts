@@ -1,0 +1,20 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { authClient } from '@/lib/auth-client'
+import { setShopId } from '@/lib/shop'
+
+/**
+ * Moves this tab into another shop: drops everything loaded for the old one, remembers the choice for
+ * new tabs, and lands in the new shop's inbox. The layout remounts on the change (see AuthenticatedLayout).
+ */
+export function useSwitchShop() {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  return async (shopId: string) => {
+    setShopId(shopId)
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'shops' })
+    void queryClient.invalidateQueries({ queryKey: ['shops'] })
+    void authClient.organization.setActive({ organizationId: shopId })
+    await navigate({ to: '/inbox' })
+  }
+}

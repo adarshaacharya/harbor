@@ -12,6 +12,7 @@ import {
   orders,
   products,
   productVariants,
+  workspaceSettings,
 } from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -141,9 +142,20 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       await tx.delete(orderItems).where(eq(orderItems.orderId, existing.id))
       order = existing
     } else {
+      // Each shop counts its own order numbers; the row lock on its settings keeps them unique.
+      const [counter] = await tx
+        .insert(workspaceSettings)
+        .values({ nextOrderNumber: 1002 })
+        .onConflictDoUpdate({
+          target: workspaceSettings.shopId,
+          set: { nextOrderNumber: sql`${workspaceSettings.nextOrderNumber} + 1` },
+        })
+        .returning({ number: sql<number>`${workspaceSettings.nextOrderNumber} - 1` })
+      if (!counter) throw new Error('order number failed')
       const [created] = await tx
         .insert(orders)
         .values({
+          number: counter.number,
           ...details,
           contactId: input.contactId,
           conversationId: input.conversationId,

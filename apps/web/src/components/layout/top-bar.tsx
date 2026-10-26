@@ -5,26 +5,25 @@ import { useState } from 'react'
 import { useSearch } from '@/context/search-provider'
 import { AssistantSheet } from '@/features/assistant/assistant-sheet'
 import { NotificationBell } from '@/features/notifications/bell'
-import { aiSettingsQuery, inboxesQuery, workspaceQuery } from '@/lib/api'
+import { ShopSwitcher } from '@/features/shops/shop-switcher'
+import { aiSettingsQuery, inboxesQuery } from '@/lib/api'
 import { UserMenu } from './user-menu'
 
-/** Shop name, search and whether the AI is answering, above every page. */
+/** Shop switcher, search and whether the AI is answering, above every page. */
 export function TopBar() {
   const { setOpen } = useSearch()
   const [asking, setAsking] = useState(false)
-  const { data: workspace } = useQuery(workspaceQuery)
   const { data: inboxes = [] } = useQuery(inboxesQuery)
   const { data: ai } = useQuery(aiSettingsQuery)
   // The master switch in AI settings overrides the per-channel switches.
   const aiChannels = ai?.enabled === false ? 0 : inboxes.filter((i) => i.aiEnabled).length
-  const shop = workspace?.name ?? ''
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2.5 border-b px-4 md:gap-4 md:ps-6 md:pe-5">
       <span className="flex size-6.5 items-center justify-center rounded-md bg-primary text-primary-foreground md:hidden">
         <Zap className="size-3.25" fill="currentColor" />
       </span>
-      <span className="truncate font-semibold text-foreground md:font-medium">{shop}</span>
+      <ShopSwitcher />
       <div className="hidden flex-1 justify-center md:flex">
         <button
           type="button"

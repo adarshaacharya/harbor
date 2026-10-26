@@ -36,7 +36,7 @@ export function paymentRoutes({ db }: { db: Db }) {
       .insert(paymentProviders)
       .values({ provider, enabled, testMode, ...keys })
       .onConflictDoUpdate({
-        target: paymentProviders.provider,
+        target: [paymentProviders.shopId, paymentProviders.provider],
         set: { enabled, testMode, ...keys, updatedAt: new Date() },
       })
     return c.json({ ok: true })

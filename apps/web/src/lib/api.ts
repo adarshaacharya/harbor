@@ -1,4 +1,5 @@
 import type {
+  AddTeammateBody,
   AiModelBody,
   AiRunExplanation,
   AiSettings,
@@ -24,6 +25,7 @@ import type {
   CreateContactBody,
   CreateOrderBody,
   CreateProductBody,
+  CreateShopBody,
   CreateTemplateBody,
   CreateWidgetInboxBody,
   CustomerProfile,
@@ -51,6 +53,8 @@ import type {
   ReportQuery,
   SendMessageBody,
   SendTemplateBody,
+  ShopSummary,
+  ShopTeammate,
   SocialCommentItem,
   SocialPost,
   TeamMember,
@@ -64,6 +68,7 @@ import type {
   WorkspaceSettings,
 } from '@omni/shared'
 import { type QueryClient, queryOptions } from '@tanstack/react-query'
+import { getShopId } from './shop'
 
 export class ApiError extends Error {
   constructor(
@@ -75,10 +80,15 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const shop = getShopId()
   const res = await fetch(`/api${path}`, {
     ...init,
-    // FormData sets its own multipart content type with the boundary.
-    headers: init?.body instanceof FormData ? init.headers : { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      // FormData sets its own multipart content type with the boundary.
+      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(shop && { 'X-Shop-Id': shop }),
+      ...init?.headers,
+    },
   })
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
@@ -508,3 +518,30 @@ export const explainQuery = (messageId: string) =>
     queryFn: () => request<AiRunExplanation>(`/messages/${messageId}/explain`),
     staleTime: Number.POSITIVE_INFINITY,
   })
+
+// --- Shops and team ------------------------------------------------------------------------------
+
+export const shopsQuery = queryOptions({
+  queryKey: ['shops'],
+  queryFn: () => request<{ shops: ShopSummary[]; current: string | null }>('/shops'),
+  staleTime: 60_000,
+})
+
+export const createShop = (body: CreateShopBody) =>
+  request<ShopSummary>('/shops', { method: 'POST', body: JSON.stringify(body) })
+
+export const teamQuery = queryOptions({
+  queryKey: ['team'],
+  queryFn: () => request<ShopTeammate[]>('/team'),
+})
+
+export const addTeammate = (body: AddTeammateBody) =>
+  request<{ id: string; created: boolean }>('/team', { method: 'POST', body: JSON.stringify(body) })
+
+export const setTeammateRole = (userId: string, role: ShopSummary['role']) =>
+  request<{ role: string }>(`/team/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) })
+
+export const removeTeammate = (userId: string) => request<{ ok: true }>(`/team/${userId}`, { method: 'DELETE' })
+
+export const resetTeammatePassword = (userId: string, password: string) =>
+  request<{ ok: true }>(`/team/${userId}/password`, { method: 'POST', body: JSON.stringify({ password }) })

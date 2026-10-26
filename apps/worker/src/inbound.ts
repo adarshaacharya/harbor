@@ -11,9 +11,11 @@ import {
   ilike,
   inArray,
   inboxes,
+  inShop,
   lte,
   messages,
   messageTemplates,
+  shopForAccount,
   webhookEvents,
 } from '@omni/db'
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
@@ -28,7 +30,11 @@ const MAX_MEDIA_BYTES = 25 * 1024 * 1024
 
 export type Adapters = Partial<Record<Channel, ChannelAdapter>>
 
-/** Turns one stored webhook event into contacts, conversations and messages, then queues AI replies. */
+/**
+ * Turns one stored webhook event into contacts, conversations and messages, then queues AI replies.
+ * Runs outside any shop: receipts are matched by message id, and messages and comments go to the shop
+ * that connected the account they were sent to.
+ */
 export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapters, eventId: string) {
   const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.id, eventId))
   if (!event || event.processedAt) return
@@ -36,6 +42,18 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
   const adapter = adapters[event.source]
   if (!adapter) throw new Error(`no adapter for ${event.source}`)
   for (const item of adapter.parseWebhook(event.payload)) {
+    if (item.kind === 'message' || item.kind === 'comment') {
+      const shop = await shopForAccount(db, item.channel, item.accountId)
+      if (!shop) {
+        console.warn(`[inbound] no shop has ${item.channel} account ${item.accountId} connected; dropped`)
+        continue
+      }
+      await inShop(shop, async () => {
+        if (item.kind === 'comment') await processComment(db, adapters, item)
+        else await processMessage(db, boss, adapter, item)
+      })
+      continue
+    }
     if (item.kind === 'status') {
       // Receipts can arrive out of order; a late "delivered" must not undo "read".
       const earlier = { sent: ['pending'], delivered: ['pending', 'sent'] } as const
@@ -50,39 +68,37 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
       await markReadUpTo(db, item.channel, item.from, item.watermark)
       continue
     }
-    if (item.kind === 'comment') {
-      await processComment(db, adapters, item)
-      continue
-    }
     if (item.kind === 'template') {
       await db
         .update(messageTemplates)
         .set({ status: item.status, rejectedReason: item.reason ?? null, updatedAt: new Date() })
         .where(and(eq(messageTemplates.name, item.name), eq(messageTemplates.language, item.language)))
-      continue
     }
-
-    if (await alreadyStored(db, item.externalId)) continue
-    if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
-      item.contactName = await adapter.lookupName(item.from)
-    }
-    const attachments = await withTranscripts(db, await collectAttachments(adapter, item))
-    const stored = await storeInboundMessage(db, item, attachments)
-    // A bare STOP/START only changes broadcast consent; the AI does not answer it.
-    const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
-    // Photos wake the AI too: it cannot see them, but it can ask what the customer is looking for.
-    if (stored?.aiEnabled && !consent && (item.text || attachments.length > 0)) {
-      await boss.send(
-        QUEUES.aiReply,
-        { conversationId: stored.conversationId, messageId: stored.messageId } satisfies AiReplyJob,
-        // A short wait lets a burst of customer messages land, so the AI answers them together.
-        { retryLimit: 2, startAfter: 2 },
-      )
-    }
-    if (stored && !consent) await routeInbound(db, boss, stored.conversationId, stored.aiEnabled)
   }
 
   await db.update(webhookEvents).set({ processedAt: new Date() }).where(eq(webhookEvents.id, eventId))
+}
+
+/** One customer message, inside its shop. */
+async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, item: InboundMessage) {
+  if (await alreadyStored(db, item.externalId)) return
+  if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
+    item.contactName = await adapter.lookupName(item.from)
+  }
+  const attachments = await withTranscripts(db, await collectAttachments(adapter, item))
+  const stored = await storeInboundMessage(db, item, attachments)
+  // A bare STOP/START only changes broadcast consent; the AI does not answer it.
+  const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
+  // Photos wake the AI too: it cannot see them, but it can ask what the customer is looking for.
+  if (stored?.aiEnabled && !consent && (item.text || attachments.length > 0)) {
+    await boss.send(
+      QUEUES.aiReply,
+      { conversationId: stored.conversationId, messageId: stored.messageId } satisfies AiReplyJob,
+      // A short wait lets a burst of customer messages land, so the AI answers them together.
+      { retryLimit: 2, startAfter: 2 },
+    )
+  }
+  if (stored && !consent) await routeInbound(db, boss, stored.conversationId, stored.aiEnabled)
 }
 
 const OPT_OUT = /^\s*(stop|unsubscribe)\s*[.!]?\s*$/i

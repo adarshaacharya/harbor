@@ -10,13 +10,16 @@ const RECONNECT_DELAY_MS = 2_000
  * out to every connected browser.
  */
 export function createRealtimeHub(connectionString: string, onChange?: (event: RealtimeEvent) => void) {
-  const sockets = new Set<WSContext>()
+  // Each browser hears only the shop its tab is on.
+  const sockets = new Map<WSContext, string | undefined>()
   let client: pg.Client | undefined
   let stopped = false
 
   function broadcast(event: RealtimeEvent) {
     const data = JSON.stringify(event)
-    for (const ws of sockets) {
+    const shopId = event.type === 'change' ? event.shopId : undefined
+    for (const [ws, socketShop] of sockets) {
+      if (shopId && shopId !== socketShop) continue
       try {
         ws.send(data)
       } catch {
@@ -60,12 +63,12 @@ export function createRealtimeHub(connectionString: string, onChange?: (event: R
 
   return {
     start: connect,
-    add: (ws: WSContext) => sockets.add(ws),
+    add: (ws: WSContext, shopId: string | undefined) => sockets.set(ws, shopId),
     remove: (ws: WSContext) => sockets.delete(ws),
     async stop() {
       stopped = true
       clearInterval(ping)
-      for (const ws of sockets) ws.close()
+      for (const ws of sockets.keys()) ws.close()
       await client?.end().catch(() => {})
     },
   }

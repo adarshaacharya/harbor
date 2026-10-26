@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
 import { contacts, conversations, inboxes, notifications, orders } from './schema.ts'
+import { isShopMember } from './shops.ts'
 
 export type NotificationInput = Omit<typeof notifications.$inferInsert, 'id' | 'userId' | 'readAt' | 'createdAt'>
 
@@ -18,7 +19,7 @@ export async function notifyTeam(db: Db, input: NotificationInput) {
   const team = await db
     .select({ id: users.id })
     .from(users)
-    .where(or(isNull(users.banned), eq(users.banned, false)))
+    .where(and(or(isNull(users.banned), eq(users.banned, false)), isShopMember()))
   await notifyUsers(
     db,
     team.map((u) => u.id),

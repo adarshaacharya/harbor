@@ -169,7 +169,7 @@ export async function processComment(db: Db, adapters: Adapters, c: InboundComme
     })
     // Meta can send a comment twice; only a failed attempt is tried again.
     .onConflictDoUpdate({
-      target: socialComments.commentId,
+      target: [socialComments.shopId, socialComments.commentId],
       set: { dmStatus: 'skipped' },
       setWhere: sql`${socialComments.dmStatus} = 'failed'`,
     })

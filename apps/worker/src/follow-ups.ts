@@ -9,6 +9,7 @@ import {
   followUps,
   getAiSettingsCached,
   inboxes,
+  inShop,
   lte,
   messages,
 } from '@omni/db'
@@ -110,7 +111,7 @@ export async function runDue(db: Db, boss: PgBoss) {
       .returning()
     if (!claimed) continue
     try {
-      await send(db, boss, claimed)
+      await inShop(claimed.shopId, () => send(db, boss, claimed))
     } catch (err) {
       const note = err instanceof Error ? err.message.slice(0, 200) : 'failed'
       console.error('[follow-up]', note)

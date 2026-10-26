@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { type Db, getWorkspace, workspaceSettings } from '@omni/db'
+import { type Db, eq, getWorkspace, organizations, requireShopId, workspaceSettings } from '@omni/db'
 import { workspaceSettingsBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -12,7 +12,10 @@ export function workspaceRoutes({ db }: { db: Db }) {
 
   app.patch('/', can('update', 'Workspace'), zValidator('json', workspaceSettingsBody), async (c) => {
     await getWorkspace(db)
-    await db.update(workspaceSettings).set(c.req.valid('json'))
+    const body = c.req.valid('json')
+    await db.update(workspaceSettings).set(body)
+    // The shop switcher shows the organization's name.
+    if (body.name) await db.update(organizations).set({ name: body.name }).where(eq(organizations.id, requireShopId()))
     return c.json(await getWorkspace(db))
   })
 

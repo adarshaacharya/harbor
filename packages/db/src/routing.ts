@@ -4,8 +4,9 @@ import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
 import { notifyUsers } from './notifications.ts'
 import { agentStatus, conversations, messages, workspaceSettings } from './schema.ts'
+import { isShopMember } from './shops.ts'
 
-/** The single settings row, created with defaults the first time it is read. */
+/** The shop's settings row, created with defaults the first time it is read. */
 export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
   let [row] = await db.select().from(workspaceSettings)
   if (!row) {
@@ -25,7 +26,9 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
 export async function autoAssign(db: Db, conversationId: string, options: { notify?: boolean } = {}) {
   const { maxOpenChats } = await getWorkspace(db)
   const assignee = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('omni:auto-assign'))`)
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('omni:auto-assign:' || current_setting('app.shop_id', true)))`,
+    )
     const [conversation] = await tx
       .select({ assigneeUserId: conversations.assigneeUserId })
       .from(conversations)
@@ -41,6 +44,7 @@ export async function autoAssign(db: Db, conversationId: string, options: { noti
       .where(
         and(
           or(isNull(users.banned), eq(users.banned, false)),
+          isShopMember(),
           // Teammates who never set a status count as online.
           or(isNull(agentStatus.status), eq(agentStatus.status, 'online')),
           maxOpenChats > 0 ? sql`${openChats} < ${maxOpenChats}` : undefined,
@@ -57,7 +61,7 @@ export async function autoAssign(db: Db, conversationId: string, options: { noti
     await tx
       .insert(agentStatus)
       .values({ userId: pick.id, lastAssignedAt: new Date() })
-      .onConflictDoUpdate({ target: agentStatus.userId, set: { lastAssignedAt: new Date() } })
+      .onConflictDoUpdate({ target: [agentStatus.shopId, agentStatus.userId], set: { lastAssignedAt: new Date() } })
     await tx.insert(messages).values({
       conversationId,
       direction: 'outbound',

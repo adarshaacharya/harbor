@@ -62,7 +62,10 @@ async function save(db: Db, t: RemoteTemplate) {
   await db
     .insert(messageTemplates)
     .values(values)
-    .onConflictDoUpdate({ target: [messageTemplates.name, messageTemplates.language], set: values })
+    .onConflictDoUpdate({
+      target: [messageTemplates.shopId, messageTemplates.name, messageTemplates.language],
+      set: values,
+    })
 }
 
 /** WhatsApp templates: listed from our mirror, created and synced through Meta. */

@@ -1,7 +1,18 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { zValidator } from '@hono/zod-validator'
-import { and, contactIdentities, conversations, type Db, eq, inArray, inboxes, messages, webhookEvents } from '@omni/db'
+import {
+  and,
+  contactIdentities,
+  conversations,
+  type Db,
+  eq,
+  inArray,
+  inboxes,
+  inShop,
+  messages,
+  webhookEvents,
+} from '@omni/db'
 import {
   type InboundWebhookJob,
   QUEUES,
@@ -26,6 +37,15 @@ type Deps = { db: Db; boss: PgBoss; secret: string }
 export function widgetRoutes({ db, boss, secret }: Deps) {
   const app = new Hono()
   app.use('*', cors({ origin: '*', allowHeaders: ['Content-Type', 'Authorization'], allowMethods: ['GET', 'POST'] }))
+  // The widget key says which shop's inbox this is; everything after runs inside that shop.
+  app.use('/:key/*', async (c, next) => {
+    const [inbox] = await db
+      .select({ shopId: inboxes.shopId })
+      .from(inboxes)
+      .where(and(eq(inboxes.channel, 'widget'), eq(inboxes.externalAccountId, c.req.param('key') ?? '')))
+    if (!inbox) return c.json({ error: 'Unknown widget' }, 404)
+    await inShop(inbox.shopId, () => next())
+  })
 
   const sign = (inboxKey: string, visitorId: string) =>
     createHmac('sha256', secret).update(`widget:${inboxKey}:${visitorId}`).digest('base64url')

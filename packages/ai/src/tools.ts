@@ -10,6 +10,7 @@ import {
   getWorkspace,
   ilike,
   isNull,
+  isShopMember,
   labels,
   listOrders,
   mergeCustomerProfile,
@@ -431,7 +432,11 @@ async function findTeammate(name: string) {
     .select({ id: users.id, name: users.name })
     .from(users)
     .where(
-      and(or(ilike(users.name, needle), ilike(users.email, needle)), or(isNull(users.banned), eq(users.banned, false))),
+      and(
+        or(ilike(users.name, needle), ilike(users.email, needle)),
+        or(isNull(users.banned), eq(users.banned, false)),
+        isShopMember(),
+      ),
     )
     .limit(1)
   return user

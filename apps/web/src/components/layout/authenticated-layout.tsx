@@ -3,6 +3,7 @@ import { SkipToMain } from '@/components/skip-to-main'
 import { RealtimeProvider } from '@/context/realtime-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { LiveAlerts } from '@/features/notifications/live-alerts'
+import { useShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
 import { AppRail, TabBar } from './app-rail'
 import { TopBar } from './top-bar'
@@ -14,8 +15,10 @@ type AuthenticatedLayoutProps = {
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   // On phones an open chat takes the whole screen, like WhatsApp; the back button leads out.
   const inThread = useRouterState({ select: (s) => /^\/inbox\/[^/]+/.test(s.location.pathname) })
+  // Switching shops remounts everything below, so no state or live connection from the old shop survives.
+  const shopId = useShopId()
   return (
-    <RealtimeProvider>
+    <RealtimeProvider key={shopId}>
       <SearchProvider>
         <SkipToMain />
         <LiveAlerts />

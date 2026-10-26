@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
-import { updateWorkspace, workspaceQuery } from '@/lib/api'
+import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
 import { browserZone, TimezonePicker } from './timezone-picker'
 
@@ -38,6 +38,8 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
     mutationFn: () => updateWorkspace({ name: name.trim(), currency, deliveryFee: Number(fee) || 0, timezone }),
     onSuccess: (saved) => {
       queryClient.setQueryData(workspaceQuery.queryKey, saved)
+      // The shop switcher shows the name too.
+      void queryClient.invalidateQueries({ queryKey: shopsQuery.queryKey })
       toast.success('Shop settings saved')
     },
   })

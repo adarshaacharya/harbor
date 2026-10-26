@@ -8,6 +8,7 @@ import {
   eq,
   getOrder,
   gt,
+  inShop,
   markOrderPaid,
   messages,
   notifyTeam,
@@ -212,12 +213,12 @@ export async function confirmAttempt(db: Db, queue: Queue, attemptId: string, qu
  */
 export async function checkOpenAttempts(db: Db, queue: Queue) {
   const open = await db
-    .select({ id: paymentAttempts.id })
+    .select({ id: paymentAttempts.id, shopId: paymentAttempts.shopId })
     .from(paymentAttempts)
     .where(and(eq(paymentAttempts.status, 'started'), gt(paymentAttempts.createdAt, new Date(Date.now() - 86_400_000))))
     .limit(50)
-  for (const { id } of open) {
-    await confirmAttempt(db, queue, id).catch((err) =>
+  for (const { id, shopId } of open) {
+    await inShop(shopId, () => confirmAttempt(db, queue, id)).catch((err) =>
       console.warn('[payments] check failed:', err instanceof Error ? err.message : err),
     )
   }

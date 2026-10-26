@@ -1,8 +1,9 @@
-import { type Db, getWorkspace } from '@omni/db'
+import { type Db, eq, getWorkspace, inShop, payments } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { confirmAttempt, enabledProviders, paymentByToken, startAttempt, supports } from '@omni/payments/service'
 import { formatMoney, type OrderView } from '@omni/shared'
 import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import { html, raw } from 'hono/html'
 import type { PgBoss } from 'pg-boss'
 import { rateLimit } from '../rate-limit.ts'
@@ -51,6 +52,18 @@ function page(title: string, body: ReturnType<typeof html>) {
 export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono()
   const startLimit = rateLimit({ windowMs: 60_000, max: 10 })
+
+  // The link's token says which shop it belongs to; the page then runs inside that shop.
+  const inLinkShop = createMiddleware(async (c, next) => {
+    const [link] = await db
+      .select({ shopId: payments.shopId })
+      .from(payments)
+      .where(eq(payments.token, c.req.param('token') ?? ''))
+    if (!link) return c.html(page('Payment link', html`<h1>This link does not exist</h1>`), 404)
+    await inShop(link.shopId, () => next())
+  })
+  app.use('/:token', inLinkShop)
+  app.use('/:token/*', inLinkShop)
 
   app.get('/:token', async (c) => {
     const found = await paymentByToken(db, c.req.param('token'))

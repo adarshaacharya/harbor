@@ -24,12 +24,13 @@ export type Subject =
 
 export type AppAbility = MongoAbility<[Action, Subject]>
 
+/** `role` is the person's role in the current shop: owner, admin or agent. */
 export type AbilityUser = { id: string; role?: string | null }
 
 export function defineAbilityFor(user: AbilityUser | null | undefined): AppAbility {
   const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility)
 
-  if (user?.role === 'admin') {
+  if (user?.role === 'owner' || user?.role === 'admin') {
     can('manage', 'all')
   } else if (user) {
     // Agents work the inbox: reply, write notes, assign, resolve, approve orders and keep stock right.

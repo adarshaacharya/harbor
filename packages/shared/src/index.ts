@@ -123,12 +123,32 @@ export type MessageItem = {
   createdAt: string
 }
 
+/** A teammate's role in one shop. Owners and admins manage it; agents work the inbox. */
+export const SHOP_ROLES = ['owner', 'admin', 'agent'] as const
+export type ShopRole = (typeof SHOP_ROLES)[number]
+
+/** A shop the signed-in person belongs to, for the shop switcher. */
+export type ShopSummary = { id: string; name: string; role: ShopRole }
+
+/** Someone on the current shop's team, for Settings → Team. */
+export type ShopTeammate = {
+  id: string
+  name: string
+  email: string
+  image: string | null
+  role: ShopRole
+  joinedAt: string
+  /** How many other shops they are in (their password is then theirs to change). */
+  otherShops: number
+  you: boolean
+}
+
 export type TeamMember = {
   id: string
   name: string
   email: string
   image: string | null
-  role: string
+  role: ShopRole
   /** Online teammates receive auto-assigned chats. */
   status: 'online' | 'away'
 }
@@ -306,6 +326,8 @@ export type RealtimeEvent =
       table: 'messages' | 'conversations' | 'contacts' | 'orders' | 'notifications'
       op: 'insert' | 'update'
       id: string
+      /** The shop the row belongs to; browsers only get their own shop's events. */
+      shopId: string | null
       /** Null for contact changes and orders placed outside a conversation. */
       conversationId: string | null
       /** Messages only: who wrote it, so browsers can alert on new customer messages. */
@@ -637,6 +659,28 @@ export const workspaceSettingsBody = z
     maxOpenChats: z.number().int().min(0).max(500),
   })
   .partial()
+
+/** Starting a new shop. Currency and time zone can be changed later in Settings → Shop. */
+export const createShopBody = z.object({
+  name: z.string().trim().min(1, 'Name your shop').max(80),
+  currency: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  timezone: z.string().max(64).optional(),
+})
+
+export type CreateShopBody = z.infer<typeof createShopBody>
+
+/** Adding a teammate to the current shop. The password is only used for someone without an account yet. */
+export const addTeammateBody = z.object({
+  name: z.string().trim().min(1).max(80),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(10).max(128).optional(),
+  role: z.enum(SHOP_ROLES),
+})
+export type AddTeammateBody = z.infer<typeof addTeammateBody>
 
 /** WhatsApp message templates: the only messages Meta delivers once the 24-hour window has closed. */
 export const TEMPLATE_CATEGORIES = ['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const

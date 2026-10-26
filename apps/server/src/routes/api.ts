@@ -14,12 +14,14 @@ import {
   inArray,
   inboxes,
   isNull,
+  isShopMember,
   labels,
   messages,
   messageTemplates,
   notifyUsers,
   or,
   type SQL,
+  shopRole,
   sql,
   users,
 } from '@omni/db'
@@ -230,7 +232,12 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
     if (isPrivate) {
       const known = mentions.length
-        ? (await db.select({ id: users.id }).from(users).where(inArray(users.id, mentions))).map((u) => u.id)
+        ? (
+            await db
+              .select({ id: users.id })
+              .from(users)
+              .where(and(inArray(users.id, mentions), isShopMember()))
+          ).map((u) => u.id)
         : []
       const [note] = await db
         .insert(messages)
@@ -330,7 +337,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         const [assignee] = await db
           .select({ id: users.id, name: users.name })
           .from(users)
-          .where(eq(users.id, body.assigneeUserId))
+          .where(and(eq(users.id, body.assigneeUserId), isShopMember()))
         if (!assignee) return c.json({ error: 'Teammate not found' }, 400)
         notes.push(
           assignee.id === user.id
@@ -474,12 +481,12 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         name: users.name,
         email: users.email,
         image: users.image,
-        role: users.role,
+        role: shopRole(),
         status: agentStatus.status,
       })
       .from(users)
       .leftJoin(agentStatus, eq(agentStatus.userId, users.id))
-      .where(or(isNull(users.banned), eq(users.banned, false)))
+      .where(and(or(isNull(users.banned), eq(users.banned, false)), isShopMember()))
       .orderBy(users.name)
     return c.json(rows.map((u): TeamMember => ({ ...u, role: u.role ?? 'agent', status: u.status ?? 'online' })))
   })
@@ -490,7 +497,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     await db
       .insert(agentStatus)
       .values({ userId: c.get('user').id, status })
-      .onConflictDoUpdate({ target: agentStatus.userId, set: { status, updatedAt: new Date() } })
+      .onConflictDoUpdate({ target: [agentStatus.shopId, agentStatus.userId], set: { status, updatedAt: new Date() } })
     return c.json({ status })
   })
 

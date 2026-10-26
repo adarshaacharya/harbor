@@ -29,7 +29,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { users } from './auth-schema.ts'
+import { organizations, users } from './auth-schema.ts'
 
 export const channelEnum = pgEnum('channel', ['whatsapp', 'instagram', 'messenger', 'email', 'widget'])
 export const conversationStatusEnum = pgEnum('conversation_status', ['open', 'pending', 'resolved'])
@@ -44,6 +44,16 @@ export const messageStatusEnum = pgEnum('message_status', [
   'failed',
 ])
 
+/**
+ * The shop a row belongs to. Inserts fill it from the shop the request or job runs in (see tenant.ts),
+ * and row-level security only shows the current shop's rows.
+ */
+const shopId = () =>
+  text('shop_id')
+    .notNull()
+    .default(sql`nullif(current_setting('app.shop_id', true), '')`)
+    .references(() => organizations.id, { onDelete: 'cascade' })
+
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -57,6 +67,7 @@ export const inboxes = pgTable(
   'inboxes',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     channel: channelEnum('channel').notNull(),
     name: text('name').notNull(),
     /** Channel-side account id, e.g. the WhatsApp phone_number_id. */
@@ -70,6 +81,7 @@ export const inboxes = pgTable(
 
 export const contacts = pgTable('contacts', {
   id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
   name: text('name'),
   phone: text('phone'),
   email: text('email'),
@@ -86,6 +98,7 @@ export const contactIdentities = pgTable(
   'contact_identities',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     contactId: uuid('contact_id')
       .notNull()
       .references(() => contacts.id, { onDelete: 'cascade' }),
@@ -94,7 +107,7 @@ export const contactIdentities = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('contact_identities_channel_external_uq').on(t.channel, t.externalId),
+    uniqueIndex('contact_identities_channel_external_uq').on(t.shopId, t.channel, t.externalId),
     index('contact_identities_contact_idx').on(t.contactId),
   ],
 )
@@ -103,6 +116,7 @@ export const conversations = pgTable(
   'conversations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     inboxId: uuid('inbox_id')
       .notNull()
       .references(() => inboxes.id, { onDelete: 'cascade' }),
@@ -133,6 +147,7 @@ export const messages = pgTable(
   'messages',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     conversationId: uuid('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
@@ -159,7 +174,7 @@ export const messages = pgTable(
   },
   (t) => [
     index('messages_conversation_created_idx').on(t.conversationId, t.createdAt),
-    uniqueIndex('messages_external_id_uq').on(t.externalId).where(sql`${t.externalId} is not null`),
+    uniqueIndex('messages_external_id_uq').on(t.shopId, t.externalId).where(sql`${t.externalId} is not null`),
     // Inbox search matches words anywhere in a message.
     index('messages_content_trgm_idx').using('gin', t.content.op('gin_trgm_ops')),
   ],
@@ -169,6 +184,7 @@ export const messages = pgTable(
 export const conversationReads = pgTable(
   'conversation_reads',
   {
+    shopId: shopId(),
     conversationId: uuid('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
@@ -181,25 +197,35 @@ export const conversationReads = pgTable(
 )
 
 /** Named, coloured tags. Conversations store label names in conversations.labels. */
-export const labels = pgTable('labels', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').notNull().unique(),
-  color: text('color').notNull().default('#8B8B8B'),
-  description: text('description'),
-  /** 'ai' when the AI invented the label while tagging a chat, so the team can review it. */
-  createdBy: senderTypeEnum('created_by').notNull().default('user'),
-  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
-  ...timestamps,
-})
+export const labels = pgTable(
+  'labels',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    name: text('name').notNull(),
+    color: text('color').notNull().default('#8B8B8B'),
+    description: text('description'),
+    /** 'ai' when the AI invented the label while tagging a chat, so the team can review it. */
+    createdBy: senderTypeEnum('created_by').notNull().default('user'),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('labels_name_uq').on(t.shopId, t.name)],
+)
 
 /** Saved replies teammates insert with "/shortcut". {{name}} and {{first_name}} are filled in. */
-export const cannedResponses = pgTable('canned_responses', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  shortcut: text('shortcut').notNull().unique(),
-  content: text('content').notNull(),
-  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
-  ...timestamps,
-})
+export const cannedResponses = pgTable(
+  'canned_responses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    shortcut: text('shortcut').notNull(),
+    content: text('content').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('canned_responses_shortcut_uq').on(t.shopId, t.shortcut)],
+)
 
 /** Raw webhook payloads, stored before processing for idempotency, retries and replay. */
 export const webhookEvents = pgTable(
@@ -220,6 +246,7 @@ export const products = pgTable(
   'products',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     name: text('name').notNull(),
     description: text('description'),
     /** ISO 4217 code, e.g. USD, NPR, INR. */
@@ -239,6 +266,7 @@ export const productVariants = pgTable(
   'product_variants',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     productId: uuid('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
@@ -270,8 +298,9 @@ export const orders = pgTable(
   'orders',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     /** Human-friendly order number shown to customers, e.g. #1001. */
-    number: integer('number').notNull().generatedAlwaysAsIdentity({ startWith: 1001 }),
+    number: integer('number').notNull(),
     // Orders are business records: a contact with orders cannot be deleted by accident.
     contactId: uuid('contact_id')
       .notNull()
@@ -300,8 +329,8 @@ export const orders = pgTable(
     ...timestamps,
   },
   (t) => [
-    uniqueIndex('orders_number_uq').on(t.number),
-    index('orders_status_created_idx').on(t.status, t.createdAt.desc()),
+    uniqueIndex('orders_number_uq').on(t.shopId, t.number),
+    index('orders_status_created_idx').on(t.shopId, t.status, t.createdAt.desc()),
     index('orders_contact_idx').on(t.contactId),
     // At most one order awaiting approval per conversation; the AI updates it instead of adding more.
     uniqueIndex('orders_one_pending_per_conversation_uq')
@@ -315,6 +344,7 @@ export const orderItems = pgTable(
   'order_items',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
@@ -346,6 +376,7 @@ export const orderEvents = pgTable(
   'order_events',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
@@ -361,9 +392,9 @@ export const orderEvents = pgTable(
   (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)],
 )
 
-/** Shop-wide settings. Always exactly one row (id = true). */
+/** Shop-wide settings, one row per shop. */
 export const workspaceSettings = pgTable('workspace_settings', {
-  id: boolean('id').primaryKey().default(true),
+  shopId: shopId().primaryKey(),
   name: text('name').notNull().default('My shop'),
   /** ISO 4217 code new products start with. */
   currency: text('currency').notNull().default('USD'),
@@ -390,22 +421,29 @@ export const workspaceSettings = pgTable('workspace_settings', {
     .default("Thanks for your message! We're closed right now and will reply when we open."),
   autoAssign: text('auto_assign').$type<AutoAssignMode>().notNull().default('needed'),
   maxOpenChats: integer('max_open_chats').notNull().default(0),
+  /** The next order number; each shop counts from #1001. */
+  nextOrderNumber: integer('next_order_number').notNull().default(1001),
   ...timestamps,
 })
 
 /** Whether a teammate takes auto-assigned chats, and when they last got one (for round robin). */
-export const agentStatus = pgTable('agent_status', {
-  userId: text('user_id')
-    .primaryKey()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  status: text('status').$type<'online' | 'away'>().notNull().default('online'),
-  lastAssignedAt: timestamp('last_assigned_at', { withTimezone: true }),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-})
+export const agentStatus = pgTable(
+  'agent_status',
+  {
+    shopId: shopId(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<'online' | 'away'>().notNull().default('online'),
+    lastAssignedAt: timestamp('last_assigned_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.shopId, t.userId] })],
+)
 
-/** How the AI assistant talks, what it knows about the shop and which model it runs on. One row (id = true). */
+/** How the AI assistant talks, what it knows about the shop and which model it runs on. One row per shop. */
 export const aiSettings = pgTable('ai_settings', {
-  id: boolean('id').primaryKey().default(true),
+  shopId: shopId().primaryKey(),
   /** Master switch: off means no AI replies on any channel. */
   enabled: boolean('enabled').notNull().default(true),
   assistantName: text('assistant_name').notNull().default(''),
@@ -434,6 +472,7 @@ export const knowledgeKindEnum = pgEnum('knowledge_kind', ['text', 'url', 'file'
 /** Something the AI can answer from: a written FAQ or policy, a web page, or an uploaded document. */
 export const knowledgeSources = pgTable('knowledge_sources', {
   id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
   kind: knowledgeKindEnum('kind').notNull(),
   title: text('title').notNull(),
   url: text('url'),
@@ -456,6 +495,7 @@ export const knowledgeChunks = pgTable(
   'knowledge_chunks',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     sourceId: uuid('source_id')
       .notNull()
       .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
@@ -501,6 +541,7 @@ export const pushSubscriptions = pgTable(
 /** Comment-to-DM rules: a comment matching one gets a private message (and maybe a public reply). */
 export const commentRules = pgTable('comment_rules', {
   id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
   name: text('name').notNull(),
   channel: text('channel').$type<'instagram' | 'messenger'>(),
   postId: text('post_id'),
@@ -520,6 +561,7 @@ export const socialComments = pgTable(
   'social_comments',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     channel: text('channel').$type<'instagram' | 'messenger'>().notNull(),
     accountId: text('account_id').notNull(),
     commentId: text('comment_id').notNull(),
@@ -535,25 +577,31 @@ export const socialComments = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('social_comments_comment_uq').on(t.commentId),
-    index('social_comments_created_idx').on(t.createdAt.desc()),
+    uniqueIndex('social_comments_comment_uq').on(t.shopId, t.commentId),
+    index('social_comments_created_idx').on(t.shopId, t.createdAt.desc()),
   ],
 )
 
 /** Online payment providers the shop turned on. Keys are encrypted like other secrets. */
-export const paymentProviders = pgTable('payment_providers', {
-  provider: text('provider').primaryKey(),
-  enabled: boolean('enabled').notNull().default(false),
-  testMode: boolean('test_mode').notNull().default(true),
-  credentialsEncrypted: text('credentials_encrypted'),
-  ...timestamps,
-})
+export const paymentProviders = pgTable(
+  'payment_providers',
+  {
+    shopId: shopId(),
+    provider: text('provider').notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    testMode: boolean('test_mode').notNull().default(true),
+    credentialsEncrypted: text('credentials_encrypted'),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.shopId, t.provider] })],
+)
 
 /** A payment link for an order: one public token, any number of attempts across providers. */
 export const payments = pgTable(
   'payments',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     token: text('token').notNull(),
     orderId: uuid('order_id')
       .notNull()
@@ -570,6 +618,7 @@ export const paymentAttempts = pgTable(
   'payment_attempts',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     paymentId: uuid('payment_id')
       .notNull()
       .references(() => payments.id, { onDelete: 'cascade' }),
@@ -594,6 +643,7 @@ export const followUps = pgTable(
   'follow_ups',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     conversationId: uuid('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
@@ -609,6 +659,7 @@ export const followUps = pgTable(
 /** Plain-language procedures the AI follows when a chat matches their "when". */
 export const playbooks = pgTable('playbooks', {
   id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
   name: text('name').notNull(),
   trigger: text('trigger').notNull(),
   instructions: text('instructions').notNull(),
@@ -621,6 +672,7 @@ export const playbookRuns = pgTable(
   'playbook_runs',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     playbookId: uuid('playbook_id')
       .notNull()
       .references(() => playbooks.id, { onDelete: 'cascade' }),
@@ -633,6 +685,7 @@ export const playbookRuns = pgTable(
 /** A shop's own API the AI can call, defined in Settings → AI tools. */
 export const aiTools = pgTable('ai_tools', {
   id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
   name: text('name').notNull(),
   description: text('description').notNull(),
   kind: text('kind').$type<'lookup' | 'action'>().notNull().default('lookup'),
@@ -651,6 +704,7 @@ export const aiToolCalls = pgTable(
   'ai_tool_calls',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     toolId: uuid('tool_id')
       .notNull()
       .references(() => aiTools.id, { onDelete: 'cascade' }),
@@ -672,6 +726,7 @@ export const notifications = pgTable(
   'notifications',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -693,6 +748,7 @@ export const messageTemplates = pgTable(
   'message_templates',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     /** Meta's template id. */
     externalId: text('external_id'),
     name: text('name').notNull(),
@@ -703,7 +759,7 @@ export const messageTemplates = pgTable(
     rejectedReason: text('rejected_reason'),
     ...timestamps,
   },
-  (t) => [uniqueIndex('message_templates_name_language_uq').on(t.name, t.language)],
+  (t) => [uniqueIndex('message_templates_name_language_uq').on(t.shopId, t.name, t.language)],
 )
 
 export const broadcastStatusEnum = pgEnum('broadcast_status', ['scheduled', 'sending', 'sent', 'cancelled'])
@@ -711,6 +767,7 @@ export const broadcastStatusEnum = pgEnum('broadcast_status', ['scheduled', 'sen
 /** One template message sent to a group of customers on one WhatsApp number. */
 export const broadcasts = pgTable('broadcasts', {
   id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
   name: text('name').notNull(),
   inboxId: uuid('inbox_id')
     .notNull()
@@ -731,6 +788,7 @@ export const broadcastRecipients = pgTable(
   'broadcast_recipients',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
     broadcastId: uuid('broadcast_id')
       .notNull()
       .references(() => broadcasts.id, { onDelete: 'cascade' }),

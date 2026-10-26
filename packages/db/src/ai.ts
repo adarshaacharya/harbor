@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { aiSettings, knowledgeChunks, knowledgeSources } from './schema.ts'
+import { requireShopId } from './tenant.ts'
 
 // --- Secrets -------------------------------------------------------------------------------------
 
@@ -43,18 +44,22 @@ export async function getAiSettings(db: Db): Promise<AiSettingsRow> {
   return again
 }
 
-let cached: { row: AiSettingsRow; at: number } | undefined
+const cached = new Map<string, { row: AiSettingsRow; at: number }>()
 const CACHE_MS = 10_000
 
 /** Call after saving, so this process (the playground) sees the change at once. */
 export function clearAiSettingsCache() {
-  cached = undefined
+  cached.clear()
 }
 
-/** Settings for the worker's hot path. Saved changes reach it within a few seconds. */
+/** Settings for the worker's hot path, per shop. Saved changes reach it within a few seconds. */
 export async function getAiSettingsCached(db: Db) {
-  if (!cached || Date.now() - cached.at > CACHE_MS) cached = { row: await getAiSettings(db), at: Date.now() }
-  return cached.row
+  const shop = requireShopId()
+  const hit = cached.get(shop)
+  if (hit && Date.now() - hit.at <= CACHE_MS) return hit.row
+  const row = await getAiSettings(db)
+  cached.set(shop, { row, at: Date.now() })
+  return row
 }
 
 // --- Knowledge -----------------------------------------------------------------------------------

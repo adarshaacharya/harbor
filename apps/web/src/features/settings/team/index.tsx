@@ -1,7 +1,7 @@
-import { ROLES, type Role } from '@omni/shared/permissions'
+import { SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Copy, KeyRound, MoreHorizontal, ShieldBan, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
+import { Copy, KeyRound, MoreHorizontal, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -41,34 +41,19 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { authClient } from '@/lib/auth-client'
+import { addTeammate, removeTeammate, resetTeammatePassword, setTeammateRole, teamQuery, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 
-type Member = {
-  id: string
-  name: string
-  email: string
-  role?: string | null
-  banned?: boolean | null
-  createdAt: Date | string
-}
-
-const roleLabel: Record<Role, string> = { admin: 'Admin', agent: 'Agent' }
-const roleHelp: Record<Role, string> = {
+const roleLabel: Record<ShopRole, string> = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
+const roleHelp: Record<ShopRole, string> = {
+  owner: 'Everything an admin can do, plus adding and removing other owners.',
   admin: 'Manages the team, channels, products and settings.',
   agent: 'Answers conversations, takes over from the AI and confirms orders.',
 }
 
 const COLS =
   'grid grid-cols-[minmax(0,1fr)_104px_28px] items-center gap-2 md:grid-cols-[minmax(0,1fr)_140px_32px] md:gap-3'
-
-/** Throws the Better Auth error so React Query surfaces it. */
-async function unwrap<T>(promise: Promise<{ data: T | null; error: { message?: string } | null }>) {
-  const { data, error } = await promise
-  if (error) throw new Error(error.message ?? 'Request failed')
-  return data as T
-}
 
 function generatePassword() {
   const bytes = crypto.getRandomValues(new Uint8Array(12))
@@ -77,22 +62,17 @@ function generatePassword() {
 
 export function SettingsTeam() {
   const me = useCurrentUser()
-  const isAdmin = me?.role === 'admin'
+  const isAdmin = me?.role === 'owner' || me?.role === 'admin'
   const [adding, setAdding] = useState(false)
 
-  const { data, isPending, error } = useQuery({
-    queryKey: ['team'],
-    queryFn: () => unwrap(authClient.admin.listUsers({ query: { limit: 200, sortBy: 'createdAt' } })),
-    enabled: isAdmin,
-  })
-  const members = (data?.users ?? []) as Member[]
+  const { data: members = [], isPending, error } = useQuery({ ...teamQuery, enabled: isAdmin })
 
   if (me && !isAdmin) {
     return (
-      <ContentSection title="Team" desc="People who can use this inbox.">
+      <ContentSection title="Team" desc="People who work in this shop.">
         <Alert>
           <ShieldCheck />
-          <AlertTitle>Admins only</AlertTitle>
+          <AlertTitle>Owners and admins only</AlertTitle>
           <AlertDescription>Ask an admin to add teammates or change roles.</AlertDescription>
         </Alert>
       </ContentSection>
@@ -102,7 +82,7 @@ export function SettingsTeam() {
   return (
     <ContentSection
       title="Team"
-      desc="Add teammates and choose what they can do. Admins manage settings, agents work the inbox."
+      desc="People who work in this shop and what they can do. Each shop has its own team; one person can be in several."
       action={
         <Button onClick={() => setAdding(true)} className="max-md:h-10">
           <UserPlus data-icon="inline-start" />
@@ -121,90 +101,93 @@ export function SettingsTeam() {
             <span />
           </div>
           {members.map((m) => (
-            <MemberRow key={m.id} member={m} isSelf={m.email === me?.email} />
+            <MemberRow key={m.id} member={m} myRole={me?.role ?? 'agent'} />
           ))}
         </SettingsBox>
       )}
-      <div className="grid gap-2.5 md:grid-cols-2">
-        {ROLES.map((r) => (
+      <div className="grid gap-2.5 md:grid-cols-3">
+        {SHOP_ROLES.map((r) => (
           <div key={r} className="flex flex-col gap-0.5 rounded-[10px] bg-sidebar px-3.5 py-3">
             <span className="font-medium text-foreground">{roleLabel[r]}</span>
             <span className="text-muted-foreground">{roleHelp[r]}</span>
           </div>
         ))}
       </div>
-      <AddTeammateDialog open={adding} onOpenChange={setAdding} />
+      <AddTeammateDialog open={adding} onOpenChange={setAdding} myRole={me?.role ?? 'agent'} />
     </ContentSection>
   )
 }
 
-function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
+/** Roles someone may hand out: only owners make owners. */
+const assignable = (myRole: string) => SHOP_ROLES.filter((r) => r !== 'owner' || myRole === 'owner')
+
+function MemberRow({ member, myRole }: { member: ShopTeammate; myRole: string }) {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['team'] })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: teamQuery.queryKey })
+    void queryClient.invalidateQueries({ queryKey: usersQuery.queryKey })
+  }
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [newPassword, setNewPassword] = useState<string>()
-  const role = (member.role ?? 'agent') as Role
+  const isSelf = member.you
+  // Only an owner can change or remove an owner.
+  const locked = isSelf || (member.role === 'owner' && myRole !== 'owner')
 
   const setRole = useMutation({
-    mutationFn: (next: Role) => unwrap(authClient.admin.setRole({ userId: member.id, role: next })),
+    mutationFn: (next: ShopRole) => setTeammateRole(member.id, next),
     onSuccess: (_data, next) => {
       toast.success(`${member.name} is now ${roleLabel[next].toLowerCase()}`)
-      void refresh()
+      refresh()
     },
-  })
-  const toggleBan = useMutation({
-    mutationFn: () =>
-      unwrap(
-        member.banned
-          ? authClient.admin.unbanUser({ userId: member.id })
-          : authClient.admin.banUser({ userId: member.id, banReason: 'Disabled by an admin' }),
-      ),
-    onSuccess: () => {
-      toast.success(member.banned ? `${member.name} can sign in again` : `${member.name} can no longer sign in`)
-      void refresh()
-    },
+    onError: (err) => toast.error(err.message),
   })
   const remove = useMutation({
-    mutationFn: () => unwrap(authClient.admin.removeUser({ userId: member.id })),
+    mutationFn: () => removeTeammate(member.id),
     onSuccess: () => {
-      toast.success(`Removed ${member.name}`)
-      void refresh()
+      toast.success(`Removed ${member.name} from this shop`)
+      refresh()
     },
+    onError: (err) => toast.error(err.message),
   })
   const resetPassword = useMutation({
-    mutationFn: (password: string) =>
-      unwrap(authClient.admin.setUserPassword({ userId: member.id, newPassword: password })).then(() => password),
+    mutationFn: (password: string) => resetTeammatePassword(member.id, password).then(() => password),
     onSuccess: (password) => setNewPassword(password),
+    onError: (err) => toast.error(err.message),
   })
 
   return (
     <div className={cn(COLS, 'border-t px-4 py-3')}>
-      <div className={cn('flex min-w-0 items-center gap-3', member.banned && 'opacity-70')}>
+      <div className="flex min-w-0 items-center gap-3">
         <ContactAvatar name={member.name || member.email} className="[&>span:first-child]:size-8.5" />
         <div className="flex min-w-0 flex-col">
           <span className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
             {member.name}
             {isSelf && <Badge variant="muted">You</Badge>}
-            {member.banned && <Badge variant="danger">Sign-in disabled</Badge>}
           </span>
           <span className="truncate text-xs text-muted-foreground">
             {member.email}
-            <span className="max-md:hidden"> · joined {format(new Date(member.createdAt), 'd MMM yyyy')}</span>
+            <span className="max-md:hidden"> · joined {format(new Date(member.joinedAt), 'd MMM yyyy')}</span>
+            {member.otherShops > 0 && (
+              <span className="max-md:hidden">
+                {' '}
+                · in {member.otherShops} other {member.otherShops === 1 ? 'shop' : 'shops'}
+              </span>
+            )}
           </span>
         </div>
       </div>
       <div>
         <Select
-          value={role}
-          disabled={isSelf || setRole.isPending}
-          onValueChange={(value) => setRole.mutate(value as Role)}
+          value={member.role}
+          disabled={locked || setRole.isPending}
+          onValueChange={(value) => setRole.mutate(value as ShopRole)}
         >
           <SelectTrigger size="sm" aria-label={`Role for ${member.name}`} className="w-full max-md:h-10">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              {ROLES.map((r) => (
+              {(locked ? SHOP_ROLES : assignable(myRole)).map((r) => (
                 <SelectItem key={r} value={r}>
                   {roleLabel[r]}
                 </SelectItem>
@@ -214,7 +197,7 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
         </Select>
       </div>
       <div className="flex justify-end">
-        {!isSelf && (
+        {!locked && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${member.name}`}>
@@ -223,19 +206,18 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuGroup>
-                <DropdownMenuItem onClick={() => resetPassword.mutate(generatePassword())}>
+                <DropdownMenuItem
+                  disabled={member.otherShops > 0}
+                  onClick={() => resetPassword.mutate(generatePassword())}
+                >
                   <KeyRound />
-                  Reset password
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => toggleBan.mutate()}>
-                  {member.banned ? <ShieldCheck /> : <ShieldBan />}
-                  {member.banned ? 'Enable sign-in' : 'Disable sign-in'}
+                  {member.otherShops > 0 ? 'Password is theirs (in other shops)' : 'Reset password'}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => setConfirmRemove(true)}>
                 <Trash2 />
-                Remove from team
+                Remove from this shop
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -244,9 +226,10 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
         <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Remove {member.name}?</AlertDialogTitle>
+              <AlertDialogTitle>Remove {member.name} from this shop?</AlertDialogTitle>
               <AlertDialogDescription>
-                They lose access right away. Their past replies stay in conversations.
+                They lose access to this shop right away and their open chats here become unassigned. Their account and
+                any other shops they are in are not affected.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -268,21 +251,29 @@ function MemberRow({ member, isSelf }: { member: Member; isSelf: boolean }) {
   )
 }
 
-function AddTeammateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function AddTeammateDialog({
+  open,
+  onOpenChange,
+  myRole,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  myRole: string
+}) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ name: '', email: '', role: 'agent' as Role, password: generatePassword() })
+  const [form, setForm] = useState({ name: '', email: '', role: 'agent' as ShopRole, password: generatePassword() })
   const [created, setCreated] = useState<{ email: string; password: string }>()
 
   const create = useMutation({
-    mutationFn: () =>
-      unwrap(
-        authClient.admin.createUser({ name: form.name, email: form.email, password: form.password, role: form.role }),
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['team'] })
-      setCreated({ email: form.email, password: form.password })
+    mutationFn: () => addTeammate(form),
+    onSuccess: ({ created: isNew }) => {
+      void queryClient.invalidateQueries({ queryKey: teamQuery.queryKey })
+      void queryClient.invalidateQueries({ queryKey: usersQuery.queryKey })
+      // Someone who already has an account keeps their own password.
+      if (isNew) setCreated({ email: form.email, password: form.password })
+      else toast.success(`${form.name} joined this shop. They sign in with their existing password.`)
       onOpenChange(false)
-      setForm({ name: '', email: '', role: 'agent', password: generatePassword() })
+      setForm({ name: '', email: '', role: 'agent' as ShopRole, password: generatePassword() })
     },
   })
 
@@ -298,7 +289,10 @@ function AddTeammateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           <form onSubmit={onSubmit} className="flex flex-col gap-6">
             <DialogHeader>
               <DialogTitle>Add teammate</DialogTitle>
-              <DialogDescription>They sign in with this email and the temporary password.</DialogDescription>
+              <DialogDescription>
+                Someone new signs in with this email and the temporary password. Someone who already has an account (in
+                another shop) keeps theirs.
+              </DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
@@ -322,13 +316,16 @@ function AddTeammateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               </Field>
               <Field>
                 <FieldLabel htmlFor="t-role">Role</FieldLabel>
-                <Select value={form.role} onValueChange={(value) => setForm((f) => ({ ...f, role: value as Role }))}>
+                <Select
+                  value={form.role}
+                  onValueChange={(value) => setForm((f) => ({ ...f, role: value as ShopRole }))}
+                >
                   <SelectTrigger id="t-role">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {ROLES.map((r) => (
+                      {assignable(myRole).map((r) => (
                         <SelectItem key={r} value={r}>
                           {roleLabel[r]}
                         </SelectItem>
@@ -347,7 +344,9 @@ function AddTeammateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                 />
-                <FieldDescription>Generated for you. Share it privately.</FieldDescription>
+                <FieldDescription>
+                  Generated for you. Share it privately. Not used if they already have an account.
+                </FieldDescription>
               </Field>
             </FieldGroup>
             {create.error && (
