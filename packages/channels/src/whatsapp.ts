@@ -17,8 +17,11 @@ const media = z.object({
   filename: z.string().optional(),
 })
 
+// With WhatsApp usernames (2026), a customer may hide their number: "from" can be missing and
+// "from_user_id" (the business-scoped user ID, BSUID) identifies them instead.
 const waMessage = z.object({
-  from: z.string(),
+  from: z.string().optional(),
+  from_user_id: z.string().optional(),
   id: z.string(),
   timestamp: z.string(),
   type: z.string(),
@@ -53,7 +56,13 @@ const waWebhook = z.object({
           value: z.looseObject({
             metadata: z.object({ phone_number_id: z.string(), display_phone_number: z.string().optional() }).optional(),
             contacts: z
-              .array(z.object({ wa_id: z.string(), profile: z.object({ name: z.string() }).optional() }))
+              .array(
+                z.object({
+                  wa_id: z.string().optional(),
+                  user_id: z.string().optional(),
+                  profile: z.object({ name: z.string().optional(), username: z.string().optional() }).optional(),
+                }),
+              )
               .optional(),
             messages: z.array(waMessage).optional(),
             statuses: z.array(waStatus).optional(),
@@ -63,6 +72,12 @@ const waWebhook = z.object({
     }),
   ),
 })
+
+/** Business-scoped user IDs look like "US.13491208655302741918"; phone numbers are digits only. */
+export const isUserId = (id: string) => /^[A-Z]{2}\./.test(id)
+
+/** A phone number goes in "to"; a business-scoped user ID goes in "recipient". */
+const address = (to: string) => (isUserId(to) ? { recipient: to } : { to })
 
 export type WhatsAppConfig = {
   appSecret?: string
@@ -107,17 +122,21 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
           }
           if (change.field !== 'messages' || !change.value.metadata) continue
           const { metadata, contacts = [], messages = [], statuses = [] } = change.value
-          const names = new Map(contacts.map((c) => [c.wa_id, c.profile?.name]))
-
           for (const m of messages) {
+            const from = m.from ?? m.from_user_id
+            if (!from) continue
             const file = m.image ?? m.audio ?? m.video ?? m.document ?? m.sticker
+            const contact = contacts.find(
+              (c) => (m.from && c.wa_id === m.from) || (m.from_user_id && c.user_id === m.from_user_id),
+            )
             events.push({
               kind: 'message',
               channel: 'whatsapp',
               accountId: metadata.phone_number_id,
               accountLabel: metadata.display_phone_number,
-              from: m.from,
-              contactName: names.get(m.from),
+              from,
+              userId: m.from_user_id ?? contact?.user_id,
+              contactName: contact?.profile?.name ?? contact?.profile?.username,
               externalId: m.id,
               timestamp: new Date(Number(m.timestamp) * 1000),
               type: m.type,
@@ -144,7 +163,7 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
     },
 
     sendText: ({ accountId, to, text }: OutboundText) =>
-      sendMessage(accountId, { to, type: 'text', text: { preview_url: false, body: text } }),
+      sendMessage(accountId, { ...address(to), type: 'text', text: { preview_url: false, body: text } }),
 
     // Files are uploaded to Meta first and sent by id, so they work even when this server is not public.
     async sendMedia({ accountId, to, type, file, caption }: OutboundMedia) {
@@ -160,12 +179,12 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       if (!uploaded.id) throw new Error('WhatsApp media upload returned no id')
       const body =
         type === 'document' ? { id: uploaded.id, caption, filename: file.name } : { id: uploaded.id, caption }
-      return sendMessage(accountId, { to, type, [type]: body })
+      return sendMessage(accountId, { ...address(to), type, [type]: body })
     },
 
     sendTemplate: ({ accountId, to, name, language, params }: OutboundTemplate) =>
       sendMessage(accountId, {
-        to,
+        ...address(to),
         type: 'template',
         template: {
           name,

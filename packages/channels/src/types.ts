@@ -19,8 +19,10 @@ export type InboundMessage = {
   accountId: string
   /** Display label for the account, used when auto-creating an inbox. */
   accountLabel?: string
-  /** Channel-side sender id (e.g. wa_id). */
+  /** Channel-side sender id (e.g. wa_id), or WhatsApp's business-scoped user ID when the number is hidden. */
   from: string
+  /** WhatsApp only: the business-scoped user ID, kept as a second identity so either finds the customer. */
+  userId?: string
   contactName?: string
   externalId: string
   timestamp: Date

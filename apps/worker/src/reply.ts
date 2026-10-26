@@ -13,6 +13,7 @@ import {
   isNotNull,
   messages,
   ne,
+  sql,
   workspaceSettings,
 } from '@omni/db'
 import { type Attachment, attachmentLabel, QUEUES, type SendMessageJob } from '@omni/shared'
@@ -150,6 +151,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
     .where(eq(messages.id, messageId))
   if (row?.message.status !== 'pending') return
 
+  // A phone number before a WhatsApp business-scoped user ID: both reach the customer, the number works everywhere.
   const [identity] = await db
     .select({ externalId: contactIdentities.externalId })
     .from(contactIdentities)
@@ -159,6 +161,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
         eq(contactIdentities.channel, row.inbox.channel),
       ),
     )
+    .orderBy(sql`${contactIdentities.externalId} ~ '^[0-9]+$' desc`)
   if (!identity) throw new Error(`no ${row.inbox.channel} identity for contact ${row.conversation.contactId}`)
 
   // Free-form messages are only allowed inside the 24-hour window; templates come later.

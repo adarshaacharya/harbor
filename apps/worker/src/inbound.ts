@@ -179,11 +179,13 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       .returning()
     if (!inbox) throw new Error('inbox upsert failed')
 
-    // Contact: found through its channel identity, or created with one.
+    // Contact: found through its channel identity, or created with one. A WhatsApp customer can have two
+    // (phone number and business-scoped user ID); either finds them, and both are kept.
+    const ids = [...new Set([m.from, m.userId].filter((id): id is string => Boolean(id)))]
     const [identity] = await tx
       .select({ contactId: contactIdentities.contactId })
       .from(contactIdentities)
-      .where(and(eq(contactIdentities.channel, m.channel), eq(contactIdentities.externalId, m.from)))
+      .where(and(eq(contactIdentities.channel, m.channel), inArray(contactIdentities.externalId, ids)))
     let contactId = identity?.contactId
     if (!contactId && m.channel === 'email') {
       // A customer already known by this address (imported, or given in a chat) keeps one profile.
@@ -198,14 +200,17 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
         .insert(contacts)
         .values({
           name: m.contactName ?? null,
-          phone: m.channel === 'whatsapp' ? m.from : null,
+          phone: m.channel === 'whatsapp' && /^\d+$/.test(m.from) ? m.from : null,
           email: m.channel === 'email' ? m.from : null,
         })
         .returning({ id: contacts.id })
       if (!contact) throw new Error('contact insert failed')
       contactId = contact.id
-      await tx.insert(contactIdentities).values({ contactId, channel: m.channel, externalId: m.from })
     }
+    await tx
+      .insert(contactIdentities)
+      .values(ids.map((externalId) => ({ contactId, channel: m.channel, externalId })))
+      .onConflictDoNothing()
 
     // Conversation: one thread per customer per inbox, like the chat apps customers use.
     // A resolved one is reopened (the AI picks it up again) instead of starting a new thread.
