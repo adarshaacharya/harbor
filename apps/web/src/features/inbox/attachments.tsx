@@ -68,8 +68,13 @@ function OtherFile({ attachment: a }: { attachment: Attachment }) {
     )
   }
   if (a.type === 'audio') {
-    // biome-ignore lint/a11y/useMediaCaption: customers' voice notes come without captions
-    return <audio controls preload="none" src={a.url} aria-label={label} className="h-10 w-64 max-w-full" />
+    return (
+      <span className="flex max-w-72 flex-col gap-1">
+        {/* biome-ignore lint/a11y/useMediaCaption: the transcript below, when there is one, is the caption */}
+        <audio controls preload="none" src={a.url} aria-label={label} className="h-10 w-64 max-w-full" />
+        {a.transcript && <span className="px-1 text-xs text-muted-foreground italic">“{a.transcript}”</span>}
+      </span>
+    )
   }
   if (a.type === 'video') {
     return (

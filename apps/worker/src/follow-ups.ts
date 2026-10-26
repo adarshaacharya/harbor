@@ -1,4 +1,4 @@
-import { generateReply } from '@omni/ai'
+import { chatHistory, generateReply } from '@omni/ai'
 import {
   and,
   asc,
@@ -14,7 +14,6 @@ import {
 } from '@omni/db'
 import { QUEUES, type SendMessageJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
-import { chatHistory } from './reply.ts'
 
 const CHECK_MS = 60_000
 

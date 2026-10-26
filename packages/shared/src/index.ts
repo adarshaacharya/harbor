@@ -36,6 +36,8 @@ export type Attachment = {
   /** Original file name, for documents. */
   name?: string
   mediaId?: string
+  /** Voice notes: what was said, when transcription is set up. */
+  transcript?: string
 }
 
 const attachmentNames: Record<string, string> = {
@@ -990,7 +992,23 @@ export type AiSettings = {
   apiKeyHint: string | null
   /** The model the server falls back to when no provider is saved, e.g. "deepseek/deepseek-flash". */
   envModel: string
+  voiceProvider: 'openai' | 'groq' | null
+  voiceModel: string | null
+  voiceKeyHint: string | null
 }
+
+export const VOICE_PROVIDERS = [
+  { id: 'groq', label: 'Groq (Whisper)', model: 'whisper-large-v3-turbo', keyUrl: 'https://console.groq.com/keys' },
+  { id: 'openai', label: 'OpenAI', model: 'gpt-4o-mini-transcribe', keyUrl: 'https://platform.openai.com/api-keys' },
+] as const
+
+/** Saving `apiKey` replaces the stored key; leaving it out keeps it; provider null turns voice notes off. */
+export const aiVoiceBody = z.object({
+  provider: z.enum(['openai', 'groq']).nullable(),
+  model: z.string().trim().min(1).max(80).nullable(),
+  apiKey: z.string().trim().min(8).max(400).optional(),
+})
+export type AiVoiceBody = z.infer<typeof aiVoiceBody>
 
 export const updateAiSettingsBody = z.object({
   enabled: z.boolean().optional(),
@@ -1336,3 +1354,14 @@ export type AiToolTestResult = {
   body: string
   error: string | null
 }
+
+export const REWRITE_MODE_IDS = [
+  'improve',
+  'friendlier',
+  'shorter',
+  'formal',
+  'english',
+  'nepali',
+  'romanNepali',
+] as const
+export const rewriteBody = z.object({ text: z.string().trim().min(1).max(4000), mode: z.enum(REWRITE_MODE_IDS) })

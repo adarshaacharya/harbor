@@ -1,7 +1,23 @@
 import { zValidator } from '@hono/zod-validator'
-import { resolveModel, testModel, testReply } from '@omni/ai'
-import { type AiSettingsRow, aiSettings, clearAiSettingsCache, type Db, encryptSecret, getAiSettings } from '@omni/db'
-import { type AiSettings, aiModelBody, type PlaygroundReply, playgroundBody, updateAiSettingsBody } from '@omni/shared'
+import { resolveModel, rewriteDraft, testModel, testReply } from '@omni/ai'
+import {
+  type AiSettingsRow,
+  aiSettings,
+  clearAiSettingsCache,
+  type Db,
+  decryptSecret,
+  encryptSecret,
+  getAiSettings,
+} from '@omni/db'
+import {
+  type AiSettings,
+  aiModelBody,
+  aiVoiceBody,
+  type PlaygroundReply,
+  playgroundBody,
+  rewriteBody,
+  updateAiSettingsBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -18,11 +34,14 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
   model: row.model,
   baseUrl: row.baseUrl,
   apiKeyHint: row.apiKeyHint,
+  voiceProvider: row.voiceProvider,
+  voiceModel: row.voiceModel,
+  voiceKeyHint: row.voiceKeyHint,
   envModel: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
 })
 
 /** Provider errors can be long JSON; the first readable line is enough for the settings page. */
-function modelError(err: unknown) {
+export function modelError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err)
   if (/401|unauthori[sz]ed|invalid.*key|incorrect api key/i.test(message)) return 'The API key was not accepted'
   if (/404|not.?found|does not exist/i.test(message)) return 'The provider does not know that model'
@@ -81,6 +100,62 @@ export function aiRoutes({ db }: { db: Db }) {
       return c.json({ ok: true, reply })
     } catch (err) {
       return c.json({ ok: false, error: modelError(err) })
+    }
+  })
+
+  app.put('/voice', can('update', 'Workspace'), zValidator('json', aiVoiceBody), async (c) => {
+    const { provider, model, apiKey } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    // Switching provider drops the old provider's key.
+    const key = apiKey ?? (provider === saved.voiceProvider ? undefined : null)
+    const [row] = await db
+      .update(aiSettings)
+      .set({
+        voiceProvider: provider,
+        voiceModel: provider ? model : null,
+        ...(key !== undefined
+          ? { voiceKeyEncrypted: key ? encryptSecret(key) : null, voiceKeyHint: key ? key.slice(-4) : null }
+          : {}),
+      })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(toSettings(row))
+  })
+
+  // Checks a voice provider key by listing its models; a typed key is tried, else the saved one.
+  app.post('/voice/test', can('update', 'Workspace'), zValidator('json', aiVoiceBody), async (c) => {
+    const { provider, apiKey } = c.req.valid('json')
+    if (!provider) return c.json({ ok: false, error: 'Pick a provider' })
+    const saved = await getAiSettings(db)
+    const key =
+      apiKey ??
+      (saved.voiceProvider === provider && saved.voiceKeyEncrypted
+        ? decryptSecret(saved.voiceKeyEncrypted)
+        : saved.provider === provider && saved.apiKeyEncrypted
+          ? decryptSecret(saved.apiKeyEncrypted)
+          : process.env[provider === 'groq' ? 'GROQ_API_KEY' : 'OPENAI_API_KEY'])
+    if (!key) return c.json({ ok: false, error: 'Enter an API key' })
+    const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1'
+    const res = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` } }).catch(() => undefined)
+    if (!res) return c.json({ ok: false, error: 'Could not reach the provider' })
+    return c.json(
+      res.ok
+        ? { ok: true }
+        : {
+            ok: false,
+            error: res.status === 401 ? 'The API key was not accepted' : `The provider answered ${res.status}`,
+          },
+    )
+  })
+
+  // Teammates' copilot: rewrite a draft before sending.
+  app.post('/rewrite', can('create', 'Message'), zValidator('json', rewriteBody), async (c) => {
+    const { text, mode } = c.req.valid('json')
+    try {
+      return c.json({ text: await rewriteDraft(db, text, mode) })
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
     }
   })
 

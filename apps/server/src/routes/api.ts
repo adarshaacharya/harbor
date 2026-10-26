@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import { suggestReply, summarizeChat } from '@omni/ai'
 import {
   agentStatus,
   and,
@@ -43,6 +44,7 @@ import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { forbidden } from '../authorize.ts'
 import { queueTeammateMessage } from '../outbound.ts'
+import { modelError } from './ai.ts'
 
 const escapeLike = (value: string) => value.replace(/[%_\\]/g, '\\$&')
 
@@ -400,6 +402,41 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   })
 
   // Teammates, for assignment and @mentions. Disabled accounts are left out.
+  // Copilot: a three-line summary saved as a private AI note in the thread.
+  app.post('/conversations/:id/summary', async (c) => {
+    const conversationId = c.req.param('id')
+    try {
+      const summary = await summarizeChat(db, conversationId)
+      if (!summary) return c.json({ error: 'Nothing to summarise yet' }, 400)
+      await db.insert(messages).values({
+        conversationId,
+        direction: 'outbound',
+        senderType: 'ai',
+        content: `Summary\n${summary}`,
+        isPrivate: true,
+        status: 'sent',
+      })
+      return c.json({ summary })
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
+    }
+  })
+
+  // Copilot: the reply the AI would send, put in the teammate's composer to edit.
+  app.post('/conversations/:id/suggest', async (c) => {
+    const [row] = await db
+      .select({ contactId: conversations.contactId, channel: inboxes.channel })
+      .from(conversations)
+      .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+      .where(eq(conversations.id, c.req.param('id')))
+    if (!row) return c.json({ error: 'Conversation not found' }, 404)
+    try {
+      return c.json({ text: await suggestReply(c.req.param('id'), row.contactId, row.channel, db) })
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
+    }
+  })
+
   app.get('/conversations/:id/follow-up', async (c) => {
     const [row] = await db
       .select({ id: followUps.id, dueAt: followUps.dueAt, reason: followUps.reason })

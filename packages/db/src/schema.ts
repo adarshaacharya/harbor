@@ -419,6 +419,11 @@ export const aiSettings = pgTable('ai_settings', {
   /** Encrypted with a key derived from BETTER_AUTH_SECRET (see secrets.ts). */
   apiKeyEncrypted: text('api_key_encrypted'),
   apiKeyHint: text('api_key_hint'),
+  /** Speech-to-text for voice notes: null = off. */
+  voiceProvider: text('voice_provider').$type<'openai' | 'groq'>(),
+  voiceModel: text('voice_model'),
+  voiceKeyEncrypted: text('voice_key_encrypted'),
+  voiceKeyHint: text('voice_key_hint'),
   ...timestamps,
 })
 

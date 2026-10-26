@@ -1,4 +1,11 @@
-import { AI_PROVIDERS, type AiModelBody, type AiProviderId, type AiSettings } from '@omni/shared'
+import {
+  AI_PROVIDERS,
+  type AiModelBody,
+  type AiProviderId,
+  type AiSettings,
+  type AiVoiceBody,
+  VOICE_PROVIDERS,
+} from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ExternalLink, KeyRound, XCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -10,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
-import { aiSettingsQuery, saveAiModel, testAiModel } from '@/lib/api'
+import { aiSettingsQuery, saveAiModel, saveAiVoice, testAiModel, testAiVoice } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
 
@@ -24,6 +31,7 @@ export function SettingsAiModel() {
       desc="Which AI provider and model write your replies. Use your own API key; you pay the provider directly."
     >
       {data ? <ModelForm settings={data} /> : <Skeleton className="h-72" />}
+      {data && <VoiceForm settings={data} />}
     </ContentSection>
   )
 }
@@ -252,5 +260,134 @@ function ModelForm({ settings }: { settings: AiSettings }) {
         </div>
       )}
     </form>
+  )
+}
+
+const VOICE_OFF = 'off'
+
+/** Speech-to-text so the AI understands customers' voice notes. */
+function VoiceForm({ settings }: { settings: AiSettings }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const [provider, setProvider] = useState<'openai' | 'groq' | null>(settings.voiceProvider)
+  const [apiKey, setApiKey] = useState('')
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const meta = VOICE_PROVIDERS.find((p) => p.id === provider)
+  // The AI model's key works when it is the same provider.
+  const sharesKey = provider !== null && provider === settings.provider && settings.apiKeyHint !== null
+  const body = (): AiVoiceBody => ({
+    provider,
+    model: meta?.model ?? null,
+    ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+  })
+  const dirty = provider !== settings.voiceProvider || apiKey.trim() !== ''
+
+  const test = useMutation({
+    mutationFn: () => testAiVoice(body()),
+    onMutate: () => setResult(null),
+    onSuccess: (r) => setResult(r.ok ? { ok: true, text: 'The key works.' } : { ok: false, text: r.error }),
+  })
+  const save = useMutation({
+    mutationFn: () => saveAiVoice(body()),
+    onSuccess: (next) => {
+      queryClient.setQueryData(aiSettingsQuery.queryKey, next)
+      setApiKey('')
+      toast.success(next.voiceProvider ? 'Voice notes will be transcribed' : 'Voice notes are off')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+
+  return (
+    <section className="flex max-w-lg flex-col gap-4 border-t pt-6">
+      <div className="flex flex-col gap-0.5">
+        <h3 className="font-semibold text-foreground">Voice notes</h3>
+        <p className="text-muted-foreground">
+          Turns customers’ voice messages into text, so the AI can answer them and your team can read them. Most chat
+          models cannot hear audio, so this uses a separate speech model.
+        </p>
+      </div>
+      <Field>
+        <FieldLabel htmlFor="voice-provider">Speech-to-text</FieldLabel>
+        <Select
+          value={provider ?? VOICE_OFF}
+          disabled={!canEdit}
+          onValueChange={(v) => {
+            setProvider(v === VOICE_OFF ? null : (v as 'openai' | 'groq'))
+            setResult(null)
+          }}
+        >
+          <SelectTrigger id="voice-provider" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={VOICE_OFF}>Off</SelectItem>
+            {VOICE_PROVIDERS.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {provider === 'groq' && (
+          <FieldDescription>Fast and low-cost Whisper. Understands Nepali, Hindi and English.</FieldDescription>
+        )}
+      </Field>
+      {meta && (
+        <Field>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="voice-key">API key</FieldLabel>
+            <a
+              href={meta.keyUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Get a key
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
+          <Input
+            id="voice-key"
+            type="password"
+            autoComplete="off"
+            disabled={!canEdit}
+            placeholder={
+              settings.voiceKeyHint && provider === settings.voiceProvider
+                ? `Saved key ending in ${settings.voiceKeyHint}`
+                : sharesKey
+                  ? 'Uses your AI model key'
+                  : 'Paste your key'
+            }
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+          />
+        </Field>
+      )}
+      {result && (
+        <p
+          className={cn(
+            'flex items-center gap-2 text-[13px]',
+            result.ok ? 'text-success-foreground' : 'text-destructive',
+          )}
+        >
+          {result.ok ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
+          {result.text}
+        </p>
+      )}
+      {canEdit && (
+        <div className="flex gap-2">
+          {provider && (
+            <Button type="button" variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
+              {test.isPending && <Spinner data-icon="inline-start" />}
+              Test key
+            </Button>
+          )}
+          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+            {save.isPending && <Spinner data-icon="inline-start" />}
+            Save
+          </Button>
+        </div>
+      )}
+    </section>
   )
 }

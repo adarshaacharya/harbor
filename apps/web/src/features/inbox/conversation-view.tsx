@@ -29,6 +29,7 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAbility } from '@/hooks/use-ability'
 import {
@@ -40,6 +41,7 @@ import {
   messagesQuery,
   sendMessage,
   setAiEnabled,
+  summarizeConversation,
   updateConversation,
   usersQuery,
 } from '@/lib/api'
@@ -94,12 +96,17 @@ function useConversationActions(conversationId: string) {
     onSuccess: refresh,
     onError: (err) => toast.error(err.message),
   })
+  const summarize = useMutation({
+    mutationFn: () => summarizeConversation(conversationId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
+    onError: (err) => toast.error(err.message),
+  })
   const toggleAi = useMutation({
     mutationFn: (enabled: boolean) => setAiEnabled(conversationId, enabled),
     onSuccess: refresh,
     onError: (err) => toast.error(err.message),
   })
-  return { update, toggleAi }
+  return { update, toggleAi, summarize }
 }
 
 export function ConversationView() {
@@ -110,7 +117,7 @@ export function ConversationView() {
   const { data: conversation } = useQuery(conversationQuery(conversationId))
   const [showDetails, setShowDetails] = useState(true)
   const [pickingTemplate, setPickingTemplate] = useState(false)
-  const { update, toggleAi } = useConversationActions(conversationId)
+  const { update, toggleAi, summarize } = useConversationActions(conversationId)
 
   // Opening a conversation (and every new message while it is open) marks it read.
   const latest = messages.at(-1)?.id
@@ -181,6 +188,21 @@ export function ConversationView() {
                 </AssigneePicker>
               )}
 
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Summarise this chat"
+                    disabled={summarize.isPending}
+                    onClick={() => summarize.mutate()}
+                    className="text-ai"
+                  >
+                    {summarize.isPending ? <Spinner /> : <Sparkles />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Summarise this chat (added as a note for your team)</TooltipContent>
+              </Tooltip>
               {canUpdate && !resolved && (
                 <Button
                   size="sm"
@@ -281,6 +303,7 @@ export function ConversationView() {
         {ability.can('create', 'Message') && (
           <Composer
             key={conversationId}
+            conversationId={conversationId}
             contactName={conversation?.contact.name ?? null}
             aiOn={aiOn}
             pending={send.isPending}

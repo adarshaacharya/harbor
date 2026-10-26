@@ -1,3 +1,4 @@
+import { transcribe } from '@omni/ai'
 import type { ChannelAdapter, InboundMessage } from '@omni/channels'
 import {
   and,
@@ -16,7 +17,7 @@ import {
   webhookEvents,
 } from '@omni/db'
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
-import { mimeTypeOf, saveUpload } from '@omni/storage'
+import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { processComment } from './comments.ts'
 import { routeInbound } from './routing.ts'
@@ -65,7 +66,7 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
     if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
       item.contactName = await adapter.lookupName(item.from)
     }
-    const attachments = await collectAttachments(adapter, item)
+    const attachments = await withTranscripts(db, await collectAttachments(adapter, item))
     const stored = await storeInboundMessage(db, item, attachments)
     // A bare STOP/START only changes broadcast consent; the AI does not answer it.
     const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
@@ -145,6 +146,18 @@ async function markReadUpTo(db: Db, channel: Channel, from: string, watermark: D
 async function alreadyStored(db: Db, externalId: string) {
   const [row] = await db.select({ id: messages.id }).from(messages).where(eq(messages.externalId, externalId))
   return Boolean(row)
+}
+
+/** Voice notes get a transcript (when set up), so the AI and the team can read what was said. */
+async function withTranscripts(db: Db, attachments: Attachment[]) {
+  return Promise.all(
+    attachments.map(async (a) => {
+      if (!a.url || !(a.type === 'audio' || a.mimeType?.startsWith('audio/'))) return a
+      const file = await readUpload(a.url).catch(() => undefined)
+      const transcript = file && (await transcribe(db, { ...file, name: a.name }))
+      return transcript ? { ...a, transcript } : a
+    }),
+  )
 }
 
 /** Stores the message's files under /uploads. A failed download keeps the channel's media id instead. */

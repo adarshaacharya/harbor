@@ -5,6 +5,7 @@ import type {
   AiToolBody,
   AiToolCall,
   AiToolTestResult,
+  AiVoiceBody,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -44,6 +45,7 @@ import type {
   PlaygroundReply,
   PlaygroundTurn,
   ProductItem,
+  REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
   SendMessageBody,
@@ -480,3 +482,18 @@ export const testAiTool = (
     customer?: Record<string, string>
   },
 ) => request<AiToolTestResult>('/ai-tools/test', { method: 'POST', body: JSON.stringify(body) })
+
+export const suggestReplyFor = (conversationId: string) =>
+  request<{ text: string }>(`/conversations/${conversationId}/suggest`, { method: 'POST' })
+
+export const summarizeConversation = (conversationId: string) =>
+  request<{ summary: string }>(`/conversations/${conversationId}/summary`, { method: 'POST' })
+
+export const rewriteText = (text: string, mode: (typeof REWRITE_MODE_IDS)[number]) =>
+  request<{ text: string }>('/ai/rewrite', { method: 'POST', body: JSON.stringify({ text, mode }) })
+
+export const saveAiVoice = (body: AiVoiceBody) =>
+  request<AiSettings>('/ai/voice', { method: 'PUT', body: JSON.stringify(body) })
+
+export const testAiVoice = (body: AiVoiceBody) =>
+  request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })

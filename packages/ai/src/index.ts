@@ -7,8 +7,11 @@ import type { Channel } from '@omni/shared'
 import { salesAgent } from './agents/sales-agent.ts'
 
 export { resolveModel } from './agents/sales-agent.ts'
+export { REWRITE_MODES, type RewriteMode, rewriteDraft, suggestReply, summarizeChat } from './copilot.ts'
 export { callTool } from './custom-tools.ts'
+export { chatHistory } from './history.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
+export { transcribe, transcribeWith } from './transcribe.ts'
 
 import type { AgentContext, ReplyPhotos } from './tools.ts'
 

@@ -1,12 +1,20 @@
-import { fillTemplate, MAX_MESSAGE_IMAGES, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from '@omni/shared'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowUp, Clock, FileText, ImagePlus, Lock, MessageSquare, X, Zap } from 'lucide-react'
+import { fillTemplate, MAX_MESSAGE_IMAGES, MAX_UPLOAD_BYTES, type REWRITE_MODE_IDS, UPLOAD_TYPES } from '@omni/shared'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ArrowUp, Clock, FileText, ImagePlus, Lock, MessageSquare, Sparkles, X, Zap } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cannedResponsesQuery, uploadImage, usersQuery } from '@/lib/api'
+import { cannedResponsesQuery, rewriteText, suggestReplyFor, uploadImage, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContactAvatar } from './channel'
 
@@ -94,6 +102,7 @@ export function Composer({
   onTemplate,
   windowClosed = false,
   channelLabel = 'WhatsApp',
+  conversationId,
 }: {
   contactName: string | null
   aiOn: boolean
@@ -105,6 +114,8 @@ export function Composer({
   windowClosed?: boolean
   /** Names the channel in the closed-window notice. */
   channelLabel?: string
+  /** Enables the AI copilot (suggest a reply). */
+  conversationId?: string
   onSend: (text: string, options: { private: boolean; mentions: string[]; images: string[] }) => Promise<unknown>
 }) {
   const [mode, setMode] = useState<ComposerMode>('reply')
@@ -384,6 +395,16 @@ export function Composer({
             </TooltipTrigger>
             <TooltipContent>Attach photos · or paste and drop them here</TooltipContent>
           </Tooltip>
+          {!note && (
+            <CopilotMenu
+              conversationId={conversationId}
+              text={text}
+              onText={(next) => {
+                setText(next)
+                input.current?.focus()
+              }}
+            />
+          )}
           {onTemplate && !note && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -421,5 +442,78 @@ export function Composer({
       </div>
       {error && <p className="mt-1.5 text-xs text-destructive">Not sent: {error}</p>}
     </form>
+  )
+}
+
+const REWRITES: { mode: (typeof REWRITE_MODE_IDS)[number]; label: string }[] = [
+  { mode: 'improve', label: 'Fix spelling and grammar' },
+  { mode: 'friendlier', label: 'Make it friendlier' },
+  { mode: 'shorter', label: 'Make it shorter' },
+  { mode: 'formal', label: 'Make it more formal' },
+  { mode: 'english', label: 'Translate to English' },
+  { mode: 'nepali', label: 'Translate to Nepali' },
+  { mode: 'romanNepali', label: 'Write in Roman Nepali' },
+]
+
+/** AI help while writing: draft the next reply, or rewrite what is typed. The teammate always sends it. */
+function CopilotMenu({
+  conversationId,
+  text,
+  onText,
+}: {
+  conversationId?: string
+  text: string
+  onText: (text: string) => void
+}) {
+  const suggest = useMutation({
+    mutationFn: () => suggestReplyFor(conversationId ?? ''),
+    onSuccess: (r) => (r.text ? onText(r.text) : toast('Nothing to suggest yet')),
+    onError: (err) => toast.error(err.message),
+  })
+  const rewrite = useMutation({
+    mutationFn: (mode: (typeof REWRITE_MODE_IDS)[number]) => rewriteText(text, mode),
+    onSuccess: (r) => onText(r.text),
+    onError: (err) => toast.error(err.message),
+  })
+  const busy = suggest.isPending || rewrite.isPending
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label="AI help"
+              disabled={busy}
+              className="shrink-0 text-ai"
+            >
+              {busy ? <Spinner /> : <Sparkles />}
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>AI help: suggest a reply or rewrite yours</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="start" side="top" className="w-56">
+        {conversationId && (
+          <>
+            <DropdownMenuItem onClick={() => suggest.mutate()}>
+              <Sparkles />
+              Suggest a reply
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          {text.trim() ? 'Rewrite your message' : 'Type a message to rewrite it'}
+        </DropdownMenuLabel>
+        {REWRITES.map((r) => (
+          <DropdownMenuItem key={r.mode} disabled={!text.trim()} onClick={() => rewrite.mutate(r.mode)}>
+            {r.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

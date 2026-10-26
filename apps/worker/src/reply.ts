@@ -1,4 +1,4 @@
-import { type ChatTurn, generateReply } from '@omni/ai'
+import { chatHistory, generateReply } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
   and,
@@ -16,46 +16,13 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
-import { type Attachment, attachmentLabel, QUEUES, type SendMessageJob } from '@omni/shared'
+import { QUEUES, type SendMessageJob } from '@omni/shared'
 import { mimeTypeOf, readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import type { Adapters } from './inbound.ts'
 
-const HISTORY_LIMIT = 30
 // WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
 const MAX_CAPTION = 1024
-
-/** "[Customer sent a photo]" / "[Sent 2 photos]": the model cannot see files, but should know they were there. */
-function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
-  if (attachments.length === 0) return ''
-  const label = attachmentLabel(attachments[0]?.type ?? '').toLowerCase()
-  const what = attachments.length === 1 ? `a ${label}` : `${attachments.length} ${label}s`
-  return fromCustomer ? `[Customer sent ${what}]` : `[Sent ${what}]`
-}
-
-/** The latest part of the chat, oldest first. Notes and activity lines stay out. */
-export async function chatHistory(db: Db, conversationId: string): Promise<ChatTurn[]> {
-  const rows = await db
-    .select({ senderType: messages.senderType, content: messages.content, attachments: messages.attachments })
-    .from(messages)
-    .where(
-      and(
-        eq(messages.conversationId, conversationId),
-        eq(messages.isPrivate, false),
-        ne(messages.senderType, 'system'),
-      ),
-    )
-    .orderBy(desc(messages.createdAt))
-    .limit(HISTORY_LIMIT)
-  return rows
-    .reverse()
-    .map((m): ChatTurn => {
-      const fromCustomer = m.senderType === 'contact'
-      const content = [describeFiles(m.attachments, fromCustomer), m.content.trim()].filter(Boolean).join('\n')
-      return { role: fromCustomer ? 'user' : 'assistant', content }
-    })
-    .filter((m) => m.content)
-}
 
 async function hasNewerCustomerMessage(db: Db, conversationId: string, after: Date) {
   const [newer] = await db
