@@ -61,7 +61,7 @@ async function send(db: Db, boss: PgBoss, f: FollowUp) {
       content: '[No reply from the customer since your last message. Time for your planned follow-up.]',
     },
   ]
-  const { text } = await generateReply({
+  const { text, traceId } = await generateReply({
     conversationId: f.conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
@@ -83,6 +83,7 @@ async function send(db: Db, boss: PgBoss, f: FollowUp) {
       senderType: 'ai',
       content: text,
       status: 'pending',
+      aiTraceId: traceId ?? null,
     })
     .returning({ id: messages.id })
   if (!nudge) return

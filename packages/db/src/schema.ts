@@ -145,6 +145,8 @@ export const messages = pgTable(
     template: jsonb('template').$type<SentTemplate>(),
     /** Email only: subject and threading headers. */
     email: jsonb('email').$type<EmailMeta>(),
+    /** AI replies: the Mastra trace behind it, for the "Why?" inspector. */
+    aiTraceId: text('ai_trace_id'),
     /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */
     externalId: text('external_id'),
     status: messageStatusEnum('status').notNull(),

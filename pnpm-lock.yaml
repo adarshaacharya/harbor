@@ -311,6 +311,9 @@ importers:
       '@mastra/core':
         specifier: ^1.79.0
         version: 1.79.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@mastra/observability':
+        specifier: 1.18.4
+        version: 1.18.4(@mastra/core@1.79.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(zod@4.6.7)
       '@mastra/pg':
         specifier: ^1.32.0
         version: 1.32.0(@mastra/core@1.79.0(@opentelemetry/api@1.10.0)(zod@4.6.7))
@@ -1295,6 +1298,13 @@ packages:
     resolution: {integrity: sha512-8E3+Ct9RihoIc+Q5FPzGVs5uZOdubIZs78EXiK3VvPSESEc5dhBTJmfO1DSU23Qmv8qoe2Gh5QKaztjKeF2mwQ==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+
+  '@mastra/observability@1.18.4':
+    resolution: {integrity: sha512-41T4v4ydBkpof36rpqKcJ64GS65RVHI/VN0/V2Peg1YS8KDAYqBkzLSv022TILZldC/dA9DqivPq7BqGMwrr+w==}
+    engines: {node: '>=22.13.0'}
+    peerDependencies:
+      '@mastra/core': '>=1.16.0-0 <2.0.0-0'
       zod: ^3.25.0 || ^4.0.0
 
   '@mastra/pg@1.32.0':
@@ -5246,6 +5256,11 @@ snapshots:
       - workflow
       - zod-openapi
       - zod-to-json-schema
+
+  '@mastra/observability@1.18.4(@mastra/core@1.79.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(zod@4.6.7)':
+    dependencies:
+      '@mastra/core': 1.79.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      zod: 4.6.7
 
   '@mastra/pg@1.32.0(@mastra/core@1.79.0(@opentelemetry/api@1.10.0)(zod@4.6.7))':
     dependencies:

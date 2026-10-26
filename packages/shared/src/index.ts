@@ -115,6 +115,8 @@ export type MessageItem = {
   template: SentTemplate | null
   /** Email only: the subject line. */
   subject: string | null
+  /** AI replies that can be explained ("Why?"). */
+  explainable: boolean
   status: string
   isPrivate: boolean
   mentions: string[]
@@ -1365,3 +1367,31 @@ export const REWRITE_MODE_IDS = [
   'romanNepali',
 ] as const
 export const rewriteBody = z.object({ text: z.string().trim().min(1).max(4000), mode: z.enum(REWRITE_MODE_IDS) })
+
+/** One thing the AI did while writing a reply, for the "Why?" inspector. */
+export type AiRunStep =
+  | { kind: 'thinking'; text: string }
+  | {
+      kind: 'tool'
+      tool: string
+      label: string
+      input: unknown
+      output: unknown
+      ok: boolean
+      error: string | null
+      ms: number
+    }
+
+export type AiRunExplanation = {
+  model: string
+  startedAt: string
+  durationMs: number
+  inputTokens: number
+  outputTokens: number
+  /** Input tokens served from the provider's cache (cheaper). */
+  cachedTokens: number
+  steps: AiRunStep[]
+  reply: string
+  /** Everything the AI was told before the chat: shop settings, playbooks, knowledge, customer profile. */
+  instructions: string
+}

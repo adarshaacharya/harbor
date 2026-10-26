@@ -52,6 +52,7 @@ import { MessageAttachments } from './attachments'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
+import { ExplainSheet } from './explain-sheet'
 import { AssigneePicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
 
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
@@ -117,6 +118,7 @@ export function ConversationView() {
   const { data: conversation } = useQuery(conversationQuery(conversationId))
   const [showDetails, setShowDetails] = useState(true)
   const [pickingTemplate, setPickingTemplate] = useState(false)
+  const [explaining, setExplaining] = useState<string | null>(null)
   const { update, toggleAi, summarize } = useConversationActions(conversationId)
 
   // Opening a conversation (and every new message while it is open) marks it read.
@@ -288,6 +290,7 @@ export function ConversationView() {
                           message={m}
                           last={endsRun(group.messages, i)}
                           subject={newSubject(group.messages, i)}
+                          onExplain={m.explainable ? () => setExplaining(m.id) : undefined}
                         />
                       </MessageScrollerItem>
                     ))}
@@ -300,6 +303,7 @@ export function ConversationView() {
         </MessageScrollerProvider>
 
         <FollowUpBar conversationId={conversationId} />
+        <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
         {ability.can('create', 'Message') && (
           <Composer
             key={conversationId}
@@ -460,7 +464,17 @@ function newSubject(list: MessageItem[], i: number) {
   return previous && baseSubject(previous.subject) === baseSubject(m.subject) ? undefined : m.subject
 }
 
-function MessageRow({ message: m, last, subject }: { message: MessageItem; last: boolean; subject?: string }) {
+function MessageRow({
+  message: m,
+  last,
+  subject,
+  onExplain,
+}: {
+  message: MessageItem
+  last: boolean
+  subject?: string
+  onExplain?: () => void
+}) {
   if (m.senderType === 'system') {
     return (
       <div className="my-3 flex justify-center">
@@ -499,7 +513,9 @@ function MessageRow({ message: m, last, subject }: { message: MessageItem; last:
       ? (m.sender?.name ?? (inbound ? senderLabel.user : 'Auto-reply'))
       : senderLabel[m.senderType]
   return (
-    <div className={cn('flex flex-col gap-1', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
+    <div
+      className={cn('group/msg flex flex-col gap-1', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}
+    >
       {subject && (
         <span className="flex max-w-[85%] items-center gap-1.5 px-1 text-xs text-muted-foreground sm:max-w-[75%]">
           <Mail className="size-3 shrink-0" />
@@ -522,8 +538,22 @@ function MessageRow({ message: m, last, subject }: { message: MessageItem; last:
           </div>
         )}
       </div>
+      {!last && onExplain && (
+        <button
+          type="button"
+          onClick={onExplain}
+          className="px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 hover:text-ai focus-visible:opacity-100"
+        >
+          Why?
+        </button>
+      )}
       {last && (
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
+          {onExplain && (
+            <button type="button" onClick={onExplain} className="me-1 font-medium text-ai hover:underline">
+              Why?
+            </button>
+          )}
           {m.senderType === 'ai' && <Sparkles className="size-3 text-ai" />}
           {who} · {format(new Date(m.createdAt), 'h:mm a')}
           {m.template && <span>· Template</span>}

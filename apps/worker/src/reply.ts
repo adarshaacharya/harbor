@@ -24,7 +24,11 @@ import type { Adapters } from './inbound.ts'
 // WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
 const MAX_CAPTION = 1024
 
-async function hasNewerCustomerMessage(db: Db, conversationId: string, after: Date) {
+/**
+ * Whether the customer wrote again after this message. Compared in the database, because a JS Date
+ * keeps milliseconds while Postgres keeps microseconds: the message itself would otherwise look newer.
+ */
+async function hasNewerCustomerMessage(db: Db, conversationId: string, messageId: string) {
   const [newer] = await db
     .select({ id: messages.id })
     .from(messages)
@@ -32,7 +36,8 @@ async function hasNewerCustomerMessage(db: Db, conversationId: string, after: Da
       and(
         eq(messages.conversationId, conversationId),
         eq(messages.senderType, 'contact'),
-        gt(messages.createdAt, after),
+        ne(messages.id, messageId),
+        gt(messages.createdAt, sql`(select m.created_at from messages m where m.id = ${messageId})`),
       ),
     )
     .limit(1)
@@ -48,7 +53,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (!(await getAiSettingsCached(db)).enabled) return
 
   // When the customer sends several messages in a row, only the job for the newest one answers them all.
-  if (await hasNewerCustomerMessage(db, conversationId, inbound.createdAt)) return
+  if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 
   const history = await chatHistory(db, conversationId)
   if (history.at(-1)?.role !== 'user') return // someone already answered
@@ -56,7 +61,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
-  const { text, photos } = await generateReply({
+  const { text, photos, traceId } = await generateReply({
     conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
@@ -66,7 +71,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   // The agent may have handed over during the run; a handover reply is still sent to the customer.
   if (!text.trim() && photos.length === 0) return
   // The customer wrote again while the AI was thinking; that message's job answers everything.
-  if (await hasNewerCustomerMessage(db, conversationId, inbound.createdAt)) return
+  if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 
   const [reply] = await db
     .insert(messages)
@@ -75,6 +80,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       direction: 'outbound',
       senderType: 'ai',
       content: text,
+      aiTraceId: traceId ?? null,
       attachments: photos.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
       status: 'pending',
     })

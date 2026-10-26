@@ -2,6 +2,7 @@ import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
+import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
 import type { Channel } from '@omni/shared'
 import { salesAgent } from './agents/sales-agent.ts'
@@ -11,6 +12,7 @@ export { resolveModel } from './agents/sales-agent.ts'
 export { REWRITE_MODES, type RewriteMode, rewriteDraft, suggestReply, summarizeChat } from './copilot.ts'
 export { callTool } from './custom-tools.ts'
 export { chatHistory } from './history.ts'
+export { explainTrace } from './inspect.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 
@@ -24,8 +26,20 @@ export function getMastra(): Mastra {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
     instance = new Mastra({
-      agents: { salesAgent },
+      agents: { salesAgent, shopAssistant: shopAssistant() },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
+      // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector.
+      // Only the storage exporter: nothing leaves the server. Secrets in span data are redacted.
+      observability: new Observability({
+        configs: {
+          default: {
+            serviceName: 'omni-ai',
+            exporters: [new MastraStorageExporter()],
+            spanOutputProcessors: [new SensitiveDataFilter()],
+            requestContextKeys: ['conversationId', 'contactId', 'channel', 'userId'],
+          },
+        },
+      }),
     })
   }
   return instance
@@ -65,7 +79,7 @@ export async function generateReply({ conversationId, contactId, channel, histor
     .map((step) => step.text?.trim())
     .filter(Boolean)
     .at(-1)
-  return { text: finalText ?? result.text.trim(), photos }
+  return { text: finalText ?? result.text.trim(), photos, traceId: result.traceId }
 }
 
 // Keyed by the names the tools are registered under in the agent's `tools`.
@@ -161,7 +175,7 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
-  const result = await shopAssistant().generate(history, { requestContext, maxSteps: 8 })
+  const result = await getMastra().getAgentById('shop-assistant').generate(history, { requestContext, maxSteps: 8 })
   const text = result.steps
     .map((s) => s.text?.trim())
     .filter(Boolean)

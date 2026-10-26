@@ -1,5 +1,6 @@
 import type {
   AiModelBody,
+  AiRunExplanation,
   AiSettings,
   AiTool,
   AiToolBody,
@@ -500,3 +501,10 @@ export const testAiVoice = (body: AiVoiceBody) =>
 
 export const askAssistant = (messages: PlaygroundTurn[]) =>
   request<{ text: string; tools: string[] }>('/ai/assistant', { method: 'POST', body: JSON.stringify({ messages }) })
+
+export const explainQuery = (messageId: string) =>
+  queryOptions({
+    queryKey: ['explain', messageId],
+    queryFn: () => request<AiRunExplanation>(`/messages/${messageId}/explain`),
+    staleTime: Number.POSITIVE_INFINITY,
+  })

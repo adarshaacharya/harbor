@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { suggestReply, summarizeChat } from '@omni/ai'
+import { explainTrace, suggestReply, summarizeChat } from '@omni/ai'
 import {
   agentStatus,
   and,
@@ -206,6 +206,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       attachments: m.attachments,
       template: m.template,
       subject: m.email?.subject ?? null,
+      explainable: Boolean(m.aiTraceId),
       status: m.status,
       isPrivate: m.isPrivate,
       mentions: m.mentions,
@@ -435,6 +436,18 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     } catch (err) {
       return c.json({ error: modelError(err) }, 502)
     }
+  })
+
+  // "Why?": what the AI read, thought and did for one of its replies.
+  app.get('/messages/:id/explain', async (c) => {
+    const [message] = await db
+      .select({ traceId: messages.aiTraceId })
+      .from(messages)
+      .where(eq(messages.id, c.req.param('id')))
+    if (!message?.traceId) return c.json({ error: 'No AI trace for this message' }, 404)
+    const explained = await explainTrace(message.traceId)
+    if (!explained) return c.json({ error: 'The trace is no longer available' }, 404)
+    return c.json(explained)
   })
 
   app.get('/conversations/:id/follow-up', async (c) => {
