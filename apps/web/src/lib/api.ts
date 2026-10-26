@@ -54,8 +54,6 @@ import type {
   PaymentSettings,
   Playbook,
   PlaybookBody,
-  PlaygroundReply,
-  PlaygroundTurn,
   ProductItem,
   REWRITE_MODE_IDS,
   ReportData,
@@ -392,9 +390,6 @@ export const testAiModel = (body: AiModelBody) =>
     body: JSON.stringify(body),
   })
 
-export const tryAssistant = (messages: PlaygroundTurn[]) =>
-  request<PlaygroundReply>('/ai/playground', { method: 'POST', body: JSON.stringify({ messages }) })
-
 export const knowledgeQuery = queryOptions({
   queryKey: ['knowledge'],
   queryFn: () => request<KnowledgeSource[]>('/knowledge'),
@@ -534,12 +529,6 @@ export const saveAiVoice = (body: AiVoiceBody) =>
 
 export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
-
-export const askAssistant = (messages: PlaygroundTurn[]) =>
-  request<{ text: string; tools: string[]; needsConfirmation: boolean }>('/ai/assistant', {
-    method: 'POST',
-    body: JSON.stringify({ messages }),
-  })
 
 export const explainQuery = (messageId: string) =>
   queryOptions({

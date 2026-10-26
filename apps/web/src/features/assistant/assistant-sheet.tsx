@@ -1,7 +1,8 @@
-import type { PlaygroundTurn } from '@omni/shared'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useChat } from '@ai-sdk/react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { ArrowUp, CircleCheck, LoaderCircle, RotateCcw, ShieldQuestion, Sparkles } from 'lucide-react'
+import type { UIMessage } from 'ai'
+import { ArrowUp, LoaderCircle, RotateCcw, ShieldQuestion, Sparkles, Square } from 'lucide-react'
 import { Fragment, type KeyboardEvent, type ReactNode, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
-import { askAssistant } from '@/lib/api'
+import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 
 const STARTERS = [
   'How were sales this week?',
@@ -91,42 +92,42 @@ const TOOL_LABEL: Record<string, string> = {
   messageCustomer: 'Message to a customer',
 }
 
-type Turn = PlaygroundTurn & { error?: boolean; tools?: string[]; confirm?: boolean }
+/** Tools that change something are called first with confirmed=false (a preview), then with true after a yes. */
+const CHANGE_TOOLS = new Set(['updateStock', 'updatePrice', 'orderAction', 'setAi', 'messageCustomer'])
+
+/** The turn ends on a preview that waits for a yes. */
+function awaitsConfirmation(message: UIMessage) {
+  return message.parts.some(
+    (p) =>
+      isToolPart(p) &&
+      CHANGE_TOOLS.has(toolName(p)) &&
+      p.state === 'output-available' &&
+      (p.input as { confirmed?: boolean } | undefined)?.confirmed === false,
+  )
+}
 
 /** "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. */
 export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
-
-  const ask = useMutation({
-    mutationFn: (history: Turn[]) =>
-      askAssistant(history.filter((t) => !t.error).map(({ role, content }) => ({ role, content }))),
-    onSuccess: (reply) => {
-      setTurns((t) => [
-        ...t,
-        {
-          role: 'assistant',
-          content: reply.text || '(no answer)',
-          tools: reply.tools,
-          confirm: reply.needsConfirmation,
-        },
-      ])
+  const { messages, sendMessage, status, setMessages, error, stop } = useChat({
+    transport: agentTransport('/api/ai/assistant/stream'),
+    onFinish: ({ message }) => {
       // A confirmed change may have touched orders, stock or chats on screen.
-      if (reply.tools.some((name) => /update|set|message|order/i.test(name))) void queryClient.invalidateQueries()
+      const changed = message.parts.some(
+        (p) => isToolPart(p) && CHANGE_TOOLS.has(toolName(p)) && (p.input as { confirmed?: boolean })?.confirmed,
+      )
+      if (changed) void queryClient.invalidateQueries()
     },
-    onError: (err) => setTurns((t) => [...t, { role: 'assistant', content: err.message, error: true }]),
   })
+  const busy = status === 'submitted' || status === 'streaming'
 
   function send(message = text) {
     const content = message.trim()
-    if (!content || ask.isPending) return
-    // Answering a pending change settles it; its buttons go.
-    const next = [...turns.map((t) => ({ ...t, confirm: false })), { role: 'user' as const, content }]
-    setTurns(next)
+    if (!content || busy) return
     setText('')
-    ask.mutate(next)
+    void sendMessage({ text: content })
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -138,6 +139,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     onOpenChange(false)
     void router.history.push(href)
   }
+  const last = messages.at(-1)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -148,8 +150,15 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               <Sparkles className="size-4 text-ai" />
               Ask your shop
             </SheetTitle>
-            {turns.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setTurns([])} disabled={ask.isPending}>
+            {messages.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  stop()
+                  setMessages([])
+                }}
+              >
                 <RotateCcw />
                 New
               </Button>
@@ -164,8 +173,8 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <MessageScrollerProvider autoScroll>
             <MessageScroller>
               <MessageScrollerViewport>
-                <MessageScrollerContent aria-busy={ask.isPending} className="gap-5 px-4 py-4">
-                  {turns.length === 0 && (
+                <MessageScrollerContent aria-busy={busy} className="gap-5 px-4 py-4">
+                  {messages.length === 0 && (
                     <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
                       <span className="flex size-10 items-center justify-center rounded-xl bg-ai-soft text-ai">
                         <Sparkles className="size-5" />
@@ -175,71 +184,57 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                       </p>
                     </div>
                   )}
-                  {turns.map((turn, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only
-                    <MessageScrollerItem key={i} messageId={String(i)} scrollAnchor={turn.role === 'user'}>
-                      {turn.role === 'user' ? (
-                        <Message align="end">
-                          <MessageContent>
-                            <Bubble align="end" variant="muted">
-                              <BubbleContent>{turn.content}</BubbleContent>
-                            </Bubble>
-                          </MessageContent>
-                        </Message>
-                      ) : (
-                        <Message>
-                          <MessageContent className="gap-3">
-                            {turn.tools && turn.tools.length > 0 && (
-                              <Trace>
-                                {[...new Set(turn.tools)].map((tool) => (
-                                  <TraceLine key={tool}>
-                                    <TraceIcon>
-                                      <CircleCheck />
-                                    </TraceIcon>
-                                    <TraceTitle>{TOOL_LABEL[tool] ?? tool}</TraceTitle>
-                                  </TraceLine>
-                                ))}
-                              </Trace>
-                            )}
-                            {turn.error ? (
-                              <Bubble variant="destructive">
-                                <BubbleContent>{turn.content}</BubbleContent>
+                  {messages.map((message) => {
+                    const streaming = busy && message === last
+                    return (
+                      <MessageScrollerItem
+                        key={message.id}
+                        messageId={message.id}
+                        scrollAnchor={message.role === 'user'}
+                      >
+                        {message.role === 'user' ? (
+                          <Message align="end">
+                            <MessageContent>
+                              <Bubble align="end" variant="muted">
+                                <BubbleContent>{messageText(message)}</BubbleContent>
                               </Bubble>
-                            ) : (
-                              <div className="text-[13px] leading-relaxed text-foreground">
-                                <Rich text={turn.content} onLink={go} />
-                              </div>
-                            )}
-                            {turn.confirm && i === turns.length - 1 && (
-                              <Item variant="outline" size="sm" className="bg-ai-soft/50">
-                                <ItemMedia variant="icon">
-                                  <ShieldQuestion />
-                                </ItemMedia>
-                                <ItemContent>
-                                  <ItemTitle>Make this change?</ItemTitle>
-                                  <ItemDescription>Nothing changes until you say so.</ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={ask.isPending}
-                                    onClick={() => send('No, cancel that.')}
-                                  >
-                                    Cancel
-                                  </Button>
-                                  <Button size="sm" disabled={ask.isPending} onClick={() => send('Yes, go ahead.')}>
-                                    Go ahead
-                                  </Button>
-                                </ItemActions>
-                              </Item>
-                            )}
-                          </MessageContent>
-                        </Message>
-                      )}
-                    </MessageScrollerItem>
-                  ))}
-                  {ask.isPending && (
+                            </MessageContent>
+                          </Message>
+                        ) : (
+                          <Message>
+                            <MessageContent className="gap-3">
+                              <AgentSteps message={message} streaming={streaming} labels={TOOL_LABEL} />
+                              {messageText(message) && (
+                                <div className="text-[13px] leading-relaxed text-foreground">
+                                  <Rich text={messageText(message)} onLink={go} />
+                                </div>
+                              )}
+                              {!busy && message === last && awaitsConfirmation(message) && (
+                                <Item variant="outline" size="sm" className="bg-ai-soft/50">
+                                  <ItemMedia variant="icon">
+                                    <ShieldQuestion />
+                                  </ItemMedia>
+                                  <ItemContent>
+                                    <ItemTitle>Make this change?</ItemTitle>
+                                    <ItemDescription>Nothing changes until you say so.</ItemDescription>
+                                  </ItemContent>
+                                  <ItemActions>
+                                    <Button size="sm" variant="outline" onClick={() => send('No, cancel that.')}>
+                                      Cancel
+                                    </Button>
+                                    <Button size="sm" onClick={() => send('Yes, go ahead.')}>
+                                      Go ahead
+                                    </Button>
+                                  </ItemActions>
+                                </Item>
+                              )}
+                            </MessageContent>
+                          </Message>
+                        )}
+                      </MessageScrollerItem>
+                    )
+                  })}
+                  {status === 'submitted' && (
                     <MessageScrollerItem messageId="thinking">
                       <Trace>
                         <TraceLine status="running">
@@ -251,6 +246,13 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                       </Trace>
                     </MessageScrollerItem>
                   )}
+                  {error && (
+                    <MessageScrollerItem messageId="error">
+                      <Bubble variant="destructive">
+                        <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
+                      </Bubble>
+                    </MessageScrollerItem>
+                  )}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
               <MessageScrollerButton />
@@ -259,7 +261,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         </div>
 
         <div className="flex flex-col gap-2 border-t p-3">
-          {turns.length === 0 && (
+          {messages.length === 0 && (
             <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
               {STARTERS.map((s) => (
                 <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => send(s)}>
@@ -286,16 +288,29 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 className="max-h-32 min-h-10"
               />
               <InputGroupAddon align="block-end">
-                <InputGroupButton
-                  type="submit"
-                  size="icon-sm"
-                  variant="default"
-                  className="ms-auto rounded-full"
-                  aria-label="Ask"
-                  disabled={!text.trim() || ask.isPending}
-                >
-                  <ArrowUp />
-                </InputGroupButton>
+                {busy ? (
+                  <InputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    className="ms-auto rounded-full"
+                    aria-label="Stop"
+                    onClick={() => stop()}
+                  >
+                    <Square className="fill-current" />
+                  </InputGroupButton>
+                ) : (
+                  <InputGroupButton
+                    type="submit"
+                    size="icon-sm"
+                    variant="default"
+                    className="ms-auto rounded-full"
+                    aria-label="Ask"
+                    disabled={!text.trim()}
+                  >
+                    <ArrowUp />
+                  </InputGroupButton>
+                )}
               </InputGroupAddon>
             </InputGroup>
           </form>

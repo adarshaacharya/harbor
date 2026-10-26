@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mastra/ai-sdk": "1.10.6",
     "@mastra/core": "^1.79.0",
     "@mastra/observability": "1.18.4",
     "@mastra/pg": "^1.32.0",

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { askShopAssistant, resolveModel, rewriteDraft, testModel, testReply } from '@omni/ai'
+import { resolveModel, rewriteDraft, streamShopAssistant, streamTestReply, testModel, toAISdkStream } from '@omni/ai'
 import {
   type AiSettingsRow,
   aiSettings,
@@ -9,17 +9,11 @@ import {
   encryptSecret,
   getAiSettings,
 } from '@omni/db'
-import {
-  type AiSettings,
-  aiModelBody,
-  aiVoiceBody,
-  type PlaygroundReply,
-  playgroundBody,
-  rewriteBody,
-  updateAiSettingsBody,
-} from '@omni/shared'
+import { type AiSettings, aiModelBody, aiVoiceBody, rewriteBody, updateAiSettingsBody } from '@omni/shared'
+import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -150,22 +144,6 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     )
   })
 
-  // The owner assistant, run as the signed-in teammate so their role limits what it can change.
-  app.post('/assistant', zValidator('json', playgroundBody), async (c) => {
-    const user = c.get('user')
-    try {
-      const reply = await askShopAssistant(c.req.valid('json').messages, {
-        userId: user.id,
-        userName: user.name,
-        role: user.role,
-        queue: boss,
-      })
-      return c.json(reply)
-    } catch (err) {
-      return c.json({ error: modelError(err) }, 502)
-    }
-  })
-
   // Teammates' copilot: rewrite a draft before sending.
   app.post('/rewrite', can('create', 'Message'), zValidator('json', rewriteBody), async (c) => {
     const { text, mode } = c.req.valid('json')
@@ -176,15 +154,70 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
   })
 
-  // Admins try the assistant with the live settings. Nothing is sent or saved.
-  app.post('/playground', can('update', 'Workspace'), zValidator('json', playgroundBody), async (c) => {
-    try {
-      const reply = await testReply(c.req.valid('json').messages)
-      return c.json(reply satisfies PlaygroundReply)
-    } catch (err) {
-      return c.json({ error: modelError(err) }, 502)
-    }
+  // Streamed versions for the chat UI (AI SDK useChat): text, thinking and tool calls arrive as they happen.
+  app.post('/assistant/stream', zValidator('json', uiChatBody), async (c) => {
+    const user = c.get('user')
+    const messages = c.req.valid('json').messages as UIMessage[]
+    const stream = await streamShopAssistant(turnsFrom(messages), {
+      userId: user.id,
+      userName: user.name,
+      role: user.role,
+      queue: boss,
+    })
+    return uiStream(messages, stream)
+  })
+
+  app.post('/playground/stream', can('update', 'Workspace'), zValidator('json', uiChatBody), async (c) => {
+    const messages = c.req.valid('json').messages as UIMessage[]
+    const { stream, photos } = await streamTestReply(turnsFrom(messages))
+    return uiStream(messages, stream, (writer) => {
+      if (photos.length) writer.write({ type: 'data-photos', data: photos })
+    })
   })
 
   return app
+}
+
+/** The chat as useChat sends it: messages with parts. Only text parts matter to the agents. */
+const uiChatBody = z.object({
+  messages: z
+    .array(
+      z.object({ id: z.string(), role: z.enum(['user', 'assistant', 'system']), parts: z.array(z.unknown()) }).loose(),
+    )
+    .min(1)
+    .max(40),
+})
+
+const turnsFrom = (messages: UIMessage[]) =>
+  messages
+    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .map((m) => ({
+      role: m.role as 'user' | 'assistant',
+      content: m.parts
+        .flatMap((p) => (p.type === 'text' ? [p.text] : []))
+        .join('\n')
+        .slice(0, 4000),
+    }))
+    .filter((t) => t.content)
+
+type Writer = Parameters<NonNullable<Parameters<typeof createUIMessageStream>[0]['execute']>>[0]['writer']
+
+/** A Mastra agent stream as the AI SDK UI stream, with thinking included; `after` adds data parts at the end. */
+function uiStream(
+  messages: UIMessage[],
+  stream: Parameters<typeof toAISdkStream>[0],
+  after?: (writer: Writer) => void,
+) {
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({
+      originalMessages: messages,
+      execute: async ({ writer }) => {
+        for await (const part of toAISdkStream(stream, { from: 'agent', version: 'v7', sendReasoning: true })) {
+          writer.write(part as Parameters<Writer['write']>[0])
+        }
+        after?.(writer)
+      },
+      onError: (err) => modelError(err),
+    }),
+  })
 }

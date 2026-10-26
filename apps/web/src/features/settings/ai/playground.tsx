@@ -1,6 +1,5 @@
-import type { PlaygroundReply, PlaygroundTurn } from '@omni/shared'
-import { useMutation } from '@tanstack/react-query'
-import { ArrowUp, LoaderCircle, RotateCcw, Sparkles, Wrench } from 'lucide-react'
+import { useChat } from '@ai-sdk/react'
+import { ArrowUp, LoaderCircle, RotateCcw, Sparkles, Square } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -16,43 +15,48 @@ import {
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
-import { tryAssistant } from '@/lib/api'
-
-type Turn = PlaygroundTurn & { photos?: string[]; steps?: PlaygroundReply['steps']; error?: boolean }
+import { AgentSteps, agentTransport, messageText } from '@/features/assistant/chat-parts'
 
 const STARTERS = ['Do you have this in XL?', 'How much is delivery to Pokhara?', 'What is your return policy?']
 
+/** What each tool did, in the shop's words (tools only pretend in the playground). */
+const describeStep = (name: string, a: Record<string, unknown>): string | undefined =>
+  ({
+    searchProductsTool: `Searched products for “${a.query ?? ''}”`,
+    searchKnowledgeTool: `Looked up “${a.query ?? ''}” in the knowledge base`,
+    sendProductPhotosTool: 'Attached product photos',
+    updateCustomerProfileTool: 'Would save to the customer profile',
+    placeOrderTool: 'Would place an order (not saved)',
+    checkOrdersTool: 'Checked the customer’s orders',
+    addLabelTool: `Would add the label “${a.label ?? ''}”`,
+    handoverTool: `Would hand over to a teammate: ${a.reason ?? ''}`,
+    followPlaybookTool: `Followed playbook “${a.name ?? ''}”`,
+    assignChatTool: 'Would assign the chat',
+    addNoteTool: 'Would leave a team note',
+    scheduleFollowUpTool: `Would follow up in ${a.inHours ?? '?'}h`,
+    sendPaymentLinkTool: `Got the payment link for order #${a.orderNumber ?? ''}`,
+    askOwnerTool: `Would ask the team: ${a.question ?? ''}`,
+    notifyWhenBackTool: 'Would remember to tell them when it is back',
+    goalDoneTool: 'Would mark a goal done',
+  })[name]
+
 /**
- * A chat with the assistant using the saved settings, knowledge and catalogue. Tools that would change
- * anything (orders, labels, handover) only say what they would have done.
+ * A chat with the assistant using the saved settings, knowledge and catalogue, streamed as it thinks. Tools
+ * that would change anything (orders, labels, handover) only say what they would have done.
  */
 export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
-
-  const ask = useMutation({
-    mutationFn: (history: Turn[]) =>
-      tryAssistant(history.filter((t) => !t.error).map(({ role, content }) => ({ role, content }))),
-    onSuccess: (reply) =>
-      setTurns((t) => [
-        ...t,
-        {
-          role: 'assistant',
-          content: reply.text || '(no reply)',
-          photos: reply.photos,
-          steps: reply.steps,
-        },
-      ]),
-    onError: (err) => setTurns((t) => [...t, { role: 'assistant', content: err.message, error: true }]),
+  const { messages, sendMessage, status, setMessages, error, stop } = useChat({
+    transport: agentTransport('/api/ai/playground/stream'),
   })
+  const busy = status === 'submitted' || status === 'streaming'
+  const last = messages.at(-1)
 
   function send(message = text) {
     const content = message.trim()
-    if (!content || ask.isPending) return
-    const next = [...turns, { role: 'user' as const, content }]
-    setTurns(next)
+    if (!content || busy) return
     setText('')
-    ask.mutate(next)
+    void sendMessage({ text: content })
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -68,8 +72,15 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
         <SheetHeader className="border-b px-4 py-3.5">
           <div className="flex items-center gap-2 pe-8">
             <SheetTitle className="flex-1">Try your assistant</SheetTitle>
-            {turns.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setTurns([])} disabled={ask.isPending}>
+            {messages.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  stop()
+                  setMessages([])
+                }}
+              >
                 <RotateCcw />
                 Start over
               </Button>
@@ -84,8 +95,8 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
           <MessageScrollerProvider autoScroll>
             <MessageScroller>
               <MessageScrollerViewport>
-                <MessageScrollerContent aria-busy={ask.isPending} className="gap-5 px-4 py-4 text-[13px]">
-                  {turns.length === 0 && (
+                <MessageScrollerContent aria-busy={busy} className="gap-5 px-4 py-4 text-[13px]">
+                  {messages.length === 0 && (
                     <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
                       <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                         <Sparkles className="size-5" />
@@ -93,42 +104,42 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
                       <p className="text-muted-foreground">Ask what your customers usually ask.</p>
                     </div>
                   )}
-                  {turns.map((turn, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only
-                    <MessageScrollerItem key={i} messageId={String(i)} scrollAnchor={turn.role === 'user'}>
-                      <Message align={turn.role === 'user' ? 'end' : 'start'}>
-                        <MessageContent className="gap-2">
-                          {turn.steps && turn.steps.length > 0 && (
-                            <Trace>
-                              {turn.steps.map((step, j) => (
-                                // biome-ignore lint/suspicious/noArrayIndexKey: steps keep their order
-                                <TraceLine key={j}>
-                                  <TraceIcon>
-                                    <Wrench />
-                                  </TraceIcon>
-                                  <TraceTitle className="whitespace-normal">{step.summary}</TraceTitle>
-                                </TraceLine>
-                              ))}
-                            </Trace>
-                          )}
-                          {turn.photos && turn.photos.length > 0 && (
-                            <div className="flex gap-1.5">
-                              {turn.photos.map((src) => (
-                                <img key={src} src={src} alt="" className="size-20 rounded-lg border object-cover" />
-                              ))}
-                            </div>
-                          )}
-                          <Bubble
-                            align={turn.role === 'user' ? 'end' : 'start'}
-                            variant={turn.error ? 'destructive' : turn.role === 'user' ? 'default' : 'muted'}
-                          >
-                            <BubbleContent className="whitespace-pre-wrap">{turn.content}</BubbleContent>
-                          </Bubble>
-                        </MessageContent>
-                      </Message>
-                    </MessageScrollerItem>
-                  ))}
-                  {ask.isPending && (
+                  {messages.map((message) => {
+                    const user = message.role === 'user'
+                    const photos = message.parts.flatMap((p) =>
+                      p.type === 'data-photos' ? ((p as { data: string[] }).data ?? []) : [],
+                    )
+                    const reply = messageText(message)
+                    return (
+                      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={user}>
+                        <Message align={user ? 'end' : 'start'}>
+                          <MessageContent className="gap-2">
+                            {!user && (
+                              <AgentSteps
+                                message={message}
+                                streaming={busy && message === last}
+                                labels={{}}
+                                describe={describeStep}
+                              />
+                            )}
+                            {photos.length > 0 && (
+                              <div className="flex gap-1.5">
+                                {photos.map((src) => (
+                                  <img key={src} src={src} alt="" className="size-20 rounded-lg border object-cover" />
+                                ))}
+                              </div>
+                            )}
+                            {reply && (
+                              <Bubble align={user ? 'end' : 'start'} variant={user ? 'default' : 'muted'}>
+                                <BubbleContent className="whitespace-pre-wrap">{reply}</BubbleContent>
+                              </Bubble>
+                            )}
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    )
+                  })}
+                  {status === 'submitted' && (
                     <MessageScrollerItem messageId="thinking">
                       <Trace>
                         <TraceLine status="running">
@@ -140,6 +151,13 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
                       </Trace>
                     </MessageScrollerItem>
                   )}
+                  {error && (
+                    <MessageScrollerItem messageId="error">
+                      <Bubble variant="destructive">
+                        <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
+                      </Bubble>
+                    </MessageScrollerItem>
+                  )}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
               <MessageScrollerButton />
@@ -148,7 +166,7 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
         </div>
 
         <div className="flex flex-col gap-2 border-t p-3">
-          {turns.length === 0 && (
+          {messages.length === 0 && (
             <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
               {STARTERS.map((s) => (
                 <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => send(s)}>
@@ -175,16 +193,29 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
                 className="max-h-32 min-h-10"
               />
               <InputGroupAddon align="block-end">
-                <InputGroupButton
-                  type="submit"
-                  size="icon-sm"
-                  variant="default"
-                  className="ms-auto rounded-full"
-                  aria-label="Send"
-                  disabled={!text.trim() || ask.isPending}
-                >
-                  <ArrowUp />
-                </InputGroupButton>
+                {busy ? (
+                  <InputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    className="ms-auto rounded-full"
+                    aria-label="Stop"
+                    onClick={() => stop()}
+                  >
+                    <Square className="fill-current" />
+                  </InputGroupButton>
+                ) : (
+                  <InputGroupButton
+                    type="submit"
+                    size="icon-sm"
+                    variant="default"
+                    className="ms-auto rounded-full"
+                    aria-label="Send"
+                    disabled={!text.trim()}
+                  >
+                    <ArrowUp />
+                  </InputGroupButton>
+                )}
               </InputGroupAddon>
             </InputGroup>
           </form>

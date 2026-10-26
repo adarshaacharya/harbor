@@ -10,6 +10,8 @@ import { opsAgent } from './agents/ops-agent.ts'
 import { salesAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 
+// Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
+export { toAISdkStream } from '@mastra/ai-sdk'
 export { runLearningRound } from './agents/learning-agent.ts'
 export { runTodaysRound } from './agents/ops-agent.ts'
 export { resolveModel } from './agents/sales-agent.ts'
@@ -115,53 +117,6 @@ export async function generateReply({
   }
 }
 
-// Keyed by the names the tools are registered under in the agent's `tools`.
-const describeStep: Record<string, (args: Record<string, unknown>) => string> = {
-  searchProductsTool: (a) => `Searched products for “${a.query}”`,
-  searchKnowledgeTool: (a) => `Looked up “${a.query}” in the knowledge base`,
-  sendProductPhotosTool: () => 'Attached product photos',
-  updateCustomerProfileTool: (a) => `Would save to the customer profile: ${Object.keys(a).join(', ')}`,
-  placeOrderTool: (a) => `Would place an order (${Array.isArray(a.items) ? a.items.length : 0} items, not saved)`,
-  checkOrdersTool: () => "Checked the customer's orders (none in a test)",
-  addLabelTool: (a) => `Would add the label “${a.label}”`,
-  handoverTool: (a) => `Would hand over to a teammate: ${a.reason}`,
-  followPlaybookTool: (a) => `Followed playbook “${a.name}”`,
-  assignChatTool: (a) => `Would assign the chat to ${a.teammate ?? 'the next online teammate'}`,
-  addNoteTool: (a) => `Would leave a team note${a.mention ? ` for ${a.mention}` : ''}: ${a.text}`,
-  scheduleFollowUpTool: (a) => `Would follow up in ${a.inHours}h: ${a.reason}`,
-  sendPaymentLinkTool: (a) => `Got the payment link for order #${a.orderNumber}`,
-}
-
-/**
- * Runs the sales agent on a made-up chat for the settings playground. Tools that change data only
- * report what they would have done, and no customer or order is involved.
- */
-export async function testReply(history: ChatTurn[]) {
-  const agent = getMastra().getAgentById('sales-agent')
-  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos }>()
-  const photos: ReplyPhotos = []
-  requestContext.set('test', true)
-  requestContext.set('photos', photos)
-  const result = await agent.generate(history, { requestContext })
-  const steps = result.steps.flatMap((step) =>
-    step.toolCalls.map((call) => {
-      const { toolName, args } = call.payload
-      const describe = describeStep[toolName]
-      const summary = describe
-        ? describe((args ?? {}) as Record<string, unknown>)
-        : toolName.startsWith('custom-')
-          ? `Called ${toolName.slice(7).replaceAll('-', ' ')} with ${JSON.stringify(args ?? {})}`
-          : toolName
-      return { tool: toolName, summary }
-    }),
-  )
-  const text = result.steps
-    .map((step) => step.text?.trim())
-    .filter(Boolean)
-    .at(-1)
-  return { text: text ?? result.text.trim(), photos, steps }
-}
-
 /** Sends one tiny prompt to check a provider, model and key before saving them. */
 export async function testModel(model: MastraModelConfig) {
   const agent = new Agent({
@@ -220,4 +175,27 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
     // A change previewed but not yet confirmed: the app shows Go ahead / Cancel buttons.
     needsConfirmation: calls.some((c) => (c.args as { confirmed?: boolean } | undefined)?.confirmed === false),
   }
+}
+
+/** "Ask your shop", streamed: text, thinking and tool calls as they happen (see the /assistant/stream route). */
+export async function streamShopAssistant(history: AssistantTurn[], who: AssistantContext) {
+  const requestContext = new RequestContext<AssistantContext>()
+  requestContext.set('userId', who.userId)
+  requestContext.set('userName', who.userName)
+  requestContext.set('role', who.role)
+  requestContext.set('queue', who.queue)
+  return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 8 })
+}
+
+/**
+ * The settings playground, streamed. Tools that would change data only report what they would do. Photos the
+ * AI picks are filled in as it runs, for the route to send once the stream ends.
+ */
+export async function streamTestReply(history: ChatTurn[]) {
+  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos }>()
+  const photos: ReplyPhotos = []
+  requestContext.set('test', true)
+  requestContext.set('photos', photos)
+  const stream = await getMastra().getAgentById('sales-agent').stream(history, { requestContext })
+  return { stream, photos }
 }
