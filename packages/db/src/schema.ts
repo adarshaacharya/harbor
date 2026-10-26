@@ -532,7 +532,56 @@ export const socialComments = pgTable(
   ],
 )
 
-export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order'])
+/** Online payment providers the shop turned on. Keys are encrypted like other secrets. */
+export const paymentProviders = pgTable('payment_providers', {
+  provider: text('provider').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  testMode: boolean('test_mode').notNull().default(true),
+  credentialsEncrypted: text('credentials_encrypted'),
+  ...timestamps,
+})
+
+/** A payment link for an order: one public token, any number of attempts across providers. */
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    token: text('token').notNull(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    status: text('status').$type<'open' | 'paid'>().notNull().default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('payments_token_uq').on(t.token), index('payments_order_idx').on(t.orderId)],
+)
+
+/** One try at paying through one provider, confirmed only by asking that provider. */
+export const paymentAttempts = pgTable(
+  'payment_attempts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref').notNull(),
+    amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    status: text('status').$type<'started' | 'paid' | 'failed'>().notNull().default('started'),
+    providerStatus: text('provider_status'),
+    transactionId: text('transaction_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('payment_attempts_payment_idx').on(t.paymentId),
+    index('payment_attempts_status_idx').on(t.status, t.createdAt),
+  ],
+)
+
+export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order', 'payment'])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
 export const notifications = pgTable(

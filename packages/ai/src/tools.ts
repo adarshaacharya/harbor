@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools'
 import {
+  and,
   autoAssign,
   conversations,
   eq,
@@ -12,11 +13,14 @@ import {
   notifyTeam,
   notifyUsers,
   OrderError,
+  orders,
   placeOrder,
   searchKnowledge,
   searchProducts,
   sql,
 } from '@omni/db'
+import { PaymentError } from '@omni/payments'
+import { paymentLink } from '@omni/payments/service'
 import { formatMoney, MAX_MESSAGE_IMAGES } from '@omni/shared'
 import { z } from 'zod'
 
@@ -322,5 +326,42 @@ export const searchKnowledgeTool = createTool({
   execute: async ({ query }) => {
     const hits = await searchKnowledge(getDb(), query)
     return { results: hits.map((h) => ({ source: h.title, text: h.content })) }
+  },
+})
+
+export const sendPaymentLinkTool = createTool({
+  id: 'send-payment-link',
+  description:
+    "Get the online payment link (eSewa, Khalti or card, whichever the shop set up) for one of this customer's " +
+    'orders, to include in your reply when they want to pay now. The order is marked paid automatically once ' +
+    'they pay. Use orderNumber from place-order or check-orders.',
+  inputSchema: z.object({ orderNumber: z.number().int().describe('e.g. 1004') }),
+  outputSchema: z.object({
+    ok: z.boolean(),
+    url: z.string().optional(),
+    total: z.string().optional(),
+    methods: z.array(z.string()).optional(),
+    error: z.string().optional(),
+  }),
+  execute: async ({ orderNumber }, context) => {
+    if (isTest(context)) return { ok: true, url: 'https://example.com/pay/test', total: '(test)', methods: ['eSewa'] }
+    const contactId = fromContext(context, 'contactId')
+    const [order] = await getDb()
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.number, orderNumber), eq(orders.contactId, contactId)))
+    if (!order) return { ok: false, error: `Order #${orderNumber} is not this customer's` }
+    try {
+      const link = await paymentLink(getDb(), order.id)
+      return {
+        ok: true,
+        url: link.url,
+        total: formatMoney(link.order.total, link.order.currency),
+        methods: link.providers,
+      }
+    } catch (err) {
+      if (err instanceof PaymentError) return { ok: false, error: err.message }
+      throw err
+    }
   },
 })

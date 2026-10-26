@@ -401,20 +401,37 @@ export async function cancelOrder(db: Db, id: string, actor: Actor, reason?: str
 }
 
 /** Records that the customer paid (cash collected, or an eSewa/Khalti/bank transfer checked). */
-export async function markOrderPaid(db: Db, id: string, actor: Actor) {
+/** A teammate marking payment received, or an online payment confirmed by its provider. */
+export async function markOrderPaid(db: Db, id: string, actor: Actor | { via: string; amount: number }) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending', 'confirmed', 'fulfilled'], 'marked paid')
     if (!order) return undefined
     if (order.paymentStatus === 'paid') throw new OrderError(`Order #${order.number} is already paid`)
-    await tx.update(orders).set({ paymentStatus: 'paid', paidAt: new Date() }).where(eq(orders.id, id))
+    const online = 'via' in actor
+    await tx
+      .update(orders)
+      .set({
+        paymentStatus: 'paid',
+        paidAt: new Date(),
+        ...(online && !order.paymentMethod ? { paymentMethod: actor.via } : {}),
+      })
+      .where(eq(orders.id, id))
     await addEvent(tx, {
       orderId: id,
       kind: 'paid',
-      actorType: 'user',
-      actorUserId: actor.id,
-      detail: formatMoney(order.total, order.currency),
+      actorType: online ? 'system' : 'user',
+      actorUserId: online ? null : actor.id,
+      detail: online
+        ? `${formatMoney(actor.amount, order.currency)} via ${actor.via}`
+        : formatMoney(order.total, order.currency),
     })
-    await addNote(tx, order.conversationId, `Order #${order.number} marked paid by ${actor.name}`)
+    await addNote(
+      tx,
+      order.conversationId,
+      online
+        ? `Order #${order.number} paid online: ${formatMoney(actor.amount, order.currency)} via ${actor.via}`
+        : `Order #${order.number} marked paid by ${actor.name}`,
+    )
     return order.id
   })
 }

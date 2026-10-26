@@ -33,6 +33,7 @@ import type {
   OrderActionBody,
   OrderStatus,
   OrderView,
+  PaymentSettings,
   PlaygroundReply,
   PlaygroundTurn,
   ProductItem,
@@ -415,3 +416,16 @@ export const saveCommentRule = (body: CommentRuleBody, id?: string) =>
   })
 
 export const deleteCommentRule = (id: string) => request<{ ok: true }>(`/comments/rules/${id}`, { method: 'DELETE' })
+
+export const paymentSettingsQuery = queryOptions({
+  queryKey: ['payment-settings'],
+  queryFn: () => request<PaymentSettings>('/payments/settings'),
+})
+
+export const savePaymentProvider = (
+  provider: string,
+  body: { enabled: boolean; testMode: boolean; credentials?: Record<string, string> },
+) => request<{ ok: true }>(`/payments/settings/${provider}`, { method: 'PUT', body: JSON.stringify(body) })
+
+export const sendPaymentLink = (orderId: string) =>
+  request<{ url: string; sent: boolean }>(`/orders/${orderId}/payment-link`, { method: 'POST' })

@@ -14,6 +14,7 @@
     "@mastra/pg": "^1.32.0",
     "@omni/db": "workspace:*",
     "@omni/shared": "workspace:*",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@omni/payments": "workspace:*"
   }
 }

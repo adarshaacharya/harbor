@@ -15,7 +15,8 @@
     "@omni/db": "workspace:*",
     "@omni/shared": "workspace:*",
     "@omni/storage": "workspace:*",
-    "pg-boss": "^12.38.0"
+    "pg-boss": "^12.38.0",
+    "@omni/payments": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^9.0.0",

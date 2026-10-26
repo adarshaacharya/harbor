@@ -41,6 +41,9 @@ importers:
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@omni/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@omni/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -283,6 +286,9 @@ importers:
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@omni/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@omni/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -311,6 +317,9 @@ importers:
       '@omni/db':
         specifier: workspace:*
         version: link:../db
+      '@omni/payments':
+        specifier: workspace:*
+        version: link:../payments
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
@@ -361,6 +370,15 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+
+  packages/payments:
+    dependencies:
+      '@omni/db':
+        specifier: workspace:*
+        version: link:../db
+      '@omni/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/shared:
     dependencies:

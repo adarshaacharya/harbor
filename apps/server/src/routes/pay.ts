@@ -1,0 +1,152 @@
+import { type Db, getWorkspace } from '@omni/db'
+import { PaymentError } from '@omni/payments'
+import { confirmAttempt, enabledProviders, paymentByToken, startAttempt, supports } from '@omni/payments/service'
+import { formatMoney, type OrderView } from '@omni/shared'
+import { Hono } from 'hono'
+import { html, raw } from 'hono/html'
+import type { PgBoss } from 'pg-boss'
+import { rateLimit } from '../rate-limit.ts'
+
+const brand: Record<string, { bg: string; fg: string }> = {
+  khalti: { bg: '#5C2D91', fg: '#fff' },
+  esewa: { bg: '#60BB46', fg: '#fff' },
+  stripe: { bg: '#635BFF', fg: '#fff' },
+}
+
+const lineName = (l: OrderView['lines'][number]) =>
+  l.variantLabel === 'Default' ? l.productName : `${l.productName} (${l.variantLabel})`
+
+function page(title: string, body: ReturnType<typeof html>) {
+  return html`<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>${title}</title>
+        <style>
+          :root { color-scheme: light; --fg:#1a1a1a; --muted:#6b6b6b; --line:#ececec; --bg:#f6f6f4; }
+          * { box-sizing: border-box; }
+          body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg);
+            min-height:100vh; display:flex; align-items:flex-start; justify-content:center; padding:32px 16px; }
+          .card { width:100%; max-width:420px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; }
+          .shop { font-size:13px; color:var(--muted); margin:0 0 4px; }
+          h1 { font-size:20px; margin:0 0 16px; letter-spacing:-0.01em; }
+          .row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+          .row span:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+          .total { font-weight:600; font-size:16px; }
+          .muted { color:var(--muted); font-size:13px; }
+          .pay { margin-top:20px; display:grid; gap:10px; }
+          button { width:100%; border:0; border-radius:10px; padding:13px 16px; font:600 15px system-ui,sans-serif; cursor:pointer; }
+          .notice { border-radius:10px; padding:12px 14px; font-size:14px; margin:0 0 16px; }
+          .ok { background:#e8f6ec; color:#17602f; } .warn { background:#fdf3e1; color:#7a4b00; } .err { background:#fdecec; color:#a12a2a; }
+          .big { font-size:40px; text-align:center; margin:4px 0 8px; }
+        </style>
+      </head>
+      <body><main class="card">${body}</main></body>
+    </html>`
+}
+
+/** Public pages customers open from the payment link the AI or a teammate sent them. */
+export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
+  const app = new Hono()
+  const startLimit = rateLimit({ windowMs: 60_000, max: 10 })
+
+  app.get('/:token', async (c) => {
+    const found = await paymentByToken(db, c.req.param('token'))
+    const shop = (await getWorkspace(db)).name
+    if (!found)
+      return c.html(page('Payment link', html`<p class="shop">${shop}</p><h1>This link does not exist</h1>`), 404)
+    const { payment, order } = found
+    const paid = payment.status === 'paid' || order.paymentStatus === 'paid'
+    const providers = paid ? [] : (await enabledProviders(db)).filter((p) => supports(p, order.currency))
+    const canceled = c.req.query('canceled') === '1'
+    return c.html(
+      page(
+        `Order #${order.number}`,
+        html`<p class="shop">${shop}</p>
+          <h1>Order #${order.number}</h1>
+          ${paid ? html`<p class="notice ok">Paid. Thank you!</p>` : ''}
+          ${order.status === 'cancelled' ? html`<p class="notice err">This order was cancelled.</p>` : ''}
+          ${canceled && !paid ? html`<p class="notice warn">Payment was not completed. You can try again.</p>` : ''}
+          ${order.lines.map(
+            (l) =>
+              html`<div class="row"><span>${l.quantity} × ${lineName(l)}</span><span>${formatMoney(l.unitPrice * l.quantity, order.currency)}</span></div>`,
+          )}
+          ${
+            order.deliveryFee > 0
+              ? html`<div class="row"><span>Delivery</span><span>${formatMoney(order.deliveryFee, order.currency)}</span></div>`
+              : ''
+          }
+          <div class="row total"><span>Total</span><span>${formatMoney(order.total, order.currency)}</span></div>
+          ${
+            !paid && order.status !== 'cancelled'
+              ? providers.length
+                ? html`<div class="pay">
+                  ${providers.map(
+                    (p) => html`<form method="post" action="/pay/${payment.token}/start/${p.id}">
+                      <button style="background:${brand[p.id]?.bg};color:${brand[p.id]?.fg}">Pay with ${p.label}</button>
+                    </form>`,
+                  )}
+                </div>
+                <p class="muted" style="margin-top:14px">You will return here after paying.</p>`
+                : html`<p class="notice warn" style="margin-top:16px">Online payment is not available right now. Please reply in your chat.</p>`
+              : ''
+          }`,
+      ),
+    )
+  })
+
+  app.post('/:token/start/:provider', async (c) => {
+    const token = c.req.param('token')
+    if (!startLimit(c.req.header('x-forwarded-for') ?? token))
+      return c.text('Too many attempts, please wait a minute', 429)
+    try {
+      const started = await startAttempt(db, token, c.req.param('provider'))
+      if (started.kind === 'redirect') return c.redirect(started.url, 303)
+      // eSewa takes a posted form, so the browser submits it straight away.
+      return c.html(
+        page(
+          'Opening eSewa…',
+          html`<p>Opening eSewa…</p>
+            <form id="pay" method="post" action="${started.action}">
+              ${Object.entries(started.fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}" />`)}
+              <noscript><button>Continue to eSewa</button></noscript>
+            </form>
+            ${raw('<script>document.getElementById("pay").submit()</script>')}`,
+        ),
+      )
+    } catch (err) {
+      const message = err instanceof PaymentError ? err.message : 'Could not start the payment'
+      if (!(err instanceof PaymentError)) console.error('[pay] start failed', err)
+      return c.html(page('Payment', html`<p class="notice err">${message}</p><a href="/pay/${token}">Back</a>`), 400)
+    }
+  })
+
+  // Every provider sends the buyer back here; the provider's status API decides whether it was paid.
+  app.get('/:token/return/:attempt', async (c) => {
+    const token = c.req.param('token')
+    try {
+      const result = await confirmAttempt(db, boss, c.req.param('attempt'), c.req.query())
+      if (!result.paid) return c.redirect(`/pay/${token}?canceled=1`, 303)
+      return c.html(
+        page(
+          'Payment received',
+          html`<div class="big">✓</div>
+            <h1 style="text-align:center">Payment received</h1>
+            <p class="muted" style="text-align:center">Thank you! You can close this page and go back to your chat.</p>`,
+        ),
+      )
+    } catch (err) {
+      console.error('[pay] confirm failed', err)
+      return c.html(
+        page(
+          'Payment',
+          html`<p class="notice warn">We could not confirm the payment yet. If money left your account, it will show as paid within a few minutes.</p>`,
+        ),
+      )
+    }
+  })
+
+  return app
+}

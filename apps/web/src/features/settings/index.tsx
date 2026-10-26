@@ -6,6 +6,7 @@ import {
   ChartColumn,
   Clock,
   Cpu,
+  CreditCard,
   FileText,
   MessageSquareReply,
   Palette,
@@ -31,6 +32,7 @@ export function Settings() {
       title: 'Workspace',
       items: [
         { title: 'Shop', href: '/settings/shop', icon: Store },
+        { title: 'Payments', href: '/settings/payments', icon: CreditCard },
         { title: 'Channels', href: '/settings/channels', icon: Radio, count: inboxes?.length },
         { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
         { title: 'Assignment & hours', href: '/settings/routing', icon: Clock },

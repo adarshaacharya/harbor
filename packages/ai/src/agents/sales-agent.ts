@@ -20,6 +20,7 @@ import {
   placeOrderTool,
   searchKnowledgeTool,
   searchProductsTool,
+  sendPaymentLinkTool,
   sendProductPhotosTool,
   updateCustomerProfileTool,
 } from '../tools.ts'
@@ -51,6 +52,7 @@ Orders:
 - After they confirm, call place-order with the variantId values from search-products. If it returns an error (for example out of stock), tell the customer and offer alternatives.
 - Then give them the order number and say a teammate will confirm it shortly. Do not call it confirmed, and do not promise delivery dates or delivery charges; a teammate confirms those.
 - If they change the order before it is confirmed, call place-order again with the full updated order.
+- When the customer wants to pay online (eSewa, Khalti, card), call send-payment-link with the order number and put the link in your reply with the total. If it says no method is set up, offer cash on delivery or say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
 - For questions about an existing order, call check-orders and answer from it. To change or cancel an order that is already confirmed, call handover-to-human.
 `.trim()
 
@@ -176,6 +178,7 @@ export const salesAgent = new Agent({
     updateCustomerProfileTool,
     placeOrderTool,
     checkOrdersTool,
+    sendPaymentLinkTool,
     addLabelTool,
     handoverTool,
   },

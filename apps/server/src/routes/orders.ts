@@ -14,7 +14,16 @@ import {
   OrderError,
   placeOrder,
 } from '@omni/db'
-import { cancelOrderBody, confirmOrderBody, createOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
+import { PaymentError } from '@omni/payments'
+import { paymentLink } from '@omni/payments/service'
+import {
+  cancelOrderBody,
+  confirmOrderBody,
+  createOrderBody,
+  formatMoney,
+  ORDER_STATUSES,
+  orderActionBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -68,6 +77,27 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
     if (input.conversationId && notify) await queueTeammateMessage({ db, boss }, input.conversationId, notify, user.id)
     return c.json(await getOrder(db, placed.id), 201)
+  })
+
+  // A teammate sends the customer the payment link in their chat.
+  app.post('/:id/payment-link', can('update', 'Order'), async (c) => {
+    const user = c.get('user')
+    try {
+      const link = await paymentLink(db, c.req.param('id'))
+      const order = await getOrder(db, c.req.param('id'))
+      if (order?.conversationId) {
+        await queueTeammateMessage(
+          { db, boss },
+          order.conversationId,
+          `You can pay for order #${link.order.number} (${formatMoney(link.order.total, link.order.currency)}) here: ${link.url}`,
+          user.id,
+        )
+      }
+      return c.json({ url: link.url, sent: Boolean(order?.conversationId) })
+    } catch (err) {
+      if (err instanceof PaymentError) return c.json({ error: err.message }, 409)
+      throw err
+    }
   })
 
   /** Runs a status change, then sends the teammate's message to the customer if they wrote one. */

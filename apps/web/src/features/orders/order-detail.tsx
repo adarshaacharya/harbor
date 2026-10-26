@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
-import { invalidateConversations, markOrderPaid, type OrderAction } from '@/lib/api'
+import { invalidateConversations, markOrderPaid, type OrderAction, sendPaymentLink } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { itemsText, orderCustomer, paymentInfo } from './order-utils'
 import { StatusPill } from './status-pill'
@@ -91,6 +91,18 @@ export function OrderDetail({
     onSuccess: () => {
       toast.success(`#${order.number} marked paid`)
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      invalidateConversations(queryClient)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const payLink = useMutation({
+    mutationFn: () => sendPaymentLink(order.id),
+    onSuccess: (r) => {
+      if (r.sent) toast.success(`Payment link sent to ${name.split(' ')[0]}`)
+      else {
+        void navigator.clipboard.writeText(r.url)
+        toast.success('No chat for this order, so the link was copied')
+      }
       invalidateConversations(queryClient)
     },
     onError: (err) => toast.error(err.message),
@@ -212,6 +224,17 @@ export function OrderDetail({
                   onClick={() => markPaid.mutate()}
                 >
                   Mark paid
+                </Button>
+              )}
+              {!pay.paid && !cancelled && canUpdate && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="h-6 text-xs"
+                  disabled={payLink.isPending}
+                  onClick={() => payLink.mutate()}
+                >
+                  Send payment link
                 </Button>
               )}
             </span>

@@ -64,6 +64,7 @@ const describeStep: Record<string, (args: Record<string, unknown>) => string> = 
   checkOrdersTool: () => "Checked the customer's orders (none in a test)",
   addLabelTool: (a) => `Would add the label “${a.label}”`,
   handoverTool: (a) => `Would hand over to a teammate: ${a.reason}`,
+  sendPaymentLinkTool: (a) => `Got the payment link for order #${a.orderNumber}`,
 }
 
 /**

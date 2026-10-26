@@ -5,6 +5,7 @@ import {
   createWidgetAdapter,
 } from '@omni/channels'
 import { getDb } from '@omni/db'
+import { checkOpenAttempts } from '@omni/payments/service'
 import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
 import { processBroadcast } from './broadcast.ts'
@@ -58,12 +59,18 @@ await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
 })
 
 const stopEmail = startEmailPolling(db, boss)
+// Payments where the buyer closed the tab before returning are still found and recorded.
+const paymentCheck = setInterval(
+  () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
+  5 * 60_000,
+)
 
 console.info('worker started')
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     stopEmail()
+    clearInterval(paymentCheck)
     await boss.stop()
     process.exit(0)
   })

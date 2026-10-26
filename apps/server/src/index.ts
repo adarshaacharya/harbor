@@ -26,6 +26,8 @@ import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
+import { payRoutes } from './routes/pay.ts'
+import { paymentRoutes } from './routes/payments.ts'
 import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
 import { reportRoutes } from './routes/reports.ts'
@@ -108,6 +110,8 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup() }))
 
 // Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
+// Customer-facing payment pages: public, outside /api.
+app.route('/pay', payRoutes({ db, boss }))
 app.route('/api/widget', widgetRoutes({ db, boss, secret: env.authSecret }))
 const widgetFile = process.env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))
 app.get('/widget.js', async (c) => {
@@ -151,6 +155,7 @@ app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
+app.route('/api/payments', paymentRoutes({ db }))
 app.route(
   '/api/comments',
   commentRoutes({

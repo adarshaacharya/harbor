@@ -231,7 +231,7 @@ export type ProductItem = {
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
-export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order'] as const
+export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order', 'payment'] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
 /** One item in a teammate's bell. */
@@ -268,6 +268,11 @@ export function describeNotification(n: NotificationItem): { title: string; body
       }
     case 'handover':
       return { title: `The AI handed over ${notificationChat(n)}`, body: n.body }
+    case 'payment':
+      return {
+        title: `Order${n.order ? ` #${n.order.number}` : ''} paid online`,
+        body: n.body,
+      }
     case 'order':
       return {
         title: `New order${n.order ? ` #${n.order.number}` : ''} from ${n.conversation?.contactName ?? 'a customer'}`,
@@ -279,6 +284,7 @@ export function describeNotification(n: NotificationItem): { title: string; body
 /** The app path a bell item opens, e.g. for a push notification click. */
 export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
+  if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
 }
@@ -1223,3 +1229,22 @@ export type SocialPost = {
   permalink: string | null
   createdAt: string | null
 }
+
+export type PaymentProviderSetting = {
+  provider: 'khalti' | 'esewa' | 'stripe'
+  enabled: boolean
+  testMode: boolean
+  /** Keys are saved (never sent back). */
+  hasKeys: boolean
+}
+export type PaymentSettings = {
+  providers: PaymentProviderSetting[]
+  /** Where payment pages are served; must be public for customers to open them. */
+  publicUrl: string
+}
+export const paymentProviderBody = z.object({
+  enabled: z.boolean(),
+  testMode: z.boolean(),
+  /** Only sent when changing keys: Khalti/Stripe { secretKey }, eSewa { productCode, secretKey }. */
+  credentials: z.record(z.string(), z.string().trim().min(1).max(300)).optional(),
+})
