@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  agentStatus,
   and,
   contacts,
   conversationReads,
@@ -21,6 +22,7 @@ import {
   users,
 } from '@omni/db'
 import {
+  AGENT_STATUSES,
   type ConversationCounts,
   type ConversationListItem,
   conversationFilters,
@@ -398,11 +400,29 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // Teammates, for assignment and @mentions. Disabled accounts are left out.
   app.get('/users', async (c) => {
     const rows = await db
-      .select({ id: users.id, name: users.name, email: users.email, image: users.image, role: users.role })
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        image: users.image,
+        role: users.role,
+        status: agentStatus.status,
+      })
       .from(users)
+      .leftJoin(agentStatus, eq(agentStatus.userId, users.id))
       .where(or(isNull(users.banned), eq(users.banned, false)))
       .orderBy(users.name)
-    return c.json(rows.map((u): TeamMember => ({ ...u, role: u.role ?? 'agent' })))
+    return c.json(rows.map((u): TeamMember => ({ ...u, role: u.role ?? 'agent', status: u.status ?? 'online' })))
+  })
+
+  // Each teammate sets their own availability; away teammates get no auto-assigned chats.
+  app.put('/me/status', zValidator('json', z.object({ status: z.enum(AGENT_STATUSES) })), async (c) => {
+    const { status } = c.req.valid('json')
+    await db
+      .insert(agentStatus)
+      .values({ userId: c.get('user').id, status })
+      .onConflictDoUpdate({ target: agentStatus.userId, set: { status, updatedAt: new Date() } })
+    return c.json({ status })
   })
 
   return app

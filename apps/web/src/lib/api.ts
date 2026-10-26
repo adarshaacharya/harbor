@@ -382,3 +382,6 @@ export const connectEmail = (body: ConnectEmailBody) =>
 
 export const disconnectInbox = (inboxId: string) =>
   request<InboxItem>(`/inboxes/${inboxId}/disconnect`, { method: 'POST' })
+
+export const setMyStatus = (status: 'online' | 'away') =>
+  request<{ status: 'online' | 'away' }>('/me/status', { method: 'PUT', body: JSON.stringify({ status }) })

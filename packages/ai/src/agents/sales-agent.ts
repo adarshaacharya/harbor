@@ -7,11 +7,12 @@ import {
   getAiSettingsCached,
   getCustomerProfile,
   getDb,
+  getWorkspace,
   knowledgeForPrompt,
   labels,
   workspaceSettings,
 } from '@omni/db'
-import type { AiTone, BusinessProfile } from '@omni/shared'
+import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
 import {
   addLabelTool,
   checkOrdersTool,
@@ -73,6 +74,8 @@ async function shopInstructions(settings: AiSettingsRow) {
   const db = getDb()
   const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
   const knowledge = await knowledgeForPrompt(db)
+  const shop = await getWorkspace(db)
+  const hours = shopStatus(shop.businessHours, shop.timezone)
   const who = settings.assistantName
     ? `Your name is ${settings.assistantName}. You work for ${workspace?.name ?? 'the shop'}.`
     : `You work for ${workspace?.name ?? 'the shop'}.`
@@ -87,6 +90,12 @@ async function shopInstructions(settings: AiSettingsRow) {
 
   const parts = [`${who}\nTone: ${TONES[settings.tone]}\n${language}`]
   if (business.length) parts.push(`Business details:\n${business.join('\n')}`)
+  if (!hours.open) {
+    const back = hours.opensAt ? ` ${hours.opensAt}` : ' when the shop opens'
+    parts.push(
+      `The shop is closed right now${hours.opensAt ? ` and the team is back ${hours.opensAt}` : ''}. You can still help. If you hand over, say a teammate will reply${back}.`,
+    )
+  }
   if (settings.instructions.trim()) parts.push(`Instructions from the shop owner:\n${settings.instructions.trim()}`)
   if (settings.avoid.trim()) {
     parts.push(

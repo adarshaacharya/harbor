@@ -36,6 +36,7 @@ import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_aut
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated/settings/knowledge'
 import { Route as AuthenticatedSettingsLabelsRouteImport } from './routes/_authenticated/settings/labels'
 import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes/_authenticated/settings/notifications'
+import { Route as AuthenticatedSettingsRoutingRouteImport } from './routes/_authenticated/settings/routing'
 import { Route as AuthenticatedSettingsSavedRepliesRouteImport } from './routes/_authenticated/settings/saved-replies'
 import { Route as AuthenticatedSettingsShopRouteImport } from './routes/_authenticated/settings/shop'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated/settings/team'
@@ -190,6 +191,12 @@ const AuthenticatedSettingsNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsRoutingRoute =
+  AuthenticatedSettingsRoutingRouteImport.update({
+    id: '/routing',
+    path: '/routing',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsSavedRepliesRoute =
   AuthenticatedSettingsSavedRepliesRouteImport.update({
     id: '/saved-replies',
@@ -235,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
+  '/settings/routing': typeof AuthenticatedSettingsRoutingRoute
   '/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
   '/settings/shop': typeof AuthenticatedSettingsShopRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -265,6 +273,7 @@ export interface FileRoutesByTo {
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
+  '/settings/routing': typeof AuthenticatedSettingsRoutingRoute
   '/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
   '/settings/shop': typeof AuthenticatedSettingsShopRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -299,6 +308,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/_authenticated/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
+  '/_authenticated/settings/routing': typeof AuthenticatedSettingsRoutingRoute
   '/_authenticated/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
   '/_authenticated/settings/shop': typeof AuthenticatedSettingsShopRoute
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -333,6 +343,7 @@ export interface FileRouteTypes {
     | '/settings/knowledge'
     | '/settings/labels'
     | '/settings/notifications'
+    | '/settings/routing'
     | '/settings/saved-replies'
     | '/settings/shop'
     | '/settings/team'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/settings/knowledge'
     | '/settings/labels'
     | '/settings/notifications'
+    | '/settings/routing'
     | '/settings/saved-replies'
     | '/settings/shop'
     | '/settings/team'
@@ -396,6 +408,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/knowledge'
     | '/_authenticated/settings/labels'
     | '/_authenticated/settings/notifications'
+    | '/_authenticated/settings/routing'
     | '/_authenticated/settings/saved-replies'
     | '/_authenticated/settings/shop'
     | '/_authenticated/settings/team'
@@ -611,6 +624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsNotificationsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/routing': {
+      id: '/_authenticated/settings/routing'
+      path: '/routing'
+      fullPath: '/settings/routing'
+      preLoaderRoute: typeof AuthenticatedSettingsRoutingRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/saved-replies': {
       id: '/_authenticated/settings/saved-replies'
       path: '/saved-replies'
@@ -667,6 +687,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
   AuthenticatedSettingsLabelsRoute: typeof AuthenticatedSettingsLabelsRoute
   AuthenticatedSettingsNotificationsRoute: typeof AuthenticatedSettingsNotificationsRoute
+  AuthenticatedSettingsRoutingRoute: typeof AuthenticatedSettingsRoutingRoute
   AuthenticatedSettingsSavedRepliesRoute: typeof AuthenticatedSettingsSavedRepliesRoute
   AuthenticatedSettingsShopRoute: typeof AuthenticatedSettingsShopRoute
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
@@ -684,6 +705,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsLabelsRoute: AuthenticatedSettingsLabelsRoute,
     AuthenticatedSettingsNotificationsRoute:
       AuthenticatedSettingsNotificationsRoute,
+    AuthenticatedSettingsRoutingRoute: AuthenticatedSettingsRoutingRoute,
     AuthenticatedSettingsSavedRepliesRoute:
       AuthenticatedSettingsSavedRepliesRoute,
     AuthenticatedSettingsShopRoute: AuthenticatedSettingsShopRoute,

@@ -2,8 +2,10 @@ import type {
   AiProviderId,
   AiTone,
   Attachment,
+  AutoAssignMode,
   BroadcastAudience,
   BroadcastVariables,
+  BusinessHours,
   BusinessProfile,
   CustomerAttributes,
   EmailMeta,
@@ -114,6 +116,8 @@ export const conversations = pgTable(
     /** End of the 24-hour customer service window (WhatsApp, Instagram, Messenger). */
     windowExpiresAt: timestamp('window_expires_at', { withTimezone: true }),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** Last out-of-hours auto-reply, so a customer gets it once per closed spell, not on every message. */
+    awaySentAt: timestamp('away_sent_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -362,7 +366,38 @@ export const workspaceSettings = pgTable('workspace_settings', {
   currency: text('currency').notNull().default('USD'),
   /** Suggested delivery charge when confirming an order. */
   deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+  timezone: text('timezone').notNull().default('UTC'),
+  businessHours: jsonb('business_hours')
+    .$type<BusinessHours>()
+    .notNull()
+    .default({
+      enabled: false,
+      days: {
+        mon: { open: true, from: '10:00', to: '18:00' },
+        tue: { open: true, from: '10:00', to: '18:00' },
+        wed: { open: true, from: '10:00', to: '18:00' },
+        thu: { open: true, from: '10:00', to: '18:00' },
+        fri: { open: true, from: '10:00', to: '18:00' },
+        sat: { open: false, from: '10:00', to: '18:00' },
+        sun: { open: false, from: '10:00', to: '18:00' },
+      },
+    }),
+  awayMessage: text('away_message')
+    .notNull()
+    .default("Thanks for your message! We're closed right now and will reply when we open."),
+  autoAssign: text('auto_assign').$type<AutoAssignMode>().notNull().default('needed'),
+  maxOpenChats: integer('max_open_chats').notNull().default(0),
   ...timestamps,
+})
+
+/** Whether a teammate takes auto-assigned chats, and when they last got one (for round robin). */
+export const agentStatus = pgTable('agent_status', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').$type<'online' | 'away'>().notNull().default('online'),
+  lastAssignedAt: timestamp('last_assigned_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
 /** How the AI assistant talks, what it knows about the shop and which model it runs on. One row (id = true). */

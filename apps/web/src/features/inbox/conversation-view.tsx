@@ -465,7 +465,11 @@ function MessageRow({ message: m, last, subject }: { message: MessageItem; last:
 
   const inbound = m.direction === 'inbound'
   const failed = m.status === 'failed'
-  const who = m.senderType === 'user' && m.sender ? m.sender.name : senderLabel[m.senderType]
+  // A teammate message with nobody behind it is the shop's out-of-hours auto-reply.
+  const who =
+    m.senderType === 'user'
+      ? (m.sender?.name ?? (inbound ? senderLabel.user : 'Auto-reply'))
+      : senderLabel[m.senderType]
   return (
     <div className={cn('flex flex-col gap-1', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}>
       {subject && (

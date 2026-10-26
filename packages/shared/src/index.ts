@@ -119,7 +119,15 @@ export type MessageItem = {
   createdAt: string
 }
 
-export type TeamMember = { id: string; name: string; email: string; image: string | null; role: string }
+export type TeamMember = {
+  id: string
+  name: string
+  email: string
+  image: string | null
+  role: string
+  /** Online teammates receive auto-assigned chats. */
+  status: 'online' | 'away'
+}
 
 export type LabelItem = {
   id: string
@@ -252,7 +260,10 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: `${notificationWho(n)} mentioned you in ${notificationChat(n)}`, body: n.body }
     case 'assigned':
       return {
-        title: `${notificationWho(n)} assigned you ${notificationChat(n)}`,
+        title:
+          n.actor.type === 'system'
+            ? `${n.conversation?.contactName ? `${n.conversation.contactName}’s chat` : 'A chat'} was assigned to you`
+            : `${notificationWho(n)} assigned you ${notificationChat(n)}`,
         body: 'It shows under Mine in the inbox.',
       }
     case 'handover':
@@ -520,7 +531,69 @@ export type InboxItem = {
 export const updateInboxBody = z.object({ aiEnabled: z.boolean(), name: z.string().trim().min(1).max(80) }).partial()
 export type UpdateInboxBody = z.infer<typeof updateInboxBody>
 
-export type WorkspaceSettings = { name: string; currency: string; deliveryFee: number }
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+export type Weekday = (typeof WEEKDAYS)[number]
+export type DayHours = { open: boolean; from: string; to: string }
+/** Opening hours in the shop's time zone, one range per day ("10:00"–"19:00"). */
+export type BusinessHours = { enabled: boolean; days: Record<Weekday, DayHours> }
+
+export const AUTO_ASSIGN_MODES = ['off', 'needed', 'all'] as const
+/** "needed": chats the AI handed over or a channel without AI; "all": every new chat. */
+export type AutoAssignMode = (typeof AUTO_ASSIGN_MODES)[number]
+
+export type WorkspaceSettings = {
+  name: string
+  currency: string
+  deliveryFee: number
+  /** IANA zone the shop works in, e.g. "Asia/Kathmandu". Opening hours use it. */
+  timezone: string
+  businessHours: BusinessHours
+  /** Sent once when a customer writes while the shop is closed and the AI is not answering. */
+  awayMessage: string
+  autoAssign: AutoAssignMode
+  /** Open chats a teammate can hold before auto-assign skips them; 0 = no limit. */
+  maxOpenChats: number
+}
+
+const clock = (time: string) => {
+  const [h = 0, m = 0] = time.split(':').map(Number)
+  return h * 60 + m
+}
+
+/** Weekday and minutes since midnight in a time zone. */
+function localNow(timezone: string, now: Date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  const day = WEEKDAYS.indexOf(get('weekday').toLowerCase().slice(0, 3) as Weekday)
+  return { day: Math.max(0, day), minutes: Number(get('hour')) * 60 + Number(get('minute')) }
+}
+
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+/**
+ * Whether the shop is open now and, if not, when it opens next in words ("today at 10:00",
+ * "tomorrow at 10:00", "on Monday at 10:00"). Hours switched off count as always open.
+ */
+export function shopStatus(hours: BusinessHours, timezone: string, now = new Date()) {
+  if (!hours.enabled) return { open: true, opensAt: null as string | null }
+  const { day, minutes } = localNow(timezone, now)
+  const today = hours.days[WEEKDAYS[day] ?? 'mon']
+  if (today.open && minutes >= clock(today.from) && minutes < clock(today.to)) return { open: true, opensAt: null }
+  for (let ahead = 0; ahead < 8; ahead++) {
+    const d = (day + ahead) % 7
+    const hoursOn = hours.days[WEEKDAYS[d] ?? 'mon']
+    if (!hoursOn.open || (ahead === 0 && minutes >= clock(hoursOn.from))) continue
+    const when = ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow' : `on ${DAY_NAMES[d]}`
+    return { open: false, opensAt: `${when} at ${hoursOn.from}` }
+  }
+  return { open: false, opensAt: null }
+}
 export const workspaceSettingsBody = z
   .object({
     name: z.string().trim().min(1).max(80),
@@ -529,6 +602,29 @@ export const workspaceSettingsBody = z
       .trim()
       .regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. NPR'),
     deliveryFee: z.number().min(0).max(1_000_000),
+    timezone: z
+      .string()
+      .max(64)
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat('en', { timeZone: tz })
+          return true
+        } catch {
+          return false
+        }
+      }, 'Unknown time zone'),
+    businessHours: z.object({
+      enabled: z.boolean(),
+      days: z.record(
+        z.enum(WEEKDAYS),
+        z
+          .object({ open: z.boolean(), from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) })
+          .refine((d) => !d.open || d.from < d.to, 'Closing time must be after opening time'),
+      ),
+    }),
+    awayMessage: z.string().trim().max(1000),
+    autoAssign: z.enum(AUTO_ASSIGN_MODES),
+    maxOpenChats: z.number().int().min(0).max(500),
   })
   .partial()
 
@@ -1049,3 +1145,6 @@ export type EmailInboxPublic = Pick<
   EmailInboxConfig,
   'address' | 'username' | 'fromName' | 'imap' | 'smtp' | 'lastCheckedAt' | 'lastError'
 >
+
+export const AGENT_STATUSES = ['online', 'away'] as const
+export type AgentStatus = (typeof AGENT_STATUSES)[number]

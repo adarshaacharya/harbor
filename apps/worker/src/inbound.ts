@@ -18,6 +18,7 @@ import {
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
 import { mimeTypeOf, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
+import { routeInbound } from './routing.ts'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
 // WhatsApp allows up to 16 MB for video and 100 MB for documents; bigger files stay on the phone.
@@ -72,6 +73,7 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
         { retryLimit: 2, startAfter: 2 },
       )
     }
+    if (stored && !consent) await routeInbound(db, boss, stored.conversationId, stored.aiEnabled)
   }
 
   await db.update(webhookEvents).set({ processedAt: new Date() }).where(eq(webhookEvents.id, eventId))

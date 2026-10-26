@@ -1,9 +1,11 @@
 import { createTool } from '@mastra/core/tools'
 import {
+  autoAssign,
   conversations,
   eq,
   getDb,
   getProduct,
+  getWorkspace,
   labels,
   listOrders,
   mergeCustomerProfile,
@@ -78,9 +80,14 @@ export const handoverTool = createTool({
       .set({ aiEnabled: false, status: 'pending' })
       .where(eq(conversations.id, conversationId))
       .returning({ assigneeUserId: conversations.assigneeUserId })
-    // The assignee hears about it; an unassigned chat goes to the whole team.
+    // Unassigned chats go to the next online teammate when the shop auto-assigns; the assignee hears about
+    // it, and with nobody assigned the whole team does.
+    const { autoAssign: mode } = await getWorkspace(db)
+    const assigned =
+      conversation?.assigneeUserId ??
+      (mode !== 'off' ? (await autoAssign(db, conversationId, { notify: false }))?.id : undefined)
     const notice = { kind: 'handover', conversationId, actorType: 'ai', body: reason } as const
-    if (conversation?.assigneeUserId) await notifyUsers(db, [conversation.assigneeUserId], notice)
+    if (assigned) await notifyUsers(db, [assigned], notice)
     else await notifyTeam(db, notice)
     console.info(`[ai] handover on ${conversationId}: ${reason}`)
     return { ok: true }

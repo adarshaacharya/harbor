@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
+import { browserZone, TimezonePicker } from './timezone-picker'
 
 export function SettingsShop() {
   const { data } = useQuery(workspaceQuery)
@@ -26,10 +27,15 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
   const [name, setName] = useState(settings.name)
   const [currency, setCurrency] = useState(settings.currency)
   const [fee, setFee] = useState(String(settings.deliveryFee))
-  const dirty = name !== settings.name || currency !== settings.currency || Number(fee) !== settings.deliveryFee
+  const [timezone, setTimezone] = useState(settings.timezone)
+  const dirty =
+    name !== settings.name ||
+    currency !== settings.currency ||
+    Number(fee) !== settings.deliveryFee ||
+    timezone !== settings.timezone
 
   const save = useMutation({
-    mutationFn: () => updateWorkspace({ name: name.trim(), currency, deliveryFee: Number(fee) || 0 }),
+    mutationFn: () => updateWorkspace({ name: name.trim(), currency, deliveryFee: Number(fee) || 0, timezone }),
     onSuccess: (saved) => {
       queryClient.setQueryData(workspaceQuery.queryKey, saved)
       toast.success('Shop settings saved')
@@ -81,6 +87,25 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
             <FieldDescription>Filled in when you confirm an order. You can change it per order.</FieldDescription>
           </Field>
         </div>
+        <Field>
+          <FieldLabel htmlFor="shop-timezone">Time zone</FieldLabel>
+          <TimezonePicker id="shop-timezone" value={timezone} onChange={setTimezone} disabled={!canEdit} />
+          <FieldDescription>
+            Opening hours and the AI’s “we’re closed” replies use it.
+            {canEdit && timezone !== browserZone() && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => setTimezone(browserZone())}
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  Use {browserZone().replaceAll('_', ' ')}
+                </button>
+              </>
+            )}
+          </FieldDescription>
+        </Field>
       </FieldGroup>
       {save.error && <p className="text-destructive">{save.error.message}</p>}
       {canEdit && (
