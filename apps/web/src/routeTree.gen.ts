@@ -33,6 +33,7 @@ import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSettingsAiModelRouteImport } from './routes/_authenticated/settings/ai-model'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
+import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated/settings/knowledge'
 import { Route as AuthenticatedSettingsLabelsRouteImport } from './routes/_authenticated/settings/labels'
 import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes/_authenticated/settings/notifications'
@@ -173,6 +174,12 @@ const AuthenticatedSettingsChannelsRoute =
     path: '/channels',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsCommentsRoute =
+  AuthenticatedSettingsCommentsRouteImport.update({
+    id: '/comments',
+    path: '/comments',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsKnowledgeRoute =
   AuthenticatedSettingsKnowledgeRouteImport.update({
     id: '/knowledge',
@@ -239,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
+  '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
@@ -270,6 +278,7 @@ export interface FileRoutesByTo {
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
+  '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
@@ -305,6 +314,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
+  '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/_authenticated/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/settings/ai-model'
     | '/settings/appearance'
     | '/settings/channels'
+    | '/settings/comments'
     | '/settings/knowledge'
     | '/settings/labels'
     | '/settings/notifications'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/settings/ai-model'
     | '/settings/appearance'
     | '/settings/channels'
+    | '/settings/comments'
     | '/settings/knowledge'
     | '/settings/labels'
     | '/settings/notifications'
@@ -405,6 +417,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/ai-model'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/channels'
+    | '/_authenticated/settings/comments'
     | '/_authenticated/settings/knowledge'
     | '/_authenticated/settings/labels'
     | '/_authenticated/settings/notifications'
@@ -603,6 +616,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsChannelsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/comments': {
+      id: '/_authenticated/settings/comments'
+      path: '/comments'
+      fullPath: '/settings/comments'
+      preLoaderRoute: typeof AuthenticatedSettingsCommentsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/knowledge': {
       id: '/_authenticated/settings/knowledge'
       path: '/knowledge'
@@ -684,6 +704,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAiModelRoute: typeof AuthenticatedSettingsAiModelRoute
   AuthenticatedSettingsAppearanceRoute: typeof AuthenticatedSettingsAppearanceRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
+  AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
   AuthenticatedSettingsLabelsRoute: typeof AuthenticatedSettingsLabelsRoute
   AuthenticatedSettingsNotificationsRoute: typeof AuthenticatedSettingsNotificationsRoute
@@ -701,6 +722,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsAiModelRoute: AuthenticatedSettingsAiModelRoute,
     AuthenticatedSettingsAppearanceRoute: AuthenticatedSettingsAppearanceRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
+    AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,
     AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,
     AuthenticatedSettingsLabelsRoute: AuthenticatedSettingsLabelsRoute,
     AuthenticatedSettingsNotificationsRoute:

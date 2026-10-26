@@ -490,6 +490,48 @@ export const pushSubscriptions = pgTable(
   ],
 )
 
+/** Comment-to-DM rules: a comment matching one gets a private message (and maybe a public reply). */
+export const commentRules = pgTable('comment_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  channel: text('channel').$type<'instagram' | 'messenger'>(),
+  postId: text('post_id'),
+  postCaption: text('post_caption'),
+  postImage: text('post_image'),
+  keywords: text('keywords').array().notNull().default(sql`'{}'::text[]`),
+  replyMode: text('reply_mode').$type<'template' | 'ai'>().notNull().default('template'),
+  message: text('message').notNull().default(''),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+  publicReply: text('public_reply'),
+  enabled: boolean('enabled').notNull().default(true),
+  ...timestamps,
+})
+
+/** Every comment Meta told us about, and what we did with it. */
+export const socialComments = pgTable(
+  'social_comments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    channel: text('channel').$type<'instagram' | 'messenger'>().notNull(),
+    accountId: text('account_id').notNull(),
+    commentId: text('comment_id').notNull(),
+    postId: text('post_id').notNull(),
+    parentId: text('parent_id'),
+    fromId: text('from_id').notNull(),
+    fromName: text('from_name'),
+    text: text('text').notNull(),
+    ruleId: uuid('rule_id').references(() => commentRules.id, { onDelete: 'set null' }),
+    dmStatus: text('dm_status').$type<'sent' | 'failed' | 'skipped'>().notNull(),
+    dmError: text('dm_error'),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('social_comments_comment_uq').on(t.commentId),
+    index('social_comments_created_idx').on(t.createdAt.desc()),
+  ],
+)
+
 export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order'])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

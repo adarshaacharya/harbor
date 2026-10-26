@@ -1,0 +1,247 @@
+import { type CommentContext, commentReply } from '@omni/ai'
+import { ChannelError, type InboundComment } from '@omni/channels'
+import {
+  and,
+  asc,
+  commentRules,
+  contactIdentities,
+  contacts,
+  conversations,
+  type Db,
+  desc,
+  eq,
+  getProduct,
+  gt,
+  inboxes,
+  isNull,
+  labels,
+  messages,
+  ne,
+  or,
+  socialComments,
+  sql,
+} from '@omni/db'
+import { fillCommentMessage, formatMoney } from '@omni/shared'
+import type { Adapters } from './inbound.ts'
+
+const PRIVATE_REPLY_DAYS = 7
+const LABEL = 'from-comment'
+/** Someone commenting five times on one post gets one DM, not five. */
+const REPEAT_MS = 24 * 60 * 60 * 1000
+
+type Rule = typeof commentRules.$inferSelect
+
+const matches = (rule: Rule, text: string) => {
+  if (rule.keywords.length === 0) return true
+  const lower = text.toLowerCase()
+  return rule.keywords.some((k) => lower.includes(k))
+}
+
+/** A post's own rules come before rules for every post; older rules before newer ones. */
+async function findRule(db: Db, c: InboundComment) {
+  const rules = await db
+    .select()
+    .from(commentRules)
+    .where(
+      and(
+        eq(commentRules.enabled, true),
+        or(isNull(commentRules.channel), eq(commentRules.channel, c.channel)),
+        or(isNull(commentRules.postId), eq(commentRules.postId, c.postId)),
+      ),
+    )
+    .orderBy(sql`${commentRules.postId} is null`, asc(commentRules.createdAt))
+  return rules.find((r) => matches(r, c.text))
+}
+
+async function productFacts(db: Db, productId: string | null) {
+  const product = productId ? await getProduct(db, productId) : undefined
+  if (!product?.active) return undefined
+  const prices = product.variants.map((v) => v.price)
+  const stock = product.variants.reduce((n, v) => n + v.stock, 0)
+  const low = Math.min(...prices)
+  const high = Math.max(...prices)
+  const price =
+    prices.length === 0
+      ? ''
+      : low === high
+        ? formatMoney(low, product.currency)
+        : `${formatMoney(low, product.currency)}–${formatMoney(high, product.currency)}`
+  return { name: product.name, price, stock, description: product.description }
+}
+
+/**
+ * The chat the DM starts: the customer's existing thread on that account, or a new one, labelled so the
+ * team can see it came from a comment. Their reply then lands here through the normal inbound path.
+ */
+async function recordDm(
+  db: Db,
+  c: InboundComment,
+  recipientId: string,
+  dm: { text: string; externalId: string; byAi: boolean },
+) {
+  return db.transaction(async (tx) => {
+    const [inbox] = await tx
+      .insert(inboxes)
+      .values({
+        channel: c.channel,
+        externalAccountId: c.accountId,
+        name: c.channel === 'instagram' ? 'Instagram' : 'Messenger',
+      })
+      .onConflictDoUpdate({ target: [inboxes.channel, inboxes.externalAccountId], set: { updatedAt: new Date() } })
+      .returning()
+    if (!inbox) throw new Error('inbox upsert failed')
+
+    const [identity] = await tx
+      .select({ contactId: contactIdentities.contactId })
+      .from(contactIdentities)
+      .where(and(eq(contactIdentities.channel, c.channel), eq(contactIdentities.externalId, recipientId)))
+    let contactId = identity?.contactId
+    if (!contactId) {
+      const [contact] = await tx
+        .insert(contacts)
+        .values({ name: c.fromName ?? null })
+        .returning({ id: contacts.id })
+      if (!contact) throw new Error('contact insert failed')
+      contactId = contact.id
+      await tx.insert(contactIdentities).values({ contactId, channel: c.channel, externalId: recipientId })
+    }
+
+    const [latest] = await tx
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.inboxId, inbox.id), eq(conversations.contactId, contactId)))
+      .orderBy(desc(conversations.lastMessageAt))
+      .limit(1)
+    const now = new Date()
+    const conversation =
+      latest ??
+      (await tx.insert(conversations).values({ inboxId: inbox.id, contactId, lastMessageAt: now }).returning()).at(0)
+    if (!conversation) throw new Error('conversation insert failed')
+
+    await tx.insert(messages).values([
+      {
+        conversationId: conversation.id,
+        direction: 'outbound',
+        senderType: 'system',
+        content: `Commented on a post: “${c.text.slice(0, 200)}”`,
+        status: 'sent',
+        createdAt: new Date(now.getTime() - 1),
+      },
+      {
+        conversationId: conversation.id,
+        direction: 'outbound',
+        senderType: dm.byAi ? 'ai' : 'user',
+        content: dm.text,
+        externalId: dm.externalId,
+        status: 'sent',
+        createdAt: now,
+      },
+    ])
+    await tx.insert(labels).values({ name: LABEL, createdBy: 'system' }).onConflictDoNothing()
+    await tx
+      .update(conversations)
+      .set({
+        lastMessageAt: now,
+        labels: sql`array(select distinct unnest(${conversations.labels} || array[${LABEL}]::text[]))`,
+        // A private reply does not open a messaging window; the customer's answer does.
+        windowExpiresAt: sql`greatest(${conversations.windowExpiresAt}, ${now})`,
+      })
+      .where(eq(conversations.id, conversation.id))
+    return conversation.id
+  })
+}
+
+/** Stores a comment and, when a rule matches, sends the commenter one private message. */
+export async function processComment(db: Db, adapters: Adapters, c: InboundComment) {
+  const [row] = await db
+    .insert(socialComments)
+    .values({
+      channel: c.channel,
+      accountId: c.accountId,
+      commentId: c.commentId,
+      postId: c.postId,
+      parentId: c.parentId ?? null,
+      fromId: c.from,
+      fromName: c.fromName ?? null,
+      text: c.text,
+      dmStatus: 'skipped',
+      createdAt: c.timestamp,
+    })
+    // Meta can send a comment twice; only a failed attempt is tried again.
+    .onConflictDoUpdate({
+      target: socialComments.commentId,
+      set: { dmStatus: 'skipped' },
+      setWhere: sql`${socialComments.dmStatus} = 'failed'`,
+    })
+    .returning({ id: socialComments.id })
+  if (!row) return
+
+  const skip = (reason: string) =>
+    db.update(socialComments).set({ dmError: reason }).where(eq(socialComments.id, row.id))
+  if (Date.now() - c.timestamp.getTime() > PRIVATE_REPLY_DAYS * 24 * 60 * 60 * 1000) return skip('Older than 7 days')
+
+  const rule = await findRule(db, c)
+  if (!rule) return skip('No rule matched')
+  await db.update(socialComments).set({ ruleId: rule.id }).where(eq(socialComments.id, row.id))
+
+  const [recent] = await db
+    .select({ id: socialComments.id })
+    .from(socialComments)
+    .where(
+      and(
+        eq(socialComments.fromId, c.from),
+        eq(socialComments.postId, c.postId),
+        eq(socialComments.dmStatus, 'sent'),
+        ne(socialComments.id, row.id),
+        gt(socialComments.createdAt, new Date(Date.now() - REPEAT_MS)),
+      ),
+    )
+    .limit(1)
+  if (recent) return skip('Already sent this person a DM for this post today')
+
+  const adapter = adapters[c.channel]
+  try {
+    if (!adapter?.sendPrivateReply) throw new ChannelError(`${c.channel} cannot send private replies`, true)
+    const product = await productFacts(db, rule.productId)
+    const values = {
+      name: c.fromName,
+      product: product?.name,
+      price: product?.price,
+      stock: product ? (product.stock > 0 ? `${product.stock} in stock` : 'out of stock') : undefined,
+    }
+    const context: CommentContext = {
+      text: c.text,
+      customerName: c.fromName,
+      product: product && {
+        name: product.name,
+        price: product.price,
+        inStock: product.stock > 0,
+        description: product.description,
+      },
+    }
+    const text = rule.replyMode === 'ai' ? await commentReply(context) : fillCommentMessage(rule.message, values)
+    if (!text) throw new Error('The message came out empty')
+
+    const sent = await adapter.sendPrivateReply({ accountId: c.accountId, commentId: c.commentId, text })
+    if (rule.publicReply && adapter.replyToComment) {
+      // Best effort: the DM is what matters.
+      await adapter
+        .replyToComment({ commentId: c.commentId, text: fillCommentMessage(rule.publicReply, values) })
+        .catch((err) => console.warn('[comments] public reply failed:', err instanceof Error ? err.message : err))
+    }
+    const conversationId = await recordDm(db, c, sent.recipientId ?? c.from, {
+      text,
+      externalId: sent.externalId,
+      byAi: rule.replyMode === 'ai',
+    })
+    await db
+      .update(socialComments)
+      .set({ dmStatus: 'sent', dmError: null, conversationId })
+      .where(eq(socialComments.id, row.id))
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    await db.update(socialComments).set({ dmStatus: 'failed', dmError: message }).where(eq(socialComments.id, row.id))
+    // Network trouble is worth another try; a refusal from Meta is not.
+    if (!(err instanceof ChannelError && err.permanent)) throw err
+  }
+}

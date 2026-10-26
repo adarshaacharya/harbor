@@ -1,4 +1,6 @@
-import type { Attachment, Channel, EmailMeta } from '@omni/shared'
+import type { Attachment, Channel, EmailMeta, SocialPost } from '@omni/shared'
+
+export type { SocialPost }
 
 /** A send that failed. Permanent failures (bad setup, rejected by the channel) are not worth retrying. */
 export class ChannelError extends Error {
@@ -61,7 +63,22 @@ export type ReadUpTo = {
   watermark: Date
 }
 
-export type InboundEvent = InboundMessage | StatusUpdate | TemplateStatusUpdate | ReadUpTo
+/** Someone commented on one of the account's posts (Instagram) or Page posts (Facebook). */
+export type InboundComment = {
+  kind: 'comment'
+  channel: 'instagram' | 'messenger'
+  accountId: string
+  commentId: string
+  postId: string
+  /** Set when the comment answers another comment. */
+  parentId?: string
+  from: string
+  fromName?: string
+  text: string
+  timestamp: Date
+}
+
+export type InboundEvent = InboundMessage | StatusUpdate | TemplateStatusUpdate | ReadUpTo | InboundComment
 
 export type OutboundText = {
   accountId: string
@@ -114,6 +131,18 @@ export interface ChannelAdapter {
   lookupName?(userId: string): Promise<string | undefined>
   /** Email sends text and files together in one message, threaded to the customer's last email. */
   sendEmail?(message: OutboundEmail): Promise<{ externalId: string }>
+  /**
+   * Instagram and Facebook: one DM to someone who commented, allowed once per comment within 7 days.
+   * `recipientId` is their messaging id, for linking the chat that follows.
+   */
+  sendPrivateReply?(message: { accountId: string; commentId: string; text: string }): Promise<{
+    externalId: string
+    recipientId?: string
+  }>
+  /** A public answer under the comment, e.g. "Sent you a DM". */
+  replyToComment?(message: { commentId: string; text: string }): Promise<{ externalId: string }>
+  /** The account's latest posts, for choosing which post a rule watches. */
+  listPosts?(accountId: string, limit: number): Promise<SocialPost[]>
   /** Channels that hold inbound files until we fetch them. */
   downloadMedia?(mediaId: string, maxBytes: number): Promise<DownloadedMedia>
 }

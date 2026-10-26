@@ -19,6 +19,7 @@ import { aiRoutes } from './routes/ai.ts'
 import { apiRoutes } from './routes/api.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
+import { commentRoutes } from './routes/comments.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
@@ -150,6 +151,22 @@ app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
+app.route(
+  '/api/comments',
+  commentRoutes({
+    db,
+    adapters: {
+      messenger: createMetaMessagingAdapter('messenger', {
+        accessToken: process.env.MESSENGER_PAGE_ACCESS_TOKEN,
+        graphVersion: process.env.META_GRAPH_VERSION,
+      }),
+      instagram: createMetaMessagingAdapter('instagram', {
+        accessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
+        graphVersion: process.env.META_GRAPH_VERSION,
+      }),
+    },
+  }),
+)
 app.route(
   '/api/templates',
   templateRoutes({

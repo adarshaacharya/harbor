@@ -1,6 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { type ChannelAdapter, ChannelError, type InboundEvent, type OutboundMedia, type OutboundText } from './types.ts'
+import {
+  type ChannelAdapter,
+  ChannelError,
+  type InboundComment,
+  type InboundEvent,
+  type OutboundMedia,
+  type OutboundText,
+} from './types.ts'
 
 const attachment = z.object({
   type: z.string(),
@@ -23,9 +30,36 @@ const messagingEvent = z.object({
   read: z.object({ watermark: z.number() }).optional(),
 })
 
+// Comment events arrive as "changes": Instagram's field "comments", a Page's field "feed".
+const change = z.object({ field: z.string(), value: z.looseObject({}) })
+const instagramComment = z.object({
+  id: z.string(),
+  text: z.string().default(''),
+  from: z.object({ id: z.string(), username: z.string().optional() }),
+  media: z.object({ id: z.string() }),
+  parent_id: z.string().optional(),
+})
+const pageComment = z.object({
+  item: z.literal('comment'),
+  verb: z.literal('add'),
+  comment_id: z.string(),
+  post_id: z.string(),
+  message: z.string().default(''),
+  from: z.object({ id: z.string(), name: z.string().optional() }),
+  parent_id: z.string().optional(),
+  created_time: z.number().optional(),
+})
+
 const webhook = z.object({
   object: z.string(),
-  entry: z.array(z.object({ id: z.string(), messaging: z.array(messagingEvent).optional() })),
+  entry: z.array(
+    z.object({
+      id: z.string(),
+      time: z.number().optional(),
+      messaging: z.array(messagingEvent).optional(),
+      changes: z.array(change).optional(),
+    }),
+  ),
 })
 
 export type MetaMessagingConfig = {
@@ -38,6 +72,46 @@ export type MetaMessagingConfig = {
 }
 
 const fileType = { image: 'image', video: 'video', audio: 'audio', file: 'document' } as const
+
+type Entry = z.infer<typeof webhook>['entry'][number]
+
+function parseComment(entry: Entry, c: z.infer<typeof change>): InboundComment | undefined {
+  const at = (seconds?: number) => new Date((seconds ?? entry.time ?? Date.now() / 1000) * 1000)
+  if (c.field === 'comments') {
+    const v = instagramComment.safeParse(c.value)
+    if (!v.success) return undefined
+    return {
+      kind: 'comment',
+      channel: 'instagram',
+      accountId: entry.id,
+      commentId: v.data.id,
+      postId: v.data.media.id,
+      parentId: v.data.parent_id,
+      from: v.data.from.id,
+      fromName: v.data.from.username,
+      text: v.data.text,
+      timestamp: at(),
+    }
+  }
+  if (c.field === 'feed') {
+    const v = pageComment.safeParse(c.value)
+    if (!v.success) return undefined
+    return {
+      kind: 'comment',
+      channel: 'messenger',
+      accountId: entry.id,
+      commentId: v.data.comment_id,
+      postId: v.data.post_id,
+      // A Page's top-level comments name the post as their parent.
+      parentId: v.data.parent_id && v.data.parent_id !== v.data.post_id ? v.data.parent_id : undefined,
+      from: v.data.from.id,
+      fromName: v.data.from.name,
+      text: v.data.message,
+      timestamp: at(v.data.created_time),
+    }
+  }
+  return undefined
+}
 
 /**
  * Messenger and Instagram Direct share Meta's Messenger Platform: the same webhook events
@@ -120,8 +194,66 @@ export function createMetaMessagingAdapter(
           }
           if (e.read) events.push({ kind: 'read', channel, from: e.sender.id, watermark: new Date(e.read.watermark) })
         }
+        for (const c of entry.changes ?? []) {
+          const comment = parseComment(entry, c)
+          // The account's own comments (including our public replies) never trigger anything.
+          if (comment && comment.from !== entry.id) events.push(comment)
+        }
       }
       return events
+    },
+
+    async sendPrivateReply({ accountId, commentId, text }) {
+      const body = await graph<{ message_id?: string; recipient_id?: string }>(`${accountId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient: { comment_id: commentId }, message: { text } }),
+      })
+      if (!body.message_id) throw new Error(`${channel} private reply returned no message id`)
+      return { externalId: body.message_id, recipientId: body.recipient_id }
+    },
+
+    async replyToComment({ commentId, text }) {
+      // Instagram answers under a comment with /replies, Facebook with /comments.
+      const path = channel === 'instagram' ? `${commentId}/replies` : `${commentId}/comments`
+      const body = await graph<{ id?: string }>(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      })
+      return { externalId: body.id ?? '' }
+    },
+
+    async listPosts(accountId, limit) {
+      if (channel === 'instagram') {
+        const { data = [] } = await graph<{
+          data?: {
+            id: string
+            caption?: string
+            media_url?: string
+            thumbnail_url?: string
+            permalink?: string
+            timestamp?: string
+          }[]
+        }>(`${accountId}/media?fields=id,caption,media_url,thumbnail_url,permalink,timestamp&limit=${limit}`)
+        return data.map((p) => ({
+          id: p.id,
+          caption: p.caption ?? '',
+          image: p.thumbnail_url ?? p.media_url ?? null,
+          permalink: p.permalink ?? null,
+          createdAt: p.timestamp ?? null,
+        }))
+      }
+      const { data = [] } = await graph<{
+        data?: { id: string; message?: string; full_picture?: string; permalink_url?: string; created_time?: string }[]
+      }>(`${accountId}/posts?fields=id,message,full_picture,permalink_url,created_time&limit=${limit}`)
+      return data.map((p) => ({
+        id: p.id,
+        caption: p.message ?? '',
+        image: p.full_picture ?? null,
+        permalink: p.permalink_url ?? null,
+        createdAt: p.created_time ?? null,
+      }))
     },
 
     sendText: ({ accountId, to, text }: OutboundText) => send(accountId, to, { text }),

@@ -18,6 +18,7 @@ import {
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
 import { mimeTypeOf, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
+import { processComment } from './comments.ts'
 import { routeInbound } from './routing.ts'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -46,6 +47,10 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
     }
     if (item.kind === 'read') {
       await markReadUpTo(db, item.channel, item.from, item.watermark)
+      continue
+    }
+    if (item.kind === 'comment') {
+      await processComment(db, adapters, item)
       continue
     }
     if (item.kind === 'template') {

@@ -1148,3 +1148,78 @@ export type EmailInboxPublic = Pick<
 
 export const AGENT_STATUSES = ['online', 'away'] as const
 export type AgentStatus = (typeof AGENT_STATUSES)[number]
+
+/** Comment-to-DM: which comments get a private message, and what it says. */
+export type CommentRule = {
+  id: string
+  name: string
+  /** Null = Instagram and Facebook. */
+  channel: 'instagram' | 'messenger' | null
+  /** Null = every post. */
+  postId: string | null
+  postCaption: string | null
+  postImage: string | null
+  /** Lowercase words or phrases; empty = any comment. */
+  keywords: string[]
+  /** "template" fills {name} {product} {price} {stock}; "ai" lets the assistant write it. */
+  replyMode: 'template' | 'ai'
+  message: string
+  productId: string | null
+  /** Optional public answer under the comment. */
+  publicReply: string | null
+  enabled: boolean
+  stats: { matched: number; sent: number; replied: number }
+  createdAt: string
+}
+
+export const commentRuleBody = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    channel: z.enum(['instagram', 'messenger']).nullable(),
+    postId: z.string().trim().max(120).nullable(),
+    postCaption: z.string().max(300).nullable().optional(),
+    postImage: z.url().max(2000).nullable().optional(),
+    keywords: z.array(z.string().trim().toLowerCase().min(1).max(60)).max(30),
+    replyMode: z.enum(['template', 'ai']),
+    message: z.string().trim().max(1000),
+    productId: z.uuid().nullable(),
+    publicReply: z.string().trim().max(300).nullable(),
+    enabled: z.boolean(),
+  })
+  .refine((r) => r.replyMode === 'ai' || r.message.length > 0, { message: 'Write the message', path: ['message'] })
+export type CommentRuleBody = z.infer<typeof commentRuleBody>
+
+export type SocialCommentItem = {
+  id: string
+  channel: 'instagram' | 'messenger'
+  postId: string
+  fromName: string | null
+  text: string
+  ruleName: string | null
+  /** sent · failed · skipped (no rule matched, too old, a reply thread) */
+  dmStatus: 'sent' | 'failed' | 'skipped'
+  dmError: string | null
+  conversationId: string | null
+  createdAt: string
+}
+
+/** Fills a rule's fixed message. Unknown placeholders are left as written. */
+export function fillCommentMessage(
+  message: string,
+  values: { name?: string | null; product?: string | null; price?: string | null; stock?: string | null },
+) {
+  return message.replace(/\{(name|product|price|stock)\}/g, (match, key: keyof typeof values) => {
+    const value = values[key]
+    if (key === 'name') return value?.split(' ')[0] || 'there'
+    return value ?? match
+  })
+}
+
+/** A recent Instagram or Facebook post, for choosing which post a comment rule watches. */
+export type SocialPost = {
+  id: string
+  caption: string
+  image: string | null
+  permalink: string | null
+  createdAt: string | null
+}

@@ -5,6 +5,8 @@ import type {
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
+  CommentRule,
+  CommentRuleBody,
   ConfirmOrderBody,
   ConnectEmailBody,
   ContactList,
@@ -38,6 +40,8 @@ import type {
   ReportQuery,
   SendMessageBody,
   SendTemplateBody,
+  SocialCommentItem,
+  SocialPost,
   TeamMember,
   UpdateAiSettingsBody,
   UpdateContactBody,
@@ -385,3 +389,29 @@ export const disconnectInbox = (inboxId: string) =>
 
 export const setMyStatus = (status: 'online' | 'away') =>
   request<{ status: 'online' | 'away' }>('/me/status', { method: 'PUT', body: JSON.stringify({ status }) })
+
+export const commentRulesQuery = queryOptions({
+  queryKey: ['comment-rules'],
+  queryFn: () => request<CommentRule[]>('/comments/rules'),
+})
+
+export const recentCommentsQuery = queryOptions({
+  queryKey: ['comments'],
+  queryFn: () => request<SocialCommentItem[]>('/comments'),
+  refetchInterval: LIVE_INTERVAL_MS,
+})
+
+export const socialPostsQuery = (channel: 'instagram' | 'messenger') =>
+  queryOptions({
+    queryKey: ['social-posts', channel],
+    queryFn: () => request<{ posts: SocialPost[]; error: string | null }>(`/comments/posts?channel=${channel}`),
+    staleTime: 60_000,
+  })
+
+export const saveCommentRule = (body: CommentRuleBody, id?: string) =>
+  request<CommentRule>(id ? `/comments/rules/${id}` : '/comments/rules', {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const deleteCommentRule = (id: string) => request<{ ok: true }>(`/comments/rules/${id}`, { method: 'DELETE' })

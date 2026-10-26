@@ -102,3 +102,28 @@ export async function testModel(model: MastraModelConfig) {
   const result = await agent.generate('Say OK')
   return result.text.trim().slice(0, 100)
 }
+
+export type CommentContext = {
+  text: string
+  customerName?: string
+  /** The product the post is about, when the rule links one. */
+  product?: { name: string; price: string; inStock: boolean; description?: string | null }
+}
+
+/**
+ * Writes the one private message allowed in answer to a public comment. Runs without side effects:
+ * tools that would change data only report back, as in the playground.
+ */
+export async function commentReply(comment: CommentContext) {
+  const agent = getMastra().getAgentById('sales-agent')
+  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos; comment: CommentContext }>()
+  requestContext.set('test', true)
+  requestContext.set('photos', [])
+  requestContext.set('comment', comment)
+  const result = await agent.generate([{ role: 'user', content: comment.text || '(no text)' }], { requestContext })
+  const text = result.steps
+    .map((step) => step.text?.trim())
+    .filter(Boolean)
+    .at(-1)
+  return (text ?? result.text).trim()
+}

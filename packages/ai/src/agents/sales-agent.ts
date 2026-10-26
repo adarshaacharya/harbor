@@ -138,6 +138,21 @@ export const salesAgent = new Agent({
     const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
     const known = profile ? describeProfile(profile) : ''
     const labelNames = (await db.select({ name: labels.name }).from(labels).orderBy(labels.name)).map((l) => l.name)
+    const comment = requestContext.get('comment') as
+      | {
+          customerName?: string
+          product?: { name: string; price: string; inStock: boolean; description?: string | null }
+        }
+      | undefined
+    const commentRules = comment
+      ? [
+          `The customer${comment.customerName ? ` (${comment.customerName})` : ''} wrote the message below as a public comment on the shop's post${comment.product ? ` about ${comment.product.name} (${comment.product.price}, ${comment.product.inStock ? 'in stock' : 'out of stock'})` : ''}. You are writing the one private message Instagram/Facebook allows in reply.`,
+          'Answer their question in 2–4 short lines, friendly, in their language, and end by inviting them to reply (for example to ask their size or to order). Do not mention that this is automated. No markdown.',
+          comment.product?.description ? `Product details: ${comment.product.description}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : ''
     const email =
       requestContext.get('channel') === 'email'
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
@@ -146,6 +161,7 @@ export const salesAgent = new Agent({
       await shopInstructions(settings),
       BASE_INSTRUCTIONS,
       email,
+      commentRules,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile:\n${known || 'Nothing known yet.'}`,
     ]

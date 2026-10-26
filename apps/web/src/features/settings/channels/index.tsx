@@ -151,7 +151,7 @@ const connectSteps: Record<MetaChannel, { env: string[]; fields: string; steps: 
   },
   messenger: {
     env: ['META_APP_SECRET', 'MESSENGER_PAGE_ACCESS_TOKEN'],
-    fields: 'messages, message_deliveries, message_reads',
+    fields: 'messages, message_deliveries, message_reads, feed',
     steps: [
       'In your Meta app, add the Messenger product and connect your Facebook Page.',
       'Generate a Page access token for that Page (pages_messaging permission).',
@@ -159,7 +159,7 @@ const connectSteps: Record<MetaChannel, { env: string[]; fields: string; steps: 
   },
   instagram: {
     env: ['META_APP_SECRET', 'INSTAGRAM_ACCESS_TOKEN', 'PUBLIC_URL'],
-    fields: 'messages, messaging_seen',
+    fields: 'messages, messaging_seen, comments',
     steps: [
       'Make your Instagram a professional account and link it to your Facebook Page.',
       'In your Meta app, add Instagram messaging and generate a token with instagram_manage_messages. PUBLIC_URL must be this server’s public address so photos can be sent.',

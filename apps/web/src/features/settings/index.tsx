@@ -7,6 +7,7 @@ import {
   Clock,
   Cpu,
   FileText,
+  MessageSquareReply,
   Palette,
   Radio,
   Sparkles,
@@ -36,6 +37,7 @@ export function Settings() {
         { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
         { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length },
         { title: 'Templates', href: '/settings/templates', icon: FileText, count: templates?.items.length },
+        { title: 'Comment replies', href: '/settings/comments', icon: MessageSquareReply },
       ],
     },
     {
