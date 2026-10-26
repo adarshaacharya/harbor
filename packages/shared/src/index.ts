@@ -12,12 +12,15 @@ export const QUEUES = {
   aiReply: 'ai.reply',
   sendMessage: 'message.send',
   broadcast: 'broadcast.send',
+  ownerAnswer: 'owner.answer',
 } as const
 
 export type InboundWebhookJob = { eventId: string }
 export type AiReplyJob = { conversationId: string; messageId: string }
 export type SendMessageJob = { messageId: string }
 export type BroadcastJob = { broadcastId: string }
+/** A teammate answered a question the AI asked; the AI passes it on to the customer. */
+export type OwnerAnswerJob = { questionId: string }
 
 /** Images people upload, stored under /uploads, e.g. "/uploads/2f1c….jpg". */
 export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
@@ -255,7 +258,7 @@ export type ProductItem = {
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
 }
 
-export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order', 'payment', 'goal'] as const
+export const NOTIFICATION_KINDS = ['mention', 'assigned', 'handover', 'order', 'payment', 'goal', 'question'] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
 /** One item in a teammate's bell. */
@@ -304,6 +307,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
       }
     case 'goal':
       return { title: `The AI needs you in ${notificationChat(n)}`, body: n.body }
+    case 'question':
+      return { title: `The AI is asking you about ${notificationChat(n)}`, body: n.body }
   }
 }
 
@@ -1587,3 +1592,17 @@ export const telegramDigestBody = z.object({
     .regex(/^\d{2}:\d{2}$/)
     .nullable(),
 })
+
+/** Something only the team can answer (a special price, a custom request) that the AI asked about a chat. */
+export type OwnerQuestion = {
+  id: string
+  conversationId: string
+  question: string
+  status: 'pending' | 'answered' | 'dismissed'
+  answer: string | null
+  answeredBy: string | null
+  createdAt: string
+  answeredAt: string | null
+}
+
+export const answerQuestionBody = z.object({ answer: z.string().trim().min(1, 'Write your answer').max(2000) })

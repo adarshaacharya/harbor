@@ -13,6 +13,8 @@ export type TelegramUpdate = {
     chat: { id: number; type: string }
     from?: { first_name?: string; username?: string }
     text?: string
+    /** Set when they used Telegram's Reply on one of the bot's messages. */
+    reply_to_message?: { message_id: number; text?: string }
   }
   callback_query?: {
     id: string

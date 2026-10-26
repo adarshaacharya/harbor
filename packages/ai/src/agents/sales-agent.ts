@@ -19,6 +19,7 @@ import {
 import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
 import { customTools } from '../custom-tools.ts'
 import {
+  askOwnerTool,
   type ChatGoal,
   type GoalStep,
   goalDoneTool,
@@ -202,6 +203,7 @@ export const salesAgent = new Agent({
         : []
     requestContext.set('chatGoals', chatGoals)
     const goal = requestContext.get('goal') as GoalStep | undefined
+    const ownerAnswer = requestContext.get('ownerAnswer') as { question: string; answer: string } | undefined
     const goalRules = goal
       ? [
           `GOAL STEP: you are working on this goal on your own, not answering a new message: "${goal.objective}". This would be message ${goal.attempt} of at most ${goal.maxAttempts}. The last user turn is a note about the goal, not the customer's words.`,
@@ -225,6 +227,9 @@ export const salesAgent = new Agent({
       commentRules,
       followUpRules,
       goalRules,
+      ownerAnswer
+        ? `THE TEAM ANSWERED: you asked the team "${ownerAnswer.question}" and they answered: "${ownerAnswer.answer}". Pass this on to the customer in your own words, in their language, and carry on from there (e.g. offer to place the order). Do not say it came from a system. The last user turn is a note about this, not the customer's words.`
+        : '',
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile:\n${known || 'Nothing known yet.'}`,
     ]
@@ -237,6 +242,7 @@ export const salesAgent = new Agent({
     ...(await customTools()),
     goalDoneTool,
     notifyWhenBackTool,
+    askOwnerTool,
     // Waiting or giving up only make sense while working on a goal.
     ...(requestContext.get('goal') ? { goalWaitTool, goalGiveUpTool } : {}),
     searchProductsTool,

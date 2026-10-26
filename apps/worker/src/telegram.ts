@@ -2,6 +2,7 @@ import { askShopAssistant } from '@omni/ai'
 import { escapeTelegram, TelegramError, type TelegramUpdate, telegram, toTelegramHtml } from '@omni/channels'
 import {
   and,
+  answerQuestion,
   assistantTurns,
   confirmOrder,
   type Db,
@@ -14,13 +15,14 @@ import {
   inShop,
   members,
   OrderError,
+  ownerQuestions,
   requireShopId,
   sql,
   telegramBots,
   telegramLinks,
   users,
 } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import type { PgBoss } from 'pg-boss'
 
@@ -113,6 +115,26 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, text: stri
   await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
 }
 
+/** Question alerts end with this tag, so a Reply to one finds its question. */
+export const QUESTION_TAG = /#Q([0-9a-f]{8})\b/
+
+async function answerOnTelegram(db: Db, boss: PgBoss, bot: Bot, chatId: string, shortId: string, answer: string) {
+  const teammate = await linkedTeammate(db, chatId)
+  if (!teammate) return
+  const [question] = await db
+    .select({ id: ownerQuestions.id, status: ownerQuestions.status })
+    .from(ownerQuestions)
+    .where(sql`${ownerQuestions.id}::text like ${`${shortId}%`}`)
+  if (!question) return telegram.sendMessage(bot.token, chatId, 'I could not find that question any more.')
+  const answered = await answerQuestion(db, question.id, answer.slice(0, 2000), {
+    id: teammate.id,
+    name: teammate.name,
+  })
+  if (!answered) return telegram.sendMessage(bot.token, chatId, 'Someone already answered that one. Thanks!')
+  await boss.send(QUEUES.ownerAnswer, { questionId: question.id } satisfies OwnerAnswerJob, { retryLimit: 2 })
+  await telegram.sendMessage(bot.token, chatId, '👍 Thanks, I’ll pass that on to the customer.')
+}
+
 /** Buttons on alerts, e.g. "Confirm order". Checked against the teammate's role in the shop. */
 async function button(db: Db, bot: Bot, update: NonNullable<TelegramUpdate['callback_query']>) {
   const chatId = String(update.message?.chat.id ?? update.from.id)
@@ -149,6 +171,9 @@ async function handle(db: Db, boss: PgBoss, bot: Bot, update: TelegramUpdate) {
   // Private chats only: the bot is a one-to-one line, not a group member.
   if (!message?.text || message.chat.type !== 'private') return
   const chatId = String(message.chat.id)
+  // A Reply to a question the AI asked: that is the answer.
+  const asked = message.reply_to_message?.text?.match(QUESTION_TAG)
+  if (asked?.[1]) return answerOnTelegram(db, boss, bot, chatId, asked[1], message.text)
   const start = message.text.match(/^\/start(?:\s+(\S+))?/)
   if (start) {
     if (start[1]) return linkChat(db, bot, chatId, start[1], message.from?.first_name ?? message.from?.username ?? '')

@@ -732,6 +732,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'order',
   'payment',
   'goal',
+  'question',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -927,4 +928,26 @@ export const assistantTurns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('assistant_turns_user_idx').on(t.userId, t.createdAt)],
+)
+
+/**
+ * A question the AI asked the team about a chat, e.g. a wholesale price. A teammate answers in the app or
+ * by replying on Telegram, and the AI passes the answer on to the customer.
+ */
+export const ownerQuestions = pgTable(
+  'owner_questions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    question: text('question').notNull(),
+    status: text('status').$type<'pending' | 'answered' | 'dismissed'>().notNull().default('pending'),
+    answer: text('answer'),
+    answeredByUserId: text('answered_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('owner_questions_conversation_idx').on(t.conversationId, t.status)],
 )

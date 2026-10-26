@@ -49,6 +49,7 @@ import {
 import { cn } from '@/lib/utils'
 import { GiveGoalDialog } from '../goals/give-goal-dialog'
 import { GoalBar } from '../goals/goal-bar'
+import { QuestionBar } from '../goals/question-bar'
 import { CustomerOrders } from '../orders/customer-orders'
 import { TemplatePicker } from '../templates/template-picker'
 import { MessageAttachments } from './attachments'
@@ -324,6 +325,7 @@ export function ConversationView() {
 
         <FollowUpBar conversationId={conversationId} />
         <GoalBar conversationId={conversationId} />
+        <QuestionBar conversationId={conversationId} />
         <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
         <GiveGoalDialog conversationId={conversationId} open={givingGoal} onOpenChange={setGivingGoal} />
         {ability.can('create', 'Message') && (

@@ -33,6 +33,7 @@ import { paymentRoutes } from './routes/payments.ts'
 import { playbookRoutes } from './routes/playbooks.ts'
 import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
+import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { teamRoutes } from './routes/team.ts'
@@ -166,6 +167,7 @@ app.use('/ws', requireSession)
 app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
+app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/telegram', telegramRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))

@@ -3,9 +3,11 @@ import {
   and,
   type Db,
   decryptSecret,
+  desc,
   eq,
   loadNotifications,
   notifications,
+  ownerQuestions,
   telegramBots,
   telegramLinks,
 } from '@omni/db'
@@ -35,10 +37,16 @@ export async function telegramNotification(db: Db, notificationId: string) {
   const buttons: TelegramButton[] = []
   if (item.kind === 'order' && row.orderId) buttons.push({ text: '✅ Confirm order', data: `confirm:${row.orderId}` })
   buttons.push({ text: 'Open', url: `${publicUrl()}${notificationPath(item)}` })
-  await telegram.sendMessage(
-    decryptSecret(bot.tokenEncrypted),
-    link.chatId,
-    `<b>${escapeTelegram(title)}</b>${body ? `\n${escapeTelegram(body)}` : ''}`,
-    [buttons],
-  )
+  let text = `<b>${escapeTelegram(title)}</b>${body ? `\n${escapeTelegram(body)}` : ''}`
+  // A question: a Reply to this message is the answer (the worker finds it by the tag).
+  if (item.kind === 'question' && item.conversation) {
+    const [question] = await db
+      .select({ id: ownerQuestions.id })
+      .from(ownerQuestions)
+      .where(and(eq(ownerQuestions.conversationId, item.conversation.id), eq(ownerQuestions.status, 'pending')))
+      .orderBy(desc(ownerQuestions.createdAt))
+      .limit(1)
+    if (question) text += `\n\n↩️ <i>Reply to this message with your answer.</i> #Q${question.id.slice(0, 8)}`
+  }
+  await telegram.sendMessage(decryptSecret(bot.tokenEncrypted), link.chatId, text, [buttons])
 }

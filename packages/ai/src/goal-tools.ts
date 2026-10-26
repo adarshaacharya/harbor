@@ -1,5 +1,5 @@
 import { createTool } from '@mastra/core/tools'
-import { and, endGoal, eq, getAutopilot, getDb, goals, searchProducts, startGoal } from '@omni/db'
+import { and, askOwner, endGoal, eq, getAutopilot, getDb, goals, searchProducts, startGoal } from '@omni/db'
 import { z } from 'zod'
 
 type ToolContext = { requestContext?: { get(key: string): unknown; set(key: string, value: unknown): void } }
@@ -117,6 +117,32 @@ export const notifyWhenBackTool = createTool({
       deadlineAt: new Date(Date.now() + 30 * 86_400_000),
       createdBy: 'ai',
     })
+    return { ok: true }
+  },
+})
+
+export const askOwnerTool = createTool({
+  id: 'ask-owner',
+  description:
+    'Ask the shop team something only they can decide or know: a special or wholesale price, a discount, a custom ' +
+    'order, delivery somewhere unusual, a stock question not in the catalogue. They get it on their phone; when ' +
+    'they answer you will pass it on in this chat. Tell the customer you are checking with the team. Do not use it ' +
+    'for things your tools or knowledge already answer.',
+  inputSchema: z.object({
+    question: z
+      .string()
+      .min(10)
+      .max(400)
+      .describe(
+        'Self-contained, with the details the owner needs, e.g. "Sita wants 20 cotton kurtas (blue, M) for her boutique. What price per piece?"',
+      ),
+  }),
+  outputSchema: z.object({ ok: z.boolean() }),
+  execute: async ({ question }, context) => {
+    if (isTest(context)) return { ok: true }
+    const conversationId = context.requestContext?.get('conversationId') as string | undefined
+    if (!conversationId) return { ok: false }
+    await askOwner(getDb(), conversationId, question)
     return { ok: true }
   },
 })

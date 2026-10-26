@@ -46,6 +46,7 @@ import type {
   OrderActionBody,
   OrderStatus,
   OrderView,
+  OwnerQuestion,
   PaymentSettings,
   Playbook,
   PlaybookBody,
@@ -629,3 +630,17 @@ export const unlinkTelegram = (userId?: string) =>
   request<{ ok: true }>(userId ? `/telegram/links/${userId}` : '/telegram/link', { method: 'DELETE' })
 
 export const testTelegram = () => request<{ ok: true }>('/telegram/test', { method: 'POST' })
+
+// --- Questions the AI asked the team -------------------------------------------------------------
+
+export const questionsQuery = (conversationId: string) =>
+  queryOptions({
+    queryKey: ['questions', conversationId],
+    queryFn: () => request<OwnerQuestion[]>(`/questions?conversationId=${conversationId}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const answerQuestion = (id: string, answer: string) =>
+  request<{ ok: true }>(`/questions/${id}/answer`, { method: 'POST', body: JSON.stringify({ answer }) })
+
+export const dismissQuestion = (id: string) => request<{ ok: true }>(`/questions/${id}/dismiss`, { method: 'POST' })

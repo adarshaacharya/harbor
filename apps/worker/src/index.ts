@@ -4,15 +4,23 @@ import {
   createWhatsAppAdapter,
   createWidgetAdapter,
 } from '@omni/channels'
-import { broadcasts, conversations, getDb, inShop, messages, shopOf } from '@omni/db'
+import { broadcasts, conversations, getDb, inShop, messages, ownerQuestions, shopOf } from '@omni/db'
 import { checkOpenAttempts } from '@omni/payments/service'
-import { type AiReplyJob, type BroadcastJob, type InboundWebhookJob, QUEUES, type SendMessageJob } from '@omni/shared'
+import {
+  type AiReplyJob,
+  type BroadcastJob,
+  type InboundWebhookJob,
+  type OwnerAnswerJob,
+  QUEUES,
+  type SendMessageJob,
+} from '@omni/shared'
 import { PgBoss } from 'pg-boss'
 import { processBroadcast } from './broadcast.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
+import { relayOwnerAnswer } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { startTelegram } from './telegram.ts'
 
@@ -54,6 +62,11 @@ await boss.work<SendMessageJob>(QUEUES.sendMessage, async ([job]) => {
 await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
   const shop = job && (await shopOf(db, broadcasts, job.data.broadcastId))
   if (job && shop) await inShop(shop, () => processBroadcast(db, boss, job.data.broadcastId))
+})
+
+await boss.work<OwnerAnswerJob>(QUEUES.ownerAnswer, async ([job]) => {
+  const shop = job && (await shopOf(db, ownerQuestions, job.data.questionId))
+  if (job && shop) await inShop(shop, () => relayOwnerAnswer(db, boss, job.data.questionId))
 })
 
 const stopEmail = startEmailPolling(db, boss)

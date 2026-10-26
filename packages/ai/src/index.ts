@@ -57,6 +57,8 @@ export type ReplyInput = AgentContext & {
   followUp?: string
   /** Set for a goal step: the goal the AI works on (see goal-tools.ts). */
   goal?: GoalStep
+  /** Set when passing on a teammate's answer to a question the AI asked. */
+  ownerAnswer?: { question: string; answer: string }
 }
 
 /**
@@ -64,7 +66,15 @@ export type ReplyInput = AgentContext & {
  * History comes from our messages table rather than Mastra memory, so replies a teammate sent and
  * messages that arrived while the AI was off are part of what the AI sees.
  */
-export async function generateReply({ conversationId, contactId, channel, history, followUp, goal }: ReplyInput) {
+export async function generateReply({
+  conversationId,
+  contactId,
+  channel,
+  history,
+  followUp,
+  goal,
+  ownerAnswer,
+}: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
   const requestContext = new RequestContext<
     AgentContext & {
@@ -74,6 +84,7 @@ export async function generateReply({ conversationId, contactId, channel, histor
       goal?: GoalStep
       goalDecision?: GoalDecision
       chatGoals?: unknown
+      ownerAnswer?: { question: string; answer: string }
     }
   >()
   requestContext.set('conversationId', conversationId)
@@ -81,6 +92,7 @@ export async function generateReply({ conversationId, contactId, channel, histor
   if (channel) requestContext.set('channel', channel)
   if (followUp) requestContext.set('followUp', followUp)
   if (goal) requestContext.set('goal', goal)
+  if (ownerAnswer) requestContext.set('ownerAnswer', ownerAnswer)
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
 
