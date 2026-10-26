@@ -2,14 +2,18 @@ import {
   type BroadcastAudience,
   type BroadcastVariable,
   broadcastValue,
+  createBroadcastBody,
   type MessageTemplate,
   templateVariables,
 } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Users } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -55,16 +59,41 @@ function variablesFor(template: MessageTemplate | undefined) {
   }
 }
 
+// The server's rules, plus what the form needs before it can send: every "same for all" value filled in,
+// a label when sending to one, and a time in the future when scheduling.
+const variable = z
+  .object({ source: z.enum(['first_name', 'name', 'text']), text: z.string().trim().max(200).optional() })
+  .refine((v) => v.source !== 'text' || v.text?.trim(), 'Fill this in')
+const broadcastForm = z
+  .object({
+    name: createBroadcastBody.shape.name,
+    inboxId: z.string(),
+    templateId: z.string().min(1, 'Choose an approved template'),
+    variables: z.object({ header: z.array(variable).max(1), body: z.array(variable).max(20) }),
+    audienceType: z.enum(['all', 'buyers', 'leads', 'label']),
+    label: z.string().max(60),
+    when: z.enum(['now', 'later']),
+    scheduledAt: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.audienceType === 'label' && !v.label)
+      ctx.addIssue({ code: 'custom', path: ['label'], message: 'Choose a label' })
+    if (v.when === 'later' && !(v.scheduledAt && new Date(v.scheduledAt) > new Date()))
+      ctx.addIssue({ code: 'custom', path: ['scheduledAt'], message: 'Pick a time in the future' })
+  })
+
 function VariableInput({
   label,
   value,
   onChange,
   id,
+  invalid,
 }: {
   label: string
   value: BroadcastVariable
   onChange: (v: BroadcastVariable) => void
   id: string
+  invalid?: boolean
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -92,6 +121,7 @@ function VariableInput({
             placeholder="e.g. 20% off"
             value={value.text ?? ''}
             onChange={(e) => onChange({ ...value, text: e.target.value })}
+            aria-invalid={invalid}
           />
         ) : (
           <span id={id} className="flex h-9 items-center text-xs text-muted-foreground">
@@ -110,47 +140,12 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
   const { data: labels = [] } = useQuery(labelsQuery)
   const whatsapp = inboxes.filter((i) => i.channel === 'whatsapp')
   const approved = (templates?.items ?? []).filter((t) => t.status === 'APPROVED')
-
-  const [name, setName] = useState('')
-  const [inboxId, setInboxId] = useState(whatsapp[0]?.id ?? '')
-  const [templateId, setTemplateId] = useState('')
-  const template = approved.find((t) => t.id === templateId)
-  const [variables, setVariables] = useState(variablesFor(undefined))
-  const [audienceType, setAudienceType] = useState<AudienceType>('all')
-  const [label, setLabel] = useState(labels[0]?.name ?? '')
-  const [when, setWhen] = useState<'now' | 'later'>('now')
-  const [scheduledAt, setScheduledAt] = useState('')
   const [confirming, setConfirming] = useState(false)
 
-  const audience: BroadcastAudience = audienceType === 'label' ? { type: 'label', label } : { type: audienceType }
-  const { data: reach } = useQuery({
-    ...audienceCountQuery(
-      audience.type === 'label' ? { type: 'label', label: audience.label } : { type: audience.type },
-    ),
-    enabled: audience.type !== 'label' || Boolean(audience.label),
-  })
-  const count = reach?.count ?? 0
-  const filled = [...variables.header, ...variables.body].every((v) => v.source !== 'text' || v.text?.trim())
-  const laterOk = when === 'now' || (scheduledAt && new Date(scheduledAt) > new Date())
-  const ready = name.trim() && inboxId && template && filled && laterOk && count > 0
-
-  const sample = {
-    header: variables.header.map((v) => broadcastValue(v, SAMPLE_NAME)),
-    body: variables.body.map((v) => broadcastValue(v, SAMPLE_NAME)),
-  }
-
   const send = useMutation({
-    mutationFn: () =>
-      createBroadcast({
-        name: name.trim(),
-        inboxId,
-        templateId,
-        variables,
-        audience,
-        scheduledAt: when === 'later' ? new Date(scheduledAt).toISOString() : undefined,
-      }),
-    onSuccess: () => {
-      toast.success(when === 'now' ? `Sending to ${count} customers` : 'Broadcast scheduled')
+    mutationFn: createBroadcast,
+    onSuccess: (_, body) => {
+      toast.success(body.scheduledAt ? 'Broadcast scheduled' : `Sending to ${count} customers`)
       void queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
       onClose()
     },
@@ -159,203 +154,272 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
       toast.error(err.message)
     },
   })
+  // Submitting only checks the form; the broadcast goes out from the confirmation that follows.
+  const form = useAppForm({
+    defaultValues: {
+      name: '',
+      inboxId: whatsapp[0]?.id ?? '',
+      templateId: '',
+      variables: variablesFor(undefined),
+      audienceType: 'all' as AudienceType,
+      label: labels[0]?.name ?? '',
+      when: 'now' as 'now' | 'later',
+      scheduledAt: '',
+    },
+    validators: { onChange: broadcastForm },
+    onSubmit: () => setConfirming(true),
+  })
+  const values = useStore(form.store, (st) => st.values)
+  const submitted = useStore(form.store, (st) => st.submissionAttempts > 0)
+  const { variables, audienceType, when, scheduledAt } = values
+  const template = approved.find((t) => t.id === values.templateId)
+  const invalid = (meta: { isBlurred: boolean; isValid: boolean }) => (meta.isBlurred || submitted) && !meta.isValid
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (ready) setConfirming(true)
+  const audience: BroadcastAudience =
+    audienceType === 'label' ? { type: 'label', label: values.label } : { type: audienceType }
+  const { data: reach } = useQuery({
+    ...audienceCountQuery(
+      audience.type === 'label' ? { type: 'label', label: audience.label } : { type: audience.type },
+    ),
+    enabled: audience.type !== 'label' || Boolean(audience.label),
+  })
+  const count = reach?.count ?? 0
+
+  const sample = {
+    header: variables.header.map((v) => broadcastValue(v, SAMPLE_NAME)),
+    body: variables.body.map((v) => broadcastValue(v, SAMPLE_NAME)),
   }
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        <form onSubmit={onSubmit} className="flex flex-col gap-6">
-          <DialogHeader>
-            <DialogTitle>New broadcast</DialogTitle>
-            <DialogDescription>
-              Replies land in each customer’s chat, where the AI or your team picks them up.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="bc-name">Name</FieldLabel>
-                <Input
-                  id="bc-name"
-                  required
-                  maxLength={120}
-                  placeholder="Dashain offer"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <FieldDescription>Only your team sees it.</FieldDescription>
-              </Field>
-              {whatsapp.length > 1 && (
-                <Field>
-                  <FieldLabel htmlFor="bc-inbox">Send from</FieldLabel>
-                  <Select value={inboxId} onValueChange={setInboxId}>
-                    <SelectTrigger id="bc-inbox" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {whatsapp.map((i) => (
-                        <SelectItem key={i.id} value={i.id}>
-                          {i.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-              <Field>
-                <FieldLabel htmlFor="bc-template">Template</FieldLabel>
-                <Select
-                  value={templateId}
-                  onValueChange={(id) => {
-                    setTemplateId(id)
-                    setVariables(variablesFor(approved.find((t) => t.id === id)))
+        <form.AppForm>
+          <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+            <DialogHeader>
+              <DialogTitle>New broadcast</DialogTitle>
+              <DialogDescription>
+                Replies land in each customer’s chat, where the AI or your team picks them up.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
+              <FieldGroup>
+                <form.AppField name="name">
+                  {(field) => (
+                    <field.TextField
+                      label="Name"
+                      required
+                      maxLength={120}
+                      placeholder="Dashain offer"
+                      description="Only your team sees it."
+                    />
+                  )}
+                </form.AppField>
+                {whatsapp.length > 1 && (
+                  <form.AppField name="inboxId">
+                    {(field) => (
+                      <field.SelectField
+                        label="Send from"
+                        options={whatsapp.map((i) => ({ value: i.id, label: i.name }))}
+                      />
+                    )}
+                  </form.AppField>
+                )}
+                <form.AppField
+                  name="templateId"
+                  listeners={{
+                    onChange: ({ value }) =>
+                      form.setFieldValue('variables', variablesFor(approved.find((t) => t.id === value))),
                   }}
                 >
-                  <SelectTrigger id="bc-template" className="w-full">
-                    <SelectValue placeholder="Choose an approved template" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {approved.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        <span className="font-mono text-xs">{t.name}</span>
-                        <span className="text-muted-foreground">· {t.language}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              {variables.header.length + variables.body.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  {variables.header.map((v, i) => (
-                    <VariableInput
-                      // biome-ignore lint/suspicious/noArrayIndexKey: one input per variable position
-                      key={`h${i}`}
-                      id={`bc-h${i}`}
-                      label={`Header {{${i + 1}}}`}
-                      value={v}
-                      onChange={(next) =>
-                        setVariables({ ...variables, header: variables.header.map((x, j) => (j === i ? next : x)) })
-                      }
+                  {(field) => (
+                    <field.SelectField
+                      label="Template"
+                      placeholder="Choose an approved template"
+                      options={approved.map((t) => ({
+                        value: t.id,
+                        label: (
+                          <>
+                            <span className="font-mono text-xs">{t.name}</span>
+                            <span className="text-muted-foreground">· {t.language}</span>
+                          </>
+                        ),
+                      }))}
                     />
-                  ))}
-                  {variables.body.map((v, i) => (
-                    <VariableInput
-                      // biome-ignore lint/suspicious/noArrayIndexKey: one input per variable position
-                      key={`b${i}`}
-                      id={`bc-b${i}`}
-                      label={`{{${i + 1}}}`}
-                      value={v}
-                      onChange={(next) =>
-                        setVariables({ ...variables, body: variables.body.map((x, j) => (j === i ? next : x)) })
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-
-              <Field>
-                <FieldLabel>Who gets it</FieldLabel>
-                <RadioGroup
-                  value={audienceType}
-                  onValueChange={(v) => setAudienceType(v as AudienceType)}
-                  className="gap-2.5"
-                >
-                  {(
-                    [
-                      { value: 'all', label: 'All customers' },
-                      { value: 'buyers', label: 'Buyers', hint: 'ordered at least once' },
-                      { value: 'leads', label: 'Leads', hint: 'chatted, not ordered yet' },
-                      { value: 'label', label: 'Customers with a label' },
-                    ] as const
-                  ).map((o) => (
-                    <div key={o.value} className="flex items-center gap-2.5">
-                      <RadioGroupItem id={`bc-aud-${o.value}`} value={o.value} />
-                      <label htmlFor={`bc-aud-${o.value}`} className="text-[13px]">
-                        {o.label}
-                        {'hint' in o && <span className="text-muted-foreground"> · {o.hint}</span>}
-                      </label>
-                    </div>
-                  ))}
-                </RadioGroup>
-                {audienceType === 'label' && (
-                  <Select value={label} onValueChange={setLabel}>
-                    <SelectTrigger aria-label="Label" className="ms-6.5 w-56">
-                      <SelectValue placeholder="Choose a label" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {labels.map((l) => (
-                        <SelectItem key={l.id} value={l.name}>
-                          {l.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                <p
-                  className={cn(
-                    'mt-1 flex items-center gap-1.5 text-[13px]',
-                    count ? 'text-foreground' : 'text-muted-foreground',
                   )}
-                >
-                  <Users className="size-3.5" />
-                  Reaches <span className="font-semibold tabular-nums">{count}</span>{' '}
-                  {count === 1 ? 'customer' : 'customers'} on WhatsApp. Opted-out customers are left out.
-                </p>
-              </Field>
-
-              <Field>
-                <FieldLabel>When</FieldLabel>
-                <RadioGroup value={when} onValueChange={(v) => setWhen(v as typeof when)} className="flex gap-5">
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem id="bc-now" value="now" />
-                    <label htmlFor="bc-now" className="text-[13px]">
-                      Send now
-                    </label>
+                </form.AppField>
+                {variables.header.length + variables.body.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    {variables.header.map((_, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: template variables are positional ({{1}}, {{2}})
+                      <form.Field key={`h${i}`} name={`variables.header[${i}]`}>
+                        {(field) => (
+                          <VariableInput
+                            id={`bc-h${i}`}
+                            label={`Header {{${i + 1}}}`}
+                            value={field.state.value}
+                            onChange={field.handleChange}
+                            invalid={submitted && !field.state.meta.isValid}
+                          />
+                        )}
+                      </form.Field>
+                    ))}
+                    {variables.body.map((_, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: template variables are positional ({{1}}, {{2}})
+                      <form.Field key={`b${i}`} name={`variables.body[${i}]`}>
+                        {(field) => (
+                          <VariableInput
+                            id={`bc-b${i}`}
+                            label={`{{${i + 1}}}`}
+                            value={field.state.value}
+                            onChange={field.handleChange}
+                            invalid={submitted && !field.state.meta.isValid}
+                          />
+                        )}
+                      </form.Field>
+                    ))}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem id="bc-later" value="later" />
-                    <label htmlFor="bc-later" className="text-[13px]">
-                      Schedule
-                    </label>
-                  </div>
-                </RadioGroup>
-                {when === 'later' && (
-                  <Input
-                    type="datetime-local"
-                    aria-label="Send at"
-                    value={scheduledAt}
-                    min={format(new Date(Date.now() + 60_000), "yyyy-MM-dd'T'HH:mm")}
-                    onChange={(e) => setScheduledAt(e.target.value)}
-                    className="w-60"
-                  />
                 )}
-              </Field>
-            </FieldGroup>
 
-            <div className="flex flex-col gap-2 md:sticky md:top-0 md:self-start">
-              <span className="text-xs font-medium text-muted-foreground">Preview for {SAMPLE_NAME}</span>
-              <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
-                {template ? (
-                  <TemplatePreview components={template.components} params={sample} />
-                ) : (
-                  <p className="py-8 text-center text-xs text-muted-foreground">Choose a template to preview it.</p>
-                )}
+                <Field>
+                  <FieldLabel>Who gets it</FieldLabel>
+                  <form.Field name="audienceType">
+                    {(field) => (
+                      <RadioGroup
+                        value={field.state.value}
+                        onValueChange={(v) => field.handleChange(v as AudienceType)}
+                        className="gap-2.5"
+                      >
+                        {(
+                          [
+                            { value: 'all', label: 'All customers' },
+                            { value: 'buyers', label: 'Buyers', hint: 'ordered at least once' },
+                            { value: 'leads', label: 'Leads', hint: 'chatted, not ordered yet' },
+                            { value: 'label', label: 'Customers with a label' },
+                          ] as const
+                        ).map((o) => (
+                          <div key={o.value} className="flex items-center gap-2.5">
+                            <RadioGroupItem id={`bc-aud-${o.value}`} value={o.value} />
+                            <label htmlFor={`bc-aud-${o.value}`} className="text-[13px]">
+                              {o.label}
+                              {'hint' in o && <span className="text-muted-foreground"> · {o.hint}</span>}
+                            </label>
+                          </div>
+                        ))}
+                      </RadioGroup>
+                    )}
+                  </form.Field>
+                  {audienceType === 'label' && (
+                    <form.Field name="label">
+                      {(field) => (
+                        <>
+                          <Select
+                            value={field.state.value}
+                            onValueChange={(v) => {
+                              field.handleChange(v)
+                              field.handleBlur()
+                            }}
+                          >
+                            <SelectTrigger
+                              aria-label="Label"
+                              aria-invalid={invalid(field.state.meta)}
+                              className="ms-6.5 w-56"
+                            >
+                              <SelectValue placeholder="Choose a label" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {labels.map((l) => (
+                                <SelectItem key={l.id} value={l.name}>
+                                  {l.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {invalid(field.state.meta) && (
+                            <FieldError className="ms-6.5" errors={field.state.meta.errors} />
+                          )}
+                        </>
+                      )}
+                    </form.Field>
+                  )}
+                  <p
+                    className={cn(
+                      'mt-1 flex items-center gap-1.5 text-[13px]',
+                      count ? 'text-foreground' : 'text-muted-foreground',
+                    )}
+                  >
+                    <Users className="size-3.5" />
+                    Reaches <span className="font-semibold tabular-nums">{count}</span>{' '}
+                    {count === 1 ? 'customer' : 'customers'} on WhatsApp. Opted-out customers are left out.
+                  </p>
+                </Field>
+
+                <Field>
+                  <FieldLabel>When</FieldLabel>
+                  <form.Field name="when">
+                    {(field) => (
+                      <RadioGroup
+                        value={field.state.value}
+                        onValueChange={(v) => field.handleChange(v as typeof when)}
+                        className="flex gap-5"
+                      >
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem id="bc-now" value="now" />
+                          <label htmlFor="bc-now" className="text-[13px]">
+                            Send now
+                          </label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem id="bc-later" value="later" />
+                          <label htmlFor="bc-later" className="text-[13px]">
+                            Schedule
+                          </label>
+                        </div>
+                      </RadioGroup>
+                    )}
+                  </form.Field>
+                  {when === 'later' && (
+                    <form.Field name="scheduledAt">
+                      {(field) => (
+                        <>
+                          <Input
+                            type="datetime-local"
+                            aria-label="Send at"
+                            value={field.state.value}
+                            min={format(new Date(Date.now() + 60_000), "yyyy-MM-dd'T'HH:mm")}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            aria-invalid={invalid(field.state.meta)}
+                            className="w-60"
+                          />
+                          {invalid(field.state.meta) && <FieldError errors={field.state.meta.errors} />}
+                        </>
+                      )}
+                    </form.Field>
+                  )}
+                </Field>
+              </FieldGroup>
+
+              <div className="flex flex-col gap-2 md:sticky md:top-0 md:self-start">
+                <span className="text-xs font-medium text-muted-foreground">Preview for {SAMPLE_NAME}</span>
+                <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
+                  {template ? (
+                    <TemplatePreview components={template.components} params={sample} />
+                  ) : (
+                    <p className="py-8 text-center text-xs text-muted-foreground">Choose a template to preview it.</p>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!ready}>
-              {when === 'now' ? `Send to ${count}` : 'Schedule'}
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={onClose}>
+                Cancel
+              </Button>
+              <form.SubmitButton disabled={!values.inboxId || count === 0}>
+                {when === 'now' ? `Send to ${count}` : 'Schedule'}
+              </form.SubmitButton>
+            </DialogFooter>
+          </form>
+        </form.AppForm>
       </DialogContent>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
@@ -373,7 +437,19 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Not yet</AlertDialogCancel>
-            <AlertDialogAction onClick={() => send.mutate()} disabled={send.isPending}>
+            <AlertDialogAction
+              onClick={() =>
+                send.mutate({
+                  name: values.name.trim(),
+                  inboxId: values.inboxId,
+                  templateId: values.templateId,
+                  variables,
+                  audience,
+                  scheduledAt: when === 'later' ? new Date(scheduledAt).toISOString() : undefined,
+                })
+              }
+              disabled={send.isPending}
+            >
               {send.isPending && <Spinner data-icon="inline-start" />}
               {when === 'now' ? 'Send broadcast' : 'Schedule'}
             </AlertDialogAction>

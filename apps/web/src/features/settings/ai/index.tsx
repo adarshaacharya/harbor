@@ -1,17 +1,22 @@
-import { AI_TONES, type AiSettings, type AiTone, type BusinessProfile, type UpdateAiSettingsBody } from '@omni/shared'
+import {
+  AI_TONES,
+  type AiSettings,
+  type AiTone,
+  type BusinessProfile,
+  type UpdateAiSettingsBody,
+  updateAiSettingsBody,
+} from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { BookOpen, Cpu, MessageSquareText } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
 import { aiSettingsQuery, knowledgeQuery, updateAiSettings } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -56,6 +61,16 @@ const BUSINESS: { key: keyof BusinessProfile; label: string; placeholder: string
 ]
 
 type Draft = Required<Omit<UpdateAiSettingsBody, 'enabled'>> & { business: BusinessProfile }
+
+const rules = updateAiSettingsBody.shape
+const aiForm = z.object({
+  assistantName: rules.assistantName.unwrap(),
+  tone: rules.tone.unwrap(),
+  language: rules.language.unwrap(),
+  instructions: rules.instructions.unwrap(),
+  avoid: rules.avoid.unwrap(),
+  business: rules.business.unwrap(),
+})
 
 const draftOf = (s: AiSettings): Draft => ({
   assistantName: s.assistantName,
@@ -105,27 +120,31 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
 function AiForm({ settings, canEdit }: { settings: AiSettings; canEdit: boolean }) {
   const queryClient = useQueryClient()
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
-  const [draft, setDraft] = useState(() => draftOf(settings))
   const saved = draftOf(settings)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }))
-  const setBusiness = (key: keyof BusinessProfile, value: string) =>
-    setDraft((d) => ({ ...d, business: { ...d.business, [key]: value } }))
 
   const onSaved = (next: AiSettings) => queryClient.setQueryData(aiSettingsQuery.queryKey, next)
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: (draft: Draft) => {
       // Empty fields are dropped so the prompt never says "Opening hours:" with nothing after it.
       const business = Object.fromEntries(Object.entries(draft.business).filter(([, v]) => v?.trim()))
       return updateAiSettings({ ...draft, business })
     },
     onSuccess: (next) => {
       onSaved(next)
-      setDraft(draftOf(next))
       toast.success('Assistant settings saved')
     },
     onError: (err) => toast.error(err.message),
   })
+  const form = useAppForm({
+    defaultValues: saved,
+    validators: { onChange: aiForm },
+    onSubmit: async ({ value }) => {
+      const next = await save.mutateAsync(value)
+      form.reset(draftOf(next))
+    },
+  })
+  const draft = useStore(form.store, (s) => s.values)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => updateAiSettings({ enabled }),
     onSuccess: (next) => {
@@ -191,154 +210,140 @@ function AiForm({ settings, canEdit }: { settings: AiSettings; canEdit: boolean 
         </div>
       </SettingsBox>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          save.mutate()
-        }}
-        className="flex flex-col gap-5.5"
-      >
-        <Section title="Personality">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="ai-name">Name</FieldLabel>
-              <Input
-                id="ai-name"
-                maxLength={40}
-                placeholder="e.g. Maya"
-                disabled={!canEdit}
-                value={draft.assistantName}
-                onChange={(e) => set('assistantName', e.target.value)}
-              />
-              <FieldDescription>Optional. Used when a customer asks who they are talking to.</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="ai-language">Reply language</FieldLabel>
-              <Select value={draft.language} disabled={!canEdit} onValueChange={(v) => set('language', v)}>
-                <SelectTrigger id="ai-language" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGUAGES.map((l) => (
-                    <SelectItem key={l.value} value={l.value}>
-                      {l.label}
-                    </SelectItem>
-                  ))}
-                  {customLanguage && <SelectItem value={draft.language}>{draft.language}</SelectItem>}
-                </SelectContent>
-              </Select>
-              <FieldDescription>“Match the customer” also covers romanised Nepali and Hindi.</FieldDescription>
-            </Field>
-          </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 font-medium text-foreground">Tone</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {AI_TONES.map((tone) => (
-                <label
-                  key={tone}
-                  className={cn(
-                    'flex cursor-pointer flex-col gap-1.5 rounded-lg border px-3.5 py-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/50',
-                    draft.tone === tone ? 'border-primary bg-primary/5' : 'hover:bg-accent',
-                    !canEdit && 'pointer-events-none opacity-60',
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="tone"
-                    value={tone}
-                    checked={draft.tone === tone}
+      <form.AppForm>
+        <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5.5">
+          <Section title="Personality">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <form.AppField name="assistantName">
+                {(field) => (
+                  <field.TextField
+                    label="Name"
+                    maxLength={40}
+                    placeholder="e.g. Maya"
                     disabled={!canEdit}
-                    onChange={() => set('tone', tone)}
-                    className="sr-only"
-                  />
-                  <span className="font-medium text-foreground">{TONES[tone].label}</span>
-                  <span className="text-xs text-muted-foreground">“{TONES[tone].sample}”</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </Section>
-
-        <Section
-          title="Business details"
-          desc="The assistant quotes these to customers. Leave out anything that does not apply."
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            {BUSINESS.map((f) => (
-              <Field key={f.key} className={cn(f.long && 'sm:col-span-2')}>
-                <FieldLabel htmlFor={`ai-${f.key}`}>{f.label}</FieldLabel>
-                {f.long ? (
-                  <Textarea
-                    id={`ai-${f.key}`}
-                    rows={2}
-                    maxLength={f.key === 'payments' ? 1000 : 2000}
-                    placeholder={f.placeholder}
-                    disabled={!canEdit}
-                    value={draft.business[f.key] ?? ''}
-                    onChange={(e) => setBusiness(f.key, e.target.value)}
-                  />
-                ) : (
-                  <Input
-                    id={`ai-${f.key}`}
-                    maxLength={500}
-                    placeholder={f.placeholder}
-                    disabled={!canEdit}
-                    value={draft.business[f.key] ?? ''}
-                    onChange={(e) => setBusiness(f.key, e.target.value)}
+                    description="Optional. Used when a customer asks who they are talking to."
                   />
                 )}
-              </Field>
-            ))}
-          </div>
-        </Section>
+              </form.AppField>
+              <form.AppField name="language">
+                {(field) => (
+                  <field.SelectField
+                    label="Reply language"
+                    disabled={!canEdit}
+                    options={
+                      customLanguage ? [...LANGUAGES, { value: draft.language, label: draft.language }] : LANGUAGES
+                    }
+                    description="“Match the customer” also covers romanised Nepali and Hindi."
+                  />
+                )}
+              </form.AppField>
+            </div>
+            <form.Field name="tone">
+              {(field) => (
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 font-medium text-foreground">Tone</legend>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {AI_TONES.map((tone) => (
+                      <label
+                        key={tone}
+                        className={cn(
+                          'flex cursor-pointer flex-col gap-1.5 rounded-lg border px-3.5 py-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/50',
+                          field.state.value === tone ? 'border-primary bg-primary/5' : 'hover:bg-accent',
+                          !canEdit && 'pointer-events-none opacity-60',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="tone"
+                          value={tone}
+                          checked={field.state.value === tone}
+                          disabled={!canEdit}
+                          onChange={() => field.handleChange(tone)}
+                          onBlur={field.handleBlur}
+                          className="sr-only"
+                        />
+                        <span className="font-medium text-foreground">{TONES[tone].label}</span>
+                        <span className="text-xs text-muted-foreground">“{TONES[tone].sample}”</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+            </form.Field>
+          </Section>
 
-        <Section title="Rules" desc="Plain sentences work best. The assistant follows these on every reply.">
-          <Field>
-            <FieldLabel htmlFor="ai-instructions">Instructions</FieldLabel>
-            <Textarea
-              id="ai-instructions"
-              rows={4}
-              className="min-h-24"
-              maxLength={4000}
-              placeholder={
-                'Always mention free delivery on orders over NPR 5,000.\nSuggest a matching dupatta when someone orders a kurta.'
-              }
-              disabled={!canEdit}
-              value={draft.instructions}
-              onChange={(e) => set('instructions', e.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="ai-avoid">Never do or discuss</FieldLabel>
-            <Textarea
-              id="ai-avoid"
-              rows={3}
-              className="min-h-20"
-              maxLength={2000}
-              placeholder={'Discounts or bargaining\nCompetitor prices\nWholesale orders over 50 pieces'}
-              disabled={!canEdit}
-              value={draft.avoid}
-              onChange={(e) => set('avoid', e.target.value)}
-            />
-            <FieldDescription>
-              If a customer asks about one of these, the assistant hands the chat to your team.
-            </FieldDescription>
-          </Field>
-        </Section>
+          <Section
+            title="Business details"
+            desc="The assistant quotes these to customers. Leave out anything that does not apply."
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              {BUSINESS.map((f) => (
+                <form.AppField key={f.key} name={`business.${f.key}`}>
+                  {(field) =>
+                    f.long ? (
+                      <field.TextareaField
+                        label={f.label}
+                        className="sm:col-span-2"
+                        rows={2}
+                        maxLength={f.key === 'payments' ? 1000 : 2000}
+                        placeholder={f.placeholder}
+                        disabled={!canEdit}
+                      />
+                    ) : (
+                      <field.TextField
+                        label={f.label}
+                        maxLength={500}
+                        placeholder={f.placeholder}
+                        disabled={!canEdit}
+                      />
+                    )
+                  }
+                </form.AppField>
+              ))}
+            </div>
+          </Section>
 
-        {canEdit && dirty && (
-          <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-10 md:px-10">
-            <span className="flex-1 text-muted-foreground">You have unsaved changes</span>
-            <Button type="button" variant="ghost" onClick={() => setDraft(saved)}>
-              Discard
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <Spinner data-icon="inline-start" />}
-              Save changes
-            </Button>
-          </div>
-        )}
-      </form>
+          <Section title="Rules" desc="Plain sentences work best. The assistant follows these on every reply.">
+            <form.AppField name="instructions">
+              {(field) => (
+                <field.TextareaField
+                  label="Instructions"
+                  rows={4}
+                  className="[&_textarea]:min-h-24"
+                  maxLength={4000}
+                  placeholder={
+                    'Always mention free delivery on orders over NPR 5,000.\nSuggest a matching dupatta when someone orders a kurta.'
+                  }
+                  disabled={!canEdit}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="avoid">
+              {(field) => (
+                <field.TextareaField
+                  label="Never do or discuss"
+                  rows={3}
+                  className="[&_textarea]:min-h-20"
+                  maxLength={2000}
+                  placeholder={'Discounts or bargaining\nCompetitor prices\nWholesale orders over 50 pieces'}
+                  disabled={!canEdit}
+                  description="If a customer asks about one of these, the assistant hands the chat to your team."
+                />
+              )}
+            </form.AppField>
+          </Section>
+
+          {canEdit && dirty && (
+            <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-10 md:px-10">
+              <span className="flex-1 text-muted-foreground">You have unsaved changes</span>
+              <Button type="button" variant="ghost" onClick={() => form.reset()}>
+                Discard
+              </Button>
+              <form.SubmitButton>Save changes</form.SubmitButton>
+            </div>
+          )}
+        </form>
+      </form.AppForm>
     </div>
   )
 }

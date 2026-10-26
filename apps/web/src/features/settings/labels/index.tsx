@@ -1,8 +1,10 @@
-import type { LabelItem } from '@omni/shared'
+import { type LabelBody, type LabelItem, labelBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, Sparkles, Tag, Trash2 } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,9 +27,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { createLabel, deleteLabel, labelsQuery, updateLabel } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -45,6 +45,13 @@ const SWATCHES = [
   '#7C3AED',
   '#8B8B8B',
 ]
+
+// The server's rules; an empty description is sent as null.
+const labelForm = z.object({
+  name: labelBody.shape.name,
+  color: labelBody.shape.color,
+  description: labelBody.shape.description.unwrap().unwrap(),
+})
 
 export function SettingsLabels() {
   const { data: labels = [], isPending } = useQuery(labelsQuery)
@@ -196,90 +203,87 @@ function LabelDialog({
 
 function LabelForm({ label, onDone }: { label: LabelItem | null; onDone: () => void }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState(label?.name ?? '')
-  const [color, setColor] = useState(label?.color ?? SWATCHES[0] ?? '#3B82F6')
-  const [description, setDescription] = useState(label?.description ?? '')
-
   const save = useMutation({
-    mutationFn: () => {
-      const body = { name: name.trim(), color, description: description.trim() || null }
-      return label ? updateLabel(label.id, body) : createLabel(body)
-    },
-    onSuccess: () => {
-      toast.success(label ? 'Label saved' : `Created ${name.trim()}`)
+    mutationFn: (body: LabelBody) => (label ? updateLabel(label.id, body) : createLabel(body)),
+    onSuccess: (_, body) => {
+      toast.success(label ? 'Label saved' : `Created ${body.name}`)
       void queryClient.invalidateQueries({ queryKey: ['labels'] })
       void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
       onDone()
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: {
+      name: label?.name ?? '',
+      color: label?.color ?? SWATCHES[0] ?? '#3B82F6',
+      description: label?.description ?? '',
+    },
+    validators: { onChange: labelForm },
+    onSubmit: ({ value }) =>
+      save.mutateAsync({ name: value.name.trim(), color: value.color, description: value.description.trim() || null }),
+  })
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <DialogHeader>
-        <DialogTitle>{label ? 'Edit label' : 'New label'}</DialogTitle>
-        <DialogDescription>
-          {label && label.count > 0
-            ? `Renaming updates ${label.count} ${label.count === 1 ? 'conversation' : 'conversations'}.`
-            : 'Short and lowercase works best, e.g. “vip” or “wholesale”.'}
-        </DialogDescription>
-      </DialogHeader>
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="label-name">Name</FieldLabel>
-          <Input id="label-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel>Colour</FieldLabel>
-          <fieldset className="flex flex-wrap gap-2" aria-label="Colour">
-            {SWATCHES.map((swatch) => (
-              <label
-                key={swatch}
-                title={swatch}
-                className={cn(
-                  'size-6 cursor-pointer rounded-full ring-offset-2 ring-offset-background transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-ring',
-                  color === swatch && 'ring-2 ring-foreground/60',
-                )}
-                style={{ backgroundColor: swatch }}
-              >
-                <input
-                  type="radio"
-                  name="label-colour"
-                  value={swatch}
-                  checked={color === swatch}
-                  onChange={() => setColor(swatch)}
-                  className="sr-only"
-                  aria-label={swatch}
-                />
-              </label>
-            ))}
-          </fieldset>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="label-description">Description</FieldLabel>
-          <Input
-            id="label-description"
-            maxLength={200}
-            placeholder="Optional, e.g. Buys in bulk for a shop"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </Field>
-      </FieldGroup>
-      {save.error && <p className="text-[13px] text-destructive">{save.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={save.isPending || !name.trim()}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          {label ? 'Save' : 'Create label'}
-        </Button>
-      </DialogFooter>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+        <DialogHeader>
+          <DialogTitle>{label ? 'Edit label' : 'New label'}</DialogTitle>
+          <DialogDescription>
+            {label && label.count > 0
+              ? `Renaming updates ${label.count} ${label.count === 1 ? 'conversation' : 'conversations'}.`
+              : 'Short and lowercase works best, e.g. “vip” or “wholesale”.'}
+          </DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <form.AppField name="name">{(field) => <field.TextField label="Name" maxLength={40} />}</form.AppField>
+          <form.Field name="color">
+            {(field) => (
+              <Field>
+                <FieldLabel>Colour</FieldLabel>
+                <fieldset className="flex flex-wrap gap-2" aria-label="Colour">
+                  {SWATCHES.map((swatch) => (
+                    <label
+                      key={swatch}
+                      title={swatch}
+                      className={cn(
+                        'size-6 cursor-pointer rounded-full ring-offset-2 ring-offset-background transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                        field.state.value === swatch && 'ring-2 ring-foreground/60',
+                      )}
+                      style={{ backgroundColor: swatch }}
+                    >
+                      <input
+                        type="radio"
+                        name="label-colour"
+                        value={swatch}
+                        checked={field.state.value === swatch}
+                        onChange={() => field.handleChange(swatch)}
+                        className="sr-only"
+                        aria-label={swatch}
+                      />
+                    </label>
+                  ))}
+                </fieldset>
+              </Field>
+            )}
+          </form.Field>
+          <form.AppField name="description">
+            {(field) => (
+              <field.TextField
+                label="Description"
+                maxLength={200}
+                placeholder="Optional, e.g. Buys in bulk for a shop"
+              />
+            )}
+          </form.AppField>
+        </FieldGroup>
+        <form.FormError error={save.error} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>{label ? 'Save' : 'Create label'}</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

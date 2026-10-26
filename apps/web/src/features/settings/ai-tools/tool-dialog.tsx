@@ -1,10 +1,13 @@
-import type { AiTool, AiToolBody, AiToolParam, AiToolTestResult } from '@omni/shared'
+import { type AiTool, type AiToolBody, type AiToolParam, type AiToolTestResult, aiToolBody } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Play, Plus, Trash2, X } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,11 +17,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
 import { aiToolCallsQuery, deleteAiTool, saveAiTool, testAiTool } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -112,34 +114,50 @@ export function ToolDialog({ value, onClose }: { value: AiTool | ToolDraft | nul
   )
 }
 
+// The server's rules; an empty secret keeps the saved one.
+const toolForm = z.object({
+  ...aiToolBody.omit({ secret: true, enabled: true }).shape,
+  secret: z.string().trim().max(500),
+})
+
 function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => void }) {
   const queryClient = useQueryClient()
   const existing = 'id' in value ? value : undefined
-  const [draft, setDraft] = useState<ToolDraft>(existing ? bodyOf(existing) : value)
-  const [secret, setSecret] = useState('')
+  const start = existing ? bodyOf(existing) : value
   const [sample, setSample] = useState<Record<string, string>>({})
   const [result, setResult] = useState<AiToolTestResult | null>(null)
-  const set = <K extends keyof ToolDraft>(k: K, v: ToolDraft[K]) => setDraft((d) => ({ ...d, [k]: v }))
-  const setParam = (i: number, patch: Partial<AiToolParam>) =>
-    set(
-      'params',
-      draft.params.map((p, j) => (j === i ? { ...p, ...patch } : p)),
-    )
   const refetch = () => void queryClient.invalidateQueries({ queryKey: ['ai-tools'] })
 
-  const body = (): AiToolBody => ({
+  const body = ({ secret, ...draft }: z.input<typeof toolForm>): AiToolBody => ({
     ...draft,
     enabled: existing?.enabled ?? true,
     ...(secret.trim() ? { secret: secret.trim() } : {}),
   })
   const save = useMutation({
-    mutationFn: () => saveAiTool(body(), existing?.id),
+    mutationFn: (b: AiToolBody) => saveAiTool(b, existing?.id),
     onSuccess: () => {
       toast.success(existing ? 'Tool saved' : 'Tool added. The AI can use it from the next message.')
       refetch()
       onDone()
     },
   })
+  const form = useAppForm({
+    defaultValues: {
+      name: start.name,
+      description: start.description,
+      kind: start.kind,
+      method: start.method,
+      url: start.url,
+      params: start.params,
+      auth: start.auth,
+      authHeader: start.authHeader,
+      secret: '',
+    } as z.input<typeof toolForm>,
+    validators: { onChange: toolForm },
+    onSubmit: ({ value }) => save.mutateAsync(body(value)),
+  })
+  const draft = useStore(form.store, (s) => s.values)
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
   const remove = useMutation({
     mutationFn: () => deleteAiTool(existing?.id ?? ''),
     onSuccess: () => {
@@ -159,7 +177,7 @@ function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => 
           }),
       )
       return testAiTool({
-        ...body(),
+        ...body(draft),
         id: existing?.id,
         input,
         customer: { name: 'Test Customer', phone: sample['customer.phone'] ?? '' },
@@ -170,9 +188,7 @@ function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => 
     onError: (err) => toast.error(err.message),
   })
 
-  const paramsOk = draft.params.every((p) => /^[a-z][a-z0-9_]{0,39}$/.test(p.name) && p.description.trim())
-  const ready =
-    draft.name.trim() && draft.description.trim().length >= 10 && draft.url.startsWith('https://') && paramsOk
+  const ready = toolForm.safeParse(draft).success
   const usesPhone = draft.url.includes('{customer.phone}')
   const pretty = (() => {
     if (!result?.body) return ''
@@ -184,283 +200,305 @@ function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => 
   })()
 
   return (
-    <form
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault()
-        save.mutate()
-      }}
-      className="flex flex-col gap-5"
-    >
-      <DialogHeader>
-        <DialogTitle>{existing ? draft.name : 'New AI tool'}</DialogTitle>
-        <DialogDescription>
-          Describe it well: the AI decides when to call it from the description alone.
-        </DialogDescription>
-      </DialogHeader>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+        <DialogHeader>
+          <DialogTitle>{existing ? draft.name : 'New AI tool'}</DialogTitle>
+          <DialogDescription>
+            Describe it well: the AI decides when to call it from the description alone.
+          </DialogDescription>
+        </DialogHeader>
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-        <Field>
-          <FieldLabel htmlFor="t-name">Name</FieldLabel>
-          <Input id="t-name" maxLength={60} value={draft.name} onChange={(e) => set('name', e.target.value)} />
-        </Field>
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium">Type</span>
-          <ViewTabs
-            label="Type"
-            value={draft.kind}
-            onChange={(v) => set('kind', v)}
-            tabs={[
-              { value: 'lookup', label: 'Lookup' },
-              { value: 'action', label: 'Action' },
-            ]}
-          />
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <form.AppField name="name">{(field) => <field.TextField label="Name" maxLength={60} />}</form.AppField>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-medium">Type</span>
+            <form.Field name="kind">
+              {(field) => (
+                <ViewTabs
+                  label="Type"
+                  value={field.state.value}
+                  onChange={(v) => field.handleChange(v)}
+                  tabs={[
+                    { value: 'lookup', label: 'Lookup' },
+                    { value: 'action', label: 'Action' },
+                  ]}
+                />
+              )}
+            </form.Field>
+          </div>
         </div>
-      </div>
-      <Field>
-        <FieldLabel htmlFor="t-desc">When the AI should use it</FieldLabel>
-        <Textarea
-          id="t-desc"
-          className="min-h-16"
-          maxLength={600}
-          value={draft.description}
-          onChange={(e) => set('description', e.target.value)}
-        />
-        <FieldDescription>
-          {draft.kind === 'action'
-            ? 'Actions change something (book, cancel, refund). The AI explains it and gets the customer’s yes first.'
-            : 'Lookups only read information, like tracking or stock.'}
-        </FieldDescription>
-      </Field>
-
-      <div className="grid gap-3 sm:grid-cols-[96px_1fr]">
-        <Field>
-          <FieldLabel htmlFor="t-method">Method</FieldLabel>
-          <Select value={draft.method} onValueChange={(v) => set('method', v as 'GET' | 'POST')}>
-            <SelectTrigger id="t-method" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="GET">GET</SelectItem>
-              <SelectItem value="POST">POST</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="t-url">Address</FieldLabel>
-          <Input
-            id="t-url"
-            className="font-mono text-xs"
-            value={draft.url}
-            onChange={(e) => set('url', e.target.value.trim())}
-          />
-        </Field>
-      </div>
-      <p className="-mt-3 text-xs text-muted-foreground">
-        Put an input in the address as <code className="rounded bg-muted px-1">{'{name}'}</code>. Others go in the{' '}
-        {draft.method === 'GET' ? 'query string' : 'JSON body'}.{' '}
-        <code className="rounded bg-muted px-1">{'{customer.phone}'}</code> and{' '}
-        <code className="rounded bg-muted px-1">{'{customer.email}'}</code> come from the customer’s profile, so the AI
-        can only look up the person it is talking to.
-      </p>
-
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-medium">Inputs the AI fills in</span>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={draft.params.length >= 10}
-            onClick={() => set('params', [...draft.params, blankParam])}
-          >
-            <Plus data-icon="inline-start" />
-            Add input
-          </Button>
-        </div>
-        {draft.params.length === 0 && (
-          <p className="text-xs text-muted-foreground">None. The tool runs with only what is in the address.</p>
-        )}
-        {draft.params.map((p, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: inputs are edited in place by position
-          <div key={i} className="grid grid-cols-[150px_1fr_96px_auto_auto] items-center gap-2">
-            <Input
-              aria-label="Input name"
-              placeholder="name"
-              className="font-mono text-xs"
-              value={p.name}
-              onChange={(e) => setParam(i, { name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })}
+        <form.AppField name="description">
+          {(field) => (
+            <field.TextareaField
+              label="When the AI should use it"
+              className="[&_textarea]:min-h-16"
+              maxLength={600}
+              description={
+                draft.kind === 'action'
+                  ? 'Actions change something (book, cancel, refund). The AI explains it and gets the customer’s yes first.'
+                  : 'Lookups only read information, like tracking or stock.'
+              }
             />
-            <Input
-              aria-label="What it is"
-              placeholder="What it is, for the AI"
-              value={p.description}
-              onChange={(e) => setParam(i, { description: e.target.value })}
-            />
-            <Select value={p.type} onValueChange={(v) => setParam(i, { type: v as AiToolParam['type'] })}>
-              <SelectTrigger aria-label="Type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="string">Text</SelectItem>
-                <SelectItem value="number">Number</SelectItem>
-                <SelectItem value="boolean">Yes/no</SelectItem>
-              </SelectContent>
-            </Select>
-            <label className="flex items-center gap-1 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={p.required}
-                onChange={(e) => setParam(i, { required: e.target.checked })}
+          )}
+        </form.AppField>
+
+        <div className="grid gap-3 sm:grid-cols-[96px_1fr]">
+          <form.AppField name="method">
+            {(field) => (
+              <field.SelectField
+                label="Method"
+                options={[
+                  { value: 'GET', label: 'GET' },
+                  { value: 'POST', label: 'POST' },
+                ]}
               />
-              Required
-            </label>
+            )}
+          </form.AppField>
+          <form.AppField
+            name="url"
+            listeners={{
+              onChange: ({ value, fieldApi }) => {
+                if (value.trim() !== value) fieldApi.setValue(value.trim())
+              },
+            }}
+          >
+            {(field) => <field.TextField label="Address" className="[&_input]:font-mono [&_input]:text-xs" />}
+          </form.AppField>
+        </div>
+        <p className="-mt-3 text-xs text-muted-foreground">
+          Put an input in the address as <code className="rounded bg-muted px-1">{'{name}'}</code>. Others go in the{' '}
+          {draft.method === 'GET' ? 'query string' : 'JSON body'}.{' '}
+          <code className="rounded bg-muted px-1">{'{customer.phone}'}</code> and{' '}
+          <code className="rounded bg-muted px-1">{'{customer.email}'}</code> come from the customer’s profile, so the
+          AI can only look up the person it is talking to.
+        </p>
+
+        <form.Field name="params" mode="array">
+          {(params) => (
+            <section className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-medium">Inputs the AI fills in</span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={params.state.value.length >= 10}
+                  onClick={() => params.pushValue(blankParam)}
+                >
+                  <Plus data-icon="inline-start" />
+                  Add input
+                </Button>
+              </div>
+              {params.state.value.length === 0 && (
+                <p className="text-xs text-muted-foreground">None. The tool runs with only what is in the address.</p>
+              )}
+              {params.state.value.map((_, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: inputs are edited in place by position
+                <div key={i} className="grid grid-cols-[150px_1fr_96px_auto_auto] items-center gap-2">
+                  <form.Field name={`params[${i}].name`}>
+                    {(field) => (
+                      <Input
+                        aria-label="Input name"
+                        placeholder="name"
+                        className="font-mono text-xs"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
+                        aria-invalid={(field.state.meta.isBlurred || submitted) && !field.state.meta.isValid}
+                      />
+                    )}
+                  </form.Field>
+                  <form.Field name={`params[${i}].description`}>
+                    {(field) => (
+                      <Input
+                        aria-label="What it is"
+                        placeholder="What it is, for the AI"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        aria-invalid={(field.state.meta.isBlurred || submitted) && !field.state.meta.isValid}
+                      />
+                    )}
+                  </form.Field>
+                  <form.Field name={`params[${i}].type`}>
+                    {(field) => (
+                      <Select
+                        value={field.state.value}
+                        onValueChange={(v) => field.handleChange(v as AiToolParam['type'])}
+                      >
+                        <SelectTrigger aria-label="Type" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="string">Text</SelectItem>
+                          <SelectItem value="number">Number</SelectItem>
+                          <SelectItem value="boolean">Yes/no</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </form.Field>
+                  <form.Field name={`params[${i}].required`}>
+                    {(field) => (
+                      <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={field.state.value}
+                          onChange={(e) => field.handleChange(e.target.checked)}
+                        />
+                        Required
+                      </label>
+                    )}
+                  </form.Field>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Remove input"
+                    onClick={() => params.removeValue(i)}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ))}
+            </section>
+          )}
+        </form.Field>
+
+        <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+          <form.AppField name="auth">
+            {(field) => (
+              <field.SelectField
+                label="Login"
+                options={[
+                  { value: 'none', label: 'None' },
+                  { value: 'bearer', label: 'Bearer token' },
+                  { value: 'apikey', label: 'API key header' },
+                  { value: 'basic', label: 'Username and password' },
+                ]}
+              />
+            )}
+          </form.AppField>
+          {draft.auth !== 'none' && (
+            <div className={cn('grid gap-3', draft.auth === 'apikey' && 'sm:grid-cols-[140px_1fr]')}>
+              {draft.auth === 'apikey' && (
+                <form.Field name="authHeader">
+                  {(field) => {
+                    const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+                    return (
+                      <Field data-invalid={invalid}>
+                        <FieldLabel htmlFor={field.name}>Header</FieldLabel>
+                        <Input
+                          id={field.name}
+                          name={field.name}
+                          value={field.state.value ?? ''}
+                          placeholder="X-Api-Key"
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value.trim() || null)}
+                          aria-invalid={invalid}
+                        />
+                        {invalid && <FieldError errors={field.state.meta.errors} />}
+                      </Field>
+                    )
+                  }}
+                </form.Field>
+              )}
+              <form.AppField name="secret">
+                {(field) => (
+                  <field.TextField
+                    label={draft.auth === 'basic' ? 'username:password' : draft.auth === 'bearer' ? 'Token' : 'Key'}
+                    type="password"
+                    autoComplete="off"
+                    placeholder={existing?.hasSecret ? 'Saved · type to replace' : ''}
+                  />
+                )}
+              </form.AppField>
+            </div>
+          )}
+        </div>
+
+        <section className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3">
+          <span className="text-[13px] font-medium">Test it</span>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {draft.params
+              .filter((p) => p.name)
+              .map((p) => (
+                <Input
+                  key={p.name}
+                  aria-label={`Sample ${p.name}`}
+                  placeholder={`${p.name} · ${p.description}`}
+                  value={sample[p.name] ?? ''}
+                  onChange={(e) => setSample((s) => ({ ...s, [p.name]: e.target.value }))}
+                />
+              ))}
+            {usesPhone && (
+              <Input
+                aria-label="Sample customer phone"
+                placeholder="customer.phone · e.g. 9800000000"
+                value={sample['customer.phone'] ?? ''}
+                onChange={(e) => setSample((s) => ({ ...s, 'customer.phone': e.target.value }))}
+              />
+            )}
+          </div>
+          <div className="flex items-center gap-3">
             <Button
               type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Remove input"
-              onClick={() =>
-                set(
-                  'params',
-                  draft.params.filter((_, j) => j !== i),
-                )
-              }
+              size="sm"
+              variant="outline"
+              disabled={!ready || test.isPending}
+              onClick={() => test.mutate()}
             >
-              <X />
+              {test.isPending ? <Spinner data-icon="inline-start" /> : <Play data-icon="inline-start" />}
+              Run test
             </Button>
-          </div>
-        ))}
-      </section>
-
-      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
-        <Field>
-          <FieldLabel htmlFor="t-auth">Login</FieldLabel>
-          <Select value={draft.auth} onValueChange={(v) => set('auth', v as ToolDraft['auth'])}>
-            <SelectTrigger id="t-auth" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-              <SelectItem value="bearer">Bearer token</SelectItem>
-              <SelectItem value="apikey">API key header</SelectItem>
-              <SelectItem value="basic">Username and password</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        {draft.auth !== 'none' && (
-          <div className={cn('grid gap-3', draft.auth === 'apikey' && 'sm:grid-cols-[140px_1fr]')}>
-            {draft.auth === 'apikey' && (
-              <Field>
-                <FieldLabel htmlFor="t-header">Header</FieldLabel>
-                <Input
-                  id="t-header"
-                  value={draft.authHeader ?? ''}
-                  placeholder="X-Api-Key"
-                  onChange={(e) => set('authHeader', e.target.value.trim() || null)}
-                />
-              </Field>
+            {draft.kind === 'action' && (
+              <span className="text-xs text-warning-foreground">Tests of actions are sent for real.</span>
             )}
-            <Field>
-              <FieldLabel htmlFor="t-secret">
-                {draft.auth === 'basic' ? 'username:password' : draft.auth === 'bearer' ? 'Token' : 'Key'}
-              </FieldLabel>
-              <Input
-                id="t-secret"
-                type="password"
-                autoComplete="off"
-                placeholder={existing?.hasSecret ? 'Saved · type to replace' : ''}
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-              />
-            </Field>
+            {result && (
+              <span
+                className={cn(
+                  'text-xs font-medium tabular-nums',
+                  result.ok ? 'text-success-foreground' : 'text-destructive',
+                )}
+              >
+                {result.ok ? 'Worked' : (result.error ?? 'Failed')} · {result.status ?? '—'} · {result.durationMs} ms
+              </span>
+            )}
           </div>
-        )}
-      </div>
+          {result && pretty && (
+            <pre className="max-h-56 overflow-auto rounded-md bg-background p-2.5 font-mono text-[11px] whitespace-pre-wrap">
+              {pretty.slice(0, 6000)}
+            </pre>
+          )}
+        </section>
 
-      <section className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3">
-        <span className="text-[13px] font-medium">Test it</span>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {draft.params
-            .filter((p) => p.name)
-            .map((p) => (
-              <Input
-                key={p.name}
-                aria-label={`Sample ${p.name}`}
-                placeholder={`${p.name} · ${p.description}`}
-                value={sample[p.name] ?? ''}
-                onChange={(e) => setSample((s) => ({ ...s, [p.name]: e.target.value }))}
-              />
-            ))}
-          {usesPhone && (
-            <Input
-              aria-label="Sample customer phone"
-              placeholder="customer.phone · e.g. 9800000000"
-              value={sample['customer.phone'] ?? ''}
-              onChange={(e) => setSample((s) => ({ ...s, 'customer.phone': e.target.value }))}
-            />
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!ready || test.isPending}
-            onClick={() => test.mutate()}
-          >
-            {test.isPending ? <Spinner data-icon="inline-start" /> : <Play data-icon="inline-start" />}
-            Run test
-          </Button>
-          {draft.kind === 'action' && (
-            <span className="text-xs text-warning-foreground">Tests of actions are sent for real.</span>
-          )}
-          {result && (
-            <span
-              className={cn(
-                'text-xs font-medium tabular-nums',
-                result.ok ? 'text-success-foreground' : 'text-destructive',
-              )}
+        {existing && <RecentCalls id={existing.id} />}
+
+        <form.FormError error={save.error} />
+        <DialogFooter className="sm:justify-between">
+          {existing ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
             >
-              {result.ok ? 'Worked' : (result.error ?? 'Failed')} · {result.status ?? '—'} · {result.durationMs} ms
-            </span>
+              <Trash2 data-icon="inline-start" />
+              Delete
+            </Button>
+          ) : (
+            <span />
           )}
-        </div>
-        {result && pretty && (
-          <pre className="max-h-56 overflow-auto rounded-md bg-background p-2.5 font-mono text-[11px] whitespace-pre-wrap">
-            {pretty.slice(0, 6000)}
-          </pre>
-        )}
-      </section>
-
-      {existing && <RecentCalls id={existing.id} />}
-
-      {save.error && <p className="text-[13px] text-destructive">{save.error.message}</p>}
-      <DialogFooter className="sm:justify-between">
-        {existing ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-destructive"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            <Trash2 data-icon="inline-start" />
-            Delete
-          </Button>
-        ) : (
-          <span />
-        )}
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!ready || save.isPending}>
-            {save.isPending && <Spinner data-icon="inline-start" />}
-            {existing ? 'Save' : 'Add tool'}
-          </Button>
-        </div>
-      </DialogFooter>
-    </form>
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={onDone}>
+              Cancel
+            </Button>
+            <form.SubmitButton>{existing ? 'Save' : 'Add tool'}</form.SubmitButton>
+          </div>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }
 

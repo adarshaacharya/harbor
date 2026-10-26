@@ -1,50 +1,52 @@
+import { addTeammateBody, createShopBody } from '@omni/shared'
 import { useNavigate } from '@tanstack/react-router'
-import { type FormEvent, useState } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
+import { useState } from 'react'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
+import { FieldGroup } from '@/components/ui/field'
 import { createShop } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
 import { AuthShell } from '../auth-shell'
 
+// The server's rules for a shop and a teammate; the first account always gets a password.
+const setupForm = z.object({
+  shop: createShopBody.shape.name,
+  name: addTeammateBody.shape.name,
+  email: addTeammateBody.shape.email,
+  password: addTeammateBody.shape.password.unwrap(),
+})
+
 /** First run: create the admin account and the first shop. Only reachable while no user exists. */
 export function Setup() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ shop: '', name: '', email: '', password: '' })
-  const [error, setError] = useState<string>()
-  const [pending, setPending] = useState(false)
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }))
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setPending(true)
-    setError(undefined)
-    const { error: failure } = await authClient.signUp.email({
-      name: form.name,
-      email: form.email,
-      password: form.password,
-    })
-    if (failure) {
-      setPending(false)
-      setError(failure.message ?? 'Could not create the account.')
-      return
-    }
-    try {
-      const shop = await createShop({
-        name: form.shop.trim(),
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  const [error, setError] = useState<Error | null>(null)
+  const form = useAppForm({
+    defaultValues: { shop: '', name: '', email: '', password: '' },
+    validators: { onChange: setupForm },
+    onSubmit: async ({ value }) => {
+      setError(null)
+      const { error: failure } = await authClient.signUp.email({
+        name: value.name.trim(),
+        email: value.email.trim(),
+        password: value.password,
       })
-      setShopId(shop.id)
-    } catch {
-      // The account exists; the next page asks for a shop again.
-    }
-    setPending(false)
-    await navigate({ to: '/inbox', replace: true })
-  }
+      if (failure) {
+        setError(new Error(failure.message ?? 'Could not create the account.'))
+        return
+      }
+      try {
+        const shop = await createShop({
+          name: value.shop.trim(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        })
+        setShopId(shop.id)
+      } catch {
+        // The account exists; the next page asks for a shop again.
+      }
+      await navigate({ to: '/inbox', replace: true })
+    },
+  })
 
   return (
     <AuthShell>
@@ -54,51 +56,34 @@ export function Setup() {
           Name your shop and create your account. You can add teammates and more shops afterwards.
         </p>
       </div>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      <form onSubmit={onSubmit}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="shop">Shop name</FieldLabel>
-            <Input
-              id="shop"
-              autoComplete="organization"
-              required
-              maxLength={80}
-              value={form.shop}
-              onChange={set('shop')}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="name">Your name</FieldLabel>
-            <Input id="name" autoComplete="name" required value={form.name} onChange={set('name')} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
-            <Input id="email" type="email" autoComplete="email" required value={form.email} onChange={set('email')} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={10}
-              required
-              value={form.password}
-              onChange={set('password')}
-            />
-            <FieldDescription>At least 10 characters.</FieldDescription>
-          </Field>
-          <Button type="submit" disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" />}
-            Create shop and account
-          </Button>
-        </FieldGroup>
-      </form>
+      <form.AppForm>
+        <form.FormError error={error} />
+        <form onSubmit={submitWith(form)} noValidate>
+          <FieldGroup>
+            <form.AppField name="shop">
+              {(field) => <field.TextField label="Shop name" autoComplete="organization" maxLength={80} />}
+            </form.AppField>
+            <form.AppField name="name">
+              {(field) => <field.TextField label="Your name" autoComplete="name" maxLength={80} />}
+            </form.AppField>
+            <form.AppField name="email">
+              {(field) => <field.TextField label="Email" type="email" autoComplete="email" />}
+            </form.AppField>
+            <form.AppField name="password">
+              {(field) => (
+                <field.TextField
+                  label="Password"
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={128}
+                  description="At least 10 characters."
+                />
+              )}
+            </form.AppField>
+            <form.SubmitButton>Create shop and account</form.SubmitButton>
+          </FieldGroup>
+        </form>
+      </form.AppForm>
     </AuthShell>
   )
 }

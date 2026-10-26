@@ -1,8 +1,19 @@
-import { formatMoney, type OrderView } from '@omni/shared'
+import {
+  type CancelOrderBody,
+  type ConfirmOrderBody,
+  cancelOrderBody,
+  confirmOrderBody,
+  formatMoney,
+  type OrderView,
+  orderActionBody,
+} from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, Check, Truck } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,10 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import { Switch } from '@/components/ui/switch'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { invalidateConversations, type OrderAction, updateOrderStatus, workspaceQuery } from '@/lib/api'
 import { defaultMessage, itemsText, orderCustomer } from './order-utils'
@@ -82,31 +90,29 @@ function describe(action: OrderAction, order: OrderView) {
   return order.status === 'confirmed' ? 'Its items go back into stock.' : 'Nothing has been taken off stock yet.'
 }
 
+// The server's rules. The charge is typed as text, and the message stays null until edited by hand.
+const actionForm = z.object({
+  notify: z.boolean(),
+  fee: z
+    .string()
+    .transform((v) => Number(v) || 0)
+    .pipe(confirmOrderBody.shape.deliveryFee.unwrap()),
+  message: orderActionBody.shape.notify.unwrap().nullable(),
+  reason: cancelOrderBody.shape.reason.unwrap(),
+})
+
 function ActionForm({ order, action, onDone }: { order: OrderView; action: OrderAction; onDone: () => void }) {
   const queryClient = useQueryClient()
   const { data: workspace } = useQuery(workspaceQuery)
   const canMessage = Boolean(order.conversationId)
-  const [notify, setNotify] = useState(canMessage)
-  // A pending order starts with the shop's usual delivery charge unless one was already set.
-  const [fee, setFee] = useState(() => String(order.deliveryFee || workspace?.deliveryFee || 0))
-  // The message follows the delivery charge until the teammate edits it by hand.
-  const [edited, setEdited] = useState<string | null>(null)
-  const [reason, setReason] = useState('')
-  const deliveryFee = Number(fee) || 0
-  const message = edited ?? defaultMessage(action, order, deliveryFee)
 
   const run = useMutation({
-    mutationFn: () =>
-      updateOrderStatus(order.id, action, {
-        notify: notify && message.trim() ? message.trim() : undefined,
-        ...(action === 'cancel' && { reason: reason.trim() || undefined }),
-        ...(action === 'confirm' && { deliveryFee }),
-      }),
-    onSuccess: () => {
+    mutationFn: (body: CancelOrderBody | ConfirmOrderBody) => updateOrderStatus(order.id, action, body),
+    onSuccess: (_, body) => {
       const first = orderCustomer(order).split(' ')[0]
       toast.success(
         action === 'confirm'
-          ? `#${order.number} confirmed · ${itemsText(order)} off stock${notify ? ` · ${first} messaged` : ''}`
+          ? `#${order.number} confirmed · ${itemsText(order)} off stock${body.notify ? ` · ${first} messaged` : ''}`
           : `Order #${order.number} ${copy[action].done}`,
       )
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
@@ -115,86 +121,126 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
       onDone()
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    run.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: {
+      notify: canMessage,
+      // A pending order starts with the shop's usual delivery charge unless one was already set.
+      fee: String(order.deliveryFee || workspace?.deliveryFee || 0),
+      message: null as string | null,
+      reason: '',
+    },
+    validators: { onChange: actionForm },
+    onSubmit: ({ value }) => {
+      const deliveryFee = Number(value.fee) || 0
+      const message = (value.message ?? defaultMessage(action, order, deliveryFee)).trim()
+      return run.mutateAsync({
+        notify: value.notify && message ? message : undefined,
+        ...(action === 'cancel' && { reason: value.reason.trim() || undefined }),
+        ...(action === 'confirm' && { deliveryFee }),
+      })
+    },
+  })
+  const deliveryFee = Number(useStore(form.store, (s) => s.values.fee)) || 0
+  const notify = useStore(form.store, (s) => s.values.notify)
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <DialogHeader>
-        <DialogTitle>{copy[action].title(order.number)}</DialogTitle>
-        <DialogDescription>{describe(action, order)}</DialogDescription>
-      </DialogHeader>
-      <FieldGroup>
-        {action === 'confirm' && (
-          <Field>
-            <FieldLabel htmlFor="o-fee">Delivery charge</FieldLabel>
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-40 items-center rounded-md border focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
-                <span className="ps-3 text-[13px] text-muted-foreground">{order.currency}</span>
-                <input
-                  id="o-fee"
-                  inputMode="decimal"
-                  value={fee}
-                  onChange={(e) => setFee(e.target.value.replace(/[^\d.]/g, ''))}
-                  className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm tabular-nums outline-none"
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+        <DialogHeader>
+          <DialogTitle>{copy[action].title(order.number)}</DialogTitle>
+          <DialogDescription>{describe(action, order)}</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          {action === 'confirm' && (
+            <form.Field name="fee">
+              {(field) => {
+                const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+                return (
+                  <Field data-invalid={invalid}>
+                    <FieldLabel htmlFor="o-fee">Delivery charge</FieldLabel>
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-40 items-center rounded-md border focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+                        <span className="ps-3 text-[13px] text-muted-foreground">{order.currency}</span>
+                        <input
+                          id="o-fee"
+                          inputMode="decimal"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value.replace(/[^\d.]/g, ''))}
+                          aria-invalid={invalid}
+                          className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm tabular-nums outline-none"
+                        />
+                      </div>
+                      <span className="text-[13px] text-muted-foreground">
+                        Total{' '}
+                        <span className="font-semibold text-foreground tabular-nums">
+                          {formatMoney(order.subtotal + deliveryFee, order.currency)}
+                        </span>
+                      </span>
+                    </div>
+                    {invalid && <FieldError errors={field.state.meta.errors} />}
+                  </Field>
+                )
+              }}
+            </form.Field>
+          )}
+          {action === 'cancel' && (
+            <form.AppField name="reason">
+              {(field) => (
+                <field.TextField
+                  label="Reason"
+                  placeholder="e.g. Out of stock, customer asked to cancel"
+                  description="For your team. The AI can tell the customer if they ask."
                 />
-              </div>
-              <span className="text-[13px] text-muted-foreground">
-                Total{' '}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {formatMoney(order.subtotal + deliveryFee, order.currency)}
-                </span>
-              </span>
-            </div>
-          </Field>
-        )}
-        {action === 'cancel' && (
-          <Field>
-            <FieldLabel htmlFor="o-reason">Reason</FieldLabel>
-            <Input
-              id="o-reason"
-              placeholder="e.g. Out of stock, customer asked to cancel"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            <FieldDescription>For your team. The AI can tell the customer if they ask.</FieldDescription>
-          </Field>
-        )}
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor="o-notify">Message the customer</FieldLabel>
-            <FieldDescription>
-              {canMessage
-                ? 'Sent in their chat. Edit it freely, e.g. to write in their language.'
-                : 'This order has no chat, so the customer cannot be messaged from here.'}
-            </FieldDescription>
-          </FieldContent>
-          <Switch id="o-notify" checked={notify} disabled={!canMessage} onCheckedChange={setNotify} />
-        </Field>
-        {notify && (
-          <Field>
-            <Textarea
-              aria-label="Message to the customer"
-              rows={action === 'confirm' ? 8 : 3}
-              value={message}
-              onChange={(e) => setEdited(e.target.value)}
-            />
-          </Field>
-        )}
-      </FieldGroup>
-      {run.error && <p className="text-sm text-destructive">{run.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Back
-        </Button>
-        <Button type="submit" variant={action === 'cancel' ? 'destructive' : 'default'} disabled={run.isPending}>
-          {run.isPending && <Spinner data-icon="inline-start" />}
-          {copy[action].button}
-        </Button>
-      </DialogFooter>
-    </form>
+              )}
+            </form.AppField>
+          )}
+          <form.AppField name="notify">
+            {(field) => (
+              <field.SwitchField
+                label="Message the customer"
+                disabled={!canMessage}
+                description={
+                  canMessage
+                    ? 'Sent in their chat. Edit it freely, e.g. to write in their language.'
+                    : 'This order has no chat, so the customer cannot be messaged from here.'
+                }
+              />
+            )}
+          </form.AppField>
+          {notify && (
+            // The message follows the delivery charge until the teammate edits it by hand.
+            <form.Field name="message">
+              {(field) => {
+                const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+                return (
+                  <Field data-invalid={invalid}>
+                    <Textarea
+                      aria-label="Message to the customer"
+                      rows={action === 'confirm' ? 8 : 3}
+                      value={field.state.value ?? defaultMessage(action, order, deliveryFee)}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      aria-invalid={invalid}
+                    />
+                    {invalid && <FieldError errors={field.state.meta.errors} />}
+                  </Field>
+                )
+              }}
+            </form.Field>
+          )}
+        </FieldGroup>
+        <form.FormError error={run.error} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Back
+          </Button>
+          <form.SubmitButton variant={action === 'cancel' ? 'destructive' : 'default'}>
+            {copy[action].button}
+          </form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

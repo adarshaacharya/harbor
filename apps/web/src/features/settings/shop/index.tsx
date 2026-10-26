@@ -1,16 +1,28 @@
-import type { WorkspaceSettings } from '@omni/shared'
+import { type WorkspaceSettings, workspaceSettingsBody } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
 import { browserZone, TimezonePicker } from './timezone-picker'
+
+const rules = workspaceSettingsBody.shape
+
+// The delivery charge is typed as text so "12." survives while typing, then checked as a number.
+const shopForm = z.object({
+  name: rules.name.unwrap(),
+  currency: rules.currency.unwrap(),
+  deliveryFee: z
+    .string()
+    .transform((v) => Number(v) || 0)
+    .pipe(rules.deliveryFee.unwrap()),
+  timezone: rules.timezone.unwrap(),
+})
 
 export function SettingsShop() {
   const { data } = useQuery(workspaceQuery)
@@ -24,18 +36,9 @@ export function SettingsShop() {
 function ShopForm({ settings }: { settings: WorkspaceSettings }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
-  const [name, setName] = useState(settings.name)
-  const [currency, setCurrency] = useState(settings.currency)
-  const [fee, setFee] = useState(String(settings.deliveryFee))
-  const [timezone, setTimezone] = useState(settings.timezone)
-  const dirty =
-    name !== settings.name ||
-    currency !== settings.currency ||
-    Number(fee) !== settings.deliveryFee ||
-    timezone !== settings.timezone
 
   const save = useMutation({
-    mutationFn: () => updateWorkspace({ name: name.trim(), currency, deliveryFee: Number(fee) || 0, timezone }),
+    mutationFn: updateWorkspace,
     onSuccess: (saved) => {
       queryClient.setQueryData(workspaceQuery.queryKey, saved)
       // The shop switcher shows the name too.
@@ -43,83 +46,115 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
       toast.success('Shop settings saved')
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: {
+      name: settings.name,
+      currency: settings.currency,
+      deliveryFee: String(settings.deliveryFee),
+      timezone: settings.timezone,
+    },
+    validators: { onChange: shopForm },
+    onSubmit: async ({ value }) => {
+      await save.mutateAsync({
+        name: value.name.trim(),
+        currency: value.currency,
+        deliveryFee: Number(value.deliveryFee) || 0,
+        timezone: value.timezone,
+      })
+      form.reset(value)
+    },
+  })
+  const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const canSubmit = useStore(form.store, (s) => s.canSubmit)
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-lg flex-col gap-6">
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="shop-name">Shop name</FieldLabel>
-          <Input
-            id="shop-name"
-            required
-            maxLength={80}
-            disabled={!canEdit}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <FieldDescription>Shown at the top of the app.</FieldDescription>
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="shop-currency">Currency</FieldLabel>
-            <Input
-              id="shop-currency"
-              required
-              maxLength={3}
-              disabled={!canEdit}
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-            />
-            <FieldDescription>Three-letter code, e.g. NPR, INR, USD. Used for new products.</FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="shop-fee">Usual delivery charge</FieldLabel>
-            <Input
-              id="shop-fee"
-              inputMode="decimal"
-              disabled={!canEdit}
-              value={fee}
-              onChange={(e) => setFee(e.target.value.replace(/[^\d.]/g, ''))}
-            />
-            <FieldDescription>Filled in when you confirm an order. You can change it per order.</FieldDescription>
-          </Field>
-        </div>
-        <Field>
-          <FieldLabel htmlFor="shop-timezone">Time zone</FieldLabel>
-          <TimezonePicker id="shop-timezone" value={timezone} onChange={setTimezone} disabled={!canEdit} />
-          <FieldDescription>
-            Opening hours and the AI’s “we’re closed” replies use it.
-            {canEdit && timezone !== browserZone() && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  onClick={() => setTimezone(browserZone())}
-                  className="underline underline-offset-2 hover:text-foreground"
-                >
-                  Use {browserZone().replaceAll('_', ' ')}
-                </button>
-              </>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex max-w-lg flex-col gap-6">
+        <FieldGroup>
+          <form.AppField name="name">
+            {(field) => (
+              <field.TextField
+                label="Shop name"
+                maxLength={80}
+                disabled={!canEdit}
+                description="Shown at the top of the app."
+              />
             )}
-          </FieldDescription>
-        </Field>
-      </FieldGroup>
-      {save.error && <p className="text-destructive">{save.error.message}</p>}
-      {canEdit && (
-        <Button
-          type="submit"
-          className="self-start"
-          disabled={!dirty || !name.trim() || currency.length !== 3 || save.isPending}
-        >
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          Save changes
-        </Button>
-      )}
-    </form>
+          </form.AppField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <form.AppField
+              name="currency"
+              listeners={{
+                onChange: ({ value, fieldApi }) => {
+                  const code = value.toUpperCase().replace(/[^A-Z]/g, '')
+                  if (code !== value) fieldApi.setValue(code)
+                },
+              }}
+            >
+              {(field) => (
+                <field.TextField
+                  label="Currency"
+                  maxLength={3}
+                  disabled={!canEdit}
+                  description="Three-letter code, e.g. NPR, INR, USD. Used for new products."
+                />
+              )}
+            </form.AppField>
+            <form.AppField
+              name="deliveryFee"
+              listeners={{
+                onChange: ({ value, fieldApi }) => {
+                  const fee = value.replace(/[^\d.]/g, '')
+                  if (fee !== value) fieldApi.setValue(fee)
+                },
+              }}
+            >
+              {(field) => (
+                <field.TextField
+                  label="Usual delivery charge"
+                  inputMode="decimal"
+                  disabled={!canEdit}
+                  description="Filled in when you confirm an order. You can change it per order."
+                />
+              )}
+            </form.AppField>
+          </div>
+          <form.Field name="timezone">
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor="shop-timezone">Time zone</FieldLabel>
+                <TimezonePicker
+                  id="shop-timezone"
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                  disabled={!canEdit}
+                />
+                <FieldDescription>
+                  Opening hours and the AI’s “we’re closed” replies use it.
+                  {canEdit && field.state.value !== browserZone() && (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        onClick={() => field.handleChange(browserZone())}
+                        className="underline underline-offset-2 hover:text-foreground"
+                      >
+                        Use {browserZone().replaceAll('_', ' ')}
+                      </button>
+                    </>
+                  )}
+                </FieldDescription>
+              </Field>
+            )}
+          </form.Field>
+        </FieldGroup>
+        <form.FormError error={save.error} />
+        {canEdit && (
+          <form.SubmitButton className="self-start" disabled={!dirty || !canSubmit}>
+            Save changes
+          </form.SubmitButton>
+        )}
+      </form>
+    </form.AppForm>
   )
 }

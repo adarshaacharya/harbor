@@ -1,9 +1,17 @@
-import type { EmailInboxPublic, InboxItem } from '@omni/shared'
+import {
+  connectMetaBody,
+  createWidgetInboxBody,
+  type EmailInboxPublic,
+  type InboxItem,
+  type MetaInboxPublic,
+} from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Copy, ExternalLink, Mail, MessageCircle, Plus, Sparkles } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,15 +21,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { channelMeta } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
-import { createWidgetInbox, disconnectInbox, inboxesQuery, updateInbox } from '@/lib/api'
+import { connectMeta, createWidgetInbox, disconnectInbox, inboxesQuery, updateInbox } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { EmailDialog } from './email-dialog'
@@ -47,7 +53,7 @@ const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-col
 export function SettingsChannels() {
   const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
   const [creating, setCreating] = useState(false)
-  const [connecting, setConnecting] = useState<MetaChannel | null>(null)
+  const [connecting, setConnecting] = useState<{ channel: MetaChannel; accountId?: string } | null>(null)
   const [connectingEmail, setConnectingEmail] = useState(false)
   const ability = useAbility()
 
@@ -73,10 +79,14 @@ export function SettingsChannels() {
             <span className="text-end">AI replies</span>
           </div>
           {inboxes.map((inbox) => (
-            <ChannelRow key={inbox.id} inbox={inbox} />
+            <ChannelRow
+              key={inbox.id}
+              inbox={inbox}
+              onConnect={(channel) => setConnecting({ channel, accountId: inbox.externalAccountId })}
+            />
           ))}
           {META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
-            <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting(ch)} />
+            <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting({ channel: ch })} />
           ))}
           {ability.can('create', 'Inbox') && (
             <div className="flex items-center gap-3 border-t px-4 py-3">
@@ -106,7 +116,7 @@ export function SettingsChannels() {
         </span>
       </div>
       <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
-      <ConnectDialog channel={connecting} onClose={() => setConnecting(null)} />
+      <ConnectDialog target={connecting} onClose={() => setConnecting(null)} />
       <EmailDialog open={connectingEmail} onOpenChange={setConnectingEmail} />
     </ContentSection>
   )
@@ -140,17 +150,19 @@ function ConnectRow({ channel, onConnect }: { channel: MetaChannel; onConnect: (
 }
 
 /** Each Meta channel is set up in the shop's own Meta app; these are the exact steps and values to paste. */
-const connectSteps: Record<MetaChannel, { env: string[]; fields: string; steps: string[] }> = {
+const connectSteps: Record<MetaChannel, { idLabel: string; idHelp: string; fields: string; steps: string[] }> = {
   whatsapp: {
-    env: ['META_APP_SECRET', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_BUSINESS_ACCOUNT_ID'],
+    idLabel: 'Phone number ID',
+    idHelp: 'In your Meta app: WhatsApp → API Setup, under your number. Not the phone number itself.',
     fields: 'messages, message_template_status_update',
     steps: [
       'In your Meta app at developers.facebook.com, add the WhatsApp product and add your business number.',
-      'Create a permanent access token for a system user with whatsapp_business_messaging and whatsapp_business_management.',
+      'In Business Settings → System users, create a permanent token with whatsapp_business_messaging and whatsapp_business_management.',
     ],
   },
   messenger: {
-    env: ['META_APP_SECRET', 'MESSENGER_PAGE_ACCESS_TOKEN'],
+    idLabel: 'Facebook Page ID',
+    idHelp: 'On your Page: About → Page transparency, or in the Meta app under Messenger.',
     fields: 'messages, message_deliveries, message_reads, feed',
     steps: [
       'In your Meta app, add the Messenger product and connect your Facebook Page.',
@@ -158,73 +170,152 @@ const connectSteps: Record<MetaChannel, { env: string[]; fields: string; steps: 
     ],
   },
   instagram: {
-    env: ['META_APP_SECRET', 'INSTAGRAM_ACCESS_TOKEN', 'PUBLIC_URL'],
+    idLabel: 'Instagram account ID',
+    idHelp: 'In the Meta app under Instagram → API setup. The number, not your @username.',
     fields: 'messages, messaging_seen, comments',
     steps: [
       'Make your Instagram a professional account and link it to your Facebook Page.',
-      'In your Meta app, add Instagram messaging and generate a token with instagram_manage_messages. PUBLIC_URL must be this server’s public address so photos can be sent.',
+      'In your Meta app, add Instagram messaging and generate a token with instagram_manage_messages.',
     ],
   },
 }
 
-function ConnectDialog({ channel, onClose }: { channel: MetaChannel | null; onClose: () => void }) {
-  const info = channel ? connectSteps[channel] : null
-  const url = channel ? `${serverOrigin()}/webhooks/${channel}` : ''
+function ConnectDialog({
+  target,
+  onClose,
+}: {
+  target: { channel: MetaChannel; accountId?: string } | null
+  onClose: () => void
+}) {
   return (
-    <Dialog open={Boolean(channel)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        {channel && info && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Connect {channelName[channel]}</DialogTitle>
-              <DialogDescription>
-                Messages go straight from Meta to your server. Nothing passes through anyone else.
-              </DialogDescription>
-            </DialogHeader>
-            <ol className="flex list-decimal flex-col gap-3 ps-5 text-[13px] marker:text-muted-foreground">
-              {info.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-              <li>
-                Add these to the server’s <code className="font-mono text-xs">.env</code> and restart:
-                <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  {info.env.map((name) => (
-                    <code key={name} className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                      {name}
-                    </code>
-                  ))}
-                </span>
-              </li>
-              <li>
-                In Webhooks, use this callback URL with your{' '}
-                <code className="font-mono text-xs">META_VERIFY_TOKEN</code> as the verify token, and subscribe to{' '}
-                <span className="font-medium">{info.fields}</span>:
-                <span className="mt-1.5 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 font-mono text-xs">{url}</code>
-                  <Button size="sm" variant="outline" onClick={() => copy(url, 'Callback URL')}>
-                    <Copy data-icon="inline-start" />
-                    Copy
-                  </Button>
-                </span>
-                {/localhost|127\.0\.0\.1/.test(url) && (
-                  <span className="mt-1.5 block text-xs text-muted-foreground">
-                    Meta cannot reach localhost. Use your public address, or a tunnel such as Cloudflare Tunnel.
-                  </span>
-                )}
-              </li>
-              <li>Send yourself a test message. The channel appears here as soon as the first one arrives.</li>
-            </ol>
-            <DialogFooter>
-              <Button onClick={onClose}>Done</Button>
-            </DialogFooter>
-          </>
-        )}
+    <Dialog open={Boolean(target)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        {/* Mounted per opening: a fresh form each time, with the account filled in when updating its token. */}
+        {target && <ConnectForm target={target} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function ChannelRow({ inbox }: { inbox: InboxItem }) {
+// The server's rules for the account fields; the channel comes from the row that was clicked.
+const connectForm = z.object({
+  accountId: connectMetaBody.shape.accountId,
+  accessToken: connectMetaBody.shape.accessToken,
+  // Optional: empty, or the server's rule.
+  businessAccountId: connectMetaBody.shape.businessAccountId.options[0].unwrap().or(z.literal('')),
+})
+
+function ConnectForm({
+  target,
+  onClose,
+}: {
+  target: { channel: MetaChannel; accountId?: string }
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const { channel } = target
+  const info = connectSteps[channel]
+  const url = `${serverOrigin()}/webhooks/${channel}`
+  const connect = useMutation({
+    mutationFn: connectMeta,
+    onSuccess: (inbox) => {
+      toast.success(`${channelName[inbox.channel]} connected: ${inbox.name}`)
+      void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
+      onClose()
+    },
+  })
+  const form = useAppForm({
+    defaultValues: { accountId: target.accountId ?? '', accessToken: '', businessAccountId: '' },
+    validators: { onChange: connectForm },
+    onSubmit: ({ value }) =>
+      connect.mutateAsync({
+        channel,
+        accountId: value.accountId.trim(),
+        accessToken: value.accessToken.trim(),
+        businessAccountId: value.businessAccountId.trim(),
+      }),
+  })
+
+  return (
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+        <DialogHeader>
+          <DialogTitle>{target.accountId ? 'Update access token' : `Connect ${channelName[channel]}`}</DialogTitle>
+          <DialogDescription>
+            This shop’s own account and token. Messages go straight between Meta and your server, and the token is
+            stored encrypted.
+          </DialogDescription>
+        </DialogHeader>
+        {!target.accountId && (
+          <ol className="flex list-decimal flex-col gap-3 ps-5 text-[13px] marker:text-muted-foreground">
+            {info.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+            <li>
+              In Webhooks, use this callback URL with the server’s{' '}
+              <code className="font-mono text-xs">META_VERIFY_TOKEN</code> as the verify token, and subscribe to{' '}
+              <span className="font-medium">{info.fields}</span>:
+              <span className="mt-1.5 flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 font-mono text-xs">{url}</code>
+                <Button type="button" size="sm" variant="outline" onClick={() => copy(url, 'Callback URL')}>
+                  <Copy data-icon="inline-start" />
+                  Copy
+                </Button>
+              </span>
+              {/localhost|127\.0\.0\.1/.test(url) && (
+                <span className="mt-1.5 block text-xs text-muted-foreground">
+                  Meta cannot reach localhost. Use your public address, or a tunnel such as Cloudflare Tunnel.
+                </span>
+              )}
+            </li>
+          </ol>
+        )}
+        <FieldGroup>
+          <form.AppField name="accountId">
+            {(field) => (
+              <field.TextField
+                label={info.idLabel}
+                inputMode="numeric"
+                readOnly={Boolean(target.accountId)}
+                description={info.idHelp}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="accessToken">
+            {(field) => (
+              <field.TextField
+                label="Access token"
+                type="password"
+                autoComplete="off"
+                description="Checked with Meta before it is saved."
+              />
+            )}
+          </form.AppField>
+          {channel === 'whatsapp' && (
+            <form.AppField name="businessAccountId">
+              {(field) => (
+                <field.TextField
+                  label="WhatsApp Business Account ID"
+                  inputMode="numeric"
+                  description="Needed for templates and broadcasts. Shown on the same API Setup page."
+                />
+              )}
+            </form.AppField>
+          )}
+        </FieldGroup>
+        <form.FormError error={connect.error} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <form.SubmitButton>{target.accountId ? 'Save token' : 'Connect'}</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
+  )
+}
+
+function ChannelRow({ inbox, onConnect }: { inbox: InboxItem; onConnect: (channel: MetaChannel) => void }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Inbox')
   const meta = channelMeta[inbox.channel]
@@ -241,29 +332,38 @@ function ChannelRow({ inbox }: { inbox: InboxItem }) {
   })
   const on = toggle.isPending ? Boolean(toggle.variables) : inbox.aiEnabled
   const email = inbox.channel === 'email' ? (inbox.config as EmailInboxPublic & { connected?: boolean }) : null
+  const metaAccount = (META_CHANNELS as readonly string[]).includes(inbox.channel)
+    ? (inbox.config as MetaInboxPublic)
+    : null
   const [editingEmail, setEditingEmail] = useState(false)
   const disconnect = useMutation({
     mutationFn: () => disconnectInbox(inbox.id),
     onSuccess: () => {
-      toast.success('Mailbox disconnected. Its conversations are kept.')
+      toast.success(`${email ? 'Mailbox' : channelName[inbox.channel]} disconnected. Its conversations are kept.`)
       void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
     },
   })
   const lastMessage = inbox.lastMessageAt
     ? `last message ${formatDistanceToNowStrict(new Date(inbox.lastMessageAt), { addSuffix: true })}`
     : 'no messages yet'
-  const health: { tone: 'ok' | 'off' | 'error'; text: string } = !email
-    ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
-    : !email.connected
-      ? { tone: 'off', text: 'Disconnected · not checking mail' }
-      : email.lastError
-        ? { tone: 'error', text: email.lastError }
-        : {
-            tone: 'ok',
-            text: email.lastCheckedAt
-              ? `Checked ${formatDistanceToNowStrict(new Date(email.lastCheckedAt), { addSuffix: true })} · ${lastMessage}`
-              : 'Connected · first check within a minute',
-          }
+  const health: { tone: 'ok' | 'off' | 'error'; text: string } = metaAccount
+    ? metaAccount.connected
+      ? { tone: 'ok', text: `Connected · token …${metaAccount.tokenHint} · ${lastMessage}` }
+      : metaAccount.serverToken
+        ? { tone: 'ok', text: `Using the server’s .env token · ${lastMessage}` }
+        : { tone: 'error', text: 'No access token: replies cannot be sent' }
+    : !email
+      ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
+      : !email.connected
+        ? { tone: 'off', text: 'Disconnected · not checking mail' }
+        : email.lastError
+          ? { tone: 'error', text: email.lastError }
+          : {
+              tone: 'ok',
+              text: email.lastCheckedAt
+                ? `Checked ${formatDistanceToNowStrict(new Date(email.lastCheckedAt), { addSuffix: true })} · ${lastMessage}`
+                : 'Connected · first check within a minute',
+            }
 
   return (
     <div className="border-t">
@@ -324,6 +424,18 @@ function ChannelRow({ inbox }: { inbox: InboxItem }) {
           <EmailDialog open={editingEmail} onOpenChange={setEditingEmail} existing={email} />
         </div>
       )}
+      {metaAccount && canEdit && (
+        <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">
+          <Button variant="outline" size="sm" onClick={() => onConnect(inbox.channel as MetaChannel)}>
+            {metaAccount.connected ? 'Update token' : 'Add access token'}
+          </Button>
+          {(metaAccount.connected || metaAccount.serverToken) && (
+            <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
+              Disconnect
+            </Button>
+          )}
+        </div>
+      )}
       {isWidget && (
         <div className="grid gap-4 px-4 pb-4 md:grid-cols-[minmax(0,1fr)_240px] md:ps-16">
           <div className="flex min-w-0 flex-col gap-2">
@@ -373,86 +485,104 @@ function ChannelRow({ inbox }: { inbox: InboxItem }) {
   )
 }
 
+// The server's rules without its defaults: the form always holds a greeting and colour.
+const widgetForm = z.object({
+  name: createWidgetInboxBody.shape.name,
+  greeting: createWidgetInboxBody.shape.greeting.unwrap(),
+  color: createWidgetInboxBody.shape.color.unwrap(),
+})
+
 function CreateWidgetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ name: '', greeting: 'Hi! How can we help you today?', color: '#D4441F' })
 
   const create = useMutation({
-    mutationFn: () => createWidgetInbox(form),
+    mutationFn: createWidgetInbox,
     onSuccess: (inbox) => {
       toast.success(`Created ${inbox.name}`)
       void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
       onOpenChange(false)
-      setForm((f) => ({ ...f, name: '' }))
+      // Greeting and colour stay as they were for the next widget.
+      form.reset({ ...form.state.values, name: '' }, { keepDefaultValues: true })
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    create.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: { name: '', greeting: 'Hi! How can we help you today?', color: '#D4441F' },
+    validators: { onChange: widgetForm },
+    onSubmit: ({ value }) => create.mutateAsync({ ...value, name: value.name.trim(), greeting: value.greeting.trim() }),
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={onSubmit} className="flex flex-col gap-6">
-          <DialogHeader>
-            <DialogTitle>Add website chat</DialogTitle>
-            <DialogDescription>
-              A chat bubble for your website. Visitors' messages land in this inbox.
-            </DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="w-name">Name shown to visitors</FieldLabel>
-              <Input
-                id="w-name"
-                required
-                placeholder="e.g. Kathmandu Kurta House"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="w-greeting">Greeting</FieldLabel>
-              <Textarea
-                id="w-greeting"
-                rows={2}
-                value={form.greeting}
-                onChange={(e) => setForm((f) => ({ ...f, greeting: e.target.value }))}
-              />
-              <FieldDescription>The first message visitors see.</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="w-color">Colour</FieldLabel>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  aria-label="Pick a colour"
-                  value={form.color}
-                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value.toUpperCase() }))}
-                  className="h-9 w-12 cursor-pointer rounded-md border bg-transparent"
-                />
-                <Input
-                  id="w-color"
-                  value={form.color}
-                  onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
-                  className="w-32 font-mono"
-                />
-              </div>
-            </Field>
-          </FieldGroup>
-          {create.error && <p className="text-sm text-destructive">{create.error.message}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={create.isPending}>
-              {create.isPending && <Spinner data-icon="inline-start" />}
-              Create widget
-            </Button>
-          </DialogFooter>
-        </form>
+        <form.AppForm>
+          <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+            <DialogHeader>
+              <DialogTitle>Add website chat</DialogTitle>
+              <DialogDescription>
+                A chat bubble for your website. Visitors' messages land in this inbox.
+              </DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <form.AppField name="name">
+                {(field) => (
+                  <field.TextField
+                    label="Name shown to visitors"
+                    maxLength={80}
+                    placeholder="e.g. Kathmandu Kurta House"
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="greeting">
+                {(field) => (
+                  <field.TextareaField
+                    label="Greeting"
+                    rows={2}
+                    maxLength={300}
+                    description="The first message visitors see."
+                  />
+                )}
+              </form.AppField>
+              <form.Field name="color">
+                {(field) => {
+                  const invalid =
+                    (field.state.meta.isBlurred || field.form.state.submissionAttempts > 0) && !field.state.meta.isValid
+                  return (
+                    <Field data-invalid={invalid}>
+                      <FieldLabel htmlFor="w-color">Colour</FieldLabel>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          aria-label="Pick a colour"
+                          value={/^#[0-9a-fA-F]{6}$/.test(field.state.value) ? field.state.value : '#000000'}
+                          onChange={(e) => field.handleChange(e.target.value.toUpperCase())}
+                          onBlur={field.handleBlur}
+                          className="h-9 w-12 cursor-pointer rounded-md border bg-transparent"
+                        />
+                        <Input
+                          id="w-color"
+                          name={field.name}
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(e.target.value.trim())}
+                          onBlur={field.handleBlur}
+                          aria-invalid={invalid}
+                          className="w-32 font-mono"
+                        />
+                      </div>
+                      {invalid && <FieldError errors={field.state.meta.errors} />}
+                    </Field>
+                  )
+                }}
+              </form.Field>
+            </FieldGroup>
+            <form.FormError error={create.error} />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <form.SubmitButton>Create widget</form.SubmitButton>
+            </DialogFooter>
+          </form>
+        </form.AppForm>
       </DialogContent>
     </Dialog>
   )

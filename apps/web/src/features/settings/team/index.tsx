@@ -1,9 +1,11 @@
-import { SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
+import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Copy, KeyRound, MoreHorizontal, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -33,12 +35,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { addTeammate, removeTeammate, resetTeammatePassword, setTeammateRole, teamQuery, usersQuery } from '@/lib/api'
@@ -54,6 +55,11 @@ const roleHelp: Record<ShopRole, string> = {
 
 const COLS =
   'grid grid-cols-[minmax(0,1fr)_104px_28px] items-center gap-2 md:grid-cols-[minmax(0,1fr)_140px_32px] md:gap-3'
+
+// The server's rules; here the password is always filled in (it is generated).
+const teammateForm = z.object({ ...addTeammateBody.shape, password: addTeammateBody.shape.password.unwrap() })
+
+const blankTeammate = () => ({ name: '', email: '', role: 'agent' as ShopRole, password: generatePassword() })
 
 function generatePassword() {
   const bytes = crypto.getRandomValues(new Uint8Array(12))
@@ -261,109 +267,72 @@ function AddTeammateDialog({
   myRole: string
 }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ name: '', email: '', role: 'agent' as ShopRole, password: generatePassword() })
+  // Kept stable: TanStack Form resets an untouched form whenever its defaults change.
+  const [defaultValues] = useState(blankTeammate)
   const [created, setCreated] = useState<{ email: string; password: string }>()
 
   const create = useMutation({
-    mutationFn: () => addTeammate(form),
-    onSuccess: ({ created: isNew }) => {
+    mutationFn: addTeammate,
+    onSuccess: ({ created: isNew }, body) => {
       void queryClient.invalidateQueries({ queryKey: teamQuery.queryKey })
       void queryClient.invalidateQueries({ queryKey: usersQuery.queryKey })
       // Someone who already has an account keeps their own password.
-      if (isNew) setCreated({ email: form.email, password: form.password })
-      else toast.success(`${form.name} joined this shop. They sign in with their existing password.`)
+      if (isNew) setCreated({ email: body.email, password: body.password ?? '' })
+      else toast.success(`${body.name} joined this shop. They sign in with their existing password.`)
       onOpenChange(false)
-      setForm({ name: '', email: '', role: 'agent' as ShopRole, password: generatePassword() })
+      form.reset(blankTeammate(), { keepDefaultValues: true })
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    create.mutate()
-  }
+  const form = useAppForm({
+    defaultValues,
+    validators: { onChange: teammateForm },
+    onSubmit: ({ value }) => create.mutateAsync({ ...value, name: value.name.trim(), email: value.email.trim() }),
+  })
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
-          <form onSubmit={onSubmit} className="flex flex-col gap-6">
-            <DialogHeader>
-              <DialogTitle>Add teammate</DialogTitle>
-              <DialogDescription>
-                Someone new signs in with this email and the temporary password. Someone who already has an account (in
-                another shop) keeps theirs.
-              </DialogDescription>
-            </DialogHeader>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="t-name">Name</FieldLabel>
-                <Input
-                  id="t-name"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="t-email">Email</FieldLabel>
-                <Input
-                  id="t-email"
-                  type="email"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="t-role">Role</FieldLabel>
-                <Select
-                  value={form.role}
-                  onValueChange={(value) => setForm((f) => ({ ...f, role: value as ShopRole }))}
-                >
-                  <SelectTrigger id="t-role">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {assignable(myRole).map((r) => (
-                        <SelectItem key={r} value={r}>
-                          {roleLabel[r]}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <FieldDescription>{roleHelp[form.role]}</FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="t-password">Temporary password</FieldLabel>
-                <Input
-                  id="t-password"
-                  required
-                  minLength={10}
-                  value={form.password}
-                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                />
-                <FieldDescription>
-                  Generated for you. Share it privately. Not used if they already have an account.
-                </FieldDescription>
-              </Field>
-            </FieldGroup>
-            {create.error && (
-              <Alert variant="destructive">
-                <AlertDescription>{create.error.message}</AlertDescription>
-              </Alert>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={create.isPending}>
-                {create.isPending && <Spinner data-icon="inline-start" />}
-                Add teammate
-              </Button>
-            </DialogFooter>
-          </form>
+          <form.AppForm>
+            <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+              <DialogHeader>
+                <DialogTitle>Add teammate</DialogTitle>
+                <DialogDescription>
+                  Someone new signs in with this email and the temporary password. Someone who already has an account
+                  (in another shop) keeps theirs.
+                </DialogDescription>
+              </DialogHeader>
+              <FieldGroup>
+                <form.AppField name="name">{(field) => <field.TextField label="Name" maxLength={80} />}</form.AppField>
+                <form.AppField name="email">{(field) => <field.TextField label="Email" type="email" />}</form.AppField>
+                <form.AppField name="role">
+                  {(field) => (
+                    <field.SelectField
+                      label="Role"
+                      options={assignable(myRole).map((r) => ({ value: r, label: roleLabel[r] }))}
+                      description={roleHelp[field.state.value]}
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField name="password">
+                  {(field) => (
+                    <field.TextField
+                      label="Temporary password"
+                      maxLength={128}
+                      description="Generated for you. Share it privately. Not used if they already have an account."
+                    />
+                  )}
+                </form.AppField>
+              </FieldGroup>
+              <form.FormError error={create.error} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <form.SubmitButton>Add teammate</form.SubmitButton>
+              </DialogFooter>
+            </form>
+          </form.AppForm>
         </DialogContent>
       </Dialog>
 

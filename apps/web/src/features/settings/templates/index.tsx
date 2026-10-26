@@ -1,9 +1,11 @@
-import type { CreateTemplateBody, MessageTemplate } from '@omni/shared'
-import { templateVariables } from '@omni/shared'
+import { type CreateTemplateBody, createTemplateBody, type MessageTemplate, templateVariables } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, FileText, MoreHorizontal, Plus, RefreshCw, Trash2, X } from 'lucide-react'
-import { type FormEvent, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,7 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -186,43 +188,45 @@ const LANGUAGES = ['en', 'en_US', 'en_GB', 'hi', 'ne', 'bn', 'ur', 'ar', 'es', '
 
 type ButtonDraft = { type: 'QUICK_REPLY' | 'URL'; text: string; url: string }
 
+const serverButton = createTemplateBody.shape.buttons.unwrap().element.shape
+
+// The server's rules. Header and footer may be left empty; each variable needs a sample value.
+const templateForm = z
+  .object({
+    name: createTemplateBody.shape.name,
+    category: createTemplateBody.shape.category,
+    language: createTemplateBody.shape.language,
+    header: createTemplateBody.shape.header.unwrap(),
+    body: createTemplateBody.shape.body,
+    footer: createTemplateBody.shape.footer.unwrap(),
+    buttons: z
+      .array(
+        z.object({ type: serverButton.type, text: serverButton.text, url: z.string() }).superRefine((b, ctx) => {
+          if (b.type !== 'URL') return
+          for (const issue of serverButton.url.unwrap().safeParse(b.url.trim()).error?.issues ?? [])
+            ctx.addIssue({ code: 'custom', message: issue.message, path: ['url'] })
+        }),
+      )
+      .max(3),
+    examples: z.object({ header: z.array(z.string()), body: z.array(z.string()) }),
+  })
+  .superRefine((v, ctx) => {
+    for (const part of ['header', 'body'] as const) {
+      for (let i = 0; i < templateVariables(v[part]); i++) {
+        if (!v.examples[part][i]?.trim())
+          ctx.addIssue({ code: 'custom', message: 'Add a sample value', path: ['examples', part, i] })
+      }
+    }
+  })
+
+const pad = (values: string[], length: number) => Array.from({ length }, (_, i) => values[i] ?? '')
+
 function TemplateForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient()
   const bodyRef = useRef<HTMLTextAreaElement>(null)
-  const [name, setName] = useState('')
-  const [category, setCategory] = useState<'UTILITY' | 'MARKETING'>('UTILITY')
-  const [language, setLanguage] = useState('en')
-  const [header, setHeader] = useState('')
-  const [body, setBody] = useState('')
-  const [footer, setFooter] = useState('')
-  const [buttons, setButtons] = useState<ButtonDraft[]>([])
-  const [headerExamples, setHeaderExamples] = useState<string[]>([])
-  const [bodyExamples, setBodyExamples] = useState<string[]>([])
-  const headerVars = templateVariables(header)
-  const bodyVars = templateVariables(body)
-  const examples = {
-    header: Array.from({ length: headerVars }, (_, i) => headerExamples[i] ?? ''),
-    body: Array.from({ length: bodyVars }, (_, i) => bodyExamples[i] ?? ''),
-  }
 
   const save = useMutation({
-    mutationFn: () => {
-      const payload: CreateTemplateBody = {
-        name,
-        language,
-        category,
-        header: header.trim() || undefined,
-        body: body.trim(),
-        footer: footer.trim() || undefined,
-        buttons: buttons.map((b) => ({
-          type: b.type,
-          text: b.text.trim(),
-          url: b.type === 'URL' ? b.url.trim() : undefined,
-        })),
-        examples,
-      }
-      return createTemplate(payload)
-    },
+    mutationFn: createTemplate,
     onSuccess: () => {
       toast.success('Sent to WhatsApp for review. Most templates are reviewed within minutes.')
       void queryClient.invalidateQueries({ queryKey: ['templates'] })
@@ -230,250 +234,338 @@ function TemplateForm({ onDone }: { onDone: () => void }) {
     },
     onError: (err) => toast.error(err.message),
   })
+  const form = useAppForm({
+    defaultValues: {
+      name: '',
+      category: 'UTILITY' as 'UTILITY' | 'MARKETING',
+      language: 'en',
+      header: '',
+      body: '',
+      footer: '',
+      buttons: [] as ButtonDraft[],
+      examples: { header: [] as string[], body: [] as string[] },
+    },
+    validators: { onChange: templateForm },
+    onSubmit: ({ value }) =>
+      save.mutateAsync({
+        name: value.name,
+        language: value.language,
+        category: value.category,
+        header: value.header.trim() || undefined,
+        body: value.body.trim(),
+        footer: value.footer.trim() || undefined,
+        buttons: value.buttons.map((b) => ({
+          type: b.type,
+          text: b.text.trim(),
+          url: b.type === 'URL' ? b.url.trim() : undefined,
+        })),
+        examples: {
+          header: pad(value.examples.header, templateVariables(value.header)),
+          body: pad(value.examples.body, templateVariables(value.body)),
+        },
+      } satisfies CreateTemplateBody),
+  })
+  const values = useStore(form.store, (s) => s.values)
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
+  const headerVars = templateVariables(values.header)
+  const bodyVars = templateVariables(values.body)
+  const examples = {
+    header: pad(values.examples.header, headerVars),
+    body: pad(values.examples.body, bodyVars),
+  }
 
   function addVariable() {
     const el = bodyRef.current
+    const body = form.getFieldValue('body')
     const token = `{{${bodyVars + 1}}}`
     const at = el?.selectionStart ?? body.length
-    setBody(body.slice(0, at) + token + body.slice(at))
+    form.setFieldValue('body', body.slice(0, at) + token + body.slice(at))
     requestAnimationFrame(() => {
       el?.focus()
       el?.setSelectionRange(at + token.length, at + token.length)
     })
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate()
-  }
-
-  const ready =
-    name &&
-    body.trim() &&
-    [...examples.header, ...examples.body].every((v) => v.trim()) &&
-    buttons.every((b) => b.text.trim() && (b.type !== 'URL' || b.url.trim()))
-
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <DialogHeader>
-        <DialogTitle>New WhatsApp template</DialogTitle>
-        <DialogDescription>
-          WhatsApp reviews it before you can send it. Variables like {'{{1}}'} are filled in each time you send.
-        </DialogDescription>
-      </DialogHeader>
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="tpl-name">Name</FieldLabel>
-            <Input
-              id="tpl-name"
-              required
-              maxLength={512}
-              placeholder="order_shipped"
-              value={name}
-              onChange={(e) =>
-                setName(
-                  e.target.value
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+        <DialogHeader>
+          <DialogTitle>New WhatsApp template</DialogTitle>
+          <DialogDescription>
+            WhatsApp reviews it before you can send it. Variables like {'{{1}}'} are filled in each time you send.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
+          <FieldGroup>
+            <form.AppField
+              name="name"
+              listeners={{
+                onChange: ({ value, fieldApi }) => {
+                  const name = value
                     .toLowerCase()
                     .replace(/[\s-]+/g, '_')
-                    .replace(/[^a-z0-9_]/g, ''),
-                )
-              }
-              className="font-mono text-xs"
-            />
-            <FieldDescription>Only your team sees it. Lowercase, with underscores.</FieldDescription>
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="tpl-category">Type</FieldLabel>
-              <Select value={category} onValueChange={(v) => setCategory(v as typeof category)}>
-                <SelectTrigger id="tpl-category" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="UTILITY">Utility · orders, delivery, payments</SelectItem>
-                  <SelectItem value="MARKETING">Marketing · offers, new arrivals</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="tpl-language">Language code</FieldLabel>
-              <Input
-                id="tpl-language"
-                required
-                list="tpl-languages"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value.trim())}
-                className="font-mono text-xs"
-              />
+                    .replace(/[^a-z0-9_]/g, '')
+                  if (name !== value) fieldApi.setValue(name)
+                },
+              }}
+            >
+              {(field) => (
+                <field.TextField
+                  label="Name"
+                  required
+                  maxLength={512}
+                  placeholder="order_shipped"
+                  className="[&_input]:font-mono [&_input]:text-xs"
+                  description="Only your team sees it. Lowercase, with underscores."
+                />
+              )}
+            </form.AppField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <form.AppField name="category">
+                {(field) => (
+                  <field.SelectField
+                    label="Type"
+                    options={[
+                      { value: 'UTILITY', label: 'Utility · orders, delivery, payments' },
+                      { value: 'MARKETING', label: 'Marketing · offers, new arrivals' },
+                    ]}
+                  />
+                )}
+              </form.AppField>
+              <form.AppField
+                name="language"
+                listeners={{
+                  onChange: ({ value, fieldApi }) => {
+                    if (value.trim() !== value) fieldApi.setValue(value.trim())
+                  },
+                }}
+              >
+                {(field) => (
+                  <field.TextField
+                    label="Language code"
+                    required
+                    list="tpl-languages"
+                    className="[&_input]:font-mono [&_input]:text-xs"
+                  />
+                )}
+              </form.AppField>
               <datalist id="tpl-languages">
                 {LANGUAGES.map((l) => (
                   <option key={l} value={l} />
                 ))}
               </datalist>
-            </Field>
-          </div>
-          <Field>
-            <FieldLabel htmlFor="tpl-header">
-              Header <span className="font-normal text-faint-foreground">· optional</span>
-            </FieldLabel>
-            <Input
-              id="tpl-header"
-              maxLength={60}
-              placeholder="Order {{1}} is on its way"
-              value={header}
-              onChange={(e) => setHeader(e.target.value)}
-            />
-          </Field>
-          <Field>
-            <div className="flex items-center justify-between">
-              <FieldLabel htmlFor="tpl-body">Message</FieldLabel>
-              <Button type="button" size="xs" variant="ghost" onClick={addVariable} className="text-muted-foreground">
-                <Plus />
-                Variable
-              </Button>
             </div>
-            <Textarea
-              ref={bodyRef}
-              id="tpl-body"
-              required
-              rows={5}
-              maxLength={1024}
-              placeholder="Hi {{1}}, your order #{{2}} has been sent and should reach you in 1–2 days."
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-            />
-          </Field>
-          {(headerVars > 0 || bodyVars > 0) && (
-            <Field>
-              <FieldLabel>Sample values</FieldLabel>
-              <FieldDescription>WhatsApp reviews the template with these. Use realistic examples.</FieldDescription>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {examples.header.map((v, i) => (
-                  <Input
-                    // biome-ignore lint/suspicious/noArrayIndexKey: one input per variable position
-                    key={`h${i}`}
-                    aria-label={`Header {{${i + 1}}} sample`}
-                    placeholder={`Header {{${i + 1}}}`}
-                    value={v}
-                    onChange={(e) => setHeaderExamples(examples.header.map((x, j) => (j === i ? e.target.value : x)))}
-                  />
-                ))}
-                {examples.body.map((v, i) => (
-                  <Input
-                    // biome-ignore lint/suspicious/noArrayIndexKey: one input per variable position
-                    key={`b${i}`}
-                    aria-label={`Message {{${i + 1}}} sample`}
-                    placeholder={`{{${i + 1}}}, e.g. ${i === 0 ? 'Ram' : '1004'}`}
-                    value={v}
-                    onChange={(e) => setBodyExamples(examples.body.map((x, j) => (j === i ? e.target.value : x)))}
-                  />
-                ))}
-              </div>
-            </Field>
-          )}
-          <Field>
-            <FieldLabel htmlFor="tpl-footer">
-              Footer <span className="font-normal text-faint-foreground">· optional</span>
-            </FieldLabel>
-            <Input
-              id="tpl-footer"
-              maxLength={60}
-              placeholder="Reply STOP to opt out"
-              value={footer}
-              onChange={(e) => setFooter(e.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel>
-              Buttons <span className="font-normal text-faint-foreground">· up to 3</span>
-            </FieldLabel>
-            {buttons.map((b, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: buttons have no id until saved
-              <div key={i} className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={b.type}
-                  onValueChange={(type) =>
-                    setButtons(buttons.map((x, j) => (j === i ? { ...x, type: type as ButtonDraft['type'] } : x)))
+            <form.AppField name="header">
+              {(field) => (
+                <field.TextField
+                  label={
+                    <>
+                      Header <span className="font-normal text-faint-foreground">· optional</span>
+                    </>
                   }
-                >
-                  <SelectTrigger aria-label="Button type" className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="QUICK_REPLY">Quick reply</SelectItem>
-                    <SelectItem value="URL">Link</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Input
-                  aria-label="Button text"
-                  maxLength={25}
-                  placeholder={b.type === 'URL' ? 'Track order' : 'Yes, interested'}
-                  value={b.text}
-                  onChange={(e) => setButtons(buttons.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-                  className="w-40 flex-1"
+                  maxLength={60}
+                  placeholder="Order {{1}} is on its way"
                 />
-                {b.type === 'URL' && (
-                  <Input
-                    aria-label="Link address"
-                    type="url"
-                    placeholder="https://"
-                    value={b.url}
-                    onChange={(e) => setButtons(buttons.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
-                    className="w-full"
-                  />
-                )}
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Remove button"
-                  onClick={() => setButtons(buttons.filter((_, j) => j !== i))}
-                >
-                  <X />
-                </Button>
-              </div>
-            ))}
-            {buttons.length < 3 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-fit"
-                onClick={() => setButtons([...buttons, { type: 'QUICK_REPLY', text: '', url: '' }])}
-              >
-                <Plus data-icon="inline-start" />
-                Add button
-              </Button>
+              )}
+            </form.AppField>
+            <form.Field name="body">
+              {(field) => {
+                const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+                return (
+                  <Field data-invalid={invalid}>
+                    <div className="flex items-center justify-between">
+                      <FieldLabel htmlFor={field.name}>Message</FieldLabel>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={addVariable}
+                        className="text-muted-foreground"
+                      >
+                        <Plus />
+                        Variable
+                      </Button>
+                    </div>
+                    <Textarea
+                      ref={bodyRef}
+                      id={field.name}
+                      name={field.name}
+                      required
+                      rows={5}
+                      maxLength={1024}
+                      placeholder="Hi {{1}}, your order #{{2}} has been sent and should reach you in 1–2 days."
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      aria-invalid={invalid}
+                    />
+                    {invalid && <FieldError errors={field.state.meta.errors} />}
+                  </Field>
+                )
+              }}
+            </form.Field>
+            {(headerVars > 0 || bodyVars > 0) && (
+              <Field>
+                <FieldLabel>Sample values</FieldLabel>
+                <FieldDescription>WhatsApp reviews the template with these. Use realistic examples.</FieldDescription>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {examples.header.map((_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: template variables are positional ({{1}}, {{2}})
+                    <form.Field key={`h${i}`} name={`examples.header[${i}]`}>
+                      {(field) => (
+                        <Input
+                          aria-label={`Header {{${i + 1}}} sample`}
+                          placeholder={`Header {{${i + 1}}}`}
+                          value={field.state.value ?? ''}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          aria-invalid={(field.state.meta.isBlurred || submitted) && !field.state.meta.isValid}
+                        />
+                      )}
+                    </form.Field>
+                  ))}
+                  {examples.body.map((_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: template variables are positional ({{1}}, {{2}})
+                    <form.Field key={`b${i}`} name={`examples.body[${i}]`}>
+                      {(field) => (
+                        <Input
+                          aria-label={`Message {{${i + 1}}} sample`}
+                          placeholder={`{{${i + 1}}}, e.g. ${i === 0 ? 'Ram' : '1004'}`}
+                          value={field.state.value ?? ''}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          aria-invalid={(field.state.meta.isBlurred || submitted) && !field.state.meta.isValid}
+                        />
+                      )}
+                    </form.Field>
+                  ))}
+                </div>
+              </Field>
             )}
-          </Field>
-        </FieldGroup>
-        <div className="flex flex-col gap-2 md:sticky md:top-0 md:self-start">
-          <span className="text-xs font-medium text-muted-foreground">Preview</span>
-          <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
-            <TemplatePreview
-              params={examples}
-              components={[
-                ...(header ? [{ type: 'HEADER', format: 'TEXT', text: header }] : []),
-                { type: 'BODY', text: body || 'Your message' },
-                ...(footer ? [{ type: 'FOOTER', text: footer }] : []),
-                ...(buttons.length
-                  ? [{ type: 'BUTTONS', buttons: buttons.map((b) => ({ type: b.type, text: b.text || 'Button' })) }]
-                  : []),
-              ]}
-            />
+            <form.AppField name="footer">
+              {(field) => (
+                <field.TextField
+                  label={
+                    <>
+                      Footer <span className="font-normal text-faint-foreground">· optional</span>
+                    </>
+                  }
+                  maxLength={60}
+                  placeholder="Reply STOP to opt out"
+                />
+              )}
+            </form.AppField>
+            <form.Field name="buttons" mode="array">
+              {(buttons) => (
+                <Field>
+                  <FieldLabel>
+                    Buttons <span className="font-normal text-faint-foreground">· up to 3</span>
+                  </FieldLabel>
+                  {buttons.state.value.map((b, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: buttons have no id until saved
+                    <div key={i} className="flex flex-wrap items-center gap-2">
+                      <form.Field name={`buttons[${i}].type`}>
+                        {(field) => (
+                          <Select
+                            value={field.state.value}
+                            onValueChange={(type) => field.handleChange(type as ButtonDraft['type'])}
+                          >
+                            <SelectTrigger aria-label="Button type" className="w-32">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="QUICK_REPLY">Quick reply</SelectItem>
+                              <SelectItem value="URL">Link</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </form.Field>
+                      <form.Field name={`buttons[${i}].text`}>
+                        {(field) => (
+                          <Input
+                            aria-label="Button text"
+                            maxLength={25}
+                            placeholder={b.type === 'URL' ? 'Track order' : 'Yes, interested'}
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            aria-invalid={(field.state.meta.isBlurred || submitted) && !field.state.meta.isValid}
+                            className="w-40 flex-1"
+                          />
+                        )}
+                      </form.Field>
+                      {b.type === 'URL' && (
+                        <form.Field name={`buttons[${i}].url`}>
+                          {(field) => (
+                            <Input
+                              aria-label="Link address"
+                              type="url"
+                              placeholder="https://"
+                              value={field.state.value}
+                              onBlur={field.handleBlur}
+                              onChange={(e) => field.handleChange(e.target.value)}
+                              aria-invalid={(field.state.meta.isBlurred || submitted) && !field.state.meta.isValid}
+                              className="w-full"
+                            />
+                          )}
+                        </form.Field>
+                      )}
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="Remove button"
+                        onClick={() => buttons.removeValue(i)}
+                      >
+                        <X />
+                      </Button>
+                    </div>
+                  ))}
+                  {buttons.state.value.length < 3 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-fit"
+                      onClick={() => buttons.pushValue({ type: 'QUICK_REPLY', text: '', url: '' })}
+                    >
+                      <Plus data-icon="inline-start" />
+                      Add button
+                    </Button>
+                  )}
+                </Field>
+              )}
+            </form.Field>
+          </FieldGroup>
+          <div className="flex flex-col gap-2 md:sticky md:top-0 md:self-start">
+            <span className="text-xs font-medium text-muted-foreground">Preview</span>
+            <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
+              <TemplatePreview
+                params={examples}
+                components={[
+                  ...(values.header ? [{ type: 'HEADER', format: 'TEXT', text: values.header }] : []),
+                  { type: 'BODY', text: values.body || 'Your message' },
+                  ...(values.footer ? [{ type: 'FOOTER', text: values.footer }] : []),
+                  ...(values.buttons.length
+                    ? [
+                        {
+                          type: 'BUTTONS',
+                          buttons: values.buttons.map((b) => ({ type: b.type, text: b.text || 'Button' })),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
           </div>
         </div>
-      </div>
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!ready || save.isPending}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          Submit for review
-        </Button>
-      </DialogFooter>
-    </form>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>Submit for review</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

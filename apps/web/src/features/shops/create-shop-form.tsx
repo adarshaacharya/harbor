@@ -1,10 +1,9 @@
+import { createShopBody } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useState } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
+import { FieldGroup } from '@/components/ui/field'
 import { createShop, shopsQuery } from '@/lib/api'
 
 const browserTimezone = () => {
@@ -14,6 +13,12 @@ const browserTimezone = () => {
     return undefined
   }
 }
+
+// The server's rules for the name; currency may be left empty for now.
+const shopForm = z.object({
+  name: createShopBody.shape.name,
+  currency: z.string().regex(/^([A-Z]{3})?$/, 'Three letters, e.g. NPR'),
+})
 
 /** Name and currency for a new shop; everything else is set up inside it. */
 export function CreateShopForm({
@@ -26,71 +31,69 @@ export function CreateShopForm({
   submitLabel?: string
 }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [currency, setCurrency] = useState('')
   const create = useMutation({
-    mutationFn: () =>
-      createShop({
-        name: name.trim(),
-        currency: currency.length === 3 ? currency : undefined,
-        timezone: browserTimezone(),
-      }),
+    mutationFn: createShop,
     onSuccess: async (shop) => {
       await queryClient.invalidateQueries({ queryKey: shopsQuery.queryKey })
       onCreated(shop.id)
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    create.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: { name: '', currency: '' },
+    validators: { onChange: shopForm },
+    onSubmit: ({ value }) =>
+      create.mutateAsync({
+        name: value.name.trim(),
+        currency: value.currency.length === 3 ? value.currency : undefined,
+        timezone: browserTimezone(),
+      }),
+  })
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="new-shop-name">Shop name</FieldLabel>
-          <Input
-            id="new-shop-name"
-            required
-            autoFocus
-            maxLength={80}
-            placeholder="e.g. Pokhara Pashmina"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <FieldDescription>Customers see it on payment pages and in the chat widget.</FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="new-shop-currency">Currency</FieldLabel>
-          <Input
-            id="new-shop-currency"
-            maxLength={3}
-            placeholder="USD"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-            className="w-28"
-          />
-          <FieldDescription>Three-letter code, e.g. NPR, INR, USD. You can change it later.</FieldDescription>
-        </Field>
-      </FieldGroup>
-      {create.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{create.error.message}</AlertDescription>
-        </Alert>
-      )}
-      <div className="flex justify-end gap-2">
-        {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
-        <Button type="submit" disabled={!name.trim() || create.isPending} className={onCancel ? '' : 'w-full'}>
-          {create.isPending && <Spinner data-icon="inline-start" />}
-          {submitLabel}
-        </Button>
-      </div>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+        <FieldGroup>
+          <form.AppField name="name">
+            {(field) => (
+              <field.TextField
+                label="Shop name"
+                autoFocus
+                maxLength={80}
+                placeholder="e.g. Pokhara Pashmina"
+                description="Customers see it on payment pages and in the chat widget."
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="currency"
+            listeners={{
+              onChange: ({ value, fieldApi }) => {
+                const code = value.toUpperCase().replace(/[^A-Z]/g, '')
+                if (code !== value) fieldApi.setValue(code)
+              },
+            }}
+          >
+            {(field) => (
+              <field.TextField
+                label="Currency"
+                maxLength={3}
+                placeholder="USD"
+                className="[&_input]:w-28"
+                description="Three-letter code, e.g. NPR, INR, USD. You can change it later."
+              />
+            )}
+          </form.AppField>
+        </FieldGroup>
+        <form.FormError error={create.error} />
+        <div className="flex justify-end gap-2">
+          {onCancel && (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+          <form.SubmitButton className={onCancel ? '' : 'w-full'}>{submitLabel}</form.SubmitButton>
+        </div>
+      </form>
+    </form.AppForm>
   )
 }

@@ -1,9 +1,12 @@
-import { type CommentRule, type CommentRuleBody, fillCommentMessage, formatMoney } from '@omni/shared'
+import { type CommentRule, type CommentRuleBody, commentRuleBody, fillCommentMessage, formatMoney } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
-import { type FormEvent, type KeyboardEvent, useState } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
@@ -137,16 +140,45 @@ function PostPicker({
   )
 }
 
+// The server's rules, plus a post when the rule watches one.
+const ruleForm = z
+  .object({ ...commentRuleBody.shape, scope: z.enum(['all', 'one']) })
+  .refine((r) => r.replyMode === 'ai' || r.message.trim().length > 0, {
+    message: 'Write the message',
+    path: ['message'],
+  })
+  .refine((r) => r.scope === 'all' || r.postId, { message: 'Pick a post', path: ['postId'] })
+
 function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => void }) {
   const queryClient = useQueryClient()
   const { data: products = [] } = useQuery(productsQuery)
-  const [form, setForm] = useState<CommentRuleBody>(rule ? ruleBody(rule) : blank)
   const [keyword, setKeyword] = useState('')
-  const [scope, setScope] = useState<'all' | 'one'>(rule?.postId ? 'one' : 'all')
-  const set = <K extends keyof CommentRuleBody>(key: K, value: CommentRuleBody[K]) =>
-    setForm((f) => ({ ...f, [key]: value }))
 
-  const product = products.find((p) => p.id === form.productId)
+  const save = useMutation({
+    mutationFn: (body: CommentRuleBody) => saveCommentRule(body, rule?.id),
+    onSuccess: () => {
+      toast.success(rule ? 'Rule saved' : 'Rule created')
+      void queryClient.invalidateQueries({ queryKey: commentRulesQuery.queryKey })
+      onDone()
+    },
+  })
+  const form = useAppForm({
+    defaultValues: {
+      ...(rule ? ruleBody(rule) : blank),
+      scope: (rule?.postId ? 'one' : 'all') as 'all' | 'one',
+    },
+    validators: { onChange: ruleForm },
+    onSubmit: ({ value: { scope, ...value } }) =>
+      save.mutateAsync({
+        ...value,
+        keywords: keyword.trim() ? [...value.keywords, keyword.trim().toLowerCase()] : value.keywords,
+        ...(scope === 'all' && { postId: null, postCaption: null, postImage: null }),
+      }),
+  })
+  const values = useStore(form.store, (s) => s.values)
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
+
+  const product = products.find((p) => p.id === values.productId)
   const sample = (() => {
     if (!product) return { name: 'Sita', product: '{product}', price: '{price}', stock: '{stock}' }
     const prices = product.variants.map((v) => v.price)
@@ -161,7 +193,8 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
 
   function addKeyword(raw: string) {
     const k = raw.trim().toLowerCase()
-    if (k && !form.keywords.includes(k)) set('keywords', [...form.keywords, k].slice(0, 30))
+    const keywords = form.getFieldValue('keywords')
+    if (k && !keywords.includes(k)) form.setFieldValue('keywords', [...keywords, k].slice(0, 30))
     setKeyword('')
   }
   function onKeywordKey(e: KeyboardEvent<HTMLInputElement>) {
@@ -169,236 +202,236 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
       e.preventDefault()
       addKeyword(keyword)
     } else if (e.key === 'Backspace' && !keyword) {
-      set('keywords', form.keywords.slice(0, -1))
+      form.setFieldValue('keywords', (keywords) => keywords.slice(0, -1))
     }
   }
 
-  const save = useMutation({
-    mutationFn: () =>
-      saveCommentRule(
-        {
-          ...form,
-          keywords: keyword.trim() ? [...form.keywords, keyword.trim().toLowerCase()] : form.keywords,
-          ...(scope === 'all' && { postId: null, postCaption: null, postImage: null }),
-        },
-        rule?.id,
-      ),
-    onSuccess: () => {
-      toast.success(rule ? 'Rule saved' : 'Rule created')
-      void queryClient.invalidateQueries({ queryKey: commentRulesQuery.queryKey })
-      onDone()
-    },
-  })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate()
-  }
-
-  const ready = form.name.trim() && (form.replyMode === 'ai' || form.message.trim()) && (scope === 'all' || form.postId)
-
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <DialogHeader>
-        <DialogTitle>{rule ? 'Edit rule' : 'New comment rule'}</DialogTitle>
-        <DialogDescription>
-          Meta allows one private message per comment, within 7 days. When they reply, the chat continues in your inbox.
-        </DialogDescription>
-      </DialogHeader>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+        <DialogHeader>
+          <DialogTitle>{rule ? 'Edit rule' : 'New comment rule'}</DialogTitle>
+          <DialogDescription>
+            Meta allows one private message per comment, within 7 days. When they reply, the chat continues in your
+            inbox.
+          </DialogDescription>
+        </DialogHeader>
 
-      <Field>
-        <FieldLabel htmlFor="cr-name">Name</FieldLabel>
-        <Input id="cr-name" maxLength={80} value={form.name} onChange={(e) => set('name', e.target.value)} />
-      </Field>
+        <form.AppField name="name">{(field) => <field.TextField label="Name" maxLength={80} />}</form.AppField>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-medium">Where</span>
-        <ViewTabs
-          label="Channel"
-          value={form.channel ?? 'both'}
-          onChange={(v) => {
-            set('channel', v === 'both' ? null : (v as 'instagram' | 'messenger'))
-            if (v === 'both') setScope('all')
-          }}
-          tabs={[
-            { value: 'both', label: 'Instagram and Facebook' },
-            { value: 'instagram', label: 'Instagram' },
-            { value: 'messenger', label: 'Facebook' },
-          ]}
-          className="self-start"
-        />
-        {form.channel && (
-          <>
-            <ViewTabs
-              label="Posts"
-              value={scope}
-              onChange={setScope}
-              tabs={[
-                { value: 'all', label: 'All posts' },
-                { value: 'one', label: 'One post' },
-              ]}
-              className="self-start"
-            />
-            {scope === 'one' && (
-              <PostPicker
-                channel={form.channel}
-                value={form.postId}
-                onPick={(p) =>
-                  setForm((f) => ({ ...f, postId: p.id, postCaption: p.caption || null, postImage: p.image }))
-                }
-              />
-            )}
-          </>
-        )}
-      </div>
-
-      <Field>
-        <FieldLabel htmlFor="cr-keyword">Comments that contain</FieldLabel>
-        <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
-          {form.keywords.map((k) => (
-            <span key={k} className="flex items-center gap-1 rounded-full bg-muted py-0.5 ps-2.5 pe-1 text-xs">
-              {k}
-              <button
-                type="button"
-                aria-label={`Remove ${k}`}
-                onClick={() =>
-                  set(
-                    'keywords',
-                    form.keywords.filter((x) => x !== k),
-                  )
-                }
-                className="rounded-full p-0.5 hover:bg-background"
-              >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
-          <input
-            id="cr-keyword"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            onKeyDown={onKeywordKey}
-            onBlur={() => keyword && addKeyword(keyword)}
-            placeholder={form.keywords.length ? '' : 'Type a word and press Enter'}
-            className="min-w-24 flex-1 bg-transparent text-sm outline-none"
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-medium">Where</span>
+          <ViewTabs
+            label="Channel"
+            value={values.channel ?? 'both'}
+            onChange={(v) => {
+              form.setFieldValue('channel', v === 'both' ? null : (v as 'instagram' | 'messenger'))
+              if (v === 'both') form.setFieldValue('scope', 'all')
+            }}
+            tabs={[
+              { value: 'both', label: 'Instagram and Facebook' },
+              { value: 'instagram', label: 'Instagram' },
+              { value: 'messenger', label: 'Facebook' },
+            ]}
+            className="self-start"
           />
+          {values.channel && (
+            <>
+              <ViewTabs
+                label="Posts"
+                value={values.scope}
+                onChange={(v) => form.setFieldValue('scope', v)}
+                tabs={[
+                  { value: 'all', label: 'All posts' },
+                  { value: 'one', label: 'One post' },
+                ]}
+                className="self-start"
+              />
+              {values.scope === 'one' && (
+                <form.Field name="postId">
+                  {(field) => (
+                    <>
+                      <PostPicker
+                        channel={values.channel ?? 'instagram'}
+                        value={field.state.value}
+                        onPick={(p) => {
+                          field.handleChange(p.id)
+                          form.setFieldValue('postCaption', p.caption || null)
+                          form.setFieldValue('postImage', p.image)
+                        }}
+                      />
+                      {submitted && !field.state.meta.isValid && <FieldError errors={field.state.meta.errors} />}
+                    </>
+                  )}
+                </form.Field>
+              )}
+            </>
+          )}
         </div>
-        <FieldDescription className="flex flex-wrap items-center gap-1.5">
-          {form.keywords.length ? 'Any of these words, anywhere in the comment.' : 'No words: every comment gets a DM.'}
-          {SUGGESTED.filter((s) => !form.keywords.includes(s)).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => addKeyword(s)}
-              className="rounded-full border px-2 py-0.5 text-[11px] hover:bg-accent hover:text-foreground"
-            >
-              + {s}
-            </button>
-          ))}
-        </FieldDescription>
-      </Field>
 
-      <Field>
-        <FieldLabel htmlFor="cr-product">Product in the post</FieldLabel>
-        <Select
-          value={form.productId ?? NO_PRODUCT}
-          onValueChange={(v) => set('productId', v === NO_PRODUCT ? null : v)}
-        >
-          <SelectTrigger id="cr-product" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_PRODUCT}>No product</SelectItem>
-            {products
-              .filter((p) => p.active)
-              .map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-        <FieldDescription>Its live price and stock go into the message.</FieldDescription>
-      </Field>
-
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-medium">Private message</span>
-        <ViewTabs
-          label="Message"
-          value={form.replyMode}
-          onChange={(v) => set('replyMode', v)}
-          tabs={[
-            { value: 'template', label: 'Fixed message' },
-            { value: 'ai', label: 'Let the AI write it' },
-          ]}
-          className="self-start"
-        />
-        {form.replyMode === 'template' ? (
-          <>
-            <Textarea
-              aria-label="Private message"
-              className="min-h-24"
-              maxLength={1000}
-              value={form.message}
-              onChange={(e) => set('message', e.target.value)}
-            />
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              Insert:
-              {PLACEHOLDERS.map((p) => (
+        <Field>
+          <FieldLabel htmlFor="cr-keyword">Comments that contain</FieldLabel>
+          <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+            {values.keywords.map((k) => (
+              <span key={k} className="flex items-center gap-1 rounded-full bg-muted py-0.5 ps-2.5 pe-1 text-xs">
+                {k}
                 <button
-                  key={p}
                   type="button"
-                  onClick={() =>
-                    set('message', `${form.message}${form.message.endsWith(' ') || !form.message ? '' : ' '}${p}`)
-                  }
-                  className="rounded-full border px-2 py-0.5 font-mono text-[11px] hover:bg-accent hover:text-foreground"
+                  aria-label={`Remove ${k}`}
+                  onClick={() => form.setFieldValue('keywords', (keywords) => keywords.filter((x) => x !== k))}
+                  className="rounded-full p-0.5 hover:bg-background"
                 >
-                  {p}
+                  <X className="size-3" />
                 </button>
-              ))}
-            </div>
-            <p className="rounded-lg bg-muted px-3 py-2 text-[13px] whitespace-pre-wrap text-foreground">
-              {fillCommentMessage(form.message, sample) || ' '}
+              </span>
+            ))}
+            <input
+              id="cr-keyword"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              onKeyDown={onKeywordKey}
+              onBlur={() => keyword && addKeyword(keyword)}
+              placeholder={values.keywords.length ? '' : 'Type a word and press Enter'}
+              className="min-w-24 flex-1 bg-transparent text-sm outline-none"
+            />
+          </div>
+          <FieldDescription className="flex flex-wrap items-center gap-1.5">
+            {values.keywords.length
+              ? 'Any of these words, anywhere in the comment.'
+              : 'No words: every comment gets a DM.'}
+            {SUGGESTED.filter((s) => !values.keywords.includes(s)).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => addKeyword(s)}
+                className="rounded-full border px-2 py-0.5 text-[11px] hover:bg-accent hover:text-foreground"
+              >
+                + {s}
+              </button>
+            ))}
+          </FieldDescription>
+        </Field>
+
+        <form.Field name="productId">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="cr-product">Product in the post</FieldLabel>
+              <Select
+                value={field.state.value ?? NO_PRODUCT}
+                onValueChange={(v) => field.handleChange(v === NO_PRODUCT ? null : v)}
+              >
+                <SelectTrigger id="cr-product" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_PRODUCT}>No product</SelectItem>
+                  {products
+                    .filter((p) => p.active)
+                    .map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>Its live price and stock go into the message.</FieldDescription>
+            </Field>
+          )}
+        </form.Field>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-medium">Private message</span>
+          <ViewTabs
+            label="Message"
+            value={values.replyMode}
+            onChange={(v) => form.setFieldValue('replyMode', v)}
+            tabs={[
+              { value: 'template', label: 'Fixed message' },
+              { value: 'ai', label: 'Let the AI write it' },
+            ]}
+            className="self-start"
+          />
+          {values.replyMode === 'template' ? (
+            <>
+              <form.Field name="message">
+                {(field) => {
+                  const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+                  return (
+                    <Field data-invalid={invalid}>
+                      <Textarea
+                        aria-label="Private message"
+                        className="min-h-24"
+                        maxLength={1000}
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        aria-invalid={invalid}
+                      />
+                      {invalid && <FieldError errors={field.state.meta.errors} />}
+                    </Field>
+                  )
+                }}
+              </form.Field>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                Insert:
+                {PLACEHOLDERS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => form.setFieldValue('message', (m) => `${m}${m.endsWith(' ') || !m ? '' : ' '}${p}`)}
+                    className="rounded-full border px-2 py-0.5 font-mono text-[11px] hover:bg-accent hover:text-foreground"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <p className="rounded-lg bg-muted px-3 py-2 text-[13px] whitespace-pre-wrap text-foreground">
+                {fillCommentMessage(values.message, sample) || ' '}
+              </p>
+            </>
+          ) : (
+            <p className="rounded-lg bg-ai-soft px-3 py-2.5 text-[13px] text-foreground">
+              The assistant reads the comment and answers it in a short DM, using the product above, your catalogue,
+              knowledge and AI settings, in the customer’s language.
             </p>
-          </>
-        ) : (
-          <p className="rounded-lg bg-ai-soft px-3 py-2.5 text-[13px] text-foreground">
-            The assistant reads the comment and answers it in a short DM, using the product above, your catalogue,
-            knowledge and AI settings, in the customer’s language.
-          </p>
-        )}
-      </div>
+          )}
+        </div>
 
-      <Field orientation="horizontal">
-        <FieldContent>
-          <FieldLabel htmlFor="cr-public">Also reply publicly</FieldLabel>
-          <FieldDescription>Shows others you answered, and brings more comments.</FieldDescription>
-        </FieldContent>
-        <Switch
-          id="cr-public"
-          checked={form.publicReply !== null}
-          onCheckedChange={(on) => set('publicReply', on ? 'Sent you a DM 📩' : null)}
-        />
-      </Field>
-      {form.publicReply !== null && (
-        <Input
-          aria-label="Public reply"
-          maxLength={300}
-          value={form.publicReply}
-          onChange={(e) => set('publicReply', e.target.value)}
-        />
-      )}
+        <form.Field name="publicReply">
+          {(field) => (
+            <>
+              <Field orientation="horizontal">
+                <FieldContent>
+                  <FieldLabel htmlFor="cr-public">Also reply publicly</FieldLabel>
+                  <FieldDescription>Shows others you answered, and brings more comments.</FieldDescription>
+                </FieldContent>
+                <Switch
+                  id="cr-public"
+                  checked={field.state.value !== null}
+                  onCheckedChange={(on) => field.handleChange(on ? 'Sent you a DM 📩' : null)}
+                />
+              </Field>
+              {field.state.value !== null && (
+                <Input
+                  aria-label="Public reply"
+                  maxLength={300}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              )}
+            </>
+          )}
+        </form.Field>
 
-      {save.error && <p className="text-[13px] text-destructive">{save.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!ready || save.isPending}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          {rule ? 'Save' : 'Create rule'}
-        </Button>
-      </DialogFooter>
-    </form>
+        <form.FormError error={save.error} />
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>{rule ? 'Save' : 'Create rule'}</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

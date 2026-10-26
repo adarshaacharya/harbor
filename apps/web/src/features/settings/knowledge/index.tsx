@@ -1,4 +1,11 @@
-import type { KnowledgeSource } from '@omni/shared'
+import {
+  KNOWLEDGE_KINDS,
+  type KnowledgeSource,
+  knowledgeTextBody,
+  knowledgeUrlBody,
+  updateKnowledgeBody,
+} from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import {
@@ -15,7 +22,9 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { submitWith, useAppForm } from '@/components/form'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,12 +45,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { FieldError } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
 import {
   addKnowledgeFile,
@@ -263,6 +270,25 @@ function SourceRow({ source, canEdit, onEdit }: { source: KnowledgeSource; canEd
   )
 }
 
+// The server's rules for whichever kind is being added.
+const addForm = z
+  .object({
+    mode: z.enum(KNOWLEDGE_KINDS),
+    title: z.string(),
+    content: z.string(),
+    url: z.string(),
+    file: z.instanceof(File).nullable(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.mode === 'file') {
+      if (!v.file) ctx.addIssue({ code: 'custom', message: 'Choose a file', path: ['file'] })
+      return
+    }
+    const result = v.mode === 'url' ? knowledgeUrlBody.safeParse({ url: v.url.trim() }) : knowledgeTextBody.safeParse(v)
+    for (const issue of result.error?.issues ?? [])
+      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
+  })
+
 function AddForm({
   initial,
   onDone,
@@ -272,17 +298,12 @@ function AddForm({
 }) {
   const queryClient = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [mode, setMode] = useState<AddMode>(initial.mode)
-  const [title, setTitle] = useState(initial.title ?? '')
-  const [content, setContent] = useState('')
-  const [url, setUrl] = useState('')
-  const [file, setFile] = useState<File | null>(null)
 
   const add = useMutation({
-    mutationFn: () => {
-      if (mode === 'url') return addKnowledgeUrl(url.trim())
-      if (mode === 'file' && file) return addKnowledgeFile(file)
-      return addKnowledgeText({ title: title.trim(), content: content.trim() })
+    mutationFn: (value: z.input<typeof addForm>) => {
+      if (value.mode === 'url') return addKnowledgeUrl(value.url.trim())
+      if (value.mode === 'file' && value.file) return addKnowledgeFile(value.file)
+      return addKnowledgeText({ title: value.title.trim(), content: value.content.trim() })
     },
     onSuccess: (source) => {
       toast.success(`Added ${source.title} (${source.chars.toLocaleString()} characters)`)
@@ -290,115 +311,117 @@ function AddForm({
       onDone()
     },
   })
-  const ready =
-    mode === 'text' ? title.trim() && content.trim() : mode === 'url' ? /^https?:\/\/\S+\.\S+/.test(url.trim()) : file
+  const form = useAppForm({
+    defaultValues: {
+      mode: initial.mode,
+      title: initial.title ?? '',
+      content: '',
+      url: '',
+      file: null,
+    } as z.input<typeof addForm>,
+    validators: { onChange: addForm },
+    onSubmit: ({ value }) => add.mutateAsync(value),
+  })
+  const mode = useStore(form.store, (s) => s.values.mode)
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        add.mutate()
-      }}
-      className="flex flex-col gap-5"
-    >
-      <DialogHeader>
-        <DialogTitle>Add knowledge</DialogTitle>
-        <DialogDescription>Write an answer, import a page from your website, or upload a document.</DialogDescription>
-      </DialogHeader>
-      <ViewTabs
-        label="Source"
-        value={mode}
-        onChange={(m) => {
-          setMode(m)
-          add.reset()
-        }}
-        tabs={[
-          { value: 'text', label: 'Write' },
-          { value: 'url', label: 'Web page' },
-          { value: 'file', label: 'File' },
-        ]}
-        className="self-start"
-      />
-
-      {mode === 'text' && (
-        <>
-          <Field>
-            <FieldLabel htmlFor="kb-title">Title</FieldLabel>
-            <Input
-              id="kb-title"
-              maxLength={120}
-              placeholder="Returns and exchanges"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+        <DialogHeader>
+          <DialogTitle>Add knowledge</DialogTitle>
+          <DialogDescription>Write an answer, import a page from your website, or upload a document.</DialogDescription>
+        </DialogHeader>
+        <form.Field name="mode">
+          {(field) => (
+            <ViewTabs
+              label="Source"
+              value={field.state.value}
+              onChange={(m) => {
+                field.handleChange(m)
+                add.reset()
+              }}
+              tabs={[
+                { value: 'text', label: 'Write' },
+                { value: 'url', label: 'Web page' },
+                { value: 'file', label: 'File' },
+              ]}
+              className="self-start"
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="kb-content">Answer</FieldLabel>
-            <Textarea
-              id="kb-content"
-              rows={9}
-              className="max-h-[50vh] min-h-40"
-              maxLength={50_000}
-              placeholder={
-                initial.hint ??
-                'Exchanges within 7 days if unworn with tags. Sale items cannot be returned. Refunds are given as store credit.'
-              }
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
-            <FieldDescription>Write it the way you would explain it to a new shop assistant.</FieldDescription>
-          </Field>
-        </>
-      )}
+          )}
+        </form.Field>
 
-      {mode === 'url' && (
-        <Field>
-          <FieldLabel htmlFor="kb-url">Page address</FieldLabel>
-          <Input
-            id="kb-url"
-            type="url"
-            placeholder="https://yourshop.com/shipping"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <FieldDescription>
-            One page at a time, such as your FAQ, shipping or returns page. Use “Fetch again” after you update it.
-          </FieldDescription>
-        </Field>
-      )}
+        {mode === 'text' && (
+          <>
+            <form.AppField name="title">
+              {(field) => <field.TextField label="Title" maxLength={120} placeholder="Returns and exchanges" />}
+            </form.AppField>
+            <form.AppField name="content">
+              {(field) => (
+                <field.TextareaField
+                  label="Answer"
+                  rows={9}
+                  className="[&_textarea]:max-h-[50vh] [&_textarea]:min-h-40"
+                  maxLength={50_000}
+                  placeholder={
+                    initial.hint ??
+                    'Exchanges within 7 days if unworn with tags. Sale items cannot be returned. Refunds are given as store credit.'
+                  }
+                  description="Write it the way you would explain it to a new shop assistant."
+                />
+              )}
+            </form.AppField>
+          </>
+        )}
 
-      {mode === 'file' && (
-        <>
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center transition-colors hover:bg-accent"
-          >
-            <FileUp className="size-6 text-muted-foreground" />
-            <span className="font-medium">{file ? file.name : 'Choose a file'}</span>
-            <span className="text-xs text-muted-foreground">PDF, text, Markdown or CSV, up to 10 MB</span>
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            hidden
-            accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </>
-      )}
+        {mode === 'url' && (
+          <form.AppField name="url">
+            {(field) => (
+              <field.TextField
+                label="Page address"
+                type="url"
+                placeholder="https://yourshop.com/shipping"
+                description="One page at a time, such as your FAQ, shipping or returns page. Use “Fetch again” after you update it."
+              />
+            )}
+          </form.AppField>
+        )}
 
-      {add.error && <p className="text-destructive">{add.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!ready || add.isPending}>
-          {add.isPending && <Spinner data-icon="inline-start" />}
-          {mode === 'url' ? 'Import page' : mode === 'file' ? 'Upload' : 'Add'}
-        </Button>
-      </DialogFooter>
-    </form>
+        {mode === 'file' && (
+          <form.Field name="file">
+            {(field) => (
+              <>
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center transition-colors hover:bg-accent"
+                >
+                  <FileUp className="size-6 text-muted-foreground" />
+                  <span className="font-medium">{field.state.value ? field.state.value.name : 'Choose a file'}</span>
+                  <span className="text-xs text-muted-foreground">PDF, text, Markdown or CSV, up to 10 MB</span>
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  hidden
+                  accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv"
+                  onChange={(e) => field.handleChange(e.target.files?.[0] ?? null)}
+                />
+                {submitted && !field.state.meta.isValid && <FieldError errors={field.state.meta.errors} />}
+              </>
+            )}
+          </form.Field>
+        )}
+
+        <form.FormError error={add.error} />
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>{mode === 'url' ? 'Import page' : mode === 'file' ? 'Upload' : 'Add'}</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }
 
@@ -408,12 +431,16 @@ function EditForm({ source, onDone }: { source: KnowledgeSource; onDone: () => v
   return <EditFields source={{ ...source, content: data.content }} onDone={onDone} />
 }
 
+// The server's rules for an edit, with both fields kept.
+const editForm = z.object({
+  title: updateKnowledgeBody.shape.title.unwrap(),
+  content: updateKnowledgeBody.shape.content.unwrap(),
+})
+
 function EditFields({ source, onDone }: { source: KnowledgeSource & { content: string }; onDone: () => void }) {
   const queryClient = useQueryClient()
-  const [title, setTitle] = useState(source.title)
-  const [content, setContent] = useState(source.content)
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ title, content }: z.infer<typeof editForm>) =>
       updateKnowledge(source.id, {
         ...(title.trim() !== source.title && { title: title.trim() }),
         ...(content.trim() !== source.content && { content: content.trim() }),
@@ -424,49 +451,46 @@ function EditFields({ source, onDone }: { source: KnowledgeSource & { content: s
       onDone()
     },
   })
-  const dirty = title.trim() !== source.title || content.trim() !== source.content
+  const form = useAppForm({
+    defaultValues: { title: source.title, content: source.content },
+    validators: { onChange: editForm },
+    onSubmit: ({ value }) => save.mutateAsync(value),
+  })
+  const dirty = useStore(
+    form.store,
+    (s) => s.values.title.trim() !== source.title || s.values.content.trim() !== source.content,
+  )
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        save.mutate()
-      }}
-      className="flex flex-col gap-5"
-    >
-      <DialogHeader>
-        <DialogTitle>Edit knowledge</DialogTitle>
-        <DialogDescription>
-          {source.kind === 'text'
-            ? 'Changes apply to the next reply.'
-            : 'This is the text taken from the original. Trim anything the assistant should not use.'}
-        </DialogDescription>
-      </DialogHeader>
-      <Field>
-        <FieldLabel htmlFor="kb-edit-title">Title</FieldLabel>
-        <Input id="kb-edit-title" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="kb-edit-content">Text</FieldLabel>
-        <Textarea
-          id="kb-edit-content"
-          rows={14}
-          maxLength={200_000}
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          className="max-h-[55vh] min-h-60"
-        />
-      </Field>
-      {save.error && <p className="text-destructive">{save.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!dirty || !title.trim() || !content.trim() || save.isPending}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          Save
-        </Button>
-      </DialogFooter>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+        <DialogHeader>
+          <DialogTitle>Edit knowledge</DialogTitle>
+          <DialogDescription>
+            {source.kind === 'text'
+              ? 'Changes apply to the next reply.'
+              : 'This is the text taken from the original. Trim anything the assistant should not use.'}
+          </DialogDescription>
+        </DialogHeader>
+        <form.AppField name="title">{(field) => <field.TextField label="Title" maxLength={120} />}</form.AppField>
+        <form.AppField name="content">
+          {(field) => (
+            <field.TextareaField
+              label="Text"
+              rows={14}
+              maxLength={200_000}
+              className="[&_textarea]:max-h-[55vh] [&_textarea]:min-h-60"
+            />
+          )}
+        </form.AppField>
+        <form.FormError error={save.error} />
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton disabled={!dirty}>Save</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

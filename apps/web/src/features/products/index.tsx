@@ -1,4 +1,5 @@
-import { formatMoney, type ProductItem } from '@omni/shared'
+import { formatMoney, type ProductItem, type VariantInput, variantInput } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,
@@ -13,11 +14,13 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { type FormEvent, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { submitWith, useAppForm } from '@/components/form'
 import { PageHeader } from '@/components/layout/page-header'
 import {
   AlertDialog,
@@ -628,40 +631,49 @@ function StockStepper({
   )
 }
 
+// The server's rules for a new variant. Price and stock are typed as text.
+const variantForm = z.object({
+  label: variantInput.shape.label.unwrap(),
+  sku: variantInput.shape.sku.unwrap(),
+  price: z.string().min(1, 'Enter a price').transform(Number).pipe(variantInput.shape.price),
+  stock: z
+    .string()
+    .transform((v) => Number(v) || 0)
+    .pipe(variantInput.shape.stock.unwrap()),
+})
+
 /** Adds a variant: a row under the table's own column headers on desktop, a labelled card on phones. */
 function AddVariant({ product, inline = false }: { product: ProductItem; inline?: boolean }) {
   const queryClient = useQueryClient()
   const canCreate = useAbility().can('create', 'Product')
   const [adding, setAdding] = useState(false)
-  const [label, setLabel] = useState('')
-  const [sku, setSku] = useState('')
-  const [price, setPrice] = useState(String(product.variants.at(-1)?.price ?? ''))
-  const [stock, setStock] = useState('0')
   const id = useId()
   const save = useMutation({
-    mutationFn: () =>
-      createVariant(product.id, {
-        label: label.trim(),
-        sku: sku.trim() || undefined,
-        price: Number(price),
-        stock: Number(stock) || 0,
-      }),
-    onSuccess: () => {
-      toast.success(`Added ${label.trim()} to ${product.name}`)
+    mutationFn: (body: VariantInput) => createVariant(product.id, body),
+    onSuccess: (_, body) => {
+      toast.success(`Added ${body.label} to ${product.name}`)
       void queryClient.invalidateQueries({ queryKey: ['products'] })
-      setLabel('')
-      setSku('')
-      setStock('0')
       setAdding(false)
     },
     onError: (err) => toast.error(err.message),
   })
+  const form = useAppForm({
+    defaultValues: { label: '', sku: '', price: String(product.variants.at(-1)?.price ?? ''), stock: '0' },
+    validators: { onChange: variantForm },
+    onSubmit: async ({ value, formApi }) => {
+      await save.mutateAsync({
+        label: value.label.trim(),
+        sku: value.sku.trim() || undefined,
+        price: Number(value.price),
+        stock: Number(value.stock) || 0,
+      })
+      formApi.reset({ ...value, label: '', sku: '', stock: '0' })
+    },
+  })
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
   if (!canCreate) return null
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (label.trim() && price) save.mutate()
-  }
+  const invalid = (meta: { isBlurred: boolean; isValid: boolean }) => (meta.isBlurred || submitted) && !meta.isValid
 
   if (!adding)
     return (
@@ -677,12 +689,7 @@ function AddVariant({ product, inline = false }: { product: ProductItem; inline?
       </div>
     )
 
-  const submit = (
-    <Button type="submit" size="sm" disabled={!label.trim() || !price || save.isPending}>
-      {save.isPending && <Spinner data-icon="inline-start" />}
-      Add variant
-    </Button>
-  )
+  const submit = <form.SubmitButton size="sm">Add variant</form.SubmitButton>
   const cancel = (
     <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>
       Cancel
@@ -691,131 +698,189 @@ function AddVariant({ product, inline = false }: { product: ProductItem; inline?
 
   if (inline)
     return (
-      <form onSubmit={onSubmit} onKeyDown={(e) => e.key === 'Escape' && setAdding(false)} className="pb-1">
-        <div className={cn(ROW_GRID, 'min-h-12 items-center px-7')}>
-          <span />
-          <span className="ps-14.5">
-            <Input
-              autoFocus
-              aria-label="Variant name"
-              placeholder="Name, e.g. Blue / L"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              className="h-8 max-w-72 bg-background"
-            />
-          </span>
-          <span className={CHIPS_COL}>
-            <Input
-              aria-label="SKU"
-              placeholder="Optional"
-              value={sku}
-              onChange={(e) => setSku(e.target.value.toUpperCase())}
-              className="h-8 max-w-44 bg-background font-mono text-xs"
-            />
-          </span>
-          <span className="relative flex justify-end pe-10">
-            <Input
-              aria-label={`Price in ${product.currency}`}
-              inputMode="decimal"
-              value={price}
-              onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))}
-              className="h-8 max-w-36 bg-background ps-11 text-end tabular-nums"
-            />
-            <span className="pointer-events-none absolute inset-y-0 end-10 flex w-36 items-center ps-2.5 text-xs text-muted-foreground">
-              {product.currency}
+      <form.AppForm>
+        <form
+          onSubmit={submitWith(form)}
+          noValidate
+          onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
+          className="pb-1"
+        >
+          <div className={cn(ROW_GRID, 'min-h-12 items-center px-7')}>
+            <span />
+            <span className="ps-14.5">
+              <form.Field name="label">
+                {(field) => (
+                  <Input
+                    autoFocus
+                    aria-label="Variant name"
+                    placeholder="Name, e.g. Blue / L"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    aria-invalid={invalid(field.state.meta)}
+                    className="h-8 max-w-72 bg-background"
+                  />
+                )}
+              </form.Field>
             </span>
-          </span>
-          <span>
-            <Input
-              aria-label="Stock"
-              inputMode="numeric"
-              value={stock}
-              onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))}
-              className="h-8 w-20 bg-background text-end tabular-nums"
-            />
-          </span>
-          <span />
-        </div>
-        <div className={cn(ROW_GRID, 'items-center px-7')}>
-          <div className="col-[2/-1] flex items-center justify-between gap-4 ps-14.5">
-            <p className="text-xs text-muted-foreground">
-              The AI offers this name to customers. Enter adds it, Esc cancels.
-            </p>
-            <span className="flex gap-2">
-              {cancel}
-              {submit}
+            <span className={CHIPS_COL}>
+              <form.Field name="sku">
+                {(field) => (
+                  <Input
+                    aria-label="SKU"
+                    placeholder="Optional"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value.toUpperCase())}
+                    aria-invalid={invalid(field.state.meta)}
+                    className="h-8 max-w-44 bg-background font-mono text-xs"
+                  />
+                )}
+              </form.Field>
             </span>
+            <span className="relative flex justify-end pe-10">
+              <form.Field name="price">
+                {(field) => (
+                  <Input
+                    aria-label={`Price in ${product.currency}`}
+                    inputMode="decimal"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value.replace(/[^\d.]/g, ''))}
+                    aria-invalid={invalid(field.state.meta)}
+                    className="h-8 max-w-36 bg-background ps-11 text-end tabular-nums"
+                  />
+                )}
+              </form.Field>
+              <span className="pointer-events-none absolute inset-y-0 end-10 flex w-36 items-center ps-2.5 text-xs text-muted-foreground">
+                {product.currency}
+              </span>
+            </span>
+            <span>
+              <form.Field name="stock">
+                {(field) => (
+                  <Input
+                    aria-label="Stock"
+                    inputMode="numeric"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, ''))}
+                    aria-invalid={invalid(field.state.meta)}
+                    className="h-8 w-20 bg-background text-end tabular-nums"
+                  />
+                )}
+              </form.Field>
+            </span>
+            <span />
           </div>
-        </div>
-      </form>
+          <div className={cn(ROW_GRID, 'items-center px-7')}>
+            <div className="col-[2/-1] flex items-center justify-between gap-4 ps-14.5">
+              <p className="text-xs text-muted-foreground">
+                The AI offers this name to customers. Enter adds it, Esc cancels.
+              </p>
+              <span className="flex gap-2">
+                {cancel}
+                {submit}
+              </span>
+            </div>
+          </div>
+        </form>
+      </form.AppForm>
     )
 
   const field = 'flex flex-col gap-1.5 text-xs font-medium text-muted-foreground'
   return (
-    <form
-      onSubmit={onSubmit}
-      onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
-      className="mx-4 mt-2 mb-1 rounded-xl border bg-background p-4 shadow-xs"
-    >
-      <p className="font-medium text-foreground">New variant of {product.name}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        One size, colour or style. The AI offers it to customers by this name.
-      </p>
-      <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,1fr)_88px]">
-        <div className={cn(field, 'max-sm:col-span-2')}>
-          <label htmlFor={`${id}-name`}>Name</label>
-          <Input
-            id={`${id}-name`}
-            autoFocus
-            placeholder="e.g. Blue / L"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            className="h-9 text-sm font-normal text-foreground"
-          />
+    <form.AppForm>
+      <form
+        onSubmit={submitWith(form)}
+        noValidate
+        onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
+        className="mx-4 mt-2 mb-1 rounded-xl border bg-background p-4 shadow-xs"
+      >
+        <p className="font-medium text-foreground">New variant of {product.name}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          One size, colour or style. The AI offers it to customers by this name.
+        </p>
+        <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,1fr)_88px]">
+          <form.Field name="label">
+            {(f) => (
+              <div className={cn(field, 'max-sm:col-span-2')}>
+                <label htmlFor={`${id}-name`}>Name</label>
+                <Input
+                  id={`${id}-name`}
+                  autoFocus
+                  placeholder="e.g. Blue / L"
+                  value={f.state.value}
+                  onBlur={f.handleBlur}
+                  onChange={(e) => f.handleChange(e.target.value)}
+                  aria-invalid={invalid(f.state.meta)}
+                  className="h-9 text-sm font-normal text-foreground"
+                />
+              </div>
+            )}
+          </form.Field>
+          <form.Field name="sku">
+            {(f) => (
+              <div className={cn(field, 'max-sm:col-span-2')}>
+                <label htmlFor={`${id}-sku`}>
+                  SKU <span className="font-normal text-faint-foreground">· optional</span>
+                </label>
+                <Input
+                  id={`${id}-sku`}
+                  placeholder="KRT-BLU-L"
+                  value={f.state.value}
+                  onBlur={f.handleBlur}
+                  onChange={(e) => f.handleChange(e.target.value.toUpperCase())}
+                  aria-invalid={invalid(f.state.meta)}
+                  className="h-9 font-mono text-xs font-normal text-foreground"
+                />
+              </div>
+            )}
+          </form.Field>
+          <form.Field name="price">
+            {(f) => (
+              <div className={field}>
+                <label htmlFor={`${id}-price`}>Price</label>
+                <span className="relative flex">
+                  <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-xs font-normal text-muted-foreground">
+                    {product.currency}
+                  </span>
+                  <Input
+                    id={`${id}-price`}
+                    inputMode="decimal"
+                    value={f.state.value}
+                    onBlur={f.handleBlur}
+                    onChange={(e) => f.handleChange(e.target.value.replace(/[^\d.]/g, ''))}
+                    aria-invalid={invalid(f.state.meta)}
+                    className="h-9 ps-12 text-end text-sm font-normal text-foreground tabular-nums"
+                  />
+                </span>
+              </div>
+            )}
+          </form.Field>
+          <form.Field name="stock">
+            {(f) => (
+              <div className={field}>
+                <label htmlFor={`${id}-stock`}>In stock</label>
+                <Input
+                  id={`${id}-stock`}
+                  inputMode="numeric"
+                  value={f.state.value}
+                  onBlur={f.handleBlur}
+                  onChange={(e) => f.handleChange(e.target.value.replace(/\D/g, ''))}
+                  aria-invalid={invalid(f.state.meta)}
+                  className="h-9 text-end text-sm font-normal text-foreground tabular-nums"
+                />
+              </div>
+            )}
+          </form.Field>
         </div>
-        <div className={cn(field, 'max-sm:col-span-2')}>
-          <label htmlFor={`${id}-sku`}>
-            SKU <span className="font-normal text-faint-foreground">· optional</span>
-          </label>
-          <Input
-            id={`${id}-sku`}
-            placeholder="KRT-BLU-L"
-            value={sku}
-            onChange={(e) => setSku(e.target.value.toUpperCase())}
-            className="h-9 font-mono text-xs font-normal text-foreground"
-          />
+        <div className="mt-4 flex items-center justify-end gap-2">
+          {cancel}
+          {submit}
         </div>
-        <div className={field}>
-          <label htmlFor={`${id}-price`}>Price</label>
-          <span className="relative flex">
-            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-xs font-normal text-muted-foreground">
-              {product.currency}
-            </span>
-            <Input
-              id={`${id}-price`}
-              inputMode="decimal"
-              value={price}
-              onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))}
-              className="h-9 ps-12 text-end text-sm font-normal text-foreground tabular-nums"
-            />
-          </span>
-        </div>
-        <div className={field}>
-          <label htmlFor={`${id}-stock`}>In stock</label>
-          <Input
-            id={`${id}-stock`}
-            inputMode="numeric"
-            value={stock}
-            onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))}
-            className="h-9 text-end text-sm font-normal text-foreground tabular-nums"
-          />
-        </div>
-      </div>
-      <div className="mt-4 flex items-center justify-end gap-2">
-        {cancel}
-        {submit}
-      </div>
-    </form>
+      </form>
+    </form.AppForm>
   )
 }
 

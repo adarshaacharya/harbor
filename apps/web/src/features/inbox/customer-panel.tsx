@@ -1,15 +1,14 @@
-import type { CustomerProfile, UpdateContactBody } from '@omni/shared'
+import { type CustomerProfile, type UpdateContactBody, updateContactBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Brain, Pencil } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
 import { contactQuery, updateContact } from '@/lib/api'
 import { ContactAvatar, channelMeta } from './channel'
 
@@ -137,23 +136,22 @@ function textToSizes(text: string) {
   return sizes
 }
 
+// The server's rules for the plain fields; sizes and lists are typed as text and split on save.
+const profileForm = z.object({
+  name: updateContactBody.shape.name.unwrap().unwrap(),
+  phone: updateContactBody.shape.phone.unwrap().unwrap(),
+  email: updateContactBody.shape.email.unwrap().unwrap().or(z.literal('')),
+  address: updateContactBody.shape.address.unwrap(),
+  city: updateContactBody.shape.city.unwrap(),
+  language: updateContactBody.shape.language.unwrap(),
+  sizes: z.string(),
+  preferences: z.string(),
+  notes: z.string(),
+})
+
 function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: () => void }) {
   const queryClient = useQueryClient()
   const a = profile.attributes
-  const [form, setForm] = useState({
-    name: profile.name ?? '',
-    phone: profile.phone ?? '',
-    email: profile.email ?? '',
-    address: a.address ?? '',
-    city: a.city ?? '',
-    language: a.language ?? '',
-    sizes: sizesToText(a.sizes),
-    preferences: toLines(a.preferences),
-    notes: toLines(a.notes),
-  })
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }))
-
   const save = useMutation({
     mutationFn: (body: UpdateContactBody) => updateContact(profile.id, body),
     onSuccess: (updated) => {
@@ -163,73 +161,61 @@ function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: ()
       onDone()
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate({
-      name: form.name || null,
-      phone: form.phone || null,
-      email: form.email || null,
-      address: form.address,
-      city: form.city,
-      language: form.language,
-      sizes: textToSizes(form.sizes),
-      preferences: fromLines(form.preferences),
-      notes: fromLines(form.notes),
-    })
-  }
+  const form = useAppForm({
+    defaultValues: {
+      name: profile.name ?? '',
+      phone: profile.phone ?? '',
+      email: profile.email ?? '',
+      address: a.address ?? '',
+      city: a.city ?? '',
+      language: a.language ?? '',
+      sizes: sizesToText(a.sizes),
+      preferences: toLines(a.preferences),
+      notes: toLines(a.notes),
+    },
+    validators: { onChange: profileForm },
+    onSubmit: ({ value }) =>
+      save.mutateAsync({
+        name: value.name || null,
+        phone: value.phone || null,
+        email: value.email || null,
+        address: value.address,
+        city: value.city,
+        language: value.language,
+        sizes: textToSizes(value.sizes),
+        preferences: fromLines(value.preferences),
+        notes: fromLines(value.notes),
+      }),
+  })
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4 p-4">
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="c-name">Name</FieldLabel>
-          <Input id="c-name" value={form.name} onChange={set('name')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-phone">Phone</FieldLabel>
-          <Input id="c-phone" value={form.phone} onChange={set('phone')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-email">Email</FieldLabel>
-          <Input id="c-email" type="email" value={form.email} onChange={set('email')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-address">Address</FieldLabel>
-          <Textarea id="c-address" rows={2} value={form.address} onChange={set('address')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-city">City</FieldLabel>
-          <Input id="c-city" value={form.city} onChange={set('city')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-language">Language</FieldLabel>
-          <Input id="c-language" value={form.language} onChange={set('language')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-sizes">Sizes</FieldLabel>
-          <Input id="c-sizes" placeholder="kurta: XL, shoes: 42" value={form.sizes} onChange={set('sizes')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-prefs">Preferences</FieldLabel>
-          <Textarea id="c-prefs" rows={2} value={form.preferences} onChange={set('preferences')} />
-          <FieldDescription>One per line.</FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-notes">Notes</FieldLabel>
-          <Textarea id="c-notes" rows={3} value={form.notes} onChange={set('notes')} />
-          <FieldDescription>One per line.</FieldDescription>
-        </Field>
-      </FieldGroup>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          Save
-        </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-4 p-4">
+        <FieldGroup>
+          <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
+          <form.AppField name="phone">{(field) => <field.TextField label="Phone" />}</form.AppField>
+          <form.AppField name="email">{(field) => <field.TextField label="Email" type="email" />}</form.AppField>
+          <form.AppField name="address">{(field) => <field.TextareaField label="Address" rows={2} />}</form.AppField>
+          <form.AppField name="city">{(field) => <field.TextField label="City" />}</form.AppField>
+          <form.AppField name="language">{(field) => <field.TextField label="Language" />}</form.AppField>
+          <form.AppField name="sizes">
+            {(field) => <field.TextField label="Sizes" placeholder="kurta: XL, shoes: 42" />}
+          </form.AppField>
+          <form.AppField name="preferences">
+            {(field) => <field.TextareaField label="Preferences" rows={2} description="One per line." />}
+          </form.AppField>
+          <form.AppField name="notes">
+            {(field) => <field.TextareaField label="Notes" rows={3} description="One per line." />}
+          </form.AppField>
+        </FieldGroup>
+        <form.FormError error={save.error} />
+        <div className="flex gap-2">
+          <form.SubmitButton>Save</form.SubmitButton>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </form.AppForm>
   )
 }

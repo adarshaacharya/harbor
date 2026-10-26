@@ -1,13 +1,16 @@
-import { type MessageTemplate, templateVariables } from '@omni/shared'
+import { type MessageTemplate, sendTemplateBody, templateVariables } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, FileText, Search } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
 import { invalidateConversations, sendTemplate, templatesQuery } from '@/lib/api'
 import { TemplatePreview } from './template-preview'
 
@@ -119,6 +122,12 @@ function ChooseTemplate({ onChoose, onClose }: { onChoose: (t: MessageTemplate) 
   )
 }
 
+// The server's rules for the values.
+const fillForm = z.object({
+  header: sendTemplateBody.shape.header.unwrap(),
+  body: sendTemplateBody.shape.body.unwrap(),
+})
+
 function FillTemplate({
   template,
   conversationId,
@@ -137,15 +146,10 @@ function FillTemplate({
   const headerVars = part('HEADER')?.format === 'TEXT' ? templateVariables(part('HEADER')?.text) : 0
   const bodyVars = templateVariables(part('BODY')?.text)
   const firstName = contactName?.trim().split(/\s+/)[0] ?? ''
-  const [header, setHeader] = useState<string[]>(() => Array(headerVars).fill(''))
-  // {{1}} is nearly always the customer's name.
-  const [body, setBody] = useState<string[]>(() =>
-    Array.from({ length: bodyVars }, (_, i) => (i === 0 ? firstName : '')),
-  )
-  const ready = [...header, ...body].every((v) => v.trim())
 
   const send = useMutation({
-    mutationFn: () => sendTemplate(conversationId, { templateId: template.id, header, body }),
+    mutationFn: (params: z.infer<typeof fillForm>) =>
+      sendTemplate(conversationId, { templateId: template.id, ...params }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       invalidateConversations(queryClient)
@@ -153,54 +157,70 @@ function FillTemplate({
     },
     onError: (err) => toast.error(err.message),
   })
+  const form = useAppForm({
+    defaultValues: {
+      header: Array<string>(headerVars).fill(''),
+      // {{1}} is nearly always the customer's name.
+      body: Array.from({ length: bodyVars }, (_, i) => (i === 0 ? firstName : '')),
+    },
+    validators: { onChange: fillForm },
+    onSubmit: ({ value }) => send.mutateAsync(value),
+  })
+  const params = useStore(form.store, (s) => s.values)
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (ready) send.mutate()
-  }
-
-  const field = (label: string, value: string, onChange: (v: string) => void, id: string) => (
-    <label key={id} htmlFor={id} className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-      {label}
-      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} className="text-sm font-normal" />
-    </label>
+  const input = (name: `header[${number}]` | `body[${number}]`, label: string, id: string) => (
+    <form.Field key={id} name={name}>
+      {(field) => {
+        const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+        return (
+          <label htmlFor={id} className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            {label}
+            <Input
+              id={id}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => field.handleChange(e.target.value)}
+              aria-invalid={invalid}
+              className="text-sm font-normal"
+            />
+            {invalid && <FieldError errors={field.state.meta.errors} />}
+          </label>
+        )
+      }}
+    </form.Field>
   )
 
   return (
-    <form onSubmit={onSubmit}>
-      <DialogHeader className="flex-row items-center gap-2 border-b p-5 pb-4">
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Back to templates" onClick={onBack}>
-          <ArrowLeft className="rtl:rotate-180" />
-        </Button>
-        <div className="flex flex-col gap-0.5">
-          <DialogTitle className="font-mono text-sm">{template.name}</DialogTitle>
-          <DialogDescription>
-            {headerVars + bodyVars > 0 ? 'Fill in the blanks, then send.' : 'Nothing to fill in. Check it and send.'}
-          </DialogDescription>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate>
+        <DialogHeader className="flex-row items-center gap-2 border-b p-5 pb-4">
+          <Button type="button" size="icon-sm" variant="ghost" aria-label="Back to templates" onClick={onBack}>
+            <ArrowLeft className="rtl:rotate-180" />
+          </Button>
+          <div className="flex flex-col gap-0.5">
+            <DialogTitle className="font-mono text-sm">{template.name}</DialogTitle>
+            <DialogDescription>
+              {headerVars + bodyVars > 0 ? 'Fill in the blanks, then send.' : 'Nothing to fill in. Check it and send.'}
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+        <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-3">
+            {params.header.map((_, i) => input(`header[${i}]`, `Header {{${i + 1}}}`, `tpl-h-${i}`))}
+            {params.body.map((_, i) => input(`body[${i}]`, `{{${i + 1}}}`, `tpl-b-${i}`))}
+          </div>
+          <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
+            <TemplatePreview components={template.components} params={params} />
+          </div>
         </div>
-      </DialogHeader>
-      <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-3">
-          {header.map((v, i) =>
-            field(`Header {{${i + 1}}}`, v, (x) => setHeader(header.map((y, j) => (j === i ? x : y))), `tpl-h-${i}`),
-          )}
-          {body.map((v, i) =>
-            field(`{{${i + 1}}}`, v, (x) => setBody(body.map((y, j) => (j === i ? x : y))), `tpl-b-${i}`),
-          )}
+        <div className="flex justify-end gap-2 border-t px-5 py-3">
+          <Button type="button" variant="ghost" onClick={onBack}>
+            Back
+          </Button>
+          <form.SubmitButton>Send template</form.SubmitButton>
         </div>
-        <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
-          <TemplatePreview components={template.components} params={{ header, body }} />
-        </div>
-      </div>
-      <div className="flex justify-end gap-2 border-t px-5 py-3">
-        <Button type="button" variant="ghost" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" disabled={!ready || send.isPending}>
-          {send.isPending && <Spinner data-icon="inline-start" />}
-          Send template
-        </Button>
-      </div>
-    </form>
+      </form>
+    </form.AppForm>
   )
 }

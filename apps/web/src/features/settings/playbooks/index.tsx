@@ -1,9 +1,10 @@
-import type { Playbook, PlaybookBody } from '@omni/shared'
+import { type Playbook, type PlaybookBody, playbookBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { MoreHorizontal, Pencil, Plus, Trash2, Workflow } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,12 +15,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
 import { deletePlaybook, playbooksQuery, savePlaybook } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -206,6 +203,9 @@ function PlaybookDialog({
   )
 }
 
+// The server's rules; enabled is kept as it is.
+const playbookForm = playbookBody.pick({ name: true, trigger: true, instructions: true })
+
 function PlaybookForm({
   value,
   onDone,
@@ -216,86 +216,65 @@ function PlaybookForm({
   const queryClient = useQueryClient()
   const existing = typeof value === 'object' && 'id' in value ? value : undefined
   const start = typeof value === 'object' ? value : { name: '', trigger: '', instructions: '' }
-  const [name, setName] = useState(start.name)
-  const [trigger, setTrigger] = useState(start.trigger)
-  const [instructions, setInstructions] = useState(start.instructions)
   const save = useMutation({
-    mutationFn: () =>
-      savePlaybook(
-        {
-          name: name.trim(),
-          trigger: trigger.trim(),
-          instructions: instructions.trim(),
-          enabled: existing?.enabled ?? true,
-        },
-        existing?.id,
-      ),
+    mutationFn: (body: PlaybookBody) => savePlaybook(body, existing?.id),
     onSuccess: () => {
       toast.success(existing ? 'Playbook saved' : 'Playbook added. The AI uses it from the next message.')
       void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
       onDone()
     },
   })
-  const ready = name.trim() && trigger.trim().length >= 3 && instructions.trim().length >= 3
+  const form = useAppForm({
+    defaultValues: { name: start.name, trigger: start.trigger, instructions: start.instructions },
+    validators: { onChange: playbookForm },
+    onSubmit: ({ value }) =>
+      save.mutateAsync({
+        name: value.name.trim(),
+        trigger: value.trigger.trim(),
+        instructions: value.instructions.trim(),
+        enabled: existing?.enabled ?? true,
+      }),
+  })
 
   return (
-    <form
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault()
-        save.mutate()
-      }}
-      className="flex flex-col gap-5"
-    >
-      <DialogHeader>
-        <DialogTitle>{existing ? 'Edit playbook' : 'New playbook'}</DialogTitle>
-        <DialogDescription>Write it like you would brief a new shop assistant.</DialogDescription>
-      </DialogHeader>
-      <Field>
-        <FieldLabel htmlFor="pb-name">Name</FieldLabel>
-        <Input
-          id="pb-name"
-          maxLength={80}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Wholesale enquiry"
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="pb-when">When</FieldLabel>
-        <Textarea
-          id="pb-when"
-          className="min-h-16"
-          maxLength={500}
-          value={trigger}
-          onChange={(e) => setTrigger(e.target.value)}
-          placeholder="The customer asks about wholesale or ordering more than 10 pieces."
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="pb-do">Do</FieldLabel>
-        <Textarea
-          id="pb-do"
-          className="min-h-28"
-          maxLength={1500}
-          value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
-          placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
-        />
-        <FieldDescription>
-          The AI can label the chat, assign it to a teammate by name, leave a team note or @mention someone, plan a
-          follow-up, send a payment link, or hand over to a person.
-        </FieldDescription>
-      </Field>
-      {save.error && <p className="text-[13px] text-destructive">{save.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!ready || save.isPending}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          {existing ? 'Save' : 'Add playbook'}
-        </Button>
-      </DialogFooter>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+        <DialogHeader>
+          <DialogTitle>{existing ? 'Edit playbook' : 'New playbook'}</DialogTitle>
+          <DialogDescription>Write it like you would brief a new shop assistant.</DialogDescription>
+        </DialogHeader>
+        <form.AppField name="name">
+          {(field) => <field.TextField label="Name" maxLength={80} placeholder="e.g. Wholesale enquiry" />}
+        </form.AppField>
+        <form.AppField name="trigger">
+          {(field) => (
+            <field.TextareaField
+              label="When"
+              className="[&_textarea]:min-h-16"
+              maxLength={500}
+              placeholder="The customer asks about wholesale or ordering more than 10 pieces."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="instructions">
+          {(field) => (
+            <field.TextareaField
+              label="Do"
+              className="[&_textarea]:min-h-28"
+              maxLength={1500}
+              placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
+              description="The AI can label the chat, assign it to a teammate by name, leave a team note or @mention someone, plan a follow-up, send a payment link, or hand over to a person."
+            />
+          )}
+        </form.AppField>
+        <form.FormError error={save.error} />
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>{existing ? 'Save' : 'Add playbook'}</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

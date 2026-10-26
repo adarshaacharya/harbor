@@ -1,6 +1,8 @@
+import { createContactBody } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,10 +12,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
+import { FieldGroup } from '@/components/ui/field'
 import { createContact } from '@/lib/api'
+
+// The server's rules; labels are typed as one comma-separated line.
+const customerForm = z.object({
+  name: createContactBody.shape.name,
+  phone: createContactBody.shape.phone.unwrap(),
+  email: createContactBody.shape.email.options[0].unwrap().or(z.literal('')),
+  labels: z.string(),
+})
 
 export function AddCustomerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
@@ -25,84 +33,84 @@ export function AddCustomerDialog({ open, onOpenChange }: { open: boolean; onOpe
 
 function AddForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
-  const [labels, setLabels] = useState('')
   const save = useMutation({
-    mutationFn: () =>
-      createContact({
-        name: name.trim(),
-        phone: phone.trim() || undefined,
-        email: email.trim(),
-        labels: labels
-          .split(',')
-          .map((l) => l.trim().toLowerCase())
-          .filter(Boolean),
-      }),
-    onSuccess: () => {
-      toast.success(`Added ${name.trim()}`)
+    mutationFn: createContact,
+    onSuccess: (_, body) => {
+      toast.success(`Added ${body.name}`)
       void queryClient.invalidateQueries({ queryKey: ['contacts'] })
       onDone()
     },
     onError: (err) => toast.error(err.message),
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: { name: '', phone: '', email: '', labels: '' },
+    validators: { onChange: customerForm },
+    onSubmit: ({ value }) =>
+      save.mutateAsync({
+        name: value.name.trim(),
+        phone: value.phone.trim() || undefined,
+        email: value.email.trim(),
+        labels: value.labels
+          .split(',')
+          .map((l) => l.trim().toLowerCase())
+          .filter(Boolean),
+      }),
+  })
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <DialogHeader>
-        <DialogTitle>Add customer</DialogTitle>
-        <DialogDescription>With a WhatsApp number they can get broadcasts.</DialogDescription>
-      </DialogHeader>
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="c-name">Name</FieldLabel>
-          <Input id="c-name" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-phone">WhatsApp number</FieldLabel>
-          <Input
-            id="c-phone"
-            type="tel"
-            placeholder="+977 98XXXXXXXX"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <FieldDescription>With the country code.</FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-email">
-            Email <span className="font-normal text-faint-foreground">· optional</span>
-          </FieldLabel>
-          <Input id="c-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="c-labels">
-            Labels <span className="font-normal text-faint-foreground">· optional</span>
-          </FieldLabel>
-          <Input
-            id="c-labels"
-            placeholder="vip, wholesale"
-            value={labels}
-            onChange={(e) => setLabels(e.target.value)}
-          />
-          <FieldDescription>Separate with commas.</FieldDescription>
-        </Field>
-      </FieldGroup>
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!name.trim() || save.isPending}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          Add customer
-        </Button>
-      </DialogFooter>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+        <DialogHeader>
+          <DialogTitle>Add customer</DialogTitle>
+          <DialogDescription>With a WhatsApp number they can get broadcasts.</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <form.AppField name="name">
+            {(field) => <field.TextField label="Name" required maxLength={200} />}
+          </form.AppField>
+          <form.AppField name="phone">
+            {(field) => (
+              <field.TextField
+                label="WhatsApp number"
+                type="tel"
+                placeholder="+977 98XXXXXXXX"
+                description="With the country code."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField
+                label={
+                  <>
+                    Email <span className="font-normal text-faint-foreground">· optional</span>
+                  </>
+                }
+                type="email"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="labels">
+            {(field) => (
+              <field.TextField
+                label={
+                  <>
+                    Labels <span className="font-normal text-faint-foreground">· optional</span>
+                  </>
+                }
+                placeholder="vip, wholesale"
+                description="Separate with commas."
+              />
+            )}
+          </form.AppField>
+        </FieldGroup>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>Add customer</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

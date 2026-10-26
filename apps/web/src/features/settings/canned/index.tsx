@@ -1,8 +1,10 @@
-import type { CannedResponseItem } from '@omni/shared'
+import { type CannedResponseBody, type CannedResponseItem, cannedResponseBody } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, Trash2, Zap } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,10 +16,8 @@ import {
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
 import { cannedResponsesQuery, createCannedResponse, deleteCannedResponse, updateCannedResponse } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
@@ -144,75 +144,86 @@ function CannedRow({ item, onEdit }: { item: CannedResponseItem; onEdit: () => v
 
 function CannedForm({ item, onDone }: { item: CannedResponseItem | null; onDone: () => void }) {
   const queryClient = useQueryClient()
-  const [shortcut, setShortcut] = useState(item?.shortcut ?? '')
-  const [content, setContent] = useState(item?.content ?? '')
-
   const save = useMutation({
-    mutationFn: () => {
-      const body = { shortcut: shortcut.trim(), content: content.trim() }
-      return item ? updateCannedResponse(item.id, body) : createCannedResponse(body)
-    },
-    onSuccess: () => {
-      toast.success(item ? 'Saved reply updated' : `Created /${shortcut.trim()}`)
+    mutationFn: (body: CannedResponseBody) => (item ? updateCannedResponse(item.id, body) : createCannedResponse(body)),
+    onSuccess: (_, body) => {
+      toast.success(item ? 'Saved reply updated' : `Created /${body.shortcut}`)
       void queryClient.invalidateQueries({ queryKey: ['canned-responses'] })
       onDone()
     },
   })
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    save.mutate()
-  }
+  const form = useAppForm({
+    defaultValues: { shortcut: item?.shortcut ?? '', content: item?.content ?? '' },
+    validators: { onChange: cannedResponseBody },
+    onSubmit: ({ value }) => save.mutateAsync({ shortcut: value.shortcut.trim(), content: value.content.trim() }),
+  })
+  const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <DialogHeader>
-        <DialogTitle>{item ? 'Edit saved reply' : 'New saved reply'}</DialogTitle>
-        <DialogDescription>Teammates insert it by typing / and the shortcut in the reply box.</DialogDescription>
-      </DialogHeader>
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="canned-shortcut">Shortcut</FieldLabel>
-          <div className="flex items-center rounded-md border focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
-            <span className="ps-3 text-[13px] text-muted-foreground">/</span>
-            <input
-              id="canned-shortcut"
-              required
-              maxLength={40}
-              placeholder="delivery"
-              value={shortcut}
-              onChange={(e) => setShortcut(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-              className="h-9 flex-1 bg-transparent px-1 text-sm outline-none"
-            />
-          </div>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="canned-content">Reply</FieldLabel>
-          <Textarea
-            id="canned-content"
-            required
-            rows={5}
-            maxLength={2000}
-            placeholder="Hi {{first_name}}! We deliver inside the valley in 1–2 days."
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-          />
-          <FieldDescription>
-            <code className="text-xs">{'{{name}}'}</code> and <code className="text-xs">{'{{first_name}}'}</code> are
-            replaced with the customer’s name.
-          </FieldDescription>
-        </Field>
-      </FieldGroup>
-      {save.error && <p className="text-[13px] text-destructive">{save.error.message}</p>}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={save.isPending || !shortcut.trim() || !content.trim()}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          {item ? 'Save' : 'Create'}
-        </Button>
-      </DialogFooter>
-    </form>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
+        <DialogHeader>
+          <DialogTitle>{item ? 'Edit saved reply' : 'New saved reply'}</DialogTitle>
+          <DialogDescription>Teammates insert it by typing / and the shortcut in the reply box.</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <form.Field
+            name="shortcut"
+            listeners={{
+              onChange: ({ value, fieldApi }) => {
+                const shortcut = value.toLowerCase().replace(/[^a-z0-9_-]/g, '')
+                if (shortcut !== value) fieldApi.setValue(shortcut)
+              },
+            }}
+          >
+            {(field) => {
+              const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor="canned-shortcut">Shortcut</FieldLabel>
+                  <div className="flex items-center rounded-md border focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+                    <span className="ps-3 text-[13px] text-muted-foreground">/</span>
+                    <input
+                      id="canned-shortcut"
+                      maxLength={40}
+                      placeholder="delivery"
+                      aria-invalid={invalid}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      className="h-9 flex-1 bg-transparent px-1 text-sm outline-none"
+                    />
+                  </div>
+                  {invalid && <FieldError errors={field.state.meta.errors} />}
+                </Field>
+              )
+            }}
+          </form.Field>
+          <form.AppField name="content">
+            {(field) => (
+              <field.TextareaField
+                label="Reply"
+                rows={5}
+                maxLength={2000}
+                placeholder="Hi {{first_name}}! We deliver inside the valley in 1–2 days."
+                description={
+                  <>
+                    <code className="text-xs">{'{{name}}'}</code> and{' '}
+                    <code className="text-xs">{'{{first_name}}'}</code> are replaced with the customer’s name.
+                  </>
+                }
+              />
+            )}
+          </form.AppField>
+        </FieldGroup>
+        <form.FormError error={save.error} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          <form.SubmitButton>{item ? 'Save' : 'Create'}</form.SubmitButton>
+        </DialogFooter>
+      </form>
+    </form.AppForm>
   )
 }
