@@ -26,13 +26,15 @@ export function LiveAlerts() {
     document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${shop}` : shop
   }, [unread, shop])
 
-  function alert(title: string, body: string, tag: string, open: () => void) {
+  function alert(title: string, body: string, tag: string, open: () => void, viaPush = false) {
     const prefs = getNotificationPrefs()
     if (prefs.sound) playChime()
     // Pop-ups only while the app is in the background; in front, the sound and badges are enough.
     if (!prefs.desktop || document.visibilityState === 'visible') return
+    // With push on, the service worker shows bell items, so the page must not show them twice.
+    if (viaPush && prefs.push) return
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-    const popup = new Notification(title, { body, tag, icon: '/images/favicon.png' })
+    const popup = new Notification(title, { body, tag, icon: '/icons/icon-192.png' })
     popup.onclick = () => {
       window.focus()
       open()
@@ -48,7 +50,7 @@ export function LiveAlerts() {
       const item = list.items.find((n) => n.id === event.id)
       if (!item) return
       const { title, body } = describeNotification(item)
-      alert(title, body, item.id, () => void router.navigate(notificationTarget(item)))
+      alert(title, body, item.id, () => void router.navigate(notificationTarget(item)), true)
       return
     }
 

@@ -9,7 +9,7 @@ const RECONNECT_DELAY_MS = 2_000
  * Listens on the Postgres NOTIFY channel with one dedicated connection and fans each event
  * out to every connected browser.
  */
-export function createRealtimeHub(connectionString: string) {
+export function createRealtimeHub(connectionString: string, onChange?: (event: RealtimeEvent) => void) {
   const sockets = new Set<WSContext>()
   let client: pg.Client | undefined
   let stopped = false
@@ -31,7 +31,9 @@ export function createRealtimeHub(connectionString: string) {
     next.on('notification', (msg) => {
       if (msg.channel !== REALTIME_CHANNEL || !msg.payload) return
       try {
-        broadcast({ type: 'change', ...JSON.parse(msg.payload) })
+        const event: RealtimeEvent = { type: 'change', ...JSON.parse(msg.payload) }
+        broadcast(event)
+        onChange?.(event)
       } catch (err) {
         console.error('[realtime] bad payload', err)
       }

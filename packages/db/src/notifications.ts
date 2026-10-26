@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import type { NotificationItem } from '@omni/shared'
+import { and, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
-import { notifications } from './schema.ts'
+import { contacts, conversations, inboxes, notifications, orders } from './schema.ts'
 
 export type NotificationInput = Omit<typeof notifications.$inferInsert, 'id' | 'userId' | 'readAt' | 'createdAt'>
 
@@ -37,4 +38,36 @@ export async function markNotificationsRead(db: Db, userId: string, ids?: string
         ids ? inArray(notifications.id, ids) : undefined,
       ),
     )
+}
+
+/** Bell items with the names they mention, newest first. */
+export async function loadNotifications(db: Db, where: SQL | undefined, limit: number): Promise<NotificationItem[]> {
+  const rows = await db
+    .select({
+      n: notifications,
+      actorName: users.name,
+      contactName: contacts.name,
+      channel: inboxes.channel,
+      orderNumber: orders.number,
+    })
+    .from(notifications)
+    .leftJoin(users, eq(users.id, notifications.actorUserId))
+    .leftJoin(conversations, eq(conversations.id, notifications.conversationId))
+    .leftJoin(contacts, eq(contacts.id, conversations.contactId))
+    .leftJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+    .leftJoin(orders, eq(orders.id, notifications.orderId))
+    .where(where)
+    .orderBy(desc(notifications.createdAt))
+    .limit(limit)
+
+  return rows.map(({ n, actorName, contactName, channel, orderNumber }) => ({
+    id: n.id,
+    kind: n.kind,
+    actor: { type: n.actorType, name: actorName },
+    conversation: n.conversationId && channel ? { id: n.conversationId, contactName, channel } : null,
+    order: n.orderId && orderNumber !== null ? { id: n.orderId, number: orderNumber } : null,
+    body: n.body,
+    read: n.readAt !== null,
+    createdAt: n.createdAt.toISOString(),
+  }))
 }

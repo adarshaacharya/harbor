@@ -2,10 +2,11 @@ import { useSyncExternalStore } from 'react'
 
 /** Which new customer messages alert this browser. Bell items (mentions, assignments…) always do. */
 export type MessageAlerts = 'needs-me' | 'all' | 'none'
-export type NotificationPrefs = { sound: boolean; desktop: boolean; messages: MessageAlerts }
+/** `push`: this browser is subscribed to push, which then shows bell items instead of in-page pop-ups. */
+export type NotificationPrefs = { sound: boolean; desktop: boolean; messages: MessageAlerts; push: boolean }
 
 const KEY = 'omni:notifications'
-const DEFAULTS: NotificationPrefs = { sound: true, desktop: true, messages: 'needs-me' }
+const DEFAULTS: NotificationPrefs = { sound: true, desktop: true, messages: 'needs-me', push: false }
 const listeners = new Set<() => void>()
 let cached: NotificationPrefs | undefined
 

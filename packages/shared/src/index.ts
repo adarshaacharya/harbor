@@ -238,6 +238,38 @@ export type NotificationItem = {
 
 export type NotificationList = { items: NotificationItem[]; unread: number }
 
+const notificationWho = (n: NotificationItem) => (n.actor.type === 'ai' ? 'The AI' : (n.actor.name ?? 'A teammate'))
+/** "Ram Thapa's chat", or "a chat" for visitors who never gave a name. */
+const notificationChat = (n: NotificationItem) =>
+  n.conversation?.contactName ? `${n.conversation.contactName}’s chat` : 'a chat'
+
+/** Headline and detail for a bell item, shared by the bell, desktop pop-ups and push notifications. */
+export function describeNotification(n: NotificationItem): { title: string; body: string } {
+  switch (n.kind) {
+    case 'mention':
+      return { title: `${notificationWho(n)} mentioned you in ${notificationChat(n)}`, body: n.body }
+    case 'assigned':
+      return {
+        title: `${notificationWho(n)} assigned you ${notificationChat(n)}`,
+        body: 'It shows under Mine in the inbox.',
+      }
+    case 'handover':
+      return { title: `The AI handed over ${notificationChat(n)}`, body: n.body }
+    case 'order':
+      return {
+        title: `New order${n.order ? ` #${n.order.number}` : ''} from ${n.conversation?.contactName ?? 'a customer'}`,
+        body: `${n.body} · awaiting approval`,
+      }
+  }
+}
+
+/** The app path a bell item opens, e.g. for a push notification click. */
+export function notificationPath(n: NotificationItem) {
+  if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
+  if (n.conversation) return `/inbox/${n.conversation.id}`
+  return '/inbox'
+}
+
 /** Marks the given notifications read, or all of them when ids is left out. */
 export const markNotificationsReadBody = z.object({ ids: z.array(z.uuid()).max(100).optional() })
 
@@ -919,3 +951,10 @@ export const playgroundBody = z.object({
 })
 /** What the assistant would send, plus the tools it used, so admins can see why. */
 export type PlaygroundReply = { text: string; photos: string[]; steps: { tool: string; summary: string }[] }
+
+/** A browser's Web Push subscription (PushSubscription.toJSON()). */
+export const pushSubscriptionBody = z.object({
+  endpoint: z.url().max(1000).startsWith('https://'),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
+})
+export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBody>

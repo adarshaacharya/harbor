@@ -1,11 +1,25 @@
-import { BellRing } from 'lucide-react'
-import { useState } from 'react'
+import { BellRing, Download } from 'lucide-react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { playChime } from '@/features/notifications/chime'
 import { type MessageAlerts, setNotificationPrefs, useNotificationPrefs } from '@/features/notifications/prefs'
+import {
+  canInstall,
+  currentSubscription,
+  disablePush,
+  enablePush,
+  installApp,
+  isInstalled,
+  isIos,
+  onInstallChange,
+  pushSupported,
+  sendTestPush,
+} from '@/features/notifications/push'
 import { ContentSection, SettingsBox } from '../components/content-section'
 
 const messageOptions: { value: MessageAlerts; label: string; hint: string }[] = [
@@ -43,7 +57,7 @@ export function SettingsNotifications() {
   function test() {
     if (prefs.sound) playChime()
     if (prefs.desktop && permission === 'granted') {
-      new Notification('Test notification', { body: 'Pop-ups are working.', icon: '/images/favicon.png' })
+      new Notification('Test notification', { body: 'Pop-ups are working.', icon: '/icons/icon-192.png' })
     }
   }
 
@@ -91,6 +105,7 @@ export function SettingsNotifications() {
             </Button>
           )}
         </Row>
+        <PushRow />
         <div className="px-4 py-3.5">
           <span className="font-medium text-foreground">New customer messages</span>
           <RadioGroup
@@ -111,6 +126,84 @@ export function SettingsNotifications() {
         </div>
       </SettingsBox>
       <p className="text-xs text-muted-foreground">These settings apply to this browser only.</p>
+      <InstallRow />
     </ContentSection>
+  )
+}
+
+function PushRow() {
+  const prefs = useNotificationPrefs()
+  const [busy, setBusy] = useState(false)
+  // The browser is the source of truth; a subscription removed elsewhere turns the switch off here.
+  useEffect(() => {
+    void currentSubscription().then((sub) => {
+      if (Boolean(sub) !== prefs.push) setNotificationPrefs({ push: Boolean(sub) })
+    })
+  }, [prefs.push])
+
+  async function toggle(on: boolean) {
+    setBusy(true)
+    try {
+      if (on) {
+        const ok = await enablePush()
+        if (!ok) toast.error('Notifications are blocked for this site. Allow them in your browser’s site settings.')
+        else toast.success('Push notifications are on for this device')
+      } else {
+        await disablePush()
+        toast.success('Push notifications are off for this device')
+      }
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function test() {
+    const { sent } = await sendTestPush()
+    toast(sent ? 'Test sent. It shows when this app is in the background or closed.' : 'No device is set up yet')
+  }
+
+  const hint = !pushSupported()
+    ? isIos() && !isInstalled()
+      ? 'On iPhone and iPad, add this app to your Home Screen first (Share → Add to Home Screen), then turn this on there.'
+      : 'This browser does not support push notifications.'
+    : 'Mentions, chats assigned to you, AI handovers and new orders reach this device even when the app is closed.'
+
+  return (
+    <Row title="Push notifications" hint={hint}>
+      {pushSupported() && (
+        <span className="flex items-center gap-3">
+          {prefs.push && (
+            <Button size="sm" variant="ghost" onClick={() => void test()}>
+              Test
+            </Button>
+          )}
+          {busy && <Spinner />}
+          <Switch
+            aria-label="Push notifications"
+            checked={prefs.push}
+            disabled={busy}
+            onCheckedChange={(on) => void toggle(on)}
+          />
+        </span>
+      )}
+    </Row>
+  )
+}
+
+/** Installing gives the app its own window and icon, and on iPhone it is what makes push possible. */
+function InstallRow() {
+  const installable = useSyncExternalStore(onInstallChange, canInstall, () => false)
+  if (isInstalled() || !installable) return null
+  return (
+    <SettingsBox>
+      <Row title="Install the app" hint="Opens in its own window with an icon on your desktop or home screen.">
+        <Button size="sm" variant="outline" onClick={() => void installApp()}>
+          <Download />
+          Install
+        </Button>
+      </Row>
+    </SettingsBox>
   )
 }

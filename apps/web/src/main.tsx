@@ -3,6 +3,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import { toast } from 'sonner'
+import { registerServiceWorker, watchInstallPrompt } from '@/features/notifications/push'
 import { ApiError } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { DirectionProvider } from './context/direction-provider'
@@ -38,6 +39,9 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })
+
+registerServiceWorker((url) => void router.history.push(url))
+watchInstallPrompt()
 
 declare module '@tanstack/react-router' {
   interface Register {

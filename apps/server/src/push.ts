@@ -1,0 +1,79 @@
+import {
+  type Db,
+  decryptSecret,
+  encryptSecret,
+  eq,
+  inArray,
+  loadNotifications,
+  notifications,
+  pushKeys,
+  pushSubscriptions,
+  sql,
+} from '@omni/db'
+import { describeNotification, notificationPath } from '@omni/shared'
+import webpush from 'web-push'
+
+export type PushPayload = { title: string; body: string; url: string; tag?: string }
+
+let keys: { publicKey: string; privateKey: string; subject: string } | undefined
+
+/** VAPID keys, created and stored the first time anyone turns on push. */
+export async function vapidKeys(db: Db) {
+  if (keys) return keys
+  let [row] = await db.select().from(pushKeys)
+  if (!row) {
+    const fresh = webpush.generateVAPIDKeys()
+    await db
+      .insert(pushKeys)
+      .values({ publicKey: fresh.publicKey, privateKeyEncrypted: encryptSecret(fresh.privateKey) })
+      .onConflictDoNothing()
+    ;[row] = await db.select().from(pushKeys)
+  }
+  if (!row) throw new Error('push_keys row missing')
+  // Push services may contact this address about abuse; the first admin's email is the natural owner.
+  const admin = await db.execute<{ email: string }>(
+    sql`select email from users where role = 'admin' order by created_at limit 1`,
+  )
+  const subject = process.env.PUSH_CONTACT ?? `mailto:${admin.rows[0]?.email ?? 'admin@localhost'}`
+  keys = { publicKey: row.publicKey, privateKey: decryptSecret(row.privateKeyEncrypted), subject }
+  return keys
+}
+
+/** Sends to every device the teammate turned push on for. Expired subscriptions are removed. */
+export async function pushToUser(db: Db, userId: string, payload: PushPayload) {
+  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
+  if (subs.length === 0) return 0
+  const vapid = await vapidKeys(db)
+  const gone: string[] = []
+  let sent = 0
+  await Promise.all(
+    subs.map(async (sub) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          JSON.stringify(payload),
+          { vapidDetails: vapid, TTL: 60 * 60, urgency: 'high' },
+        )
+        sent += 1
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode
+        if (status === 404 || status === 410) gone.push(sub.id)
+        else console.error('[push] send failed', status ?? (err as Error).message)
+      }
+    }),
+  )
+  if (gone.length) await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, gone))
+  return sent
+}
+
+/** Pushes a new bell item to its owner's devices. */
+export async function pushNotification(db: Db, notificationId: string) {
+  const [item] = await loadNotifications(db, eq(notifications.id, notificationId), 1)
+  const [owner] = await db
+    .select({ userId: notifications.userId })
+    .from(notifications)
+    .where(eq(notifications.id, notificationId))
+  if (!item || !owner || item.read) return
+  const { title, body } = describeNotification(item)
+  await pushToUser(db, owner.userId, { title, body, url: notificationPath(item), tag: item.id })
+}

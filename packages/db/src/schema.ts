@@ -424,6 +424,34 @@ export const knowledgeChunks = pgTable(
   ],
 )
 
+/** Web Push keys (VAPID), made on first use. The private key is encrypted like other secrets. */
+export const pushKeys = pgTable('push_keys', {
+  id: boolean('id').primaryKey().default(true),
+  publicKey: text('public_key').notNull(),
+  privateKeyEncrypted: text('private_key_encrypted').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** A browser or installed app that receives a teammate's notifications while the app is closed. */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('push_subscriptions_endpoint_uq').on(t.endpoint),
+    index('push_subscriptions_user_idx').on(t.userId),
+  ],
+)
+
 export const notificationKindEnum = pgEnum('notification_kind', ['mention', 'assigned', 'handover', 'order'])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

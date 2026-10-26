@@ -13,6 +13,7 @@ import { logger } from 'hono/logger'
 import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
 import { type AuthEnv, auth, needsSetup } from './auth.ts'
+import { pushNotification } from './push.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { apiRoutes } from './routes/api.ts'
@@ -25,6 +26,7 @@ import { labelRoutes } from './routes/labels.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { productRoutes } from './routes/products.ts'
+import { pushRoutes } from './routes/push.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { templateRoutes } from './routes/templates.ts'
 import { uploadRoutes } from './routes/uploads.ts'
@@ -59,7 +61,12 @@ for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
 
 const whatsapp = createWhatsAppAdapter({ appSecret: env.appSecret })
 
-const realtime = createRealtimeHub(env.databaseUrl)
+// New bell items also go to each teammate's devices as push notifications.
+const realtime = createRealtimeHub(env.databaseUrl, (event) => {
+  if (event.type === 'change' && event.table === 'notifications' && event.op === 'insert') {
+    pushNotification(db, event.id).catch((err) => console.error('[push]', err))
+  }
+})
 await realtime.start()
 
 const app = new Hono()
@@ -142,6 +149,7 @@ app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
+app.route('/api/push', pushRoutes({ db }))
 app.route(
   '/api/templates',
   templateRoutes({
