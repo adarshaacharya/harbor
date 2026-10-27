@@ -21,6 +21,7 @@ import { startEmbeddings } from './embeddings.ts'
 import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
+import { startInsights } from './insights.ts'
 import { startMemory } from './memory.ts'
 import { relayOwnerAnswer } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
@@ -76,6 +77,7 @@ const stopFollowUps = startFollowUps(db, boss)
 const stopGoals = startGoals(db, boss)
 const stopMemory = startMemory(db)
 const stopEmbeddings = startEmbeddings(db)
+const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
@@ -92,6 +94,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopGoals()
     stopMemory()
     stopEmbeddings()
+    stopInsights()
     stopTelegram()
     clearInterval(paymentCheck)
     await boss.stop()

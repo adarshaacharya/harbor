@@ -253,6 +253,13 @@
       "when": 1793118957602,
       "tag": "0035_search_by_meaning",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1793123928633,
+      "tag": "0036_customer_insights",
+      "breakpoints": true
     }
   ]
 }

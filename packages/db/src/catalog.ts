@@ -6,6 +6,7 @@ export type CatalogProduct = {
   id: string
   name: string
   description: string | null
+  category: string | null
   currency: string
   active: boolean
   images: string[]
@@ -28,6 +29,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     id: p.id,
     name: p.name,
     description: p.description,
+    category: p.category,
     currency: p.currency,
     active: p.active,
     images: p.images,

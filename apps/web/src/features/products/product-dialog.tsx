@@ -76,6 +76,7 @@ const variantRow = z.object({
 const productForm = z.object({
   name: createProductBody.shape.name,
   description: createProductBody.shape.description.unwrap(),
+  category: createProductBody.shape.category.unwrap(),
   images: createProductBody.shape.images.unwrap(),
   variants: z.array(variantRow),
 })
@@ -94,7 +95,12 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
   const save = useMutation({
     mutationFn: (body: CreateProductBody) =>
       product
-        ? updateProduct(product.id, { name: body.name, description: body.description ?? '', images: body.images })
+        ? updateProduct(product.id, {
+            name: body.name,
+            description: body.description ?? '',
+            category: body.category ?? '',
+            images: body.images,
+          })
         : createProduct(body),
     onSuccess: (saved) => {
       toast.success(editing ? `Saved ${saved.name}` : `Added ${saved.name} · the AI can offer it now`)
@@ -106,6 +112,7 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
     defaultValues: {
       name: product?.name ?? '',
       description: product?.description ?? '',
+      category: product?.category ?? '',
       images: product?.images ?? [],
       variants: product
         ? product.variants.map((v) => ({
@@ -121,6 +128,7 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
       save.mutateAsync({
         name: value.name.trim(),
         description: product ? value.description.trim() : value.description.trim() || undefined,
+        category: value.category.trim() || undefined,
         currency,
         images: value.images,
         variants: value.variants
@@ -162,6 +170,17 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
             <div className="flex min-w-0 flex-col gap-3.5">
               <form.AppField name="name">
                 {(field) => <field.TextField label="Name" required maxLength={200} className="gap-1.5" />}
+              </form.AppField>
+              <form.AppField name="category">
+                {(field) => (
+                  <field.TextField
+                    label="Category"
+                    placeholder="Kurta, Saree, Shoes…"
+                    maxLength={60}
+                    className="gap-1.5"
+                    description="Groups what each customer buys, e.g. “loves kurtas”."
+                  />
+                )}
               </form.AppField>
               <form.AppField name="description">
                 {(field) => (

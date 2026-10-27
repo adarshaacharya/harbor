@@ -217,6 +217,7 @@ export const MAX_PRODUCT_IMAGES = 8
 export const createProductBody = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).optional(),
+  category: z.string().trim().max(60).optional(),
   currency: z
     .string()
     .trim()
@@ -231,6 +232,12 @@ export const updateProductBody = z
   .object({
     name: z.string().trim().min(1).max(200),
     description: z.string().trim().max(2000),
+    /** Empty clears it. */
+    category: z
+      .string()
+      .trim()
+      .max(60)
+      .transform((v) => v || null),
     active: z.boolean(),
     images: z.array(z.string().regex(UPLOAD_PATH)).max(MAX_PRODUCT_IMAGES),
   })
@@ -252,6 +259,7 @@ export type ProductItem = {
   id: string
   name: string
   description: string | null
+  category: string | null
   currency: string
   active: boolean
   images: string[]
@@ -380,6 +388,95 @@ export type CustomerProfile = {
 
 /** One of a customer's chats with the AI's summary of it ('' until the chat has gone quiet once). */
 export type ContactChat = { id: string; channel: Channel; summary: string; lastMessageAt: Date | string | null }
+
+/**
+ * Where a customer is in their life with the shop, worked out from their orders and chats. One per customer;
+ * VIP is a separate flag, so a VIP can also be at risk.
+ */
+export const CUSTOMER_STAGES = ['new', 'regular', 'one_time', 'at_risk', 'lapsed', 'window_shopper', 'lead'] as const
+export type CustomerStage = (typeof CUSTOMER_STAGES)[number]
+
+export const CUSTOMER_STAGE_LABELS: Record<CustomerStage, string> = {
+  new: 'New',
+  regular: 'Regular',
+  one_time: 'Bought once',
+  at_risk: 'At risk',
+  lapsed: 'Lapsed',
+  window_shopper: 'Window shopper',
+  lead: 'Lead',
+}
+
+/** Each shop's own thresholds for stages and VIP (Settings -> Customers). */
+export const segmentRulesSchema = z.object({
+  /** VIP: among the top this-many percent of buyers by spend… */
+  vipTopPercent: z.number().int().min(1).max(50),
+  /** …or at least this many orders. */
+  vipMinOrders: z.number().int().min(2).max(100),
+  /** First order within this many days: new. */
+  newDays: z.number().int().min(7).max(120),
+  /** At risk once this late, as a share of their usual gap (0.5 = half a gap late). */
+  atRiskLate: z.number().min(0.1).max(3),
+  /** Lapsed once this late, as a share of their usual gap. */
+  lapsedLate: z.number().min(0.5).max(10),
+  /** Without a buying rhythm yet (one order): at risk after this many days… */
+  atRiskDays: z.number().int().min(14).max(365),
+  /** …and lapsed after this many (also the most anyone can go without being lapsed). */
+  lapsedDays: z.number().int().min(30).max(730),
+  /** No orders but at least this many messages in chats: window shopper. */
+  windowShopperMessages: z.number().int().min(1).max(50),
+})
+export type SegmentRules = z.infer<typeof segmentRulesSchema>
+
+export const DEFAULT_SEGMENT_RULES: SegmentRules = {
+  vipTopPercent: 10,
+  vipMinOrders: 5,
+  newDays: 30,
+  atRiskLate: 0.5,
+  lapsedLate: 2,
+  atRiskDays: 90,
+  lapsedDays: 180,
+  windowShopperMessages: 3,
+}
+
+/**
+ * Buying rhythm: "none" with fewer than two orders, "early" with two (a guess), "steady" with three or more.
+ * Predictions are only shown as reliable when steady.
+ */
+export type BuyingRhythm = 'none' | 'early' | 'steady'
+
+/** What the shop knows about one customer's buying, from their orders. Recomputed by the worker. */
+export type CustomerInsights = {
+  contactId: string
+  stage: CustomerStage
+  vip: boolean
+  /** Share of buyers who spent less, 0–1. */
+  spendPercentile: number | null
+  orders: number
+  cancelled: number
+  totalSpent: number
+  averageOrder: number
+  currency: string
+  firstOrderAt: string | null
+  lastOrderAt: string | null
+  /** Dates of their orders, oldest first (at most the latest 24), for the rhythm line. */
+  orderDates: string[]
+  rhythm: BuyingRhythm
+  /** Usual days between orders (median), when there are at least two orders. */
+  gapDays: number | null
+  /** When the next order is due by their rhythm. */
+  nextDueAt: string | null
+  /** Most bought products and options (size, colour) by quantity, and product categories. */
+  topProducts: { name: string; count: number }[]
+  topOptions: { name: string; count: number }[]
+  topCategories: { name: string; count: number }[]
+  /** Share of orders paid cash on delivery, 0–1. */
+  codShare: number | null
+  /** Months of the year (1–12) they bought in most, busiest first. */
+  busyMonths: number[]
+  /** Messages the customer has sent across all chats. */
+  messages: number
+  computedAt: string
+}
 
 /** Customers page. Buyers have at least one order that was not cancelled; leads have none. */
 export const CONTACT_SEGMENTS = ['all', 'buyers', 'leads'] as const

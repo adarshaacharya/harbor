@@ -11,7 +11,9 @@ import type {
   BroadcastVariables,
   BusinessHours,
   BusinessProfile,
+  BuyingRhythm,
   CustomerAttributes,
+  CustomerStage,
   EmailMeta,
   EmbeddingProviderId,
   GoalEventItem,
@@ -19,6 +21,7 @@ import type {
   GoalStatus,
   Learning,
   OpsRound,
+  SegmentRules,
   SentTemplate,
   TemplateComponent,
 } from '@omni/shared'
@@ -33,6 +36,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -278,6 +282,8 @@ export const products = pgTable(
     description: text('description'),
     /** ISO 4217 code, e.g. USD, NPR, INR. */
     currency: text('currency').notNull().default('USD'),
+    /** Kind of product, e.g. "Kurta" or "Saree": groups what customers buy in their insights. */
+    category: text('category'),
     /** Off hides the product from the AI; staff still see it. */
     active: boolean('active').notNull().default(true),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
@@ -419,6 +425,47 @@ export const orderEvents = pgTable(
   (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)],
 )
 
+type Count = { name: string; count: number }
+
+/**
+ * Each customer's buying, worked out from their orders and chats by the worker (insights.ts), so lists can
+ * filter and sort by stage, spend or due date. One row per contact that has orders or messages.
+ */
+export const customerInsights = pgTable(
+  'customer_insights',
+  {
+    contactId: uuid('contact_id')
+      .primaryKey()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    shopId: shopId(),
+    stage: text('stage').$type<CustomerStage>().notNull(),
+    vip: boolean('vip').notNull().default(false),
+    spendPercentile: real('spend_percentile'),
+    orders: integer('orders').notNull().default(0),
+    cancelled: integer('cancelled').notNull().default(0),
+    totalSpent: numeric('total_spent', { precision: 14, scale: 2, mode: 'number' }).notNull().default(0),
+    averageOrder: numeric('average_order', { precision: 14, scale: 2, mode: 'number' }).notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    firstOrderAt: timestamp('first_order_at', { withTimezone: true }),
+    lastOrderAt: timestamp('last_order_at', { withTimezone: true }),
+    orderDates: timestamp('order_dates', { withTimezone: true }).array().notNull().default(sql`'{}'`),
+    rhythm: text('rhythm').$type<BuyingRhythm>().notNull().default('none'),
+    gapDays: real('gap_days'),
+    nextDueAt: timestamp('next_due_at', { withTimezone: true }),
+    topProducts: jsonb('top_products').$type<Count[]>().notNull().default([]),
+    topOptions: jsonb('top_options').$type<Count[]>().notNull().default([]),
+    topCategories: jsonb('top_categories').$type<Count[]>().notNull().default([]),
+    codShare: real('cod_share'),
+    busyMonths: integer('busy_months').array().notNull().default(sql`'{}'`),
+    messages: integer('messages').notNull().default(0),
+    computedAt: timestamp('computed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('customer_insights_stage_idx').on(t.shopId, t.stage),
+    index('customer_insights_due_idx').on(t.nextDueAt),
+  ],
+)
+
 /** Shop-wide settings, one row per shop. */
 export const workspaceSettings = pgTable('workspace_settings', {
   shopId: shopId().primaryKey(),
@@ -447,6 +494,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
     .notNull()
     .default("Thanks for your message! We're closed right now and will reply when we open."),
   autoAssign: text('auto_assign').$type<AutoAssignMode>().notNull().default('needed'),
+  /** Thresholds for customer stages and VIP. Null: DEFAULT_SEGMENT_RULES. */
+  segmentRules: jsonb('segment_rules').$type<SegmentRules>(),
   maxOpenChats: integer('max_open_chats').notNull().default(0),
   /** The next order number; each shop counts from #1001. */
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
