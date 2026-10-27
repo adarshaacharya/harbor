@@ -1,7 +1,18 @@
-import { type ContactListItem, formatMoney } from '@omni/shared'
+import { type ContactListItem, type ContactSort, CUSTOMER_STAGE_LABELS, formatMoney } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight, Download, Megaphone, Plus, Upload, Users } from 'lucide-react'
+import { differenceInCalendarDays, format } from 'date-fns'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Megaphone,
+  Plus,
+  SlidersHorizontal,
+  Star,
+  Upload,
+  Users,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
@@ -13,26 +24,37 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { contactsQuery, labelsQuery, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ContactAvatar, channelMeta, contactLabel, shortTime } from '../inbox/channel'
+import { ContactAvatar, contactLabel, shortTime } from '../inbox/channel'
 import { LabelChip, useLabelColors } from '../inbox/pickers'
 import { AddCustomerDialog } from './add-customer'
 import { displayPhone } from './csv'
 import { CustomerSheet } from './customer-sheet'
+import { GroupRulesDialog } from './group-rules-dialog'
 import { ImportDialog } from './import-dialog'
+import { STAGE_DOT } from './insights-card'
 
 const route = getRouteApi('/_authenticated/customers/')
 
-// Columns: customer, channels, labels, orders, spent, last message.
+const EXTRA_TABS = {
+  due_soon: 'Due this week',
+  regular: 'Regular',
+  new: 'New',
+  one_time: 'Bought once',
+  lapsed: 'Lapsed',
+  buyers: 'Buyers',
+} as const
+
+// Columns: customer, stage, labels, orders, spent, last message.
 const ROW_GRID =
-  'grid items-center gap-x-4 grid-cols-[minmax(220px,1.4fr)_88px_minmax(160px,1fr)_70px_120px_110px] @min-[1400px]/customers:grid-cols-[minmax(280px,1.4fr)_110px_minmax(220px,1.2fr)_80px_140px_130px]'
+  'grid items-center gap-x-4 grid-cols-[minmax(220px,1.4fr)_150px_minmax(140px,1fr)_64px_120px_110px] @min-[1400px]/customers:grid-cols-[minmax(280px,1.4fr)_180px_minmax(200px,1.2fr)_80px_140px_130px]'
 
 export function Customers() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const ability = useAbility()
   const [text, setText] = useState(search.q ?? '')
-  const [dialog, setDialog] = useState<'add' | 'import' | null>(null)
-  const filters = { segment: search.segment, label: search.label, q: search.q, page: search.page }
+  const [dialog, setDialog] = useState<'add' | 'import' | 'rules' | null>(null)
+  const filters = { segment: search.segment, sort: search.sort, label: search.label, q: search.q, page: search.page }
   const { data, isPending, error } = useQuery(contactsQuery(filters))
   const { data: labels = [] } = useQuery(labelsQuery)
   const { data: workspace } = useQuery(workspaceQuery)
@@ -49,30 +71,42 @@ export function Customers() {
   })
 
   const stats = data?.stats
+  const compact = (amount: number) =>
+    `${currency} ${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`
   const statCells: Stat[] = stats
     ? [
         {
           label: 'Customers',
           value: stats.all,
-          hint: `${stats.newThisMonth} new this month`,
+          hint: `${stats.newThisMonth} new this month · ${stats.buyers} have ordered`,
           phoneHint: `+${stats.newThisMonth} this month`,
           onClick: () => set({ segment: 'all' }),
         },
         {
-          label: 'Buyers',
-          value: stats.buyers,
-          hint: 'Ordered at least once',
-          phoneHint: 'Ordered',
-          onClick: () => set({ segment: 'buyers' }),
+          label: 'VIP',
+          value: stats.groups.vip,
+          aside: stats.vipSpent ? compact(stats.vipSpent) : undefined,
+          hint: 'Your best customers, by spend and orders',
+          phoneHint: 'Best customers',
+          onClick: () => set({ segment: 'vip' }),
         },
         {
-          label: 'Leads',
-          value: stats.leads,
-          hint: 'Chatted, not ordered yet',
-          phoneHint: 'No order yet',
-          onClick: () => set({ segment: 'leads' }),
+          label: 'At risk',
+          value: stats.groups.at_risk,
+          hint: stats.atRiskValue
+            ? `Late for their next order · usually worth ${compact(stats.atRiskValue)}`
+            : 'Late for their usual next order',
+          phoneHint: 'Late to reorder',
+          tone: stats.groups.at_risk ? 'warning' : 'default',
+          onClick: () => set({ segment: 'at_risk' }),
         },
-        { label: 'On WhatsApp', value: stats.whatsapp, hint: 'Can get broadcasts', phoneHint: 'Reachable' },
+        {
+          label: 'Due this week',
+          value: stats.groups.due_soon,
+          hint: 'Likely to order in the next 7 days',
+          phoneHint: 'Ordering soon',
+          onClick: () => set({ segment: 'due_soon', sort: 'due' }),
+        },
       ]
     : []
 
@@ -126,11 +160,28 @@ export function Customers() {
           onChange={(segment) => set({ segment })}
           tabs={[
             { value: 'all', label: 'All', count: stats?.all },
-            { value: 'buyers', label: 'Buyers', count: stats?.buyers },
+            { value: 'vip', label: 'VIP', count: stats?.groups.vip },
+            { value: 'at_risk', label: 'At risk', count: stats?.groups.at_risk },
             { value: 'leads', label: 'Leads', count: stats?.leads },
+            // Groups without a tab (from a tile or a link) show as one while picked.
+            ...(search.segment in EXTRA_TABS
+              ? [{ value: search.segment, label: EXTRA_TABS[search.segment as keyof typeof EXTRA_TABS] }]
+              : []),
           ]}
           className="-mx-4 px-4 md:mx-0 md:px-0.5"
         />
+        {ability.can('update', 'Workspace') && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Group rules"
+            title="Group rules"
+            onClick={() => setDialog('rules')}
+            className="text-muted-foreground max-md:hidden"
+          >
+            <SlidersHorizontal />
+          </Button>
+        )}
         <Select value={search.label ?? 'any'} onValueChange={(v) => set({ label: v === 'any' ? undefined : v })}>
           <SelectTrigger size="sm" aria-label="Filter by label" className="md:w-44">
             <SelectValue />
@@ -142,6 +193,19 @@ export function Customers() {
                 {l.name}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={search.sort ?? 'recent'}
+          onValueChange={(v) => set({ sort: v === 'recent' ? undefined : (v as ContactSort) })}
+        >
+          <SelectTrigger size="sm" aria-label="Sort customers" className="md:w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="recent">Recent chats</SelectItem>
+            <SelectItem value="spent">Most spent</SelectItem>
+            <SelectItem value="due">Due to order</SelectItem>
           </SelectContent>
         </Select>
         <span className="hidden flex-1 md:block" />
@@ -176,7 +240,7 @@ export function Customers() {
           <div className="hidden @min-[960px]/customers:block">
             <div className={cn(ROW_GRID, 'h-8.5 border-y px-7 text-xs text-muted-foreground')}>
               <span>Customer</span>
-              <span>Channels</span>
+              <span>Stage</span>
               <span>Labels</span>
               <span className="text-end">Orders</span>
               <span className="text-end">Spent</span>
@@ -227,27 +291,34 @@ export function Customers() {
       />
       <AddCustomerDialog open={dialog === 'add'} onOpenChange={(o) => setDialog(o ? 'add' : null)} />
       <ImportDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} />
+      <GroupRulesDialog open={dialog === 'rules'} onOpenChange={(o) => setDialog(o ? 'rules' : null)} />
     </div>
   )
 }
 
-function Channels({ channels }: { channels: ContactListItem['channels'] }) {
+/** Stage with VIP, and when their next order is due (or how late it is). */
+function Stage({ customer: c, inline = false }: { customer: ContactListItem; inline?: boolean }) {
+  if (!c.stage) return <span className="text-faint-foreground">—</span>
+  const due = c.nextDueAt ? new Date(c.nextDueAt) : null
+  const late = due && due.getTime() < Date.now() ? differenceInCalendarDays(new Date(), due) : null
+  const when = c.stage === 'lapsed' || !due ? null : late ? `${late}d late` : `next ~${format(due, 'd MMM')}`
   return (
-    <span className="flex gap-1">
-      {channels.map((ch) => {
-        const meta = channelMeta[ch]
-        return (
-          <span
-            key={ch}
-            title={meta.label}
-            className={cn('flex size-5 items-center justify-center rounded-full [&_svg]:size-2.75', meta.className)}
-          >
-            <meta.icon />
-            <span className="sr-only">{meta.label}</span>
+    <span className={cn('flex min-w-0', inline ? 'items-center gap-2' : 'flex-col gap-0.5')}>
+      <span className="flex items-center gap-1.5 text-foreground">
+        <span className={cn('size-1.5 shrink-0 rounded-full', STAGE_DOT[c.stage])} />
+        <span className="truncate">{CUSTOMER_STAGE_LABELS[c.stage]}</span>
+        {c.vip && (
+          <span className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-warning-foreground">
+            <Star className="size-3 fill-current" />
+            VIP
           </span>
-        )
-      })}
-      {channels.length === 0 && <span className="text-faint-foreground">—</span>}
+        )}
+      </span>
+      {when && (
+        <span className={cn('text-xs tabular-nums', late ? 'text-warning-foreground' : 'text-muted-foreground')}>
+          {when}
+        </span>
+      )}
     </span>
   )
 }
@@ -268,7 +339,7 @@ function Who({ customer: c }: { customer: ContactListItem }) {
   const name = contactLabel(c)
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <ContactAvatar name={name} />
+      <ContactAvatar name={name} channel={c.channels[0]} />
       <span className="flex min-w-0 flex-col">
         <span className="flex items-center gap-1.5">
           <span className="truncate font-medium text-foreground">{c.name ?? 'Unknown'}</span>
@@ -305,7 +376,7 @@ function CustomerRow({
       )}
     >
       <Who customer={c} />
-      <Channels channels={c.channels} />
+      <Stage customer={c} />
       <Labels labels={c.labels} max={3} />
       <span className="text-end tabular-nums">{c.orders || <span className="text-faint-foreground">0</span>}</span>
       <span className="text-end whitespace-nowrap tabular-nums">
@@ -343,7 +414,7 @@ function CustomerCard({
           </span>
         </span>
         <span className="flex items-center gap-2 ps-12">
-          <Channels channels={c.channels} />
+          <Stage customer={c} inline />
           {c.orders > 0 && (
             <span className="text-xs text-muted-foreground">
               {c.orders} {c.orders === 1 ? 'order' : 'orders'} · {formatMoney(c.spent, currency)}

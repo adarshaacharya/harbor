@@ -478,17 +478,41 @@ export type CustomerInsights = {
   computedAt: string
 }
 
-/** Customers page. Buyers have at least one order that was not cancelled; leads have none. */
-export const CONTACT_SEGMENTS = ['all', 'buyers', 'leads'] as const
+/**
+ * Customers page groups. Buyers have at least one order that was not cancelled; leads have none. The rest
+ * follow the buying insights: VIP, a stage, or due to order within a week.
+ */
+export const CONTACT_SEGMENTS = [
+  'all',
+  'vip',
+  'regular',
+  'new',
+  'one_time',
+  'at_risk',
+  'lapsed',
+  'due_soon',
+  'buyers',
+  'leads',
+] as const
 export type ContactSegment = (typeof CONTACT_SEGMENTS)[number]
+
+export const CONTACT_SORTS = ['recent', 'spent', 'due'] as const
+export type ContactSort = (typeof CONTACT_SORTS)[number]
 
 export const contactListQuery = z.object({
   q: z.string().trim().max(100).optional(),
   segment: z.enum(CONTACT_SEGMENTS).catch('all').default('all'),
+  sort: z.enum(CONTACT_SORTS).catch('recent').default('recent'),
   label: z.string().max(60).optional(),
   page: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
 })
-export type ContactListQuery = { q?: string; segment?: ContactSegment; label?: string; page?: number }
+export type ContactListQuery = {
+  q?: string
+  segment?: ContactSegment
+  sort?: ContactSort
+  label?: string
+  page?: number
+}
 
 export type ContactListItem = {
   id: string
@@ -506,13 +530,29 @@ export type ContactListItem = {
   lastConversationId: string | null
   optedOut: boolean
   createdAt: string
+  /** From the buying insights; null until the worker has seen the customer. */
+  stage: CustomerStage | null
+  vip: boolean
+  lastOrderAt: string | null
+  nextDueAt: string | null
 }
 
 export type ContactList = {
   items: ContactListItem[]
   total: number
   pageSize: number
-  stats: { all: number; buyers: number; leads: number; newThisMonth: number; whatsapp: number }
+  stats: {
+    all: number
+    buyers: number
+    leads: number
+    newThisMonth: number
+    whatsapp: number
+    /** Customers per group, for the tabs. */
+    groups: Record<'vip' | 'regular' | 'new' | 'one_time' | 'at_risk' | 'lapsed' | 'due_soon', number>
+    vipSpent: number
+    /** What at-risk customers usually spend per order, added up: the money a win-back could bring back. */
+    atRiskValue: number
+  }
 }
 
 export const createContactBody = z.object({

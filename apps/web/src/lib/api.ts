@@ -65,6 +65,7 @@ import type {
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
+  SegmentRules,
   SendMessageBody,
   SendTemplateBody,
   ShopSummary,
@@ -285,6 +286,14 @@ export const workspaceQuery = queryOptions({
 
 export const updateWorkspace = (body: Partial<WorkspaceSettings>) =>
   request<WorkspaceSettings>('/workspace', { method: 'PATCH', body: JSON.stringify(body) })
+
+export const segmentRulesQuery = queryOptions({
+  queryKey: ['segment-rules'],
+  queryFn: () => request<SegmentRules>('/contacts/segment-rules'),
+})
+
+export const saveSegmentRules = (body: SegmentRules) =>
+  request<SegmentRules>('/contacts/segment-rules', { method: 'PUT', body: JSON.stringify(body) })
 
 export const contactsQuery = (filters: ContactListQuery) =>
   queryOptions({

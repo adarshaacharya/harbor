@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { contactInsightsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-const STAGE_DOT: Record<CustomerStage, string> = {
+export const STAGE_DOT: Record<CustomerStage, string> = {
   new: 'bg-ai',
   regular: 'bg-success',
   one_time: 'bg-muted-foreground/50',

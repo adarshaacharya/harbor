@@ -3,11 +3,14 @@ import {
   and,
   contactIdentities,
   contacts,
+  customerInsights,
   type Db,
   desc,
+  dueSoon,
   eq,
   getCustomerInsights,
   getCustomerProfile,
+  getSegmentRules,
   ilike,
   inArray,
   labelFilter,
@@ -15,9 +18,12 @@ import {
   or,
   orders,
   pastChats,
+  recomputeInsights,
+  requireShopId,
   type SQL,
   segmentFilter,
   sql,
+  workspaceSettings,
 } from '@omni/db'
 import {
   type ContactChat,
@@ -27,6 +33,7 @@ import {
   createContactBody,
   importContactsBody,
   normalizePhone,
+  segmentRulesSchema,
   updateContactBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
@@ -90,7 +97,7 @@ export function contactRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', can('read', 'Contact'), zValidator('query', contactListQuery), async (c) => {
-    const { q, segment, label, page } = c.req.valid('query')
+    const { q, segment, sort, label, page } = c.req.valid('query')
     const filters: (SQL | undefined)[] = [segmentFilter(segment), label ? labelFilter(label) : undefined]
     if (q) {
       const pattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`
@@ -98,6 +105,12 @@ export function contactRoutes({ db }: { db: Db }) {
     }
     const where = and(...filters)
 
+    const order = {
+      recent: [sql`${lastMessageOf} desc nulls last`, desc(contacts.createdAt)],
+      spent: [sql`${spentOf} desc`, sql`${lastMessageOf} desc nulls last`],
+      // Soonest due first; overdue ones (at risk) come before upcoming ones, customers without a rhythm last.
+      due: [sql`${customerInsights.nextDueAt} asc nulls last`, desc(contacts.createdAt)],
+    }[sort]
     const rows = await db
       .select({
         contact: contacts,
@@ -107,10 +120,17 @@ export function contactRoutes({ db }: { db: Db }) {
         spent: spentOf,
         lastMessageAt: lastMessageOf,
         lastConversationId: lastConversationOf,
+        insight: {
+          stage: customerInsights.stage,
+          vip: customerInsights.vip,
+          lastOrderAt: customerInsights.lastOrderAt,
+          nextDueAt: customerInsights.nextDueAt,
+        },
       })
       .from(contacts)
+      .leftJoin(customerInsights, eq(customerInsights.contactId, contacts.id))
       .where(where)
-      .orderBy(sql`${lastMessageOf} desc nulls last`, desc(contacts.createdAt))
+      .orderBy(...order)
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE)
 
@@ -124,6 +144,20 @@ export function contactRoutes({ db }: { db: Db }) {
           where ci.contact_id = "contacts"."id" and ci.channel = 'whatsapp')))::int`,
       })
       .from(contacts)
+    const [groups] = (
+      await db.execute<ContactList['stats']['groups'] & { vipSpent: number; atRiskValue: number }>(sql`
+        select
+          (count(*) filter (where ci.vip))::int as vip,
+          (count(*) filter (where ci.stage = 'regular'))::int as regular,
+          (count(*) filter (where ci.stage = 'new'))::int as new,
+          (count(*) filter (where ci.stage = 'one_time'))::int as one_time,
+          (count(*) filter (where ci.stage = 'at_risk'))::int as at_risk,
+          (count(*) filter (where ci.stage = 'lapsed'))::int as lapsed,
+          (count(*) filter (where ${dueSoon}))::int as due_soon,
+          coalesce(sum(ci.total_spent) filter (where ci.vip), 0)::float as "vipSpent",
+          coalesce(sum(ci.average_order) filter (where ci.stage = 'at_risk'), 0)::float as "atRiskValue"
+        from customer_insights ci`)
+    ).rows
 
     const items: ContactListItem[] = rows.map((r) => ({
       id: r.contact.id,
@@ -138,6 +172,10 @@ export function contactRoutes({ db }: { db: Db }) {
       lastConversationId: r.lastConversationId,
       optedOut: r.contact.optedOutAt !== null,
       createdAt: r.contact.createdAt.toISOString(),
+      stage: r.insight?.stage ?? null,
+      vip: r.insight?.vip ?? false,
+      lastOrderAt: r.insight?.lastOrderAt ? new Date(r.insight.lastOrderAt).toISOString() : null,
+      nextDueAt: r.insight?.nextDueAt ? new Date(r.insight.nextDueAt).toISOString() : null,
     }))
     const all = stats?.all ?? 0
     const buyers = stats?.buyers ?? 0
@@ -151,6 +189,17 @@ export function contactRoutes({ db }: { db: Db }) {
         leads: all - buyers,
         newThisMonth: stats?.newThisMonth ?? 0,
         whatsapp: stats?.whatsapp ?? 0,
+        groups: {
+          vip: groups?.vip ?? 0,
+          regular: groups?.regular ?? 0,
+          new: groups?.new ?? 0,
+          one_time: groups?.one_time ?? 0,
+          at_risk: groups?.at_risk ?? 0,
+          lapsed: groups?.lapsed ?? 0,
+          due_soon: groups?.due_soon ?? 0,
+        },
+        vipSpent: groups?.vipSpent ?? 0,
+        atRiskValue: groups?.atRiskValue ?? 0,
       },
     } satisfies ContactList)
   })
@@ -256,6 +305,16 @@ export function contactRoutes({ db }: { db: Db }) {
     }
     await rememberLabels(db, [...new Set(rows.flatMap((r) => r.labels))])
     return c.json({ created, updated, skipped })
+  })
+
+  // Each shop's thresholds for customer stages and VIP. Saving works everyone out again straight away.
+  app.get('/segment-rules', can('read', 'Contact'), async (c) => c.json(await getSegmentRules(db)))
+
+  app.put('/segment-rules', can('update', 'Workspace'), zValidator('json', segmentRulesSchema), async (c) => {
+    const rules = c.req.valid('json')
+    await db.update(workspaceSettings).set({ segmentRules: rules }).where(eq(workspaceSettings.shopId, requireShopId()))
+    await recomputeInsights(db)
+    return c.json(rules)
   })
 
   app.get('/:id', can('read', 'Contact'), async (c) => {
