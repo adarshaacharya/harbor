@@ -6,6 +6,7 @@ import {
   type Db,
   desc,
   eq,
+  getCustomerInsights,
   getCustomerProfile,
   ilike,
   inArray,
@@ -262,6 +263,11 @@ export function contactRoutes({ db }: { db: Db }) {
     if (!profile) return c.json({ error: 'Contact not found' }, 404)
     return c.json(profile)
   })
+
+  // Their buying: stage, VIP, rhythm, favourites. Null until the worker has worked it out (or they never wrote).
+  app.get('/:id/insights', can('read', 'Contact'), async (c) =>
+    c.json((await getCustomerInsights(db, c.req.param('id'))) ?? null),
+  )
 
   // The customer's chats, newest first, with the summary the AI keeps of each.
   app.get('/:id/chats', can('read', 'Contact'), async (c) => {

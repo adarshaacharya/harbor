@@ -38,6 +38,7 @@ import type {
   CreateShopBody,
   CreateTemplateBody,
   CreateWidgetInboxBody,
+  CustomerInsights,
   CustomerProfile,
   FollowUpItem,
   GoalItem,
@@ -326,6 +327,12 @@ export const contactQuery = (contactId: string) =>
   queryOptions({
     queryKey: ['contacts', contactId],
     queryFn: () => request<CustomerProfile>(`/contacts/${contactId}`),
+  })
+
+export const contactInsightsQuery = (contactId: string) =>
+  queryOptions({
+    queryKey: ['contacts', contactId, 'insights'],
+    queryFn: () => request<CustomerInsights | null>(`/contacts/${contactId}/insights`),
   })
 
 export const contactChatsQuery = (contactId: string) =>

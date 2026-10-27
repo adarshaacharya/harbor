@@ -10,10 +10,14 @@ import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { contactQuery, updateContact } from '@/lib/api'
+import { BuyingSummary, StageBadges } from '../customers/insights-card'
 import { ContactAvatar, channelMeta } from './channel'
 
-/** Customer memory: what the AI and the team know about this person. */
-export function CustomerPanel({ contactId }: { contactId: string }) {
+/**
+ * Customer memory: what the AI and the team know about this person. `withHeader` false leaves out the name,
+ * phone and email for places that already show them (the customer sheet).
+ */
+export function CustomerPanel({ contactId, withHeader = true }: { contactId: string; withHeader?: boolean }) {
   const { data: profile, isPending } = useQuery(contactQuery(contactId))
   const [editing, setEditing] = useState(false)
 
@@ -29,7 +33,7 @@ export function CustomerPanel({ contactId }: { contactId: string }) {
   return editing ? (
     <ProfileForm profile={profile} onDone={() => setEditing(false)} />
   ) : (
-    <ProfileView profile={profile} onEdit={() => setEditing(true)} />
+    <ProfileView profile={profile} withHeader={withHeader} onEdit={() => setEditing(true)} />
   )
 }
 
@@ -66,28 +70,50 @@ function Chips({
   )
 }
 
-function ProfileView({ profile, onEdit }: { profile: CustomerProfile; onEdit: () => void }) {
+function ProfileView({
+  profile,
+  withHeader,
+  onEdit,
+}: {
+  profile: CustomerProfile
+  withHeader: boolean
+  onEdit: () => void
+}) {
   const a = profile.attributes
   const name = profile.name ?? profile.phone ?? 'Unknown'
   const sizes = Object.entries(a.sizes ?? {}).map(([type, size]) => `${type} · ${size}`)
   const channels = [...new Set(profile.identities.map((i) => channelMeta[i.channel].label))]
+  const edit = (
+    <Button size="icon-sm" variant="ghost" aria-label="Edit customer" onClick={onEdit}>
+      <Pencil />
+    </Button>
+  )
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="flex items-center gap-3">
-        <ContactAvatar name={name} size="lg" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold">{name}</span>
-          <span className="truncate text-xs text-muted-foreground">{channels.join(', ')}</span>
+      {withHeader && (
+        <div className="flex items-center gap-3">
+          <ContactAvatar name={name} size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold">{name}</span>
+            <span className="truncate text-xs text-muted-foreground">{channels.join(', ')}</span>
+            <StageBadges contactId={profile.id} />
+          </div>
+          {edit}
         </div>
-        <Button size="icon-sm" variant="ghost" aria-label="Edit customer" onClick={onEdit}>
-          <Pencil />
-        </Button>
-      </div>
+      )}
 
+      <BuyingSummary contactId={profile.id} />
+
+      {!withHeader && (
+        <div className="-mb-3 flex items-center justify-between">
+          <h3 className="text-[13px] font-semibold">Details</h3>
+          <div className="-me-1.5">{edit}</div>
+        </div>
+      )}
       <dl className="flex flex-col">
-        <Row label="Phone" value={profile.phone} />
-        <Row label="Email" value={profile.email} />
+        {withHeader && <Row label="Phone" value={profile.phone} />}
+        {withHeader && <Row label="Email" value={profile.email} />}
         <Row label="Address" value={a.address} />
         <Row label="City" value={a.city} />
         <Row label="Language" value={a.language} />

@@ -25,6 +25,7 @@ import { PastChats } from '../inbox/past-chats'
 import { LabelChip, LabelPicker, useLabelColors } from '../inbox/pickers'
 import { CustomerOrders } from '../orders/customer-orders'
 import { displayPhone } from './csv'
+import { StageBadges } from './insights-card'
 
 /** One customer: profile, labels, broadcast consent and orders. */
 export function CustomerSheet({
@@ -87,6 +88,7 @@ function SheetBody({
           <SheetDescription className="truncate">
             {[displayPhone(profile?.phone ?? null), profile?.email].filter(Boolean).join(' · ') || 'No phone or email'}
           </SheetDescription>
+          <StageBadges contactId={contactId} />
         </div>
       </SheetHeader>
 
@@ -102,6 +104,9 @@ function SheetBody({
           </div>
         )}
 
+        <CustomerPanel contactId={contactId} withHeader={false} />
+        <CustomerOrders contactId={contactId} />
+        <PastChats contactId={contactId} />
         <section className="flex flex-col gap-2 p-4" aria-label="Labels">
           <h3 className="text-[13px] font-semibold">Labels</h3>
           <div className="flex flex-wrap items-center gap-1">
@@ -152,10 +157,6 @@ function SheetBody({
             onCheckedChange={(on) => update.mutate({ optedOut: !on })}
           />
         </section>
-
-        <CustomerPanel contactId={contactId} />
-        <CustomerOrders contactId={contactId} />
-        <PastChats contactId={contactId} />
 
         {ability.can('delete', 'Contact') && (
           <div className="p-4">

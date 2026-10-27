@@ -1,4 +1,4 @@
-import { DEFAULT_SEGMENT_RULES, type SegmentRules } from '@omni/shared'
+import { type CustomerInsights, DEFAULT_SEGMENT_RULES, type SegmentRules } from '@omni/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { customerInsights, workspaceSettings } from './schema.ts'
@@ -151,7 +151,19 @@ export async function insightsComputedAt(db: Db) {
   return row?.at ? new Date(row.at) : null
 }
 
-export async function getCustomerInsights(db: Db, contactId: string) {
+const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null)
+
+/** The customer's insights as the API and the AI see them, or undefined before the worker has worked them out. */
+export async function getCustomerInsights(db: Db, contactId: string): Promise<CustomerInsights | undefined> {
   const [row] = await db.select().from(customerInsights).where(eq(customerInsights.contactId, contactId))
-  return row
+  if (!row) return undefined
+  const { shopId: _, ...rest } = row
+  return {
+    ...rest,
+    firstOrderAt: iso(row.firstOrderAt),
+    lastOrderAt: iso(row.lastOrderAt),
+    nextDueAt: iso(row.nextDueAt),
+    orderDates: row.orderDates.map((d) => new Date(d).toISOString()),
+    computedAt: new Date(row.computedAt).toISOString(),
+  }
 }
