@@ -26,11 +26,20 @@ const mimeOf = (url: string) =>
 export async function sendAiMessage(
   db: Db,
   queue: Queue,
-  input: { conversationId: string; text: string; photos?: string[]; traceId?: string | null; senderUserId?: string },
+  input: {
+    conversationId: string
+    text: string
+    photos?: string[]
+    traceId?: string | null
+    senderUserId?: string
+    /** The id the AI's memory gave this reply, so both stores share one id (see chat-memory.ts). */
+    id?: string
+  },
 ) {
   const [sent] = await db
     .insert(messages)
     .values({
+      ...(input.id ? { id: input.id } : {}),
       conversationId: input.conversationId,
       direction: 'outbound',
       senderType: input.senderUserId ? 'user' : 'ai',
@@ -105,6 +114,8 @@ export async function deliverAiMessage(
     photos?: string[]
     traceId?: string | null
     goalId?: string
+    /** See sendAiMessage. Kept on a held draft so the approved message gets the same id. */
+    memoryMessageId?: string
   },
 ) {
   const permissions = await getPermissions(db)
@@ -118,9 +129,10 @@ export async function deliverAiMessage(
       photos: input.photos,
       goalId: input.goalId,
       traceId: input.traceId,
+      payload: input.memoryMessageId ? { memoryMessageId: input.memoryMessageId } : undefined,
     })
     return { held: true as const, approvalId: approval?.id }
   }
-  const messageId = await sendAiMessage(db, queue, input)
+  const messageId = await sendAiMessage(db, queue, { ...input, id: input.memoryMessageId })
   return { held: false as const, messageId }
 }

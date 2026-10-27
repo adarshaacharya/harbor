@@ -260,6 +260,13 @@
       "when": 1793123928633,
       "tag": "0036_customer_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1793134296054,
+      "tag": "0037_memory_sync",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,7 @@ export const HISTORY_LIMIT = 30
  * "[Customer sent a photo]" / "[Sent 2 photos]": the model cannot see files, but should know they were there.
  * Voice notes with a transcript are given as what was said.
  */
-function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
+export function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
   if (attachments.length === 0) return ''
   const spoken = attachments.filter((a) => a.transcript?.trim())
   if (spoken.length === attachments.length) {

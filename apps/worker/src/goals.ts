@@ -1,4 +1,4 @@
-import { chatHistory, generateReply } from '@omni/ai'
+import { generateReply } from '@omni/ai'
 import {
   addGoalEvent,
   and,
@@ -329,18 +329,11 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
     .where(and(eq(followUps.conversationId, conversation.id), eq(followUps.status, 'scheduled')))
   if (planned) return later(new Date(planned.dueAt.getTime() + HOUR))
 
-  const history = [
-    ...(await chatHistory(db, conversation.id)),
-    {
-      role: 'user' as const,
-      content: `[Goal check: "${goal.objective}". ${goal.attempts ? `You have sent ${goal.attempts} message(s) for it.` : 'No message for it yet.'} Decide the next step.]`,
-    },
-  ]
   const result = await generateReply({
     conversationId: conversation.id,
     contactId: conversation.contactId,
     channel,
-    history,
+    note: `[Goal check: "${goal.objective}". ${goal.attempts ? `You have sent ${goal.attempts} message(s) for it.` : 'No message for it yet.'} Decide the next step.]`,
     goal: {
       id: goal.id,
       objective: goal.objective,
@@ -370,6 +363,7 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
     photos: result.photos,
     traceId: result.traceId,
     goalId: goal.id,
+    memoryMessageId: result.memoryMessageId,
   })
   if (delivery.held) {
     await addGoalEvent(db, goal.id, 'waiting', `Draft waiting for a teammate’s OK: ${text.slice(0, 240)}`, {

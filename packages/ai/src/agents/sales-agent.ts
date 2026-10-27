@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
+import { TokenLimiterProcessor } from '@mastra/core/processors'
 import {
   type AiSettingsRow,
   activeGoals,
@@ -19,6 +20,7 @@ import {
   workspaceSettings,
 } from '@omni/db'
 import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
+import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
 import {
   askOwnerTool,
@@ -169,9 +171,7 @@ export async function resolveModel(settings: AiSettingsRow): Promise<MastraModel
   return apiKey ? { id, apiKey } : id
 }
 
-export const salesAgent = new Agent({
-  id: 'sales-agent',
-  name: 'Sales Agent',
+const salesConfig = {
   // Settings, the customer's profile and labels are read on every run, so edits apply immediately.
   instructions: async ({ requestContext }) => {
     const db = getDb()
@@ -183,7 +183,10 @@ export const salesAgent = new Agent({
     const conversationId = requestContext.get('conversationId')
     const remembered =
       typeof contactId === 'string'
-        ? await memoryForPrompt(db, contactId, typeof conversationId === 'string' ? conversationId : undefined)
+        ? await memoryForPrompt(db, contactId, typeof conversationId === 'string' ? conversationId : undefined, {
+            // With memory the thread carries the whole chat; drafts read the latest messages plus the summary.
+            currentChat: !requestContext.get('withMemory'),
+          })
         : ''
     const labelNames = (await db.select({ name: labels.name }).from(labels).orderBy(labels.name)).map((l) => l.name)
     const comment = requestContext.get('comment') as
@@ -266,6 +269,9 @@ export const salesAgent = new Agent({
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
   // The shop's playbooks as agent skills: names and when to use them up front, steps loaded on demand.
   skills: playbookSkills,
+  // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text
+  // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
+  inputProcessors: [new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' })],
   // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
   tools: async ({ requestContext }) => {
     const permissions = await getPermissions(getDb())
@@ -298,4 +304,16 @@ export const salesAgent = new Agent({
       ...(permissions.paymentLinks === 'never' ? {} : { sendPaymentLinkTool: payment }),
     }
   },
-})
+} satisfies Omit<ConstructorParameters<typeof Agent>[0], 'id' | 'name'>
+
+/**
+ * The agent that answers customers, with its memory of the chat (Observational Memory on a thread per
+ * conversation, kept in step with our messages table by syncChat).
+ */
+export const salesAgent = new Agent({ ...salesConfig, id: 'sales-agent', name: 'Sales Agent', memory: chatMemory })
+
+/**
+ * The same agent without memory, for drafts a teammate may never send and the playground: it reads the chat from
+ * our table instead and must not write to the chat's memory.
+ */
+export const salesDraftAgent = new Agent({ ...salesConfig, id: 'sales-draft', name: 'Sales Agent (draft)' })

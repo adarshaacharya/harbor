@@ -1,4 +1,4 @@
-import { chatHistory, generateReply } from '@omni/ai'
+import { generateReply } from '@omni/ai'
 import { conversations, type Db, deliverAiMessage, eq, inboxes, notifyTeam, ownerQuestions } from '@omni/db'
 import { WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
@@ -25,15 +25,11 @@ export async function relayOwnerAnswer(db: Db, boss: PgBoss, questionId: string)
     })
     return
   }
-  const history = [
-    ...(await chatHistory(db, conversation.id)),
-    { role: 'user' as const, content: '[The team answered your question. Pass it on to the customer.]' },
-  ]
   const result = await generateReply({
     conversationId: conversation.id,
     contactId: conversation.contactId,
     channel,
-    history,
+    note: '[The team answered your question. Pass it on to the customer.]',
     ownerAnswer: { question: question.question, answer },
   })
   const text = result.text.trim()
@@ -44,5 +40,6 @@ export async function relayOwnerAnswer(db: Db, boss: PgBoss, questionId: string)
     text,
     photos: result.photos,
     traceId: result.traceId,
+    memoryMessageId: result.memoryMessageId,
   })
 }

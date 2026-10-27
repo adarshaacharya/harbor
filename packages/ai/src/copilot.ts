@@ -51,7 +51,8 @@ export async function summarizeChat(db: Db, conversationId: string) {
 export async function suggestReply(conversationId: string, contactId: string, channel: Channel | undefined, db: Db) {
   const history = await chatHistory(db, conversationId)
   if (history.length === 0) return ''
-  const agent = getMastra().getAgentById('sales-agent')
+  // Drafts use the agent without memory: a teammate may never send them.
+  const agent = getMastra().getAgentById('sales-draft')
   const requestContext = new RequestContext<{
     test: boolean
     photos: ReplyPhotos

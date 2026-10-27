@@ -62,11 +62,10 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
-  const { text, photos, traceId } = await generateReply({
+  const { text, photos, traceId, memoryMessageId } = await generateReply({
     conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
-    history,
   })
 
   // The agent may have handed over during the run; a handover reply is still sent to the customer.
@@ -75,7 +74,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 
   // Sent now, or held as a draft for a teammate when the shop approves replies first (AI permissions).
-  await deliverAiMessage(db, boss, { kind: 'reply', conversationId, text, photos, traceId })
+  await deliverAiMessage(db, boss, { kind: 'reply', conversationId, text, photos, traceId, memoryMessageId })
 }
 
 /**

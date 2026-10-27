@@ -160,6 +160,8 @@ export const conversations = pgTable(
     summary: text('summary').notNull().default(''),
     /** Time of the last message the summary covers. */
     summarizedAt: timestamp('summarized_at', { withTimezone: true }),
+    /** Time of the last message copied into the AI's Mastra memory thread for this chat (see chat-memory.ts). */
+    memorySyncedAt: timestamp('memory_synced_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

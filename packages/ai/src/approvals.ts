@@ -59,6 +59,8 @@ export async function decideApproval(
   if (item.kind === 'reply' || item.kind === 'nudge') {
     await sendAiMessage(db, queue, {
       conversationId: item.conversationId,
+      // Same id as the AI's memory gave the draft; the next memory sync stores the text actually sent.
+      id: typeof item.payload.memoryMessageId === 'string' ? item.payload.memoryMessageId : undefined,
       text: decision.text?.trim() || item.text || '',
       photos: item.photos,
       traceId: item.aiTraceId,

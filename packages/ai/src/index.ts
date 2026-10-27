@@ -8,7 +8,7 @@ import { getDb } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { learningAgent } from './agents/learning-agent.ts'
 import { opsAgent } from './agents/ops-agent.ts'
-import { salesAgent } from './agents/sales-agent.ts'
+import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 
 // Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
@@ -34,6 +34,7 @@ export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 
+import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
 import type { AgentContext, ReplyPhotos } from './tools.ts'
@@ -46,7 +47,7 @@ export function getMastra(): Mastra {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
     instance = new Mastra({
-      agents: { salesAgent, shopAssistant: shopAssistant(), opsAgent, learningAgent },
+      agents: { salesAgent, salesDraftAgent, shopAssistant: shopAssistant(), opsAgent, learningAgent },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
       // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector.
       // Only the storage exporter: nothing leaves the server. Secrets in span data are redacted.
@@ -70,7 +71,11 @@ export type ChatTurn = { role: 'user'; content: string } | { role: 'assistant'; 
 
 export type ReplyInput = AgentContext & {
   channel?: Channel
-  history: ChatTurn[]
+  /**
+   * Background for this run only, never saved to the chat's memory: e.g. that the customer has not replied
+   * since the last message, or that a goal is due.
+   */
+  note?: string
   /** Set for a scheduled nudge: what the AI planned to follow up about. */
   followUp?: string
   /** Set for a goal step: the goal the AI works on (see goal-tools.ts). */
@@ -80,20 +85,26 @@ export type ReplyInput = AgentContext & {
 }
 
 /**
- * Runs the sales agent on the latest customer message.
- * History comes from our messages table rather than Mastra memory, so replies a teammate sent and
- * messages that arrived while the AI was off are part of what the AI sees.
+ * Runs the sales agent on the chat. Its memory is a Mastra thread per conversation with Observational Memory,
+ * brought up to date from our messages table first, so replies a teammate sent and messages that arrived while
+ * the AI was off are part of what it remembers. `memoryMessageId` is the id the reply has in that thread; store
+ * the sent message under it so both stores share one id.
  */
 export async function generateReply({
   conversationId,
   contactId,
   channel,
-  history,
+  note,
   followUp,
   goal,
   ownerAnswer,
 }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
+  const memory = await agent.getMemory()
+  if (!memory) throw new Error('The sales agent has no memory configured')
+  const db = getDb()
+  await syncChat(db, memory, conversationId, contactId)
+
   const requestContext = new RequestContext<
     AgentContext & {
       channel?: Channel
@@ -103,10 +114,12 @@ export async function generateReply({
       goalDecision?: GoalDecision
       chatGoals?: unknown
       ownerAnswer?: { question: string; answer: string }
+      withMemory: boolean
     }
   >()
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
+  requestContext.set('withMemory', true)
   if (channel) requestContext.set('channel', channel)
   if (followUp) requestContext.set('followUp', followUp)
   if (goal) requestContext.set('goal', goal)
@@ -114,8 +127,14 @@ export async function generateReply({
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
 
-  const result = await agent.generate(history, { requestContext })
-  await recordPlaybookRuns(getDb(), conversationId, result.steps)
+  // The newest message as input: it is already in the thread under the same id, so it is not stored twice.
+  const latest = await latestMessage(db, conversationId)
+  const result = await agent.generate(latest ? [latest] : [], {
+    requestContext,
+    memory: { thread: conversationId, resource: contactId },
+    ...(note ? { context: [{ role: 'user' as const, content: note }] } : {}),
+  })
+  await recordPlaybookRuns(db, conversationId, result.steps)
   // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
   // should get only the final answer: the last step that produced text.
   const finalText = result.steps
@@ -127,7 +146,14 @@ export async function generateReply({
     photos,
     traceId: result.traceId,
     goalDecision: requestContext.get('goalDecision'),
+    memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
   }
+}
+
+/** Deletes the AI's memory threads of these chats (when their customer is deleted). */
+export async function forgetChats(conversationIds: string[]) {
+  const memory = await getMastra().getAgentById('sales-agent').getMemory()
+  if (memory) await forgetChatThreads(memory, conversationIds)
 }
 
 /** Sends one tiny prompt to check a provider, model and key before saving them. */
@@ -154,7 +180,8 @@ export type CommentContext = {
  * tools that would change data only report back, as in the playground.
  */
 export async function commentReply(comment: CommentContext) {
-  const agent = getMastra().getAgentById('sales-agent')
+  // No chat yet, so no memory: the agent without it.
+  const agent = getMastra().getAgentById('sales-draft')
   const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos; comment: CommentContext }>()
   requestContext.set('test', true)
   requestContext.set('photos', [])
@@ -209,6 +236,6 @@ export async function streamTestReply(history: ChatTurn[]) {
   const photos: ReplyPhotos = []
   requestContext.set('test', true)
   requestContext.set('photos', photos)
-  const stream = await getMastra().getAgentById('sales-agent').stream(history, { requestContext })
+  const stream = await getMastra().getAgentById('sales-draft').stream(history, { requestContext })
   return { stream, photos }
 }

@@ -4,8 +4,10 @@ import { aiSettings, and, conversations, type Db, desc, eq, gt, inShop, lt, or, 
 const CHECK_MS = 60_000
 /** A chat is remembered once it has been quiet this long… */
 const QUIET_MS = 30 * 60_000
-/** …or, while it keeps going, at most this often, so a long chat's start is not lost. */
+/** …or, while it keeps going, at least this often… */
 const ACTIVE_MS = 2 * 60 * 60_000
+/** …or as soon as this many messages have come in since the last summary, so a busy chat never outruns it. */
+const NEW_MESSAGES = 20
 /** Chats remembered per run; the rest wait for the next minute. */
 const BATCH = 10
 /** Older chats are not gone back over, so turning this on does not cost a call for every chat ever had. */
@@ -29,6 +31,9 @@ async function dueChats(db: Db) {
         or(
           lt(conversations.lastMessageAt, new Date(now - QUIET_MS)),
           sql`coalesce(${conversations.summarizedAt}, ${conversations.createdAt}) < ${new Date(now - ACTIVE_MS)}`,
+          sql`(select count(*) from messages m where m.conversation_id = ${conversations.id}
+            and m.sender_type <> 'system' and not m.is_private
+            and m.created_at > coalesce(${conversations.summarizedAt}, 'epoch'::timestamptz)) >= ${NEW_MESSAGES}`,
         ),
       ),
     )

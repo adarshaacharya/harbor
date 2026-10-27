@@ -1,8 +1,10 @@
 import { zValidator } from '@hono/zod-validator'
+import { forgetChats } from '@omni/ai'
 import {
   and,
   contactIdentities,
   contacts,
+  conversations,
   customerInsights,
   type Db,
   desc,
@@ -361,11 +363,14 @@ export function contactRoutes({ db }: { db: Db }) {
     const id = c.req.param('id')
     const [ordered] = await db.select({ id: orders.id }).from(orders).where(eq(orders.contactId, id)).limit(1)
     if (ordered) return c.json({ error: 'This customer has orders, so they are kept for your records' }, 409)
+    const chats = await db.select({ id: conversations.id }).from(conversations).where(eq(conversations.contactId, id))
     const deleted = await db
       .delete(contacts)
       .where(inArray(contacts.id, [id]))
       .returning({ id: contacts.id })
     if (deleted.length === 0) return c.json({ error: 'Contact not found' }, 404)
+    // The AI's memory of their chats goes too, not only our rows.
+    await forgetChats(chats.map((chat) => chat.id))
     return c.json({ ok: true })
   })
 

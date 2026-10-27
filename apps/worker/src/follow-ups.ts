@@ -1,4 +1,4 @@
-import { chatHistory, generateReply } from '@omni/ai'
+import { generateReply } from '@omni/ai'
 import {
   and,
   asc,
@@ -54,19 +54,11 @@ async function send(db: Db, boss: PgBoss, f: FollowUp) {
     ? await db.select({ channel: inboxes.channel }).from(inboxes).where(eq(inboxes.id, conversation.inboxId))
     : []
   if (!conversation) return
-  // The model answers a user turn, so the silence itself is written as one.
-  const history = [
-    ...(await chatHistory(db, f.conversationId)),
-    {
-      role: 'user' as const,
-      content: '[No reply from the customer since your last message. Time for your planned follow-up.]',
-    },
-  ]
-  const { text, traceId } = await generateReply({
+  const { text, traceId, memoryMessageId } = await generateReply({
     conversationId: f.conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
-    history,
+    note: '[No reply from the customer since your last message. Time for your planned follow-up.]',
     followUp: f.reason,
   })
   if (!text.trim() || /^skip\.?$/i.test(text.trim())) {
@@ -76,7 +68,7 @@ async function send(db: Db, boss: PgBoss, f: FollowUp) {
       .where(eq(followUps.id, f.id))
     return
   }
-  await deliverAiMessage(db, boss, { kind: 'nudge', conversationId: f.conversationId, text, traceId })
+  await deliverAiMessage(db, boss, { kind: 'nudge', conversationId: f.conversationId, text, traceId, memoryMessageId })
 }
 
 /**

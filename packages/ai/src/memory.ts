@@ -27,9 +27,14 @@ const day = (date: Date | string | null) =>
  * What the AI knows about this customer beyond the profile: its summaries of their earlier chats, their
  * recent orders, and the start of this chat once it is longer than the AI reads word for word.
  */
-export async function memoryForPrompt(db: Db, contactId: string, conversationId?: string) {
+export async function memoryForPrompt(
+  db: Db,
+  contactId: string,
+  conversationId?: string,
+  { currentChat = true }: { currentChat?: boolean } = {},
+) {
   const parts: string[] = []
-  if (conversationId) {
+  if (conversationId && currentChat) {
     const [chat] = await db
       .select({
         summary: conversations.summary,
