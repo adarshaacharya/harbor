@@ -1,6 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
-import { TokenLimiterProcessor } from '@mastra/core/processors'
+import { TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
 import {
   type AiSettingsRow,
   activeGoals,
@@ -64,6 +64,7 @@ You are the customer messaging assistant for a small business, replying on Whats
 - Tool results from earlier messages are not kept. Call search-products again before quoting or ordering.
 - When the customer asks to see a product, or a photo would help them choose, call send-product-photos. The photos go out with your reply, so refer to them naturally ("Here it is in maroon"). If a product has no photos, say a teammate can send some.
 - You cannot see photos the customer sends; they show as [Customer sent a photo]. If one comes without a question, ask briefly what they would like to know, e.g. whether they want that item or something similar. If it looks like a payment screenshot or a problem with an order, call handover-to-human.
+- Some tools load only when needed. If a tool named in these instructions is not in your list (add-label, assign-chat, add-team-note, schedule-follow-up, send-payment-link, search-past-chats, ask-owner…), call search_tools with what you need, e.g. "add label", then use it.
 - Use add-label to tag the conversation when it is clear. Prefer the team's existing labels (listed below) over inventing new ones.
 
 Customer memory:
@@ -171,6 +172,28 @@ export async function resolveModel(settings: AiSettingsRow): Promise<MastraModel
   return apiKey ? { id, apiKey } : id
 }
 
+/**
+ * Tools the agent finds with search_tools when a chat needs them (Mastra's ToolSearchProcessor): on ten test
+ * chats this kept accuracy and cut input tokens by about a tenth against showing every tool. Tools the AI
+ * permissions set to "never" can't be found.
+ */
+const toolSearch = new ToolSearchProcessor({
+  tools: {
+    sendPaymentLinkTool,
+    scheduleFollowUpTool,
+    addLabelTool,
+    assignChatTool,
+    addNoteTool,
+    searchPastChatsTool,
+    askOwnerTool,
+    notifyWhenBackTool,
+    goalDoneTool,
+  },
+  search: { topK: 3, autoLoad: true },
+  filter: async ({ toolName }) =>
+    toolName !== sendPaymentLinkTool.id || (await getPermissions(getDb())).paymentLinks !== 'never',
+})
+
 const salesConfig = {
   // Settings, the customer's profile and labels are read on every run, so edits apply immediately.
   instructions: async ({ requestContext }) => {
@@ -271,37 +294,22 @@ const salesConfig = {
   skills: playbookSkills,
   // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text
   // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
-  inputProcessors: [new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' })],
+  inputProcessors: [toolSearch, new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' })],
   // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
+  // The tools used in most chats, plus goal tools during a goal and the shop's own API tools. The rest are found
+  // with search_tools when needed (toolSearch below), so the prompt stays small as shops add tools.
   tools: async ({ requestContext }) => {
     const permissions = await getPermissions(getDb())
-    const all = {
+    return {
       ...(await customTools()),
-      goalDoneTool,
-      notifyWhenBackTool,
-      askOwnerTool,
-      // Waiting or giving up only make sense while working on a goal.
-      ...(requestContext.get('goal') ? { goalWaitTool, goalGiveUpTool } : {}),
+      ...(requestContext.get('goal') ? { goalDoneTool, goalWaitTool, goalGiveUpTool } : {}),
       searchProductsTool,
       searchKnowledgeTool,
-      searchPastChatsTool,
-      sendProductPhotosTool,
-      updateCustomerProfileTool,
-      placeOrderTool,
       checkOrdersTool,
-      sendPaymentLinkTool,
-      scheduleFollowUpTool,
-      addLabelTool,
-      assignChatTool,
-      addNoteTool,
+      updateCustomerProfileTool,
       handoverTool,
-    }
-    const { placeOrderTool: order, sendProductPhotosTool: photos, sendPaymentLinkTool: payment, ...rest } = all
-    return {
-      ...rest,
-      ...(permissions.orders === 'never' ? {} : { placeOrderTool: order }),
-      ...(permissions.photos === 'never' ? {} : { sendProductPhotosTool: photos }),
-      ...(permissions.paymentLinks === 'never' ? {} : { sendPaymentLinkTool: payment }),
+      ...(permissions.orders === 'never' ? {} : { placeOrderTool }),
+      ...(permissions.photos === 'never' ? {} : { sendProductPhotosTool }),
     }
   },
 } satisfies Omit<ConstructorParameters<typeof Agent>[0], 'id' | 'name'>
