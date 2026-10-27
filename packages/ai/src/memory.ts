@@ -1,4 +1,20 @@
-import { and, conversations, type Db, desc, eq, ilike, listOrders, messages, ne, pastChats, sql } from '@omni/db'
+import {
+  and,
+  conversations,
+  type Db,
+  desc,
+  eq,
+  fuseRanked,
+  ilike,
+  listOrders,
+  MIN_SIMILARITY,
+  messages,
+  ne,
+  pastChats,
+  type QueryVector,
+  sql,
+  vectorLiteral,
+} from '@omni/db'
 import { formatMoney } from '@omni/shared'
 import { HISTORY_LIMIT } from './history.ts'
 
@@ -47,23 +63,42 @@ export async function memoryForPrompt(db: Db, contactId: string, conversationId?
   return parts.join('\n\n')
 }
 
-/** Lines from this customer's other chats that mention the words, newest first. */
-export async function searchPastChats(db: Db, contactId: string, query: string, except?: string) {
-  const rows = await db
-    .select({ at: messages.createdAt, senderType: messages.senderType, content: messages.content })
+/**
+ * Messages from this customer's other chats that match the words, joined with ones close in meaning when the
+ * query's embedding is given ("red dress" also finds "maroon kurta"). Best matches first.
+ */
+export async function searchPastChats(db: Db, contactId: string, query: string, except?: string, near?: QueryVector) {
+  const scope = and(
+    eq(conversations.contactId, contactId),
+    except ? ne(conversations.id, except) : undefined,
+    eq(messages.isPrivate, false),
+    ne(messages.senderType, 'system'),
+  )
+  const columns = {
+    id: messages.id,
+    at: messages.createdAt,
+    senderType: messages.senderType,
+    content: messages.content,
+  }
+  const byWords = await db
+    .select(columns)
     .from(messages)
     .innerJoin(conversations, eq(conversations.id, messages.conversationId))
-    .where(
-      and(
-        eq(conversations.contactId, contactId),
-        except ? ne(conversations.id, except) : undefined,
-        eq(messages.isPrivate, false),
-        ne(messages.senderType, 'system'),
-        ilike(messages.content, `%${query.replace(/[%_\\]/g, (c) => `\\${c}`)}%`),
-      ),
-    )
+    .where(and(scope, ilike(messages.content, `%${query.replace(/[%_\\]/g, (c) => `\\${c}`)}%`)))
     .orderBy(desc(messages.createdAt))
     .limit(8)
+  let rows = byWords
+  if (near) {
+    const distance = sql`${messages.embedding} <=> ${vectorLiteral(near.values)}::vector`
+    const byMeaning = await db
+      .select(columns)
+      .from(messages)
+      .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+      .where(and(scope, eq(messages.embeddingModel, near.model), sql`1 - (${distance}) > ${MIN_SIMILARITY}`))
+      .orderBy(distance)
+      .limit(8)
+    rows = fuseRanked([byMeaning, byWords], (r) => r.id, 8).map((r) => r.item)
+  }
   return rows.map((r) => ({
     date: day(r.at),
     from: r.senderType === 'contact' ? 'customer' : 'shop',

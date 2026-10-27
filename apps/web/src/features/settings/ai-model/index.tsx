@@ -25,6 +25,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { aiSettingsQuery, saveAiModel, saveAiVoice, testAiModel, testAiVoice } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
+import { EmbeddingForm } from './embedding-form'
 
 const SERVER_DEFAULT = 'server'
 
@@ -36,6 +37,7 @@ export function SettingsAiModel() {
       desc="Which AI provider and model write your replies. Use your own API key; you pay the provider directly."
     >
       {data ? <ModelForm settings={data} /> : <Skeleton className="h-72" />}
+      {data && <EmbeddingForm settings={data} />}
       {data && <VoiceForm settings={data} />}
     </ContentSection>
   )

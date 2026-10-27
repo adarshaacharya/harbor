@@ -34,6 +34,7 @@ import { PaymentError } from '@omni/payments'
 import { paymentLink } from '@omni/payments/service'
 import { formatMoney, MAX_MESSAGE_IMAGES } from '@omni/shared'
 import { z } from 'zod'
+import { embedQuery } from './embeddings.ts'
 import { searchPastChats } from './memory.ts'
 
 /** Request-context keys the worker sets before each agent run. */
@@ -221,26 +222,30 @@ export const updateCustomerProfileTool = createTool({
 export const searchPastChatsTool = createTool({
   id: 'search-past-chats',
   description:
-    "Search this customer's earlier chats for messages containing the words, e.g. to recall what they asked " +
-    'about or were promised before. The summaries of their latest chats are already above; use this for details.',
+    "Search this customer's earlier chats, by meaning and by words, e.g. to recall what they asked about, " +
+    'bought or were promised before. The summaries of their latest chats are already above; use this for details.',
   inputSchema: z.object({
     query: z
       .string()
       .min(2)
       .max(80)
-      .describe('One or two words that would appear in the message, e.g. "kurta" or "refund"'),
+      .describe('What you are looking for in a few words, e.g. "red dress size" or "refund promised"'),
   }),
   outputSchema: z.object({
     messages: z.array(z.object({ date: z.string(), from: z.string(), text: z.string() })),
   }),
-  execute: async ({ query }, context) => ({
-    messages: await searchPastChats(
-      getDb(),
-      fromContext(context, 'contactId'),
-      query,
-      context.requestContext?.get('conversationId') as string | undefined,
-    ),
-  }),
+  execute: async ({ query }, context) => {
+    const db = getDb()
+    return {
+      messages: await searchPastChats(
+        db,
+        fromContext(context, 'contactId'),
+        query,
+        context.requestContext?.get('conversationId') as string | undefined,
+        await embedQuery(db, query),
+      ),
+    }
+  },
 })
 
 export const placeOrderTool = createTool({
@@ -367,7 +372,8 @@ export const searchKnowledgeTool = createTool({
   }),
   outputSchema: z.object({ results: z.array(z.object({ source: z.string(), text: z.string() })) }),
   execute: async ({ query }) => {
-    const hits = await searchKnowledge(getDb(), query)
+    const db = getDb()
+    const hits = await searchKnowledge(db, query, 5, await embedQuery(db, query))
     return { results: hits.map((h) => ({ source: h.title, text: h.content })) }
   },
 })

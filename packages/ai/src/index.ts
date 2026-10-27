@@ -25,6 +25,7 @@ export {
   summarizeChat,
 } from './copilot.ts'
 export { callTool } from './custom-tools.ts'
+export { type Embedder, embedderFor, embedQuery, embedWith, testEmbedder } from './embeddings.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'

@@ -1,5 +1,6 @@
 import type {
   AddTeammateBody,
+  AiEmbeddingBody,
   AiModelBody,
   AiPermissions,
   AiRunExplanation,
@@ -540,6 +541,15 @@ export const saveAiVoice = (body: AiVoiceBody) =>
 
 export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
+
+export const saveAiEmbedding = (body: AiEmbeddingBody) =>
+  request<AiSettings>('/ai/embedding', { method: 'PUT', body: JSON.stringify(body) })
+
+export const testAiEmbedding = (body: AiEmbeddingBody) =>
+  request<{ ok: true; dimensions: number } | { ok: false; error: string }>('/ai/embedding/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
 
 export const explainQuery = (messageId: string) =>
   queryOptions({

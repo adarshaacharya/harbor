@@ -1,5 +1,14 @@
 import { zValidator } from '@hono/zod-validator'
-import { resolveModel, rewriteDraft, streamShopAssistant, streamTestReply, testModel, toAISdkStream } from '@omni/ai'
+import {
+  embedderFor,
+  resolveModel,
+  rewriteDraft,
+  streamShopAssistant,
+  streamTestReply,
+  testEmbedder,
+  testModel,
+  toAISdkStream,
+} from '@omni/ai'
 import {
   type AiSettingsRow,
   aiSettings,
@@ -9,7 +18,14 @@ import {
   encryptSecret,
   getAiSettings,
 } from '@omni/db'
-import { type AiSettings, aiModelBody, aiVoiceBody, rewriteBody, updateAiSettingsBody } from '@omni/shared'
+import {
+  type AiSettings,
+  aiEmbeddingBody,
+  aiModelBody,
+  aiVoiceBody,
+  rewriteBody,
+  updateAiSettingsBody,
+} from '@omni/shared'
 import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
@@ -32,6 +48,11 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
   voiceProvider: row.voiceProvider,
   voiceModel: row.voiceModel,
   voiceKeyHint: row.voiceKeyHint,
+  embeddingProvider: row.embeddingProvider,
+  embeddingModel: row.embeddingModel,
+  embeddingBaseUrl: row.embeddingBaseUrl,
+  embeddingKeyHint: row.embeddingKeyHint,
+  envEmbedding: process.env.OPENAI_API_KEY ? 'openai/text-embedding-3-small' : null,
   envModel: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
 })
 
@@ -142,6 +163,51 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
             error: res.status === 401 ? 'The API key was not accepted' : `The provider answered ${res.status}`,
           },
     )
+  })
+
+  // Changing the model re-embeds everything in the background (the worker sees rows of another model).
+  app.put('/embedding', can('update', 'Workspace'), zValidator('json', aiEmbeddingBody), async (c) => {
+    const { provider, model, baseUrl, apiKey } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    // A new provider never inherits the old provider's key.
+    const key = apiKey !== undefined ? apiKey : provider === saved.embeddingProvider ? undefined : null
+    const [row] = await db
+      .update(aiSettings)
+      .set({
+        embeddingProvider: provider,
+        embeddingModel: provider ? model : null,
+        embeddingBaseUrl: provider === 'custom' ? (baseUrl ?? null) : null,
+        ...(key !== undefined
+          ? { embeddingKeyEncrypted: key ? encryptSecret(key) : null, embeddingKeyHint: key ? key.slice(-4) : null }
+          : {}),
+      })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(toSettings(row))
+  })
+
+  // Embeds a test sentence before saving. A blank key tests the saved one, then the chat key, then the env var.
+  app.post('/embedding/test', can('update', 'Workspace'), zValidator('json', aiEmbeddingBody), async (c) => {
+    const { provider, model, baseUrl, apiKey } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    const embedder = embedderFor({
+      ...saved,
+      embeddingProvider: provider,
+      embeddingModel: model,
+      embeddingBaseUrl: baseUrl ?? null,
+      embeddingKeyEncrypted: apiKey
+        ? encryptSecret(apiKey)
+        : provider === saved.embeddingProvider
+          ? saved.embeddingKeyEncrypted
+          : null,
+    })
+    if (!embedder) return c.json({ ok: false, error: 'Pick a provider and model, or set OPENAI_API_KEY on the server' })
+    try {
+      return c.json({ ok: true, dimensions: await testEmbedder(embedder) })
+    } catch (err) {
+      return c.json({ ok: false, error: modelError(err) })
+    }
   })
 
   // Teammates' copilot: rewrite a draft before sending.

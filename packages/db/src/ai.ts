@@ -107,11 +107,40 @@ export async function rebuildChunks(db: Db, sourceId: string, content: string, t
 
 export type KnowledgeHit = { title: string; content: string; score: number }
 
+/** A search text's embedding and the "provider/model" that made it; rows of other models are not compared. */
+export type QueryVector = { model: string; values: number[] }
+
+export const vectorLiteral = (values: number[]) => `[${values.join(',')}]`
+
+/**
+ * Merges ranked lists by reciprocal rank fusion: an item near the top of either list ranks high, one found by
+ * both ranks highest. Used to join search by meaning with search by words.
+ */
+export function fuseRanked<T>(lists: T[][], key: (item: T) => string, limit: number) {
+  const scored = new Map<string, { item: T; score: number }>()
+  for (const list of lists) {
+    list.forEach((item, rank) => {
+      const k = key(item)
+      const entry = scored.get(k) ?? { item, score: 0 }
+      entry.score += 1 / (60 + rank)
+      scored.set(k, entry)
+    })
+  }
+  return [...scored.values()].sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
+/**
+ * Rows closer in meaning than this count as related (cosine similarity). Kept low: OpenAI's small model scores
+ * "red dress" against "maroon kurta" about 0.19 and unrelated chat about 0.08; the AI judges what it gets.
+ */
+export const MIN_SIMILARITY = 0.12
+
 /**
  * Passages matching any word of the query, ranked by full-text rank plus trigram similarity (which
- * also catches spelling variants such as "delivary"). Disabled sources are skipped.
+ * also catches spelling variants such as "delivary"), joined with passages close in meaning when the
+ * query's embedding is given. Disabled sources are skipped.
  */
-export async function searchKnowledge(db: Db, query: string, limit = 5): Promise<KnowledgeHit[]> {
+export async function searchKnowledge(db: Db, query: string, limit = 5, near?: QueryVector): Promise<KnowledgeHit[]> {
   const words = [
     ...new Set(
       query
@@ -120,12 +149,28 @@ export async function searchKnowledge(db: Db, query: string, limit = 5): Promise
         ?.filter((w) => w.length > 1),
     ),
   ].slice(0, 12)
-  if (words.length === 0) return []
+  const byWords = words.length ? await searchKnowledgeWords(db, words, limit * 2) : []
+  if (!near) return byWords.slice(0, limit).map(({ id: _, ...hit }) => hit)
+  const vec = vectorLiteral(near.values)
+  const byMeaning = await db.execute<KnowledgeHit & { id: string }>(sql`
+    select c.id, s.title, c.content, (1 - (c.embedding <=> ${vec}::vector))::float as score
+    from knowledge_chunks c
+    join knowledge_sources s on s.id = c.source_id and s.enabled
+    where c.embedding_model = ${near.model} and 1 - (c.embedding <=> ${vec}::vector) > ${MIN_SIMILARITY}
+    order by c.embedding <=> ${vec}::vector
+    limit ${limit * 2}`)
+  return fuseRanked([byMeaning.rows, byWords], (h) => h.id, limit).map(({ item: { id: _, ...hit }, score }) => ({
+    ...hit,
+    score,
+  }))
+}
+
+async function searchKnowledgeWords(db: Db, words: string[], limit: number) {
   const tsquery = words.map((w) => `${w}:*`).join(' | ')
   // Best trigram match of any single query word, so one misspelt word still finds its passage.
   const fuzzy = sql`(select max(word_similarity(w, c.content)) from unnest(string_to_array(${words.join(' ')}, chr(32))) w where length(w) > 3)`
-  const result = await db.execute<KnowledgeHit>(sql`
-    select s.title, c.content, (ts_rank(c.search, q) + coalesce(${fuzzy}, 0))::float as score
+  const result = await db.execute<KnowledgeHit & { id: string }>(sql`
+    select c.id, s.title, c.content, (ts_rank(c.search, q) + coalesce(${fuzzy}, 0))::float as score
     from knowledge_chunks c
     join knowledge_sources s on s.id = c.source_id and s.enabled
     cross join to_tsquery('simple', ${tsquery}) q

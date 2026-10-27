@@ -13,6 +13,7 @@ import type {
   BusinessProfile,
   CustomerAttributes,
   EmailMeta,
+  EmbeddingProviderId,
   GoalEventItem,
   GoalKind,
   GoalStatus,
@@ -38,6 +39,16 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { organizations, users } from './auth-schema.ts'
+
+/**
+ * pgvector without a fixed size: shops pick their own embedding model, and models differ in size. Each row
+ * records the model that made it, and searches only compare rows of the shop's current model.
+ */
+const vector = customType<{ data: number[]; driverData: string }>({
+  dataType: () => 'vector',
+  toDriver: (value) => `[${value.join(',')}]`,
+  fromDriver: (value) => JSON.parse(value) as number[],
+})
 
 export const channelEnum = pgEnum('channel', ['whatsapp', 'instagram', 'messenger', 'email', 'widget'])
 export const conversationStatusEnum = pgEnum('conversation_status', ['open', 'pending', 'resolved'])
@@ -182,6 +193,10 @@ export const messages = pgTable(
     isPrivate: boolean('is_private').notNull().default(false),
     /** User ids @mentioned in a note. */
     mentions: text('mentions').array().notNull().default(sql`'{}'::text[]`),
+    /** Meaning of the text for search by meaning; filled in by the worker. */
+    embedding: vector('embedding'),
+    /** "provider/model" that made the embedding. */
+    embeddingModel: text('embedding_model'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -476,6 +491,12 @@ export const aiSettings = pgTable('ai_settings', {
   voiceModel: text('voice_model'),
   voiceKeyEncrypted: text('voice_key_encrypted'),
   voiceKeyHint: text('voice_key_hint'),
+  /** Embedding model for search by meaning. Null: OpenAI's text-embedding-3-small when OPENAI_API_KEY is set. */
+  embeddingProvider: text('embedding_provider').$type<EmbeddingProviderId>(),
+  embeddingModel: text('embedding_model'),
+  embeddingBaseUrl: text('embedding_base_url'),
+  embeddingKeyEncrypted: text('embedding_key_encrypted'),
+  embeddingKeyHint: text('embedding_key_hint'),
   /** Which goals start on their own and their limits (see DEFAULT_AUTOPILOT). Null: the defaults. */
   autopilot: jsonb('autopilot').$type<AutopilotSettings>(),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
@@ -518,6 +539,8 @@ export const knowledgeChunks = pgTable(
     position: integer('position').notNull(),
     content: text('content').notNull(),
     search: tsvector('search').notNull().generatedAlwaysAs(sql`to_tsvector('simple', content)`),
+    embedding: vector('embedding'),
+    embeddingModel: text('embedding_model'),
   },
   (t) => [
     index('knowledge_chunks_source_idx').on(t.sourceId, t.position),

@@ -1062,7 +1062,52 @@ export type AiSettings = {
   voiceProvider: 'openai' | 'groq' | null
   voiceModel: string | null
   voiceKeyHint: string | null
+  /** Null means the server default (see envEmbedding). */
+  embeddingProvider: EmbeddingProviderId | null
+  embeddingModel: string | null
+  embeddingBaseUrl: string | null
+  embeddingKeyHint: string | null
+  /** "openai/text-embedding-3-small" when the server has OPENAI_API_KEY, else null: no embedding model yet. */
+  envEmbedding: string | null
 }
+
+/** Embedding models for search by meaning, through Mastra's embedding router. */
+export const EMBEDDING_PROVIDERS = [
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    models: ['text-embedding-3-small', 'text-embedding-3-large'],
+    keyUrl: 'https://platform.openai.com/api-keys',
+  },
+  {
+    id: 'google',
+    label: 'Google Gemini',
+    models: ['gemini-embedding-001'],
+    keyUrl: 'https://aistudio.google.com/apikey',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    models: ['openai/text-embedding-3-small'],
+    keyUrl: 'https://openrouter.ai/keys',
+  },
+  { id: 'mistral', label: 'Mistral', models: ['mistral-embed'], keyUrl: 'https://console.mistral.ai/api-keys' },
+  { id: 'custom', label: 'Other (OpenAI-compatible, e.g. Ollama)', models: [], keyUrl: null },
+] as const
+export type EmbeddingProviderId = (typeof EMBEDDING_PROVIDERS)[number]['id']
+const EMBEDDING_PROVIDER_IDS = EMBEDDING_PROVIDERS.map((p) => p.id) as [EmbeddingProviderId, ...EmbeddingProviderId[]]
+
+/** Saving `apiKey` replaces the stored key; leaving it out keeps it; null removes it. Provider null = server default. */
+export const aiEmbeddingBody = z
+  .object({
+    provider: z.enum(EMBEDDING_PROVIDER_IDS).nullable(),
+    model: z.string().trim().min(1).max(120).nullable(),
+    baseUrl: z.url().max(300).nullable().optional(),
+    apiKey: z.string().trim().min(8).max(400).nullable().optional(),
+  })
+  .refine((b) => b.provider === null || b.model, { message: 'Pick a model', path: ['model'] })
+  .refine((b) => b.provider !== 'custom' || b.baseUrl, { message: 'Enter the server URL', path: ['baseUrl'] })
+export type AiEmbeddingBody = z.infer<typeof aiEmbeddingBody>
 
 export const VOICE_PROVIDERS = [
   { id: 'groq', label: 'Groq (Whisper)', model: 'whisper-large-v3-turbo', keyUrl: 'https://console.groq.com/keys' },
