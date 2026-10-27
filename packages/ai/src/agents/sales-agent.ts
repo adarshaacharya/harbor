@@ -3,7 +3,6 @@ import type { MastraModelConfig } from '@mastra/core/llm'
 import {
   type AiSettingsRow,
   activeGoals,
-  asc,
   decryptSecret,
   describeProfile,
   eq,
@@ -16,6 +15,7 @@ import {
   knowledgeForPrompt,
   labels,
   playbooks,
+  sql,
   workspaceSettings,
 } from '@omni/db'
 import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
@@ -31,12 +31,12 @@ import {
 } from '../goal-tools.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
+import { playbookSkills } from '../playbooks.ts'
 import {
   addLabelTool,
   addNoteTool,
   assignChatTool,
   checkOrdersTool,
-  followPlaybookTool,
   handoverTool,
   placeOrderTool,
   scheduleFollowUpTool,
@@ -104,12 +104,10 @@ async function shopInstructions(settings: AiSettingsRow) {
   const db = getDb()
   const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
   const knowledge = await knowledgeForPrompt(db)
-  const activePlaybooks = await db
-    .select({ name: playbooks.name, trigger: playbooks.trigger, instructions: playbooks.instructions })
+  const [{ activePlaybooks = 0 } = {}] = await db
+    .select({ activePlaybooks: sql<number>`count(*)::int` })
     .from(playbooks)
     .where(eq(playbooks.enabled, true))
-    .orderBy(asc(playbooks.createdAt))
-    .limit(20)
   const shop = await getWorkspace(db)
   const hours = shopStatus(shop.businessHours, shop.timezone)
   const who = settings.assistantName
@@ -138,12 +136,9 @@ async function shopInstructions(settings: AiSettingsRow) {
       `Never do or discuss the following. If the customer asks about it, say a teammate will help and call handover-to-human:\n${settings.avoid.trim()}`,
     )
   }
-  if (activePlaybooks.length) {
+  if (activePlaybooks > 0) {
     parts.push(
-      [
-        'Playbooks: the shop\'s own procedures. When the chat matches a playbook\'s "when", call follow-playbook with its name once, then carry out its steps with your tools (assign-chat, add-team-note, add-label, schedule-follow-up, handover-to-human…) alongside your reply. Follow the most specific one if several match; ignore playbooks that do not match.',
-        ...activePlaybooks.map((p) => `### ${p.name}\nWhen: ${p.trigger}\nDo: ${p.instructions}`),
-      ].join('\n'),
+      "Playbooks: the shop's own procedures, listed as skills. When the chat matches one, activate it once with the skill tool, then carry out its steps with your tools (assign-chat, add-team-note, add-label, schedule-follow-up, handover-to-human…) alongside your reply. Use the most specific one if several match; ignore skills that do not match.",
     )
   }
   parts.push(
@@ -269,6 +264,8 @@ export const salesAgent = new Agent({
       .join('\n\n')
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
+  // The shop's playbooks as agent skills: names and when to use them up front, steps loaded on demand.
+  skills: playbookSkills,
   // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
   tools: async ({ requestContext }) => {
     const permissions = await getPermissions(getDb())
@@ -289,7 +286,6 @@ export const salesAgent = new Agent({
       sendPaymentLinkTool,
       scheduleFollowUpTool,
       addLabelTool,
-      followPlaybookTool,
       assignChatTool,
       addNoteTool,
       handoverTool,

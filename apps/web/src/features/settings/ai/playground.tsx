@@ -30,7 +30,7 @@ const describeStep = (name: string, a: Record<string, unknown>): string | undefi
     checkOrdersTool: 'Checked the customer’s orders',
     addLabelTool: `Would add the label “${a.label ?? ''}”`,
     handoverTool: `Would hand over to a teammate: ${a.reason ?? ''}`,
-    followPlaybookTool: `Followed playbook “${a.name ?? ''}”`,
+    skill: `Followed playbook “${a.name ?? ''}”`,
     assignChatTool: 'Would assign the chat',
     addNoteTool: 'Would leave a team note',
     scheduleFollowUpTool: `Would follow up in ${a.inHours ?? '?'}h`,

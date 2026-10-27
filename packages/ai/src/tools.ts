@@ -22,8 +22,6 @@ import {
   or,
   orders,
   placeOrder,
-  playbookRuns,
-  playbooks,
   requestApproval,
   searchKnowledge,
   searchProducts,
@@ -496,33 +494,10 @@ async function findTeammate(name: string) {
   return user
 }
 
-const systemNote = (conversationId: string, content: string) =>
+export const systemNote = (conversationId: string, content: string) =>
   getDb()
     .insert(messages)
     .values({ conversationId, direction: 'outbound', senderType: 'system', content, status: 'sent' })
-
-export const followPlaybookTool = createTool({
-  id: 'follow-playbook',
-  description:
-    "Call this once when the chat matches one of the shop's playbooks, before carrying out its steps, so the team " +
-    'can see which playbook you followed. Use the playbook name exactly as listed.',
-  inputSchema: z.object({ name: z.string().min(1).max(80) }),
-  outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
-  execute: async ({ name }, context) => {
-    if (isTest(context)) return { ok: true }
-    const conversationId = conversationIdFrom(context)
-    const db = getDb()
-    const [playbook] = await db
-      .select({ id: playbooks.id, name: playbooks.name })
-      .from(playbooks)
-      .where(and(ilike(playbooks.name, name.trim()), eq(playbooks.enabled, true)))
-      .limit(1)
-    if (!playbook) return { ok: false, error: 'No enabled playbook has that name' }
-    await db.insert(playbookRuns).values({ playbookId: playbook.id, conversationId })
-    await systemNote(conversationId, `Following playbook “${playbook.name}”`)
-    return { ok: true }
-  },
-})
 
 export const assignChatTool = createTool({
   id: 'assign-chat',

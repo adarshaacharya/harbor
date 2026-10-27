@@ -4,6 +4,7 @@ import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
+import { getDb } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { learningAgent } from './agents/learning-agent.ts'
 import { opsAgent } from './agents/ops-agent.ts'
@@ -34,6 +35,7 @@ export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
+import { recordPlaybookRuns } from './playbooks.ts'
 import type { AgentContext, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
@@ -113,6 +115,7 @@ export async function generateReply({
   requestContext.set('photos', photos)
 
   const result = await agent.generate(history, { requestContext })
+  await recordPlaybookRuns(getDb(), conversationId, result.steps)
   // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
   // should get only the final answer: the last step that produced text.
   const finalText = result.steps
