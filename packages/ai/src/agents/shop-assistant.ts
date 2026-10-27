@@ -8,6 +8,7 @@ import {
   type Db,
   eq,
   getAiSettingsCached,
+  getCustomerInsights,
   getDb,
   getWorkspace,
   listOrders,
@@ -21,6 +22,7 @@ import {
 import { formatMoney, QUEUES, type SendMessageJob } from '@omni/shared'
 import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
 import { z } from 'zod'
+import { describeInsights } from '../insights.ts'
 import { resolveModel } from './sales-agent.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
@@ -123,19 +125,134 @@ const findOrders = createTool({
   },
 })
 
+const GROUPS = ['vip', 'regular', 'new', 'one_time', 'at_risk', 'lapsed', 'window_shopper', 'lead', 'due_soon'] as const
+
+/** Matches the customer's insights row "ci" to a group. */
+function groupFilter(group: (typeof GROUPS)[number]) {
+  if (group === 'vip') return sql`ci.vip`
+  if (group === 'due_soon')
+    return sql`ci.next_due_at between now() and now() + interval '7 days' and ci.stage <> 'lapsed'`
+  return sql`ci.stage = ${group}`
+}
+
+const chatOf = sql`(select '/inbox/' || cv.id from conversations cv where cv.contact_id = c.id
+  order by cv.last_message_at desc nulls last limit 1)`
+
 const findCustomers = createTool({
   id: 'find-customers',
-  description: 'Look up customers by name, phone or email, with their orders, spend and latest chat.',
-  inputSchema: z.object({ query: z.string().min(1).max(80) }),
+  description:
+    'Look up customers by name, phone or email, or list a group: vip, regular, new, one_time (bought once), at_risk ' +
+    '(late for their usual next order), lapsed, window_shopper (asked but never ordered), lead, due_soon (likely to ' +
+    'order this week). Returns stage, orders, spend, last order, next expected order and a link to their chat.',
+  inputSchema: z.object({
+    query: z.string().max(80).optional().describe('Name, phone or email; leave out to list a group'),
+    group: z.enum(GROUPS).optional(),
+    sort: z.enum(['spent', 'recent', 'due']).optional().describe('Default: most spent first'),
+  }),
+  execute: async ({ query, group, sort = 'spent' }) => {
+    const pattern = query ? `%${query.replace(/[%_\\]/g, '\\$&')}%` : null
+    const order = {
+      spent: sql`ci.total_spent desc nulls last`,
+      recent: sql`ci.last_order_at desc nulls last`,
+      due: sql`ci.next_due_at asc nulls last`,
+    }[sort]
+    return rows<{
+      name: string
+      phone: string
+      stage: string | null
+      vip: boolean | null
+      orders: number | null
+      spent: number | null
+      lastOrder: string | null
+      nextDue: string | null
+      chat: string | null
+    }>(sql`
+      select c.name, c.phone, ci.stage, ci.vip, ci.orders, ci.total_spent::float as spent,
+        to_char(ci.last_order_at, 'YYYY-MM-DD') as "lastOrder", to_char(ci.next_due_at, 'YYYY-MM-DD') as "nextDue",
+        ${chatOf} as chat
+      from contacts c left join customer_insights ci on ci.contact_id = c.id
+      where ${pattern ? sql`(c.name ilike ${pattern} or c.phone ilike ${pattern} or c.email ilike ${pattern})` : sql`true`}
+        and ${group ? groupFilter(group) : sql`true`}
+      order by ${order}, c.created_at desc limit 15`)
+  },
+})
+
+const customerInsightsTool = createTool({
+  id: 'customer-insights',
+  description:
+    'How one customer buys: stage, VIP, orders and spend, buying rhythm and when they are due next, favourite ' +
+    'products and sizes, payment habits. Find them by name or phone.',
+  inputSchema: z.object({ query: z.string().min(1).max(80).describe('Name or phone') }),
   execute: async ({ query }) => {
     const pattern = `%${query.replace(/[%_\\]/g, '\\$&')}%`
-    return rows<{ name: string; phone: string; email: string; orders: number; spent: number; chat: string | null }>(sql`
-      select c.name, c.phone, c.email,
-        (select count(*)::int from orders o where o.contact_id = c.id and o.status <> 'cancelled') as orders,
-        (select coalesce(sum(o.total), 0)::float from orders o where o.contact_id = c.id and o.status <> 'cancelled') as spent,
-        (select '/inbox/' || cv.id from conversations cv where cv.contact_id = c.id order by cv.last_message_at desc nulls last limit 1) as chat
-      from contacts c where c.name ilike ${pattern} or c.phone ilike ${pattern} or c.email ilike ${pattern}
-      order by c.created_at desc limit 5`)
+    const [match] = await rows<{ id: string; name: string | null; chat: string | null }>(sql`
+      select c.id, c.name, ${chatOf} as chat from contacts c
+      where c.name ilike ${pattern} or c.phone ilike ${pattern}
+      order by (select max(cv.last_message_at) from conversations cv where cv.contact_id = c.id) desc nulls last limit 1`)
+    if (!match) return { found: false }
+    const insights = await getCustomerInsights(db(), match.id)
+    return {
+      found: true,
+      name: match.name,
+      chat: match.chat,
+      insights: insights ? describeInsights(insights) : 'Not worked out yet; try again in a few minutes.',
+    }
+  },
+})
+
+const whoToMessage = createTool({
+  id: 'who-to-message',
+  description:
+    'Customers worth messaging now, best first, each with the reason: VIPs and others late for their usual ' +
+    'order, customers due to order this week, new buyers to thank, and recent window shoppers. Skips customers ' +
+    'who opted out or that the AI is already following up.',
+  inputSchema: z.object({}),
+  execute: async () => {
+    const found = await rows<{
+      name: string | null
+      phone: string | null
+      stage: string
+      vip: boolean
+      usual: number
+      currency: string
+      gap: number | null
+      sinceOrder: number | null
+      due: boolean
+      chat: string | null
+    }>(sql`
+      select c.name, c.phone, ci.stage, ci.vip, ci.average_order::float as usual, ci.currency,
+        round(ci.gap_days)::int as gap, extract(day from now() - ci.last_order_at)::int as "sinceOrder",
+        (ci.next_due_at between now() and now() + interval '7 days') as due, ${chatOf} as chat
+      from customer_insights ci join contacts c on c.id = ci.contact_id
+      where c.opted_out_at is null
+        and not exists (select 1 from goals g where g.contact_id = c.id and g.status = 'active')
+        and (
+          ci.stage = 'at_risk'
+          or (ci.next_due_at between now() and now() + interval '7 days' and ci.stage <> 'lapsed')
+          or (ci.stage = 'new' and ci.last_order_at between now() - interval '10 days' and now() - interval '3 days')
+          or (ci.stage = 'window_shopper' and exists (select 1 from messages m join conversations cv on cv.id = m.conversation_id
+            where cv.contact_id = c.id and m.sender_type = 'contact' and m.created_at > now() - interval '14 days'))
+        )
+      limit 200`)
+    const ranked = found.map((f) => {
+      const worth = formatMoney(Math.round(f.usual), f.currency)
+      if (f.stage === 'at_risk')
+        return {
+          score: (f.vip ? 1000 : 500) + f.usual,
+          reason: f.gap
+            ? `${f.vip ? 'VIP, ' : ''}usually orders every ${f.gap} days, last ${f.sinceOrder} days ago (orders are about ${worth})`
+            : `${f.vip ? 'VIP, ' : ''}bought once ${f.sinceOrder} days ago and has not come back`,
+          ...f,
+        }
+      if (f.due) return { score: 300 + f.usual, reason: `due to order this week (usually about ${worth})`, ...f }
+      if (f.stage === 'new')
+        return { score: 200, reason: `first order ${f.sinceOrder} days ago: thank them and ask how it went`, ...f }
+      return { score: 100, reason: 'asked recently but never ordered', ...f }
+    })
+    return ranked
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10)
+      .map(({ name, phone, reason, chat }) => ({ name: name ?? phone ?? 'Unknown', reason, chat }))
   },
 })
 
@@ -328,6 +445,7 @@ export function shopAssistant(database: Db = getDb()) {
       return [
         `You are the operations assistant inside the inbox app of ${shop.name}, talking to ${String(requestContext.get('userName'))} (${String(requestContext.get('role'))}). It is ${now} (${shop.timezone}).`,
         'Answer questions about chats, customers, orders, sales and stock using your tools; never guess numbers. Be brief: a sentence or a short list.',
+        'For "who should I message", "who are my best customers" or "who is slipping away", use who-to-message, find-customers with a group, or customer-insights, and give each customer\'s reason. Offer to message them (message-customer, with a preview first).',
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'Changes (stock, price, orders, AI switch, messaging a customer): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
         'Reply in the language the user writes in, speaking to them as "you". You cannot change settings beyond your tools; point to the right page instead: AI replies, persona and business details [AI assistant](/settings/ai), [Playbooks](/settings/playbooks), [AI tools](/settings/ai-tools), [Knowledge](/settings/knowledge), [Channels](/settings/channels), [Payments](/settings/payments), [Assignment & hours](/settings/routing), [Team](/settings/team), [Products](/products), [Reports](/reports).',
@@ -338,6 +456,8 @@ export function shopAssistant(database: Db = getDb()) {
       shopStats,
       findOrders,
       findCustomers,
+      customerInsightsTool,
+      whoToMessage,
       findChats,
       stockLevels,
       updateStock,
@@ -351,6 +471,6 @@ export function shopAssistant(database: Db = getDb()) {
 
 /** The assistant's tools, for outside agents over MCP (see mcp.ts). Changes need confirmed=true. */
 export const assistantTools = {
-  read: { shopStats, findOrders, findCustomers, findChats, stockLevels },
+  read: { shopStats, findOrders, findCustomers, customerInsightsTool, whoToMessage, findChats, stockLevels },
   write: { updateStock, updatePrice, orderAction, setAi, messageCustomer },
 }

@@ -8,6 +8,7 @@ import {
   describeProfile,
   eq,
   getAiSettingsCached,
+  getCustomerInsights,
   getCustomerProfile,
   getDb,
   getPermissions,
@@ -28,6 +29,7 @@ import {
   goalWaitTool,
   notifyWhenBackTool,
 } from '../goal-tools.ts'
+import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import {
   addLabelTool,
@@ -68,6 +70,8 @@ Customer memory:
 - Do not ask again for details already in the profile; confirm them instead, e.g. "Same address in Lalitpur?".
 - When a saved detail changes (new address, no longer wants something), save the new one and forget the old one.
 - Use "Earlier chats" and "Recent orders" below to pick up where things left off, e.g. ask how their last order went or follow up on something still open. Do not recite them back. Call search-past-chats when you need a detail from before.
+- Use "How they buy" below like an experienced shopkeeper who knows their regulars: welcome back regular and VIP customers warmly, suggest what they usually like and their usual size first, and for customers who are late for their usual order or have not come for a while, give a warm welcome back without guilt. If a VIP is upset or has a problem, call handover-to-human straight away.
+- Never tell the customer how you group them (VIP, at risk, stage) or quote their spending back to them.
 
 Orders:
 - When the customer wants to buy, make sure you know the exact variant and quantity, their name, phone number and delivery address. Take what you can from the profile and ask only for what is missing.
@@ -180,6 +184,7 @@ export const salesAgent = new Agent({
     const contactId = requestContext.get('contactId')
     const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
     const known = profile ? describeProfile(profile) : ''
+    const insights = typeof contactId === 'string' ? await getCustomerInsights(db, contactId) : undefined
     const conversationId = requestContext.get('conversationId')
     const remembered =
       typeof contactId === 'string'
@@ -251,6 +256,7 @@ export const salesAgent = new Agent({
       limits,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       `Customer profile (what you saved about them; keep it current with update-customer-profile):\n${known || 'Nothing known yet.'}`,
+      insights ? `How they buy (worked out from their orders):\n${describeInsights(insights)}` : '',
       remembered,
       commentRules,
       followUpRules,
