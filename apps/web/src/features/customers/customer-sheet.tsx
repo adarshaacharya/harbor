@@ -21,6 +21,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { contactQuery, deleteContact, updateContact } from '@/lib/api'
 import { ContactAvatar, contactLabel } from '../inbox/channel'
 import { CustomerPanel } from '../inbox/customer-panel'
+import { PastChats } from '../inbox/past-chats'
 import { LabelChip, LabelPicker, useLabelColors } from '../inbox/pickers'
 import { CustomerOrders } from '../orders/customer-orders'
 import { displayPhone } from './csv'
@@ -154,6 +155,7 @@ function SheetBody({
 
         <CustomerPanel contactId={contactId} />
         <CustomerOrders contactId={contactId} />
+        <PastChats contactId={contactId} />
 
         {ability.can('delete', 'Contact') && (
           <div className="p-4">

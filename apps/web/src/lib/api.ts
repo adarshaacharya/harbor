@@ -23,6 +23,7 @@ import type {
   ConnectEmailBody,
   ConnectedAppItem,
   ConnectMetaBody,
+  ContactChat,
   ContactList,
   ContactListQuery,
   ConversationCounts,
@@ -324,6 +325,12 @@ export const contactQuery = (contactId: string) =>
   queryOptions({
     queryKey: ['contacts', contactId],
     queryFn: () => request<CustomerProfile>(`/contacts/${contactId}`),
+  })
+
+export const contactChatsQuery = (contactId: string) =>
+  queryOptions({
+    queryKey: ['contacts', contactId, 'chats'],
+    queryFn: () => request<ContactChat[]>(`/contacts/${contactId}/chats`),
   })
 
 export const updateContact = (contactId: string, body: UpdateContactBody) =>

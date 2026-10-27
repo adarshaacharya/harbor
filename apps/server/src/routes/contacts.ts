@@ -13,11 +13,13 @@ import {
   labels as labelsTable,
   or,
   orders,
+  pastChats,
   type SQL,
   segmentFilter,
   sql,
 } from '@omni/db'
 import {
+  type ContactChat,
   type ContactList,
   type ContactListItem,
   contactListQuery,
@@ -259,6 +261,12 @@ export function contactRoutes({ db }: { db: Db }) {
     const profile = await getCustomerProfile(db, c.req.param('id'))
     if (!profile) return c.json({ error: 'Contact not found' }, 404)
     return c.json(profile)
+  })
+
+  // The customer's chats, newest first, with the summary the AI keeps of each.
+  app.get('/:id/chats', can('read', 'Contact'), async (c) => {
+    const chats: ContactChat[] = await pastChats(db, c.req.param('id'), { limit: 20 })
+    return c.json(chats)
   })
 
   // Staff edits replace each given field as-is (unlike the AI tool, which appends).

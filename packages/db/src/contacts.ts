@@ -1,9 +1,10 @@
 import type { CustomerAttributes, CustomerProfile } from '@omni/shared'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, ne } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { contactIdentities, contacts } from './schema.ts'
+import { contactIdentities, contacts, conversations, inboxes } from './schema.ts'
 
-const MAX_LIST = 30
+/** The AI keeps its notes short, like a person's memory: the oldest drop off as new ones come in. */
+const MAX_LIST = 12
 
 export async function getCustomerProfile(db: Db, contactId: string): Promise<CustomerProfile | undefined> {
   const [contact] = await db.select().from(contacts).where(eq(contacts.id, contactId))
@@ -36,11 +37,21 @@ function appendUnique(existing: string[] = [], added: string[] = []) {
   return merged.slice(-MAX_LIST)
 }
 
-export type ProfileUpdate = Partial<Pick<CustomerProfile, 'name' | 'phone' | 'email'>> & CustomerAttributes
+/** Drops preferences or notes that contain any of the forgotten phrases. */
+function without(values: string[] = [], forget: string[] = []) {
+  const phrases = forget.map((f) => f.trim().toLowerCase()).filter(Boolean)
+  return phrases.length ? values.filter((v) => !phrases.some((p) => v.toLowerCase().includes(p))) : values
+}
+
+export type ProfileUpdate = Partial<Pick<CustomerProfile, 'name' | 'phone' | 'email'>> &
+  CustomerAttributes & {
+    /** Preferences or notes that are no longer true, matched by a phrase they contain. */
+    forget?: string[]
+  }
 
 /**
  * Merges what the AI learned into the profile: scalars overwrite, sizes merge by key,
- * preferences and notes append without duplicates (latest 30 kept).
+ * forgotten preferences and notes are removed, new ones append without duplicates (latest 12 kept).
  */
 export async function mergeCustomerProfile(db: Db, contactId: string, update: ProfileUpdate) {
   return db.transaction(async (tx) => {
@@ -53,8 +64,8 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
       ...(update.city !== undefined && { city: update.city }),
       ...(update.language !== undefined && { language: update.language }),
       sizes: { ...attrs.sizes, ...update.sizes },
-      preferences: appendUnique(attrs.preferences, update.preferences),
-      notes: appendUnique(attrs.notes, update.notes),
+      preferences: appendUnique(without(attrs.preferences, update.forget), update.preferences),
+      notes: appendUnique(without(attrs.notes, update.forget), update.notes),
     }
     await tx
       .update(contacts)
@@ -90,3 +101,25 @@ export function describeProfile(profile: CustomerProfile) {
   ].filter(Boolean)
   return lines.join('\n')
 }
+
+/** The customer's other chats, newest first, with the summary the AI keeps of each. */
+export async function pastChats(
+  db: Db,
+  contactId: string,
+  { except, limit = 3 }: { except?: string; limit?: number } = {},
+) {
+  return db
+    .select({
+      id: conversations.id,
+      channel: inboxes.channel,
+      summary: conversations.summary,
+      lastMessageAt: conversations.lastMessageAt,
+    })
+    .from(conversations)
+    .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+    .where(and(eq(conversations.contactId, contactId), except ? ne(conversations.id, except) : undefined))
+    .orderBy(desc(conversations.lastMessageAt))
+    .limit(limit)
+}
+
+export type PastChat = Awaited<ReturnType<typeof pastChats>>[number]

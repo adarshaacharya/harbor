@@ -20,6 +20,7 @@ import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
+import { startMemory } from './memory.ts'
 import { relayOwnerAnswer } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { startTelegram } from './telegram.ts'
@@ -72,6 +73,7 @@ await boss.work<OwnerAnswerJob>(QUEUES.ownerAnswer, async ([job]) => {
 const stopEmail = startEmailPolling(db, boss)
 const stopFollowUps = startFollowUps(db, boss)
 const stopGoals = startGoals(db, boss)
+const stopMemory = startMemory(db)
 const stopTelegram = startTelegram(db, boss)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
@@ -86,6 +88,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopEmail()
     stopFollowUps()
     stopGoals()
+    stopMemory()
     stopTelegram()
     clearInterval(paymentCheck)
     await boss.stop()

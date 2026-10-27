@@ -1,9 +1,23 @@
 import { Agent } from '@mastra/core/agent'
 import { RequestContext } from '@mastra/core/request-context'
-import { type Db, getAiSettingsCached } from '@omni/db'
+import {
+  and,
+  conversations,
+  type Db,
+  desc,
+  describeProfile,
+  eq,
+  getAiSettingsCached,
+  getCustomerProfile,
+  gt,
+  mergeCustomerProfile,
+  messages,
+  type ProfileUpdate,
+} from '@omni/db'
 import type { Channel } from '@omni/shared'
+import { z } from 'zod'
 import { resolveModel } from './agents/sales-agent.ts'
-import { chatHistory } from './history.ts'
+import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'
 import type { ReplyPhotos } from './tools.ts'
 
@@ -78,4 +92,162 @@ export async function rewriteDraft(db: Db, text: string, mode: RewriteMode) {
   )
   const result = await agent.generate(text)
   return result.text.trim()
+}
+
+/** Newest messages read per memory update; in a longer burst the earlier ones are skipped. */
+const MEMORY_BATCH = 80
+
+const MEMORY_INSTRUCTIONS = `
+You keep a shop's memory of one customer, read by the shop's AI the next time this customer writes.
+You get what is remembered so far and the newest messages of one chat. Each line says who wrote it: Customer, Teammate (a person at the shop) or AI (the shop's assistant).
+
+Return:
+- summary: the chat's summary brought up to date, at most three short lines, under 70 words. Keep what matters later: what they wanted, products and prices discussed, order numbers, payment and delivery, complaints, promises the shop made, and anything still open. Facts only, plain English.
+- Profile changes, only for facts about the customer that the Customer said, or a Teammate confirmed. Never save something only the AI said or guessed.
+  - name, phone, email, address, city, language: the new value, or "" when unchanged.
+  - sizes: new or changed sizes by product type, e.g. { "item": "kurta", "size": "XL" }.
+  - preferences: new likes and dislikes, a few words each, e.g. "likes maroon", "no polyester".
+  - notes: other lasting facts worth knowing next time, e.g. "prefers cash on delivery", "buys gifts for her sister".
+  - forget: phrases from the current preferences or notes that are no longer true or are now covered by a merged note.
+- When something changed (moved city, no longer wants something), forget the old fact and add the new one.
+- The profile keeps at most 12 preferences and 12 notes. When it is near full, merge related ones into one shorter line (forget the old ones) instead of dropping something important.
+- Skip one-off details of this order (those are in the order itself) and anything already in the profile. Empty lists when nothing changed.
+`.trim()
+
+const memoryUpdate = z.object({
+  summary: z.string(),
+  name: z.string(),
+  phone: z.string(),
+  email: z.string(),
+  address: z.string(),
+  city: z.string(),
+  language: z.string(),
+  sizes: z.array(z.object({ item: z.string(), size: z.string() })),
+  preferences: z.array(z.string()),
+  notes: z.array(z.string()),
+  forget: z.array(z.string()),
+})
+type MemoryUpdate = z.infer<typeof memoryUpdate>
+
+const cut = (value: string, max: number) => value.trim().slice(0, max)
+
+/** The profile changes worth saving, trimmed to the profile's limits; undefined when there are none. */
+function profileChanges(update: MemoryUpdate): ProfileUpdate | undefined {
+  const text = (value: string, max: number) => (value.trim() ? cut(value, max) : undefined)
+  const list = (values: string[], max: number, count: number) =>
+    values
+      .map((v) => cut(v, max))
+      .filter(Boolean)
+      .slice(0, count)
+  const sizes = Object.fromEntries(
+    update.sizes.filter((s) => s.item.trim() && s.size.trim()).map((s) => [cut(s.item, 40), cut(s.size, 20)]),
+  )
+  const changes: ProfileUpdate = {
+    name: text(update.name, 200),
+    phone: text(update.phone, 40),
+    email: text(update.email, 200),
+    address: text(update.address, 300),
+    city: text(update.city, 100),
+    language: text(update.language, 60),
+    sizes: Object.keys(sizes).length ? sizes : undefined,
+    // As many as the profile holds: a merge sends the merged lines and the new facts together.
+    preferences: list(update.preferences, 120, 12),
+    notes: list(update.notes, 300, 12),
+    forget: list(update.forget, 120, 24).filter((f) => f.length >= 3),
+  }
+  const empty = Object.values(changes).every((v) => v === undefined || (Array.isArray(v) && v.length === 0))
+  return empty ? undefined : changes
+}
+
+/**
+ * One activity line for the team, e.g. "AI remembered: city Pokhara · likes maroon · forgot "lives in Kathmandu"".
+ * A merge of many old lines is told as a count, so the line stays readable.
+ */
+function describeChanges(c: ProfileUpdate) {
+  const forget = c.forget ?? []
+  const learned = [
+    c.name && `name ${c.name}`,
+    c.phone && `phone ${c.phone}`,
+    c.email && `email ${c.email}`,
+    c.address && `address ${c.address}`,
+    c.city && `city ${c.city}`,
+    c.language && `language ${c.language}`,
+    ...Object.entries(c.sizes ?? {}).map(([item, size]) => `${item} size ${size}`),
+    ...(c.preferences ?? []),
+    ...(c.notes ?? []),
+    ...(forget.length > 3 ? [`tidied ${forget.length} older lines`] : forget.map((f) => `forgot "${f}"`)),
+  ].filter(Boolean)
+  return `AI remembered: ${learned.join(' · ')}`
+}
+
+/**
+ * Updates the AI's memory from the chat's messages since it last looked: the chat's summary, and the customer's
+ * profile (new facts, changed facts replaced, a full profile merged). Each profile change is written into the chat
+ * as an activity line so the team can see and correct it. Returns false when there was nothing new to read.
+ */
+export async function rememberChat(db: Db, conversationId: string) {
+  const [chat] = await db
+    .select({
+      contactId: conversations.contactId,
+      summary: conversations.summary,
+      summarizedAt: conversations.summarizedAt,
+      lastMessageAt: conversations.lastMessageAt,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+  if (!chat) return false
+  const since = chat.summarizedAt
+  const [newest] = await db
+    .select({ at: messages.createdAt })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), since ? gt(messages.createdAt, since) : undefined))
+    .orderBy(desc(messages.createdAt))
+    .limit(1)
+  const covered = newest?.at ?? chat.lastMessageAt ?? new Date()
+  const lines = await chatTranscript(db, conversationId, { since, limit: MEMORY_BATCH })
+  // Only notes or activity since last time: nothing for the AI to remember.
+  if (!lines) {
+    await db.update(conversations).set({ summarizedAt: covered }).where(eq(conversations.id, conversationId))
+    return false
+  }
+  const profile = await getCustomerProfile(db, chat.contactId)
+  const a = profile?.attributes
+  const prompt = [
+    `Chat summary so far:\n${chat.summary || '(none)'}`,
+    `Customer profile (${a?.preferences?.length ?? 0}/12 preferences, ${a?.notes?.length ?? 0}/12 notes):\n${(profile && describeProfile(profile)) || '(empty)'}`,
+    `Newest messages:\n${lines}`,
+  ].join('\n\n')
+  const agent = await helper(db, MEMORY_INSTRUCTIONS)
+  let update: MemoryUpdate | undefined
+  // Weaker models sometimes return broken JSON: try twice, and never save a broken answer.
+  for (let attempt = 0; attempt < 2 && !update; attempt++) {
+    try {
+      const result = await agent.generate(prompt, {
+        structuredOutput: { schema: memoryUpdate, jsonPromptInjection: 'auto' },
+      })
+      update = memoryUpdate.parse(result.object)
+    } catch (err) {
+      if (attempt === 1) console.warn(`memory update failed for conversation ${conversationId}:`, err)
+    }
+  }
+  if (!update) {
+    // Move past these messages anyway, so a chat the model cannot read does not cost a call every minute.
+    await db.update(conversations).set({ summarizedAt: covered }).where(eq(conversations.id, conversationId))
+    return false
+  }
+  const changes = profileChanges(update)
+  if (changes && (await mergeCustomerProfile(db, chat.contactId, changes))) {
+    await db.insert(messages).values({
+      conversationId,
+      direction: 'outbound',
+      senderType: 'system',
+      content: describeChanges(changes),
+      status: 'sent',
+    })
+  }
+  await db
+    .update(conversations)
+    .set({ summary: cut(update.summary, 800) || chat.summary, summarizedAt: covered })
+    .where(eq(conversations.id, conversationId))
+  return true
 }

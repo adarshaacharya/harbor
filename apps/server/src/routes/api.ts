@@ -100,10 +100,10 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       )
     }
 
-    // The preview skips private notes so the list shows what the customer saw.
+    // The preview skips private notes and activity lines so the list shows what the customer saw.
     const lastVisible = (column: 'content' | 'sender_type' | "attachments->0->>'type'") =>
       sql.raw(`(select m.${column} from messages m where m.conversation_id = conversations.id
-        and not m.is_private order by m.created_at desc limit 1)`)
+        and not m.is_private and m.sender_type <> 'system' order by m.created_at desc limit 1)`)
 
     const rows = await db
       .select({

@@ -28,6 +28,7 @@ import {
   goalWaitTool,
   notifyWhenBackTool,
 } from '../goal-tools.ts'
+import { memoryForPrompt } from '../memory.ts'
 import {
   addLabelTool,
   addNoteTool,
@@ -38,6 +39,7 @@ import {
   placeOrderTool,
   scheduleFollowUpTool,
   searchKnowledgeTool,
+  searchPastChatsTool,
   searchProductsTool,
   sendPaymentLinkTool,
   sendProductPhotosTool,
@@ -64,6 +66,8 @@ Customer memory:
 - When the customer shares their name, address, city, sizes, preferences or similar details, call update-customer-profile with just the new or changed fields.
 - Use the profile below to personalise replies: greet them by name, suggest products in their known size.
 - Do not ask again for details already in the profile; confirm them instead, e.g. "Same address in Lalitpur?".
+- When a saved detail changes (new address, no longer wants something), save the new one and forget the old one.
+- Use "Earlier chats" and "Recent orders" below to pick up where things left off, e.g. ask how their last order went or follow up on something still open. Do not recite them back. Call search-past-chats when you need a detail from before.
 
 Orders:
 - When the customer wants to buy, make sure you know the exact variant and quantity, their name, phone number and delivery address. Take what you can from the profile and ask only for what is missing.
@@ -176,6 +180,11 @@ export const salesAgent = new Agent({
     const contactId = requestContext.get('contactId')
     const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
     const known = profile ? describeProfile(profile) : ''
+    const conversationId = requestContext.get('conversationId')
+    const remembered =
+      typeof contactId === 'string'
+        ? await memoryForPrompt(db, contactId, typeof conversationId === 'string' ? conversationId : undefined)
+        : ''
     const labelNames = (await db.select({ name: labels.name }).from(labels).orderBy(labels.name)).map((l) => l.name)
     const comment = requestContext.get('comment') as
       | {
@@ -197,7 +206,6 @@ export const salesAgent = new Agent({
       ? `FOLLOW-UP: the customer has not replied since the last business message. You planned this nudge about: ${followUp}. Write ONE short, warm message that makes it easy to continue (no pressure, no repeating everything). Reply with exactly SKIP only if the customer clearly declined, asked not to be contacted, or the matter is already settled; "I'll think about it" or silence is exactly when to nudge. The last user turn is a note about the silence, not the customer's words.`
       : ''
     // Goals: in live chat the AI may settle one; in a scheduled goal step it works on one.
-    const conversationId = requestContext.get('conversationId')
     const chatGoals: ChatGoal[] =
       typeof conversationId === 'string'
         ? (await activeGoals(db, conversationId)).map((g) => ({ id: g.id, objective: g.objective }))
@@ -234,19 +242,22 @@ export const salesAgent = new Agent({
       requestContext.get('channel') === 'email'
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
         : ''
+    // Stable parts first (shop, rules, then this customer's memory) so the provider's prompt cache keeps
+    // working across turns; what changes per run (comment, follow-up, goal, the team's answer) goes last.
     return [
       await shopInstructions(settings),
       BASE_INSTRUCTIONS,
       email,
+      limits,
+      `Team labels: ${labelNames.join(', ') || 'none yet'}`,
+      `Customer profile (what you saved about them; keep it current with update-customer-profile):\n${known || 'Nothing known yet.'}`,
+      remembered,
       commentRules,
       followUpRules,
       goalRules,
-      limits,
       ownerAnswer
         ? `THE TEAM ANSWERED: you asked the team "${ownerAnswer.question}" and they answered: "${ownerAnswer.answer}". Pass this on to the customer in your own words, in their language, and carry on from there (e.g. offer to place the order). Do not say it came from a system. The last user turn is a note about this, not the customer's words.`
         : '',
-      `Team labels: ${labelNames.join(', ') || 'none yet'}`,
-      `Customer profile:\n${known || 'Nothing known yet.'}`,
     ]
       .filter(Boolean)
       .join('\n\n')
@@ -264,6 +275,7 @@ export const salesAgent = new Agent({
       ...(requestContext.get('goal') ? { goalWaitTool, goalGiveUpTool } : {}),
       searchProductsTool,
       searchKnowledgeTool,
+      searchPastChatsTool,
       sendProductPhotosTool,
       updateCustomerProfileTool,
       placeOrderTool,

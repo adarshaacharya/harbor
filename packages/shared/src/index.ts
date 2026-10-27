@@ -378,6 +378,9 @@ export type CustomerProfile = {
   optedOut: boolean
 }
 
+/** One of a customer's chats with the AI's summary of it ('' until the chat has gone quiet once). */
+export type ContactChat = { id: string; channel: Channel; summary: string; lastMessageAt: Date | string | null }
+
 /** Customers page. Buyers have at least one order that was not cancelled; leads have none. */
 export const CONTACT_SEGMENTS = ['all', 'buyers', 'leads'] as const
 export type ContactSegment = (typeof CONTACT_SEGMENTS)[number]

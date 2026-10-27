@@ -109,7 +109,7 @@ function ProfileView({ profile, onEdit }: { profile: CustomerProfile; onEdit: ()
 
       <p className="flex items-start gap-1.5 rounded-md bg-ai-soft px-2.5 py-2 text-xs text-muted-foreground">
         <Brain className="mt-px size-3.5 shrink-0 text-ai" />
-        The AI reads this before every reply and saves new details itself.
+        The AI reads this before every reply and keeps it up to date after each chat. Its changes show in the chat.
       </p>
     </div>
   )

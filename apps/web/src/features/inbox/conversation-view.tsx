@@ -58,6 +58,7 @@ import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
 import { ExplainSheet } from './explain-sheet'
+import { PastChats } from './past-chats'
 import { AssigneePicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
 
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
@@ -454,6 +455,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
       </section>
       <CustomerPanel contactId={conversation.contact.id} />
       <CustomerOrders contactId={conversation.contact.id} conversationId={conversation.id} />
+      <PastChats contactId={conversation.contact.id} exceptId={conversation.id} />
     </div>
   )
 }

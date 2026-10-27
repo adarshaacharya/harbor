@@ -16,7 +16,14 @@ export { runLearningRound } from './agents/learning-agent.ts'
 export { runTodaysRound } from './agents/ops-agent.ts'
 export { resolveModel } from './agents/sales-agent.ts'
 export { ApprovalError, decideApproval } from './approvals.ts'
-export { REWRITE_MODES, type RewriteMode, rewriteDraft, suggestReply, summarizeChat } from './copilot.ts'
+export {
+  REWRITE_MODES,
+  type RewriteMode,
+  rememberChat,
+  rewriteDraft,
+  suggestReply,
+  summarizeChat,
+} from './copilot.ts'
 export { callTool } from './custom-tools.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { chatHistory } from './history.ts'

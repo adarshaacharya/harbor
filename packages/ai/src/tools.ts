@@ -34,6 +34,7 @@ import { PaymentError } from '@omni/payments'
 import { paymentLink } from '@omni/payments/service'
 import { formatMoney, MAX_MESSAGE_IMAGES } from '@omni/shared'
 import { z } from 'zod'
+import { searchPastChats } from './memory.ts'
 
 /** Request-context keys the worker sets before each agent run. */
 export type AgentContext = { conversationId: string; contactId: string }
@@ -188,7 +189,8 @@ export const updateCustomerProfileTool = createTool({
   description:
     'Save details the customer has clearly shared about themselves, so you remember them next time: ' +
     'name, email, phone, delivery address, city, preferred language, sizes, preferences or useful notes. ' +
-    'Only save what the customer actually said; never guess. Send only the fields that are new or changed.',
+    'Only save what the customer actually said; never guess. Send only the fields that are new or changed. ' +
+    'When a preference or note is no longer true, put a phrase from it in forget (and the new fact in preferences or notes).',
   inputSchema: z.object({
     name: z.string().max(200).optional(),
     email: z.string().max(200).optional(),
@@ -202,6 +204,11 @@ export const updateCustomerProfileTool = createTool({
       .describe('Sizes by product type, e.g. { "kurta": "XL", "shoes": "42" }'),
     preferences: z.array(z.string().max(120)).max(10).optional().describe('e.g. "likes red", "prefers cotton"'),
     notes: z.array(z.string().max(300)).max(5).optional().describe('e.g. "prefers cash on delivery"'),
+    forget: z
+      .array(z.string().min(3).max(120))
+      .max(5)
+      .optional()
+      .describe('Phrases from preferences or notes that are no longer true, e.g. "prefers cash on delivery"'),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async (input, context) => {
@@ -209,6 +216,31 @@ export const updateCustomerProfileTool = createTool({
     const saved = await mergeCustomerProfile(getDb(), fromContext(context, 'contactId'), input)
     return { ok: Boolean(saved) }
   },
+})
+
+export const searchPastChatsTool = createTool({
+  id: 'search-past-chats',
+  description:
+    "Search this customer's earlier chats for messages containing the words, e.g. to recall what they asked " +
+    'about or were promised before. The summaries of their latest chats are already above; use this for details.',
+  inputSchema: z.object({
+    query: z
+      .string()
+      .min(2)
+      .max(80)
+      .describe('One or two words that would appear in the message, e.g. "kurta" or "refund"'),
+  }),
+  outputSchema: z.object({
+    messages: z.array(z.object({ date: z.string(), from: z.string(), text: z.string() })),
+  }),
+  execute: async ({ query }, context) => ({
+    messages: await searchPastChats(
+      getDb(),
+      fromContext(context, 'contactId'),
+      query,
+      context.requestContext?.get('conversationId') as string | undefined,
+    ),
+  }),
 })
 
 export const placeOrderTool = createTool({

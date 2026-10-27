@@ -141,6 +141,10 @@ export const conversations = pgTable(
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     /** Last out-of-hours auto-reply, so a customer gets it once per closed spell, not on every message. */
     awaySentAt: timestamp('away_sent_at', { withTimezone: true }),
+    /** AI memory of the chat: a few lines kept up to date once it goes quiet, read in later chats. */
+    summary: text('summary').notNull().default(''),
+    /** Time of the last message the summary covers. */
+    summarizedAt: timestamp('summarized_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
