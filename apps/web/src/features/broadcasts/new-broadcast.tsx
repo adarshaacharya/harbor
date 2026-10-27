@@ -1,5 +1,7 @@
 import {
+  BROADCAST_GROUPS,
   type BroadcastAudience,
+  type BroadcastGroup,
   type BroadcastVariable,
   broadcastValue,
   createBroadcastBody,
@@ -42,7 +44,7 @@ import { TemplatePreview } from '@/features/templates/template-preview'
 import { audienceCountQuery, createBroadcast, inboxesQuery, labelsQuery, templatesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-type AudienceType = BroadcastAudience['type']
+type AudienceType = 'all' | 'group' | 'label'
 const SAMPLE_NAME = 'Sita Sharma'
 
 function variablesFor(template: MessageTemplate | undefined) {
@@ -70,7 +72,8 @@ const broadcastForm = z
     inboxId: z.string(),
     templateId: z.string().min(1, 'Choose an approved template'),
     variables: z.object({ header: z.array(variable).max(1), body: z.array(variable).max(20) }),
-    audienceType: z.enum(['all', 'buyers', 'leads', 'label']),
+    audienceType: z.enum(['all', 'group', 'label']),
+    group: z.enum(Object.keys(BROADCAST_GROUPS) as [BroadcastGroup, ...BroadcastGroup[]]),
     label: z.string().max(60),
     when: z.enum(['now', 'later']),
     scheduledAt: z.string(),
@@ -162,6 +165,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
       templateId: '',
       variables: variablesFor(undefined),
       audienceType: 'all' as AudienceType,
+      group: 'vip' as BroadcastGroup,
       label: labels[0]?.name ?? '',
       when: 'now' as 'now' | 'later',
       scheduledAt: '',
@@ -176,7 +180,11 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
   const invalid = (meta: { isBlurred: boolean; isValid: boolean }) => (meta.isBlurred || submitted) && !meta.isValid
 
   const audience: BroadcastAudience =
-    audienceType === 'label' ? { type: 'label', label: values.label } : { type: audienceType }
+    audienceType === 'label'
+      ? { type: 'label', label: values.label }
+      : audienceType === 'group'
+        ? { type: values.group }
+        : { type: 'all' }
   const { data: reach } = useQuery({
     ...audienceCountQuery(
       audience.type === 'label' ? { type: 'label', label: audience.label } : { type: audience.type },
@@ -292,8 +300,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                         {(
                           [
                             { value: 'all', label: 'All customers' },
-                            { value: 'buyers', label: 'Buyers', hint: 'ordered at least once' },
-                            { value: 'leads', label: 'Leads', hint: 'chatted, not ordered yet' },
+                            { value: 'group', label: 'A customer group', hint: 'VIP, at risk, window shoppers…' },
                             { value: 'label', label: 'Customers with a label' },
                           ] as const
                         ).map((o) => (
@@ -308,6 +315,27 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                       </RadioGroup>
                     )}
                   </form.Field>
+                  {audienceType === 'group' && (
+                    <form.Field name="group">
+                      {(field) => (
+                        <Select
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v as BroadcastGroup)}
+                        >
+                          <SelectTrigger aria-label="Customer group" className="ms-6.5 w-56">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(BROADCAST_GROUPS).map(([value, label]) => (
+                              <SelectItem key={value} value={value}>
+                                {label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </form.Field>
+                  )}
                   {audienceType === 'label' && (
                     <form.Field name="label">
                       {(field) => (

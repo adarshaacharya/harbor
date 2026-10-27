@@ -1,7 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
 import { audienceContacts, broadcasts, type Db, eq, inboxes, messageTemplates, sql } from '@omni/db'
 import {
+  BROADCAST_GROUPS,
   type BroadcastAudience,
+  type BroadcastGroup,
   type BroadcastItem,
   type BroadcastJob,
   createBroadcastBody,
@@ -81,7 +83,7 @@ const toItem = (r: Row): BroadcastItem => ({
 })
 
 const audienceQuery = z.object({
-  type: z.enum(['all', 'buyers', 'leads', 'label']),
+  type: z.enum(['all', 'label', ...(Object.keys(BROADCAST_GROUPS) as BroadcastGroup[])]),
   label: z.string().max(60).optional(),
 })
 

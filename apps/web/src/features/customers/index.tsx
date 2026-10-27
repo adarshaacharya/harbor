@@ -41,6 +41,7 @@ const EXTRA_TABS = {
   new: 'New',
   one_time: 'Bought once',
   lapsed: 'Lapsed',
+  window_shopper: 'Window shoppers',
   buyers: 'Buyers',
 } as const
 

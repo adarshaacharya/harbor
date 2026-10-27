@@ -1,4 +1,4 @@
-import type { BroadcastAudience, BroadcastItem } from '@omni/shared'
+import { BROADCAST_GROUPS, type BroadcastAudience, type BroadcastItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -20,7 +20,7 @@ const ROW_GRID =
 
 export function audienceText(a: BroadcastAudience) {
   if (a.type === 'label') return `Label: ${a.label}`
-  return { all: 'All customers', buyers: 'Buyers', leads: 'Leads' }[a.type]
+  return a.type === 'all' ? 'All customers' : BROADCAST_GROUPS[a.type]
 }
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0)

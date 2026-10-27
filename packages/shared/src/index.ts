@@ -491,6 +491,7 @@ export const CONTACT_SEGMENTS = [
   'at_risk',
   'lapsed',
   'due_soon',
+  'window_shopper',
   'buyers',
   'leads',
 ] as const
@@ -608,7 +609,23 @@ export function broadcastValue(variable: BroadcastVariable, contactName: string 
   return variable.source === 'first_name' ? (name.split(/\s+/)[0] ?? name) : name
 }
 
-export type BroadcastAudience = { type: 'all' | 'buyers' | 'leads' } | { type: 'label'; label: string }
+/** Customer groups a broadcast can go to (see segmentFilter), with how the picker names them. */
+export const BROADCAST_GROUPS = {
+  vip: 'VIP',
+  regular: 'Regular',
+  new: 'New',
+  one_time: 'Bought once',
+  at_risk: 'At risk',
+  lapsed: 'Lapsed',
+  window_shopper: 'Window shoppers',
+  due_soon: 'Due to order this week',
+  buyers: 'Buyers',
+  leads: 'Leads',
+} as const
+export type BroadcastGroup = keyof typeof BROADCAST_GROUPS
+const BROADCAST_GROUP_IDS = Object.keys(BROADCAST_GROUPS) as [BroadcastGroup, ...BroadcastGroup[]]
+
+export type BroadcastAudience = { type: 'all' | BroadcastGroup } | { type: 'label'; label: string }
 /** One source per variable, in order: a customer field or fixed text. */
 export type BroadcastVariable = { source: 'first_name' | 'name' | 'text'; text?: string }
 export type BroadcastVariables = { header: BroadcastVariable[]; body: BroadcastVariable[] }
@@ -627,7 +644,7 @@ export const createBroadcastBody = z.object({
     body: z.array(broadcastVariable).max(20).default([]),
   }),
   audience: z.discriminatedUnion('type', [
-    z.object({ type: z.enum(['all', 'buyers', 'leads']) }),
+    z.object({ type: z.enum(['all', ...BROADCAST_GROUP_IDS]) }),
     z.object({ type: z.literal('label'), label: z.string().min(1).max(60) }),
   ]),
   /** Later than now to schedule; left out to send right away. */
