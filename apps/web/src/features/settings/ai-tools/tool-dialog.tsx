@@ -405,9 +405,8 @@ function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => 
               )}
               <form.AppField name="secret">
                 {(field) => (
-                  <field.TextField
+                  <field.PasswordField
                     label={draft.auth === 'basic' ? 'username:password' : draft.auth === 'bearer' ? 'Token' : 'Key'}
-                    type="password"
                     autoComplete="off"
                     placeholder={existing?.hasSecret ? 'Saved · type to replace' : ''}
                   />

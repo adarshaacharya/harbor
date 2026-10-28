@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   ChartColumn,
+  CircleUser,
   Clock,
   Cpu,
   CreditCard,
@@ -63,6 +64,7 @@ export function Settings() {
     {
       title: 'You',
       items: [
+        { title: 'Profile', href: '/settings/profile', icon: CircleUser },
         { title: 'Notifications', href: '/settings/notifications', icon: Bell },
         { title: 'Appearance', href: '/settings/appearance', icon: Palette },
       ],

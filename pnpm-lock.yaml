@@ -326,6 +326,9 @@ importers:
 
   packages/ai:
     dependencies:
+      '@ai-sdk/typesafe-ai':
+        specifier: 3.0.18
+        version: 3.0.18(zod@4.6.7)
       '@mastra/ai-sdk':
         specifier: 1.10.6
         version: 1.10.6(@mastra/core@1.79.0(@opentelemetry/api@1.10.0)(ai@7.0.138(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
@@ -353,9 +356,6 @@ importers:
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
-      '@typesafe-ai/sdk':
-        specifier: ^0.7.0
-        version: 0.7.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -521,6 +521,12 @@ packages:
     engines: {node: '>=22'}
     peerDependencies:
       react: ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
+
+  '@ai-sdk/typesafe-ai@3.0.18':
+    resolution: {integrity: sha512-pUBBtnLc8T6im7KKAHZmGaMZK6jbdLYl8LnPUDJN6XRoocZ3Sl5a7Zx+gqyCCKIxeU1m2vSYPLWyoiCqcbDD+w==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -2824,10 +2830,6 @@ packages:
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
-  '@typesafe-ai/sdk@0.7.0':
-    resolution: {integrity: sha512-Yg3OZArCQMJx98ut8QVkhx3rFo9ON7pz8Hjzv8c3FGz69Sk8jYftLOlz+Wf6kq6jol/1m08aBnjRAzJr2x3GoQ==}
-    engines: {node: '>=22'}
-
   '@typescript/typescript-aix-ppc64@7.0.2':
     resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
     engines: {node: '>=16.20.0'}
@@ -4859,6 +4861,12 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
+  '@ai-sdk/typesafe-ai@3.0.18(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.27
+      '@ai-sdk/provider-utils': 5.0.59(zod@4.6.7)
+      zod: 4.6.7
+
   '@babel/code-frame@7.29.7':
     dependencies:
       '@babel/helper-validator-identifier': 7.29.7
@@ -6870,8 +6878,6 @@ snapshots:
   '@types/ws@8.18.2':
     dependencies:
       '@types/node': 26.6.5
-
-  '@typesafe-ai/sdk@0.7.0': {}
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true

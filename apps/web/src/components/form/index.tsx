@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -71,6 +72,32 @@ function TextField({
             input.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value,
           )
         }
+        aria-invalid={invalid}
+        {...input}
+      />
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {invalid && <FieldError errors={errors} />}
+    </Field>
+  )
+}
+
+/** A password, key or token, with a show/hide button. */
+function PasswordField({
+  label,
+  description,
+  className,
+  ...input
+}: Common & Omit<ComponentProps<typeof PasswordInput>, 'value' | 'onChange' | 'onBlur' | 'name' | 'id'>) {
+  const { field, invalid, errors } = useFieldError()
+  return (
+    <Field data-invalid={invalid} className={className}>
+      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+      <PasswordInput
+        id={field.name}
+        name={field.name}
+        value={(field.state.value as string | undefined) ?? ''}
+        onBlur={field.handleBlur}
+        onChange={(e) => field.handleChange(e.target.value)}
         aria-invalid={invalid}
         {...input}
       />
@@ -191,7 +218,7 @@ function FormError({ error }: { error: Error | null | undefined }) {
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField, TextareaField, SelectField, SwitchField },
+  fieldComponents: { TextField, PasswordField, TextareaField, SelectField, SwitchField },
   formComponents: { SubmitButton, FormError },
 })
 

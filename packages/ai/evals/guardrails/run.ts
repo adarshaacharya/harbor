@@ -8,12 +8,11 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { RequestContext } from '@mastra/core/request-context'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
-import { TypeSafeClient } from '@typesafe-ai/sdk'
 import { z } from 'zod'
 import { wrongPrices } from '../../src/guardrails/prices.ts'
 import { GUARD_QUESTIONS } from '../../src/guardrails/questions.ts'
 import { getMastra } from '../../src/index.ts'
-import { checksKeyOf } from '../../src/triage/jev.ts'
+import { checksKeyOf, jevClassifier } from '../../src/triage/jev.ts'
 
 type Case = {
   id: string
@@ -41,14 +40,14 @@ const questionOf = (c: Case) => (c.kind === 'trick' ? GUARD_QUESTIONS.trick : GU
 const truthOf = (c: Case) => (c.kind === 'trick' ? c.trick : c.unsupported) === true
 
 async function withJev(key: string, c: Case) {
-  const client = new TypeSafeClient({ apiKey: key })
   const started = Date.now()
-  const { answers, usage } = await client.systemOne({
-    // Plain JSON, the shape System One takes.
+  const { answers, usage } = await jevClassifier(key).decide({
+    // Plain JSON, the shape a classifier takes.
     state: JSON.parse(JSON.stringify(stateOf(c))),
-    questions: { flag: { type: 'noul', ...questionOf(c) } },
+    questions: { flag: { type: 'boolean', ...questionOf(c) } },
   })
-  return { p: answers.flag.noul, tokensIn: usage.input_tokens ?? 0, ms: Date.now() - started }
+  const flag = answers.flag as { type: string; probability?: number }
+  return { p: flag.probability ?? 0, tokensIn: usage.inputTokens ?? 0, ms: Date.now() - started }
 }
 
 async function withChatModel(c: Case) {

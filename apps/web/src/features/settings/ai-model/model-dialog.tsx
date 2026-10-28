@@ -198,7 +198,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
           {provider && provider !== 'custom' && (
             <form.AppField name="apiKey">
               {(field) => (
-                <field.TextField
+                <field.PasswordField
                   label={
                     <span className="flex w-full items-center justify-between gap-2">
                       API key
@@ -215,7 +215,6 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
                       )}
                     </span>
                   }
-                  type="password"
                   autoComplete="off"
                   placeholder={
                     provider === slot.saved.provider && slot.saved.keyHint

@@ -283,9 +283,8 @@ function ConnectForm({
           </form.AppField>
           <form.AppField name="accessToken">
             {(field) => (
-              <field.TextField
+              <field.PasswordField
                 label="Access token"
-                type="password"
                 autoComplete="off"
                 description="Checked with Meta before it is saved."
               />

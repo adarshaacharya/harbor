@@ -111,9 +111,8 @@ function ConnectBot() {
           <FieldGroup>
             <form.AppField name="token">
               {(field) => (
-                <field.TextField
+                <field.PasswordField
                   label="Bot token"
-                  type="password"
                   autoComplete="off"
                   placeholder="123456789:AA…"
                   description="Checked with Telegram and stored encrypted."

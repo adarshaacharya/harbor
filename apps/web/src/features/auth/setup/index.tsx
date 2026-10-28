@@ -71,9 +71,8 @@ export function Setup() {
             </form.AppField>
             <form.AppField name="password">
               {(field) => (
-                <field.TextField
+                <field.PasswordField
                   label="Password"
-                  type="password"
                   autoComplete="new-password"
                   maxLength={128}
                   description="At least 10 characters."

@@ -245,9 +245,8 @@ function EmailForm({ existing, onDone }: { existing?: EmailInboxPublic; onDone: 
 
         <form.AppField name="password">
           {(field) => (
-            <field.TextField
+            <field.PasswordField
               label={preset === 'custom' ? 'Password' : 'App password'}
-              type="password"
               autoComplete="off"
               placeholder={existing ? 'Enter it again to save changes' : undefined}
               description={current.help}

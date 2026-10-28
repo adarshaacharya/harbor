@@ -1,39 +1,59 @@
+import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
+import { Classifier } from '@mastra/core/classifier'
 import { type AiSettingsRow, decryptSecret } from '@omni/db'
-import { TypeSafeClient } from '@typesafe-ai/sdk'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
 import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
 
-const clients = new Map<string, TypeSafeClient>()
-const clientFor = (apiKey: string) => {
-  const client = clients.get(apiKey) ?? new TypeSafeClient({ apiKey })
-  clients.set(apiKey, client)
-  return client
+const MODEL = 'jev-latest'
+const classifiers = new Map<string, Classifier>()
+
+/**
+ * A Mastra classifier on TypeSafe's Jev with the shop's key, questions given per call. Mastra traces each call as
+ * a classifier span, so it shows in the Why? inspector.
+ */
+export function jevClassifier(apiKey: string) {
+  let classifier = classifiers.get(apiKey)
+  if (!classifier) {
+    classifier = new Classifier({ id: 'jev', model: createTypeSafeAi({ apiKey }).decisionModel(MODEL) })
+    classifiers.set(apiKey, classifier)
+  }
+  return classifier
 }
 
-/** The shop's TypeSafe key from Settings → AI model (never env), or undefined when quick checks are off. */
+/** The shop's TypeSafe key from Settings → AI model (never env), or undefined when Decisions are off. */
 export const checksKeyOf = (settings: AiSettingsRow) =>
   settings.checksKeyEncrypted ? decryptSecret(settings.checksKeyEncrypted) : undefined
 
-/** The quick checks with TypeSafe's Jev: one request, the four questions answered in parallel. */
+type Answer = { type: string; probability?: number; choice?: string; probabilities?: Record<string, number> }
+/** A refused question counts as "no": the app then behaves as if the check hadn't run. */
+const chance = (a: Answer | undefined) => (a?.type === 'boolean' ? (a.probability ?? 0) : 0)
+const yesNo = (q: { instructions: string; criteria: { true: string; false: string } }) => ({
+  type: 'boolean' as const,
+  ...q,
+})
+
+/** The quick checks with Jev: one request, the four questions answered in parallel (the eval runs these). */
 export async function triageWithJev(input: TriageInput, apiKey: string): Promise<TriageResult> {
   const started = Date.now()
-  const { answers, usage } = await clientFor(apiKey).systemOne({
+  const { answers, usage } = await jevClassifier(apiKey).decide({
     state: triageState(input),
     questions: {
-      needsReply: { type: 'noul', ...TRIAGE_QUESTIONS.needsReply },
-      handover: { type: 'noul', ...TRIAGE_QUESTIONS.handover },
-      memorable: { type: 'noul', ...TRIAGE_QUESTIONS.memorable },
+      needsReply: yesNo(TRIAGE_QUESTIONS.needsReply),
+      handover: yesNo(TRIAGE_QUESTIONS.handover),
+      memorable: yesNo(TRIAGE_QUESTIONS.memorable),
       intent: { type: 'choice', ...TRIAGE_QUESTIONS.intent },
     },
   })
+  const intent = answers.intent as Answer
+  const picked = (intent.choice ?? 'other') as TriageResult['intent']
   return {
-    needsReply: answers.needsReply.noul,
-    handover: answers.handover.noul,
-    memorable: answers.memorable.noul,
-    intent: answers.intent.choice,
-    intentConfidence: answers.intent.confidence,
-    inputTokens: usage.input_tokens ?? 0,
-    outputTokens: usage.output_tokens ?? 0,
+    needsReply: chance(answers.needsReply as Answer),
+    handover: chance(answers.handover as Answer),
+    memorable: chance(answers.memorable as Answer),
+    intent: picked,
+    intentConfidence: intent.probabilities?.[picked] ?? null,
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
     ms: Date.now() - started,
   }
 }
@@ -49,25 +69,24 @@ export async function decideWithJev(
   signal: AbortSignal,
   labels: LabelDefinition[] = [],
 ) {
-  const { answers, usage, model } = await clientFor(apiKey).systemOne(
-    {
-      state: triageState(input),
-      questions: {
-        needsReply: { type: 'noul', ...TRIAGE_QUESTIONS.needsReply },
-        handover: { type: 'noul', ...TRIAGE_QUESTIONS.handover },
-        memorable: { type: 'noul', ...TRIAGE_QUESTIONS.memorable },
-        ...Object.fromEntries(labels.map((l, i) => [`label${i}`, labelQuestion(l)])),
-      },
+  const result = await jevClassifier(apiKey).decide({
+    state: triageState(input),
+    abortSignal: signal,
+    maxRetries: 1,
+    questions: {
+      needsReply: yesNo(TRIAGE_QUESTIONS.needsReply),
+      handover: yesNo(TRIAGE_QUESTIONS.handover),
+      memorable: yesNo(TRIAGE_QUESTIONS.memorable),
+      ...Object.fromEntries(labels.map((l, i) => [`label${i}`, labelQuestion(l)])),
     },
-    { signal },
-  )
-  const chance = (key: string) => (answers as Record<string, { noul: number }>)[key]?.noul ?? 0
+  })
+  const answers = result.answers as Record<string, Answer>
   return {
-    needsReply: chance('needsReply'),
-    handover: chance('handover'),
-    memorable: chance('memorable'),
-    labels: Object.fromEntries(labels.map((l, i) => [l.name, chance(`label${i}`)])),
-    model,
-    inputTokens: usage.input_tokens ?? 0,
+    needsReply: chance(answers.needsReply),
+    handover: chance(answers.handover),
+    memorable: chance(answers.memorable),
+    labels: Object.fromEntries(labels.map((l, i) => [l.name, chance(answers[`label${i}`])])),
+    model: result.response?.modelId ?? MODEL,
+    inputTokens: result.usage.inputTokens ?? 0,
   }
 }

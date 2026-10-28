@@ -190,7 +190,11 @@ function thresholds(rows: Row[]) {
 const EVAL_LABELS = [
   { name: 'lead', description: 'Interested in a product, its price, size or stock, but has not ordered yet' },
   { name: 'order', description: 'Placing or confirming a new order, or changing one before it is delivered' },
-  { name: 'delivery', description: 'Asks where an order is or when it arrives, tracking, a late order, or delivery areas. Not a thank-you after it arrived' },
+  {
+    name: 'delivery',
+    description:
+      'Asks where an order is or when it arrives, tracking, a late order, or delivery areas. Not a thank-you after it arrived',
+  },
   { name: 'complaint', description: 'Unhappy: angry, sarcastic, insulting, or upset about a late or wrong order' },
   { name: 'refund', description: 'Wants their money back' },
   { name: 'exchange', description: 'Wants to swap something they bought for another size or color' },
@@ -210,7 +214,9 @@ async function labelsEval(key: string) {
     }),
   )
   console.log(`\n## Auto-labels with Jev · ${EVAL_LABELS.length} labels · ${cases.length} chats`)
-  console.log(`Cost $${((tokens * 0.042) / 1e6).toFixed(5)} ($${((tokens * 0.042) / 1e6 / cases.length).toFixed(7)} per message) · ${((Date.now() - started) / 1000).toFixed(1)} s`)
+  console.log(
+    `Cost $${((tokens * 0.042) / 1e6).toFixed(5)} ($${((tokens * 0.042) / 1e6 / cases.length).toFixed(7)} per message) · ${((Date.now() - started) / 1000).toFixed(1)} s`,
+  )
   for (const cut of [0.5, 0.7, 0.8, 0.9]) {
     let added = 0
     let wrong = 0
@@ -232,9 +238,14 @@ async function labelsEval(key: string) {
   }
   console.log('\nPer label at 0.8 (wrong / missed):')
   for (const l of EVAL_LABELS) {
-    const wrong = rows.filter(({ c, chances }) => (chances.get(l.name) ?? 0) >= 0.8 && !c.labels.includes(l.name) && !c.labelsMaybe?.includes(l.name))
+    const wrong = rows.filter(
+      ({ c, chances }) =>
+        (chances.get(l.name) ?? 0) >= 0.8 && !c.labels.includes(l.name) && !c.labelsMaybe?.includes(l.name),
+    )
     const missed = rows.filter(({ c, chances }) => c.labels.includes(l.name) && (chances.get(l.name) ?? 0) < 0.8)
-    console.log(`  ${l.name.padEnd(10)} wrong ${wrong.length} ${wrong.map((r) => `${r.c.id}(${(r.chances.get(l.name) ?? 0).toFixed(2)})`).join(' ')} · missed ${missed.length} ${missed.map((r) => `${r.c.id}(${(r.chances.get(l.name) ?? 0).toFixed(2)})`).join(' ')}`)
+    console.log(
+      `  ${l.name.padEnd(10)} wrong ${wrong.length} ${wrong.map((r) => `${r.c.id}(${(r.chances.get(l.name) ?? 0).toFixed(2)})`).join(' ')} · missed ${missed.length} ${missed.map((r) => `${r.c.id}(${(r.chances.get(l.name) ?? 0).toFixed(2)})`).join(' ')}`,
+    )
   }
 }
 

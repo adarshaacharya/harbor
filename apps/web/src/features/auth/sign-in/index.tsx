@@ -61,7 +61,7 @@ export function SignIn() {
               {(field) => <field.TextField label="Email" type="email" autoComplete="email" />}
             </form.AppField>
             <form.AppField name="password">
-              {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
+              {(field) => <field.PasswordField label="Password" autoComplete="current-password" />}
             </form.AppField>
             <form.SubmitButton>Sign in</form.SubmitButton>
           </FieldGroup>
