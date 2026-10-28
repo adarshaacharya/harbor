@@ -26,6 +26,7 @@ import {
 } from '@omni/db'
 import {
   type AiSettings,
+  aiChecksBody,
   aiEmbeddingBody,
   aiLimitBody,
   aiModelBody,
@@ -61,6 +62,7 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
   embeddingModel: row.embeddingModel,
   embeddingBaseUrl: row.embeddingBaseUrl,
   embeddingKeyHint: row.embeddingKeyHint,
+  checksKeyHint: row.checksKeyHint,
   modelReady: aiModelReady(row),
 })
 
@@ -244,6 +246,44 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     } catch (err) {
       return c.json({ ok: false, error: modelError(err) })
     }
+  })
+
+  // Quick checks (Jev): the key is the whole setting. Off clears it; a new key replaces the saved one.
+  app.put('/checks', can('update', 'Workspace'), zValidator('json', aiChecksBody), async (c) => {
+    const { provider, apiKey } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    if (provider && !apiKey && !saved.checksKeyEncrypted) return c.json({ error: 'Paste your TypeSafe key' }, 400)
+    const [row] = await db
+      .update(aiSettings)
+      .set(
+        !provider
+          ? { checksKeyEncrypted: null, checksKeyHint: null }
+          : apiKey
+            ? { checksKeyEncrypted: encryptSecret(apiKey), checksKeyHint: apiKey.slice(-4) }
+            : {},
+      )
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(toSettings(row))
+  })
+
+  // Checks a TypeSafe key by listing its models; a typed key is tried, else the saved one.
+  app.post('/checks/test', can('update', 'Workspace'), zValidator('json', aiChecksBody), async (c) => {
+    const { apiKey } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    const key = apiKey ?? (saved.checksKeyEncrypted ? decryptSecret(saved.checksKeyEncrypted) : undefined)
+    if (!key) return c.json({ ok: false, error: 'Paste your TypeSafe key' })
+    const res = await fetch('https://api.typesafe.ai/v1/models', {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => undefined)
+    if (!res) return c.json({ ok: false, error: 'Could not reach TypeSafe' })
+    return c.json(
+      res.ok
+        ? { ok: true }
+        : { ok: false, error: res.status === 401 ? 'The API key was not accepted' : `TypeSafe answered ${res.status}` },
+    )
   })
 
   // Teammates' copilot: rewrite a draft before sending.

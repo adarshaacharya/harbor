@@ -184,7 +184,7 @@ function thresholds(rows: Row[]) {
 
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
-  sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null limit 1`,
+  sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null order by checks_key_encrypted is null limit 1`,
 )
 const shop = shops[0]
 if (!shop) throw new Error('No shop has a chat model set up (Settings → AI model)')

@@ -565,6 +565,9 @@ export const aiSettings = pgTable('ai_settings', {
   embeddingBaseUrl: text('embedding_base_url'),
   embeddingKeyEncrypted: text('embedding_key_encrypted'),
   embeddingKeyHint: text('embedding_key_hint'),
+  /** TypeSafe key for the quick checks (Jev) run on each customer message; optional. */
+  checksKeyEncrypted: text('checks_key_encrypted'),
+  checksKeyHint: text('checks_key_hint'),
   /** Ready-made routines already added to this shop, so each is added once (deleted ones stay deleted). */
   installedTemplates: text('installed_templates').array().notNull().default(sql`'{}'::text[]`),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */

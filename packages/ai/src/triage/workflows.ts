@@ -1,6 +1,7 @@
 import { createStep, createWorkflow } from '@mastra/core/workflows'
+import { getAiSettingsCached, getDb } from '@omni/db'
 import { triageWithChatModel } from './chat-model.ts'
-import { triageWithJev } from './jev.ts'
+import { checksKeyOf, triageWithJev } from './jev.ts'
 import { triageInput, triageResult } from './questions.ts'
 
 /** Mastra workflows around the two ways of answering the quick checks, so the eval can run them as experiments. */
@@ -15,8 +16,8 @@ export const triageJevWorkflow = createWorkflow({
       inputSchema: triageInput,
       outputSchema: triageResult,
       execute: async ({ inputData }) => {
-        const key = process.env.TYPESAFE_API_KEY
-        if (!key) throw new Error('TYPESAFE_API_KEY is not set')
+        const key = checksKeyOf(await getAiSettingsCached(getDb()))
+        if (!key) throw new Error('Quick checks are off: add a TypeSafe key in Settings → AI model')
         return triageWithJev(inputData, key)
       },
     }),

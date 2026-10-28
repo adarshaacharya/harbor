@@ -8,16 +8,18 @@ import {
 } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { ChevronRight, type LucideIcon, MessageSquareText, Mic, Search } from 'lucide-react'
+import { ChevronRight, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import {
   aiSettingsQuery,
+  saveAiChecks,
   saveAiEmbedding,
   saveAiModel,
   saveAiVoice,
+  testAiChecks,
   testAiEmbedding,
   testAiModel,
   testAiVoice,
@@ -66,6 +68,9 @@ const labelOf = (providers: readonly { id: string; label: string }[], id: string
   providers.find((p) => p.id === id)?.label ?? id ?? ''
 const keyOf = (c: SlotChoice) => (c.apiKey ? { apiKey: c.apiKey } : {})
 const voiceProviders = VOICE_PROVIDERS.map((p) => ({ ...p, models: [p.model] }))
+const checksProviders = [
+  { id: 'typesafe', label: 'TypeSafe (Jev)', models: ['jev-latest'], keyUrl: 'https://console.typesafe.ai/keys' },
+]
 
 type Row = { slot: ModelSlot; icon: LucideIcon; use: string; value: string; missing?: boolean }
 
@@ -73,18 +78,18 @@ type Row = { slot: ModelSlot; icon: LucideIcon; use: string; value: string; miss
 function ModelList({ settings: s }: { settings: AiSettings }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<ModelSlot | null>(null)
-  // Search and voice notes reuse the replies key when they use the same provider.
+  // Search and voice notes reuse the writing model key when they use the same provider.
   const repliesKey = s.apiKeyHint ? s.provider : null
 
   const rows: Row[] = [
     {
-      icon: MessageSquareText,
-      use: 'Answers customers, writes drafts, runs routines',
+      icon: PenLine,
+      use: 'Writes replies, chat summaries and drafts; runs routines',
       value: s.modelReady ? `${labelOf(AI_PROVIDERS, s.provider)} · ${s.model}` : 'Not set up, so the AI can’t answer',
       missing: !s.modelReady,
       slot: {
-        title: 'Replies',
-        description: 'The main model. It costs the most, so pick by quality and price.',
+        title: 'Writing',
+        description: 'Writes everything customers and your team read. It costs the most, so pick by quality and price.',
         providers: AI_PROVIDERS,
         saved: { provider: s.provider, model: s.model, baseUrl: s.baseUrl, keyHint: s.apiKeyHint },
         sharedKeyProvider: null,
@@ -98,6 +103,27 @@ function ModelList({ settings: s }: { settings: AiSettings }) {
             baseUrl: c?.baseUrl ?? null,
             ...(c ? keyOf(c) : {}),
           }),
+      },
+    },
+    {
+      icon: Zap,
+      use: 'Decides what needs a reply, a person, a label or a memory update',
+      value: s.checksKeyHint ? 'On' : 'Off',
+      slot: {
+        title: 'Decisions',
+        description: 'Optional. Very cheap; without it, AI costs more.',
+        providers: checksProviders,
+        fixedModel: true,
+        saved: {
+          provider: s.checksKeyHint ? 'typesafe' : null,
+          model: null,
+          baseUrl: null,
+          keyHint: s.checksKeyHint,
+        },
+        sharedKeyProvider: null,
+        canTurnOff: true,
+        test: (c) => testAiChecks({ provider: 'typesafe', ...keyOf(c) }),
+        save: (c) => saveAiChecks({ provider: c ? 'typesafe' : null, ...(c ? keyOf(c) : {}) }),
       },
     },
     {

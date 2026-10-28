@@ -1250,6 +1250,8 @@ export type AiSettings = {
   embeddingModel: string | null
   embeddingBaseUrl: string | null
   embeddingKeyHint: string | null
+  /** Last four characters of the TypeSafe key for the quick checks; null when they are off. */
+  checksKeyHint: string | null
 }
 
 /** Embedding models for search by meaning, through Mastra's embedding router. */
@@ -1302,6 +1304,13 @@ export const aiVoiceBody = z.object({
   apiKey: z.string().trim().min(8).max(400).optional(),
 })
 export type AiVoiceBody = z.infer<typeof aiVoiceBody>
+
+/** Quick checks with TypeSafe's Jev. Provider null turns them off; leaving `apiKey` out keeps the saved key. */
+export const aiChecksBody = z.object({
+  provider: z.enum(['typesafe']).nullable(),
+  apiKey: z.string().trim().min(8).max(400).optional(),
+})
+export type AiChecksBody = z.infer<typeof aiChecksBody>
 
 export const updateAiSettingsBody = z.object({
   enabled: z.boolean().optional(),

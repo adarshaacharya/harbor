@@ -94,8 +94,10 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
     toast.success(message)
     onDone()
   }
+  const single = slot.providers.length === 1
   const form = useAppForm({
-    defaultValues: values(slot, slot.saved.provider),
+    // With one provider there is nothing to pick, so it is chosen and its picker hidden.
+    defaultValues: values(slot, slot.saved.provider ?? (single ? (slot.providers[0]?.id ?? null) : null)),
     validators: { onChange: rules },
     onSubmit: async ({ value }) => {
       setError(null)
@@ -112,7 +114,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
         setError(new Error(check.error))
         return
       }
-      finish(await slot.save(choice), `${slot.title} saved`)
+      finish(await slot.save(choice), `${slot.title}: saved`)
     },
   })
 
@@ -123,7 +125,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
   const turnOff = async () => {
     setTurningOff(true)
     try {
-      finish(await slot.save(null), `${slot.title} turned off`)
+      finish(await slot.save(null), `${slot.title}: turned off`)
     } catch (err) {
       setError(err as Error)
     } finally {
@@ -139,26 +141,28 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
           <DialogDescription>{slot.description}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
-          <form.AppField
-            name="provider"
-            listeners={{
-              onChange: ({ value }) => {
-                const next = values(slot, value)
-                form.setFieldValue('choice', next.choice)
-                form.setFieldValue('model', next.model)
-                form.setFieldValue('baseUrl', next.baseUrl)
-                setError(null)
-              },
-            }}
-          >
-            {(field) => (
-              <field.SelectField
-                label="Provider"
-                placeholder="Choose a provider"
-                options={slot.providers.map((p) => ({ value: p.id, label: p.label }))}
-              />
-            )}
-          </form.AppField>
+          {!single && (
+            <form.AppField
+              name="provider"
+              listeners={{
+                onChange: ({ value }) => {
+                  const next = values(slot, value)
+                  form.setFieldValue('choice', next.choice)
+                  form.setFieldValue('model', next.model)
+                  form.setFieldValue('baseUrl', next.baseUrl)
+                  setError(null)
+                },
+              }}
+            >
+              {(field) => (
+                <field.SelectField
+                  label="Provider"
+                  placeholder="Choose a provider"
+                  options={slot.providers.map((p) => ({ value: p.id, label: p.label }))}
+                />
+              )}
+            </form.AppField>
+          )}
 
           {provider === 'custom' && (
             <form.AppField name="baseUrl">
@@ -217,7 +221,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
                     provider === slot.saved.provider && slot.saved.keyHint
                       ? `Saved key ····${slot.saved.keyHint}`
                       : provider === slot.sharedKeyProvider
-                        ? 'Uses your replies key'
+                        ? 'Uses your writing model key'
                         : 'Paste your key'
                   }
                 />

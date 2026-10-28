@@ -85,6 +85,7 @@ const COLUMNS = [
   ['ai_settings', 'api_key_encrypted'],
   ['ai_settings', 'voice_key_encrypted'],
   ['ai_settings', 'embedding_key_encrypted'],
+  ['ai_settings', 'checks_key_encrypted'],
   ['push_keys', 'private_key_encrypted'],
   ['payment_providers', 'credentials_encrypted'],
   ['ai_tools', 'secret_encrypted'],

@@ -1,5 +1,6 @@
 import type {
   AddTeammateBody,
+  AiChecksBody,
   AiEmbeddingBody,
   AiLimitBody,
   AiModelBody,
@@ -578,6 +579,15 @@ export const saveAiVoice = (body: AiVoiceBody) =>
 
 export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
+
+export const saveAiChecks = (body: AiChecksBody) =>
+  request<AiSettings>('/ai/checks', { method: 'PUT', body: JSON.stringify(body) })
+
+export const testAiChecks = (body: AiChecksBody) =>
+  request<{ ok: true } | { ok: false; error: string }>('/ai/checks/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
 
 export const saveAiEmbedding = (body: AiEmbeddingBody) =>
   request<AiSettings>('/ai/embedding', { method: 'PUT', body: JSON.stringify(body) })
