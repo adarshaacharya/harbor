@@ -12,6 +12,17 @@ const signInForm = z.object({
   password: z.string().min(1, 'Enter your password'),
 })
 
+/**
+ * Where to go after signing in: the page they were sent from, only when it stays on this app (never an outside
+ * URL from the query string, including tricks like "/\\evil.com").
+ */
+export function afterSignIn(redirect?: string) {
+  if (!redirect?.startsWith('/')) return '/inbox'
+  const url = new URL(redirect, window.location.origin)
+  if (url.origin !== window.location.origin || url.pathname.startsWith('/sign-in')) return '/inbox'
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
 export function SignIn() {
   const navigate = useNavigate()
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
@@ -31,9 +42,8 @@ export function SignIn() {
       }
       // Connecting an AI app: the auth client is already taking them on to the consent page.
       if ((data as { redirect?: boolean } | null)?.redirect) return
-      // Only follow same-app paths, never an external URL from the query string.
-      const target = redirect?.startsWith('/') && !redirect.startsWith('//') ? redirect : '/inbox'
-      await navigate({ to: target, replace: true })
+      // `href`, not `to`: the saved path can carry its own query, like ?tab=usage.
+      await navigate({ href: afterSignIn(redirect), replace: true })
     },
   })
 
