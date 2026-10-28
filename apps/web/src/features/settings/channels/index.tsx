@@ -349,9 +349,7 @@ function ChannelRow({ inbox, onConnect }: { inbox: InboxItem; onConnect: (channe
   const health: { tone: 'ok' | 'off' | 'error'; text: string } = metaAccount
     ? metaAccount.connected
       ? { tone: 'ok', text: `Connected · token …${metaAccount.tokenHint} · ${lastMessage}` }
-      : metaAccount.serverToken
-        ? { tone: 'ok', text: `Using the server’s .env token · ${lastMessage}` }
-        : { tone: 'error', text: 'No access token: replies cannot be sent' }
+      : { tone: 'error', text: 'No access token: replies cannot be sent' }
     : !email
       ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
       : !email.connected
@@ -429,7 +427,7 @@ function ChannelRow({ inbox, onConnect }: { inbox: InboxItem; onConnect: (channe
           <Button variant="outline" size="sm" onClick={() => onConnect(inbox.channel as MetaChannel)}>
             {metaAccount.connected ? 'Update token' : 'Add access token'}
           </Button>
-          {(metaAccount.connected || metaAccount.serverToken) && (
+          {metaAccount.connected && (
             <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
               Disconnect
             </Button>

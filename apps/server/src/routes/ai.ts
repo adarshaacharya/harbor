@@ -11,6 +11,7 @@ import {
 } from '@omni/ai'
 import {
   type AiSettingsRow,
+  aiModelReady,
   aiMonthStatus,
   aiSettings,
   aiUsageReport,
@@ -60,8 +61,7 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
   embeddingModel: row.embeddingModel,
   embeddingBaseUrl: row.embeddingBaseUrl,
   embeddingKeyHint: row.embeddingKeyHint,
-  envEmbedding: process.env.OPENAI_API_KEY ? 'openai/text-embedding-3-small' : null,
-  envModel: process.env.AI_MODEL ?? 'deepseek/deepseek-flash',
+  modelReady: aiModelReady(row),
 })
 
 /** Provider errors can be long JSON; the first readable line is enough for the settings page. */
@@ -114,8 +114,11 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.put('/model', can('update', 'Workspace'), zValidator('json', aiModelBody), async (c) => {
     const { provider, model, baseUrl, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
-    // A new provider never inherits the old provider's key.
+    // A new provider never inherits the old provider's key, and keys are never read from env: it needs its own.
     const key = apiKey !== undefined ? apiKey : provider === saved.provider ? undefined : null
+    if (provider && provider !== 'custom' && apiKey === undefined && key === null) {
+      return c.json({ error: 'Enter the API key for this provider' }, 400)
+    }
     const [row] = await db
       .update(aiSettings)
       .set({
@@ -132,7 +135,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json(toSettings(row))
   })
 
-  // Checks a provider, model and key before saving. A blank key tests the saved one, then the env var.
+  // Checks a provider, model and key before saving. A blank key tests the saved one.
   app.post('/model/test', can('update', 'Workspace'), zValidator('json', aiModelBody), async (c) => {
     const { provider, model, baseUrl, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
@@ -183,7 +186,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         ? decryptSecret(saved.voiceKeyEncrypted)
         : saved.provider === provider && saved.apiKeyEncrypted
           ? decryptSecret(saved.apiKeyEncrypted)
-          : process.env[provider === 'groq' ? 'GROQ_API_KEY' : 'OPENAI_API_KEY'])
+          : undefined)
     if (!key) return c.json({ ok: false, error: 'Enter an API key' })
     const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1'
     const res = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` } }).catch(() => undefined)
@@ -220,7 +223,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json(toSettings(row))
   })
 
-  // Embeds a test sentence before saving. A blank key tests the saved one, then the chat key, then the env var.
+  // Embeds a test sentence before saving. A blank key tests the saved one, then the chat key.
   app.post('/embedding/test', can('update', 'Workspace'), zValidator('json', aiEmbeddingBody), async (c) => {
     const { provider, model, baseUrl, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
@@ -235,7 +238,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           ? saved.embeddingKeyEncrypted
           : null,
     })
-    if (!embedder) return c.json({ ok: false, error: 'Pick a provider and model, or set OPENAI_API_KEY on the server' })
+    if (!embedder) return c.json({ ok: false, error: 'Pick a provider and model, and enter its API key' })
     try {
       return c.json({ ok: true, dimensions: await testEmbedder(embedder) })
     } catch (err) {

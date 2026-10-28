@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { zValidator } from '@hono/zod-validator'
 import {
+  aiOn,
   and,
   contactIdentities,
   conversations,
@@ -122,8 +123,8 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
     // "ai" while the AI answers, "team" once a teammate handles the chat: the widget then stops promising
     // instant replies.
-    const aiOn = inbox.aiEnabled && (await getAiSettingsCached(db)).enabled
-    c.header('X-Chat-Mode', aiOn ? 'ai' : 'team')
+    const aiAnswers = inbox.aiEnabled && aiOn(await getAiSettingsCached(db))
+    c.header('X-Chat-Mode', aiAnswers ? 'ai' : 'team')
     if (!identity) return c.json([])
 
     const convIds = await db

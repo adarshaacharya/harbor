@@ -1,6 +1,7 @@
 import { generateReply } from '@omni/ai'
 import {
   aiLimitCached,
+  aiOn,
   and,
   asc,
   conversations,
@@ -33,7 +34,7 @@ async function skipReason(db: Db, f: FollowUp) {
   if (!row) return 'Chat was deleted'
   const { conversation, inbox } = row
   if (conversation.status === 'resolved') return 'Chat was resolved'
-  if (!conversation.aiEnabled || !inbox.aiEnabled || !(await getAiSettingsCached(db)).enabled)
+  if (!conversation.aiEnabled || !inbox.aiEnabled || !aiOn(await getAiSettingsCached(db)))
     return 'AI is off for this chat'
   if (conversation.windowExpiresAt && conversation.windowExpiresAt < new Date()) return 'Messaging window closed'
   const [lastInbound] = await db

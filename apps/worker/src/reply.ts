@@ -2,6 +2,7 @@ import { chatHistory, generateReply, handOver } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
   aiLimitCached,
+  aiOn,
   and,
   contactIdentities,
   conversations,
@@ -51,8 +52,8 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId))
   const [inbound] = await db.select().from(messages).where(eq(messages.id, messageId))
   if (!conversation?.aiEnabled || !inbound) return
-  // The master switch in Settings → AI assistant turns the AI off on every channel.
-  if (!(await getAiSettingsCached(db)).enabled) return
+  // The master switch in Settings → AI assistant turns the AI off on every channel, as does having no model.
+  if (!aiOn(await getAiSettingsCached(db))) return
 
   // When the customer sends several messages in a row, only the job for the newest one answers them all.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return

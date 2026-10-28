@@ -27,8 +27,8 @@ import {
   routineCron,
 } from '@omni/shared'
 import { z } from 'zod'
-import { resolveModel } from '../agents/sales-agent.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
+import { resolveModel } from '../model.ts'
 import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
 import { outreachTools, teamTools } from './team-tools.ts'

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
 import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@omni/channels'
-import { conversations, type Db, desc, encryptSecret, eq, inboxes, organizations, sql } from '@omni/db'
+import { conversations, type Db, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
 import {
   connectEmailBody,
   connectMetaBody,
@@ -21,25 +21,13 @@ import { can } from '../authorize.ts'
 type Stats = { chats30d: number; lastMessageAt: Date | string | null }
 
 /** Email passwords, access tokens and polling state stay on the server. */
-const ENV_TOKEN = {
-  whatsapp: 'WHATSAPP_ACCESS_TOKEN',
-  messenger: 'MESSENGER_PAGE_ACCESS_TOKEN',
-  instagram: 'INSTAGRAM_ACCESS_TOKEN',
-} as const
-
-function publicConfig(row: typeof inboxes.$inferSelect, singleShop = false): Record<string, unknown> {
+function publicConfig(row: typeof inboxes.$inferSelect): Record<string, unknown> {
   if ((META_CHANNELS as readonly string[]).includes(row.channel)) {
-    const { accessTokenEncrypted, tokenHint, businessAccountId, disconnectedAt } = row.config as MetaInboxConfig
+    const { accessTokenEncrypted, tokenHint, businessAccountId } = row.config as MetaInboxConfig
     return {
       connected: Boolean(accessTokenEncrypted),
       tokenHint: tokenHint ?? null,
       businessAccountId: businessAccountId ?? null,
-      // A single-shop install may still send with the token in .env (see metaCredentials).
-      serverToken:
-        !accessTokenEncrypted &&
-        !disconnectedAt &&
-        singleShop &&
-        Boolean(process.env[ENV_TOKEN[row.channel as keyof typeof ENV_TOKEN]]),
     } satisfies MetaInboxPublic
   }
   if (row.channel !== 'email') return row.config
@@ -57,13 +45,13 @@ function publicConfig(row: typeof inboxes.$inferSelect, singleShop = false): Rec
   } satisfies EmailInboxPublic & { connected: boolean }
 }
 
-const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats, singleShop = false): InboxItem => ({
+const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => ({
   id: row.id,
   channel: row.channel,
   name: row.name,
   externalAccountId: row.externalAccountId,
   aiEnabled: row.aiEnabled,
-  config: publicConfig(row, singleShop),
+  config: publicConfig(row),
   createdAt: row.createdAt.toISOString(),
   chats30d: stats?.chats30d ?? 0,
   lastMessageAt: stats?.lastMessageAt ? new Date(stats.lastMessageAt).toISOString() : null,
@@ -83,8 +71,7 @@ export function inboxRoutes({ db }: { db: Db }) {
       .leftJoin(conversations, eq(conversations.inboxId, inboxes.id))
       .groupBy(inboxes.id)
       .orderBy(desc(inboxes.createdAt))
-    const singleShop = (await db.$count(organizations)) <= 1
-    return c.json(rows.map((r) => toItem(r.inbox, r, singleShop)))
+    return c.json(rows.map((r) => toItem(r.inbox, r)))
   })
 
   // A widget inbox is identified by a public key that goes into the embed snippet.

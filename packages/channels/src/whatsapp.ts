@@ -264,7 +264,7 @@ export function createWhatsAppTemplates(config: WhatsAppConfig & { businessAccou
 
   async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (!config.accessToken || !config.businessAccountId) {
-      throw new Error('Connect WhatsApp first: set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID')
+      throw new Error('Connect WhatsApp first: add its access token and business account ID in Settings → Channels')
     }
     const url = path.startsWith('https://') ? path : `https://graph.facebook.com/${graphVersion}/${path}`
     const res = await fetch(url, {

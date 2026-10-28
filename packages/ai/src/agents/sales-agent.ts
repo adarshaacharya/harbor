@@ -1,10 +1,8 @@
 import { Agent } from '@mastra/core/agent'
-import type { MastraModelConfig } from '@mastra/core/llm'
 import { TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
 import {
   type AiSettingsRow,
   activeGoals,
-  decryptSecret,
   describeProfile,
   eq,
   getAiSettingsCached,
@@ -33,6 +31,7 @@ import {
 } from '../goal-tools.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
+import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
 import {
   addLabelTool,
@@ -154,22 +153,6 @@ async function shopInstructions(settings: AiSettingsRow) {
     )
   }
   return parts.join('\n\n')
-}
-
-/** The model saved in settings, or the AI_MODEL env var. Keys left blank fall back to the provider's env var. */
-export async function resolveModel(settings: AiSettingsRow): Promise<MastraModelConfig> {
-  if (!settings.provider || !settings.model) return process.env.AI_MODEL ?? 'deepseek/deepseek-flash'
-  const apiKey = settings.apiKeyEncrypted ? decryptSecret(settings.apiKeyEncrypted) : undefined
-  if (settings.provider === 'custom') {
-    return {
-      providerId: 'custom',
-      modelId: settings.model,
-      url: settings.baseUrl ?? undefined,
-      apiKey: apiKey ?? 'none',
-    }
-  }
-  const id: `${string}/${string}` = `${settings.provider}/${settings.model}`
-  return apiKey ? { id, apiKey } : id
 }
 
 /**

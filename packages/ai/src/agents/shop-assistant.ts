@@ -23,8 +23,8 @@ import { formatMoney, QUEUES, type SendMessageJob } from '@omni/shared'
 import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
 import { z } from 'zod'
 import { describeInsights } from '../insights.ts'
+import { resolveModel } from '../model.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
-import { resolveModel } from './sales-agent.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
 export type AssistantContext = {

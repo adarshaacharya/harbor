@@ -3,7 +3,6 @@ import { recordDirectCall } from './usage.ts'
 
 const BASE = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1' } as const
 const DEFAULT_MODEL = { openai: 'gpt-4o-mini-transcribe', groq: 'whisper-large-v3-turbo' } as const
-const ENV_KEY = { openai: 'OPENAI_API_KEY', groq: 'GROQ_API_KEY' } as const
 /** Both providers cap uploads at 25 MB. */
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
@@ -13,13 +12,13 @@ type VoiceSettings = {
   voiceKeyEncrypted: string | null
 }
 
-/** The key: the one saved for voice, else the AI model's key when it is the same provider, else the env var. */
+/** The key: the one saved for voice, else the AI model's key when it is the same provider. */
 function keyFor(s: VoiceSettings & { provider: string | null; apiKeyEncrypted: string | null }) {
   const provider = s.voiceProvider
   if (!provider) return undefined
   if (s.voiceKeyEncrypted) return decryptSecret(s.voiceKeyEncrypted)
   if (s.provider === provider && s.apiKeyEncrypted) return decryptSecret(s.apiKeyEncrypted)
-  return process.env[ENV_KEY[provider]]
+  return undefined
 }
 
 type TranscriptionBody = {

@@ -1,38 +1,21 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { aiSettings, knowledgeChunks, knowledgeSources } from './schema.ts'
 import { requireShopId } from './tenant.ts'
 
-// --- Secrets -------------------------------------------------------------------------------------
-
-function secretKey() {
-  const secret = process.env.BETTER_AUTH_SECRET
-  if (!secret) throw new Error('BETTER_AUTH_SECRET is not set')
-  return createHash('sha256').update(`${secret}:omni-secrets`).digest()
-}
-
-/** AES-256-GCM, stored as "v1.iv.tag.data" in base64url. Changing BETTER_AUTH_SECRET makes saved keys unreadable. */
-export function encryptSecret(plain: string) {
-  const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', secretKey(), iv)
-  const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()])
-  return ['v1', iv, cipher.getAuthTag(), data]
-    .map((p) => (typeof p === 'string' ? p : p.toString('base64url')))
-    .join('.')
-}
-
-export function decryptSecret(stored: string) {
-  const [version, iv, tag, data] = stored.split('.')
-  if (version !== 'v1' || !iv || !tag || !data) throw new Error('Unrecognised secret format')
-  const decipher = createDecipheriv('aes-256-gcm', secretKey(), Buffer.from(iv, 'base64url'))
-  decipher.setAuthTag(Buffer.from(tag, 'base64url'))
-  return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8')
-}
-
 // --- Settings ------------------------------------------------------------------------------------
 
 export type AiSettingsRow = typeof aiSettings.$inferSelect
+
+/**
+ * Whether a chat model is set up in Settings → AI model: a provider, a model and its saved key (a custom
+ * OpenAI-compatible server, like Ollama, may need none). Keys are only ever read from here, never from env.
+ */
+export const aiModelReady = (s: AiSettingsRow) =>
+  Boolean(s.provider && s.model && (s.provider === 'custom' || s.apiKeyEncrypted))
+
+/** Whether the AI may answer: switched on in Settings → AI assistant, with a model set up. */
+export const aiOn = (s: AiSettingsRow) => s.enabled && aiModelReady(s)
 
 export async function getAiSettings(db: Db): Promise<AiSettingsRow> {
   const [row] = await db.select().from(aiSettings)

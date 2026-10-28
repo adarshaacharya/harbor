@@ -34,12 +34,20 @@ pnpm dev               # server :3000, worker, web :5173
 
 The server applies migrations on start. After changing `packages/db/src/schema.ts`, run `pnpm db:generate` to create a new migration.
 
+## Keys and secrets
+
+AI keys (chat model, embeddings, voice notes), channel tokens, payment keys and bot tokens are entered in Settings and stored in the database, never read from `.env`. They are encrypted with AES-256-GCM using `ENCRYPTION_KEY`, and the settings pages only ever show their last four characters.
+
+To rotate the key: put the current one in `ENCRYPTION_KEYS_OLD`, set a new `ENCRYPTION_KEY`, run `pnpm --filter @omni/db secrets:rotate`, restart, then remove the old key.
+
 ## Connect WhatsApp
 
 1. Create a Meta developer app and add the WhatsApp product.
-2. Set `META_APP_SECRET`, `META_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN` in `.env`.
-3. Point the webhook to `https://<your-domain>/webhooks/whatsapp` with the same verify token, and subscribe to `messages`.
-4. Send a message to your number; it appears in the inbox and the AI replies.
+2. Set `META_APP_SECRET` and `META_VERIFY_TOKEN` in `.env`.
+3. Add the number and its access token in Settings → Channels.
+4. Point the webhook to `https://<your-domain>/webhooks/whatsapp` with the same verify token, and subscribe to `messages`.
+5. Choose an AI model and add its key in Settings → AI model.
+6. Send a message to your number; it appears in the inbox and the AI replies.
 
 For local testing, expose port 3000 with a tunnel such as Cloudflare Tunnel.
 

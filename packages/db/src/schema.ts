@@ -547,11 +547,11 @@ export const aiSettings = pgTable('ai_settings', {
   instructions: text('instructions').notNull().default(''),
   avoid: text('avoid').notNull().default(''),
   business: jsonb('business').$type<BusinessProfile>().notNull().default({}),
-  /** Null: use the AI_MODEL env var. */
+  /** Null until a model is chosen; the AI doesn't answer without one. */
   provider: text('provider').$type<AiProviderId>(),
   model: text('model'),
   baseUrl: text('base_url'),
-  /** Encrypted with a key derived from BETTER_AUTH_SECRET (see secrets.ts). */
+  /** Encrypted with ENCRYPTION_KEY (see secrets.ts). */
   apiKeyEncrypted: text('api_key_encrypted'),
   apiKeyHint: text('api_key_hint'),
   /** Speech-to-text for voice notes: null = off. */

@@ -126,8 +126,8 @@ export function createMetaMessagingAdapter(
 
   function token() {
     if (!config.accessToken) {
-      const name = channel === 'messenger' ? 'MESSENGER_PAGE_ACCESS_TOKEN' : 'INSTAGRAM_ACCESS_TOKEN'
-      throw new ChannelError(`${name} is not configured`, true)
+      const name = channel === 'messenger' ? 'Facebook Page' : 'Instagram account'
+      throw new ChannelError(`No access token for this ${name}: add it in Settings → Channels`, true)
     }
     return config.accessToken
   }

@@ -17,9 +17,9 @@ import {
 } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { z } from 'zod'
-import { resolveModel } from './agents/sales-agent.ts'
 import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'
+import { resolveModel } from './model.ts'
 import type { ReplyPhotos } from './tools.ts'
 
 /** A plain helper agent on the shop's model, without the sales tools. Instructions come with each call. */

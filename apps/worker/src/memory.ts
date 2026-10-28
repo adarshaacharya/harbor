@@ -15,7 +15,7 @@ const LOOKBACK_MS = 30 * 24 * 60 * 60_000
 
 /**
  * Recent chats with messages the AI has not remembered yet that are quiet, or busy for hours, newest first.
- * Shops with the AI switched off are left out (a shop without settings has it on).
+ * Shops with the AI switched off, or without a model set up, are left out.
  */
 async function dueChats(db: Db) {
   const now = Date.now()
@@ -25,7 +25,8 @@ async function dueChats(db: Db) {
     .leftJoin(aiSettings, eq(aiSettings.shopId, conversations.shopId))
     .where(
       and(
-        sql`coalesce(${aiSettings.enabled}, true)`,
+        eq(aiSettings.enabled, true),
+        sql`${aiSettings.model} is not null and (${aiSettings.provider} = 'custom' or ${aiSettings.apiKeyEncrypted} is not null)`,
         gt(conversations.lastMessageAt, new Date(now - LOOKBACK_MS)),
         sql`${conversations.lastMessageAt} > coalesce(${conversations.summarizedAt}, 'epoch'::timestamptz)`,
         or(

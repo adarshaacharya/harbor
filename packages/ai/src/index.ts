@@ -10,11 +10,11 @@ import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 import { copilotAgent } from './copilot.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
+import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
 
 // Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
 export { toAISdkStream } from '@mastra/ai-sdk'
-export { resolveModel } from './agents/sales-agent.ts'
 export { ApprovalError, decideApproval } from './approvals.ts'
 export {
   REWRITE_MODES,
@@ -30,6 +30,7 @@ export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
+export { resolveModel } from './model.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export {
   addRoutineFromTemplate,
@@ -86,7 +87,11 @@ export function getMastra(): Mastra {
         copilot: copilotAgent,
         modelCheck: modelCheckAgent,
       },
-      workflows: { runRoutine: runRoutineWorkflow },
+      workflows: {
+        runRoutine: runRoutineWorkflow,
+        triageJev: triageJevWorkflow,
+        triageChatModel: triageChatModelWorkflow,
+      },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
       // Poll for due schedules from startup (schedules are created by the server process).
       ...(runsSchedules ? { scheduler: { enabled: true } } : {}),

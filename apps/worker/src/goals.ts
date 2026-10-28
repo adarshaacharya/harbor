@@ -2,6 +2,7 @@ import { generateReply } from '@omni/ai'
 import {
   addGoalEvent,
   aiLimitCached,
+  aiOn,
   and,
   conversations,
   type Db,
@@ -152,7 +153,7 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
   if (quiet) return later(quiet)
 
   // A teammate took over (or the AI is off): the goal waits for them.
-  if (!conversation.aiEnabled || !row.inboxAi || !(await getAiSettingsCached(db)).enabled) {
+  if (!conversation.aiEnabled || !row.inboxAi || !aiOn(await getAiSettingsCached(db))) {
     await addGoalEvent(db, goal.id, 'waiting', 'AI is off in this chat, so a teammate is handling it')
     return later(new Date(Date.now() + goal.gapHours * HOUR))
   }

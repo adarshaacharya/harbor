@@ -2,9 +2,6 @@ import { ModelRouterEmbeddingModel } from '@mastra/core/llm'
 import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached } from '@omni/db'
 import { recordDirectCall } from './usage.ts'
 
-/** Used when a shop has not picked an embedding model and the server has an OpenAI key. */
-const DEFAULT_EMBEDDING = 'openai/text-embedding-3-small'
-
 /** Inputs are cut to this many characters; well inside every provider's token limit. */
 const MAX_CHARS = 6_000
 
@@ -12,17 +9,14 @@ export type Embedder = { id: string; model: ModelRouterEmbeddingModel }
 
 /**
  * The shop's embedding model, or undefined when none is set up (then search falls back to words).
- * Key: the saved embedding key, else the chat key when it is the same provider, else the provider's env var.
+ * Key: the saved embedding key, else the chat key when it is the same provider. Never an env var: without a
+ * key the model router would read one, so a provider other than a custom server needs a saved key.
  */
 export function embedderFor(settings: AiSettingsRow): Embedder | undefined {
   const provider = settings.embeddingProvider
-  if (!provider) {
-    return process.env.OPENAI_API_KEY
-      ? { id: DEFAULT_EMBEDDING, model: new ModelRouterEmbeddingModel(DEFAULT_EMBEDDING) }
-      : undefined
-  }
-  if (!settings.embeddingModel) return undefined
+  if (!provider || !settings.embeddingModel) return undefined
   const saved = settings.embeddingKeyEncrypted ?? (settings.provider === provider ? settings.apiKeyEncrypted : null)
+  if (!saved && provider !== 'custom') return undefined
   const apiKey = saved ? decryptSecret(saved) : undefined
   return {
     id: `${provider}/${settings.embeddingModel}`,

@@ -70,9 +70,8 @@ export function SettingsTemplates() {
         <div className="rounded-xl border border-dashed px-4 py-3.5 text-muted-foreground">
           <p className="font-medium text-foreground">WhatsApp is not connected yet</p>
           <p className="mt-0.5">
-            Add <code className="rounded bg-muted px-1 font-mono text-xs">WHATSAPP_ACCESS_TOKEN</code> and{' '}
-            <code className="rounded bg-muted px-1 font-mono text-xs">WHATSAPP_BUSINESS_ACCOUNT_ID</code> to the
-            server’s .env, restart, then press Sync. Templates you already made in WhatsApp Manager will show up here.
+            Add your WhatsApp number’s access token and business account ID in Settings → Channels, then press Sync.
+            Templates you already made in WhatsApp Manager will show up here.
           </p>
         </div>
       )}

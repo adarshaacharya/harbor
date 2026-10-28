@@ -73,9 +73,9 @@ export class AiUsageExporter implements ObservabilityExporter {
     const span = event.exportedSpan
     // The first agent run in a trace is the one the work was started for.
     if (span.type !== SpanType.AGENT_RUN || this.runs.has(span.traceId)) return
-    // Spans start inside the request or job, so the shop it runs in is still known here.
+    // Spans start inside the request or job, so the shop it runs in is still known here. Eval runs aren't spend.
     const shopId = currentShopId()
-    if (!shopId) return
+    if (!shopId || span.requestContext?.eval) return
     this.runs.set(span.traceId, {
       shopId,
       agent: span.entityId ?? span.name,

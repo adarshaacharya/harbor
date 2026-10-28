@@ -1234,24 +1234,22 @@ export type AiSettings = {
   /** Topics to avoid and cases that always go to a person. */
   avoid: string
   business: BusinessProfile
-  /** Null means the server's AI_MODEL env var is used. */
+  /** Null until a model is chosen in Settings → AI model; the AI doesn't answer without one. */
   provider: AiProviderId | null
   model: string | null
   baseUrl: string | null
   /** Last four characters of the saved key, never the key itself. */
   apiKeyHint: string | null
-  /** The model the server falls back to when no provider is saved, e.g. "deepseek/deepseek-flash". */
-  envModel: string
+  /** A provider, model and (except for a custom server) its key are saved, so the AI can answer. */
+  modelReady: boolean
   voiceProvider: 'openai' | 'groq' | null
   voiceModel: string | null
   voiceKeyHint: string | null
-  /** Null means the server default (see envEmbedding). */
+  /** Null means no embedding model: search matches words only. */
   embeddingProvider: EmbeddingProviderId | null
   embeddingModel: string | null
   embeddingBaseUrl: string | null
   embeddingKeyHint: string | null
-  /** "openai/text-embedding-3-small" when the server has OPENAI_API_KEY, else null: no embedding model yet. */
-  envEmbedding: string | null
 }
 
 /** Embedding models for search by meaning, through Mastra's embedding router. */
@@ -1280,7 +1278,7 @@ export const EMBEDDING_PROVIDERS = [
 export type EmbeddingProviderId = (typeof EMBEDDING_PROVIDERS)[number]['id']
 const EMBEDDING_PROVIDER_IDS = EMBEDDING_PROVIDERS.map((p) => p.id) as [EmbeddingProviderId, ...EmbeddingProviderId[]]
 
-/** Saving `apiKey` replaces the stored key; leaving it out keeps it; null removes it. Provider null = server default. */
+/** Saving `apiKey` replaces the stored key; leaving it out keeps it; null removes it. Provider null = no embeddings. */
 export const aiEmbeddingBody = z
   .object({
     provider: z.enum(EMBEDDING_PROVIDER_IDS).nullable(),
@@ -1595,8 +1593,6 @@ export type MetaInboxPublic = {
   connected: boolean
   tokenHint: string | null
   businessAccountId: string | null
-  /** No token saved here, but a single-shop install sends with the one in .env. */
-  serverToken: boolean
 }
 
 export const AGENT_STATUSES = ['online', 'away'] as const

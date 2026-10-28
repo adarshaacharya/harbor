@@ -1,4 +1,5 @@
 import {
+  aiOn,
   and,
   autoAssign,
   conversations,
@@ -29,7 +30,7 @@ export async function routeInbound(db: Db, boss: PgBoss, conversationId: string,
     .set({ status: 'canceled', note: 'Customer replied' })
     .where(and(eq(followUps.conversationId, conversationId), eq(followUps.status, 'scheduled')))
   const workspace = await getWorkspace(db)
-  const aiReplying = aiEnabled && (await getAiSettingsCached(db)).enabled
+  const aiReplying = aiEnabled && aiOn(await getAiSettingsCached(db))
   if (workspace.autoAssign === 'all' || (workspace.autoAssign === 'needed' && !aiReplying)) {
     await autoAssign(db, conversationId)
   }

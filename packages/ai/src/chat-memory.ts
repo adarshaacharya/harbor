@@ -2,6 +2,7 @@ import type { MastraMemory } from '@mastra/core/memory'
 import { Memory } from '@mastra/memory'
 import { and, asc, conversations, type Db, desc, eq, gt, inArray, messages, ne } from '@omni/db'
 import { describeFiles } from './history.ts'
+import { shopModel } from './model.ts'
 
 /**
  * The AI's memory of each chat: a Mastra thread per conversation (resource = the customer) with Observational
@@ -12,6 +13,8 @@ import { describeFiles } from './history.ts'
 export const chatMemory = new Memory({
   options: {
     observationalMemory: {
+      // The shop's own model and saved key. Left on "auto", the observer picks a model by id and its key from env.
+      model: shopModel,
       // Shop chats are short next to coding sessions; start observing well before the 30k-token default.
       observation: { messageTokens: 6_000 },
     },
