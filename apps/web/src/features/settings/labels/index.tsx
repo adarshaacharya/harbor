@@ -1,6 +1,6 @@
 import { type LabelBody, type LabelItem, labelBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MoreHorizontal, Pencil, Plus, Sparkles, Tag, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Plus, Sparkles, Tag, Trash2, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -29,7 +29,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { createLabel, deleteLabel, labelsQuery, updateLabel } from '@/lib/api'
+import { aiSettingsQuery, createLabel, deleteLabel, labelsQuery, updateLabel } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
 
@@ -47,11 +47,18 @@ const SWATCHES = [
 ]
 
 // The server's rules; an empty description is sent as null.
-const labelForm = z.object({
-  name: labelBody.shape.name,
-  color: labelBody.shape.color,
-  description: labelBody.shape.description.unwrap().unwrap(),
-})
+const labelForm = z
+  .object({
+    name: labelBody.shape.name,
+    color: labelBody.shape.color,
+    description: labelBody.shape.description.unwrap().unwrap(),
+    autoApply: z.boolean(),
+  })
+  // The description is what the AI goes by when it adds the label.
+  .refine((v) => !v.autoApply || v.description.trim(), {
+    message: 'Say when it applies, so the AI knows when to add it',
+    path: ['description'],
+  })
 
 export function SettingsLabels() {
   const { data: labels = [], isPending } = useQuery(labelsQuery)
@@ -118,6 +125,12 @@ function LabelRow({ label, canManage, onEdit }: { label: LabelItem; canManage: b
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2">
           <span className="truncate font-medium text-foreground">{label.name}</span>
+          {label.autoApply && (
+            <span className="inline-flex h-4.5 shrink-0 items-center gap-1 rounded-[5px] bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
+              <Zap className="size-2.5" />
+              Auto
+            </span>
+          )}
           {label.createdBy === 'ai' && (
             <span className="inline-flex h-4.5 shrink-0 items-center gap-1 rounded-[5px] bg-ai-soft px-1.5 text-[11px] font-medium text-ai">
               <Sparkles className="size-2.5" />
@@ -217,11 +230,18 @@ function LabelForm({ label, onDone }: { label: LabelItem | null; onDone: () => v
       name: label?.name ?? '',
       color: label?.color ?? SWATCHES[0] ?? '#3B82F6',
       description: label?.description ?? '',
+      autoApply: label?.autoApply ?? false,
     },
     validators: { onChange: labelForm },
     onSubmit: ({ value }) =>
-      save.mutateAsync({ name: value.name.trim(), color: value.color, description: value.description.trim() || null }),
+      save.mutateAsync({
+        name: value.name.trim(),
+        color: value.color,
+        description: value.description.trim() || null,
+        autoApply: value.autoApply,
+      }),
   })
+  const { data: ai } = useQuery(aiSettingsQuery)
 
   return (
     <form.AppForm>
@@ -271,7 +291,19 @@ function LabelForm({ label, onDone }: { label: LabelItem | null; onDone: () => v
               <field.TextField
                 label="Description"
                 maxLength={200}
-                placeholder="Optional, e.g. Buys in bulk for a shop"
+                placeholder="When it applies, e.g. Wants to buy in bulk to resell"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="autoApply">
+            {(field) => (
+              <field.SwitchField
+                label="Add automatically"
+                description={
+                  ai?.checksKeyHint
+                    ? 'The AI adds it to chats that fit the description.'
+                    : 'Needs Decisions, in Settings → AI model.'
+                }
               />
             )}
           </form.AppField>

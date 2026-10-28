@@ -256,6 +256,8 @@ export const labels = pgTable(
     name: text('name').notNull(),
     color: text('color').notNull().default('#8B8B8B'),
     description: text('description'),
+    /** Added to chats by the Decisions model when it is sure the description fits. */
+    autoApply: boolean('auto_apply').notNull().default(false),
     /** 'ai' when the AI invented the label while tagging a chat, so the team can review it. */
     createdBy: senderTypeEnum('created_by').notNull().default('user'),
     createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),

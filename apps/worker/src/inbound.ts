@@ -1,6 +1,7 @@
-import { transcribe } from '@omni/ai'
+import { decideOnMessage, transcribe } from '@omni/ai'
 import type { ChannelAdapter, InboundMessage } from '@omni/channels'
 import {
+  aiOn,
   and,
   contactIdentities,
   contacts,
@@ -8,6 +9,7 @@ import {
   type Db,
   desc,
   eq,
+  getAiSettingsCached,
   ilike,
   inArray,
   inboxes,
@@ -96,8 +98,13 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   const stored = await storeInboundMessage(db, item, attachments)
   // A bare STOP/START only changes broadcast consent; the AI does not answer it.
   const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
+  const hasContent = Boolean(item.text || attachments.length > 0)
+  const aiAnswers = Boolean(stored?.aiEnabled) && aiOn(await getAiSettingsCached(db))
+  // Chats the AI won't answer still get the Decisions model's labels and memory check; the reply job does it
+  // for the rest, once the customer stops typing.
+  if (stored && !consent && hasContent && !aiAnswers) await decideOnMessage(db, stored.conversationId, stored.messageId)
   // Photos wake the AI too: it cannot see them, but it can ask what the customer is looking for.
-  if (stored?.aiEnabled && !consent && (item.text || attachments.length > 0)) {
+  if (stored?.aiEnabled && !consent && hasContent) {
     await boss.send(
       QUEUES.aiReply,
       { conversationId: stored.conversationId, messageId: stored.messageId } satisfies AiReplyJob,

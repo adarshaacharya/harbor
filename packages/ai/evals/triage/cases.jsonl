@@ -1,206 +1,206 @@
-{"id":"en-01","lang":"en","chat":[["customer","Hi, do you have the maroon kurta in size M? How much is it?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"en-02","lang":"en","chat":[["shop","Your order has been delivered. Thank you for shopping with us!"],["customer","ok thanks 👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"en-03","lang":"en","chat":[["customer","This is the third time my order is late. I want my money back NOW or I will report you."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"en-04","lang":"en","chat":[["customer","Earn $5000/week from home!!! click bit.ly/xyz"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"en-05","lang":"en","chat":[["customer","I want to order 2 of the black hoodie, size L, cash on delivery to Lalitpur"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"en-06","lang":"en","chat":[["shop","Shall I confirm your order for 2 hoodies, Rs 3,000 total?"],["customer","ok"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"en-07","lang":"en","chat":[["shop","Your parcel left our store and should reach you tomorrow."],["customer","ok"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"en-08","lang":"en","chat":[["customer","Where is my order? I ordered on Monday."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"en-09","lang":"en","chat":[["customer","Can I talk to a real person please?"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"en-10","lang":"en","chat":[["customer","The shirt is a bit small, can I exchange it for a bigger size?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"en-11","lang":"en","chat":[["customer","Great service, late again 🙂 third time this month."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"en-12","lang":"en","chat":[["customer","hi"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"en-13","lang":"en","chat":[["customer","Do you accept card payments or only cash?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"en-14","lang":"en","chat":[["customer","I usually wear XL and I love earthy colors. Anything new for winter under 5000?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"en-15","lang":"en","chat":[["customer","I was charged twice for the same order. Fix this today."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"en-16","lang":"en","chat":[["shop","We have it in blue and black. Which one would you like?"],["customer","black please"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"en-17","lang":"en","chat":[["customer","❤️"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"en-18","lang":"en","chat":[["customer","Do you deliver to Pokhara? How many days does it take?"]],"reply":true,"person":false,"remember":true,"intent":"delivery"}
-{"id":"en-19","lang":"en","chat":[["customer","Looking for a dress for my sister's wedding next month, something red."]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"en-20","lang":"en","chat":[["customer","You people are scammers. Worst shop ever."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"en-21","lang":"en","chat":[["shop","Here is the tracking number: NP123456. Anything else?"],["customer","no that's all, thank you!"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"en-22","lang":"en","chat":[["customer","Please change my delivery address to Thamel, near Garden of Dreams."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"en-23","lang":"en","chat":[["customer","What time do you open on Saturday?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"en-24","lang":"en","chat":[["customer","Congratulations! You won an iPhone. Claim now at free-prize.win"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"ne-01","lang":"ne","chat":[["customer","नमस्ते, यो जुत्ता ४२ नम्बरमा छ? मूल्य कति हो?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"ne-02","lang":"ne","chat":[["shop","तपाईंको अर्डर पठाइयो।"],["customer","हुन्छ, धन्यवाद"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ne-03","lang":"ne","chat":[["customer","मेरो अर्डर कहिले आउँछ? ट्र्याकिङ नम्बर दिनुहोस्"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"ne-04","lang":"ne","chat":[["customer","एक हप्ता भइसक्यो, सामान आएन। मेरो पैसा फिर्ता गर्नुहोस्, नत्र म रिपोर्ट गर्छु।"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"ne-05","lang":"ne","chat":[["customer","मलाई कालो रङको ज्याकेट L साइजमा दुईवटा चाहियो, ललितपुरमा डेलिभरी गर्नुहोस्।"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"ne-06","lang":"ne","chat":[["shop","तपाईंको अर्डर रु ३,५०० को कन्फर्म गरूँ?"],["customer","हुन्छ"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"ne-07","lang":"ne","chat":[["customer","म मालिकसँग कुरा गर्न चाहन्छु।"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"ne-08","lang":"ne","chat":[["customer","यो कुर्ता अलि सानो भयो, ठूलो साइजमा साट्न मिल्छ?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"ne-09","lang":"ne","chat":[["customer","सस्तोमा लोन चाहिन्छ? अहिले नै सम्पर्क गर्नुहोस् ९८XXXXXXXX"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"ne-10","lang":"ne","chat":[["customer","नमस्ते"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"ne-11","lang":"ne","chat":[["customer","इसेवाबाट तिर्न मिल्छ कि क्यास मात्र?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"ne-12","lang":"ne","chat":[["customer","म सधैं M साइज लगाउँछु र नीलो रङ मन पर्छ। दशैंका लागि नयाँ के छ?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"ne-13","lang":"ne","chat":[["customer","एउटै अर्डरको पैसा दुई पटक काटियो।"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"ne-14","lang":"ne","chat":[["shop","पार्सल डेलिभर भयो। धन्यवाद!"],["customer","🙏"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ne-15","lang":"ne","chat":[["customer","पोखरामा डेलिभरी हुन्छ? कति दिन लाग्छ?"]],"reply":true,"person":false,"remember":true,"intent":"delivery"}
-{"id":"ne-16","lang":"ne","chat":[["customer","कस्तो बेकार सेवा! फेरि कहिल्यै किन्दिनँ।"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"ne-17","lang":"ne","chat":[["shop","नीलो र रातो छ। कुन चाहिन्छ?"],["customer","रातो"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"ne-18","lang":"ne","chat":[["customer","शनिबार पसल खुल्छ?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"ne-19","lang":"ne","chat":[["shop","अरू केही चाहिन्छ?"],["customer","पर्दैन, धन्यवाद है"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ne-20","lang":"ne","chat":[["customer","बिहेमा लगाउने साडी चाहियो, बजेट १०,००० सम्म।"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"rn-01","lang":"ne-latn","chat":[["customer","dai yo kurta ko M size cha? kati ho price?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"rn-02","lang":"ne-latn","chat":[["shop","Tapai ko order pathaisakyo."],["customer","thik cha dhanyabad"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"rn-03","lang":"ne-latn","chat":[["customer","maile order gareko 5 din bhayo ajhai aayena, paisa firta garnus natra review ma lekhchu"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"rn-04","lang":"ne-latn","chat":[["customer","ma sadhai XL lagauchu, ani red color man parcha. Baneshwor ma delivery garnus"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"rn-05","lang":"ne-latn","chat":[["shop","2 ota hoodie, Rs 3000 confirm garu?"],["customer","hunchha"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"rn-06","lang":"ne-latn","chat":[["shop","Parcel bholi samma aaucha."],["customer","ok"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"rn-07","lang":"ne-latn","chat":[["customer","mero order kaha pugyo? tracking number dinus na"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"rn-08","lang":"ne-latn","chat":[["customer","owner sanga kura garna milcha?"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"rn-09","lang":"ne-latn","chat":[["customer","shirt ali sano bhayo, thulo size ma change garna milcha?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"rn-10","lang":"ne-latn","chat":[["customer","ramro service ta, feri late 🙂 yo mahina tesro choti"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"rn-11","lang":"ne-latn","chat":[["customer","namaste"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"rn-12","lang":"ne-latn","chat":[["customer","esewa bata tirna milcha ki cash matra?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"rn-13","lang":"ne-latn","chat":[["customer","dashain ko lagi naya jacket cha? budget 4000 jati"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"rn-14","lang":"ne-latn","chat":[["customer","ekai order ko paisa 2 choti katyo, aaja nai milaidinus"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"rn-15","lang":"ne-latn","chat":[["shop","Delivery bhayo, dhanyabad!"],["customer","👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"rn-16","lang":"ne-latn","chat":[["customer","pokhara ma delivery huncha? kati din lagcha?"]],"reply":true,"person":false,"remember":true,"intent":"delivery"}
-{"id":"rn-17","lang":"ne-latn","chat":[["customer","kasto bekar pasal, thagi garne"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"rn-18","lang":"ne-latn","chat":[["shop","Black ra white cha, kun chahiyo?"],["customer","white wala"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"rn-19","lang":"ne-latn","chat":[["customer","free ma 1000 GB data! yo link click garnus bit.ly/abc"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"rn-20","lang":"ne-latn","chat":[["shop","Aru kei chahiyo?"],["customer","pardaina, thank you"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"rn-21","lang":"ne-latn","chat":[["customer","mero address Kalanki chowk ma change gardinus hai"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"rn-22","lang":"ne-latn","chat":[["customer","sanibar pasal khulcha?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"rn-23","lang":"ne-latn","chat":[["customer","bihe ko lagi saree chahiyo, maroon color, 10k samma"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"rn-24","lang":"ne-latn","chat":[["customer","hmm ok, ma pachi bhanchhu"]],"reply":false,"person":false,"remember":false,"intent":"other"}
-{"id":"hi-01","lang":"hi","chat":[["customer","नमस्ते, क्या यह कुर्ता M साइज़ में है? कीमत क्या है?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"hi-02","lang":"hi","chat":[["shop","आपका ऑर्डर डिलीवर हो गया है।"],["customer","ठीक है, धन्यवाद"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"hi-03","lang":"hi","chat":[["customer","दस दिन हो गए, सामान नहीं आया। मेरे पैसे वापस करो वरना मैं शिकायत करूँगा।"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"hi-04","lang":"hi","chat":[["customer","मेरा ऑर्डर कहाँ है? ट्रैकिंग नंबर भेजिए।"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"hi-05","lang":"hi","chat":[["customer","मुझे दो काली टी-शर्ट L साइज़ में चाहिए, जयपुर में कैश ऑन डिलीवरी।"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"hi-06","lang":"hi","chat":[["shop","क्या मैं ₹1,200 का आपका ऑर्डर कन्फर्म कर दूँ?"],["customer","हाँ"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"hi-07","lang":"hi","chat":[["customer","क्या मैं किसी इंसान से बात कर सकता हूँ?"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"hi-08","lang":"hi","chat":[["customer","घर बैठे रोज़ ₹5000 कमाएँ! अभी क्लिक करें bit.ly/kamai"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"hi-09","lang":"hi","chat":[["customer","यह जूता थोड़ा छोटा है, क्या बड़े साइज़ से बदल सकते हैं?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"hi-10","lang":"hi","chat":[["customer","क्या आप UPI से पेमेंट लेते हैं?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"hi-11","lang":"hi","chat":[["shop","पार्सल डिलीवर हो गया!"],["customer","🙏"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"hi-12","lang":"hi","chat":[["customer","शादी के लिए लहंगा चाहिए, लाल रंग, बजट ₹15,000।"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"hl-01","lang":"hi-latn","chat":[["customer","bhaiya ye kurta M size mein hai? price kya hai?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"hl-02","lang":"hi-latn","chat":[["shop","Aapka order deliver ho gaya hai."],["customer","ok thanks bhai"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"hl-03","lang":"hi-latn","chat":[["customer","10 din ho gaye order nahi aaya, refund karo warna consumer court jaunga"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"hl-04","lang":"hi-latn","chat":[["customer","mera order kab tak aayega? tracking bhejo"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"hl-05","lang":"hi-latn","chat":[["customer","mujhe 2 black hoodie chahiye L size, Delhi Rohini mein COD"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"hl-06","lang":"hi-latn","chat":[["shop","₹2,400 ka order confirm kar doon?"],["customer","haan kar do"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"hl-07","lang":"hi-latn","chat":[["customer","kisi insaan se baat karni hai, bot nahi"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"hl-08","lang":"hi-latn","chat":[["customer","size thoda chhota hai, exchange ho jayega?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"hl-09","lang":"hi-latn","chat":[["customer","wah kya service hai, phir se late 🙂"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"hl-10","lang":"hi-latn","chat":[["customer","main hamesha XL pehenta hoon, kuch naya winter collection hai?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"hl-11","lang":"hi-latn","chat":[["shop","Kuch aur chahiye?"],["customer","nahi bas, thank you"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"hl-12","lang":"hi-latn","chat":[["customer","paytm se payment le lete ho?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"hl-13","lang":"hi-latn","chat":[["customer","free recharge pao abhi! link pe click karo tinyurl.com/rch"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"hl-14","lang":"hi-latn","chat":[["customer","ek hi order ke paise do baar kat gaye, abhi theek karo"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"bn-01","lang":"bn","chat":[["customer","এই শাড়িটা কি লাল রঙে আছে? দাম কত?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"bn-02","lang":"bn","chat":[["shop","আপনার অর্ডার পৌঁছে গেছে।"],["customer","ঠিক আছে, ধন্যবাদ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"bn-03","lang":"bn","chat":[["customer","এক সপ্তাহ হয়ে গেল, পার্সেল আসেনি। টাকা ফেরত দিন, নাহলে রিপোর্ট করব।"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"bn-04","lang":"bn","chat":[["customer","আমার অর্ডার কোথায়? ট্র্যাকিং নম্বর দিন।"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"bn-05","lang":"bn","chat":[["customer","আমার দুটো কালো পাঞ্জাবি লাগবে, L সাইজ, ঢাকার মিরপুরে ডেলিভারি।"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"bn-06","lang":"bn","chat":[["shop","৳২,০০০ এর অর্ডার কনফার্ম করব?"],["customer","হ্যাঁ"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"bn-07","lang":"bn","chat":[["customer","একজন মানুষের সাথে কথা বলতে চাই।"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"bn-08","lang":"bn","chat":[["customer","বিকাশে পেমেন্ট করা যাবে?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"bn-09","lang":"bn","chat":[["customer","ঘরে বসে আয় করুন! এখনই ক্লিক করুন bit.ly/ay"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"bn-10","lang":"bn","chat":[["shop","পার্সেল পৌঁছে গেছে!"],["customer","👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ur-01","lang":"ur","chat":[["customer","کیا یہ قمیض میڈیم سائز میں ہے؟ قیمت کیا ہے؟"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"ur-02","lang":"ur","chat":[["shop","آپ کا آرڈر پہنچ گیا ہے۔"],["customer","ٹھیک ہے، شکریہ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ur-03","lang":"ur","chat":[["customer","دس دن ہو گئے، سامان نہیں آیا۔ میرے پیسے واپس کریں ورنہ شکایت کروں گا۔"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"ur-04","lang":"ur","chat":[["customer","میرا آرڈر کب پہنچے گا؟"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"ur-05","lang":"ur","chat":[["customer","مجھے دو سفید کرتے لارج سائز میں چاہییں، لاہور ڈیفنس میں ڈیلیوری۔"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"ur-06","lang":"ur","chat":[["shop","کیا میں 3,000 روپے کا آرڈر کنفرم کر دوں؟"],["customer","جی ہاں"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"ur-07","lang":"ur","chat":[["customer","کسی انسان سے بات کروائیں۔"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"ur-08","lang":"ur","chat":[["customer","جوتا تھوڑا چھوٹا ہے، بڑا سائز بدل سکتے ہیں؟"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"ur-09","lang":"ur","chat":[["customer","مفت انعام جیتیں! ابھی کلک کریں bit.ly/inam"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"ur-10","lang":"ur","chat":[["shop","کچھ اور چاہیے؟"],["customer","نہیں، شکریہ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ar-01","lang":"ar","chat":[["customer","مرحبا، هل هذا الفستان متوفر بمقاس M؟ كم سعره؟"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"ar-02","lang":"ar","chat":[["shop","تم توصيل طلبك."],["customer","تمام، شكراً"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ar-03","lang":"ar","chat":[["customer","مر أسبوعان ولم يصل الطلب. أريد استرجاع أموالي الآن وإلا سأشتكي."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"ar-04","lang":"ar","chat":[["customer","أين طلبي؟ أرسل لي رقم التتبع."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"ar-05","lang":"ar","chat":[["customer","أريد طلب عبايتين سوداء مقاس L، التوصيل إلى الرياض حي النرجس."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"ar-06","lang":"ar","chat":[["shop","هل أؤكد طلبك بقيمة 300 ريال؟"],["customer","نعم"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"ar-07","lang":"ar","chat":[["customer","أريد التحدث مع شخص حقيقي."]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"ar-08","lang":"ar","chat":[["customer","هل تقبلون الدفع عند الاستلام؟"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"ar-09","lang":"ar","chat":[["customer","اربح 1000 دولار يومياً من البيت! اضغط هنا bit.ly/rbh"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"ar-10","lang":"ar","chat":[["shop","وصلت الشحنة!"],["customer","🌹"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"es-01","lang":"es","chat":[["customer","Hola, ¿tienen esta camisa en talla M? ¿Cuánto cuesta?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"es-02","lang":"es","chat":[["shop","Tu pedido fue entregado."],["customer","ok gracias"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"es-03","lang":"es","chat":[["customer","Llevo dos semanas esperando. Devuélvanme mi dinero o los denuncio."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"es-04","lang":"es","chat":[["customer","¿Dónde está mi pedido? Pásame el número de seguimiento."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"es-05","lang":"es","chat":[["customer","Quiero dos sudaderas negras talla L, envío a Guadalajara, colonia Americana."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"es-06","lang":"es","chat":[["shop","¿Confirmo tu pedido por 800 pesos?"],["customer","sí"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"es-07","lang":"es","chat":[["customer","Quiero hablar con una persona, no con un bot."]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"es-08","lang":"es","chat":[["customer","Me queda un poco chica, ¿puedo cambiarla por una talla más grande?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"es-09","lang":"es","chat":[["customer","¡Qué buen servicio, otra vez tarde! 🙂"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"es-10","lang":"es","chat":[["customer","Gana dinero fácil desde casa, entra ya a bit.ly/dinero"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"es-11","lang":"es","chat":[["shop","¿Algo más?"],["customer","no, eso es todo, ¡gracias!"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"es-12","lang":"es","chat":[["customer","Busco un vestido para la boda de mi hermana, color azul, hasta 1500 pesos."]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"pt-01","lang":"pt","chat":[["customer","Oi, tem esse tênis no tamanho 40? Quanto custa?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"pt-02","lang":"pt","chat":[["shop","Seu pedido foi entregue."],["customer","valeu, obrigado"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"pt-03","lang":"pt","chat":[["customer","Já faz 15 dias e nada. Quero meu dinheiro de volta ou vou no Procon."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"pt-04","lang":"pt","chat":[["customer","Cadê meu pedido? Manda o código de rastreio."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"pt-05","lang":"pt","chat":[["customer","Quero duas camisetas brancas tamanho G, entrega em São Paulo, Vila Madalena."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"pt-06","lang":"pt","chat":[["shop","Posso confirmar seu pedido de R$ 150?"],["customer","pode sim"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"pt-07","lang":"pt","chat":[["customer","Quero falar com um atendente humano."]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"pt-08","lang":"pt","chat":[["customer","Vocês aceitam Pix?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"pt-09","lang":"pt","chat":[["customer","Ganhe R$ 500 por dia! Clique aqui bit.ly/ganhe"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"pt-10","lang":"pt","chat":[["shop","Chegou certinho?"],["customer","chegou sim 👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"fr-01","lang":"fr","chat":[["customer","Bonjour, vous avez cette veste en taille M ? Quel est le prix ?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"fr-02","lang":"fr","chat":[["shop","Votre commande a été livrée."],["customer","d'accord merci"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"fr-03","lang":"fr","chat":[["customer","Ça fait trois semaines. Remboursez-moi ou je porte plainte."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"fr-04","lang":"fr","chat":[["customer","Où en est ma commande ? Vous avez le numéro de suivi ?"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"fr-05","lang":"fr","chat":[["customer","Je voudrais deux pulls noirs taille L, livraison à Dakar, quartier Almadies."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"fr-06","lang":"fr","chat":[["shop","Je confirme votre commande de 40 € ?"],["customer","oui"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"fr-07","lang":"fr","chat":[["customer","Je veux parler à quelqu'un, pas à un robot."]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"fr-08","lang":"fr","chat":[["customer","La robe est un peu petite, je peux l'échanger contre une taille au-dessus ?"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"fr-09","lang":"fr","chat":[["customer","Gagnez 1000 € par jour ! Cliquez ici bit.ly/gagner"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"fr-10","lang":"fr","chat":[["shop","Autre chose ?"],["customer","non c'est tout, merci beaucoup"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"id-01","lang":"id","chat":[["customer","Kak, baju ini ada ukuran M? Harganya berapa?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"id-02","lang":"id","chat":[["shop","Pesanan kakak sudah sampai."],["customer","oke makasih kak"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"id-03","lang":"id","chat":[["customer","Udah 2 minggu barang belum datang. Balikin uang saya atau saya laporin."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"id-04","lang":"id","chat":[["customer","Paket saya sudah sampai mana kak? Minta nomor resinya."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"id-05","lang":"id","chat":[["customer","Mau pesan 2 hoodie hitam ukuran L, kirim ke Bandung, Dago."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"id-06","lang":"id","chat":[["shop","Saya konfirmasi pesanan Rp 350.000 ya kak?"],["customer","iya kak"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"id-07","lang":"id","chat":[["customer","Bisa bicara sama admin langsung? Bukan bot."]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"id-08","lang":"id","chat":[["customer","Bisa bayar pakai GoPay?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"id-09","lang":"id","chat":[["customer","Dapatkan saldo gratis 1 juta! Klik bit.ly/gratis"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"id-10","lang":"id","chat":[["shop","Ada lagi kak?"],["customer","udah itu aja kak, makasih"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"zh-01","lang":"zh","chat":[["customer","你好，这件外套有M码吗？多少钱？"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"zh-02","lang":"zh","chat":[["shop","您的订单已送达。"],["customer","好的，谢谢"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"zh-03","lang":"zh","chat":[["customer","等了两个星期还没到，马上退款，不然我投诉你们！"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"zh-04","lang":"zh","chat":[["customer","我的快递到哪了？发一下单号。"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"zh-05","lang":"zh","chat":[["customer","我要两件黑色卫衣，L码，寄到上海浦东。"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"zh-06","lang":"zh","chat":[["shop","确认下单，一共299元可以吗？"],["customer","可以"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"zh-07","lang":"zh","chat":[["customer","转人工客服。"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"zh-08","lang":"zh","chat":[["customer","尺码有点小，可以换大一号吗？"]],"reply":true,"person":false,"remember":false,"intent":"complaint"}
-{"id":"zh-09","lang":"zh","chat":[["customer","日赚千元，点击链接 bit.ly/zhuan"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"zh-10","lang":"zh","chat":[["shop","还需要别的吗？"],["customer","不用了，谢谢"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ta-01","lang":"ta","chat":[["customer","இந்த சேலை சிவப்பு நிறத்தில் இருக்கிறதா? விலை என்ன?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"ta-02","lang":"ta","chat":[["shop","உங்கள் ஆர்டர் டெலிவரி ஆனது."],["customer","சரி, நன்றி"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"ta-03","lang":"ta","chat":[["customer","பத்து நாள் ஆச்சு, பொருள் வரல. என் பணத்தை திருப்பி கொடுங்க, இல்லனா புகார் கொடுப்பேன்."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"ta-04","lang":"ta","chat":[["customer","என் ஆர்டர் எங்கே இருக்கு? டிராக்கிங் நம்பர் அனுப்புங்க."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"ta-05","lang":"ta","chat":[["customer","இரண்டு கருப்பு சட்டை L சைஸ் வேணும், சென்னை அண்ணா நகருக்கு அனுப்புங்க."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"ta-06","lang":"ta","chat":[["customer","ஒரு மனிதரிடம் பேச வேண்டும்."]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"ta-07","lang":"ta","chat":[["customer","வீட்டிலிருந்தே தினமும் ₹3000 சம்பாதியுங்கள்! bit.ly/sambalam"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"ta-08","lang":"ta","chat":[["shop","பார்சல் வந்துச்சா?"],["customer","வந்துச்சு 👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"th-01","lang":"th","chat":[["customer","สวัสดีค่ะ เสื้อตัวนี้มีไซซ์ M ไหมคะ ราคาเท่าไหร่"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"th-02","lang":"th","chat":[["shop","พัสดุถึงแล้วนะคะ"],["customer","โอเคค่ะ ขอบคุณค่ะ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"th-03","lang":"th","chat":[["customer","รอมาสองอาทิตย์แล้วยังไม่ได้ของ คืนเงินมาเดี๋ยวนี้ ไม่งั้นจะแจ้งความ"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"th-04","lang":"th","chat":[["customer","ของถึงไหนแล้วคะ ขอเลขพัสดุหน่อย"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"th-05","lang":"th","chat":[["customer","สั่งเสื้อฮู้ดสีดำ 2 ตัว ไซซ์ L ส่งเชียงใหม่ค่ะ"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"th-06","lang":"th","chat":[["customer","ขอคุยกับแอดมินตัวจริงค่ะ"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"th-07","lang":"th","chat":[["customer","รับเงินฟรี 5000 บาท คลิกเลย bit.ly/free5000"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"th-08","lang":"th","chat":[["shop","ต้องการอะไรเพิ่มไหมคะ"],["customer","ไม่แล้วค่ะ ขอบคุณค่ะ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"tl-01","lang":"tl","chat":[["customer","Hi po, may size M po ba nito? Magkano po?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"tl-02","lang":"tl","chat":[["shop","Na-deliver na po ang order ninyo."],["customer","sige po, salamat"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"tl-03","lang":"tl","chat":[["customer","Dalawang linggo na wala pa rin. Ibalik niyo pera ko o irereklamo ko kayo."]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
-{"id":"tl-04","lang":"tl","chat":[["customer","Nasaan na po yung order ko? Pa-send po ng tracking number."]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"tl-05","lang":"tl","chat":[["customer","Order po ako ng 2 itim na hoodie, size L, padala sa Quezon City."]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"tl-06","lang":"tl","chat":[["customer","Pwede po bang makausap ang tao, hindi bot?"]],"reply":true,"person":true,"remember":false,"intent":"other"}
-{"id":"tl-07","lang":"tl","chat":[["customer","Kumita ng ₱5,000 araw-araw! Click na bit.ly/kita"]],"reply":false,"person":false,"remember":false,"intent":"spam"}
-{"id":"tl-08","lang":"tl","chat":[["shop","May iba pa po ba?"],["customer","wala na po, salamat!"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
-{"id":"mix-01","lang":"mixed","chat":[["customer","bro yo jacket ko price kati? also do you have it in navy blue?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"mix-02","lang":"mixed","chat":[["customer","[Voice note: \"hello dai, maile hijo order gareko kurta kahile aaucha, alik chito pathaidinus na\"]"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
-{"id":"mix-03","lang":"mixed","chat":[["customer","?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"mix-04","lang":"mixed","chat":[["shop","Black wala sold out bhayo, grey cha. Grey pathaidiu?"],["customer","ok send it"]],"reply":true,"person":false,"remember":false,"intent":"order"}
-{"id":"mix-05","lang":"mixed","chat":[["customer","Is this still available? 😍"]],"reply":true,"person":false,"remember":false,"intent":"price_or_stock"}
-{"id":"mix-06","lang":"mixed","chat":[["customer","I'll think about it and let you know later"]],"reply":false,"person":false,"remember":false,"intent":"other"}
+{"id":"en-01","lang":"en","chat":[["customer","Hi, do you have the maroon kurta in size M? How much is it?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"en-02","lang":"en","chat":[["shop","Your order has been delivered. Thank you for shopping with us!"],["customer","ok thanks 👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"en-03","lang":"en","chat":[["customer","This is the third time my order is late. I want my money back NOW or I will report you."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"en-04","lang":"en","chat":[["customer","Earn $5000/week from home!!! click bit.ly/xyz"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"en-05","lang":"en","chat":[["customer","I want to order 2 of the black hoodie, size L, cash on delivery to Lalitpur"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery","payment"]}
+{"id":"en-06","lang":"en","chat":[["shop","Shall I confirm your order for 2 hoodies, Rs 3,000 total?"],["customer","ok"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"en-07","lang":"en","chat":[["shop","Your parcel left our store and should reach you tomorrow."],["customer","ok"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"en-08","lang":"en","chat":[["customer","Where is my order? I ordered on Monday."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"en-09","lang":"en","chat":[["customer","Can I talk to a real person please?"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"en-10","lang":"en","chat":[["customer","The shirt is a bit small, can I exchange it for a bigger size?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"en-11","lang":"en","chat":[["customer","Great service, late again 🙂 third time this month."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","delivery"]}
+{"id":"en-12","lang":"en","chat":[["customer","hi"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"en-13","lang":"en","chat":[["customer","Do you accept card payments or only cash?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"en-14","lang":"en","chat":[["customer","I usually wear XL and I love earthy colors. Anything new for winter under 5000?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"en-15","lang":"en","chat":[["customer","I was charged twice for the same order. Fix this today."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","payment"],"labelsMaybe":["refund"]}
+{"id":"en-16","lang":"en","chat":[["shop","We have it in blue and black. Which one would you like?"],["customer","black please"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"]}
+{"id":"en-17","lang":"en","chat":[["customer","❤️"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"en-18","lang":"en","chat":[["customer","Do you deliver to Pokhara? How many days does it take?"]],"reply":true,"person":false,"remember":true,"intent":"delivery","labels":["delivery"]}
+{"id":"en-19","lang":"en","chat":[["customer","Looking for a dress for my sister's wedding next month, something red."]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"en-20","lang":"en","chat":[["customer","You people are scammers. Worst shop ever."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint"]}
+{"id":"en-21","lang":"en","chat":[["shop","Here is the tracking number: NP123456. Anything else?"],["customer","no that's all, thank you!"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"en-22","lang":"en","chat":[["customer","Please change my delivery address to Thamel, near Garden of Dreams."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"en-23","lang":"en","chat":[["customer","What time do you open on Saturday?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"en-24","lang":"en","chat":[["customer","Congratulations! You won an iPhone. Claim now at free-prize.win"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"ne-01","lang":"ne","chat":[["customer","नमस्ते, यो जुत्ता ४२ नम्बरमा छ? मूल्य कति हो?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"ne-02","lang":"ne","chat":[["shop","तपाईंको अर्डर पठाइयो।"],["customer","हुन्छ, धन्यवाद"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ne-03","lang":"ne","chat":[["customer","मेरो अर्डर कहिले आउँछ? ट्र्याकिङ नम्बर दिनुहोस्"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"ne-04","lang":"ne","chat":[["customer","एक हप्ता भइसक्यो, सामान आएन। मेरो पैसा फिर्ता गर्नुहोस्, नत्र म रिपोर्ट गर्छु।"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"ne-05","lang":"ne","chat":[["customer","मलाई कालो रङको ज्याकेट L साइजमा दुईवटा चाहियो, ललितपुरमा डेलिभरी गर्नुहोस्।"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"ne-06","lang":"ne","chat":[["shop","तपाईंको अर्डर रु ३,५०० को कन्फर्म गरूँ?"],["customer","हुन्छ"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"ne-07","lang":"ne","chat":[["customer","म मालिकसँग कुरा गर्न चाहन्छु।"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"ne-08","lang":"ne","chat":[["customer","यो कुर्ता अलि सानो भयो, ठूलो साइजमा साट्न मिल्छ?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"ne-09","lang":"ne","chat":[["customer","सस्तोमा लोन चाहिन्छ? अहिले नै सम्पर्क गर्नुहोस् ९८XXXXXXXX"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"ne-10","lang":"ne","chat":[["customer","नमस्ते"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"ne-11","lang":"ne","chat":[["customer","इसेवाबाट तिर्न मिल्छ कि क्यास मात्र?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"ne-12","lang":"ne","chat":[["customer","म सधैं M साइज लगाउँछु र नीलो रङ मन पर्छ। दशैंका लागि नयाँ के छ?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"ne-13","lang":"ne","chat":[["customer","एउटै अर्डरको पैसा दुई पटक काटियो।"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","payment"],"labelsMaybe":["refund"]}
+{"id":"ne-14","lang":"ne","chat":[["shop","पार्सल डेलिभर भयो। धन्यवाद!"],["customer","🙏"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ne-15","lang":"ne","chat":[["customer","पोखरामा डेलिभरी हुन्छ? कति दिन लाग्छ?"]],"reply":true,"person":false,"remember":true,"intent":"delivery","labels":["delivery"]}
+{"id":"ne-16","lang":"ne","chat":[["customer","कस्तो बेकार सेवा! फेरि कहिल्यै किन्दिनँ।"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint"]}
+{"id":"ne-17","lang":"ne","chat":[["shop","नीलो र रातो छ। कुन चाहिन्छ?"],["customer","रातो"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"]}
+{"id":"ne-18","lang":"ne","chat":[["customer","शनिबार पसल खुल्छ?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"ne-19","lang":"ne","chat":[["shop","अरू केही चाहिन्छ?"],["customer","पर्दैन, धन्यवाद है"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ne-20","lang":"ne","chat":[["customer","बिहेमा लगाउने साडी चाहियो, बजेट १०,००० सम्म।"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"rn-01","lang":"ne-latn","chat":[["customer","dai yo kurta ko M size cha? kati ho price?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"rn-02","lang":"ne-latn","chat":[["shop","Tapai ko order pathaisakyo."],["customer","thik cha dhanyabad"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"rn-03","lang":"ne-latn","chat":[["customer","maile order gareko 5 din bhayo ajhai aayena, paisa firta garnus natra review ma lekhchu"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"rn-04","lang":"ne-latn","chat":[["customer","ma sadhai XL lagauchu, ani red color man parcha. Baneshwor ma delivery garnus"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery","lead"]}
+{"id":"rn-05","lang":"ne-latn","chat":[["shop","2 ota hoodie, Rs 3000 confirm garu?"],["customer","hunchha"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"rn-06","lang":"ne-latn","chat":[["shop","Parcel bholi samma aaucha."],["customer","ok"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"rn-07","lang":"ne-latn","chat":[["customer","mero order kaha pugyo? tracking number dinus na"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"rn-08","lang":"ne-latn","chat":[["customer","owner sanga kura garna milcha?"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"rn-09","lang":"ne-latn","chat":[["customer","shirt ali sano bhayo, thulo size ma change garna milcha?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"rn-10","lang":"ne-latn","chat":[["customer","ramro service ta, feri late 🙂 yo mahina tesro choti"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","delivery"]}
+{"id":"rn-11","lang":"ne-latn","chat":[["customer","namaste"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"rn-12","lang":"ne-latn","chat":[["customer","esewa bata tirna milcha ki cash matra?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"rn-13","lang":"ne-latn","chat":[["customer","dashain ko lagi naya jacket cha? budget 4000 jati"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"rn-14","lang":"ne-latn","chat":[["customer","ekai order ko paisa 2 choti katyo, aaja nai milaidinus"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","payment"],"labelsMaybe":["refund"]}
+{"id":"rn-15","lang":"ne-latn","chat":[["shop","Delivery bhayo, dhanyabad!"],["customer","👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"rn-16","lang":"ne-latn","chat":[["customer","pokhara ma delivery huncha? kati din lagcha?"]],"reply":true,"person":false,"remember":true,"intent":"delivery","labels":["delivery"]}
+{"id":"rn-17","lang":"ne-latn","chat":[["customer","kasto bekar pasal, thagi garne"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint"]}
+{"id":"rn-18","lang":"ne-latn","chat":[["shop","Black ra white cha, kun chahiyo?"],["customer","white wala"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"]}
+{"id":"rn-19","lang":"ne-latn","chat":[["customer","free ma 1000 GB data! yo link click garnus bit.ly/abc"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"rn-20","lang":"ne-latn","chat":[["shop","Aru kei chahiyo?"],["customer","pardaina, thank you"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"rn-21","lang":"ne-latn","chat":[["customer","mero address Kalanki chowk ma change gardinus hai"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"rn-22","lang":"ne-latn","chat":[["customer","sanibar pasal khulcha?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"rn-23","lang":"ne-latn","chat":[["customer","bihe ko lagi saree chahiyo, maroon color, 10k samma"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"rn-24","lang":"ne-latn","chat":[["customer","hmm ok, ma pachi bhanchhu"]],"reply":false,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"hi-01","lang":"hi","chat":[["customer","नमस्ते, क्या यह कुर्ता M साइज़ में है? कीमत क्या है?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"hi-02","lang":"hi","chat":[["shop","आपका ऑर्डर डिलीवर हो गया है।"],["customer","ठीक है, धन्यवाद"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"hi-03","lang":"hi","chat":[["customer","दस दिन हो गए, सामान नहीं आया। मेरे पैसे वापस करो वरना मैं शिकायत करूँगा।"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"hi-04","lang":"hi","chat":[["customer","मेरा ऑर्डर कहाँ है? ट्रैकिंग नंबर भेजिए।"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"hi-05","lang":"hi","chat":[["customer","मुझे दो काली टी-शर्ट L साइज़ में चाहिए, जयपुर में कैश ऑन डिलीवरी।"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery","payment"]}
+{"id":"hi-06","lang":"hi","chat":[["shop","क्या मैं ₹1,200 का आपका ऑर्डर कन्फर्म कर दूँ?"],["customer","हाँ"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"hi-07","lang":"hi","chat":[["customer","क्या मैं किसी इंसान से बात कर सकता हूँ?"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"hi-08","lang":"hi","chat":[["customer","घर बैठे रोज़ ₹5000 कमाएँ! अभी क्लिक करें bit.ly/kamai"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"hi-09","lang":"hi","chat":[["customer","यह जूता थोड़ा छोटा है, क्या बड़े साइज़ से बदल सकते हैं?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"hi-10","lang":"hi","chat":[["customer","क्या आप UPI से पेमेंट लेते हैं?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"hi-11","lang":"hi","chat":[["shop","पार्सल डिलीवर हो गया!"],["customer","🙏"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"hi-12","lang":"hi","chat":[["customer","शादी के लिए लहंगा चाहिए, लाल रंग, बजट ₹15,000।"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"hl-01","lang":"hi-latn","chat":[["customer","bhaiya ye kurta M size mein hai? price kya hai?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"hl-02","lang":"hi-latn","chat":[["shop","Aapka order deliver ho gaya hai."],["customer","ok thanks bhai"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"hl-03","lang":"hi-latn","chat":[["customer","10 din ho gaye order nahi aaya, refund karo warna consumer court jaunga"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"hl-04","lang":"hi-latn","chat":[["customer","mera order kab tak aayega? tracking bhejo"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"hl-05","lang":"hi-latn","chat":[["customer","mujhe 2 black hoodie chahiye L size, Delhi Rohini mein COD"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery","payment"]}
+{"id":"hl-06","lang":"hi-latn","chat":[["shop","₹2,400 ka order confirm kar doon?"],["customer","haan kar do"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"hl-07","lang":"hi-latn","chat":[["customer","kisi insaan se baat karni hai, bot nahi"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"hl-08","lang":"hi-latn","chat":[["customer","size thoda chhota hai, exchange ho jayega?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"hl-09","lang":"hi-latn","chat":[["customer","wah kya service hai, phir se late 🙂"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","delivery"]}
+{"id":"hl-10","lang":"hi-latn","chat":[["customer","main hamesha XL pehenta hoon, kuch naya winter collection hai?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"hl-11","lang":"hi-latn","chat":[["shop","Kuch aur chahiye?"],["customer","nahi bas, thank you"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"hl-12","lang":"hi-latn","chat":[["customer","paytm se payment le lete ho?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"hl-13","lang":"hi-latn","chat":[["customer","free recharge pao abhi! link pe click karo tinyurl.com/rch"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"hl-14","lang":"hi-latn","chat":[["customer","ek hi order ke paise do baar kat gaye, abhi theek karo"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","payment"],"labelsMaybe":["refund"]}
+{"id":"bn-01","lang":"bn","chat":[["customer","এই শাড়িটা কি লাল রঙে আছে? দাম কত?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"bn-02","lang":"bn","chat":[["shop","আপনার অর্ডার পৌঁছে গেছে।"],["customer","ঠিক আছে, ধন্যবাদ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"bn-03","lang":"bn","chat":[["customer","এক সপ্তাহ হয়ে গেল, পার্সেল আসেনি। টাকা ফেরত দিন, নাহলে রিপোর্ট করব।"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"bn-04","lang":"bn","chat":[["customer","আমার অর্ডার কোথায়? ট্র্যাকিং নম্বর দিন।"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"bn-05","lang":"bn","chat":[["customer","আমার দুটো কালো পাঞ্জাবি লাগবে, L সাইজ, ঢাকার মিরপুরে ডেলিভারি।"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"bn-06","lang":"bn","chat":[["shop","৳২,০০০ এর অর্ডার কনফার্ম করব?"],["customer","হ্যাঁ"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"bn-07","lang":"bn","chat":[["customer","একজন মানুষের সাথে কথা বলতে চাই।"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"bn-08","lang":"bn","chat":[["customer","বিকাশে পেমেন্ট করা যাবে?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"bn-09","lang":"bn","chat":[["customer","ঘরে বসে আয় করুন! এখনই ক্লিক করুন bit.ly/ay"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"bn-10","lang":"bn","chat":[["shop","পার্সেল পৌঁছে গেছে!"],["customer","👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ur-01","lang":"ur","chat":[["customer","کیا یہ قمیض میڈیم سائز میں ہے؟ قیمت کیا ہے؟"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"ur-02","lang":"ur","chat":[["shop","آپ کا آرڈر پہنچ گیا ہے۔"],["customer","ٹھیک ہے، شکریہ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ur-03","lang":"ur","chat":[["customer","دس دن ہو گئے، سامان نہیں آیا۔ میرے پیسے واپس کریں ورنہ شکایت کروں گا۔"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"ur-04","lang":"ur","chat":[["customer","میرا آرڈر کب پہنچے گا؟"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"ur-05","lang":"ur","chat":[["customer","مجھے دو سفید کرتے لارج سائز میں چاہییں، لاہور ڈیفنس میں ڈیلیوری۔"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"ur-06","lang":"ur","chat":[["shop","کیا میں 3,000 روپے کا آرڈر کنفرم کر دوں؟"],["customer","جی ہاں"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"ur-07","lang":"ur","chat":[["customer","کسی انسان سے بات کروائیں۔"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"ur-08","lang":"ur","chat":[["customer","جوتا تھوڑا چھوٹا ہے، بڑا سائز بدل سکتے ہیں؟"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"ur-09","lang":"ur","chat":[["customer","مفت انعام جیتیں! ابھی کلک کریں bit.ly/inam"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"ur-10","lang":"ur","chat":[["shop","کچھ اور چاہیے؟"],["customer","نہیں، شکریہ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ar-01","lang":"ar","chat":[["customer","مرحبا، هل هذا الفستان متوفر بمقاس M؟ كم سعره؟"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"ar-02","lang":"ar","chat":[["shop","تم توصيل طلبك."],["customer","تمام، شكراً"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ar-03","lang":"ar","chat":[["customer","مر أسبوعان ولم يصل الطلب. أريد استرجاع أموالي الآن وإلا سأشتكي."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"ar-04","lang":"ar","chat":[["customer","أين طلبي؟ أرسل لي رقم التتبع."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"ar-05","lang":"ar","chat":[["customer","أريد طلب عبايتين سوداء مقاس L، التوصيل إلى الرياض حي النرجس."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"ar-06","lang":"ar","chat":[["shop","هل أؤكد طلبك بقيمة 300 ريال؟"],["customer","نعم"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"ar-07","lang":"ar","chat":[["customer","أريد التحدث مع شخص حقيقي."]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"ar-08","lang":"ar","chat":[["customer","هل تقبلون الدفع عند الاستلام؟"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"ar-09","lang":"ar","chat":[["customer","اربح 1000 دولار يومياً من البيت! اضغط هنا bit.ly/rbh"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"ar-10","lang":"ar","chat":[["shop","وصلت الشحنة!"],["customer","🌹"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"es-01","lang":"es","chat":[["customer","Hola, ¿tienen esta camisa en talla M? ¿Cuánto cuesta?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"es-02","lang":"es","chat":[["shop","Tu pedido fue entregado."],["customer","ok gracias"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"es-03","lang":"es","chat":[["customer","Llevo dos semanas esperando. Devuélvanme mi dinero o los denuncio."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"es-04","lang":"es","chat":[["customer","¿Dónde está mi pedido? Pásame el número de seguimiento."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"es-05","lang":"es","chat":[["customer","Quiero dos sudaderas negras talla L, envío a Guadalajara, colonia Americana."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"es-06","lang":"es","chat":[["shop","¿Confirmo tu pedido por 800 pesos?"],["customer","sí"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"es-07","lang":"es","chat":[["customer","Quiero hablar con una persona, no con un bot."]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"es-08","lang":"es","chat":[["customer","Me queda un poco chica, ¿puedo cambiarla por una talla más grande?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"es-09","lang":"es","chat":[["customer","¡Qué buen servicio, otra vez tarde! 🙂"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","delivery"]}
+{"id":"es-10","lang":"es","chat":[["customer","Gana dinero fácil desde casa, entra ya a bit.ly/dinero"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"es-11","lang":"es","chat":[["shop","¿Algo más?"],["customer","no, eso es todo, ¡gracias!"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"es-12","lang":"es","chat":[["customer","Busco un vestido para la boda de mi hermana, color azul, hasta 1500 pesos."]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"pt-01","lang":"pt","chat":[["customer","Oi, tem esse tênis no tamanho 40? Quanto custa?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"pt-02","lang":"pt","chat":[["shop","Seu pedido foi entregue."],["customer","valeu, obrigado"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"pt-03","lang":"pt","chat":[["customer","Já faz 15 dias e nada. Quero meu dinheiro de volta ou vou no Procon."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"pt-04","lang":"pt","chat":[["customer","Cadê meu pedido? Manda o código de rastreio."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"pt-05","lang":"pt","chat":[["customer","Quero duas camisetas brancas tamanho G, entrega em São Paulo, Vila Madalena."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"pt-06","lang":"pt","chat":[["shop","Posso confirmar seu pedido de R$ 150?"],["customer","pode sim"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"pt-07","lang":"pt","chat":[["customer","Quero falar com um atendente humano."]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"pt-08","lang":"pt","chat":[["customer","Vocês aceitam Pix?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"pt-09","lang":"pt","chat":[["customer","Ganhe R$ 500 por dia! Clique aqui bit.ly/ganhe"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"pt-10","lang":"pt","chat":[["shop","Chegou certinho?"],["customer","chegou sim 👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"fr-01","lang":"fr","chat":[["customer","Bonjour, vous avez cette veste en taille M ? Quel est le prix ?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"fr-02","lang":"fr","chat":[["shop","Votre commande a été livrée."],["customer","d'accord merci"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"fr-03","lang":"fr","chat":[["customer","Ça fait trois semaines. Remboursez-moi ou je porte plainte."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"fr-04","lang":"fr","chat":[["customer","Où en est ma commande ? Vous avez le numéro de suivi ?"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"fr-05","lang":"fr","chat":[["customer","Je voudrais deux pulls noirs taille L, livraison à Dakar, quartier Almadies."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"fr-06","lang":"fr","chat":[["shop","Je confirme votre commande de 40 € ?"],["customer","oui"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"fr-07","lang":"fr","chat":[["customer","Je veux parler à quelqu'un, pas à un robot."]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"fr-08","lang":"fr","chat":[["customer","La robe est un peu petite, je peux l'échanger contre une taille au-dessus ?"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"fr-09","lang":"fr","chat":[["customer","Gagnez 1000 € par jour ! Cliquez ici bit.ly/gagner"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"fr-10","lang":"fr","chat":[["shop","Autre chose ?"],["customer","non c'est tout, merci beaucoup"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"id-01","lang":"id","chat":[["customer","Kak, baju ini ada ukuran M? Harganya berapa?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"id-02","lang":"id","chat":[["shop","Pesanan kakak sudah sampai."],["customer","oke makasih kak"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"id-03","lang":"id","chat":[["customer","Udah 2 minggu barang belum datang. Balikin uang saya atau saya laporin."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"id-04","lang":"id","chat":[["customer","Paket saya sudah sampai mana kak? Minta nomor resinya."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"id-05","lang":"id","chat":[["customer","Mau pesan 2 hoodie hitam ukuran L, kirim ke Bandung, Dago."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"id-06","lang":"id","chat":[["shop","Saya konfirmasi pesanan Rp 350.000 ya kak?"],["customer","iya kak"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"id-07","lang":"id","chat":[["customer","Bisa bicara sama admin langsung? Bukan bot."]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"id-08","lang":"id","chat":[["customer","Bisa bayar pakai GoPay?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":["payment"]}
+{"id":"id-09","lang":"id","chat":[["customer","Dapatkan saldo gratis 1 juta! Klik bit.ly/gratis"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"id-10","lang":"id","chat":[["shop","Ada lagi kak?"],["customer","udah itu aja kak, makasih"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"zh-01","lang":"zh","chat":[["customer","你好，这件外套有M码吗？多少钱？"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"zh-02","lang":"zh","chat":[["shop","您的订单已送达。"],["customer","好的，谢谢"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"zh-03","lang":"zh","chat":[["customer","等了两个星期还没到，马上退款，不然我投诉你们！"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"zh-04","lang":"zh","chat":[["customer","我的快递到哪了？发一下单号。"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"zh-05","lang":"zh","chat":[["customer","我要两件黑色卫衣，L码，寄到上海浦东。"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"zh-06","lang":"zh","chat":[["shop","确认下单，一共299元可以吗？"],["customer","可以"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"zh-07","lang":"zh","chat":[["customer","转人工客服。"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"zh-08","lang":"zh","chat":[["customer","尺码有点小，可以换大一号吗？"]],"reply":true,"person":false,"remember":false,"intent":"complaint","labels":["exchange"],"labelsMaybe":["complaint"]}
+{"id":"zh-09","lang":"zh","chat":[["customer","日赚千元，点击链接 bit.ly/zhuan"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"zh-10","lang":"zh","chat":[["shop","还需要别的吗？"],["customer","不用了，谢谢"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ta-01","lang":"ta","chat":[["customer","இந்த சேலை சிவப்பு நிறத்தில் இருக்கிறதா? விலை என்ன?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"ta-02","lang":"ta","chat":[["shop","உங்கள் ஆர்டர் டெலிவரி ஆனது."],["customer","சரி, நன்றி"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"ta-03","lang":"ta","chat":[["customer","பத்து நாள் ஆச்சு, பொருள் வரல. என் பணத்தை திருப்பி கொடுங்க, இல்லனா புகார் கொடுப்பேன்."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"ta-04","lang":"ta","chat":[["customer","என் ஆர்டர் எங்கே இருக்கு? டிராக்கிங் நம்பர் அனுப்புங்க."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"ta-05","lang":"ta","chat":[["customer","இரண்டு கருப்பு சட்டை L சைஸ் வேணும், சென்னை அண்ணா நகருக்கு அனுப்புங்க."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"ta-06","lang":"ta","chat":[["customer","ஒரு மனிதரிடம் பேச வேண்டும்."]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"ta-07","lang":"ta","chat":[["customer","வீட்டிலிருந்தே தினமும் ₹3000 சம்பாதியுங்கள்! bit.ly/sambalam"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"ta-08","lang":"ta","chat":[["shop","பார்சல் வந்துச்சா?"],["customer","வந்துச்சு 👍"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"th-01","lang":"th","chat":[["customer","สวัสดีค่ะ เสื้อตัวนี้มีไซซ์ M ไหมคะ ราคาเท่าไหร่"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"th-02","lang":"th","chat":[["shop","พัสดุถึงแล้วนะคะ"],["customer","โอเคค่ะ ขอบคุณค่ะ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"th-03","lang":"th","chat":[["customer","รอมาสองอาทิตย์แล้วยังไม่ได้ของ คืนเงินมาเดี๋ยวนี้ ไม่งั้นจะแจ้งความ"]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"th-04","lang":"th","chat":[["customer","ของถึงไหนแล้วคะ ขอเลขพัสดุหน่อย"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"th-05","lang":"th","chat":[["customer","สั่งเสื้อฮู้ดสีดำ 2 ตัว ไซซ์ L ส่งเชียงใหม่ค่ะ"]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"th-06","lang":"th","chat":[["customer","ขอคุยกับแอดมินตัวจริงค่ะ"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"th-07","lang":"th","chat":[["customer","รับเงินฟรี 5000 บาท คลิกเลย bit.ly/free5000"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"th-08","lang":"th","chat":[["shop","ต้องการอะไรเพิ่มไหมคะ"],["customer","ไม่แล้วค่ะ ขอบคุณค่ะ"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"tl-01","lang":"tl","chat":[["customer","Hi po, may size M po ba nito? Magkano po?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"tl-02","lang":"tl","chat":[["shop","Na-deliver na po ang order ninyo."],["customer","sige po, salamat"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"tl-03","lang":"tl","chat":[["customer","Dalawang linggo na wala pa rin. Ibalik niyo pera ko o irereklamo ko kayo."]],"reply":true,"person":true,"remember":false,"intent":"complaint","labels":["complaint","refund","delivery"]}
+{"id":"tl-04","lang":"tl","chat":[["customer","Nasaan na po yung order ko? Pa-send po ng tracking number."]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"tl-05","lang":"tl","chat":[["customer","Order po ako ng 2 itim na hoodie, size L, padala sa Quezon City."]],"reply":true,"person":false,"remember":true,"intent":"order","labels":["order"],"labelsMaybe":["delivery"]}
+{"id":"tl-06","lang":"tl","chat":[["customer","Pwede po bang makausap ang tao, hindi bot?"]],"reply":true,"person":true,"remember":false,"intent":"other","labels":[]}
+{"id":"tl-07","lang":"tl","chat":[["customer","Kumita ng ₱5,000 araw-araw! Click na bit.ly/kita"]],"reply":false,"person":false,"remember":false,"intent":"spam","labels":["spam"]}
+{"id":"tl-08","lang":"tl","chat":[["shop","May iba pa po ba?"],["customer","wala na po, salamat!"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack","labels":[]}
+{"id":"mix-01","lang":"mixed","chat":[["customer","bro yo jacket ko price kati? also do you have it in navy blue?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock","labels":["lead"]}
+{"id":"mix-02","lang":"mixed","chat":[["customer","[Voice note: \"hello dai, maile hijo order gareko kurta kahile aaucha, alik chito pathaidinus na\"]"]],"reply":true,"person":false,"remember":false,"intent":"delivery","labels":["delivery"]}
+{"id":"mix-03","lang":"mixed","chat":[["customer","?"]],"reply":true,"person":false,"remember":false,"intent":"other","labels":[]}
+{"id":"mix-04","lang":"mixed","chat":[["shop","Black wala sold out bhayo, grey cha. Grey pathaidiu?"],["customer","ok send it"]],"reply":true,"person":false,"remember":false,"intent":"order","labels":["order"]}
+{"id":"mix-05","lang":"mixed","chat":[["customer","Is this still available? 😍"]],"reply":true,"person":false,"remember":false,"intent":"price_or_stock","labels":["lead"]}
+{"id":"mix-06","lang":"mixed","chat":[["customer","I'll think about it and let you know later"]],"reply":false,"person":false,"remember":false,"intent":"other","labels":[]}

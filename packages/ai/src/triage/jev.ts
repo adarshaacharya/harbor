@@ -1,5 +1,6 @@
 import { type AiSettingsRow, decryptSecret } from '@omni/db'
 import { TypeSafeClient } from '@typesafe-ai/sdk'
+import { type LabelDefinition, labelQuestion } from './labels.ts'
 import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
 
 const clients = new Map<string, TypeSafeClient>()
@@ -38,10 +39,16 @@ export async function triageWithJev(input: TriageInput, apiKey: string): Promise
 }
 
 /**
- * The decisions the app acts on (needs a reply, needs a person, worth remembering), without the topic question
- * nothing uses yet. The signal bounds the whole call, retries included.
+ * The decisions the app acts on (needs a reply, needs a person, worth remembering) and the shop's auto-applied
+ * labels, in one request; not the topic question nothing uses yet. The signal bounds the whole call, retries
+ * included.
  */
-export async function decideWithJev(input: TriageInput, apiKey: string, signal: AbortSignal) {
+export async function decideWithJev(
+  input: TriageInput,
+  apiKey: string,
+  signal: AbortSignal,
+  labels: LabelDefinition[] = [],
+) {
   const { answers, usage, model } = await clientFor(apiKey).systemOne(
     {
       state: triageState(input),
@@ -49,14 +56,17 @@ export async function decideWithJev(input: TriageInput, apiKey: string, signal: 
         needsReply: { type: 'noul', ...TRIAGE_QUESTIONS.needsReply },
         handover: { type: 'noul', ...TRIAGE_QUESTIONS.handover },
         memorable: { type: 'noul', ...TRIAGE_QUESTIONS.memorable },
+        ...Object.fromEntries(labels.map((l, i) => [`label${i}`, labelQuestion(l)])),
       },
     },
     { signal },
   )
+  const chance = (key: string) => (answers as Record<string, { noul: number }>)[key]?.noul ?? 0
   return {
-    needsReply: answers.needsReply.noul,
-    handover: answers.handover.noul,
-    memorable: answers.memorable.noul,
+    needsReply: chance('needsReply'),
+    handover: chance('handover'),
+    memorable: chance('memorable'),
+    labels: Object.fromEntries(labels.map((l, i) => [l.name, chance(`label${i}`)])),
     model,
     inputTokens: usage.input_tokens ?? 0,
   }

@@ -47,6 +47,8 @@ export type MessageChecks = {
   handover: number
   memorable: number
   model: string
+  /** Chances for the shop's auto-applied labels, by name. */
+  labels?: Record<string, number>
 }
 
 export type Attachment = {
@@ -181,6 +183,8 @@ export type LabelItem = {
   count: number
   /** 'ai' when the AI invented it while tagging a chat. */
   createdBy: 'user' | 'ai'
+  /** The Decisions model adds it to chats it fits, going by the description. */
+  autoApply: boolean
 }
 
 export const labelBody = z.object({
@@ -192,6 +196,7 @@ export const labelBody = z.object({
     .regex(/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u, 'Letters, numbers, spaces, - and _'),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Hex colour, e.g. #3B82F6'),
   description: z.string().trim().max(200).nullable().optional(),
+  autoApply: z.boolean().optional(),
 })
 export type LabelBody = z.infer<typeof labelBody>
 

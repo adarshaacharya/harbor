@@ -1,0 +1,1 @@
+ALTER TABLE "labels" ADD COLUMN "auto_apply" boolean DEFAULT false NOT NULL;

@@ -13,9 +13,13 @@ import { dirname, join } from 'node:path'
 import { createScorer } from '@mastra/core/evals'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
+import { checksKeyOf } from '../../src/triage/jev.ts'
+import { labelWithJev } from '../../src/triage/labels.ts'
 import type { TriageInput, TriageIntent, TriageResult } from '../../src/triage/questions.ts'
 
 type Case = {
+  labels: string[]
+  labelsMaybe?: string[]
   id: string
   lang: string
   chat: ['customer' | 'shop', string][]
@@ -182,6 +186,58 @@ function thresholds(rows: Row[]) {
   console.log(`  lowest score of a message that needed a reply: ${lowestNeeded.toFixed(3)}`)
 }
 
+/** Labels a typical shop might set up, with the descriptions Jev reads. */
+const EVAL_LABELS = [
+  { name: 'lead', description: 'Interested in a product, its price, size or stock, but has not ordered yet' },
+  { name: 'order', description: 'Placing or confirming a new order, or changing one before it is delivered' },
+  { name: 'delivery', description: 'Asks where an order is or when it arrives, tracking, a late order, or delivery areas. Not a thank-you after it arrived' },
+  { name: 'complaint', description: 'Unhappy: angry, sarcastic, insulting, or upset about a late or wrong order' },
+  { name: 'refund', description: 'Wants their money back' },
+  { name: 'exchange', description: 'Wants to swap something they bought for another size or color' },
+  { name: 'payment', description: 'How to pay, payment methods, or a payment problem like being charged twice' },
+  { name: 'spam', description: 'Advertising, a scam or a link unrelated to the shop' },
+]
+
+/** Auto-labels: per label, how often Jev adds it wrongly or misses it, at the cut-offs the app could use. */
+async function labelsEval(key: string) {
+  const started = Date.now()
+  let tokens = 0
+  const rows = await Promise.all(
+    cases.map(async (c) => {
+      const r = await labelWithJev({ messages: c.chat.map(([from, text]) => ({ from, text })) }, EVAL_LABELS, key)
+      tokens += r.inputTokens
+      return { c, chances: new Map(r.chances.map((x) => [x.name, x.chance])) }
+    }),
+  )
+  console.log(`\n## Auto-labels with Jev · ${EVAL_LABELS.length} labels · ${cases.length} chats`)
+  console.log(`Cost $${((tokens * 0.042) / 1e6).toFixed(5)} ($${((tokens * 0.042) / 1e6 / cases.length).toFixed(7)} per message) · ${((Date.now() - started) / 1000).toFixed(1)} s`)
+  for (const cut of [0.5, 0.7, 0.8, 0.9]) {
+    let added = 0
+    let wrong = 0
+    let missed = 0
+    let exact = 0
+    for (const { c, chances } of rows) {
+      const got = EVAL_LABELS.filter((l) => (chances.get(l.name) ?? 0) >= cut).map((l) => l.name)
+      const bad = got.filter((l) => !c.labels.includes(l) && !c.labelsMaybe?.includes(l))
+      const miss = c.labels.filter((l) => !got.includes(l))
+      added += got.length
+      wrong += bad.length
+      missed += miss.length
+      if (!bad.length && !miss.length) exact++
+    }
+    const wanted = rows.reduce((n, r) => n + r.c.labels.length, 0)
+    console.log(
+      `  from ${cut.toFixed(1)}: ${added} labels added, ${wrong} wrong (${pct(added - wrong, added)} right), ${missed}/${wanted} missed, ${pct(exact, rows.length)} of chats exactly right`,
+    )
+  }
+  console.log('\nPer label at 0.8 (wrong / missed):')
+  for (const l of EVAL_LABELS) {
+    const wrong = rows.filter(({ c, chances }) => (chances.get(l.name) ?? 0) >= 0.8 && !c.labels.includes(l.name) && !c.labelsMaybe?.includes(l.name))
+    const missed = rows.filter(({ c, chances }) => c.labels.includes(l.name) && (chances.get(l.name) ?? 0) < 0.8)
+    console.log(`  ${l.name.padEnd(10)} wrong ${wrong.length} ${wrong.map((r) => `${r.c.id}(${(r.chances.get(l.name) ?? 0).toFixed(2)})`).join(' ')} · missed ${missed.length} ${missed.map((r) => `${r.c.id}(${(r.chances.get(l.name) ?? 0).toFixed(2)})`).join(' ')}`)
+  }
+}
+
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
   sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null order by checks_key_encrypted is null limit 1`,
@@ -196,6 +252,11 @@ await inShop(shop.id, async () => {
     const jev = await experiment(dataset, 'triage-jev', 16)
     report('Jev (TypeSafe)', jev.rows, jev.wallMs, { input: 0.042 / 1e6, output: 0 })
     thresholds(jev.rows)
+  }
+  if (!only || only === 'labels') {
+    const key = checksKeyOf(await getAiSettings(db))
+    if (!key) throw new Error('Decisions are off: add a TypeSafe key in Settings → AI model')
+    await labelsEval(key)
   }
   if (!only || only === 'chat') {
     const settings = await getAiSettings(db)

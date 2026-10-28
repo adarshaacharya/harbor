@@ -5,6 +5,8 @@ import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
+const NEEDS_DESCRIPTION = 'Describe when the label applies, so the AI knows when to add it'
+
 /** Label settings. Renames and deletes are applied to every conversation that uses the label. */
 export function labelRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
@@ -16,6 +18,7 @@ export function labelRoutes({ db }: { db: Db }) {
         name: labels.name,
         color: labels.color,
         description: labels.description,
+        autoApply: labels.autoApply,
         createdBy: sql<'user' | 'ai'>`case when ${labels.createdBy} = 'ai' then 'ai' else 'user' end`,
         count: sql<number>`(select count(*)::int from ${conversations} where ${labels.name} = any(${conversations.labels}))`,
       })
@@ -25,6 +28,8 @@ export function labelRoutes({ db }: { db: Db }) {
   })
 
   app.post('/', can('create', 'Label'), zValidator('json', labelBody), async (c) => {
+    if (c.req.valid('json').autoApply && !c.req.valid('json').description)
+      return c.json({ error: NEEDS_DESCRIPTION }, 400)
     const [created] = await db
       .insert(labels)
       .values({ ...c.req.valid('json'), createdBy: 'user', createdByUserId: c.get('user').id })
@@ -39,6 +44,9 @@ export function labelRoutes({ db }: { db: Db }) {
     const body = c.req.valid('json')
     const [current] = await db.select().from(labels).where(eq(labels.id, id))
     if (!current) return c.json({ error: 'Label not found' }, 404)
+    const autoApply = body.autoApply ?? current.autoApply
+    const description = body.description === undefined ? current.description : body.description
+    if (autoApply && !description) return c.json({ error: NEEDS_DESCRIPTION }, 400)
 
     const result = await db.transaction(async (tx) => {
       if (body.name && body.name !== current.name) {
