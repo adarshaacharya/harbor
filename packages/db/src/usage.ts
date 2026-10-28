@@ -148,6 +148,7 @@ const HELPER_LABELS: Record<string, string> = {
   'sales-draft': 'Reply drafts and tests',
   'comment-reply': 'Comment replies',
   'model-check': 'Model checks',
+  decisions: 'Decisions',
   'copilot.summary': 'Chat summaries',
   'copilot.rewrite': 'Rewrites',
   'copilot.memory': 'Customer memory',

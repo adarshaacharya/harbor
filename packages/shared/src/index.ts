@@ -41,6 +41,14 @@ export const MAX_MESSAGE_IMAGES = 4
  * A file on a message. `url` is our /uploads path once the file is stored; a file the channel
  * could not hand over keeps only its channel-side `mediaId`. `type` follows WhatsApp's names.
  */
+/** What the Decisions model (Jev) said about a customer message: chances from 0 to 1. */
+export type MessageChecks = {
+  needsReply: number
+  handover: number
+  memorable: number
+  model: string
+}
+
 export type Attachment = {
   type: 'image' | 'sticker' | 'audio' | 'video' | 'document' | (string & {})
   url?: string

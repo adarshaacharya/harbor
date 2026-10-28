@@ -1,4 +1,4 @@
-import { chatHistory, generateReply, handOver } from '@omni/ai'
+import { chatHistory, decideOnMessage, generateReply, HANDOVER_FROM, handOver, SKIP_REPLY_BELOW } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
   aiLimitCached,
@@ -65,6 +65,14 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
 
   const history = await chatHistory(db, conversationId)
   if (history.at(-1)?.role !== 'user') return // someone already answered
+
+  // The Decisions model, when set up, settles the easy cases before the writing model runs. Without it (or when
+  // it fails) the writing model answers as before and can still hand over by itself.
+  const checks = await decideOnMessage(db, conversationId, inbound.id)
+  if (checks && checks.handover >= HANDOVER_FROM) {
+    return handOver(db, conversationId, 'The customer seems upset, wants their money back, or asked for a person.')
+  }
+  if (checks && checks.needsReply < SKIP_REPLY_BELOW) return // only thanks, ok or an emoji: nothing to answer
   const [inbox] = await db
     .select({ channel: inboxes.channel })
     .from(inboxes)

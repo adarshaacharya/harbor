@@ -13,6 +13,7 @@ import {
   gt,
   mergeCustomerProfile,
   messages,
+  ne,
   type ProfileUpdate,
 } from '@omni/db'
 import type { Channel } from '@omni/shared'
@@ -21,6 +22,7 @@ import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'
 import { resolveModel } from './model.ts'
 import type { ReplyPhotos } from './tools.ts'
+import { isTrivial } from './triage/decide.ts'
 
 /** A plain helper agent on the shop's model, without the sales tools. Instructions come with each call. */
 export const copilotAgent = new Agent({
@@ -222,6 +224,23 @@ export async function rememberChat(db: Db, conversationId: string) {
   const lines = await chatTranscript(db, conversationId, { since, limit: MEMORY_BATCH })
   // Only notes or activity since last time: nothing for the AI to remember.
   if (!lines) {
+    await db.update(conversations).set({ summarizedAt: covered }).where(eq(conversations.id, conversationId))
+    return false
+  }
+  // Only customer thank-yous, oks and emojis since last time (as the Decisions model judged them): the summary
+  // and profile would not change, so the writing model is not asked.
+  const fresh = await db
+    .select({ senderType: messages.senderType, checks: messages.checks })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.isPrivate, false),
+        ne(messages.senderType, 'system'),
+        since ? gt(messages.createdAt, since) : undefined,
+      ),
+    )
+  if (fresh.length > 0 && fresh.every((m) => m.senderType === 'contact' && isTrivial(m.checks))) {
     await db.update(conversations).set({ summarizedAt: covered }).where(eq(conversations.id, conversationId))
     return false
   }

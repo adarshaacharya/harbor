@@ -23,6 +23,7 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
+  MessageChecks,
   ModelPrice,
   QuietHours,
   RoutineChannel,
@@ -204,6 +205,8 @@ export const messages = pgTable(
     template: jsonb('template').$type<SentTemplate>(),
     /** Email only: subject and threading headers. */
     email: jsonb('email').$type<EmailMeta>(),
+    /** The Decisions model's answers on a customer message, when it ran (see triage/decide.ts). */
+    checks: jsonb('checks').$type<MessageChecks>(),
     /** AI replies: the Mastra trace behind it, for the "Why?" inspector. */
     aiTraceId: text('ai_trace_id'),
     /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */

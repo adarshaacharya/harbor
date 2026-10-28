@@ -1,7 +1,7 @@
 /**
  * Prices for the AI calls that are not chat model calls: embeddings (search by meaning) and speech to text.
  * The chat models' price list doesn't cover most of them. Dollars per million tokens, or per hour of audio.
- * Sources (checked 2026-10-28): OpenAI and Gemini API pricing pages, Google's Gemini Embedding launch post, Groq's
+ * Sources (checked 2026-10-28): OpenAI, Gemini and TypeSafe pricing pages, Google's Gemini Embedding launch post, Groq's
  * model pages.
  */
 type Rate = { input?: number; output?: number; hour?: number; minSeconds?: number }
@@ -30,7 +30,8 @@ export function priceCall(
   model: string,
   use: { inputTokens?: number; outputTokens?: number; audioSeconds?: number },
 ) {
-  const rate = RATES[`${provider}/${model}`]
+  // TypeSafe prices every Jev version the same: input tokens only.
+  const rate = provider === 'typesafe' ? { input: 0.042 } : RATES[`${provider}/${model}`]
   if (!rate) return null
   const tokens = (use.inputTokens ?? 0) + (use.outputTokens ?? 0)
   if (rate.hour !== undefined && (rate.input === undefined || tokens === 0)) {
