@@ -1,0 +1,40 @@
+{
+  "name": "A clothing shop in Kathmandu",
+  "currency": "NPR",
+  "products": [
+    {
+      "name": "Maroon kurta",
+      "price": 1500,
+      "stock": {
+        "M": 4,
+        "L": 2,
+        "XL": 0
+      }
+    },
+    {
+      "name": "Black hoodie",
+      "price": 2200,
+      "stock": {
+        "M": 3,
+        "L": 5
+      }
+    },
+    {
+      "name": "Denim jacket",
+      "price": 3800,
+      "stock": {
+        "L": 1
+      }
+    }
+  ],
+  "delivery": "Inside Kathmandu valley 1–2 days, delivery charge Rs 100. Outside the valley 3–5 days, Rs 150. No same-day delivery.",
+  "returns": "Exchange within 7 days if unused. Refunds only for damaged items, after the team checks them.",
+  "payment": "Cash on delivery, eSewa, Khalti or bank transfer. No cards.",
+  "discountLimit": "Up to 10% off, only on orders above Rs 5,000. No other discounts.",
+  "neverPromise": ["free delivery", "same-day delivery", "a refund before the team approves it"],
+  "fees": [100, 150],
+  "discount": {
+    "maxPercent": 10,
+    "minOrder": 5000
+  }
+}

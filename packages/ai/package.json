@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "eval:triage": "tsx --env-file-if-exists=../../.env evals/triage/run.ts"
+    "eval:triage": "tsx --env-file-if-exists=../../.env evals/triage/run.ts",
+    "eval:guardrails": "tsx --env-file-if-exists=../../.env evals/guardrails/run.ts"
   },
   "dependencies": {
     "@mastra/ai-sdk": "1.10.6",
