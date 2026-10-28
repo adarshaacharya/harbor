@@ -1,0 +1,109 @@
+import { zValidator } from '@hono/zod-validator'
+import {
+  addRoutineFromTemplate,
+  dropRoutineSchedule,
+  explainTrace,
+  findTemplate,
+  ROUTINE_TEMPLATES,
+  runRoutine,
+  syncRoutineSchedule,
+} from '@omni/ai'
+import { type Db, desc, eq, listRoutines, routineRuns, routines, toRoutineItem, toRoutineRunItem } from '@omni/db'
+import { createRoutineBody, type RoutineTemplate, routineBody } from '@omni/shared'
+import { Hono } from 'hono'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+import { modelError } from './ai.ts'
+
+export function routineRoutes({ db }: { db: Db }) {
+  const app = new Hono<AuthEnv>()
+
+  app.get('/', async (c) => c.json(await listRoutines(db)))
+
+  // The gallery, with whether each template is already in this shop.
+  app.get('/templates', async (c) => {
+    const keys = new Set((await db.select({ key: routines.templateKey }).from(routines)).map((r) => r.key))
+    return c.json(
+      ROUTINE_TEMPLATES.map((t): RoutineTemplate & { added: boolean } => ({ ...t, added: keys.has(t.key) })),
+    )
+  })
+
+  app.post('/', can('update', 'Workspace'), zValidator('json', createRoutineBody), async (c) => {
+    const body = c.req.valid('json')
+    const createdByUserId = c.get('user').id
+    if (!('instructions' in body)) {
+      const template = findTemplate(body.templateKey)
+      if (!template) return c.json({ error: 'No such template' }, 404)
+      const created = await addRoutineFromTemplate(template, { createdByUserId })
+      return c.json(toRoutineItem(created), 201)
+    }
+    const [created] = await db
+      .insert(routines)
+      .values({ ...body, templateKey: body.templateKey ?? null, createdByUserId })
+      .returning()
+    if (!created) throw new Error('routine insert failed')
+    await syncRoutineSchedule(created)
+    return c.json(toRoutineItem(created), 201)
+  })
+
+  app.patch('/:id', can('update', 'Workspace'), zValidator('json', routineBody.partial()), async (c) => {
+    const changes = c.req.valid('json')
+    const [updated] = await db
+      .update(routines)
+      .set({
+        ...changes,
+        // Switching a routine back on gives it a fresh start.
+        ...(changes.enabled ? { pausedReason: null, failures: 0 } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(routines.id, c.req.param('id')))
+      .returning()
+    if (!updated) return c.json({ error: 'Routine not found' }, 404)
+    await syncRoutineSchedule(updated)
+    return c.json(toRoutineItem(updated))
+  })
+
+  app.delete('/:id', can('update', 'Workspace'), async (c) => {
+    const [deleted] = await db
+      .delete(routines)
+      .where(eq(routines.id, c.req.param('id')))
+      .returning({ id: routines.id })
+    if (!deleted) return c.json({ error: 'Routine not found' }, 404)
+    await dropRoutineSchedule(deleted.id)
+    return c.json({ ok: true })
+  })
+
+  // "Run now": runs it here and waits for the result (usually under a minute). Not sent to Telegram or the bell:
+  // whoever pressed it is watching.
+  app.post('/:id/run', can('update', 'Workspace'), async (c) => {
+    try {
+      const result = await runRoutine({ routineId: c.req.param('id'), source: 'manual', key: `manual:${Date.now()}` })
+      if (!result) return c.json({ error: 'Routine not found' }, 404)
+      return c.json(toRoutineRunItem(result.run))
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
+    }
+  })
+
+  app.get('/:id/runs', async (c) => {
+    const rows = await db
+      .select()
+      .from(routineRuns)
+      .where(eq(routineRuns.routineId, c.req.param('id')))
+      .orderBy(desc(routineRuns.startedAt))
+      .limit(30)
+    return c.json(rows.map(toRoutineRunItem))
+  })
+
+  app.get('/runs/:runId/explain', async (c) => {
+    const [run] = await db
+      .select({ traceId: routineRuns.aiTraceId })
+      .from(routineRuns)
+      .where(eq(routineRuns.id, c.req.param('runId')))
+    if (!run?.traceId) return c.json({ error: 'No AI trace for this run' }, 404)
+    const explained = await explainTrace(run.traceId)
+    return explained ? c.json(explained) : c.json({ error: 'The trace is no longer available' }, 404)
+  })
+
+  return app
+}

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { runLearningRound } from '@omni/ai'
+import { runRoutine } from '@omni/ai'
 import {
   and,
   clearAiSettingsCache,
@@ -8,10 +8,11 @@ import {
   eq,
   inArray,
   knowledgeSources,
-  learningRounds,
   learnings,
   playbooks,
   rebuildChunks,
+  routineRuns,
+  routines,
   sql,
 } from '@omni/db'
 import { approveLearningBody, type LearnedSkill, type Learning } from '@omni/shared'
@@ -86,23 +87,34 @@ export function learningRoutes({ db }: { db: Db }) {
     )
   })
 
+  // The latest run of the "Learn from today's chats" routine.
   app.get('/rounds', async (c) => {
-    const [latest] = await db.select().from(learningRounds).orderBy(desc(learningRounds.createdAt)).limit(1)
+    const [latest] = await db
+      .select({ run: routineRuns })
+      .from(routineRuns)
+      .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+      .where(eq(routines.templateKey, 'learning'))
+      .orderBy(desc(routineRuns.startedAt))
+      .limit(1)
     return c.json(
       latest
         ? {
-            status: latest.status,
-            summary: latest.summary,
-            ranOn: latest.ranOn,
-            createdAt: latest.createdAt.toISOString(),
+            status: latest.run.status === 'running' ? 'running' : latest.run.status === 'failed' ? 'failed' : 'done',
+            summary: latest.run.report || latest.run.error || '',
+            createdAt: latest.run.startedAt.toISOString(),
           }
         : null,
     )
   })
 
   app.post('/run', can('update', 'Workspace'), async (c) => {
-    const result = await runLearningRound({ again: true })
-    return result ? c.json({ suggested: result.suggested }) : c.json({ error: 'A round is already running' }, 409)
+    const [routine] = await db.select({ id: routines.id }).from(routines).where(eq(routines.templateKey, 'learning'))
+    if (!routine)
+      return c.json({ error: 'Add the “Learn from today’s chats” routine on the Autopilot page first' }, 409)
+    const result = await runRoutine({ routineId: routine.id, source: 'manual', key: `manual:${Date.now()}` })
+    if (!result) return c.json({ error: 'Could not start the learning run' }, 409)
+    if (result.run.status === 'failed') return c.json({ error: result.run.error ?? 'The learning run failed' }, 502)
+    return c.json({ suggested: result.run.actions.filter((a) => a.kind === 'suggested').length })
   })
 
   // Approving turns a skill into a playbook the AI follows, and knowledge (or an answered gap) into knowledge.

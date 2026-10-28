@@ -1,0 +1,304 @@
+import { Agent } from '@mastra/core/agent'
+import { RequestContext } from '@mastra/core/request-context'
+import { createTool } from '@mastra/core/tools'
+import { createStep, createWorkflow } from '@mastra/core/workflows'
+import {
+  and,
+  eq,
+  getAiSettingsCached,
+  getDb,
+  getWorkspace,
+  gte,
+  markRoutinesInstalled,
+  requireShopId,
+  routineRuns,
+  routines,
+  routinesInstalled,
+  sql,
+  telegramBots,
+} from '@omni/db'
+import {
+  type RoutineRunItem,
+  type RoutineRunJob,
+  type RoutineTemplate,
+  type RoutineToolset,
+  routineCron,
+} from '@omni/shared'
+import { z } from 'zod'
+import { resolveModel } from '../agents/sales-agent.ts'
+import { assistantTools } from '../agents/shop-assistant.ts'
+import { learningTools } from './learning-tools.ts'
+import { outreachTools, teamTools } from './team-tools.ts'
+import { ROUTINE_TEMPLATES } from './templates.ts'
+
+type Routine = typeof routines.$inferSelect
+type Action = RoutineRunItem['actions'][number]
+type Outcome = { needsAttention?: boolean; report?: string }
+
+/** Runs a shop may start in 24 hours, so a misconfigured routine cannot burn through the AI budget. */
+export const ROUTINE_DAILY_CAP = 48
+/** Failed runs in a row before a routine switches itself off. */
+export const ROUTINE_MAX_FAILURES = 3
+
+const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
+  shop: assistantTools.read,
+  team: teamTools,
+  outreach: outreachTools,
+  learning: learningTools,
+}
+
+/** The routine's last step: whether the owner should hear about it, and what to tell them. */
+const reportTool = createTool({
+  id: 'report',
+  description:
+    'Finish the routine: call once, last. needsAttention = true when the owner should act or know today; false when ' +
+    'all is calm. report = what you found and did, for the owner.',
+  inputSchema: z.object({
+    needsAttention: z.boolean(),
+    report: z.string().min(1).max(3000),
+  }),
+  execute: async ({ needsAttention, report }, context) => {
+    const outcome = context.requestContext?.get('outcome') as Outcome | undefined
+    if (outcome) Object.assign(outcome, { needsAttention, report })
+    return { ok: true }
+  },
+})
+
+/** Runs one routine at a time with the tools its toolsets allow. */
+export const routineAgent = new Agent({
+  id: 'routine-agent',
+  name: 'Routine agent',
+  instructions: async ({ requestContext }) => {
+    const shop = await getWorkspace(getDb())
+    const now = new Intl.DateTimeFormat('en-GB', {
+      dateStyle: 'full',
+      timeStyle: 'short',
+      timeZone: shop.timezone,
+    }).format(new Date())
+    return [
+      `You run "${String(requestContext.get('routineName'))}", a routine the owner of ${shop.name} set up. It is ${now} (${shop.timezone}).`,
+      'Do what the routine says, using your tools; never guess numbers. Do nothing it does not ask for.',
+      'Write for the owner: plain words, short. Bullet points start with "• ". Link to what you mention with the app paths tools return, e.g. [Order #1004](/orders?order=1004).',
+      'Finish by calling report once.',
+      '',
+      'The routine:',
+      String(requestContext.get('instructions')),
+    ].join('\n')
+  },
+  model: async () => resolveModel(await getAiSettingsCached(getDb())),
+  tools: async ({ requestContext }) => {
+    const sets = (requestContext.get('toolsets') as RoutineToolset[] | undefined) ?? []
+    return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}))
+  },
+})
+
+export type RoutineRunResult = {
+  routine: Routine
+  run: typeof routineRuns.$inferSelect
+  /** The owner should hear about this run. */
+  notify: boolean
+  /** It failed too often and switched itself off. */
+  paused: boolean
+}
+
+/**
+ * Runs a routine in the current shop once per `key` (a schedule fire, an event, a manual run) and records it.
+ * Returns nothing when the run was not started: unknown or switched-off routine, or a key already run.
+ */
+export async function runRoutine(input: {
+  routineId: string
+  source: RoutineRunItem['source']
+  key: string
+  event?: string
+}): Promise<RoutineRunResult | undefined> {
+  const db = getDb()
+  const [routine] = await db.select().from(routines).where(eq(routines.id, input.routineId))
+  if (!routine || (!routine.enabled && input.source !== 'manual')) return undefined
+  const [{ recent = 0 } = {}] = await db
+    .select({ recent: sql<number>`count(*)::int` })
+    .from(routineRuns)
+    .where(and(gte(routineRuns.startedAt, new Date(Date.now() - 86_400_000)), sql`${routineRuns.status} <> 'skipped'`))
+  const [run] = await db
+    .insert(routineRuns)
+    .values({ routineId: routine.id, source: input.source, key: input.key })
+    .onConflictDoNothing()
+    .returning()
+  if (!run) return undefined
+  const finish = async (values: Partial<typeof routineRuns.$inferInsert>) => {
+    const [done] = await db
+      .update(routineRuns)
+      .set({ ...values, finishedAt: new Date() })
+      .where(eq(routineRuns.id, run.id))
+      .returning()
+    return done ?? run
+  }
+
+  if (recent >= ROUTINE_DAILY_CAP) {
+    const skipped = await finish({
+      status: 'skipped',
+      error: `The shop reached ${ROUTINE_DAILY_CAP} routine runs today`,
+    })
+    return { routine, run: skipped, notify: false, paused: false }
+  }
+
+  try {
+    const actions: Action[] = []
+    const outcome: Outcome = {}
+    const requestContext = new RequestContext()
+    requestContext.set('routineName', routine.name)
+    requestContext.set('instructions', routine.instructions)
+    requestContext.set('toolsets', routine.toolsets)
+    requestContext.set('actions', actions)
+    requestContext.set('outcome', outcome)
+    const prompt = input.event ? `It started because: ${input.event}\nDo the routine now.` : 'Do the routine now.'
+    const { getMastra } = await import('../index.ts')
+    const result = await getMastra().getAgentById('routine-agent').generate(prompt, { requestContext, maxSteps: 16 })
+    const report =
+      outcome.report?.trim() ||
+      result.steps
+        .map((s) => s.text?.trim())
+        .filter(Boolean)
+        .at(-1) ||
+      result.text.trim()
+    // A run that never said "all calm" is reported, to be safe.
+    const needsAttention = outcome.needsAttention ?? true
+    const tell = routine.notify === 'always' || (routine.notify === 'needed' && needsAttention)
+    const done = await finish({
+      status: tell ? 'done' : 'quiet',
+      report,
+      actions,
+      aiTraceId: result.traceId ?? null,
+    })
+    if (routine.failures > 0) await db.update(routines).set({ failures: 0 }).where(eq(routines.id, routine.id))
+    return { routine, run: done, notify: tell && Boolean(report), paused: false }
+  } catch (err) {
+    const message = err instanceof Error ? err.message.slice(0, 300) : 'The run failed'
+    const failed = await finish({ status: 'failed', error: message })
+    const failures = routine.failures + 1
+    const paused = failures >= ROUTINE_MAX_FAILURES && routine.enabled
+    const [updated] = await db
+      .update(routines)
+      .set({
+        failures,
+        ...(paused
+          ? { enabled: false, pausedReason: `Switched off after ${failures} failed runs in a row: ${message}` }
+          : {}),
+      })
+      .where(eq(routines.id, routine.id))
+      .returning()
+    if (paused && updated) await syncRoutineSchedule(updated)
+    return { routine: updated ?? routine, run: failed, notify: false, paused }
+  }
+}
+
+// --- Schedules -------------------------------------------------------------------------------------
+
+const fireInput = z.object({ routineId: z.string(), shopId: z.string() })
+let fireHandler: ((job: RoutineRunJob) => Promise<void>) | undefined
+
+/** Where scheduled fires go (the worker queues them). Without one, this process never runs routines. */
+export function onRoutineFire(handler: (job: RoutineRunJob) => Promise<void>) {
+  fireHandler = handler
+}
+
+/** The workflow each routine's Mastra schedule starts: it hands the fire to the job queue. */
+export const runRoutineWorkflow = createWorkflow({
+  id: 'run-routine',
+  inputSchema: fireInput,
+  outputSchema: z.object({ ok: z.boolean() }),
+})
+  .then(
+    createStep({
+      id: 'fire',
+      inputSchema: fireInput,
+      outputSchema: z.object({ ok: z.boolean() }),
+      execute: async ({ inputData, runId }) => {
+        if (!fireHandler) throw new Error('No routine runner in this process')
+        await fireHandler({ ...inputData, source: 'schedule', key: runId })
+        return { ok: true }
+      },
+    }),
+  )
+  .commit()
+
+/** Mastra's id for a routine's schedule (it prefixes workflow schedule ids with "schedule_"). */
+export const scheduleIdOf = (routineId: string) => `schedule_routine-${routineId}`
+
+/**
+ * Makes the routine's Mastra schedule match it: created or updated for an enabled scheduled routine (in the
+ * shop's time zone), removed otherwise. Call inside the routine's shop after every change.
+ */
+export async function syncRoutineSchedule(routine: Routine) {
+  const { getMastra } = await import('../index.ts')
+  const schedules = getMastra().schedules
+  const id = scheduleIdOf(routine.id)
+  const existing = await schedules.get(id)
+  const cron = routineCron(routine.trigger)
+  if (!routine.enabled || !cron) {
+    if (existing) await schedules.delete(id)
+    return
+  }
+  const { timezone } = await getWorkspace(getDb())
+  if (!existing) {
+    await schedules.create({
+      id: `routine-${routine.id}`,
+      workflowId: 'run-routine',
+      cron,
+      timezone,
+      inputData: { routineId: routine.id, shopId: requireShopId() },
+    })
+    return
+  }
+  const changed = existing.cron !== cron || existing.timezone !== timezone || existing.status !== 'active'
+  if (changed) await schedules.update(id, { cron, timezone, status: 'active' })
+}
+
+/** Removes a deleted routine's schedule. */
+export async function dropRoutineSchedule(routineId: string) {
+  const { getMastra } = await import('../index.ts')
+  await getMastra().schedules.delete(scheduleIdOf(routineId))
+}
+
+/** Adds a gallery template to the current shop as an ordinary routine. */
+export async function addRoutineFromTemplate(
+  template: RoutineTemplate,
+  options: { enabled?: boolean; createdByUserId?: string } = {},
+) {
+  const [created] = await getDb()
+    .insert(routines)
+    .values({
+      templateKey: template.key,
+      name: template.name,
+      instructions: template.instructions,
+      trigger: template.trigger,
+      toolsets: template.toolsets,
+      notify: template.notify,
+      channels: template.channels,
+      enabled: options.enabled ?? true,
+      createdByUserId: options.createdByUserId ?? null,
+    })
+    .returning()
+  if (!created) throw new Error('routine insert failed')
+  await syncRoutineSchedule(created)
+  return created
+}
+
+/**
+ * Adds the ready-made routines to the current shop once. Ones that report only to Telegram start off until the
+ * shop connects a bot. Routines the owner deleted later stay deleted.
+ */
+export async function installRoutines() {
+  const db = getDb()
+  if (await routinesInstalled(db)) return
+  const [bot] = await db.select({ shopId: telegramBots.shopId }).from(telegramBots)
+  for (const template of ROUTINE_TEMPLATES.filter((t) => t.installed)) {
+    const telegramOnly = template.channels.length === 1 && template.channels[0] === 'telegram'
+    await addRoutineFromTemplate(template, { enabled: !telegramOnly || Boolean(bot) })
+  }
+  await markRoutinesInstalled(db)
+}
+
+/** Brings every routine schedule of the current shop in line (after a restart or a time zone change). */
+export async function syncShopSchedules() {
+  for (const routine of await getDb().select().from(routines)) await syncRoutineSchedule(routine)
+}

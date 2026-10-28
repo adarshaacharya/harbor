@@ -1,0 +1,145 @@
+import type { RoutineEvent, RoutineItem, RoutineRunItem } from '@omni/shared'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { getAiSettings } from './ai.ts'
+import type { Db } from './index.ts'
+import { aiSettings, routineRuns, routines, shopEvents } from './schema.ts'
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+type Routine = typeof routines.$inferSelect
+type RoutineRun = typeof routineRuns.$inferSelect
+
+/** Variants at or below this stock count as running low (as in the daily summary). */
+export const LOW_STOCK = 2
+
+export function toRoutineRunItem(r: RoutineRun): RoutineRunItem {
+  return {
+    id: r.id,
+    source: r.source,
+    status: r.status,
+    report: r.report,
+    actions: r.actions,
+    error: r.error,
+    hasTrace: Boolean(r.aiTraceId),
+    startedAt: r.startedAt.toISOString(),
+    finishedAt: r.finishedAt?.toISOString() ?? null,
+  }
+}
+
+export function toRoutineItem(r: Routine, lastRun?: RoutineRun): RoutineItem {
+  return {
+    id: r.id,
+    templateKey: r.templateKey,
+    name: r.name,
+    instructions: r.instructions,
+    trigger: r.trigger,
+    toolsets: r.toolsets,
+    notify: r.notify,
+    channels: r.channels,
+    enabled: r.enabled,
+    pausedReason: r.pausedReason,
+    lastRun: lastRun ? toRoutineRunItem(lastRun) : null,
+    createdAt: r.createdAt.toISOString(),
+  }
+}
+
+/** The shop's routines, oldest first, each with its latest run. */
+export async function listRoutines(db: Db): Promise<RoutineItem[]> {
+  const rows = await db.select().from(routines).orderBy(routines.createdAt)
+  if (rows.length === 0) return []
+  const latest = await db
+    .selectDistinctOn([routineRuns.routineId])
+    .from(routineRuns)
+    .where(
+      inArray(
+        routineRuns.routineId,
+        rows.map((r) => r.id),
+      ),
+    )
+    .orderBy(routineRuns.routineId, desc(routineRuns.startedAt))
+  const byRoutine = new Map(latest.map((r) => [r.routineId, r]))
+  return rows.map((r) => toRoutineItem(r, byRoutine.get(r.id)))
+}
+
+/** Whether the gallery's ready-made routines were added to this shop yet. */
+export async function routinesInstalled(db: Db) {
+  return Boolean((await getAiSettings(db)).routinesInstalledAt)
+}
+
+export async function markRoutinesInstalled(db: Db) {
+  await getAiSettings(db)
+  await db.update(aiSettings).set({ routinesInstalledAt: new Date() })
+}
+
+/** Records something that happened in the current shop, for routines that start on it. */
+export async function addShopEvent(
+  db: Db | Tx,
+  event: { type: RoutineEvent; subjectId: string; summary: string; shopId?: string },
+) {
+  await db.insert(shopEvents).values(event)
+}
+
+/**
+ * Takes up to `limit` new events from every shop and marks them routed, so each starts its routines once even
+ * with several workers. Runs outside any shop.
+ */
+export async function claimShopEvents(db: Db, limit = 50) {
+  const { rows } = await db.execute<{
+    id: string
+    shop_id: string
+    type: RoutineEvent
+    subject_id: string
+    summary: string
+  }>(sql`
+    update shop_events set routed_at = now()
+    where id in (select id from shop_events where routed_at is null order by created_at limit ${limit}
+      for update skip locked)
+    returning id, shop_id, type, subject_id, summary`)
+  return rows.map((r) => ({ id: r.id, shopId: r.shop_id, type: r.type, subjectId: r.subject_id, summary: r.summary }))
+}
+
+/**
+ * Notices the events no single write announces, in every shop: chats waiting over an hour since the
+ * customer's last message, and products that ran low (once a week per variant). Runs outside any shop.
+ */
+export async function detectShopEvents(db: Db) {
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select c.shop_id, 'chat.waiting', c.id::text,
+      coalesce(ct.name, ct.phone, 'A customer') || ' has waited ' ||
+        round(extract(epoch from now() - m.created_at) / 3600)::int || 'h for a reply: "' || left(m.content, 120) || '"'
+    from conversations c join contacts ct on ct.id = c.contact_id
+    join lateral (select * from messages m where m.conversation_id = c.id and m.sender_type <> 'system'
+      and not m.is_private order by m.created_at desc limit 1) m on true
+    where c.status <> 'resolved' and m.direction = 'inbound'
+      and m.created_at < now() - interval '1 hour' and m.created_at > now() - interval '2 days'
+      and exists (select 1 from routines r where r.shop_id = c.shop_id and r.enabled
+        and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'chat.waiting')
+      and not exists (select 1 from shop_events e where e.shop_id = c.shop_id and e.type = 'chat.waiting'
+        and e.subject_id = c.id::text and e.created_at > m.created_at)`)
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select p.shop_id, 'stock.low', v.id::text,
+      p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' has ' || v.stock || ' left'
+    from product_variants v join products p on p.id = v.product_id
+    where p.active and v.stock <= ${LOW_STOCK}
+      and exists (select 1 from routines r where r.shop_id = p.shop_id and r.enabled
+        and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'stock.low')
+      and not exists (select 1 from shop_events e where e.shop_id = p.shop_id and e.type = 'stock.low'
+        and e.subject_id = v.id::text and e.created_at > now() - interval '7 days')`)
+  // Routed events older than a month are history nobody reads.
+  await db.execute(sql`delete from shop_events where routed_at < now() - interval '30 days'`)
+}
+
+/** The enabled routines of the current shop that start on this event. */
+export async function routinesForEvent(db: Db, event: RoutineEvent) {
+  return db
+    .select({ id: routines.id })
+    .from(routines)
+    .where(
+      and(
+        eq(routines.enabled, true),
+        sql`${routines.trigger}->>'type' = 'event'`,
+        sql`${routines.trigger}->>'event' = ${event}`,
+      ),
+    )
+}

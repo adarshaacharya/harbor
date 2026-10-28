@@ -53,7 +53,6 @@ import type {
   MessageItem,
   MessageTemplate,
   NotificationList,
-  OpsRound,
   OrderActionBody,
   OrderStatus,
   OrderView,
@@ -65,6 +64,10 @@ import type {
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
+  RoutineBody,
+  RoutineItem,
+  RoutineRunItem,
+  RoutineTemplate,
   SegmentRules,
   SendMessageBody,
   SendTemplateBody,
@@ -653,9 +656,6 @@ export const connectTelegram = (token: string) =>
 
 export const disconnectTelegram = () => request<{ ok: true }>('/telegram/bot', { method: 'DELETE' })
 
-export const setDigestTime = (digestTime: string | null) =>
-  request<{ ok: true }>('/telegram/bot', { method: 'PATCH', body: JSON.stringify({ digestTime }) })
-
 export const linkTelegram = () =>
   request<{ code: string; url: string; minutes: number }>('/telegram/link', { method: 'POST' })
 
@@ -678,14 +678,39 @@ export const answerQuestion = (id: string, answer: string) =>
 
 export const dismissQuestion = (id: string) => request<{ ok: true }>(`/questions/${id}/dismiss`, { method: 'POST' })
 
-export const roundsQuery = queryOptions({ queryKey: ['rounds'], queryFn: () => request<OpsRound[]>('/goals/rounds') })
+// --- Routines ------------------------------------------------------------------------------------
 
-export const runRound = () => request<{ ok: true }>('/goals/rounds/run', { method: 'POST' })
+export const routinesQuery = queryOptions({
+  queryKey: ['routines'],
+  queryFn: () => request<RoutineItem[]>('/routines'),
+  refetchInterval: LIVE_INTERVAL_MS,
+})
 
-export const explainRoundQuery = (roundId: string) =>
+export const routineTemplatesQuery = queryOptions({
+  queryKey: ['routines', 'templates'],
+  queryFn: () => request<(RoutineTemplate & { added: boolean })[]>('/routines/templates'),
+})
+
+export const routineRunsQuery = (routineId: string) =>
   queryOptions({
-    queryKey: ['explain', 'round', roundId],
-    queryFn: () => request<AiRunExplanation>(`/goals/rounds/${roundId}/explain`),
+    queryKey: ['routines', routineId, 'runs'],
+    queryFn: () => request<RoutineRunItem[]>(`/routines/${routineId}/runs`),
+  })
+
+export const createRoutine = (body: RoutineBody | { templateKey: string }) =>
+  request<RoutineItem>('/routines', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateRoutine = (id: string, body: Partial<RoutineBody>) =>
+  request<RoutineItem>(`/routines/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteRoutine = (id: string) => request<{ ok: true }>(`/routines/${id}`, { method: 'DELETE' })
+
+export const runRoutineNow = (id: string) => request<RoutineRunItem>(`/routines/${id}/run`, { method: 'POST' })
+
+export const explainRoutineRunQuery = (runId: string) =>
+  queryOptions({
+    queryKey: ['explain', 'routine-run', runId],
+    queryFn: () => request<AiRunExplanation>(`/routines/runs/${runId}/explain`),
     staleTime: Number.POSITIVE_INFINITY,
   })
 
@@ -701,8 +726,7 @@ export const learnedSkillsQuery = queryOptions({
 
 export const learningRoundQuery = queryOptions({
   queryKey: ['learning', 'round'],
-  queryFn: () =>
-    request<{ status: string; summary: string; ranOn: string; createdAt: string } | null>('/learning/rounds'),
+  queryFn: () => request<{ status: string; summary: string; createdAt: string } | null>('/learning/rounds'),
 })
 
 export const runLearning = () => request<{ suggested: number }>('/learning/run', { method: 'POST' })

@@ -138,7 +138,7 @@ function LearningRound() {
           <span className="text-xs text-muted-foreground">
             {round
               ? `Last run ${formatDistanceToNowStrict(new Date(round.createdAt), { addSuffix: true })}`
-              : 'Runs every evening. Set the time in Autopilot rules.'}
+              : 'Runs every evening as a routine in Autopilot.'}
           </span>
         </span>
         {canRun && (

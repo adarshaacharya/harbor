@@ -1,36 +1,28 @@
-import { Agent } from '@mastra/core/agent'
-import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
 import {
   and,
   autoAssign,
   conversations,
   eq,
-  getAiSettingsCached,
   getDb,
-  getWorkspace,
   goals,
   isShopMember,
-  lt,
   notifyUsers,
-  opsRounds,
   orders,
-  shopDate,
   sql,
   startGoal,
   users,
 } from '@omni/db'
-import type { OpsRound } from '@omni/shared'
+import type { RoutineRunItem } from '@omni/shared'
 import { z } from 'zod'
-import { resolveModel } from './sales-agent.ts'
 
-type Action = OpsRound['actions'][number]
+type Action = RoutineRunItem['actions'][number]
 type Ctx = { requestContext?: { get(key: string): unknown } }
 const record = (c: Ctx, action: Action) => (c.requestContext?.get('actions') as Action[] | undefined)?.push(action)
 const rows = async <T>(query: ReturnType<typeof sql>) =>
   (await getDb().execute<T & Record<string, unknown>>(query)).rows as T[]
 
-/** At most this many new goals per round, so a bad morning cannot flood customers. */
+/** At most this many new goals per run, so one bad run cannot flood customers. */
 const MAX_GOALS_PER_ROUND = 5
 
 const waitingChats = createTool({
@@ -178,7 +170,7 @@ const startFollowUp = createTool({
     const started = ((context.requestContext?.get('actions') as Action[] | undefined) ?? []).filter(
       (a) => a.kind === 'goal',
     ).length
-    if (started >= MAX_GOALS_PER_ROUND) return { ok: false, error: 'Enough new goals for today' }
+    if (started >= MAX_GOALS_PER_ROUND) return { ok: false, error: 'Enough new goals for this run' }
     const [chat] = await db
       .select({ contactId: conversations.contactId, aiOn: conversations.aiEnabled })
       .from(conversations)
@@ -206,93 +198,16 @@ const startFollowUp = createTool({
   },
 })
 
-/** The ops agent: looks over the whole shop once a day and keeps things moving, within the autopilot rules. */
-export const opsAgent = new Agent({
-  id: 'ops-agent',
-  name: 'Ops agent',
-  instructions: async () => {
-    const db = getDb()
-    const shop = await getWorkspace(db)
-    const now = new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'full',
-      timeStyle: 'short',
-      timeZone: shop.timezone,
-    }).format(new Date())
-    return [
-      `You run the morning round for ${shop.name}. It is ${now}. Customers are served by the sales AI and the team; your job is to keep things from falling through the cracks.`,
-      'Check: waiting-chats, orders-awaiting-approval, stock-running-out, goals-overview, team.',
-      'Then act, sparingly:',
-      '- A chat waiting over 2 hours: if unassigned, assign-waiting-chat; if assigned (or the AI handed it over), remind-teammate the assignee once.',
-      '- Orders awaiting approval over 2 hours: one remind-teammate to an owner or admin, with the oldest orderNumber and all the numbers in the note.',
-      '- A customer clearly left needing something the AI can do (an answer, a quote it can give): start-follow-up-goal. Never for chats a teammate took over.',
-      'Do nothing else. Never message customers directly.',
-      'Finish with a short report for the owner, in plain English, at most 8 lines: what you found, what you did, and what needs them (e.g. reorder suggestions, stuck goals). Use bullet points starting with "• ". If all is calm, say so in one line.',
-    ].join('\n')
-  },
-  model: async () => resolveModel(await getAiSettingsCached(getDb())),
-  tools: {
-    waitingChats,
-    ordersAwaiting,
-    stockRunningOut,
-    goalsOverview,
-    team,
-    remindTeammate,
-    assignWaiting,
-    startFollowUp,
-  },
-})
-
-/** Runs the ops agent in the current shop and returns the report, the actions taken and the trace. */
-async function runOpsRound() {
-  const actions: Action[] = []
-  const requestContext = new RequestContext<{ actions: Action[] }>()
-  requestContext.set('actions', actions)
-  const { getMastra } = await import('../index.ts')
-  const result = await getMastra()
-    .getAgentById('ops-agent')
-    .generate('Do the morning round now.', { requestContext, maxSteps: 16 })
-  const report =
-    result.steps
-      .map((s) => s.text?.trim())
-      .filter(Boolean)
-      .at(-1) ?? result.text.trim()
-  return { report, actions, traceId: result.traceId }
+/** Tools to keep the team moving: what is waiting, and assigning or reminding teammates. */
+export const teamTools = {
+  waitingChats,
+  ordersAwaiting,
+  stockRunningOut,
+  goalsOverview,
+  team,
+  remindTeammate,
+  assignWaiting,
 }
 
-/**
- * Today's round in the current shop: claimed by inserting today's row (once a day, even with several workers),
- * then the report and actions are saved on it. `again` replaces a round that already ran today ("Run now").
- */
-export async function runTodaysRound(options: { again?: boolean } = {}) {
-  const db = getDb()
-  const today = shopDate((await getWorkspace(db)).timezone)
-  if (options.again) await db.delete(opsRounds).where(eq(opsRounds.ranOn, today))
-  // A round cut off by a restart would block the day; after ten minutes it is given up.
-  else
-    await db
-      .delete(opsRounds)
-      .where(
-        and(
-          eq(opsRounds.ranOn, today),
-          eq(opsRounds.status, 'running'),
-          lt(opsRounds.createdAt, new Date(Date.now() - 600_000)),
-        ),
-      )
-  const [claimed] = await db.insert(opsRounds).values({ ranOn: today }).onConflictDoNothing().returning()
-  if (!claimed) return undefined
-  try {
-    const result = await runOpsRound()
-    const [done] = await db
-      .update(opsRounds)
-      .set({ status: 'done', report: result.report, actions: result.actions, aiTraceId: result.traceId ?? null })
-      .where(eq(opsRounds.id, claimed.id))
-      .returning()
-    return done
-  } catch (err) {
-    await db
-      .update(opsRounds)
-      .set({ status: 'failed', report: err instanceof Error ? err.message.slice(0, 300) : 'The round failed' })
-      .where(eq(opsRounds.id, claimed.id))
-    throw err
-  }
-}
+/** Starting a follow-up goal with a customer. */
+export const outreachTools = { startFollowUp }

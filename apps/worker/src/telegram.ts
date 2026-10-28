@@ -15,16 +15,14 @@ import {
   inShop,
   members,
   OrderError,
-  opsRounds,
   ownerQuestions,
   requireShopId,
-  shopDate,
   sql,
   telegramBots,
   telegramLinks,
   users,
 } from '@omni/db'
-import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
+import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import type { PgBoss } from 'pg-boss'
 
@@ -235,106 +233,7 @@ export async function pollTelegramOnce(db: Db, boss: PgBoss) {
           .where(eq(telegramBots.shopId, row.shopId))
         await handle(db, boss, bot, update).catch((err) => console.error('[telegram] update failed', err))
       }
-      await sendDigestIfDue(db, bot).catch((err) => console.error('[telegram] digest failed', err))
     })
-  }
-}
-
-// --- Daily digest --------------------------------------------------------------------------------
-
-const localDate = (timezone: string, at = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
-const localClock = (timezone: string) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
-    new Date(),
-  )
-
-/** Yesterday in numbers, and what needs someone today. Plain facts from the database, no AI. */
-export async function buildDigest(db: Db) {
-  const shop = await getWorkspace(db)
-  const q = async <T>(query: ReturnType<typeof sql>) =>
-    (await db.execute<T & Record<string, unknown>>(query)).rows[0] as T
-  const day = sql`now() - interval '24 hours'`
-  const chats = await q<{ chats: number; ai_alone: number }>(sql`
-    select count(distinct m.conversation_id)::int as chats,
-      count(distinct m.conversation_id) filter (where not exists (select 1 from messages r where r.conversation_id = m.conversation_id
-        and r.sender_type = 'user' and not r.is_private and r.created_at > ${day}))::int as ai_alone
-    from messages m where m.direction = 'inbound' and m.created_at > ${day}`)
-  const orders = await q<{ placed: number; sales: number; paid: number; pending: number }>(sql`
-    select (count(*) filter (where created_at > ${day}))::int as placed,
-      coalesce(sum(total) filter (where created_at > ${day} and status <> 'cancelled'), 0)::float as sales,
-      coalesce(sum(total) filter (where paid_at > ${day}), 0)::float as paid,
-      (count(*) filter (where status = 'pending'))::int as pending
-    from orders`)
-  const waiting = await q<{ n: number }>(sql`
-    select count(*)::int as n from conversations c where c.status <> 'resolved' and (select m.direction from messages m
-      where m.conversation_id = c.id and m.sender_type <> 'system' and not m.is_private order by m.created_at desc limit 1) = 'inbound'`)
-  const goals = await q<{ active: number; reached: number; stuck: number }>(sql`
-    select (count(*) filter (where status = 'active'))::int as active,
-      (count(*) filter (where status = 'done' and completed_at > ${day}))::int as reached,
-      (count(*) filter (where status = 'failed' and completed_at > ${day}))::int as stuck
-    from goals`)
-  const low = (
-    await db.execute<{ name: string; stock: number }>(sql`
-      select p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end as name, v.stock
-      from product_variants v join products p on p.id = v.product_id
-      where p.active and v.stock <= 2 order by v.stock, p.name limit 5`)
-  ).rows
-  const money = (n: number) => formatMoney(n, shop.currency)
-  const base = publicUrl().replace(/\/$/, '')
-  const lines = [
-    `☀️ <b>${escapeTelegram(shop.name)}</b>: the last 24 hours`,
-    '',
-    `💬 ${chats.chats} ${chats.chats === 1 ? 'chat' : 'chats'}, ${chats.ai_alone} answered by the AI alone`,
-    `🛍 ${orders.placed} ${orders.placed === 1 ? 'order' : 'orders'} · ${money(orders.sales)}${orders.paid ? ` · ${money(orders.paid)} paid online` : ''}`,
-    `🎯 AI goals: ${goals.reached} reached, ${goals.active} in progress${goals.stuck ? `, ${goals.stuck} need you` : ''}`,
-  ]
-  const todo = [
-    orders.pending
-      ? `<a href="${base}/orders?status=pending">${orders.pending} ${orders.pending === 1 ? 'order' : 'orders'} awaiting approval</a>`
-      : '',
-    waiting.n
-      ? `<a href="${base}/inbox">${waiting.n} ${waiting.n === 1 ? 'chat' : 'chats'} waiting for a reply</a>`
-      : '',
-    goals.stuck
-      ? `<a href="${base}/autopilot">${goals.stuck} AI ${goals.stuck === 1 ? 'goal needs' : 'goals need'} a teammate</a>`
-      : '',
-    low.length ? `Low stock: ${low.map((l) => `${escapeTelegram(l.name)} (${l.stock})`).join(', ')}` : '',
-  ].filter(Boolean)
-  if (todo.length) lines.push('', '<b>Needs you</b>', ...todo.map((t) => `• ${t}`))
-  const [round] = await db
-    .select({ report: opsRounds.report })
-    .from(opsRounds)
-    .where(and(eq(opsRounds.ranOn, shopDate(shop.timezone)), eq(opsRounds.status, 'done')))
-  if (round?.report) lines.push('', '<b>My morning round</b>', escapeTelegram(round.report))
-  else lines.push('', 'Nothing needs you right now. 🙌')
-  lines.push('', 'Reply here to ask me anything.')
-  return lines.join('\n')
-}
-
-async function sendDigestIfDue(db: Db, bot: Bot) {
-  if (!bot.digestTime) return
-  const { timezone } = await getWorkspace(db)
-  const today = localDate(timezone)
-  if (bot.lastDigestOn === today || localClock(timezone) < bot.digestTime) return
-  // Claimed first, so a slow send never goes out twice.
-  const [claimed] = await db
-    .update(telegramBots)
-    .set({ lastDigestOn: today })
-    .where(and(eq(telegramBots.shopId, bot.shopId), sql`${telegramBots.lastDigestOn} is distinct from ${today}`))
-    .returning()
-  if (!claimed) return
-  const links = await db
-    .select({ chatId: telegramLinks.chatId })
-    .from(telegramLinks)
-    .where(sql`${telegramLinks.chatId} is not null`)
-  if (links.length === 0) return
-  const digest = await buildDigest(db)
-  for (const { chatId } of links) {
-    if (chatId)
-      await telegram
-        .sendMessage(bot.token, chatId, digest)
-        .catch((err) => console.warn('[telegram] digest', err.message))
   }
 }
 

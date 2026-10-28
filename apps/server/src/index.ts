@@ -38,6 +38,7 @@ import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
 import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
+import { routineRoutes } from './routes/routines.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
@@ -185,6 +186,7 @@ app.route('/api/team', teamRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/learning', learningRoutes({ db }))
+app.route('/api/routines', routineRoutes({ db }))
 app.route('/api/approvals', approvalRoutes({ db, boss }))
 app.route('/api/agent-tokens', apiTokenRoutes({ db }))
 app.route('/api/telegram', telegramRoutes({ db }))

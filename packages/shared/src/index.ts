@@ -13,6 +13,7 @@ export const QUEUES = {
   sendMessage: 'message.send',
   broadcast: 'broadcast.send',
   ownerAnswer: 'owner.answer',
+  routineRun: 'routine.run',
 } as const
 
 export type InboundWebhookJob = { eventId: string }
@@ -21,6 +22,14 @@ export type SendMessageJob = { messageId: string }
 export type BroadcastJob = { broadcastId: string }
 /** A teammate answered a question the AI asked; the AI passes it on to the customer. */
 export type OwnerAnswerJob = { questionId: string }
+/** Run one routine: fired by its schedule, by a shop event, or by "Run now". `key` makes each fire run once. */
+export type RoutineRunJob = {
+  shopId: string
+  routineId: string
+  source: RoutineRunSource
+  key: string
+  eventId?: string
+}
 
 /** Images people upload, stored under /uploads, e.g. "/uploads/2f1c….jpg". */
 export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
@@ -275,6 +284,7 @@ export const NOTIFICATION_KINDS = [
   'goal',
   'question',
   'approval',
+  'routine',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -328,6 +338,11 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: `The AI is asking you about ${notificationChat(n)}`, body: n.body }
     case 'approval':
       return { title: `Approve the AI’s message in ${notificationChat(n)}`, body: n.body }
+    case 'routine': {
+      // A routine's report: its name on the first line, then what it found.
+      const [name = 'Routine', ...rest] = n.body.split('\n')
+      return { title: name, body: rest.join('\n').trim() }
+    }
   }
 }
 
@@ -1733,10 +1748,6 @@ export type AutopilotSettings = {
   winBack: { enabled: boolean; silentHours: number }
   /** Ask how it went (and for a review) this many days after an order is fulfilled. */
   afterDelivery: { enabled: boolean; afterDays: number }
-  /** The daily ops round: the AI reviews the shop at this local time and acts within these rules. */
-  morningRound: { enabled: boolean; time: string }
-  /** The evening learning round: the AI studies the day's chats and suggests skills and knowledge. */
-  learning: { enabled: boolean; time: string }
   /** No customer messages between these local times (shop time zone). */
   quietHours: { from: string; to: string }
 }
@@ -1747,9 +1758,6 @@ export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   codCheck: { enabled: true },
   winBack: { enabled: false, silentHours: 8 },
   afterDelivery: { enabled: false, afterDays: 2 },
-  // Before the default 08:00 Telegram summary, so the summary includes it.
-  morningRound: { enabled: true, time: '07:30' },
-  learning: { enabled: true, time: '21:30' },
   quietHours: { from: '21:00', to: '08:00' },
 }
 
@@ -1765,8 +1773,6 @@ export const autopilotSettingsBody = z.object({
   codCheck: z.object({ enabled: z.boolean() }),
   winBack: z.object({ enabled: z.boolean(), silentHours: z.number().min(2).max(72) }),
   afterDelivery: z.object({ enabled: z.boolean(), afterDays: z.number().int().min(1).max(30) }),
-  morningRound: z.object({ enabled: z.boolean(), time: quietClock }),
-  learning: z.object({ enabled: z.boolean(), time: quietClock }),
   quietHours: z.object({ from: quietClock, to: quietClock }),
 })
 
@@ -1813,7 +1819,7 @@ export type CreateGoalBody = z.infer<typeof createGoalBody>
 // --- Telegram: the team's line to the shop assistant ---------------------------------------------
 
 export type TelegramStatus = {
-  bot: { username: string; digestTime: string | null } | null
+  bot: { username: string } | null
   /** The signed-in teammate's own link. */
   me: { linked: boolean; telegramName: string | null }
   /** Everyone linked in this shop (owners and admins see this). */
@@ -1825,13 +1831,6 @@ export const connectTelegramBody = z.object({
     .string()
     .trim()
     .regex(/^\d{5,}:[\w-]{30,}$/, 'Paste the whole token @BotFather gave you, like 123456:ABC-…'),
-})
-
-export const telegramDigestBody = z.object({
-  digestTime: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/)
-    .nullable(),
 })
 
 /** Something only the team can answer (a special price, a custom request) that the AI asked about a chat. */
@@ -1848,15 +1847,141 @@ export type OwnerQuestion = {
 
 export const answerQuestionBody = z.object({ answer: z.string().trim().min(1, 'Write your answer').max(2000) })
 
-/** One daily ops round: what the AI found and did, in its own words. */
-export type OpsRound = {
+// --- Routines: jobs the AI does on a schedule or when something happens ---------------------------
+
+/** Shop events a routine can start on. */
+export const ROUTINE_EVENTS = {
+  'order.placed': 'A new order is placed',
+  'order.paid': 'An order is paid',
+  'order.cancelled': 'An order is cancelled',
+  'order.fulfilled': 'An order is fulfilled',
+  'stock.low': 'A product runs low on stock',
+  'chat.waiting': 'A chat waits over an hour for a reply',
+} as const
+export type RoutineEvent = keyof typeof ROUTINE_EVENTS
+
+/** Groups of tools a routine may use; each routine lists the ones it needs. */
+export const ROUTINE_TOOLSETS = {
+  shop: 'Look up sales, orders, customers, chats and stock',
+  team: 'Assign waiting chats and remind teammates',
+  outreach: 'Start a follow-up with a customer',
+  learning: 'Study chats and suggest skills and knowledge',
+} as const
+export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
+
+export const ROUTINE_EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12] as const
+
+export type RoutineTrigger =
+  | { type: 'daily'; time: string }
+  | { type: 'weekly'; time: string; days: number[] }
+  | { type: 'hourly'; hours: (typeof ROUTINE_EVERY_HOURS)[number] }
+  | { type: 'event'; event: RoutineEvent }
+
+/** always: every run reports; needed: only runs that found something; never: just keep the history. */
+export type RoutineNotify = 'always' | 'needed' | 'never'
+export type RoutineChannel = 'inbox' | 'telegram'
+export type RoutineRunSource = 'schedule' | 'event' | 'manual'
+export type RoutineRunStatus = 'running' | 'done' | 'quiet' | 'failed' | 'skipped'
+
+export type RoutineRunItem = {
   id: string
-  ranOn: string
-  status: 'running' | 'done' | 'failed'
+  source: RoutineRunSource
+  status: RoutineRunStatus
   report: string
-  actions: { kind: 'reminded' | 'assigned' | 'goal'; detail: string }[]
+  actions: { kind: string; detail: string }[]
+  error: string | null
   hasTrace: boolean
+  startedAt: string
+  finishedAt: string | null
+}
+
+export type RoutineItem = {
+  id: string
+  templateKey: string | null
+  name: string
+  instructions: string
+  trigger: RoutineTrigger
+  toolsets: RoutineToolset[]
+  notify: RoutineNotify
+  channels: RoutineChannel[]
+  enabled: boolean
+  pausedReason: string | null
+  lastRun: RoutineRunItem | null
   createdAt: string
+}
+
+/** A ready-made routine in the gallery; adding it copies it into the shop as an ordinary routine. */
+export type RoutineTemplate = {
+  key: string
+  name: string
+  description: string
+  instructions: string
+  trigger: RoutineTrigger
+  toolsets: RoutineToolset[]
+  notify: RoutineNotify
+  channels: RoutineChannel[]
+  /** Installed (and on) in every new shop. */
+  installed: boolean
+}
+
+const routineClock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')
+export const routineTriggerSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('daily'), time: routineClock }),
+  z.object({
+    type: z.literal('weekly'),
+    time: routineClock,
+    days: z.array(z.number().int().min(0).max(6)).min(1, 'Pick at least one day').max(7),
+  }),
+  z.object({ type: z.literal('hourly'), hours: z.literal(ROUTINE_EVERY_HOURS) }),
+  z.object({
+    type: z.literal('event'),
+    event: z.enum(Object.keys(ROUTINE_EVENTS) as [RoutineEvent, ...RoutineEvent[]]),
+  }),
+]) satisfies z.ZodType<RoutineTrigger>
+
+export const routineBody = z.object({
+  name: z.string().trim().min(1, 'Give it a name').max(80),
+  instructions: z.string().trim().min(10, 'Say what the AI should do').max(4000),
+  trigger: routineTriggerSchema,
+  toolsets: z.array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [RoutineToolset, ...RoutineToolset[]])).max(4),
+  notify: z.enum(['always', 'needed', 'never']),
+  channels: z.array(z.enum(['inbox', 'telegram'])).max(2),
+  enabled: z.boolean(),
+})
+export type RoutineBody = z.infer<typeof routineBody>
+
+/** A routine written in the form (maybe started from a template), or a template added as it is. */
+export const createRoutineBody = z.union([
+  routineBody.extend({ templateKey: z.string().max(60).optional() }),
+  z.object({ templateKey: z.string().min(1).max(60) }),
+])
+
+/** Cron for a scheduled trigger (in the shop's time zone); none for event triggers. */
+export function routineCron(trigger: RoutineTrigger): string | null {
+  if (trigger.type === 'event') return null
+  if (trigger.type === 'hourly') return trigger.hours === 1 ? '0 * * * *' : `0 */${trigger.hours} * * *`
+  const [hour, minute] = trigger.time.split(':').map(Number)
+  const days = trigger.type === 'weekly' ? [...new Set(trigger.days)].sort().join(',') : '*'
+  return `${minute} ${hour} * * ${days}`
+}
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** "Every day at 07:30", "Fri at 18:00", "Every 3 hours", "When an order is cancelled". */
+export function describeTrigger(trigger: RoutineTrigger): string {
+  switch (trigger.type) {
+    case 'daily':
+      return `Every day at ${trigger.time}`
+    case 'weekly': {
+      const days = [...new Set(trigger.days)].sort()
+      const label = days.length === 7 ? 'Every day' : days.map((d) => SHORT_DAYS[d]).join(', ')
+      return `${label} at ${trigger.time}`
+    }
+    case 'hourly':
+      return trigger.hours === 1 ? 'Every hour' : `Every ${trigger.hours} hours`
+    case 'event':
+      return `When ${ROUTINE_EVENTS[trigger.event].replace(/^A |^An /, (m) => m.toLowerCase())}`
+  }
 }
 
 // --- Learning: skills and knowledge the AI suggests from experience ---------------------------------

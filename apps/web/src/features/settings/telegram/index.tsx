@@ -1,5 +1,6 @@
 import { connectTelegramBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { BellRing, CheckCircle2, ExternalLink, MessageCircleQuestion, Send, Sun } from 'lucide-react'
 import { useState } from 'react'
@@ -8,16 +9,13 @@ import { submitWith, useAppForm } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
 import {
   connectTelegram,
   disconnectTelegram,
   linkTelegram,
-  setDigestTime,
   telegramQuery,
   testTelegram,
   unlinkTelegram,
@@ -65,9 +63,7 @@ export function SettingsTelegram() {
       {data?.bot && (
         <>
           <YourLink username={data.bot.username} linked={data.me.linked} telegramName={data.me.telegramName} />
-          {canManage && (
-            <BotSettings username={data.bot.username} digestTime={data.bot.digestTime} linked={data.linked} />
-          )}
+          {canManage && <BotSettings username={data.bot.username} linked={data.linked} />}
         </>
       )}
     </ContentSection>
@@ -210,23 +206,13 @@ function YourLink({
 
 function BotSettings({
   username,
-  digestTime,
   linked,
 }: {
   username: string
-  digestTime: string | null
   linked: { userId: string; name: string; telegramName: string | null; linkedAt: string }[]
 }) {
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: telegramQuery.queryKey })
-  const [time, setTime] = useState(digestTime ?? '08:00')
-  const digest = useMutation({
-    mutationFn: setDigestTime,
-    onSuccess: (_d, value) => {
-      toast.success(value ? `Daily summary at ${value}` : 'Daily summary off')
-      refresh()
-    },
-  })
   const disconnect = useMutation({ mutationFn: disconnectTelegram, onSuccess: refresh })
   const unlink = useMutation({ mutationFn: (userId: string) => unlinkTelegram(userId), onSuccess: refresh })
 
@@ -234,24 +220,14 @@ function BotSettings({
     <SettingsBox className="flex flex-col divide-y">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium text-foreground">Morning summary</span>
-          <span className="text-xs text-muted-foreground">Sent to everyone linked, in your shop’s time zone.</span>
+          <span className="font-medium text-foreground">Daily summary and reports</span>
+          <span className="text-xs text-muted-foreground">
+            Routines that report to Telegram reach linked owners and admins.
+          </span>
         </span>
-        <Input
-          type="time"
-          aria-label="Summary time"
-          value={time}
-          disabled={!digestTime}
-          onChange={(e) => setTime(e.target.value)}
-          onBlur={() => digestTime && time !== digestTime && digest.mutate(time)}
-          className="h-8 w-28"
-        />
-        <Switch
-          checked={Boolean(digestTime)}
-          onCheckedChange={(on) => digest.mutate(on ? time : null)}
-          aria-label="Morning summary"
-          className="data-[state=checked]:bg-ai"
-        />
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/autopilot">Routines</Link>
+        </Button>
       </div>
       <div className="flex flex-col gap-2 px-4 py-3">
         <span className="flex items-center gap-2 font-medium text-foreground">

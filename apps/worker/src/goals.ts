@@ -23,7 +23,6 @@ import {
 } from '@omni/db'
 import { WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
-import { runDueRounds } from './rounds.ts'
 
 const TICK_MS = 60_000
 const HOUR = 3_600_000
@@ -417,7 +416,6 @@ async function runDueGoals(db: Db, boss: PgBoss) {
 }
 
 export async function tickGoals(db: Db, boss: PgBoss) {
-  await runDueRounds(db)
   await startPaymentGoals(db)
   await startOutreachGoals(db)
   await settleByState(db)

@@ -2,6 +2,7 @@ import { formatMoney, type OrderEvent, type OrderStatus, type OrderView } from '
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
+import { addShopEvent } from './routines.ts'
 import {
   contacts,
   conversations,
@@ -55,8 +56,30 @@ const itemName = (product: string, label: string) => (label === 'Default' ? prod
 
 const money = (amount: number) => Math.round(amount * 100) / 100
 
+/** Order history kinds that are also shop events routines can start on. */
+const SHOP_EVENTS = {
+  placed: 'order.placed',
+  paid: 'order.paid',
+  cancelled: 'order.cancelled',
+  fulfilled: 'order.fulfilled',
+} as const
+
 async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {
   await tx.insert(orderEvents).values(event)
+  const type = SHOP_EVENTS[event.kind as keyof typeof SHOP_EVENTS]
+  if (!type) return
+  // The shop comes from the order: online payments are confirmed outside any shop.
+  const [order] = await tx
+    .select({ shopId: orders.shopId, number: orders.number, total: orders.total, currency: orders.currency })
+    .from(orders)
+    .where(eq(orders.id, event.orderId))
+  if (!order) return
+  await addShopEvent(tx, {
+    type,
+    shopId: order.shopId,
+    subjectId: event.orderId,
+    summary: `Order #${order.number} (${formatMoney(order.total, order.currency)}) ${event.kind}${event.detail ? `: ${event.detail}` : ''}`,
+  })
 }
 
 /** The customer's latest message, kept with an AI order as their confirmation in their own words. */

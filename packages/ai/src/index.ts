@@ -6,15 +6,12 @@ import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mast
 import { PostgresStore } from '@mastra/pg'
 import { getDb } from '@omni/db'
 import type { Channel } from '@omni/shared'
-import { learningAgent } from './agents/learning-agent.ts'
-import { opsAgent } from './agents/ops-agent.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
+import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 
 // Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
 export { toAISdkStream } from '@mastra/ai-sdk'
-export { runLearningRound } from './agents/learning-agent.ts'
-export { runTodaysRound } from './agents/ops-agent.ts'
 export { resolveModel } from './agents/sales-agent.ts'
 export { ApprovalError, decideApproval } from './approvals.ts'
 export {
@@ -32,6 +29,19 @@ export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
+export {
+  addRoutineFromTemplate,
+  dropRoutineSchedule,
+  installRoutines,
+  onRoutineFire,
+  ROUTINE_DAILY_CAP,
+  ROUTINE_MAX_FAILURES,
+  type RoutineRunResult,
+  runRoutine,
+  syncRoutineSchedule,
+  syncShopSchedules,
+} from './routines/run.ts'
+export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 
 import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
@@ -40,6 +50,16 @@ import { recordPlaybookRuns } from './playbooks.ts'
 import type { AgentContext, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
+let runsSchedules = false
+
+/**
+ * Makes this process the one that fires routine schedules (the worker). Call before the first getMastra();
+ * other processes only create and change schedules.
+ */
+export function runSchedulesHere() {
+  if (instance) throw new Error('runSchedulesHere() must be called before getMastra()')
+  runsSchedules = true
+}
 
 /** Mastra instance with storage in the `mastra` Postgres schema, beside the app's own tables. */
 export function getMastra(): Mastra {
@@ -47,8 +67,11 @@ export function getMastra(): Mastra {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
     instance = new Mastra({
-      agents: { salesAgent, salesDraftAgent, shopAssistant: shopAssistant(), opsAgent, learningAgent },
+      agents: { salesAgent, salesDraftAgent, shopAssistant: shopAssistant(), routineAgent },
+      workflows: { runRoutine: runRoutineWorkflow },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
+      // Poll for due schedules from startup (schedules are created by the server process).
+      ...(runsSchedules ? { scheduler: { enabled: true } } : {}),
       // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector.
       // Only the storage exporter: nothing leaves the server. Secrets in span data are redacted.
       observability: new Observability({

@@ -1,0 +1,124 @@
+import { installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules } from '@omni/ai'
+import { telegram, toTelegramHtml } from '@omni/channels'
+import {
+  and,
+  claimShopEvents,
+  type Db,
+  decryptSecret,
+  detectShopEvents,
+  eq,
+  inArray,
+  inShop,
+  isNotNull,
+  members,
+  notifyUsers,
+  organizations,
+  requireShopId,
+  routinesForEvent,
+  shopEvents,
+  telegramBots,
+  telegramLinks,
+} from '@omni/db'
+import { QUEUES, type RoutineRunJob } from '@omni/shared'
+import type { PgBoss } from 'pg-boss'
+
+const ROUTE_MS = 15_000
+const DETECT_MS = 5 * 60_000
+const publicUrl = () => process.env.PUBLIC_URL ?? 'http://localhost:3000'
+
+/** Owners and admins of the current shop: they hear about routines. */
+async function owners(db: Db) {
+  const rows = await db
+    .select({ id: members.userId })
+    .from(members)
+    .where(and(eq(members.organizationId, requireShopId()), inArray(members.role, ['owner', 'admin'])))
+  return rows.map((r) => r.id)
+}
+
+/** Tells the owners what a run found (bell and/or Telegram), or that the routine switched itself off. */
+async function deliver(db: Db, { routine, run, notify, paused }: RoutineRunResult) {
+  if (!notify && !paused) return
+  const text = paused ? (routine.pausedReason ?? 'It kept failing and switched itself off.') : run.report
+  const recipients = await owners(db)
+  if (routine.channels.includes('inbox') || paused) {
+    await notifyUsers(db, recipients, { kind: 'routine', actorType: 'ai', body: `${routine.name}\n${text}` })
+  }
+  if (!routine.channels.includes('telegram')) return
+  const [bot] = await db.select().from(telegramBots)
+  if (!bot) return
+  const links = await db
+    .select({ chatId: telegramLinks.chatId })
+    .from(telegramLinks)
+    .where(and(isNotNull(telegramLinks.chatId), inArray(telegramLinks.userId, recipients)))
+  const token = decryptSecret(bot.tokenEncrypted)
+  const html = toTelegramHtml(`**${routine.name}**\n\n${text}`, publicUrl())
+  for (const { chatId } of links) {
+    if (chatId)
+      await telegram.sendMessage(token, chatId, html).catch((err) => console.warn('[routines] telegram', err.message))
+  }
+}
+
+/** Runs one routine (from its schedule, an event or "Run now") in its shop and delivers the result. */
+export async function processRoutineRun(db: Db, job: RoutineRunJob) {
+  await inShop(job.shopId, async () => {
+    const [event] = job.eventId
+      ? await db.select({ summary: shopEvents.summary }).from(shopEvents).where(eq(shopEvents.id, job.eventId))
+      : []
+    const result = await runRoutine({
+      routineId: job.routineId,
+      source: job.source,
+      key: job.key,
+      event: event?.summary,
+    })
+    if (result) await deliver(db, result)
+  })
+}
+
+/** Queues the routines each new shop event starts. */
+async function routeEvents(db: Db, boss: PgBoss) {
+  for (;;) {
+    const events = await claimShopEvents(db)
+    for (const event of events) {
+      const matching = await inShop(event.shopId, () => routinesForEvent(db, event.type))
+      for (const { id } of matching) {
+        await boss.send(QUEUES.routineRun, {
+          shopId: event.shopId,
+          routineId: id,
+          source: 'event',
+          key: `event:${event.id}`,
+          eventId: event.id,
+        } satisfies RoutineRunJob)
+      }
+    }
+    if (events.length < 50) return
+  }
+}
+
+/** Adds the ready-made routines to shops that don't have them yet and lines up every shop's schedules. */
+export async function prepareRoutines(db: Db) {
+  const shops = await db.select({ id: organizations.id }).from(organizations)
+  for (const { id } of shops) {
+    await inShop(id, async () => {
+      await installRoutines()
+      await syncShopSchedules()
+    }).catch((err) => console.error(`[routines] shop ${id}`, err))
+  }
+}
+
+export function startRoutines(db: Db, boss: PgBoss) {
+  let routing = false
+  const route = setInterval(async () => {
+    if (routing) return
+    routing = true
+    await routeEvents(db, boss).catch((err) => console.error('[routines] events', err))
+    routing = false
+  }, ROUTE_MS)
+  const detect = setInterval(
+    () => void detectShopEvents(db).catch((err) => console.error('[routines] detect', err)),
+    DETECT_MS,
+  )
+  return () => {
+    clearInterval(route)
+    clearInterval(detect)
+  }
+}

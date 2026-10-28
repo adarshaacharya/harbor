@@ -13,7 +13,7 @@ import {
   telegramLinks,
   users,
 } from '@omni/db'
-import { connectTelegramBody, type TelegramStatus, telegramDigestBody } from '@omni/shared'
+import { connectTelegramBody, type TelegramStatus } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -41,7 +41,7 @@ export function telegramRoutes({ db }: { db: Db }) {
       .where(isNotNull(telegramLinks.chatId))
     const mine = links.find((l) => l.userId === c.get('user').id)
     return c.json({
-      bot: bot ? { username: bot.username, digestTime: bot.digestTime } : null,
+      bot: bot ? { username: bot.username } : null,
       me: { linked: Boolean(mine), telegramName: mine?.telegramName ?? null },
       linked: c.get('ability').can('manage', 'Team')
         ? links.map((l) => ({ ...l, linkedAt: (l.linkedAt ?? new Date()).toISOString() }))
@@ -80,11 +80,6 @@ export function telegramRoutes({ db }: { db: Db }) {
   app.delete('/bot', can('update', 'Workspace'), async (c) => {
     await db.delete(telegramBots)
     await db.delete(telegramLinks)
-    return c.json({ ok: true })
-  })
-
-  app.patch('/bot', can('update', 'Workspace'), zValidator('json', telegramDigestBody), async (c) => {
-    await db.update(telegramBots).set(c.req.valid('json')).where(eq(telegramBots.shopId, requireShopId()))
     return c.json({ ok: true })
   })
 

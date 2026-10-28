@@ -20,7 +20,14 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
-  OpsRound,
+  RoutineChannel,
+  RoutineEvent,
+  RoutineNotify,
+  RoutineRunItem,
+  RoutineRunSource,
+  RoutineRunStatus,
+  RoutineToolset,
+  RoutineTrigger,
   SegmentRules,
   SentTemplate,
   TemplateComponent,
@@ -550,6 +557,8 @@ export const aiSettings = pgTable('ai_settings', {
   embeddingKeyHint: text('embedding_key_hint'),
   /** Which goals start on their own and their limits (see DEFAULT_AUTOPILOT). Null: the defaults. */
   autopilot: jsonb('autopilot').$type<AutopilotSettings>(),
+  /** When the gallery's ready-made routines were added to this shop (once; deleted ones stay deleted). */
+  routinesInstalledAt: timestamp('routines_installed_at', { withTimezone: true }),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
   permissions: jsonb('permissions').$type<AiPermissions>(),
   ...timestamps,
@@ -820,6 +829,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'goal',
   'question',
   'approval',
+  'routine',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -971,10 +981,6 @@ export const telegramBots = pgTable('telegram_bots', {
   username: text('username').notNull(),
   /** getUpdates offset: the next update to read. */
   updateOffset: integer('update_offset').notNull().default(0),
-  /** Local time (shop time zone) for the daily digest, e.g. "08:00"; null = no digest. */
-  digestTime: text('digest_time').default('08:00'),
-  /** Local date of the last digest, so it goes out once a day. */
-  lastDigestOn: text('last_digest_on'),
   ...timestamps,
 })
 
@@ -1039,21 +1045,73 @@ export const ownerQuestions = pgTable(
   (t) => [index('owner_questions_conversation_idx').on(t.conversationId, t.status)],
 )
 
-/** The AI's daily look over the shop: one per shop per local day. */
-export const opsRounds = pgTable(
-  'ops_rounds',
+/**
+ * A job the AI does on a schedule or when something happens in the shop. Every routine is data: the
+ * owner edits its instructions, timing and tools; the ready-made ones are copies of gallery templates.
+ */
+export const routines = pgTable(
+  'routines',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     shopId: shopId(),
-    /** Local date (shop time zone), e.g. 2026-10-27. */
-    ranOn: text('ran_on').notNull(),
-    status: text('status').$type<OpsRound['status']>().notNull().default('running'),
+    /** The gallery template it was added from, if any. */
+    templateKey: text('template_key'),
+    name: text('name').notNull(),
+    instructions: text('instructions').notNull(),
+    trigger: jsonb('trigger').$type<RoutineTrigger>().notNull(),
+    toolsets: text('toolsets').array().$type<RoutineToolset[]>().notNull().default(sql`'{}'::text[]`),
+    notify: text('notify').$type<RoutineNotify>().notNull().default('needed'),
+    channels: text('channels').array().$type<RoutineChannel[]>().notNull().default(sql`'{inbox}'::text[]`),
+    enabled: boolean('enabled').notNull().default(true),
+    /** Why it switched itself off (repeated failures); cleared when switched back on. */
+    pausedReason: text('paused_reason'),
+    /** Failed runs in a row; three pause the routine. */
+    failures: integer('failures').notNull().default(0),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('routines_shop_idx').on(t.shopId, t.createdAt)],
+)
+
+/** One run of a routine. `key` (schedule fire, event, or manual run) keeps each fire to a single run. */
+export const routineRuns = pgTable(
+  'routine_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    routineId: uuid('routine_id')
+      .notNull()
+      .references(() => routines.id, { onDelete: 'cascade' }),
+    source: text('source').$type<RoutineRunSource>().notNull(),
+    key: text('key').notNull(),
+    status: text('status').$type<RoutineRunStatus>().notNull().default('running'),
     report: text('report').notNull().default(''),
-    actions: jsonb('actions').$type<OpsRound['actions']>().notNull().default([]),
+    actions: jsonb('actions').$type<RoutineRunItem['actions']>().notNull().default([]),
+    error: text('error'),
     aiTraceId: text('ai_trace_id'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('routine_runs_key_uq').on(t.routineId, t.key),
+    index('routine_runs_routine_idx').on(t.routineId, t.startedAt.desc()),
+  ],
+)
+
+/** Things that happened in a shop (an order paid, stock running low), waiting to start routines. */
+export const shopEvents = pgTable(
+  'shop_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    type: text('type').$type<RoutineEvent>().notNull(),
+    /** What it is about: an order, a product variant or a chat. */
+    subjectId: text('subject_id').notNull(),
+    summary: text('summary').notNull(),
+    routedAt: timestamp('routed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('ops_rounds_day_uq').on(t.shopId, t.ranOn)],
+  (t) => [index('shop_events_unrouted_idx').on(t.createdAt).where(sql`routed_at is null`)],
 )
 
 /** A skill, piece of knowledge or unanswered question the AI suggests from the shop's chats. */
@@ -1078,21 +1136,6 @@ export const learnings = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('learnings_status_idx').on(t.shopId, t.status, t.createdAt.desc())],
-)
-
-/** Each evening's learning round (one per shop per local day). */
-export const learningRounds = pgTable(
-  'learning_rounds',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    shopId: shopId(),
-    ranOn: text('ran_on').notNull(),
-    status: text('status').$type<'running' | 'done' | 'failed'>().notNull().default('running'),
-    summary: text('summary').notNull().default(''),
-    aiTraceId: text('ai_trace_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex('learning_rounds_day_uq').on(t.shopId, t.ranOn)],
 )
 
 /** Something the AI wants to do that waits for a teammate (AI permissions set to "Ask me"). */

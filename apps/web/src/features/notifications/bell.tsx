@@ -8,6 +8,7 @@ import {
   Bell,
   Hand,
   MessageCircleQuestion,
+  Repeat,
   Settings2,
   ShieldCheck,
   ShoppingBag,
@@ -29,6 +30,7 @@ const kindStyle = {
   goal: { icon: Target, tone: 'bg-ai-soft text-ai' },
   question: { icon: MessageCircleQuestion, tone: 'bg-ai-soft text-ai' },
   approval: { icon: ShieldCheck, tone: 'bg-ai-soft text-ai' },
+  routine: { icon: Repeat, tone: 'bg-ai-soft text-ai' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

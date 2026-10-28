@@ -267,6 +267,20 @@
       "when": 1793134296054,
       "tag": "0037_memory_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1793168784728,
+      "tag": "0038_routines",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1793168785808,
+      "tag": "0039_drop_rounds",
+      "breakpoints": true
     }
   ]
 }

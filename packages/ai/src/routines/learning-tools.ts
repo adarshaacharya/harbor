@@ -1,25 +1,14 @@
-import { Agent } from '@mastra/core/agent'
-import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
-import {
-  and,
-  eq,
-  getAiSettingsCached,
-  getDb,
-  getWorkspace,
-  learningRounds,
-  learnings,
-  lt,
-  shopDate,
-  sql,
-} from '@omni/db'
+import { getDb, learnings, sql } from '@omni/db'
+import type { RoutineRunItem } from '@omni/shared'
 import { z } from 'zod'
-import { resolveModel } from './sales-agent.ts'
+
+type Action = RoutineRunItem['actions'][number]
 
 const rows = async <T>(query: ReturnType<typeof sql>) =>
   (await getDb().execute<T & Record<string, unknown>>(query)).rows as T[]
 
-/** At most this many suggestions per round: the owner reviews each one. */
+/** At most this many suggestions per run: the owner reviews each one. */
 const MAX_SUGGESTIONS = 5
 
 /** The last messages of a chat as plain lines, for the agent to read. */
@@ -122,8 +111,9 @@ const suggest = createTool({
     count: z.number().int().min(1).optional(),
   }),
   execute: async (input, context) => {
-    const made = context.requestContext?.get('made') as string[] | undefined
-    if ((made?.length ?? 0) >= MAX_SUGGESTIONS) return { ok: false, error: 'Enough suggestions for today' }
+    const actions = context.requestContext?.get('actions') as Action[] | undefined
+    if ((actions?.filter((a) => a.kind === 'suggested').length ?? 0) >= MAX_SUGGESTIONS)
+      return { ok: false, error: 'Enough suggestions for this run' }
     if (input.kind === 'skill' && !input.trigger) return { ok: false, error: 'A skill needs a trigger' }
     const [same] = await rows<{ id: string }>(sql`
       select id from learnings where status = 'proposed' and kind = ${input.kind} and similarity(title, ${input.title}) > 0.5`)
@@ -139,80 +129,17 @@ const suggest = createTool({
         conversationIds: input.conversationIds,
         count: input.count ?? 1,
       })
-    made?.push(input.title)
+    actions?.push({ kind: 'suggested', detail: `${input.kind}: ${input.title}` })
     return { ok: true }
   },
 })
 
-/** Studies the shop's recent chats and suggests skills and knowledge, like a teammate writing up lessons. */
-export const learningAgent = new Agent({
-  id: 'learning-agent',
-  name: 'Learning agent',
-  instructions: async () => {
-    const shop = await getWorkspace(getDb())
-    return [
-      `You help the AI assistant of ${shop.name} get better from experience. Study the recent chats, then suggest what it should learn. The owner approves every suggestion.`,
-      'Look at: answered-questions, teammate-takeovers, unanswered-questions, orders-after-long-chats. Check already-known first so you never suggest what exists.',
-      'Suggest with care (at most 5, only clear wins):',
-      '- knowledge: a fact a teammate gave that will come up again (prices for bulk orders, delivery areas and charges, policies). Write it as a short, general fact, not about one customer.',
-      '- skill: a procedure that worked or that teammates keep doing (e.g. how to handle a wholesale enquiry). trigger = when it applies; content = numbered steps for the AI using its tools (search-products, ask-owner, place-order, send-payment-link…).',
-      '- gap: the same kind of question asked by 2+ customers that the AI could not answer and nobody has added to knowledge. content = the question; count = how many.',
-      'Never include customers’ personal details. Never suggest anything already known or waiting for review.',
-      'Finish with one or two plain sentences for the owner: what you looked at and what you suggested (or that nothing new came up).',
-    ].join('\n')
-  },
-  model: async () => resolveModel(await getAiSettingsCached(getDb())),
-  tools: {
-    answeredQuestions,
-    teammateTakeovers,
-    unansweredQuestions,
-    ordersAfterLongChats,
-    alreadyKnown,
-    suggest,
-  },
-})
-
-/** Today's learning round in the current shop (once a day; `again` reruns it). */
-export async function runLearningRound(options: { again?: boolean } = {}) {
-  const db = getDb()
-  const today = shopDate((await getWorkspace(db)).timezone)
-  if (options.again) await db.delete(learningRounds).where(eq(learningRounds.ranOn, today))
-  else
-    await db
-      .delete(learningRounds)
-      .where(
-        and(
-          eq(learningRounds.ranOn, today),
-          eq(learningRounds.status, 'running'),
-          lt(learningRounds.createdAt, new Date(Date.now() - 600_000)),
-        ),
-      )
-  const [claimed] = await db.insert(learningRounds).values({ ranOn: today }).onConflictDoNothing().returning()
-  if (!claimed) return undefined
-  try {
-    const made: string[] = []
-    const requestContext = new RequestContext<{ made: string[] }>()
-    requestContext.set('made', made)
-    const { getMastra } = await import('../index.ts')
-    const result = await getMastra()
-      .getAgentById('learning-agent')
-      .generate('Do the learning round now.', { requestContext, maxSteps: 14 })
-    const summary =
-      result.steps
-        .map((s) => s.text?.trim())
-        .filter(Boolean)
-        .at(-1) ?? result.text.trim()
-    const [done] = await db
-      .update(learningRounds)
-      .set({ status: 'done', summary, aiTraceId: result.traceId ?? null })
-      .where(eq(learningRounds.id, claimed.id))
-      .returning()
-    return { round: done, suggested: made.length }
-  } catch (err) {
-    await db
-      .update(learningRounds)
-      .set({ status: 'failed', summary: err instanceof Error ? err.message.slice(0, 300) : 'The round failed' })
-      .where(eq(learningRounds.id, claimed.id))
-    throw err
-  }
+/** Tools to study recent chats and suggest skills and knowledge for the owner to approve. */
+export const learningTools = {
+  answeredQuestions,
+  teammateTakeovers,
+  unansweredQuestions,
+  ordersAfterLongChats,
+  alreadyKnown,
+  suggest,
 }

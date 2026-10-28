@@ -1,3 +1,4 @@
+import { getMastra, onRoutineFire, runSchedulesHere } from '@omni/ai'
 import {
   createEmailAdapter,
   createMetaMessagingAdapter,
@@ -12,6 +13,7 @@ import {
   type InboundWebhookJob,
   type OwnerAnswerJob,
   QUEUES,
+  type RoutineRunJob,
   type SendMessageJob,
 } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
@@ -25,11 +27,14 @@ import { startInsights } from './insights.ts'
 import { startMemory } from './memory.ts'
 import { relayOwnerAnswer } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
+import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { startTelegram } from './telegram.ts'
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 
+// This process fires routine schedules (Mastra's scheduler); the server only creates and edits them.
+runSchedulesHere()
 const db = getDb()
 // These read webhooks. Sending as a shop's WhatsApp, Messenger or Instagram account uses that shop's own
 // token (see channel-adapters.ts), so they hold none.
@@ -72,6 +77,16 @@ await boss.work<OwnerAnswerJob>(QUEUES.ownerAnswer, async ([job]) => {
   if (job && shop) await inShop(shop, () => relayOwnerAnswer(db, boss, job.data.questionId))
 })
 
+// Routines: each schedule fire, event or "Run now" becomes one job, run in its shop.
+onRoutineFire(async (job) => {
+  await boss.send(QUEUES.routineRun, job satisfies RoutineRunJob, { retryLimit: 0 })
+})
+await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
+  if (job) await processRoutineRun(db, job.data)
+})
+await getMastra().startWorkers()
+await prepareRoutines(db)
+
 const stopEmail = startEmailPolling(db, boss)
 const stopFollowUps = startFollowUps(db, boss)
 const stopGoals = startGoals(db, boss)
@@ -79,6 +94,7 @@ const stopMemory = startMemory(db)
 const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
+const stopRoutines = startRoutines(db, boss)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -96,8 +112,10 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopEmbeddings()
     stopInsights()
     stopTelegram()
+    stopRoutines()
     clearInterval(paymentCheck)
     await boss.stop()
+    await getMastra().stopWorkers()
     process.exit(0)
   })
 }

@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import { installRoutines } from '@omni/ai'
 import { type Db, getWorkspace, inShop, workspaceSettings } from '@omni/db'
 import { createShopBody, type ShopSummary } from '@omni/shared'
 import { Hono } from 'hono'
@@ -30,6 +31,7 @@ export function shopRoutes({ db }: { db: Db }) {
     await inShop(created.id, async () => {
       await getWorkspace(db)
       await db.update(workspaceSettings).set({ name, ...(currency && { currency }), ...(timezone && { timezone }) })
+      await installRoutines()
     })
     return c.json({ id: created.id, name: created.name, role: 'owner' } satisfies ShopSummary, 201)
   })
