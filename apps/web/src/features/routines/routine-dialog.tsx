@@ -1,5 +1,7 @@
 import type { RoutineItem, RoutineTemplate } from '@omni/shared'
+import { Sparkles } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { openAssistant } from '@/features/assistant/open'
 import { RoutineForm } from './routine-form'
 
 /** What the routine editor opens on: nothing (write your own), a template to adjust, or a routine to edit. */
@@ -20,6 +22,19 @@ export function RoutineDialog({ draft, onClose }: { draft: RoutineDraft | null; 
               : 'A job the AI does on its own. Say in plain words what it should do, and when.'}
           </DialogDescription>
         </DialogHeader>
+        {draft && !routine && !template && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              openAssistant('Every ')
+            }}
+            className="-mt-1 flex items-center gap-1.5 self-start text-xs font-medium text-ai hover:underline"
+          >
+            <Sparkles className="size-3.5" />
+            Or just tell the assistant, e.g. “every Friday at 6pm, tell me what sold slowly”
+          </button>
+        )}
         {draft && (
           <RoutineForm
             key={routine?.id ?? template?.key ?? 'blank'}

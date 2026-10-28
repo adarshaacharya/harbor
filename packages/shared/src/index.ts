@@ -1988,7 +1988,7 @@ const routineFields = z.object({
 const followUpNeedsCustomer = (r: { trigger?: RoutineTrigger; followUp?: RoutineFollowUp | null }) =>
   !r.followUp || !r.trigger || (r.trigger.type === 'event' && isCustomerEvent(r.trigger.event))
 const followUpIssue = {
-  message: 'A follow-up starts when something happens with a customer',
+  message: 'A routine that messages customers starts when something happens with a customer',
   path: ['trigger'],
 }
 export const routineBody = routineFields.refine(followUpNeedsCustomer, followUpIssue)

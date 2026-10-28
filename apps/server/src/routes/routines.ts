@@ -56,7 +56,7 @@ export function routineRoutes({ db }: { db: Db }) {
     const trigger = changes.trigger ?? current.trigger
     const followUp = changes.followUp === undefined ? current.followUp : changes.followUp
     if (followUp && !(trigger.type === 'event' && isCustomerEvent(trigger.event))) {
-      return c.json({ error: 'A follow-up starts when something happens with a customer' }, 400)
+      return c.json({ error: 'A routine that messages customers starts when something happens with a customer' }, 400)
     }
     const [updated] = await db
       .update(routines)
@@ -91,7 +91,7 @@ export function routineRoutes({ db }: { db: Db }) {
       .from(routines)
       .where(eq(routines.id, c.req.param('id')))
     if (!routine) return c.json({ error: 'Routine not found' }, 404)
-    if (routine.followUp) return c.json({ error: 'A follow-up starts on its own, with a customer' }, 400)
+    if (routine.followUp) return c.json({ error: 'A routine that messages customers starts on its own' }, 400)
     try {
       const result = await runRoutine({ routineId: c.req.param('id'), source: 'manual', key: `manual:${Date.now()}` })
       if (!result) return c.json({ error: 'Routine not found' }, 404)

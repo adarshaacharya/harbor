@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import type { UIMessage } from 'ai'
 import { ArrowUp, LoaderCircle, RotateCcw, ShieldQuestion, Sparkles, Square } from 'lucide-react'
-import { type KeyboardEvent, useState } from 'react'
+import { type KeyboardEvent, useEffect, useState } from 'react'
 import { Rich } from '@/components/rich-text'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -21,12 +21,14 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
+import { onOpenAssistant } from './open'
 
 const STARTERS = [
   'How were sales this week?',
   'Which chats are waiting for a reply?',
   'What is running low on stock?',
   'Show orders awaiting approval',
+  'Every Friday, tell me what sold slowly',
 ]
 
 const TOOL_LABEL: Record<string, string> = {
@@ -40,10 +42,21 @@ const TOOL_LABEL: Record<string, string> = {
   orderAction: 'Order change',
   setAi: 'AI switch',
   messageCustomer: 'Message to a customer',
+  listRoutines: 'Looked at routines',
+  createRoutine: 'New routine',
+  changeRoutine: 'Routine change',
 }
 
 /** Tools that change something are called first with confirmed=false (a preview), then with true after a yes. */
-const CHANGE_TOOLS = new Set(['updateStock', 'updatePrice', 'orderAction', 'setAi', 'messageCustomer'])
+const CHANGE_TOOLS = new Set([
+  'updateStock',
+  'updatePrice',
+  'orderAction',
+  'setAi',
+  'messageCustomer',
+  'createRoutine',
+  'changeRoutine',
+])
 
 /** The turn ends on a preview that waits for a yes. */
 function awaitsConfirmation(message: UIMessage) {
@@ -61,6 +74,15 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const router = useRouter()
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
+  // Opened from elsewhere in the app (e.g. the routine dialog), with a draft to finish.
+  useEffect(
+    () =>
+      onOpenAssistant((draft) => {
+        if (draft) setText(draft)
+        onOpenChange(true)
+      }),
+    [onOpenChange],
+  )
   const { messages, sendMessage, status, setMessages, error, stop } = useChat({
     transport: agentTransport('/api/ai/assistant/stream'),
     onFinish: ({ message }) => {
