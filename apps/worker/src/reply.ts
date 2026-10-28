@@ -1,6 +1,7 @@
-import { chatHistory, generateReply } from '@omni/ai'
+import { chatHistory, generateReply, handOver } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
+  aiLimitCached,
   and,
   contactIdentities,
   conversations,
@@ -55,6 +56,11 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
 
   // When the customer sends several messages in a row, only the job for the newest one answers them all.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
+  // At the monthly AI limit the owner may have chats go to the team instead of the AI.
+  const limit = await aiLimitCached(db)
+  if (limit.paused && limit.limitReplies === 'handover') {
+    return handOver(db, conversationId, 'The shop reached its monthly AI limit, so a person needs to reply.')
+  }
 
   const history = await chatHistory(db, conversationId)
   if (history.at(-1)?.role !== 'user') return // someone already answered

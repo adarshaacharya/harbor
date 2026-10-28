@@ -1,6 +1,7 @@
 import { generateReply } from '@omni/ai'
 import {
   addGoalEvent,
+  aiLimitCached,
   and,
   conversations,
   type Db,
@@ -153,6 +154,10 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
   // A teammate took over (or the AI is off): the goal waits for them.
   if (!conversation.aiEnabled || !row.inboxAi || !(await getAiSettingsCached(db)).enabled) {
     await addGoalEvent(db, goal.id, 'waiting', 'AI is off in this chat, so a teammate is handling it')
+    return later(new Date(Date.now() + goal.gapHours * HOUR))
+  }
+  if ((await aiLimitCached(db)).paused) {
+    await addGoalEvent(db, goal.id, 'waiting', 'Paused: the shop reached its monthly AI limit')
     return later(new Date(Date.now() + goal.gapHours * HOUR))
   }
   const windowed = WINDOWED_CHANNELS.includes(channel)

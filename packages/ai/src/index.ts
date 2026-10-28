@@ -8,7 +8,9 @@ import { getDb } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
+import { copilotAgent } from './copilot.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
+import { AiUsageExporter } from './usage.ts'
 
 // Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
 export { toAISdkStream } from '@mastra/ai-sdk'
@@ -42,6 +44,7 @@ export {
   syncShopSchedules,
 } from './routines/run.ts'
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
+export { handOver } from './tools.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 
 import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
@@ -67,18 +70,19 @@ export function getMastra(): Mastra {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
     instance = new Mastra({
-      agents: { salesAgent, salesDraftAgent, shopAssistant: shopAssistant(), routineAgent },
+      agents: { salesAgent, salesDraftAgent, shopAssistant: shopAssistant(), routineAgent, copilot: copilotAgent },
       workflows: { runRoutine: runRoutineWorkflow },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
       // Poll for due schedules from startup (schedules are created by the server process).
       ...(runsSchedules ? { scheduler: { enabled: true } } : {}),
-      // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector.
-      // Only the storage exporter: nothing leaves the server. Secrets in span data are redacted.
+      // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector, and each model
+      // call's tokens and estimated cost are kept for AI usage. Nothing leaves the server. Secrets in span data
+      // are redacted.
       observability: new Observability({
         configs: {
           default: {
             serviceName: 'omni-ai',
-            exporters: [new MastraStorageExporter()],
+            exporters: [new MastraStorageExporter(), new AiUsageExporter()],
             spanOutputProcessors: [new SensitiveDataFilter()],
             requestContextKeys: ['conversationId', 'contactId', 'channel', 'userId'],
           },

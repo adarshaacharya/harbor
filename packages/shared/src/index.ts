@@ -285,6 +285,7 @@ export const NOTIFICATION_KINDS = [
   'question',
   'approval',
   'routine',
+  'usage',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -343,6 +344,10 @@ export function describeNotification(n: NotificationItem): { title: string; body
       const [name = 'Routine', ...rest] = n.body.split('\n')
       return { title: name, body: rest.join('\n').trim() }
     }
+    case 'usage': {
+      const [title = 'AI usage', ...rest] = n.body.split('\n')
+      return { title, body: rest.join('\n').trim() }
+    }
   }
 }
 
@@ -350,6 +355,7 @@ export function describeNotification(n: NotificationItem): { title: string; body
 export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
+  if (n.kind === 'usage') return '/settings/ai-usage'
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
 }
@@ -1322,6 +1328,95 @@ export const aiModelBody = z
   .refine((b) => b.provider !== 'custom' || b.baseUrl, { message: 'Enter the server URL', path: ['baseUrl'] })
 export type AiModelBody = z.infer<typeof aiModelBody>
 
+// --- AI usage and costs --------------------------------------------------------------------------
+
+/** What an AI call was for, in the order the usage chart stacks them. */
+export const AI_USAGE_SOURCES = {
+  chat: 'Customer chats',
+  follow_up: 'Follow-ups',
+  routine: 'Routines',
+  assistant: 'Shop assistant',
+  helpers: 'Drafts & summaries',
+} as const
+export type AiUsageSource = keyof typeof AI_USAGE_SOURCES
+
+/** Percentages of the monthly limit that send an alert, once each per month. */
+export const AI_LIMIT_ALERTS = [50, 80, 100] as const
+
+/** At the monthly limit: only warn, or pause the extras (routines, follow-ups, memory). */
+export type AiLimitAction = 'warn' | 'pause'
+/** Customer chats once extras pause: the AI keeps replying, or hands them to a person. */
+export type AiLimitReplies = 'keep' | 'handover'
+/** US dollars per million tokens. */
+export type ModelPrice = { input: number; output: number }
+
+export const aiLimitBody = z.object({
+  monthlyLimit: z.number().positive().max(1_000_000).nullable(),
+  atLimit: z.enum(['warn', 'pause']),
+  limitReplies: z.enum(['keep', 'handover']),
+})
+export type AiLimitBody = z.infer<typeof aiLimitBody>
+
+/** A price the owner sets for a model the price list doesn't know (or prices differently); null removes it. */
+export const modelPriceBody = z.object({
+  provider: z.string().trim().min(1).max(80),
+  model: z.string().trim().min(1).max(160),
+  price: z.object({ input: z.number().min(0).max(10_000), output: z.number().min(0).max(10_000) }).nullable(),
+})
+export type ModelPriceBody = z.infer<typeof modelPriceBody>
+
+export const USAGE_RANGES = ['month', 'last-month', '30d'] as const
+export type UsageRange = (typeof USAGE_RANGES)[number]
+export const usageQuery = z.object({ range: z.enum(USAGE_RANGES).default('month') })
+
+/** This month against the limit, in the shop's time zone. */
+export type AiMonthStatus = {
+  spent: number
+  limit: number | null
+  /** Where the month ends at this pace; null in its first two days, when the pace says little. */
+  forecast: number | null
+  atLimit: AiLimitAction
+  limitReplies: AiLimitReplies
+  /** The limit is reached and the extras are paused. */
+  paused: boolean
+}
+
+export type AiUsageLine = { key: string; label: string; cost: number; calls: number; tokens: number }
+
+export type AiUsageModel = {
+  provider: string
+  model: string
+  calls: number
+  inputTokens: number
+  outputTokens: number
+  /** Null when no call could be priced. */
+  cost: number | null
+  /** The owner's own price, when set. */
+  price: ModelPrice | null
+  /** Calls the price list could not price (and no own price covers). */
+  unpriced: number
+}
+
+export type AiUsageReport = {
+  range: UsageRange
+  /** Days of the range, YYYY-MM-DD in the shop's time zone. */
+  from: string
+  to: string
+  total: { cost: number; calls: number; inputTokens: number; outputTokens: number; unpricedCalls: number }
+  daily: { date: string; sources: Partial<Record<AiUsageSource, number>> }[]
+  sources: (AiUsageLine & { source: AiUsageSource; items: AiUsageLine[] })[]
+  models: AiUsageModel[]
+  month: AiMonthStatus
+}
+
+/** "$4.21", "$0.0031" for small amounts, "$0" for none. */
+export function formatUsd(amount: number) {
+  if (amount === 0) return '$0'
+  if (amount < 0.0001) return '<$0.0001'
+  if (amount < 0.01) return `$${amount.toFixed(4)}`
+  return `$${amount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
 export const KNOWLEDGE_KINDS = ['text', 'url', 'file'] as const
 export type KnowledgeKind = (typeof KNOWLEDGE_KINDS)[number]
 export const KNOWLEDGE_FILE_TYPES = ['application/pdf', 'text/plain', 'text/markdown', 'text/csv'] as const
@@ -1913,6 +2008,8 @@ export type RoutineRunItem = {
   actions: { kind: string; detail: string }[]
   error: string | null
   hasTrace: boolean
+  /** What the run's AI calls cost in US dollars, when known. */
+  cost: number | null
   startedAt: string
   finishedAt: string | null
 }

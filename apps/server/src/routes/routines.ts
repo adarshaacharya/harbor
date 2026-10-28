@@ -8,7 +8,17 @@ import {
   runRoutine,
   syncRoutineSchedule,
 } from '@omni/ai'
-import { type Db, desc, eq, listRoutines, routineRuns, routines, toRoutineItem, toRoutineRunItem } from '@omni/db'
+import {
+  costByTrace,
+  type Db,
+  desc,
+  eq,
+  listRoutines,
+  routineRuns,
+  routines,
+  toRoutineItem,
+  toRoutineRunItem,
+} from '@omni/db'
 import { createRoutineBody, isCustomerEvent, type RoutineTemplate, routinePatchBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -108,7 +118,11 @@ export function routineRoutes({ db }: { db: Db }) {
       .where(eq(routineRuns.routineId, c.req.param('id')))
       .orderBy(desc(routineRuns.startedAt))
       .limit(30)
-    return c.json(rows.map(toRoutineRunItem))
+    const costs = await costByTrace(
+      db,
+      rows.flatMap((r) => (r.aiTraceId ? [r.aiTraceId] : [])),
+    )
+    return c.json(rows.map((r) => toRoutineRunItem(r, costs.get(r.aiTraceId ?? '') ?? null)))
   })
 
   app.get('/runs/:runId/explain', async (c) => {

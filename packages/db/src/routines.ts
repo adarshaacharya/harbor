@@ -11,7 +11,7 @@ type RoutineRun = typeof routineRuns.$inferSelect
 /** Variants at or below this stock count as running low (as in the daily summary). */
 export const LOW_STOCK = 2
 
-export function toRoutineRunItem(r: RoutineRun): RoutineRunItem {
+export function toRoutineRunItem(r: RoutineRun, cost: number | null = null): RoutineRunItem {
   return {
     id: r.id,
     source: r.source,
@@ -20,6 +20,7 @@ export function toRoutineRunItem(r: RoutineRun): RoutineRunItem {
     actions: r.actions,
     error: r.error,
     hasTrace: Boolean(r.aiTraceId),
+    cost,
     startedAt: r.startedAt.toISOString(),
     finishedAt: r.finishedAt?.toISOString() ?? null,
   }

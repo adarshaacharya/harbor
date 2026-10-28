@@ -1,5 +1,5 @@
 import { rememberChat } from '@omni/ai'
-import { aiSettings, and, conversations, type Db, desc, eq, gt, inShop, lt, or, sql } from '@omni/db'
+import { aiLimitCached, aiSettings, and, conversations, type Db, desc, eq, gt, inShop, lt, or, sql } from '@omni/db'
 
 const CHECK_MS = 60_000
 /** A chat is remembered once it has been quiet this long… */
@@ -44,9 +44,10 @@ async function dueChats(db: Db) {
 /** Keeps the AI's memory of chats and customers up to date (see rememberChat). */
 export async function runMemory(db: Db) {
   for (const chat of await dueChats(db)) {
-    await inShop(chat.shopId, () => rememberChat(db, chat.id)).catch((err) =>
-      console.error('[memory]', chat.id, err instanceof Error ? err.message : err),
-    )
+    await inShop(chat.shopId, async () => {
+      if ((await aiLimitCached(db)).paused) return
+      await rememberChat(db, chat.id)
+    }).catch((err) => console.error('[memory]', chat.id, err instanceof Error ? err.message : err))
   }
 }
 

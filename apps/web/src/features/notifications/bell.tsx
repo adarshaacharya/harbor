@@ -6,6 +6,7 @@ import {
   AtSign,
   BadgeCheck,
   Bell,
+  Gauge,
   Hand,
   MessageCircleQuestion,
   Repeat,
@@ -31,6 +32,7 @@ const kindStyle = {
   question: { icon: MessageCircleQuestion, tone: 'bg-ai-soft text-ai' },
   approval: { icon: ShieldCheck, tone: 'bg-ai-soft text-ai' },
   routine: { icon: Repeat, tone: 'bg-ai-soft text-ai' },
+  usage: { icon: Gauge, tone: 'bg-warning/15 text-warning-foreground' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

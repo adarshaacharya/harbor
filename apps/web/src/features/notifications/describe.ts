@@ -8,6 +8,7 @@ export function notificationTarget(n: NotificationItem) {
     return { to: '/orders', search: { status: 'pending', order: n.order.number } } as const
   if (n.kind === 'payment' && n.order) return { to: '/orders', search: { order: n.order.number } } as const
   if (n.kind === 'routine') return { to: '/autopilot' } as const
+  if (n.kind === 'usage') return { to: '/settings/ai-usage' } as const
   if (n.conversation) return { to: '/inbox/$conversationId', params: { conversationId: n.conversation.id } } as const
   return { to: '/inbox' } as const
 }

@@ -37,6 +37,7 @@ import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSettingsAiModelRouteImport } from './routes/_authenticated/settings/ai-model'
 import { Route as AuthenticatedSettingsAiPermissionsRouteImport } from './routes/_authenticated/settings/ai-permissions'
 import { Route as AuthenticatedSettingsAiToolsRouteImport } from './routes/_authenticated/settings/ai-tools'
+import { Route as AuthenticatedSettingsAiUsageRouteImport } from './routes/_authenticated/settings/ai-usage'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
@@ -206,6 +207,12 @@ const AuthenticatedSettingsAiToolsRoute =
     path: '/ai-tools',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsAiUsageRoute =
+  AuthenticatedSettingsAiUsageRouteImport.update({
+    id: '/ai-usage',
+    path: '/ai-usage',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsAppearanceRoute =
   AuthenticatedSettingsAppearanceRouteImport.update({
     id: '/appearance',
@@ -317,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
   '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
+  '/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
@@ -359,6 +367,7 @@ export interface FileRoutesByTo {
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
   '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
+  '/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
@@ -405,6 +414,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/_authenticated/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
   '/_authenticated/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
+  '/_authenticated/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
@@ -451,6 +461,7 @@ export interface FileRouteTypes {
     | '/settings/ai-model'
     | '/settings/ai-permissions'
     | '/settings/ai-tools'
+    | '/settings/ai-usage'
     | '/settings/appearance'
     | '/settings/channels'
     | '/settings/comments'
@@ -493,6 +504,7 @@ export interface FileRouteTypes {
     | '/settings/ai-model'
     | '/settings/ai-permissions'
     | '/settings/ai-tools'
+    | '/settings/ai-usage'
     | '/settings/appearance'
     | '/settings/channels'
     | '/settings/comments'
@@ -538,6 +550,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/ai-model'
     | '/_authenticated/settings/ai-permissions'
     | '/_authenticated/settings/ai-tools'
+    | '/_authenticated/settings/ai-usage'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/channels'
     | '/_authenticated/settings/comments'
@@ -774,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAiToolsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/ai-usage': {
+      id: '/_authenticated/settings/ai-usage'
+      path: '/ai-usage'
+      fullPath: '/settings/ai-usage'
+      preLoaderRoute: typeof AuthenticatedSettingsAiUsageRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/appearance': {
       id: '/_authenticated/settings/appearance'
       path: '/appearance'
@@ -905,6 +925,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAiModelRoute: typeof AuthenticatedSettingsAiModelRoute
   AuthenticatedSettingsAiPermissionsRoute: typeof AuthenticatedSettingsAiPermissionsRoute
   AuthenticatedSettingsAiToolsRoute: typeof AuthenticatedSettingsAiToolsRoute
+  AuthenticatedSettingsAiUsageRoute: typeof AuthenticatedSettingsAiUsageRoute
   AuthenticatedSettingsAppearanceRoute: typeof AuthenticatedSettingsAppearanceRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
@@ -930,6 +951,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsAiPermissionsRoute:
       AuthenticatedSettingsAiPermissionsRoute,
     AuthenticatedSettingsAiToolsRoute: AuthenticatedSettingsAiToolsRoute,
+    AuthenticatedSettingsAiUsageRoute: AuthenticatedSettingsAiUsageRoute,
     AuthenticatedSettingsAppearanceRoute: AuthenticatedSettingsAppearanceRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
     AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,

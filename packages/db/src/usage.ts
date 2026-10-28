@@ -1,0 +1,334 @@
+import {
+  AI_LIMIT_ALERTS,
+  AI_USAGE_SOURCES,
+  type AiMonthStatus,
+  type AiUsageLine,
+  type AiUsageModel,
+  type AiUsageReport,
+  type AiUsageSource,
+  formatUsd,
+  type UsageRange,
+} from '@omni/shared'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { type AiSettingsRow, clearAiSettingsCache, getAiSettings } from './ai.ts'
+import { members } from './auth-schema.ts'
+import type { Db } from './index.ts'
+import { notifyUsers } from './notifications.ts'
+import { getWorkspace } from './routing.ts'
+import { aiSettings, aiUsage } from './schema.ts'
+import { requireShopId } from './tenant.ts'
+
+export type AiUsageInsert = typeof aiUsage.$inferInsert
+
+/** Keeps recorded AI calls; a usage observation already kept (a retried export) is skipped. */
+export async function recordAiUsage(db: Db, rows: AiUsageInsert[]) {
+  if (rows.length) await db.insert(aiUsage).values(rows).onConflictDoNothing()
+}
+
+// The owner's price for a model wins over the price list's estimate made when the call was recorded.
+const withPrices = sql`with p as (select coalesce((select model_prices from ai_settings), '{}'::jsonb) as prices)`
+const ownPrice = sql`p.prices -> (u.provider || '/' || u.model)`
+const cost = sql`coalesce(
+  (u.input_tokens * (${ownPrice} ->> 'input')::float8 + u.output_tokens * (${ownPrice} ->> 'output')::float8) / 1e6,
+  u.cost_usd)`
+const unpriced = sql`(u.cost_usd is null and ${ownPrice} is null)`
+
+/** Start of this month in the shop's time zone. */
+const monthStart = (tz: string) => sql`(date_trunc('month', now() at time zone ${tz}) at time zone ${tz})`
+
+/** Spend this month against the limit, and where the month ends at this pace. */
+export async function aiMonthStatus(db: Db, settings?: AiSettingsRow): Promise<AiMonthStatus & { month: string }> {
+  const s = settings ?? (await getAiSettings(db))
+  const { timezone: tz } = await getWorkspace(db)
+  const { rows } = await db.execute<{ spent: number; elapsed: number; days: number; month: string }>(sql`
+    ${withPrices}, m as (select ${monthStart(tz)} as start)
+    select
+      coalesce((select sum(${cost}) from ai_usage u, p where u.created_at >= m.start), 0)::float8 as spent,
+      (extract(epoch from now() - m.start) / extract(epoch from (m.start + interval '1 month') - m.start))::float8
+        as elapsed,
+      (extract(epoch from now() - m.start) / 86400)::float8 as days,
+      to_char(now() at time zone ${tz}, 'YYYY-MM') as month
+    from m`)
+  const row = rows[0] ?? { spent: 0, elapsed: 1, days: 0, month: '' }
+  const limit = s.monthlyLimit
+  return {
+    spent: row.spent,
+    limit,
+    forecast: row.days >= 2 && row.elapsed > 0 ? row.spent / row.elapsed : null,
+    atLimit: s.atLimit,
+    limitReplies: s.limitReplies,
+    paused: limit !== null && s.atLimit === 'pause' && row.spent >= limit,
+    month: row.month,
+  }
+}
+
+const limitCache = new Map<string, { status: AiMonthStatus; at: number }>()
+const LIMIT_CACHE_MS = 60_000
+
+/** The month's status for the worker's hot paths, per shop; at most a minute old. */
+export async function aiLimitCached(db: Db) {
+  const shop = requireShopId()
+  const hit = limitCache.get(shop)
+  if (hit && Date.now() - hit.at <= LIMIT_CACHE_MS) return hit.status
+  const status = await aiMonthStatus(db)
+  limitCache.set(shop, { status, at: Date.now() })
+  return status
+}
+
+/** Call after the limit changes, so this process sees it at once. */
+export function clearAiLimitCache() {
+  limitCache.clear()
+}
+
+/** The limit levels (50, 80, 100%) this much spend has passed. */
+const passedLevels = (spent: number, limit: number) => AI_LIMIT_ALERTS.filter((l) => spent >= (limit * l) / 100)
+
+/**
+ * Saves the limit. Levels the new limit is already past count as sent, so raising or lowering it mid-month
+ * doesn't set off alerts for spend that already happened.
+ */
+export async function saveAiLimit(db: Db, values: Pick<AiSettingsRow, 'monthlyLimit' | 'atLimit' | 'limitReplies'>) {
+  const status = await aiMonthStatus(db)
+  const sent = values.monthlyLimit ? passedLevels(status.spent, values.monthlyLimit) : []
+  await getAiSettings(db)
+  await db.update(aiSettings).set({ ...values, usageAlerts: { month: status.month, sent } })
+  clearAiSettingsCache()
+  clearAiLimitCache()
+}
+
+/**
+ * Tells the owners and admins when this month's spend passes 50%, 80% and 100% of the limit, once each. The
+ * claim on the settings row makes sure only one process sends it.
+ */
+export async function checkUsageAlerts(db: Db) {
+  const s = await getAiSettings(db)
+  if (!s.monthlyLimit) return
+  const status = await aiMonthStatus(db, s)
+  const sent = s.usageAlerts?.month === status.month ? s.usageAlerts.sent : []
+  const due = passedLevels(status.spent, s.monthlyLimit).filter((l) => !sent.includes(l))
+  const level = due.at(-1)
+  if (!level) return
+  const claimed = await db
+    .update(aiSettings)
+    .set({ usageAlerts: { month: status.month, sent: [...sent, ...due] } })
+    .where(
+      sql`${aiSettings.usageAlerts} is not distinct from ${s.usageAlerts ? JSON.stringify(s.usageAlerts) : null}::jsonb`,
+    )
+    .returning({ shopId: aiSettings.shopId })
+  if (claimed.length === 0) return
+  clearAiLimitCache()
+
+  const spend = `${formatUsd(status.spent)} of your ${formatUsd(s.monthlyLimit)} monthly limit`
+  let body: string
+  if (level < 100) {
+    const pace = status.forecast ? ` At this pace the month ends near ${formatUsd(status.forecast)}.` : ''
+    body = `AI spend is at ${level}% of the limit\n${spend} so far.${pace}`
+  } else if (s.atLimit === 'pause') {
+    const replies =
+      s.limitReplies === 'handover'
+        ? 'New customer messages go to your team instead of the AI.'
+        : 'The AI keeps answering customers.'
+    body = `AI spend reached the monthly limit\n${spend}. Routines, follow-ups and memory are paused until next month or until you raise the limit. ${replies}`
+  } else {
+    body = `AI spend reached the monthly limit\n${spend}. Nothing was paused: the limit only warns.`
+  }
+  const team = await db
+    .select({ id: members.userId })
+    .from(members)
+    .where(and(eq(members.organizationId, requireShopId()), inArray(members.role, ['owner', 'admin'])))
+  await notifyUsers(
+    db,
+    team.map((m) => m.id),
+    { kind: 'usage', actorType: 'system', body },
+  )
+}
+
+/** What the helper agents' calls were, by the agent (and task) recorded. */
+const HELPER_LABELS: Record<string, string> = {
+  'sales-draft': 'Reply drafts and tests',
+  'copilot.summary': 'Chat summaries',
+  'copilot.rewrite': 'Rewrites',
+  'copilot.memory': 'Customer memory',
+  observer: 'Chat memory',
+}
+
+type Bounds = { from: string; to: string; fromTs: string; toTs: string }
+
+/** The range's first and last day in the shop's time zone, and the instants they start and end. */
+async function rangeBounds(db: Db, range: UsageRange, tz: string): Promise<Bounds> {
+  const today = sql`date_trunc('day', now() at time zone ${tz})`
+  const month = sql`date_trunc('month', now() at time zone ${tz})`
+  const [start, end] =
+    range === 'month'
+      ? [month, sql`${today} + interval '1 day'`]
+      : range === 'last-month'
+        ? [sql`${month} - interval '1 month'`, month]
+        : [sql`${today} - interval '29 days'`, sql`${today} + interval '1 day'`]
+  const { rows } = await db.execute<{ from: string; to: string; from_ts: string; to_ts: string }>(sql`
+    select to_char((${start}), 'YYYY-MM-DD') as "from",
+      to_char((${end}) - interval '1 day', 'YYYY-MM-DD') as "to",
+      ((${start}) at time zone ${tz})::text as from_ts,
+      ((${end}) at time zone ${tz})::text as to_ts`)
+  const row = rows[0]
+  if (!row) throw new Error('Could not work out the date range')
+  return { from: row.from, to: row.to, fromTs: row.from_ts, toTs: row.to_ts }
+}
+
+const days = (from: string, to: string) => {
+  const out: string[] = []
+  for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
+    out.push(d.toISOString().slice(0, 10))
+  }
+  return out
+}
+
+/** Spend, calls and tokens over a range: by day, by what it was for, and by model. */
+export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageReport> {
+  const settings = await getAiSettings(db)
+  const { timezone: tz } = await getWorkspace(db)
+  const b = await rangeBounds(db, range, tz)
+  const inRange = sql`u.created_at >= ${b.fromTs}::timestamptz and u.created_at < ${b.toTs}::timestamptz`
+
+  const [totals, daily, lines, models, month] = await Promise.all([
+    db.execute<{ cost: number; calls: number; input: number; output: number; unpriced: number }>(sql`
+      ${withPrices}
+      select coalesce(sum(${cost}), 0)::float8 as cost, count(*)::int as calls,
+        coalesce(sum(u.input_tokens), 0)::float8 as input, coalesce(sum(u.output_tokens), 0)::float8 as output,
+        (count(*) filter (where ${unpriced}))::int as unpriced
+      from ai_usage u, p where ${inRange}`),
+    db.execute<{ day: string; source: AiUsageSource; cost: number }>(sql`
+      ${withPrices}
+      select to_char(u.created_at at time zone ${tz}, 'YYYY-MM-DD') as day, u.source,
+        coalesce(sum(${cost}), 0)::float8 as cost
+      from ai_usage u, p where ${inRange} group by 1, 2`),
+    db.execute<{
+      source: AiUsageSource
+      routine_id: string | null
+      routine_name: string | null
+      user_id: string | null
+      user_name: string | null
+      agent: string
+      calls: number
+      tokens: number
+      cost: number
+    }>(sql`
+      ${withPrices}
+      select u.source, coalesce(r.id, gr.id)::text as routine_id, coalesce(r.name, gr.name) as routine_name,
+        u.user_id, us.name as user_name, u.agent, count(*)::int as calls,
+        coalesce(sum(u.input_tokens + u.output_tokens), 0)::float8 as tokens,
+        coalesce(sum(${cost}), 0)::float8 as cost
+      from ai_usage u cross join p
+      left join routines r on r.id = u.routine_id
+      left join goals g on g.id = u.goal_id
+      left join routines gr on gr.id = g.routine_id
+      left join users us on us.id = u.user_id
+      where ${inRange}
+      group by 1, 2, 3, 4, 5, 6`),
+    db.execute<{
+      provider: string
+      model: string
+      calls: number
+      input: number
+      output: number
+      cost: number | null
+      unpriced: number
+    }>(sql`
+      ${withPrices}
+      select u.provider, u.model, count(*)::int as calls,
+        coalesce(sum(u.input_tokens), 0)::float8 as input, coalesce(sum(u.output_tokens), 0)::float8 as output,
+        sum(${cost})::float8 as cost, (count(*) filter (where ${unpriced}))::int as unpriced
+      from ai_usage u, p where ${inRange}
+      group by 1, 2 order by sum(${cost}) desc nulls last, count(*) desc`),
+    aiMonthStatus(db, settings),
+  ])
+
+  const byDay = new Map<string, Partial<Record<AiUsageSource, number>>>()
+  for (const r of daily.rows) byDay.set(r.day, { ...byDay.get(r.day), [r.source]: r.cost })
+
+  // Each source split one level further: routines and follow-ups by routine, the assistant by teammate,
+  // the helpers by what they did. Customer chats stay one line.
+  const sources = new Map<AiUsageSource, AiUsageLine & { source: AiUsageSource; items: Map<string, AiUsageLine> }>()
+  for (const r of lines.rows) {
+    const line = sources.get(r.source) ?? {
+      source: r.source,
+      key: r.source,
+      label: AI_USAGE_SOURCES[r.source] ?? r.source,
+      cost: 0,
+      calls: 0,
+      tokens: 0,
+      items: new Map(),
+    }
+    line.cost += r.cost
+    line.calls += r.calls
+    line.tokens += r.tokens
+    const item =
+      r.source === 'routine' || r.source === 'follow_up'
+        ? r.routine_id
+          ? { key: r.routine_id, label: r.routine_name ?? 'Routine' }
+          : { key: 'none', label: r.source === 'routine' ? 'Deleted routines' : 'Goals from chats' }
+        : r.source === 'assistant'
+          ? { key: r.user_id ?? 'none', label: r.user_name ?? 'Former teammate' }
+          : r.source === 'helpers'
+            ? { key: r.agent, label: HELPER_LABELS[r.agent] ?? 'Other' }
+            : null
+    if (item) {
+      const it = line.items.get(item.key) ?? { ...item, cost: 0, calls: 0, tokens: 0 }
+      it.cost += r.cost
+      it.calls += r.calls
+      it.tokens += r.tokens
+      line.items.set(item.key, it)
+    }
+    sources.set(r.source, line)
+  }
+
+  const t = totals.rows[0] ?? { cost: 0, calls: 0, input: 0, output: 0, unpriced: 0 }
+  const { month: _month, ...monthStatus } = month
+  return {
+    range,
+    from: b.from,
+    to: b.to,
+    total: {
+      cost: t.cost,
+      calls: t.calls,
+      inputTokens: t.input,
+      outputTokens: t.output,
+      unpricedCalls: t.unpriced,
+    },
+    daily: days(b.from, b.to).map((date) => ({ date, sources: byDay.get(date) ?? {} })),
+    sources: (Object.keys(AI_USAGE_SOURCES) as AiUsageSource[]).flatMap((key) => {
+      const line = sources.get(key)
+      if (!line) return []
+      return [{ ...line, items: [...line.items.values()].sort((x, y) => y.cost - x.cost || y.calls - x.calls) }]
+    }),
+    models: models.rows.map(
+      (m): AiUsageModel => ({
+        provider: m.provider,
+        model: m.model,
+        calls: m.calls,
+        inputTokens: m.input,
+        outputTokens: m.output,
+        cost: m.cost,
+        price: settings.modelPrices[`${m.provider}/${m.model}`] ?? null,
+        unpriced: m.unpriced,
+      }),
+    ),
+    month: monthStatus,
+  }
+}
+
+/** What each routine run's AI calls cost, by the run's trace. */
+export async function costByTrace(db: Db, traceIds: string[]) {
+  const out = new Map<string, number>()
+  if (traceIds.length === 0) return out
+  const { rows } = await db.execute<{ trace_id: string; cost: number | null }>(sql`
+    ${withPrices}
+    select u.trace_id, sum(${cost})::float8 as cost
+    from ai_usage u, p
+    where u.trace_id in (${sql.join(
+      traceIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})
+    group by 1`)
+  for (const r of rows) if (r.cost !== null) out.set(r.trace_id, r.cost)
+  return out
+}

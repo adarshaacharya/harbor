@@ -9,6 +9,7 @@ import {
   eq,
   getAiSettingsCached,
   getCustomerProfile,
+  getDb,
   gt,
   mergeCustomerProfile,
   messages,
@@ -21,10 +22,23 @@ import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'
 import type { ReplyPhotos } from './tools.ts'
 
-/** A plain helper agent on the shop's model, without the sales tools. */
-async function helper(db: Db, instructions: string) {
-  const model = await resolveModel(await getAiSettingsCached(db))
-  return new Agent({ id: 'copilot', name: 'Copilot', instructions, model })
+/** A plain helper agent on the shop's model, without the sales tools. Instructions come with each call. */
+export const copilotAgent = new Agent({
+  id: 'copilot',
+  name: 'Copilot',
+  instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? ''),
+  model: async () => resolveModel(await getAiSettingsCached(getDb())),
+})
+
+/** What a helper call is for, kept with its cost in AI usage. */
+type HelperTask = 'summary' | 'rewrite' | 'memory'
+
+/** The registered copilot (so its calls are traced and counted), and the request context for one task. */
+function helper(task: HelperTask, instructions: string) {
+  const requestContext = new RequestContext<{ task: HelperTask; instructions: string }>()
+  requestContext.set('task', task)
+  requestContext.set('instructions', instructions)
+  return { agent: getMastra().getAgentById('copilot'), requestContext }
 }
 
 const transcript = (turns: { role: 'user' | 'assistant'; content: string }[]) =>
@@ -34,13 +48,13 @@ const transcript = (turns: { role: 'user' | 'assistant'; content: string }[]) =>
 export async function summarizeChat(db: Db, conversationId: string) {
   const turns = await chatHistory(db, conversationId)
   if (turns.length === 0) return ''
-  const agent = await helper(
-    db,
+  const { agent, requestContext } = helper(
+    'summary',
     'You summarise customer chats for a shop teammate taking over. Write exactly three short bullet lines starting with "• ": ' +
       'who the customer is and what they want; what has happened so far (products, prices, orders, payment); what the teammate should do next. ' +
       'Plain English, no greetings, under 60 words in total.',
   )
-  const result = await agent.generate(transcript(turns))
+  const result = await agent.generate(transcript(turns), { requestContext })
   return result.text.trim()
 }
 
@@ -85,13 +99,13 @@ export const REWRITE_MODES = {
 export type RewriteMode = keyof typeof REWRITE_MODES
 
 /** A teammate's draft, rewritten. Returns only the new text. */
-export async function rewriteDraft(db: Db, text: string, mode: RewriteMode) {
-  const agent = await helper(
-    db,
+export async function rewriteDraft(text: string, mode: RewriteMode) {
+  const { agent, requestContext } = helper(
+    'rewrite',
     `You rewrite a message a shop teammate is about to send to a customer. ${REWRITE_MODES[mode]} ` +
       'Keep prices, numbers, names and links exactly. Reply with the rewritten message only, no quotes or notes.',
   )
-  const result = await agent.generate(text)
+  const result = await agent.generate(text, { requestContext })
   return result.text.trim()
 }
 
@@ -218,12 +232,13 @@ export async function rememberChat(db: Db, conversationId: string) {
     `Customer profile (${a?.preferences?.length ?? 0}/12 preferences, ${a?.notes?.length ?? 0}/12 notes):\n${(profile && describeProfile(profile)) || '(empty)'}`,
     `Newest messages:\n${lines}`,
   ].join('\n\n')
-  const agent = await helper(db, MEMORY_INSTRUCTIONS)
+  const { agent, requestContext } = helper('memory', MEMORY_INSTRUCTIONS)
   let update: MemoryUpdate | undefined
   // Weaker models sometimes return broken JSON: try twice, and never save a broken answer.
   for (let attempt = 0; attempt < 2 && !update; attempt++) {
     try {
       const result = await agent.generate(prompt, {
+        requestContext,
         structuredOutput: { schema: memoryUpdate, jsonPromptInjection: 'auto' },
       })
       update = memoryUpdate.parse(result.object)

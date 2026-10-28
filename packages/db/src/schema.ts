@@ -1,8 +1,11 @@
 import type {
+  AiLimitAction,
+  AiLimitReplies,
   AiPermissions,
   AiProviderId,
   AiTone,
   AiToolParam,
+  AiUsageSource,
   ApprovalKind,
   Attachment,
   AutoAssignMode,
@@ -20,6 +23,7 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
+  ModelPrice,
   QuietHours,
   RoutineChannel,
   RoutineEvent,
@@ -39,6 +43,7 @@ import {
   type AnyPgColumn,
   boolean,
   customType,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -564,6 +569,14 @@ export const aiSettings = pgTable('ai_settings', {
   installedTemplates: text('installed_templates').array().notNull().default(sql`'{}'::text[]`),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
   permissions: jsonb('permissions').$type<AiPermissions>(),
+  /** Monthly AI spend limit in US dollars; null = no limit. */
+  monthlyLimit: doublePrecision('monthly_limit'),
+  atLimit: text('at_limit').$type<AiLimitAction>().notNull().default('pause'),
+  limitReplies: text('limit_replies').$type<AiLimitReplies>().notNull().default('keep'),
+  /** Prices the owner set, by "provider/model". They win over the price list. */
+  modelPrices: jsonb('model_prices').$type<Record<string, ModelPrice>>().notNull().default({}),
+  /** Limit alerts already sent, so each goes once a month. */
+  usageAlerts: jsonb('usage_alerts').$type<{ month: string; sent: number[] }>(),
   ...timestamps,
 })
 
@@ -833,6 +846,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'question',
   'approval',
   'routine',
+  'usage',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -1199,4 +1213,39 @@ export const apiTokens = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('api_tokens_hash_uq').on(t.tokenHash)],
+)
+
+/**
+ * One AI model call: its tokens, its cost estimated from Mastra's price list when the call was made, and what it
+ * was for. Recorded from Mastra's usage metrics (see usage.ts in @omni/ai).
+ */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Mastra's id for the usage observation, so a retried export is kept once. */
+    usageId: text('usage_id').notNull(),
+    source: text('source').$type<AiUsageSource>().notNull(),
+    /** The Mastra agent that made the call, e.g. "sales-agent". */
+    agent: text('agent').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    cachedTokens: integer('cached_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    /** US dollars; null when the price list has no price for the model. */
+    costUsd: doublePrecision('cost_usd'),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
+    goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    traceId: text('trace_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('ai_usage_usage_uq').on(t.usageId),
+    index('ai_usage_shop_created_idx').on(t.shopId, t.createdAt),
+    index('ai_usage_trace_idx').on(t.traceId),
+  ],
 )

@@ -39,6 +39,7 @@ export * from './routing.ts'
 export * from './schema.ts'
 export * from './shops.ts'
 export { currentShopId, inShop, requireShopId } from './tenant.ts'
+export * from './usage.ts'
 export { schema }
 
 export type Db = ReturnType<typeof createDb>

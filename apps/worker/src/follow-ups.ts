@@ -1,5 +1,6 @@
 import { generateReply } from '@omni/ai'
 import {
+  aiLimitCached,
   and,
   asc,
   conversations,
@@ -17,6 +18,8 @@ import {
 import type { PgBoss } from 'pg-boss'
 
 const CHECK_MS = 60_000
+/** How long a nudge waits while the monthly AI limit pauses extras. */
+const PAUSED_RETRY_MS = 6 * 60 * 60_000
 
 type FollowUp = typeof followUps.$inferSelect
 
@@ -44,6 +47,14 @@ async function skipReason(db: Db, f: FollowUp) {
 }
 
 async function send(db: Db, boss: PgBoss, f: FollowUp) {
+  // At the monthly AI limit planned nudges wait a few hours and try again.
+  if ((await aiLimitCached(db)).paused) {
+    await db
+      .update(followUps)
+      .set({ dueAt: new Date(Date.now() + PAUSED_RETRY_MS) })
+      .where(eq(followUps.id, f.id))
+    return
+  }
   const reason = await skipReason(db, f)
   if (reason) {
     await db.update(followUps).set({ status: 'skipped', note: reason }).where(eq(followUps.id, f.id))

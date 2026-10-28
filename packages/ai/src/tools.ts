@@ -3,6 +3,7 @@ import {
   and,
   autoAssign,
   conversations,
+  type Db,
   eq,
   followUps,
   getDb,
@@ -88,26 +89,30 @@ export const handoverTool = createTool({
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ reason }, context) => {
     if (isTest(context)) return { ok: true }
-    const conversationId = conversationIdFrom(context)
-    const db = getDb()
-    const [conversation] = await db
-      .update(conversations)
-      .set({ aiEnabled: false, status: 'pending' })
-      .where(eq(conversations.id, conversationId))
-      .returning({ assigneeUserId: conversations.assigneeUserId })
-    // Unassigned chats go to the next online teammate when the shop auto-assigns; the assignee hears about
-    // it, and with nobody assigned the whole team does.
-    const { autoAssign: mode } = await getWorkspace(db)
-    const assigned =
-      conversation?.assigneeUserId ??
-      (mode !== 'off' ? (await autoAssign(db, conversationId, { notify: false }))?.id : undefined)
-    const notice = { kind: 'handover', conversationId, actorType: 'ai', body: reason } as const
-    if (assigned) await notifyUsers(db, [assigned], notice)
-    else await notifyTeam(db, notice)
-    console.info(`[ai] handover on ${conversationId}: ${reason}`)
+    await handOver(getDb(), conversationIdFrom(context), reason)
     return { ok: true }
   },
 })
+
+/**
+ * Stops AI replies in a chat and gives it to a person. Unassigned chats go to the next online teammate when the
+ * shop auto-assigns; the assignee hears about it, and with nobody assigned the whole team does.
+ */
+export async function handOver(db: Db, conversationId: string, reason: string) {
+  const [conversation] = await db
+    .update(conversations)
+    .set({ aiEnabled: false, status: 'pending' })
+    .where(eq(conversations.id, conversationId))
+    .returning({ assigneeUserId: conversations.assigneeUserId })
+  const { autoAssign: mode } = await getWorkspace(db)
+  const assigned =
+    conversation?.assigneeUserId ??
+    (mode !== 'off' ? (await autoAssign(db, conversationId, { notify: false }))?.id : undefined)
+  const notice = { kind: 'handover', conversationId, actorType: 'ai', body: reason } as const
+  if (assigned) await notifyUsers(db, [assigned], notice)
+  else await notifyTeam(db, notice)
+  console.info(`[ai] handover on ${conversationId}: ${reason}`)
+}
 
 export const searchProductsTool = createTool({
   id: 'search-products',

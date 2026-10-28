@@ -3,6 +3,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import {
+  aiLimitCached,
   and,
   eq,
   getAiSettingsCached,
@@ -176,11 +177,17 @@ export async function runRoutine(input: {
     })
     return { routine, run: skipped, notify: false, paused: false }
   }
+  // At the monthly AI limit routines pause, unless the owner runs one by hand.
+  if (input.source !== 'manual' && (await aiLimitCached(db)).paused) {
+    const skipped = await finish({ status: 'skipped', error: 'Paused: the shop reached its monthly AI limit' })
+    return { routine, run: skipped, notify: false, paused: false }
+  }
 
   try {
     const actions: Action[] = []
     const outcome: Outcome = {}
     const requestContext = new RequestContext()
+    requestContext.set('routineId', routine.id)
     requestContext.set('routineName', routine.name)
     requestContext.set('instructions', routine.instructions)
     requestContext.set('toolsets', routine.toolsets)

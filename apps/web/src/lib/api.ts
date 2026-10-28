@@ -1,7 +1,9 @@
 import type {
   AddTeammateBody,
   AiEmbeddingBody,
+  AiLimitBody,
   AiModelBody,
+  AiMonthStatus,
   AiPermissions,
   AiRunExplanation,
   AiSettings,
@@ -9,6 +11,7 @@ import type {
   AiToolBody,
   AiToolCall,
   AiToolTestResult,
+  AiUsageReport,
   AiVoiceBody,
   ApiTokenItem,
   ApprovalItem,
@@ -51,6 +54,7 @@ import type {
   Learning,
   MessageItem,
   MessageTemplate,
+  ModelPriceBody,
   NotificationList,
   OrderActionBody,
   OrderStatus,
@@ -82,6 +86,7 @@ import type {
   UpdateInboxBody,
   UpdateProductBody,
   UpdateVariantBody,
+  UsageRange,
   VariantInput,
   WorkspaceSettings,
 } from '@omni/shared'
@@ -419,6 +424,20 @@ export const testAiModel = (body: AiModelBody) =>
     method: 'POST',
     body: JSON.stringify(body),
   })
+
+export const aiUsageQuery = (range: UsageRange) =>
+  queryOptions({
+    queryKey: ['ai-usage', range],
+    queryFn: () => request<AiUsageReport>(`/ai/usage${toQuery({ range })}`),
+    placeholderData: (previous) => previous,
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const saveAiLimit = (body: AiLimitBody) =>
+  request<AiMonthStatus>('/ai/usage/limit', { method: 'PUT', body: JSON.stringify(body) })
+
+export const saveModelPrice = (body: ModelPriceBody) =>
+  request<{ ok: true }>('/ai/usage/price', { method: 'PUT', body: JSON.stringify(body) })
 
 export const knowledgeQuery = queryOptions({
   queryKey: ['knowledge'],

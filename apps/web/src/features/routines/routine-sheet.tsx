@@ -1,4 +1,4 @@
-import { describeTrigger, type RoutineItem, type RoutineRunItem, type RoutineRunStatus } from '@omni/shared'
+import { describeTrigger, formatUsd, type RoutineItem, type RoutineRunItem, type RoutineRunStatus } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -193,6 +193,7 @@ function RunRow({ run, onWhy }: { run: RoutineRunItem; onWhy: () => void }) {
         <Badge variant={status.tone}>{status.label}</Badge>
         <span className="text-xs text-muted-foreground">
           {format(new Date(run.startedAt), 'd MMM, HH:mm')} · {SOURCE[run.source]}
+          {run.cost !== null && ` · ${formatUsd(run.cost)}`}
         </span>
         {run.hasTrace && (
           <button type="button" onClick={onWhy} className="ms-auto text-xs font-medium text-ai hover:underline">

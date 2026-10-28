@@ -11,20 +11,28 @@ import {
 } from '@omni/ai'
 import {
   type AiSettingsRow,
+  aiMonthStatus,
   aiSettings,
+  aiUsageReport,
+  clearAiLimitCache,
   clearAiSettingsCache,
   type Db,
   decryptSecret,
   encryptSecret,
   getAiSettings,
+  saveAiLimit,
+  sql,
 } from '@omni/db'
 import {
   type AiSettings,
   aiEmbeddingBody,
+  aiLimitBody,
   aiModelBody,
   aiVoiceBody,
+  modelPriceBody,
   rewriteBody,
   updateAiSettingsBody,
+  usageQuery,
 } from '@omni/shared'
 import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
@@ -76,6 +84,31 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
     return c.json(toSettings(row))
+  })
+
+  // What the AI costs: owners and admins only, like the billing pages of AI providers.
+  app.get('/usage', can('update', 'Workspace'), zValidator('query', usageQuery), async (c) =>
+    c.json(await aiUsageReport(db, c.req.valid('query').range)),
+  )
+
+  app.put('/usage/limit', can('update', 'Workspace'), zValidator('json', aiLimitBody), async (c) => {
+    await saveAiLimit(db, c.req.valid('json'))
+    const { month: _month, ...status } = await aiMonthStatus(db)
+    return c.json(status)
+  })
+
+  app.put('/usage/price', can('update', 'Workspace'), zValidator('json', modelPriceBody), async (c) => {
+    const { provider, model, price } = c.req.valid('json')
+    const key = `${provider}/${model}`
+    await getAiSettings(db)
+    await db.update(aiSettings).set({
+      modelPrices: price
+        ? sql`${aiSettings.modelPrices} || jsonb_build_object(${key}::text, ${JSON.stringify(price)}::jsonb)`
+        : sql`${aiSettings.modelPrices} - ${key}::text`,
+    })
+    clearAiSettingsCache()
+    clearAiLimitCache()
+    return c.json({ ok: true })
   })
 
   app.put('/model', can('update', 'Workspace'), zValidator('json', aiModelBody), async (c) => {
@@ -214,7 +247,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.post('/rewrite', can('create', 'Message'), zValidator('json', rewriteBody), async (c) => {
     const { text, mode } = c.req.valid('json')
     try {
-      return c.json({ text: await rewriteDraft(db, text, mode) })
+      return c.json({ text: await rewriteDraft(text, mode) })
     } catch (err) {
       return c.json({ error: modelError(err) }, 502)
     }
