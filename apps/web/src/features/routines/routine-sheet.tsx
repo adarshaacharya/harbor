@@ -22,9 +22,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { FollowUps } from '@/features/goals'
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
 import { deleteRoutine, routineRunsQuery, runRoutineNow } from '@/lib/api'
+import { describeFollowUp } from './describe'
 
 export const RUN_STATUS: Record<RoutineRunStatus, { label: string; tone: 'ai' | 'success' | 'danger' | 'muted' }> = {
   running: { label: 'Running', tone: 'ai' },
@@ -43,21 +45,29 @@ const ACTION_LABEL: Record<string, string> = {
   suggested: 'Suggested',
 }
 
-/** One routine: what it is set to do, and what each run found and did. */
+/**
+ * One routine: what it is set to do, and what each run found and did. A routine that messages customers shows who
+ * it is working on now and who it finished instead.
+ */
 export function RoutineSheet({
   routine,
   onClose,
   onEdit,
+  onOpenGoal,
 }: {
   routine: RoutineItem | null
   onClose: () => void
   onEdit: (routine: RoutineItem) => void
+  onOpenGoal: (goalId: string) => void
 }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [why, setWhy] = useState<string | null>(null)
-  const { data: runs, isPending } = useQuery({ ...routineRunsQuery(routine?.id ?? ''), enabled: Boolean(routine) })
+  const { data: runs, isPending } = useQuery({
+    ...routineRunsQuery(routine?.id ?? ''),
+    enabled: Boolean(routine && !routine.followUp),
+  })
   const run = useMutation({
     mutationFn: runRoutineNow,
     onSuccess: (result) => {
@@ -94,10 +104,12 @@ export function RoutineSheet({
             )}
             {canEdit && (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={run.isPending} onClick={() => run.mutate(routine.id)}>
-                  {run.isPending ? <Spinner data-icon="inline-start" /> : <Play data-icon="inline-start" />}
-                  {run.isPending ? 'Running…' : 'Run now'}
-                </Button>
+                {!routine.followUp && (
+                  <Button size="sm" disabled={run.isPending} onClick={() => run.mutate(routine.id)}>
+                    {run.isPending ? <Spinner data-icon="inline-start" /> : <Play data-icon="inline-start" />}
+                    {run.isPending ? 'Running…' : 'Run now'}
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" onClick={() => onEdit(routine)}>
                   <Pencil data-icon="inline-start" />
                   Edit
@@ -108,20 +120,42 @@ export function RoutineSheet({
                 </Button>
               </div>
             )}
-            <section className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-medium text-muted-foreground">What it does</h3>
-              <p className="text-pretty whitespace-pre-wrap text-foreground">{routine.instructions}</p>
-            </section>
-            <section className="flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-muted-foreground">Runs</h3>
-              {isPending && <Skeleton className="h-32" />}
-              {runs?.length === 0 && <p className="text-muted-foreground">No runs yet.</p>}
-              <ul className="flex flex-col divide-y rounded-[10px] border">
-                {runs?.map((r) => (
-                  <RunRow key={r.id} run={r} onWhy={() => setWhy(r.id)} />
-                ))}
-              </ul>
-            </section>
+            {routine.followUp ? (
+              <>
+                <FollowUps routine={routine.id} onOpen={onOpenGoal} />
+                <section className="flex flex-col gap-1.5">
+                  <h3 className="text-xs font-medium text-muted-foreground">What the AI gets done with the customer</h3>
+                  <p className="text-pretty whitespace-pre-wrap text-foreground">{routine.instructions}</p>
+                </section>
+                <section className="flex flex-col gap-1.5">
+                  <h3 className="text-xs font-medium text-muted-foreground">How it messages them</h3>
+                  <ul className="flex flex-col gap-0.5 text-foreground">
+                    {describeFollowUp(routine.followUp, routine.trigger).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </section>
+              </>
+            ) : (
+              <>
+                <section className="flex flex-col gap-1.5">
+                  <h3 className="text-xs font-medium text-muted-foreground">What it does</h3>
+                  <p className="text-pretty whitespace-pre-wrap text-foreground">{routine.instructions}</p>
+                </section>
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-xs font-medium text-muted-foreground">Runs</h3>
+                  {isPending && <Skeleton className="h-32" />}
+                  {runs?.length === 0 && <p className="text-muted-foreground">No runs yet.</p>}
+                  {runs && runs.length > 0 && (
+                    <ul className="flex flex-col divide-y rounded-[10px] border">
+                      {runs.map((r) => (
+                        <RunRow key={r.id} run={r} onWhy={() => setWhy(r.id)} />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </>
+            )}
           </div>
         )}
       </SheetContent>

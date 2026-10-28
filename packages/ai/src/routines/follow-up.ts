@@ -1,0 +1,229 @@
+import { and, eq, getDb, goals, gt, routineRuns, routines, sql, startGoal } from '@omni/db'
+import { type FollowUpCondition, isOrderEvent, type RoutineEvent } from '@omni/shared'
+
+type Routine = typeof routines.$inferSelect
+
+const HOUR = 3_600_000
+const DAY = 86_400_000
+
+/** Who an event is about, and what the routine's checks need to know. */
+type Subject = {
+  conversationId: string | null
+  contactId: string
+  customer: string
+  optedOut: boolean
+  /** Has an order (another one, for an order event). */
+  ordered: boolean
+  order?: { id: string; number: number; unpaid: boolean; cod: boolean; paysOnline: boolean }
+}
+
+export type FollowUpResult = { started: false; reason: string } | { started: true; report: string; goalId: string }
+
+async function orderSubject(orderId: string): Promise<Subject | undefined> {
+  const { rows } = await getDb().execute<{
+    id: string
+    number: number
+    conversation_id: string | null
+    contact_id: string
+    customer: string
+    opted_out: boolean
+    ordered: boolean
+    unpaid: boolean
+    cod: boolean
+    provider: boolean
+  }>(sql`
+    select o.id, o.number, o.conversation_id, o.contact_id, coalesce(ct.name, ct.phone, 'the customer') as customer,
+      ct.opted_out_at is not null as opted_out,
+      exists (select 1 from orders x where x.contact_id = o.contact_id and x.id <> o.id) as ordered,
+      o.payment_status = 'unpaid' as unpaid,
+      coalesce(o.payment_method, '') ~* '(cash|cod|delivery)' as cod,
+      exists (select 1 from payment_providers p where p.shop_id = o.shop_id and p.enabled
+        -- as enabledProviders: keys saved, or eSewa's public test keys
+        and (p.credentials_encrypted is not null or (p.provider = 'esewa' and p.test_mode))) as provider
+    from orders o join contacts ct on ct.id = o.contact_id
+    where o.id = ${orderId}`)
+  const o = rows[0]
+  if (!o) return undefined
+  return {
+    conversationId: o.conversation_id,
+    contactId: o.contact_id,
+    customer: o.customer,
+    optedOut: o.opted_out,
+    ordered: o.ordered,
+    order: { id: o.id, number: o.number, unpaid: o.unpaid, cod: o.cod, paysOnline: !o.cod && o.provider },
+  }
+}
+
+async function chatSubject(conversationId: string): Promise<Subject | undefined> {
+  const { rows } = await getDb().execute<{
+    contact_id: string
+    customer: string
+    opted_out: boolean
+    ordered: boolean
+  }>(sql`
+    select c.contact_id, coalesce(ct.name, ct.phone, 'the customer') as customer,
+      ct.opted_out_at is not null as opted_out,
+      exists (select 1 from orders x where x.contact_id = c.contact_id) as ordered
+    from conversations c join contacts ct on ct.id = c.contact_id
+    where c.id = ${conversationId}`)
+  const c = rows[0]
+  if (!c) return undefined
+  return { conversationId, contactId: c.contact_id, customer: c.customer, optedOut: c.opted_out, ordered: c.ordered }
+}
+
+const CHECKS: Record<FollowUpCondition, (s: Subject) => boolean> = {
+  pays_online: (s) => Boolean(s.order?.paysOnline),
+  cash_on_delivery: (s) => Boolean(s.order?.cod),
+  unpaid: (s) => Boolean(s.order?.unpaid),
+  never_ordered: (s) => !s.ordered,
+}
+
+const FAILED_CHECK: Record<FollowUpCondition, string> = {
+  pays_online: 'They are not paying online',
+  cash_on_delivery: 'They are not paying cash on delivery',
+  unpaid: 'The order is already paid',
+  never_ordered: 'They have ordered before',
+}
+
+/**
+ * The goal's objective: the routine's instructions with {customer}, {order} and {product} filled in. An order the
+ * instructions don't mention is added at the end, so the AI knows which one it is about.
+ */
+export function fillObjective(instructions: string, fill: { customer?: string; order?: number; product?: string }) {
+  let text = instructions
+    .replaceAll('{customer}', fill.customer ?? 'the customer')
+    .replaceAll('{order}', fill.order ? `order #${fill.order}` : 'the order')
+    .replaceAll('{product}', fill.product ?? 'the product')
+  if (fill.order && !instructions.includes('{order}')) text = `${text} (order #${fill.order})`
+  return text.slice(0, 1000)
+}
+
+/** Keeps a follow-up the routine started in its run history. */
+async function recordRun(routine: Routine, key: string, report: string) {
+  await getDb()
+    .insert(routineRuns)
+    .values({ routineId: routine.id, source: 'event', key, status: 'quiet', report, finishedAt: new Date() })
+    .onConflictDoNothing()
+}
+
+/**
+ * Starts the routine's follow-up with the customer an event is about, in the current shop, when its checks pass.
+ * The sales AI then works on it as a goal: messages in the customer's chat, waits, and stops on the routine's
+ * conditions or when it runs out of messages or time.
+ */
+export async function startFollowUp(
+  routine: Routine,
+  event: { id: string; type: RoutineEvent; subjectId: string },
+): Promise<FollowUpResult> {
+  const plan = routine.followUp
+  if (!plan) throw new Error('Not a follow-up routine')
+  const skip = (reason: string): FollowUpResult => ({ started: false, reason })
+  const subject = isOrderEvent(event.type)
+    ? await orderSubject(event.subjectId)
+    : event.type === 'chat.quiet'
+      ? await chatSubject(event.subjectId)
+      : undefined
+  if (!subject) return skip('It is not about a customer')
+  if (!subject.conversationId) return skip('There is no chat to message them in')
+  if (subject.optedOut) return skip('They asked not to be messaged')
+  const failed = plan.onlyIf.find((c) => !CHECKS[c](subject))
+  if (failed) return skip(FAILED_CHECK[failed])
+
+  const db = getDb()
+  const [running] = await db
+    .select({ id: goals.id })
+    .from(goals)
+    .where(
+      and(
+        eq(goals.conversationId, subject.conversationId),
+        eq(goals.status, 'active'),
+        // About a chat, one follow-up at a time; about an order, one per order from this routine.
+        subject.order ? eq(goals.routineId, routine.id) : undefined,
+        subject.order ? eq(goals.orderId, subject.order.id) : undefined,
+      ),
+    )
+    .limit(1)
+  if (running) return skip('A follow-up is already running in this chat')
+  if (plan.cooldownDays > 0) {
+    const [recent] = await db
+      .select({ id: goals.id })
+      .from(goals)
+      .where(
+        and(
+          eq(goals.routineId, routine.id),
+          eq(goals.contactId, subject.contactId),
+          gt(goals.createdAt, new Date(Date.now() - plan.cooldownDays * DAY)),
+        ),
+      )
+      .limit(1)
+    if (recent) return skip(`Already followed up with them in the last ${plan.cooldownDays} days`)
+  }
+
+  const first = new Date(Date.now() + plan.firstAfterHours * HOUR)
+  const goal = await startGoal(db, {
+    kind: 'routine',
+    routineId: routine.id,
+    objective: fillObjective(routine.instructions, { customer: subject.customer, order: subject.order?.number }),
+    conversationId: subject.conversationId,
+    contactId: subject.contactId,
+    orderId: subject.order?.id ?? null,
+    stopWhen: plan.stopWhen,
+    nextCheckAt: first,
+    maxAttempts: plan.maxMessages,
+    gapHours: plan.gapHours,
+    deadlineAt: new Date(first.getTime() + plan.giveUpAfterDays * DAY),
+    createdBy: 'system',
+  })
+  if (!goal) return skip('Already following up on this order')
+  const report = `Following up with ${subject.customer}${subject.order ? ` about order #${subject.order.number}` : ''}`
+  return { started: true, report, goalId: goal.id }
+}
+
+/** The shop's switched-on routine for restock requests, if any. */
+export async function restockRoutine() {
+  const [routine] = await getDb()
+    .select()
+    .from(routines)
+    .where(
+      and(
+        eq(routines.enabled, true),
+        sql`${routines.trigger}->>'event' = 'restock.requested'`,
+        sql`${routines.followUp} is not null`,
+      ),
+    )
+    .orderBy(routines.createdAt)
+    .limit(1)
+  return routine
+}
+
+/**
+ * A customer asked to hear when a product is back: the restock routine's follow-up waits for the restock, then
+ * messages them. Returns false when the shop has no such routine switched on.
+ */
+export async function startRestockFollowUp(input: {
+  conversationId: string
+  contactId: string
+  variantId: string
+  product: string
+}) {
+  const routine = await restockRoutine()
+  const plan = routine?.followUp
+  if (!routine || !plan) return false
+  const goal = await startGoal(getDb(), {
+    kind: 'routine',
+    routineId: routine.id,
+    objective: fillObjective(routine.instructions, { product: input.product }),
+    conversationId: input.conversationId,
+    contactId: input.contactId,
+    variantId: input.variantId,
+    stopWhen: plan.stopWhen,
+    // Woken when it is back in stock.
+    nextCheckAt: null,
+    maxAttempts: plan.maxMessages,
+    gapHours: plan.gapHours,
+    deadlineAt: new Date(Date.now() + plan.giveUpAfterDays * DAY),
+    createdBy: 'ai',
+  })
+  if (goal) await recordRun(routine, `restock:${goal.id}`, `Will tell the customer when ${input.product} is back`)
+  return true
+}

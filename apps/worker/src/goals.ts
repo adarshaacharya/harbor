@@ -10,7 +10,6 @@ import {
   followUps,
   type Goal,
   getAiSettingsCached,
-  getAutopilot,
   getWorkspace,
   goalEvents,
   goals,
@@ -18,24 +17,18 @@ import {
   inboxes,
   inShop,
   notifyTeam,
+  routines,
   sql,
-  startGoal,
 } from '@omni/db'
 import { WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
 const TICK_MS = 60_000
 const HOUR = 3_600_000
-/** Goals that are one message: done once it is sent. */
-const ONE_MESSAGE: Partial<Record<Goal['kind'], string>> = {
-  restock_notice: 'Told the customer it is back',
-  win_back: 'Followed up once',
-  after_delivery: 'Asked how it went',
-}
 /** Hours between goal messages to the same customer. */
 const SPACING_HOURS = 6
-/** Payment reminders stop this long after the order. */
-const PAYMENT_DAYS = 3
+/** Goals from before routines that were a single message. */
+const LEGACY_ONE_MESSAGE: Goal['kind'][] = ['restock_notice', 'win_back', 'after_delivery']
 
 /** Minutes past local midnight in a time zone. */
 function localMinutes(timezone: string, at = new Date()) {
@@ -66,8 +59,15 @@ function quietUntil(timezone: string, quiet: { from: string; to: string }) {
   return new Date(Date.now() + wait * 60_000)
 }
 
-/** A goal that cannot go on: it ends as failed and the team hears why, in the chat's bell item. */
+/**
+ * A goal that cannot go on: it ends as failed and the team hears why, in the chat's bell item. A follow-up whose
+ * routine says "never tell me" just ends.
+ */
 async function fail(db: Db, goal: Goal, reason: string, aiTraceId?: string | null) {
+  const [routine] = goal.routineId
+    ? await db.select({ notify: routines.notify }).from(routines).where(eq(routines.id, goal.routineId))
+    : []
+  if (routine?.notify === 'never') return void (await endGoal(db, goal.id, 'cancelled', reason, { aiTraceId }))
   const ended = await endGoal(db, goal.id, 'failed', reason, { aiTraceId })
   if (ended) {
     await notifyTeam(db, {
@@ -80,196 +80,52 @@ async function fail(db: Db, goal: Goal, reason: string, aiTraceId?: string | nul
   }
 }
 
-/** Unpaid orders meant to be paid online get a goal to collect the payment, per the shop's autopilot. */
-async function startPaymentGoals(db: Db) {
-  const { rows } = await db.execute<{
-    id: string
-    shop_id: string
-    number: number
-    conversation_id: string
-    contact_id: string
-    created_at: Date
-  }>(sql`
-    select o.id, o.shop_id, o.number, o.conversation_id, o.contact_id, o.created_at from orders o
-    where o.payment_status = 'unpaid' and o.status in ('pending', 'confirmed') and o.conversation_id is not null
-      and o.created_at > now() - make_interval(days => ${PAYMENT_DAYS})
-      and coalesce(o.payment_method, '') !~* '(cash|cod|delivery)'
-      and exists (select 1 from payment_providers p where p.shop_id = o.shop_id and p.enabled
-        -- as enabledProviders: keys saved, or eSewa's public test keys
-        and (p.credentials_encrypted is not null or (p.provider = 'esewa' and p.test_mode)))
-      and not exists (select 1 from goals g where g.order_id = o.id and g.kind = 'collect_payment')
-    limit 50`)
-  for (const o of rows) {
-    await inShop(o.shop_id, async () => {
-      const { collectPayment } = await getAutopilot(db)
-      if (!collectPayment.enabled) return
-      const created = new Date(o.created_at)
-      await startGoal(db, {
-        kind: 'collect_payment',
-        objective: `Get order #${o.number} paid online`,
-        conversationId: o.conversation_id,
-        contactId: o.contact_id,
-        orderId: o.id,
-        nextCheckAt: new Date(Math.max(Date.now(), created.getTime() + collectPayment.firstAfterHours * HOUR)),
-        maxAttempts: collectPayment.maxReminders,
-        gapHours: collectPayment.gapHours,
-        deadlineAt: new Date(created.getTime() + PAYMENT_DAYS * 86_400_000),
-        createdBy: 'system',
-      })
-    })
-  }
-}
-
-const COD = sql`coalesce(o.payment_method, '') ~* '(cash|cod|delivery)'`
-
-/** Cash-on-delivery checks, quiet-lead nudges and after-delivery messages, per the shop's autopilot. */
-async function startOutreachGoals(db: Db) {
-  // Confirmed cash-on-delivery orders not yet sent out.
-  const { rows: cod } = await db.execute<{
-    id: string
-    shop_id: string
-    number: number
-    conversation_id: string
-    contact_id: string
-  }>(sql`
-    select o.id, o.shop_id, o.number, o.conversation_id, o.contact_id from orders o
-    where o.status = 'confirmed' and o.payment_status = 'unpaid' and ${COD} and o.conversation_id is not null
-      and o.confirmed_at > now() - interval '2 days'
-      and not exists (select 1 from goals g where g.order_id = o.id and g.kind = 'confirm_cod')
-    limit 50`)
-  for (const o of cod) {
-    await inShop(o.shop_id, async () => {
-      if (!(await getAutopilot(db)).codCheck.enabled) return
-      await startGoal(db, {
-        kind: 'confirm_cod',
-        objective: `Confirm the delivery details for cash-on-delivery order #${o.number} (address, phone, a good time) before it is sent`,
-        conversationId: o.conversation_id,
-        contactId: o.contact_id,
-        orderId: o.id,
-        nextCheckAt: new Date(Date.now() + 10 * 60_000),
-        maxAttempts: 2,
-        gapHours: 6,
-        deadlineAt: new Date(Date.now() + 2 * 86_400_000),
-        createdBy: 'system',
-      })
-    })
-  }
-
-  // Fulfilled orders, a few days on.
-  const { rows: delivered } = await db.execute<{
-    id: string
-    shop_id: string
-    number: number
-    conversation_id: string
-    contact_id: string
-    fulfilled_at: Date
-  }>(sql`
-    select o.id, o.shop_id, o.number, o.conversation_id, o.contact_id, o.fulfilled_at from orders o
-    where o.status = 'fulfilled' and o.conversation_id is not null and o.fulfilled_at > now() - interval '30 days'
-      and not exists (select 1 from goals g where g.order_id = o.id and g.kind = 'after_delivery')
-    limit 50`)
-  for (const o of delivered) {
-    await inShop(o.shop_id, async () => {
-      const { afterDelivery } = await getAutopilot(db)
-      if (!afterDelivery.enabled) return
-      const due = new Date(new Date(o.fulfilled_at).getTime() + afterDelivery.afterDays * 86_400_000)
-      // Only orders fulfilled after the rule was on, roughly: not a backlog of old orders.
-      if (due.getTime() < Date.now() - 86_400_000) return
-      await startGoal(db, {
-        kind: 'after_delivery',
-        objective: `Ask how order #${o.number} went, invite a review or photo, and mention anything that goes with it`,
-        conversationId: o.conversation_id,
-        contactId: o.contact_id,
-        orderId: o.id,
-        nextCheckAt: due,
-        maxAttempts: 1,
-        deadlineAt: new Date(due.getTime() + 3 * 86_400_000),
-        createdBy: 'system',
-      })
-    })
-  }
-
-  // Quiet leads: chatted, never ordered, the business spoke last, and no nudge in the last 30 days.
-  const { rows: leads } = await db.execute<{
-    id: string
-    shop_id: string
-    contact_id: string
-    silent_hours: number
-  }>(sql`
-    select c.id, c.shop_id, c.contact_id,
-      extract(epoch from now() - (select max(m.created_at) from messages m
-        where m.conversation_id = c.id and m.direction = 'inbound')) / 3600 as silent_hours
-    from conversations c join contacts ct on ct.id = c.contact_id
-    where c.status <> 'resolved' and c.ai_enabled and ct.opted_out_at is null
-      and c.last_message_at > now() - interval '3 days'
-      and (select count(*) from messages m where m.conversation_id = c.id and m.direction = 'inbound') >= 2
-      and (select m.direction from messages m where m.conversation_id = c.id and m.sender_type <> 'system'
-        and not m.is_private order by m.created_at desc limit 1) = 'outbound'
-      and not exists (select 1 from orders o where o.contact_id = c.contact_id)
-      and not exists (select 1 from goals g where g.conversation_id = c.id
-        and (g.status = 'active' or (g.kind = 'win_back' and g.created_at > now() - interval '30 days')))
-      and not exists (select 1 from follow_ups f where f.conversation_id = c.id and f.created_at > now() - interval '3 days')
-    limit 50`)
-  for (const lead of leads) {
-    await inShop(lead.shop_id, async () => {
-      const { winBack } = await getAutopilot(db)
-      if (!winBack.enabled || lead.silent_hours < winBack.silentHours) return
-      await startGoal(db, {
-        kind: 'win_back',
-        objective:
-          'Gently follow up on what the customer was interested in, once, and help them decide (or give up if they were not shopping)',
-        conversationId: lead.id,
-        contactId: lead.contact_id,
-        nextCheckAt: new Date(),
-        maxAttempts: 1,
-        deadlineAt: new Date(Date.now() + 2 * 86_400_000),
-        createdBy: 'system',
-      })
-    })
-  }
-}
-
-/** Ends goals the shop itself settled (paid, cancelled), wakes restock goals, and fails overdue ones. */
+/**
+ * Ends goals whose stop conditions came true (the order was paid, cancelled or went out; the customer wrote back),
+ * wakes ones waiting for a restock, and fails overdue ones.
+ */
 async function settleByState(db: Db) {
-  const { rows: settled } = await db.execute<{ id: string; shop_id: string; paid: boolean }>(sql`
-    select g.id, g.shop_id, o.payment_status = 'paid' as paid from goals g join orders o on o.id = g.order_id
-    where g.status = 'active' and g.kind = 'collect_payment' and (o.payment_status = 'paid' or o.status = 'cancelled')`)
-  for (const g of settled) {
+  const { rows: byOrder } = await db.execute<{
+    id: string
+    shop_id: string
+    cancelled: boolean
+    paid: boolean
+    fulfilled: boolean
+  }>(sql`
+    select g.id, g.shop_id,
+      'cancelled' = any(g.stop_when) and o.status = 'cancelled' as cancelled,
+      'paid' = any(g.stop_when) and o.payment_status = 'paid' as paid,
+      'fulfilled' = any(g.stop_when) and o.status = 'fulfilled' as fulfilled
+    from goals g join orders o on o.id = g.order_id
+    where g.status = 'active' and (('cancelled' = any(g.stop_when) and o.status = 'cancelled')
+      or ('paid' = any(g.stop_when) and o.payment_status = 'paid')
+      or ('fulfilled' = any(g.stop_when) and o.status = 'fulfilled'))`)
+  for (const g of byOrder) {
     await inShop(g.shop_id, () =>
-      endGoal(db, g.id, g.paid ? 'done' : 'cancelled', g.paid ? 'Paid' : 'The order was cancelled'),
+      g.cancelled
+        ? endGoal(db, g.id, 'cancelled', 'The order was cancelled')
+        : endGoal(db, g.id, 'done', g.paid ? 'Paid' : 'The order went out'),
     )
   }
-  const { rows: codSettled } = await db.execute<{ id: string; shop_id: string; status: string }>(sql`
-    select g.id, g.shop_id, o.status from goals g join orders o on o.id = g.order_id
-    where g.status = 'active' and g.kind = 'confirm_cod' and (o.status in ('fulfilled', 'cancelled') or o.payment_status = 'paid')`)
-  for (const g of codSettled) {
-    await inShop(g.shop_id, () =>
-      endGoal(
-        db,
-        g.id,
-        g.status === 'cancelled' ? 'cancelled' : 'done',
-        g.status === 'cancelled' ? 'The order was cancelled' : 'The order went out',
-      ),
-    )
-  }
-  // A lead who writes back is a conversation again; the sales AI takes it from there.
+  // A customer who writes back is a conversation again; the sales AI takes it from there.
   const { rows: replied } = await db.execute<{ id: string; shop_id: string }>(sql`
-    select g.id, g.shop_id from goals g where g.status = 'active' and g.kind = 'win_back'
+    select g.id, g.shop_id from goals g where g.status = 'active' and 'replied' = any(g.stop_when)
       and exists (select 1 from messages m where m.conversation_id = g.conversation_id
         and m.direction = 'inbound' and m.created_at > g.created_at)`)
   for (const g of replied) await inShop(g.shop_id, () => endGoal(db, g.id, 'done', 'The customer wrote back'))
-  // Back in stock: the goal is due now.
+  // Back in stock: a goal waiting for it is due now.
   await db.execute(sql`
     update goals g set next_check_at = now() from product_variants v
-    where g.variant_id = v.id and g.status = 'active' and g.kind = 'restock_notice'
-      and g.next_check_at is null and v.stock > 0`)
+    where g.variant_id = v.id and g.status = 'active' and g.next_check_at is null and g.attempts = 0
+      and v.stock > 0`)
   const { rows: overdue } = await db.execute<{ id: string; shop_id: string }>(sql`
     select id, shop_id from goals where status = 'active' and deadline_at < now()`)
   for (const g of overdue) {
     await inShop(g.shop_id, async () => {
       const [goal] = await db.select().from(goals).where(eq(goals.id, g.id))
-      if (goal)
-        await fail(db, goal, goal.kind === 'restock_notice' ? 'It did not come back in time' : 'Ran out of time')
+      if (!goal) return
+      const waitedForStock = goal.variantId && goal.attempts === 0
+      await fail(db, goal, waitedForStock ? 'It did not come back in time' : 'Ran out of time')
     })
   }
 }
@@ -291,7 +147,7 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
 
   const later = (at: Date) => db.update(goals).set({ nextCheckAt: at }).where(eq(goals.id, goal.id))
   const workspace = await getWorkspace(db)
-  const quiet = quietUntil(workspace.timezone, (await getAutopilot(db)).quietHours)
+  const quiet = quietUntil(workspace.timezone, workspace.quietHours)
   if (quiet) return later(quiet)
 
   // A teammate took over (or the AI is off): the goal waits for them.
@@ -375,17 +231,25 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
     })
   }
 
-  // A restock alert is one message; other goals check again after the gap, inside the messaging window.
-  if (ONE_MESSAGE[goal.kind]) return void (await endGoal(db, goal.id, 'done', ONE_MESSAGE[goal.kind] as string))
+  const sent = goal.attempts + 1
+  if (sent >= goal.maxAttempts) {
+    // The last message. A follow-up with nothing to wait for is done; one with stop conditions waits for them
+    // until its deadline. Goals from teammates check once more, then hand back.
+    if (goal.stopWhen.length > 0) {
+      return void (await db.update(goals).set({ attempts: sent, nextCheckAt: null }).where(eq(goals.id, goal.id)))
+    }
+    if (goal.routineId || LEGACY_ONE_MESSAGE.includes(goal.kind)) {
+      await db.update(goals).set({ attempts: sent }).where(eq(goals.id, goal.id))
+      return void (await endGoal(db, goal.id, 'done', sent === 1 ? 'Sent the message' : `Sent ${sent} messages`))
+    }
+  }
+  // Otherwise check again after the gap, inside the messaging window.
   let next = new Date(Date.now() + goal.gapHours * HOUR)
   const closes = windowed ? conversation.windowExpiresAt : null
   if (closes && closes.getTime() - 15 * 60_000 > Date.now() + HOUR && next > closes) {
     next = new Date(closes.getTime() - 15 * 60_000)
   }
-  await db
-    .update(goals)
-    .set({ attempts: goal.attempts + 1, nextCheckAt: next })
-    .where(eq(goals.id, goal.id))
+  await db.update(goals).set({ attempts: sent, nextCheckAt: next }).where(eq(goals.id, goal.id))
 }
 
 /** Claims due goals (so two workers never run one twice) and runs each in its shop. */
@@ -416,13 +280,11 @@ async function runDueGoals(db: Db, boss: PgBoss) {
 }
 
 export async function tickGoals(db: Db, boss: PgBoss) {
-  await startPaymentGoals(db)
-  await startOutreachGoals(db)
   await settleByState(db)
   await runDueGoals(db, boss)
 }
 
-/** The autopilot heartbeat. Runs never overlap. */
+/** The follow-up heartbeat. Runs never overlap. */
 export function startGoals(db: Db, boss: PgBoss) {
   let running = false
   const timer = setInterval(async () => {

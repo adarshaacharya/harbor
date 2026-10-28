@@ -1,7 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import { explainTrace } from '@omni/ai'
 import {
-  aiSettings,
   and,
   contacts,
   conversations,
@@ -9,32 +8,39 @@ import {
   desc,
   endGoal,
   eq,
-  getAiSettings,
-  getAutopilot,
   goalEvents,
   goals,
   inArray,
+  isNull,
   orders,
+  routines,
   sql,
   startGoal,
 } from '@omni/db'
-import { autopilotSettingsBody, createGoalBody, type GoalEventItem, type GoalItem, type GoalStatus } from '@omni/shared'
+import { createGoalBody, type GoalEventItem, type GoalItem, type GoalStatus } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
-import { can, forbidden } from '../authorize.ts'
+import { forbidden } from '../authorize.ts'
 
 const goalColumns = {
   goal: goals,
   contactName: contacts.name,
   orderNumber: orders.number,
+  routineName: routines.name,
 }
 
-type Row = { goal: typeof goals.$inferSelect; contactName: string | null; orderNumber: number | null }
+type Row = {
+  goal: typeof goals.$inferSelect
+  contactName: string | null
+  orderNumber: number | null
+  routineName: string | null
+}
 
-const toItem = ({ goal: g, contactName, orderNumber }: Row): GoalItem => ({
+const toItem = ({ goal: g, contactName, orderNumber, routineName }: Row): GoalItem => ({
   id: g.id,
   kind: g.kind,
+  routineName,
   objective: g.objective,
   status: g.status,
   conversationId: g.conversationId,
@@ -50,7 +56,7 @@ const toItem = ({ goal: g, contactName, orderNumber }: Row): GoalItem => ({
   completedAt: g.completedAt?.toISOString() ?? null,
 })
 
-/** Autopilot: goals the AI works on across hours and days, and the rules that start them. */
+/** Follow-ups (goals) the AI works on with customers across hours and days. */
 export function goalRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
@@ -60,15 +66,21 @@ export function goalRoutes({ db }: { db: Db }) {
       .from(goals)
       .leftJoin(contacts, eq(contacts.id, goals.contactId))
       .leftJoin(orders, eq(orders.id, goals.orderId))
+      .leftJoin(routines, eq(routines.id, goals.routineId))
 
   app.get(
     '/',
     zValidator(
       'query',
-      z.object({ status: z.enum(['active', 'ended', 'all']).default('all'), conversationId: z.uuid().optional() }),
+      z.object({
+        status: z.enum(['active', 'ended', 'all']).default('all'),
+        conversationId: z.uuid().optional(),
+        // A follow-up routine's goals, or "none" for ones started in a chat.
+        routine: z.union([z.uuid(), z.literal('none')]).optional(),
+      }),
     ),
     async (c) => {
-      const { status, conversationId } = c.req.valid('query')
+      const { status, conversationId, routine } = c.req.valid('query')
       const ended: GoalStatus[] = ['done', 'failed', 'cancelled']
       const rows = await select()
         .where(
@@ -79,6 +91,7 @@ export function goalRoutes({ db }: { db: Db }) {
                 ? inArray(goals.status, ended)
                 : undefined,
             conversationId ? eq(goals.conversationId, conversationId) : undefined,
+            routine === 'none' ? isNull(goals.routineId) : routine ? eq(goals.routineId, routine) : undefined,
           ),
         )
         .orderBy(desc(goals.createdAt))
@@ -88,16 +101,19 @@ export function goalRoutes({ db }: { db: Db }) {
   )
 
   // Totals for the Autopilot page: active now, and how the last 30 days ended.
-  app.get('/stats', async (c) => {
+  // Totals for a follow-up routine (or "none": goals started in a chat): running now, how the last 30 days ended.
+  app.get('/stats', zValidator('query', z.object({ routine: z.union([z.uuid(), z.literal('none')]) })), async (c) => {
+    const { routine } = c.req.valid('query')
+    const scope = routine === 'none' ? sql`g.routine_id is null` : sql`g.routine_id = ${routine}`
     const { rows } = await db.execute<{ active: number; done: number; failed: number; recovered: string | null }>(sql`
       select
-        (count(*) filter (where status = 'active'))::int as active,
-        (count(*) filter (where status = 'done' and completed_at > now() - interval '30 days'))::int as done,
-        (count(*) filter (where status = 'failed' and completed_at > now() - interval '30 days'))::int as failed,
-        (select sum(o.total) from goals g join orders o on o.id = g.order_id
-          where g.kind = 'collect_payment' and g.status = 'done' and g.outcome = 'Paid'
-            and g.completed_at > now() - interval '30 days') as recovered
-      from goals`)
+        (count(*) filter (where g.status = 'active'))::int as active,
+        (count(*) filter (where g.status = 'done' and g.completed_at > now() - interval '30 days'))::int as done,
+        (count(*) filter (where g.status = 'failed' and g.completed_at > now() - interval '30 days'))::int as failed,
+        (select sum(o.total) from goals p join orders o on o.id = p.order_id
+          where p.id = any(array_agg(g.id)) and p.status = 'done' and p.outcome = 'Paid'
+            and p.completed_at > now() - interval '30 days') as recovered
+      from goals g where ${scope}`)
     const row = rows[0]
     return c.json({
       active: row?.active ?? 0,
@@ -105,14 +121,6 @@ export function goalRoutes({ db }: { db: Db }) {
       failed: row?.failed ?? 0,
       paid: Number(row?.recovered ?? 0),
     })
-  })
-
-  app.get('/autopilot', async (c) => c.json(await getAutopilot(db)))
-
-  app.put('/autopilot', can('update', 'Workspace'), zValidator('json', autopilotSettingsBody), async (c) => {
-    await getAiSettings(db)
-    await db.update(aiSettings).set({ autopilot: c.req.valid('json') })
-    return c.json(await getAutopilot(db))
   })
 
   app.get('/:id', async (c) => {

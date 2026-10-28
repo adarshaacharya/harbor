@@ -30,7 +30,7 @@ export function GoalBar({ conversationId }: { conversationId: string }) {
             <span className="text-muted-foreground">
               {' '}
               · {nextStep(goal)}
-              {goal.kind !== 'restock_notice' && ` · ${goal.attempts}/${goal.maxAttempts} messages`}
+              {goal.maxAttempts > 1 && ` · ${goal.attempts}/${goal.maxAttempts} messages`}
             </span>
           </span>
           <Link

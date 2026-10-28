@@ -9,15 +9,16 @@ import {
   getDb,
   getWorkspace,
   gte,
-  markRoutinesInstalled,
+  installedTemplates,
+  markTemplatesInstalled,
   requireShopId,
   routineRuns,
   routines,
-  routinesInstalled,
   sql,
   telegramBots,
 } from '@omni/db'
 import {
+  type RoutineEvent,
   type RoutineRunItem,
   type RoutineRunJob,
   type RoutineTemplate,
@@ -27,6 +28,7 @@ import {
 import { z } from 'zod'
 import { resolveModel } from '../agents/sales-agent.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
+import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
 import { outreachTools, teamTools } from './team-tools.ts'
 import { ROUTINE_TEMPLATES } from './templates.ts'
@@ -101,6 +103,31 @@ export type RoutineRunResult = {
   paused: boolean
 }
 
+/** The shop event a run started on. */
+export type RoutineRunEvent = { id: string; type: RoutineEvent; subjectId: string; summary: string }
+
+/**
+ * Starts a follow-up routine's follow-up with the event's customer. Only a started follow-up is recorded as a run,
+ * so orders that don't match (paid by cash, say) leave no trace.
+ */
+async function runFollowUp(routine: Routine, key: string, event: RoutineRunEvent) {
+  const result = await startFollowUp(routine, event)
+  if (!result.started) return undefined
+  const [run] = await getDb()
+    .insert(routineRuns)
+    .values({
+      routineId: routine.id,
+      source: 'event',
+      key,
+      status: 'quiet',
+      report: result.report,
+      finishedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning()
+  return run ? { routine, run, notify: false, paused: false } : undefined
+}
+
 /**
  * Runs a routine in the current shop once per `key` (a schedule fire, an event, a manual run) and records it.
  * Returns nothing when the run was not started: unknown or switched-off routine, or a key already run.
@@ -109,15 +136,24 @@ export async function runRoutine(input: {
   routineId: string
   source: RoutineRunItem['source']
   key: string
-  event?: string
+  event?: RoutineRunEvent
 }): Promise<RoutineRunResult | undefined> {
   const db = getDb()
   const [routine] = await db.select().from(routines).where(eq(routines.id, input.routineId))
   if (!routine || (!routine.enabled && input.source !== 'manual')) return undefined
+  if (routine.followUp) return input.event ? runFollowUp(routine, input.key, input.event) : undefined
+  // Follow-ups are no AI runs: they don't count towards the cap.
   const [{ recent = 0 } = {}] = await db
     .select({ recent: sql<number>`count(*)::int` })
     .from(routineRuns)
-    .where(and(gte(routineRuns.startedAt, new Date(Date.now() - 86_400_000)), sql`${routineRuns.status} <> 'skipped'`))
+    .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+    .where(
+      and(
+        gte(routineRuns.startedAt, new Date(Date.now() - 86_400_000)),
+        sql`${routineRuns.status} <> 'skipped'`,
+        sql`${routines.followUp} is null`,
+      ),
+    )
   const [run] = await db
     .insert(routineRuns)
     .values({ routineId: routine.id, source: input.source, key: input.key })
@@ -150,7 +186,9 @@ export async function runRoutine(input: {
     requestContext.set('toolsets', routine.toolsets)
     requestContext.set('actions', actions)
     requestContext.set('outcome', outcome)
-    const prompt = input.event ? `It started because: ${input.event}\nDo the routine now.` : 'Do the routine now.'
+    const prompt = input.event
+      ? `It started because: ${input.event.summary}\nDo the routine now.`
+      : 'Do the routine now.'
     const { getMastra } = await import('../index.ts')
     const result = await getMastra().getAgentById('routine-agent').generate(prompt, { requestContext, maxSteps: 16 })
     const report =
@@ -271,6 +309,7 @@ export async function addRoutineFromTemplate(
       name: template.name,
       instructions: template.instructions,
       trigger: template.trigger,
+      followUp: template.followUp,
       toolsets: template.toolsets,
       notify: template.notify,
       channels: template.channels,
@@ -284,18 +323,20 @@ export async function addRoutineFromTemplate(
 }
 
 /**
- * Adds the ready-made routines to the current shop once. Ones that report only to Telegram start off until the
- * shop connects a bot. Routines the owner deleted later stay deleted.
+ * Adds the ready-made routines the current shop doesn't have yet, each once: new ones reach existing shops, and
+ * ones the owner deleted stay deleted. Ones that report only to Telegram start off until the shop connects a bot.
  */
 export async function installRoutines() {
   const db = getDb()
-  if (await routinesInstalled(db)) return
+  const done = new Set(await installedTemplates(db))
+  const missing = ROUTINE_TEMPLATES.filter((t) => t.installed && !done.has(t.key))
+  if (missing.length === 0) return
   const [bot] = await db.select({ shopId: telegramBots.shopId }).from(telegramBots)
-  for (const template of ROUTINE_TEMPLATES.filter((t) => t.installed)) {
-    const telegramOnly = template.channels.length === 1 && template.channels[0] === 'telegram'
+  for (const template of missing) {
+    const telegramOnly = !template.followUp && template.channels.length === 1 && template.channels[0] === 'telegram'
     await addRoutineFromTemplate(template, { enabled: !telegramOnly || Boolean(bot) })
+    await markTemplatesInstalled(db, [template.key])
   }
-  await markRoutinesInstalled(db)
 }
 
 /** Brings every routine schedule of the current shop in line (after a restart or a time zone change). */

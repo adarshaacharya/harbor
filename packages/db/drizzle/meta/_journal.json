@@ -281,6 +281,20 @@
       "when": 1793168785808,
       "tag": "0039_drop_rounds",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1793182913384,
+      "tag": "0040_follow_up_routines",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1793182929208,
+      "tag": "0041_drop_autopilot_rules",
+      "breakpoints": true
     }
   ]
 }

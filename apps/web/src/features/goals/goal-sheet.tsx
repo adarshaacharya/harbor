@@ -23,7 +23,7 @@ import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
 import { goalQuery, stopGoal } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { GOAL_KIND_LABEL, GOAL_STATUS_LABEL, nextStep } from './labels'
+import { GOAL_STATUS_LABEL, goalLabel, nextStep } from './labels'
 
 const EVENT: Record<GoalEventItem['kind'], { icon: typeof CircleDot; label: string; tone: string }> = {
   created: { icon: CircleDot, label: 'Started', tone: 'text-ai' },
@@ -56,7 +56,7 @@ export function GoalSheet({ goalId, onClose }: { goalId: string | null; onClose:
         <SheetHeader className="border-b px-4 py-3.5">
           <SheetTitle className="pe-6 leading-snug">{goal?.objective ?? 'Goal'}</SheetTitle>
           <SheetDescription>
-            {goal ? `${GOAL_KIND_LABEL[goal.kind]} · ${goal.contactName ?? 'Customer'}` : 'Loading…'}
+            {goal ? `${goalLabel(goal)} · ${goal.contactName ?? 'Customer'}` : 'Loading…'}
           </SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 text-[13px]">
@@ -78,7 +78,7 @@ export function GoalSheet({ goalId, onClose }: { goalId: string | null; onClose:
                   {GOAL_STATUS_LABEL[goal.status]}
                 </Badge>
                 <span className="text-muted-foreground">{nextStep(goal)}</span>
-                {goal.kind !== 'restock_notice' && (
+                {goal.maxAttempts > 1 && (
                   <span className="text-muted-foreground">
                     · {goal.attempts}/{goal.maxAttempts} messages
                   </span>

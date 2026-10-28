@@ -59,6 +59,7 @@ const money = (amount: number) => Math.round(amount * 100) / 100
 /** Order history kinds that are also shop events routines can start on. */
 const SHOP_EVENTS = {
   placed: 'order.placed',
+  confirmed: 'order.confirmed',
   paid: 'order.paid',
   cancelled: 'order.cancelled',
   fulfilled: 'order.fulfilled',

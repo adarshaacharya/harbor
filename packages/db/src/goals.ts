@@ -1,29 +1,9 @@
-import {
-  type AutopilotSettings,
-  DEFAULT_AUTOPILOT,
-  type GoalEventItem,
-  type GoalKind,
-  type GoalStatus,
-} from '@omni/shared'
+import type { FollowUpStop, GoalEventItem, GoalKind, GoalStatus } from '@omni/shared'
 import { and, desc, eq } from 'drizzle-orm'
-import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
 import { goalEvents, goals } from './schema.ts'
 
 export type Goal = typeof goals.$inferSelect
-
-/** The shop's autopilot rules, with defaults for anything not saved yet. */
-export async function getAutopilot(db: Db): Promise<AutopilotSettings> {
-  const saved = (await getAiSettings(db)).autopilot
-  return {
-    collectPayment: { ...DEFAULT_AUTOPILOT.collectPayment, ...saved?.collectPayment },
-    restockNotice: { ...DEFAULT_AUTOPILOT.restockNotice, ...saved?.restockNotice },
-    codCheck: { ...DEFAULT_AUTOPILOT.codCheck, ...saved?.codCheck },
-    winBack: { ...DEFAULT_AUTOPILOT.winBack, ...saved?.winBack },
-    afterDelivery: { ...DEFAULT_AUTOPILOT.afterDelivery, ...saved?.afterDelivery },
-    quietHours: { ...DEFAULT_AUTOPILOT.quietHours, ...saved?.quietHours },
-  }
-}
 
 export async function addGoalEvent(
   db: Db,
@@ -44,6 +24,8 @@ export type StartGoal = {
   contactId?: string | null
   orderId?: string | null
   variantId?: string | null
+  routineId?: string | null
+  stopWhen?: FollowUpStop[]
   nextCheckAt?: Date | null
   maxAttempts?: number
   gapHours?: number
@@ -52,7 +34,7 @@ export type StartGoal = {
   createdByUserId?: string | null
 }
 
-/** Starts a goal; returns undefined when this order already has one of the kind. */
+/** Starts a goal; returns undefined when this order already has one from the routine (or of the kind). */
 export async function startGoal(db: Db, input: StartGoal) {
   const [goal] = await db.insert(goals).values(input).onConflictDoNothing().returning()
   if (goal) await addGoalEvent(db, goal.id, 'created', input.objective)

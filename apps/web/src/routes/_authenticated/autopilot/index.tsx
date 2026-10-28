@@ -4,7 +4,7 @@ import { Autopilot } from '@/features/autopilot'
 
 export const Route = createFileRoute('/_authenticated/autopilot/')({
   validateSearch: z.object({
-    tab: z.enum(['routines', 'templates', 'goals']).optional(),
+    tab: z.enum(['routines', 'templates']).optional(),
     routine: z.string().optional(),
     goal: z.string().optional(),
   }),

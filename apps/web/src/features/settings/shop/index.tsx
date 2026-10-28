@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
@@ -22,6 +23,7 @@ const shopForm = z.object({
     .transform((v) => Number(v) || 0)
     .pipe(rules.deliveryFee.unwrap()),
   timezone: rules.timezone.unwrap(),
+  quietHours: rules.quietHours.unwrap(),
 })
 
 export function SettingsShop() {
@@ -52,6 +54,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
       currency: settings.currency,
       deliveryFee: String(settings.deliveryFee),
       timezone: settings.timezone,
+      quietHours: settings.quietHours,
     },
     validators: { onChange: shopForm },
     onSubmit: async ({ value }) => {
@@ -60,6 +63,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
         currency: value.currency,
         deliveryFee: Number(value.deliveryFee) || 0,
         timezone: value.timezone,
+        quietHours: value.quietHours,
       })
       form.reset(value)
     },
@@ -147,6 +151,33 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
               </Field>
             )}
           </form.Field>
+          <Field>
+            <FieldLabel htmlFor="quiet-from">Quiet hours</FieldLabel>
+            <div className="flex items-center gap-2">
+              {(['from', 'to'] as const).map((end, i) => (
+                <form.Field key={end} name={`quietHours.${end}`}>
+                  {(field) => (
+                    <>
+                      {i === 1 && <span className="text-muted-foreground">to</span>}
+                      <Input
+                        id={`quiet-${end}`}
+                        type="time"
+                        aria-label={end === 'from' ? 'Quiet from' : 'Quiet until'}
+                        value={field.state.value}
+                        disabled={!canEdit}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        className="w-32"
+                      />
+                    </>
+                  )}
+                </form.Field>
+              ))}
+            </div>
+            <FieldDescription>
+              The AI starts no follow-ups with customers in these hours. Replies to customers who write are not
+              affected.
+            </FieldDescription>
+          </Field>
         </FieldGroup>
         <form.FormError error={save.error} />
         {canEdit && (

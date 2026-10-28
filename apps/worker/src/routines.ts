@@ -62,14 +62,17 @@ async function deliver(db: Db, { routine, run, notify, paused }: RoutineRunResul
 export async function processRoutineRun(db: Db, job: RoutineRunJob) {
   await inShop(job.shopId, async () => {
     const [event] = job.eventId
-      ? await db.select({ summary: shopEvents.summary }).from(shopEvents).where(eq(shopEvents.id, job.eventId))
+      ? await db
+          .select({
+            id: shopEvents.id,
+            type: shopEvents.type,
+            subjectId: shopEvents.subjectId,
+            summary: shopEvents.summary,
+          })
+          .from(shopEvents)
+          .where(eq(shopEvents.id, job.eventId))
       : []
-    const result = await runRoutine({
-      routineId: job.routineId,
-      source: job.source,
-      key: job.key,
-      event: event?.summary,
-    })
+    const result = await runRoutine({ routineId: job.routineId, source: job.source, key: job.key, event })
     if (result) await deliver(db, result)
   })
 }

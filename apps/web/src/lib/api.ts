@@ -13,7 +13,6 @@ import type {
   ApiTokenItem,
   ApprovalItem,
   ApproveLearningBody,
-  AutopilotSettings,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -609,7 +608,9 @@ export const connectMeta = (body: ConnectMetaBody) =>
 
 // --- Autopilot -----------------------------------------------------------------------------------
 
-export const goalsQuery = (filter: { status?: 'active' | 'ended' | 'all'; conversationId?: string } = {}) =>
+export const goalsQuery = (
+  filter: { status?: 'active' | 'ended' | 'all'; conversationId?: string; routine?: string | 'none' } = {},
+) =>
   queryOptions({
     queryKey: ['goals', filter],
     queryFn: () => request<GoalItem[]>(`/goals${toQuery(filter)}`),
@@ -619,18 +620,13 @@ export const goalsQuery = (filter: { status?: 'active' | 'ended' | 'all'; conver
 export const goalQuery = (id: string) =>
   queryOptions({ queryKey: ['goals', 'one', id], queryFn: () => request<GoalItem>(`/goals/${id}`) })
 
-export const goalStatsQuery = queryOptions({
-  queryKey: ['goals', 'stats'],
-  queryFn: () => request<{ active: number; done: number; failed: number; paid: number }>('/goals/stats'),
-})
-
-export const autopilotQuery = queryOptions({
-  queryKey: ['autopilot'],
-  queryFn: () => request<AutopilotSettings>('/goals/autopilot'),
-})
-
-export const saveAutopilot = (body: AutopilotSettings) =>
-  request<AutopilotSettings>('/goals/autopilot', { method: 'PUT', body: JSON.stringify(body) })
+/** A follow-up routine's totals, or "none" for goals started in a chat. */
+export const goalStatsQuery = (routine: string | 'none') =>
+  queryOptions({
+    queryKey: ['goals', 'stats', routine],
+    queryFn: () =>
+      request<{ active: number; done: number; failed: number; paid: number }>(`/goals/stats${toQuery({ routine })}`),
+  })
 
 export const createGoal = (body: CreateGoalBody) =>
   request<{ id: string }>('/goals', { method: 'POST', body: JSON.stringify(body) })

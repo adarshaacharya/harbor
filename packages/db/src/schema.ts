@@ -6,7 +6,6 @@ import type {
   ApprovalKind,
   Attachment,
   AutoAssignMode,
-  AutopilotSettings,
   BroadcastAudience,
   BroadcastVariables,
   BusinessHours,
@@ -16,12 +15,15 @@ import type {
   CustomerStage,
   EmailMeta,
   EmbeddingProviderId,
+  FollowUpStop,
   GoalEventItem,
   GoalKind,
   GoalStatus,
   Learning,
+  QuietHours,
   RoutineChannel,
   RoutineEvent,
+  RoutineFollowUp,
   RoutineNotify,
   RoutineRunItem,
   RoutineRunSource,
@@ -34,6 +36,7 @@ import type {
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   boolean,
   customType,
   index,
@@ -506,6 +509,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   /** Thresholds for customer stages and VIP. Null: DEFAULT_SEGMENT_RULES. */
   segmentRules: jsonb('segment_rules').$type<SegmentRules>(),
   maxOpenChats: integer('max_open_chats').notNull().default(0),
+  /** No follow-up messages between these local times. */
+  quietHours: jsonb('quiet_hours').$type<QuietHours>().notNull().default({ from: '21:00', to: '08:00' }),
   /** The next order number; each shop counts from #1001. */
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
   ...timestamps,
@@ -555,10 +560,8 @@ export const aiSettings = pgTable('ai_settings', {
   embeddingBaseUrl: text('embedding_base_url'),
   embeddingKeyEncrypted: text('embedding_key_encrypted'),
   embeddingKeyHint: text('embedding_key_hint'),
-  /** Which goals start on their own and their limits (see DEFAULT_AUTOPILOT). Null: the defaults. */
-  autopilot: jsonb('autopilot').$type<AutopilotSettings>(),
-  /** When the gallery's ready-made routines were added to this shop (once; deleted ones stay deleted). */
-  routinesInstalledAt: timestamp('routines_installed_at', { withTimezone: true }),
+  /** Ready-made routines already added to this shop, so each is added once (deleted ones stay deleted). */
+  installedTemplates: text('installed_templates').array().notNull().default(sql`'{}'::text[]`),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
   permissions: jsonb('permissions').$type<AiPermissions>(),
   ...timestamps,
@@ -931,6 +934,10 @@ export const goals = pgTable(
     contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
     variantId: uuid('variant_id').references(() => productVariants.id, { onDelete: 'cascade' }),
+    /** The follow-up routine that started it. */
+    routineId: uuid('routine_id').references((): AnyPgColumn => routines.id, { onDelete: 'set null' }),
+    /** What ends it early (the order is paid, the customer writes back…). */
+    stopWhen: text('stop_when').array().$type<FollowUpStop[]>().notNull().default(sql`'{}'::text[]`),
     status: text('status').$type<GoalStatus>().notNull().default('active'),
     /** When the worker looks at it next; null while it waits for an event (a restock) or once it ended. */
     nextCheckAt: timestamp('next_check_at', { withTimezone: true }),
@@ -949,8 +956,13 @@ export const goals = pgTable(
   (t) => [
     index('goals_due_idx').on(t.nextCheckAt).where(sql`${t.status} = 'active'`),
     index('goals_conversation_idx').on(t.conversationId),
-    // One payment goal per order.
-    uniqueIndex('goals_order_kind_uq').on(t.orderId, t.kind).where(sql`${t.orderId} is not null`),
+    // One goal per order from each routine (and, before routines, of each kind).
+    uniqueIndex('goals_order_kind_uq')
+      .on(t.orderId, t.kind)
+      .where(sql`${t.orderId} is not null and ${t.routineId} is null`),
+    uniqueIndex('goals_routine_order_uq')
+      .on(t.routineId, t.orderId)
+      .where(sql`${t.orderId} is not null and ${t.routineId} is not null`),
   ],
 )
 
@@ -1059,6 +1071,8 @@ export const routines = pgTable(
     name: text('name').notNull(),
     instructions: text('instructions').notNull(),
     trigger: jsonb('trigger').$type<RoutineTrigger>().notNull(),
+    /** Set for a routine that follows up with the customer its event is about. */
+    followUp: jsonb('follow_up').$type<RoutineFollowUp>(),
     toolsets: text('toolsets').array().$type<RoutineToolset[]>().notNull().default(sql`'{}'::text[]`),
     notify: text('notify').$type<RoutineNotify>().notNull().default('needed'),
     channels: text('channels').array().$type<RoutineChannel[]>().notNull().default(sql`'{inbox}'::text[]`),

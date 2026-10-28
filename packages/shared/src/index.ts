@@ -775,7 +775,11 @@ export type WorkspaceSettings = {
   autoAssign: AutoAssignMode
   /** Open chats a teammate can hold before auto-assign skips them; 0 = no limit. */
   maxOpenChats: number
+  /** No messages the AI starts itself (follow-ups) between these local times. */
+  quietHours: QuietHours
 }
+
+export type QuietHours = { from: string; to: string }
 
 const clock = (time: string) => {
   const [h = 0, m = 0] = time.split(':').map(Number)
@@ -847,6 +851,10 @@ export const workspaceSettingsBody = z
     awayMessage: z.string().trim().max(1000),
     autoAssign: z.enum(AUTO_ASSIGN_MODES),
     maxOpenChats: z.number().int().min(0).max(500),
+    quietHours: z.object({
+      from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
+      to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
+    }),
   })
   .partial()
 
@@ -1717,7 +1725,7 @@ export type AiRunExplanation = {
   instructions: string
 }
 
-// --- Autopilot: goals the AI keeps working on across hours and days ---------------------------------
+// --- Follow-ups (goals): what the AI works on with a customer across hours and days -------------
 
 export const GOAL_KINDS = [
   'collect_payment',
@@ -1726,55 +1734,12 @@ export const GOAL_KINDS = [
   'confirm_cod',
   'win_back',
   'after_delivery',
+  /** Started by a follow-up routine; the older kinds above come from before routines. */
+  'routine',
 ] as const
 export type GoalKind = (typeof GOAL_KINDS)[number]
 export const GOAL_STATUSES = ['active', 'done', 'failed', 'cancelled'] as const
 export type GoalStatus = (typeof GOAL_STATUSES)[number]
-
-/** Which goals start on their own, and the limits every goal keeps to. */
-export type AutopilotSettings = {
-  collectPayment: {
-    enabled: boolean
-    /** First reminder this many hours after an unpaid online order is placed. */
-    firstAfterHours: number
-    /** Hours between reminders. */
-    gapHours: number
-    maxReminders: number
-  }
-  restockNotice: { enabled: boolean }
-  /** Before dispatching a cash-on-delivery order, confirm address and time with the customer. */
-  codCheck: { enabled: boolean }
-  /** One friendly nudge to people who chatted but never ordered and went quiet this many hours ago. */
-  winBack: { enabled: boolean; silentHours: number }
-  /** Ask how it went (and for a review) this many days after an order is fulfilled. */
-  afterDelivery: { enabled: boolean; afterDays: number }
-  /** No customer messages between these local times (shop time zone). */
-  quietHours: { from: string; to: string }
-}
-
-export const DEFAULT_AUTOPILOT: AutopilotSettings = {
-  collectPayment: { enabled: true, firstAfterHours: 3, gapHours: 20, maxReminders: 2 },
-  restockNotice: { enabled: true },
-  codCheck: { enabled: true },
-  winBack: { enabled: false, silentHours: 8 },
-  afterDelivery: { enabled: false, afterDays: 2 },
-  quietHours: { from: '21:00', to: '08:00' },
-}
-
-const quietClock = z.string().regex(/^\d{2}:\d{2}$/, 'Use HH:MM')
-export const autopilotSettingsBody = z.object({
-  collectPayment: z.object({
-    enabled: z.boolean(),
-    firstAfterHours: z.number().min(0.5).max(72),
-    gapHours: z.number().min(1).max(72),
-    maxReminders: z.number().int().min(1).max(5),
-  }),
-  restockNotice: z.object({ enabled: z.boolean() }),
-  codCheck: z.object({ enabled: z.boolean() }),
-  winBack: z.object({ enabled: z.boolean(), silentHours: z.number().min(2).max(72) }),
-  afterDelivery: z.object({ enabled: z.boolean(), afterDays: z.number().int().min(1).max(30) }),
-  quietHours: z.object({ from: quietClock, to: quietClock }),
-})
 
 export type GoalEventItem = {
   id: string
@@ -1789,6 +1754,8 @@ export type GoalEventItem = {
 export type GoalItem = {
   id: string
   kind: GoalKind
+  /** The follow-up routine that started it. */
+  routineName: string | null
   objective: string
   status: GoalStatus
   conversationId: string | null
@@ -1852,13 +1819,68 @@ export const answerQuestionBody = z.object({ answer: z.string().trim().min(1, 'W
 /** Shop events a routine can start on. */
 export const ROUTINE_EVENTS = {
   'order.placed': 'A new order is placed',
+  'order.confirmed': 'An order is confirmed',
   'order.paid': 'An order is paid',
   'order.cancelled': 'An order is cancelled',
   'order.fulfilled': 'An order is fulfilled',
   'stock.low': 'A product runs low on stock',
   'chat.waiting': 'A chat waits over an hour for a reply',
+  'chat.quiet': 'A customer stops replying',
+  'restock.requested': 'A customer asks to hear when something is back',
 } as const
 export type RoutineEvent = keyof typeof ROUTINE_EVENTS
+
+/** Events about one customer: a routine on one of these can follow up with that customer. */
+export const CUSTOMER_EVENTS = [
+  'order.placed',
+  'order.confirmed',
+  'order.paid',
+  'order.cancelled',
+  'order.fulfilled',
+  'chat.quiet',
+  'restock.requested',
+] as const satisfies readonly RoutineEvent[]
+export type CustomerEvent = (typeof CUSTOMER_EVENTS)[number]
+export const isCustomerEvent = (event: string): event is CustomerEvent =>
+  (CUSTOMER_EVENTS as readonly string[]).includes(event)
+const ORDER_EVENTS: readonly string[] = CUSTOMER_EVENTS.filter((e) => e.startsWith('order.'))
+export const isOrderEvent = (event: string) => ORDER_EVENTS.includes(event)
+
+/** Checks before a follow-up starts. The order ones apply to order events only. */
+export const FOLLOW_UP_CONDITIONS = {
+  pays_online: { label: 'They chose to pay online', order: true },
+  cash_on_delivery: { label: 'They pay cash on delivery', order: true },
+  unpaid: { label: 'The order is not paid yet', order: true },
+  never_ordered: { label: 'They have never ordered', order: false },
+} as const
+export type FollowUpCondition = keyof typeof FOLLOW_UP_CONDITIONS
+
+/** What ends a follow-up early. The order ones apply to order events only. */
+export const FOLLOW_UP_STOPS = {
+  paid: { label: 'The order is paid', order: true },
+  cancelled: { label: 'The order is cancelled', order: true },
+  fulfilled: { label: 'The order goes out', order: true },
+  replied: { label: 'They write back', order: false },
+} as const
+export type FollowUpStop = keyof typeof FOLLOW_UP_STOPS
+
+/**
+ * A routine that follows up with the customer an event is about, instead of reporting to the owner. The sales AI
+ * messages them in their chat, with the routine's instructions as its objective.
+ */
+export type RoutineFollowUp = {
+  /** Hours after the event before the first message; 0 = right away. A restock request waits for the restock. */
+  firstAfterHours: number
+  /** Hours between messages. */
+  gapHours: number
+  maxMessages: number
+  /** Gives up this many days after the first message is due. */
+  giveUpAfterDays: number
+  onlyIf: FollowUpCondition[]
+  stopWhen: FollowUpStop[]
+  /** Not again for the same customer within this many days; 0 = no limit. */
+  cooldownDays: number
+}
 
 /** Groups of tools a routine may use; each routine lists the ones it needs. */
 export const ROUTINE_TOOLSETS = {
@@ -1901,12 +1923,15 @@ export type RoutineItem = {
   name: string
   instructions: string
   trigger: RoutineTrigger
+  followUp: RoutineFollowUp | null
   toolsets: RoutineToolset[]
   notify: RoutineNotify
   channels: RoutineChannel[]
   enabled: boolean
   pausedReason: string | null
   lastRun: RoutineRunItem | null
+  /** Follow-ups with customers it has running now. */
+  running: number
   createdAt: string
 }
 
@@ -1917,10 +1942,11 @@ export type RoutineTemplate = {
   description: string
   instructions: string
   trigger: RoutineTrigger
+  followUp: RoutineFollowUp | null
   toolsets: RoutineToolset[]
   notify: RoutineNotify
   channels: RoutineChannel[]
-  /** Installed (and on) in every new shop. */
+  /** Installed (and on) in every shop. */
   installed: boolean
 }
 
@@ -1939,20 +1965,40 @@ export const routineTriggerSchema = z.discriminatedUnion('type', [
   }),
 ]) satisfies z.ZodType<RoutineTrigger>
 
-export const routineBody = z.object({
+export const routineFollowUpSchema = z.object({
+  firstAfterHours: z.number().min(0).max(720),
+  gapHours: z.number().min(1).max(168),
+  maxMessages: z.number().int().min(1).max(5),
+  giveUpAfterDays: z.number().int().min(1).max(60),
+  onlyIf: z.array(z.enum(Object.keys(FOLLOW_UP_CONDITIONS) as [FollowUpCondition, ...FollowUpCondition[]])).max(4),
+  stopWhen: z.array(z.enum(Object.keys(FOLLOW_UP_STOPS) as [FollowUpStop, ...FollowUpStop[]])).max(4),
+  cooldownDays: z.number().int().min(0).max(365),
+}) satisfies z.ZodType<RoutineFollowUp>
+
+const routineFields = z.object({
   name: z.string().trim().min(1, 'Give it a name').max(80),
   instructions: z.string().trim().min(10, 'Say what the AI should do').max(4000),
   trigger: routineTriggerSchema,
+  followUp: routineFollowUpSchema.nullable(),
   toolsets: z.array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [RoutineToolset, ...RoutineToolset[]])).max(4),
   notify: z.enum(['always', 'needed', 'never']),
   channels: z.array(z.enum(['inbox', 'telegram'])).max(2),
   enabled: z.boolean(),
 })
+const followUpNeedsCustomer = (r: { trigger?: RoutineTrigger; followUp?: RoutineFollowUp | null }) =>
+  !r.followUp || !r.trigger || (r.trigger.type === 'event' && isCustomerEvent(r.trigger.event))
+const followUpIssue = {
+  message: 'A follow-up starts when something happens with a customer',
+  path: ['trigger'],
+}
+export const routineBody = routineFields.refine(followUpNeedsCustomer, followUpIssue)
+/** A change to a routine; a follow-up's trigger is checked against the saved routine by the server. */
+export const routinePatchBody = routineFields.partial().refine(followUpNeedsCustomer, followUpIssue)
 export type RoutineBody = z.infer<typeof routineBody>
 
 /** A routine written in the form (maybe started from a template), or a template added as it is. */
 export const createRoutineBody = z.union([
-  routineBody.extend({ templateKey: z.string().max(60).optional() }),
+  routineFields.extend({ templateKey: z.string().max(60).optional() }).refine(followUpNeedsCustomer, followUpIssue),
   z.object({ templateKey: z.string().min(1).max(60) }),
 ])
 

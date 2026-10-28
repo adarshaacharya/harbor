@@ -14,8 +14,9 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
     ;[row] = await db.select().from(workspaceSettings)
   }
   if (!row) throw new Error('workspace_settings row missing')
-  const { name, currency, deliveryFee, timezone, businessHours, awayMessage, autoAssign, maxOpenChats } = row
-  return { name, currency, deliveryFee, timezone, businessHours, awayMessage, autoAssign, maxOpenChats }
+  const { name, currency, deliveryFee, timezone, businessHours, awayMessage, autoAssign, maxOpenChats, quietHours } =
+    row
+  return { name, currency, deliveryFee, timezone, businessHours, awayMessage, autoAssign, maxOpenChats, quietHours }
 }
 
 /**

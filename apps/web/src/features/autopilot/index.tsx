@@ -1,55 +1,47 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Plus, SlidersHorizontal } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
-import { GoalRulesDialog, GoalStats, Goals } from '@/features/goals'
 import { GoalSheet } from '@/features/goals/goal-sheet'
 import { RoutineDialog, type RoutineDraft, RoutineList, TemplateGallery } from '@/features/routines'
 import { useAbility } from '@/hooks/use-ability'
-import { goalStatsQuery, routinesQuery } from '@/lib/api'
+import { routinesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-type Tab = 'routines' | 'templates' | 'goals'
+type Tab = 'routines' | 'templates'
 
-/** Autopilot: the jobs the AI does by itself (routines, and ready-made ones to add) and its follow-ups with customers. */
+/**
+ * Autopilot: routines, the jobs the AI does by itself (reports for the owner, or messaging customers until something
+ * is settled), and ready-made ones to install.
+ */
 export function Autopilot() {
   const search = useSearch({ from: '/_authenticated/autopilot/' })
   const navigate = useNavigate()
   const tab = search.tab ?? 'routines'
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: routines } = useQuery(routinesQuery)
-  const { data: stats } = useQuery(goalStatsQuery)
   const [draft, setDraft] = useState<RoutineDraft | null>(null)
-  const [rulesOpen, setRulesOpen] = useState(false)
 
   const show = (next: Tab, routine?: string) =>
     navigate({ to: '/autopilot', search: { tab: next === 'routines' ? undefined : next, routine }, replace: true })
   const tabs: { value: Tab; label: string; count?: number }[] = [
     { value: 'routines', label: 'Routines', count: routines?.length },
     { value: 'templates', label: 'Templates' },
-    { value: 'goals', label: 'Goals', count: stats?.active },
   ]
 
   return (
     <div className="@container/autopilot flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Autopilot"
-        description="Jobs the AI does by itself, and the customers it follows up with."
+        description="Jobs the AI does by itself: checks on the shop for you, and messages to customers."
         actions={
-          tab === 'goals' ? (
-            <Button size="sm" variant="outline" onClick={() => setRulesOpen(true)}>
-              <SlidersHorizontal data-icon="inline-start" />
-              Goal rules
+          canEdit && (
+            <Button size="sm" onClick={() => setDraft({})}>
+              <Plus data-icon="inline-start" />
+              New routine
             </Button>
-          ) : (
-            canEdit && (
-              <Button size="sm" onClick={() => setDraft({})}>
-                <Plus data-icon="inline-start" />
-                New routine
-              </Button>
-            )
           )
         }
       />
@@ -87,6 +79,7 @@ export function Autopilot() {
             onOpen={(id) => show('routines', id ?? undefined)}
             onEdit={(routine) => setDraft({ routine })}
             onBrowse={() => show('templates')}
+            onOpenGoal={(goal) => navigate({ to: '/autopilot', search: (prev) => ({ ...prev, goal }) })}
           />
         )}
         {tab === 'templates' && (
@@ -95,15 +88,8 @@ export function Autopilot() {
             onOpenAdded={(key) => show('routines', routines?.find((r) => r.templateKey === key)?.id)}
           />
         )}
-        {tab === 'goals' && (
-          <>
-            <GoalStats />
-            <Goals onOpen={(goal) => navigate({ to: '/autopilot', search: (prev) => ({ ...prev, goal }) })} />
-          </>
-        )}
       </div>
       <RoutineDialog draft={draft} onClose={() => setDraft(null)} />
-      <GoalRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />
       <GoalSheet
         goalId={search.goal ?? null}
         onClose={() => navigate({ to: '/autopilot', search: (prev) => ({ ...prev, goal: undefined }) })}

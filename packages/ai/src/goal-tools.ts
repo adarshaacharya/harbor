@@ -1,6 +1,7 @@
 import { createTool } from '@mastra/core/tools'
-import { and, askOwner, endGoal, eq, getAutopilot, getDb, goals, searchProducts, startGoal } from '@omni/db'
+import { and, askOwner, endGoal, eq, getDb, goals, searchProducts } from '@omni/db'
 import { z } from 'zod'
+import { restockRoutine, startRestockFollowUp } from './routines/follow-up.ts'
 
 type ToolContext = { requestContext?: { get(key: string): unknown; set(key: string, value: unknown): void } }
 
@@ -89,7 +90,7 @@ export const notifyWhenBackTool = createTool({
     const contactId = context.requestContext?.get('contactId') as string | undefined
     if (!conversationId || !contactId) return { ok: false, error: 'Not in a customer chat' }
     const db = getDb()
-    if (!(await getAutopilot(db)).restockNotice.enabled) {
+    if (!(await restockRoutine())) {
       return { ok: false, error: 'The shop has restock alerts turned off; say a teammate will let them know' }
     }
     const [match] = await searchProducts(db, product, 1)
@@ -107,16 +108,9 @@ export const notifyWhenBackTool = createTool({
       .where(and(eq(goals.conversationId, conversationId), eq(goals.variantId, choice.id), eq(goals.status, 'active')))
     if (existing) return { ok: true }
     const name = choice.label === 'Default' ? match.name : `${match.name} (${choice.label})`
-    await startGoal(db, {
-      kind: 'restock_notice',
-      objective: `Tell the customer when ${name} is back in stock, and offer to order or keep one for them`,
-      conversationId,
-      contactId,
-      variantId: choice.id,
-      maxAttempts: 1,
-      deadlineAt: new Date(Date.now() + 30 * 86_400_000),
-      createdBy: 'ai',
-    })
+    if (!(await startRestockFollowUp({ conversationId, contactId, variantId: choice.id, product: name }))) {
+      return { ok: false, error: 'The shop has restock alerts turned off; say a teammate will let them know' }
+    }
     return { ok: true }
   },
 })

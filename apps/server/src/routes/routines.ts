@@ -9,7 +9,7 @@ import {
   syncRoutineSchedule,
 } from '@omni/ai'
 import { type Db, desc, eq, listRoutines, routineRuns, routines, toRoutineItem, toRoutineRunItem } from '@omni/db'
-import { createRoutineBody, type RoutineTemplate, routineBody } from '@omni/shared'
+import { createRoutineBody, isCustomerEvent, type RoutineTemplate, routinePatchBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -46,8 +46,18 @@ export function routineRoutes({ db }: { db: Db }) {
     return c.json(toRoutineItem(created), 201)
   })
 
-  app.patch('/:id', can('update', 'Workspace'), zValidator('json', routineBody.partial()), async (c) => {
+  app.patch('/:id', can('update', 'Workspace'), zValidator('json', routinePatchBody), async (c) => {
     const changes = c.req.valid('json')
+    const [current] = await db
+      .select({ trigger: routines.trigger, followUp: routines.followUp })
+      .from(routines)
+      .where(eq(routines.id, c.req.param('id')))
+    if (!current) return c.json({ error: 'Routine not found' }, 404)
+    const trigger = changes.trigger ?? current.trigger
+    const followUp = changes.followUp === undefined ? current.followUp : changes.followUp
+    if (followUp && !(trigger.type === 'event' && isCustomerEvent(trigger.event))) {
+      return c.json({ error: 'A follow-up starts when something happens with a customer' }, 400)
+    }
     const [updated] = await db
       .update(routines)
       .set({
@@ -76,6 +86,12 @@ export function routineRoutes({ db }: { db: Db }) {
   // "Run now": runs it here and waits for the result (usually under a minute). Not sent to Telegram or the bell:
   // whoever pressed it is watching.
   app.post('/:id/run', can('update', 'Workspace'), async (c) => {
+    const [routine] = await db
+      .select({ followUp: routines.followUp })
+      .from(routines)
+      .where(eq(routines.id, c.req.param('id')))
+    if (!routine) return c.json({ error: 'Routine not found' }, 404)
+    if (routine.followUp) return c.json({ error: 'A follow-up starts on its own, with a customer' }, 400)
     try {
       const result = await runRoutine({ routineId: c.req.param('id'), source: 'manual', key: `manual:${Date.now()}` })
       if (!result) return c.json({ error: 'Routine not found' }, 404)

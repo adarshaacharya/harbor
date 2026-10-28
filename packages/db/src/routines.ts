@@ -1,8 +1,8 @@
 import type { RoutineEvent, RoutineItem, RoutineRunItem } from '@omni/shared'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
-import { aiSettings, routineRuns, routines, shopEvents } from './schema.ts'
+import { aiSettings, goals, routineRuns, routines, shopEvents } from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Routine = typeof routines.$inferSelect
@@ -25,24 +25,26 @@ export function toRoutineRunItem(r: RoutineRun): RoutineRunItem {
   }
 }
 
-export function toRoutineItem(r: Routine, lastRun?: RoutineRun): RoutineItem {
+export function toRoutineItem(r: Routine, lastRun?: RoutineRun, running = 0): RoutineItem {
   return {
     id: r.id,
     templateKey: r.templateKey,
     name: r.name,
     instructions: r.instructions,
     trigger: r.trigger,
+    followUp: r.followUp,
     toolsets: r.toolsets,
     notify: r.notify,
     channels: r.channels,
     enabled: r.enabled,
     pausedReason: r.pausedReason,
     lastRun: lastRun ? toRoutineRunItem(lastRun) : null,
+    running,
     createdAt: r.createdAt.toISOString(),
   }
 }
 
-/** The shop's routines, oldest first, each with its latest run. */
+/** The shop's routines, oldest first, each with its latest run and how many follow-ups it has running. */
 export async function listRoutines(db: Db): Promise<RoutineItem[]> {
   const rows = await db.select().from(routines).orderBy(routines.createdAt)
   if (rows.length === 0) return []
@@ -57,17 +59,26 @@ export async function listRoutines(db: Db): Promise<RoutineItem[]> {
     )
     .orderBy(routineRuns.routineId, desc(routineRuns.startedAt))
   const byRoutine = new Map(latest.map((r) => [r.routineId, r]))
-  return rows.map((r) => toRoutineItem(r, byRoutine.get(r.id)))
+  const active = await db
+    .select({ routineId: goals.routineId, count: sql<number>`count(*)::int` })
+    .from(goals)
+    .where(and(eq(goals.status, 'active'), isNotNull(goals.routineId)))
+    .groupBy(goals.routineId)
+  const running = new Map(active.map((g) => [g.routineId, g.count]))
+  return rows.map((r) => toRoutineItem(r, byRoutine.get(r.id), running.get(r.id)))
 }
 
-/** Whether the gallery's ready-made routines were added to this shop yet. */
-export async function routinesInstalled(db: Db) {
-  return Boolean((await getAiSettings(db)).routinesInstalledAt)
+/** Keys of the ready-made routines already added to this shop. */
+export async function installedTemplates(db: Db) {
+  return (await getAiSettings(db)).installedTemplates
 }
 
-export async function markRoutinesInstalled(db: Db) {
+export async function markTemplatesInstalled(db: Db, keys: string[]) {
   await getAiSettings(db)
-  await db.update(aiSettings).set({ routinesInstalledAt: new Date() })
+  const added = sql`string_to_array(${keys.join(',')}, ',')`
+  await db
+    .update(aiSettings)
+    .set({ installedTemplates: sql`array(select distinct unnest(${aiSettings.installedTemplates} || ${added}))` })
 }
 
 /** Records something that happened in the current shop, for routines that start on it. */
@@ -115,6 +126,22 @@ export async function detectShopEvents(db: Db) {
       and exists (select 1 from routines r where r.shop_id = c.shop_id and r.enabled
         and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'chat.waiting')
       and not exists (select 1 from shop_events e where e.shop_id = c.shop_id and e.type = 'chat.waiting'
+        and e.subject_id = c.id::text and e.created_at > m.created_at)`)
+  // A customer who chatted stopped replying: the shop spoke last, over an hour ago.
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select c.shop_id, 'chat.quiet', c.id::text,
+      coalesce(ct.name, ct.phone, 'A customer') || ' stopped replying ' ||
+        round(extract(epoch from now() - m.created_at) / 3600)::int || 'h ago'
+    from conversations c join contacts ct on ct.id = c.contact_id
+    join lateral (select * from messages m where m.conversation_id = c.id and m.sender_type <> 'system'
+      and not m.is_private order by m.created_at desc limit 1) m on true
+    where c.status <> 'resolved' and ct.opted_out_at is null and m.direction = 'outbound'
+      and m.created_at < now() - interval '1 hour' and m.created_at > now() - interval '3 days'
+      and (select count(*) from messages i where i.conversation_id = c.id and i.direction = 'inbound') >= 2
+      and exists (select 1 from routines r where r.shop_id = c.shop_id and r.enabled
+        and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'chat.quiet')
+      and not exists (select 1 from shop_events e where e.shop_id = c.shop_id and e.type = 'chat.quiet'
         and e.subject_id = c.id::text and e.created_at > m.created_at)`)
   await db.execute(sql`
     insert into shop_events (shop_id, type, subject_id, summary)
