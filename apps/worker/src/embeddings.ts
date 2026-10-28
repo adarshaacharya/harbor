@@ -1,5 +1,6 @@
 import { embedderFor, embedWith } from '@omni/ai'
 import {
+  aiLimitCached,
   and,
   type Db,
   desc,
@@ -29,7 +30,8 @@ const stale = (column: typeof messages.embeddingModel | typeof knowledgeChunks.e
 /** Embeds a shop's new or changed messages and knowledge passages with its embedding model. */
 async function embedShop(db: Db) {
   const embedder = embedderFor(await getAiSettingsCached(db))
-  if (!embedder) return
+  // At a pausing monthly limit, new rows wait; search falls back to words for them meanwhile.
+  if (!embedder || (await aiLimitCached(db)).paused) return
   const pending = await db
     .select({ id: messages.id, content: messages.content })
     .from(messages)
@@ -57,6 +59,7 @@ async function embedShop(db: Db) {
     const vectors = await embedWith(
       embedder,
       rows.map((r) => r.content),
+      'search-indexing',
     )
     await db.transaction(async (tx) => {
       for (const [i, row] of rows.entries()) {

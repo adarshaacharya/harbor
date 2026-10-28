@@ -31,7 +31,7 @@ const AT_LIMIT: { value: AiLimitAction; label: string; hint: string }[] = [
   {
     value: 'pause',
     label: 'Pause the extras',
-    hint: 'Routines, follow-ups and memory stop until next month or until you raise the limit.',
+    hint: 'Routines, follow-ups, memory and search indexing stop until next month or until you raise the limit.',
   },
   { value: 'warn', label: 'Only tell me', hint: 'Everything keeps running; you get the alerts.' },
 ]

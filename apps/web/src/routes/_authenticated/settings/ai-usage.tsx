@@ -1,9 +1,8 @@
-import { USAGE_RANGES } from '@omni/shared'
-import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
-import { SettingsAiUsage } from '@/features/settings/ai-usage'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+/** AI usage moved into the AI model page's Usage tab; old links land there. */
 export const Route = createFileRoute('/_authenticated/settings/ai-usage')({
-  validateSearch: z.object({ range: z.enum(USAGE_RANGES).optional().catch(undefined) }),
-  component: SettingsAiUsage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/ai-model', search: { tab: 'usage' }, replace: true })
+  },
 })

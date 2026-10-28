@@ -1,4 +1,5 @@
 import { type Db, decryptSecret, getAiSettingsCached } from '@omni/db'
+import { recordDirectCall } from './usage.ts'
 
 const BASE = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1' } as const
 const DEFAULT_MODEL = { openai: 'gpt-4o-mini-transcribe', groq: 'whisper-large-v3-turbo' } as const
@@ -21,7 +22,17 @@ function keyFor(s: VoiceSettings & { provider: string | null; apiKeyEncrypted: s
   return process.env[ENV_KEY[provider]]
 }
 
-/** Speech to text through an OpenAI-compatible /audio/transcriptions endpoint. */
+type TranscriptionBody = {
+  text?: string
+  error?: { message?: string }
+  /** OpenAI: tokens for the gpt-4o models, seconds of audio for whisper-1. */
+  usage?: { type: 'tokens'; input_tokens?: number; output_tokens?: number } | { type: 'duration'; seconds?: number }
+  /** verbose_json: the audio's length in seconds. */
+  duration?: number
+  segments?: { end?: number }[]
+}
+
+/** Speech to text through an OpenAI-compatible /audio/transcriptions endpoint; records what it cost. */
 export async function transcribeWith(
   provider: 'openai' | 'groq',
   model: string,
@@ -36,15 +47,27 @@ export async function transcribeWith(
     audio.name ?? `voice.${extension}`,
   )
   form.append('model', model)
-  form.append('response_format', 'json')
+  // Groq bills by audio length but only reports it in verbose_json; OpenAI's json reply carries its usage.
+  form.append('response_format', provider === 'groq' ? 'verbose_json' : 'json')
   const res = await fetch(`${BASE[provider]}/audio/transcriptions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },
     body: form,
     signal: AbortSignal.timeout(60_000),
   })
-  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: { message?: string } }
+  const body = (await res.json().catch(() => ({}))) as TranscriptionBody
   if (!res.ok) throw new Error(body.error?.message ?? `transcription failed (${res.status})`)
+  const usage = body.usage
+  await recordDirectCall({
+    source: 'search',
+    agent: 'voice',
+    provider,
+    model,
+    inputTokens: usage?.type === 'tokens' ? usage.input_tokens : undefined,
+    outputTokens: usage?.type === 'tokens' ? usage.output_tokens : undefined,
+    audioSeconds:
+      usage?.type === 'duration' ? usage.seconds : (body.duration ?? body.segments?.at(-1)?.end ?? undefined),
+  })
   return (body.text ?? '').trim()
 }
 

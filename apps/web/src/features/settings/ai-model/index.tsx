@@ -10,10 +10,12 @@ import {
 } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getRouteApi } from '@tanstack/react-router'
 import { CheckCircle2, ExternalLink, KeyRound, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { ViewTabs } from '@/components/data/view-tabs'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -24,21 +26,51 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { aiSettingsQuery, saveAiModel, saveAiVoice, testAiModel, testAiVoice } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { AiUsage } from '../ai-usage'
 import { ContentSection } from '../components/content-section'
 import { EmbeddingForm } from './embedding-form'
 
 const SERVER_DEFAULT = 'server'
 
+const route = getRouteApi('/_authenticated/settings/ai-model')
+
+/** The AI model, and for owners and admins a Usage tab with what it costs. */
 export function SettingsAiModel() {
   const { data } = useQuery(aiSettingsQuery)
+  const canManage = useAbility().can('update', 'Workspace')
+  const navigate = route.useNavigate()
+  const search = route.useSearch()
+  const tab = canManage ? (search.tab ?? 'model') : 'model'
   return (
     <ContentSection
       title="AI model"
-      desc="Which AI provider and model write your replies. Use your own API key; you pay the provider directly."
+      desc={
+        tab === 'usage'
+          ? 'What the AI costs this shop, estimated from each model’s price or the price you set. Your AI provider’s bill is the final word.'
+          : 'Which AI provider and model write your replies. Use your own API key; you pay the provider directly.'
+      }
     >
-      {data ? <ModelForm settings={data} /> : <Skeleton className="h-72" />}
-      {data && <EmbeddingForm settings={data} />}
-      {data && <VoiceForm settings={data} />}
+      {canManage && (
+        <ViewTabs
+          label="AI model"
+          className="self-start"
+          tabs={[
+            { value: 'model', label: 'Model' },
+            { value: 'usage', label: 'Usage' },
+          ]}
+          value={tab}
+          onChange={(next) => void navigate({ search: next === 'usage' ? { tab: next } : {}, replace: true })}
+        />
+      )}
+      {tab === 'usage' ? (
+        <AiUsage />
+      ) : (
+        <>
+          {data ? <ModelForm settings={data} /> : <Skeleton className="h-72" />}
+          {data && <EmbeddingForm settings={data} />}
+          {data && <VoiceForm settings={data} />}
+        </>
+      )}
     </ContentSection>
   )
 }

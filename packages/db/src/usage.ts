@@ -128,7 +128,7 @@ export async function checkUsageAlerts(db: Db) {
       s.limitReplies === 'handover'
         ? 'New customer messages go to your team instead of the AI.'
         : 'The AI keeps answering customers.'
-    body = `AI spend reached the monthly limit\n${spend}. Routines, follow-ups and memory are paused until next month or until you raise the limit. ${replies}`
+    body = `AI spend reached the monthly limit\n${spend}. Routines, follow-ups, memory and search indexing are paused until next month or until you raise the limit. ${replies}`
   } else {
     body = `AI spend reached the monthly limit\n${spend}. Nothing was paused: the limit only warns.`
   }
@@ -146,10 +146,20 @@ export async function checkUsageAlerts(db: Db) {
 /** What the helper agents' calls were, by the agent (and task) recorded. */
 const HELPER_LABELS: Record<string, string> = {
   'sales-draft': 'Reply drafts and tests',
+  'comment-reply': 'Comment replies',
+  'model-check': 'Model checks',
   'copilot.summary': 'Chat summaries',
   'copilot.rewrite': 'Rewrites',
   'copilot.memory': 'Customer memory',
   observer: 'Chat memory',
+}
+
+/** What the search and voice calls were. */
+const SEARCH_LABELS: Record<string, string> = {
+  search: 'Searches by meaning',
+  'search-indexing': 'Search indexing',
+  'search-check': 'Search setup checks',
+  voice: 'Voice notes',
 }
 
 type Bounds = { from: string; to: string; fromTs: string; toTs: string }
@@ -230,12 +240,14 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
       calls: number
       input: number
       output: number
+      audio: number
       cost: number | null
       unpriced: number
     }>(sql`
       ${withPrices}
       select u.provider, u.model, count(*)::int as calls,
         coalesce(sum(u.input_tokens), 0)::float8 as input, coalesce(sum(u.output_tokens), 0)::float8 as output,
+        coalesce(sum(u.audio_seconds), 0)::float8 as audio,
         sum(${cost})::float8 as cost, (count(*) filter (where ${unpriced}))::int as unpriced
       from ai_usage u, p where ${inRange}
       group by 1, 2 order by sum(${cost}) desc nulls last, count(*) desc`),
@@ -246,7 +258,7 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
   for (const r of daily.rows) byDay.set(r.day, { ...byDay.get(r.day), [r.source]: r.cost })
 
   // Each source split one level further: routines and follow-ups by routine, the assistant by teammate,
-  // the helpers by what they did. Customer chats stay one line.
+  // the helpers and search & voice notes by what they did. Customer chats stay one line.
   const sources = new Map<AiUsageSource, AiUsageLine & { source: AiUsageSource; items: Map<string, AiUsageLine> }>()
   for (const r of lines.rows) {
     const line = sources.get(r.source) ?? {
@@ -268,8 +280,8 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
           : { key: 'none', label: r.source === 'routine' ? 'Deleted routines' : 'Goals from chats' }
         : r.source === 'assistant'
           ? { key: r.user_id ?? 'none', label: r.user_name ?? 'Former teammate' }
-          : r.source === 'helpers'
-            ? { key: r.agent, label: HELPER_LABELS[r.agent] ?? 'Other' }
+          : r.source === 'helpers' || r.source === 'search'
+            ? { key: r.agent, label: (r.source === 'helpers' ? HELPER_LABELS : SEARCH_LABELS)[r.agent] ?? 'Other' }
             : null
     if (item) {
       const it = line.items.get(item.key) ?? { ...item, cost: 0, calls: 0, tokens: 0 }
@@ -307,6 +319,7 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
         calls: m.calls,
         inputTokens: m.input,
         outputTokens: m.output,
+        audioSeconds: m.audio,
         cost: m.cost,
         price: settings.modelPrices[`${m.provider}/${m.model}`] ?? null,
         unpriced: m.unpriced,

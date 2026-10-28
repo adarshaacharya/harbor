@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   type MetricEvent,
   type ObservabilityExporter,
@@ -8,6 +9,7 @@ import {
 } from '@mastra/core/observability'
 import { type AiUsageInsert, checkUsageAlerts, currentShopId, getDb, inShop, recordAiUsage } from '@omni/db'
 import type { AiUsageSource } from '@omni/shared'
+import { priceCall } from './prices.ts'
 
 /** The agent run a trace belongs to: its shop and request context, which say what the AI calls were for. */
 type Run = { shopId: string; agent: string; context: Record<string, unknown>; at: number }
@@ -48,13 +50,14 @@ function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' | 'provi
     'shop-assistant': () => ({ source: 'assistant', userId: typeof c.userId === 'string' ? c.userId : null }),
     'routine-agent': () => ({ source: 'routine', routineId: uuid(c.routineId) }),
     copilot: () => ({ source: 'helpers', agent: `copilot.${typeof c.task === 'string' ? c.task : 'other'}` }),
+    'sales-draft': () => ({ source: 'helpers', agent: c.comment ? 'comment-reply' : 'sales-draft' }),
   }
   const { agent, ...rest } = sources[run.agent]?.() ?? { source: 'helpers' as const }
   return { ...base, ...rest, agent: agent ?? run.agent }
 }
 
 /**
- * Records what every AI call costs. Mastra estimates each model call's cost from its bundled price list and
+ * Records what every agent's model calls cost. Mastra estimates each call's cost from its bundled price list and
  * emits it with the call's token counts as usage metrics; this exporter keeps one ai_usage row per call,
  * tagged with what it was for, then checks the shop's monthly limit alerts.
  */
@@ -161,5 +164,47 @@ export class AiUsageExporter implements ObservabilityExporter {
     if (this.timer) clearTimeout(this.timer)
     this.timer = undefined
     await this.flush()
+  }
+}
+
+/** A call made outside an agent: an embedding or a speech-to-text request. */
+export type DirectCall = {
+  source: AiUsageSource
+  agent: string
+  provider: string
+  model: string
+  inputTokens?: number
+  outputTokens?: number
+  audioSeconds?: number
+  conversationId?: string | null
+}
+
+/**
+ * Records an AI call that no agent made, priced from its own price list, then checks the limit alerts. Runs in
+ * the shop the work runs in; never throws, so a failed record doesn't fail the work.
+ */
+export async function recordDirectCall(call: DirectCall) {
+  const shopId = currentShopId()
+  if (!shopId) return
+  const db = getDb()
+  try {
+    await recordAiUsage(db, [
+      {
+        usageId: randomUUID(),
+        shopId,
+        source: call.source,
+        agent: call.agent,
+        provider: call.provider,
+        model: call.model,
+        inputTokens: Math.round(call.inputTokens ?? 0),
+        outputTokens: Math.round(call.outputTokens ?? 0),
+        audioSeconds: call.audioSeconds ?? 0,
+        costUsd: priceCall(call.provider, call.model, call),
+        conversationId: uuid(call.conversationId),
+      },
+    ])
+    await checkUsageAlerts(db)
+  } catch (err) {
+    console.error('[ai-usage]', err instanceof Error ? err.message : err)
   }
 }

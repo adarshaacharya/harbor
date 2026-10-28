@@ -1,0 +1,1 @@
+ALTER TABLE "ai_usage" ADD COLUMN "audio_seconds" double precision DEFAULT 0 NOT NULL;

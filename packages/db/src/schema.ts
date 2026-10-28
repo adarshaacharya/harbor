@@ -1224,16 +1224,18 @@ export const aiUsage = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     shopId: shopId(),
-    /** Mastra's id for the usage observation, so a retried export is kept once. */
+    /** The usage observation's id (or a fresh one for direct calls), so a retried export is kept once. */
     usageId: text('usage_id').notNull(),
     source: text('source').$type<AiUsageSource>().notNull(),
-    /** The Mastra agent that made the call, e.g. "sales-agent". */
+    /** The agent or task that made the call, e.g. "sales-agent" or "search". */
     agent: text('agent').notNull(),
     provider: text('provider').notNull(),
     model: text('model').notNull(),
     inputTokens: integer('input_tokens').notNull().default(0),
     cachedTokens: integer('cached_tokens').notNull().default(0),
     outputTokens: integer('output_tokens').notNull().default(0),
+    /** Seconds of audio, for speech to text billed by duration. */
+    audioSeconds: doublePrecision('audio_seconds').notNull().default(0),
     /** US dollars; null when the price list has no price for the model. */
     costUsd: doublePrecision('cost_usd'),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),

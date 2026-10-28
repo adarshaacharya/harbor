@@ -9,7 +9,6 @@ import {
   Cpu,
   CreditCard,
   FileText,
-  Gauge,
   MessageSquareReply,
   Palette,
   Plug,
@@ -23,7 +22,6 @@ import {
   Workflow,
   Zap,
 } from 'lucide-react'
-import { useAbility } from '@/hooks/use-ability'
 import { cannedResponsesQuery, inboxesQuery, knowledgeQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
 import { SidebarNav } from './components/sidebar-nav'
 
@@ -34,7 +32,6 @@ export function Settings() {
   const { data: replies } = useQuery(cannedResponsesQuery)
   const { data: templates } = useQuery(templatesQuery)
   const { data: knowledge } = useQuery(knowledgeQuery)
-  const canManage = useAbility().can('update', 'Workspace')
   const sections = [
     {
       title: 'Workspace',
@@ -59,9 +56,8 @@ export function Settings() {
         { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
         { title: 'AI permissions', href: '/settings/ai-permissions', icon: ShieldCheck },
         { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
-        ...(canManage ? [{ title: 'AI usage', href: '/settings/ai-usage', icon: Gauge }] : []),
         { title: 'Telegram assistant', href: '/settings/telegram', icon: Send },
-        { title: 'AI agents', href: '/settings/agents', icon: Bot },
+        { title: 'MCP', href: '/settings/agents', icon: Bot },
       ],
     },
     {

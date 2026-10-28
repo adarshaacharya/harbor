@@ -55,6 +55,14 @@ import type { AgentContext, ReplyPhotos } from './tools.ts'
 let instance: Mastra | undefined
 let runsSchedules = false
 
+/** Checks a provider, model and key before they are saved; registered so its tiny cost is counted too. */
+const modelCheckAgent = new Agent({
+  id: 'model-check',
+  name: 'Model check',
+  instructions: 'Reply with the single word OK.',
+  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+})
+
 /**
  * Makes this process the one that fires routine schedules (the worker). Call before the first getMastra();
  * other processes only create and change schedules.
@@ -70,7 +78,14 @@ export function getMastra(): Mastra {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
     instance = new Mastra({
-      agents: { salesAgent, salesDraftAgent, shopAssistant: shopAssistant(), routineAgent, copilot: copilotAgent },
+      agents: {
+        salesAgent,
+        salesDraftAgent,
+        shopAssistant: shopAssistant(),
+        routineAgent,
+        copilot: copilotAgent,
+        modelCheck: modelCheckAgent,
+      },
       workflows: { runRoutine: runRoutineWorkflow },
       storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
       // Poll for due schedules from startup (schedules are created by the server process).
@@ -185,13 +200,9 @@ export async function forgetChats(conversationIds: string[]) {
 
 /** Sends one tiny prompt to check a provider, model and key before saving them. */
 export async function testModel(model: MastraModelConfig) {
-  const agent = new Agent({
-    id: 'model-check',
-    name: 'Model check',
-    instructions: 'Reply with the single word OK.',
-    model,
-  })
-  const result = await agent.generate('Say OK')
+  const requestContext = new RequestContext<{ model: MastraModelConfig }>()
+  requestContext.set('model', model)
+  const result = await getMastra().getAgentById('model-check').generate('Say OK', { requestContext })
   return result.text.trim().slice(0, 100)
 }
 

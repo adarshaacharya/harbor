@@ -1,5 +1,6 @@
 import { ModelRouterEmbeddingModel } from '@mastra/core/llm'
 import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached } from '@omni/db'
+import { recordDirectCall } from './usage.ts'
 
 /** Used when a shop has not picked an embedding model and the server has an OpenAI key. */
 const DEFAULT_EMBEDDING = 'openai/text-embedding-3-small'
@@ -34,14 +35,29 @@ export function embedderFor(settings: AiSettingsRow): Embedder | undefined {
   }
 }
 
-/** Embeddings for the texts, in order, with the model's id. */
-export async function embedWith(embedder: Embedder, texts: string[]) {
+/** What the embeddings are for, as the AI usage page lists it. */
+export type EmbedPurpose = 'search-indexing' | 'search' | 'search-check'
+
+/** About four characters a token, for providers that don't report the tokens they bill. */
+const guessTokens = (texts: string[]) => Math.ceil(texts.reduce((n, t) => n + t.length, 0) / 4)
+
+/** Embeddings for the texts, in order. Each request's tokens and cost are recorded for the AI usage page. */
+export async function embedWith(embedder: Embedder, texts: string[], purpose: EmbedPurpose) {
   const values = texts.map((t) => t.slice(0, MAX_CHARS))
   const per = Math.max(1, Math.min(100, Number(await embedder.model.maxEmbeddingsPerCall) || 100))
+  const slash = embedder.id.indexOf('/')
   const embeddings: number[][] = []
   for (let i = 0; i < values.length; i += per) {
-    const result = await embedder.model.doEmbed({ values: values.slice(i, i + per) })
+    const batch = values.slice(i, i + per)
+    const result = await embedder.model.doEmbed({ values: batch })
     embeddings.push(...result.embeddings)
+    await recordDirectCall({
+      source: 'search',
+      agent: purpose,
+      provider: embedder.id.slice(0, slash),
+      model: embedder.id.slice(slash + 1),
+      inputTokens: result.usage?.tokens ?? guessTokens(batch),
+    })
   }
   return embeddings
 }
@@ -51,7 +67,7 @@ export async function embedQuery(db: Db, text: string) {
   try {
     const embedder = embedderFor(await getAiSettingsCached(db))
     if (!embedder) return undefined
-    const [values] = await embedWith(embedder, [text])
+    const [values] = await embedWith(embedder, [text], 'search')
     return values ? { model: embedder.id, values } : undefined
   } catch (err) {
     console.warn('embedding the search failed, searching by words only:', err instanceof Error ? err.message : err)
@@ -61,7 +77,7 @@ export async function embedQuery(db: Db, text: string) {
 
 /** Embeds a short text to check a provider, model and key. Returns the vector size. */
 export async function testEmbedder(embedder: Embedder) {
-  const [values] = await embedWith(embedder, ['maroon cotton kurta, size M'])
+  const [values] = await embedWith(embedder, ['maroon cotton kurta, size M'], 'search-check')
   if (!values?.length) throw new Error('The model returned no embedding')
   return values.length
 }

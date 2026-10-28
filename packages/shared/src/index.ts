@@ -355,7 +355,7 @@ export function describeNotification(n: NotificationItem): { title: string; body
 export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
-  if (n.kind === 'usage') return '/settings/ai-usage'
+  if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
 }
@@ -1337,6 +1337,7 @@ export const AI_USAGE_SOURCES = {
   routine: 'Routines',
   assistant: 'Shop assistant',
   helpers: 'Drafts & summaries',
+  search: 'Search & voice notes',
 } as const
 export type AiUsageSource = keyof typeof AI_USAGE_SOURCES
 
@@ -1389,6 +1390,8 @@ export type AiUsageModel = {
   calls: number
   inputTokens: number
   outputTokens: number
+  /** Seconds of audio, for speech-to-text models billed by the minute or hour. */
+  audioSeconds: number
   /** Null when no call could be priced. */
   cost: number | null
   /** The owner's own price, when set. */

@@ -111,8 +111,8 @@ export function SettingsAgents() {
 
   return (
     <ContentSection
-      title="AI agents"
-      desc="Use your own AI to look up and manage this shop. It signs in as you and asks before every change."
+      title="MCP"
+      desc="Use Claude, ChatGPT or any app that supports MCP to look up and manage this shop. It signs in as you and asks before every change."
     >
       <div className="flex flex-col gap-2">
         <SettingsBox>

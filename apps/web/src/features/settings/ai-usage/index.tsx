@@ -17,16 +17,14 @@ import { ViewTabs } from '@/components/data/view-tabs'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BarChart, type BarRow, Legend, type Series } from '@/features/reports/charts'
-import { useAbility } from '@/hooks/use-ability'
 import { aiUsageQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ContentSection } from '../components/content-section'
 import { LimitDialog } from './limit-dialog'
 import { PriceDialog } from './price-dialog'
 
-const route = getRouteApi('/_authenticated/settings/ai-usage')
+const route = getRouteApi('/_authenticated/settings/ai-model')
 
-// Slots 1–5 of the dataviz categorical palette, stacked in this order (neighbours checked for colour-blind
+// Slots 1–6 of the dataviz categorical palette, stacked in this order (neighbours checked for colour-blind
 // readers in both themes).
 export const SOURCE_COLOR: Record<AiUsageSource, string> = {
   chat: 'bg-[#2a78d6] dark:bg-[#3987e5]',
@@ -34,6 +32,7 @@ export const SOURCE_COLOR: Record<AiUsageSource, string> = {
   routine: 'bg-[#1baf7a] dark:bg-[#199e70]',
   assistant: 'bg-[#eda100] dark:bg-[#c98500]',
   helpers: 'bg-[#e87ba4] dark:bg-[#d55181]',
+  search: 'bg-[#008300]',
 }
 
 const RANGE_LABEL: Record<UsageRange, string> = { month: 'This month', 'last-month': 'Last month', '30d': '30 days' }
@@ -42,27 +41,31 @@ const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact'
 /** Axis labels: "$12", "$0.25", "$0.005". */
 const axisUsd = (n: number) => (n === 0 ? '$0' : n >= 1 ? `$${compact(n)}` : `$${n.toFixed(n < 0.01 ? 3 : 2)}`)
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+/** "12 min", "1.5 h", "40 s". */
+const minutes = (seconds: number) =>
+  seconds < 60
+    ? `${Math.round(seconds)} s`
+    : seconds < 5400
+      ? `${Math.round(seconds / 60)} min`
+      : `${compact(seconds / 3600)} h`
+/** Speech-to-text billed by audio length, not tokens: its price comes from the list, not per million tokens. */
+const byDuration = (m: AiUsageModel) => m.audioSeconds > 0 && m.inputTokens + m.outputTokens === 0
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
 
 /** When this month's pause ends: the first of next month. */
 const resetDay = () => format(startOfMonth(addMonths(new Date(), 1)), 'd MMM')
 
-export function SettingsAiUsage() {
-  const canManage = useAbility().can('update', 'Workspace')
+/** The AI model page's Usage tab, for owners and admins: spend, the monthly limit, and where the money went. */
+export function AiUsage() {
   const range = route.useSearch().range ?? 'month'
   const navigate = route.useNavigate()
-  const { data, isError, error } = useQuery({ ...aiUsageQuery(range), enabled: canManage })
+  const { data, isError, error } = useQuery(aiUsageQuery(range))
   const [editingLimit, setEditingLimit] = useState(false)
   const [pricing, setPricing] = useState<AiUsageModel | null>(null)
 
   return (
-    <ContentSection
-      title="AI usage"
-      desc="What the AI costs this shop, estimated from each model’s price. Your AI provider’s bill is the final word."
-    >
-      {!canManage ? (
-        <p className="text-muted-foreground">Only owners and admins can see what the AI costs.</p>
-      ) : isError ? (
+    <>
+      {isError ? (
         <p className="rounded-[10px] border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive">
           Could not load AI usage: {error.message}
         </p>
@@ -86,19 +89,20 @@ export function SettingsAiUsage() {
           )}
           <SpendPanel
             data={data}
-            onRange={(next) => void navigate({ search: { range: next === 'month' ? undefined : next }, replace: true })}
+            onRange={(next) =>
+              void navigate({
+                search: (prev) => ({ ...prev, range: next === 'month' ? undefined : next }),
+                replace: true,
+              })
+            }
           />
           <SourcesPanel data={data} />
           <ModelsPanel models={data.models} onPrice={setPricing} />
-          <p className="text-xs text-pretty text-muted-foreground">
-            Costs come from the price list Mastra ships with, or from prices you set. Speech-to-text and search
-            embeddings aren’t counted yet.
-          </p>
         </>
       )}
       <LimitDialog month={editingLimit ? (data?.month ?? null) : null} onClose={() => setEditingLimit(false)} />
       <PriceDialog model={pricing} onClose={() => setPricing(null)} />
-    </ContentSection>
+    </>
   )
 }
 
@@ -321,7 +325,7 @@ function ModelsPanel({ models, onPrice }: { models: AiUsageModel[]; onPrice: (mo
               <tr>
                 <th className="pb-2 text-start font-normal">Model</th>
                 <th className="pb-2 ps-3 text-end font-normal">Calls</th>
-                <th className="pb-2 ps-3 text-end font-normal">Tokens in / out</th>
+                <th className="pb-2 ps-3 text-end font-normal">Used</th>
                 <th className="pb-2 ps-3 text-end font-normal">Cost</th>
                 <th className="pb-2 ps-3 text-end font-normal">Price</th>
               </tr>
@@ -337,26 +341,36 @@ function ModelsPanel({ models, onPrice }: { models: AiUsageModel[]; onPrice: (mo
                   </td>
                   <td className="py-2.5 ps-3 text-end tabular-nums">{m.calls.toLocaleString()}</td>
                   <td className="py-2.5 ps-3 text-end whitespace-nowrap tabular-nums">
-                    {compact(m.inputTokens)} / {compact(m.outputTokens)}
+                    {byDuration(m)
+                      ? `${minutes(m.audioSeconds)} audio`
+                      : `${compact(m.inputTokens)} in / ${compact(m.outputTokens)} out`}
                   </td>
                   <td className="py-2.5 ps-3 text-end font-medium text-foreground tabular-nums">
                     {m.cost === null ? '—' : formatUsd(m.cost)}
                   </td>
                   <td className="py-2.5 ps-3 text-end">
-                    <button
-                      type="button"
-                      onClick={() => onPrice(m)}
-                      className={cn(
-                        'rounded-sm text-xs whitespace-nowrap tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                        m.price
-                          ? 'text-foreground'
+                    {byDuration(m) ? (
+                      <span className="text-xs text-muted-foreground">Price list</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onPrice(m)}
+                        className={cn(
+                          'rounded-sm text-xs whitespace-nowrap tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                          m.price
+                            ? 'text-foreground'
+                            : m.unpriced > 0
+                              ? 'font-medium text-warning-foreground'
+                              : 'text-muted-foreground',
+                        )}
+                      >
+                        {m.price
+                          ? `$${m.price.input} / $${m.price.output}`
                           : m.unpriced > 0
-                            ? 'font-medium text-warning-foreground'
-                            : 'text-muted-foreground',
-                      )}
-                    >
-                      {m.price ? `$${m.price.input} / $${m.price.output}` : m.unpriced > 0 ? 'Set price' : 'Price list'}
-                    </button>
+                            ? 'Set price'
+                            : 'Price list'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
