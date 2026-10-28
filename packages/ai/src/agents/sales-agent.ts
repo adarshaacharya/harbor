@@ -29,6 +29,7 @@ import {
   goalWaitTool,
   notifyWhenBackTool,
 } from '../goal-tools.ts'
+import { ReplyGuard } from '../guardrails/reply-guard.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
@@ -277,6 +278,9 @@ const salesConfig = {
   skills: playbookSkills,
   // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text
   // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
+  // Checks each finished reply's prices and promises before it is sent; one retry, then the chat is handed over.
+  outputProcessors: [new ReplyGuard()],
+  maxProcessorRetries: 1,
   inputProcessors: [toolSearch, new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' })],
   // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
   // The tools used in most chats, plus goal tools during a goal and the shop's own API tools. The rest are found

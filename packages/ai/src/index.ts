@@ -47,7 +47,7 @@ export {
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
 export { handOver } from './tools.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
-export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW } from './triage/decide.ts'
+export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
 
 import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
@@ -183,6 +183,17 @@ export async function generateReply({
     ...(note ? { context: [{ role: 'user' as const, content: note }] } : {}),
   })
   await recordPlaybookRuns(db, conversationId, result.steps)
+  // A guardrail stopped the reply after one fix: nothing goes to the customer, the caller hands over.
+  if (result.tripwire) {
+    return {
+      text: '',
+      photos: [],
+      traceId: result.traceId,
+      blocked: result.tripwire.reason,
+      goalDecision: undefined,
+      memoryMessageId: undefined,
+    }
+  }
   // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
   // should get only the final answer: the last step that produced text.
   const finalText = result.steps
@@ -193,6 +204,7 @@ export async function generateReply({
     text: finalText ?? result.text.trim(),
     photos,
     traceId: result.traceId,
+    blocked: undefined,
     goalDecision: requestContext.get('goalDecision'),
     memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
   }

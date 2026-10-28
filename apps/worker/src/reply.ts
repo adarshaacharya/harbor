@@ -1,4 +1,12 @@
-import { chatHistory, decideOnMessage, generateReply, HANDOVER_FROM, handOver, SKIP_REPLY_BELOW } from '@omni/ai'
+import {
+  chatHistory,
+  decideOnMessage,
+  generateReply,
+  HANDOVER_FROM,
+  handOver,
+  SKIP_REPLY_BELOW,
+  TRICK_FROM,
+} from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
   aiLimitCached,
@@ -69,6 +77,9 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   // The Decisions model, when set up, settles the easy cases before the writing model runs. Without it (or when
   // it fails) the writing model answers as before and can still hand over by itself.
   const checks = await decideOnMessage(db, conversationId, inbound.id)
+  if (checks?.trick !== undefined && checks.trick >= TRICK_FROM) {
+    return handOver(db, conversationId, 'The customer’s message looks like an attempt to trick the AI.')
+  }
   if (checks && checks.handover >= HANDOVER_FROM) {
     return handOver(db, conversationId, 'The customer seems upset, wants their money back, or asked for a person.')
   }
@@ -77,12 +88,19 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
-  const { text, photos, traceId, memoryMessageId } = await generateReply({
+  const { text, photos, traceId, memoryMessageId, blocked } = await generateReply({
     conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
   })
 
+  if (blocked) {
+    return handOver(
+      db,
+      conversationId,
+      'The AI’s reply failed a guardrail even after a fix, so a person needs to reply.',
+    )
+  }
   // The agent may have handed over during the run; a handover reply is still sent to the customer.
   if (!text.trim() && photos.length === 0) return
   // The customer wrote again while the AI was thinking; that message's job answers everything.

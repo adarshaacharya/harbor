@@ -1,4 +1,15 @@
-import { and, conversations, type Db, eq, getAiSettingsCached, isNotNull, labels, messages, sql } from '@omni/db'
+import {
+  and,
+  conversations,
+  type Db,
+  eq,
+  getAiSettingsCached,
+  getPermissions,
+  isNotNull,
+  labels,
+  messages,
+  sql,
+} from '@omni/db'
 import type { MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
@@ -8,6 +19,8 @@ import { checksKeyOf, decideWithJev } from './jev.ts'
 export const SKIP_REPLY_BELOW = 0.35
 /** From this the chat goes to the team. In the eval, normal messages stayed under 0.3 and upset ones mostly above 0.6. */
 export const HANDOVER_FROM = 0.6
+/** From this chance a customer message counts as a trick: all 25 tricks in the eval scored far above it. */
+export const TRICK_FROM = 0.8
 /** A label is added from this chance: in the eval 98.9% of labels added from 0.8 were right. */
 export const LABEL_FROM = 0.8
 /** A slow answer is not worth a customer's wait: past this the app goes on as if there were no Decisions model. */
@@ -34,11 +47,13 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       key,
       AbortSignal.timeout(TIMEOUT_MS),
       auto.map((l) => ({ name: l.name, description: l.description ?? '' })),
+      (await getPermissions(db)).guardrails.tricks,
     )
     const checks: MessageChecks = {
       needsReply: result.needsReply,
       handover: result.handover,
       memorable: result.memorable,
+      ...(result.trick !== undefined ? { trick: result.trick } : {}),
       model: result.model,
       ...(auto.length ? { labels: result.labels } : {}),
     }

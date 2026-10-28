@@ -1,6 +1,7 @@
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
 import { Classifier } from '@mastra/core/classifier'
 import { type AiSettingsRow, decryptSecret } from '@omni/db'
+import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
 import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
 
@@ -68,6 +69,7 @@ export async function decideWithJev(
   apiKey: string,
   signal: AbortSignal,
   labels: LabelDefinition[] = [],
+  withTrick = false,
 ) {
   const result = await jevClassifier(apiKey).decide({
     state: triageState(input),
@@ -77,6 +79,7 @@ export async function decideWithJev(
       needsReply: yesNo(TRIAGE_QUESTIONS.needsReply),
       handover: yesNo(TRIAGE_QUESTIONS.handover),
       memorable: yesNo(TRIAGE_QUESTIONS.memorable),
+      ...(withTrick ? { trick: yesNo(GUARD_QUESTIONS.trick) } : {}),
       ...Object.fromEntries(labels.map((l, i) => [`label${i}`, labelQuestion(l)])),
     },
   })
@@ -85,6 +88,7 @@ export async function decideWithJev(
     needsReply: chance(answers.needsReply),
     handover: chance(answers.handover),
     memorable: chance(answers.memorable),
+    trick: withTrick ? chance(answers.trick) : undefined,
     labels: Object.fromEntries(labels.map((l, i) => [l.name, chance(answers[`label${i}`])])),
     model: result.response?.modelId ?? MODEL,
     inputTokens: result.usage.inputTokens ?? 0,

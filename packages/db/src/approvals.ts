@@ -1,4 +1,11 @@
-import { type AiPermissions, type ApprovalKind, DEFAULT_PERMISSIONS, QUEUES, type SendMessageJob } from '@omni/shared'
+import {
+  type AiPermissions,
+  type ApprovalKind,
+  DEFAULT_GUARDRAILS,
+  DEFAULT_PERMISSIONS,
+  QUEUES,
+  type SendMessageJob,
+} from '@omni/shared'
 import { and, eq } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
@@ -10,7 +17,13 @@ export type Queue = { send(name: string, data: object, options?: object): Promis
 
 /** The shop's AI permissions, with defaults for anything not saved yet. */
 export async function getPermissions(db: Db): Promise<AiPermissions> {
-  return { ...DEFAULT_PERMISSIONS, ...(await getAiSettings(db)).permissions }
+  const saved = (await getAiSettings(db)).permissions
+  return {
+    ...DEFAULT_PERMISSIONS,
+    ...saved,
+    // Settings saved before guardrails existed get the defaults for the new ones.
+    guardrails: { ...DEFAULT_GUARDRAILS, ...saved?.guardrails },
+  }
 }
 
 const mimeOf = (url: string) =>

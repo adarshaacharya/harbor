@@ -1,0 +1,123 @@
+import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
+import { getAiSettingsCached, getDb, getPermissions } from '@omni/db'
+import type { Guardrails } from '@omni/shared'
+import { systemNote } from '../tools.ts'
+import { checksKeyOf, jevClassifier } from '../triage/jev.ts'
+import { findPrices, wrongPrices } from './prices.ts'
+import { GUARD_QUESTIONS } from './questions.ts'
+
+/** From this chance the reply is taken to promise something the shop doesn't offer. */
+const PROMISE_FROM = 0.5
+const PRICE_KEYS = /price|total|amount|fee|charge|cost|subtotal/i
+
+/** Prices and short facts from this run's tool results: what the reply may rely on. */
+function toolFacts(steps: unknown[]) {
+  const prices: number[] = []
+  const facts: string[] = []
+  const walk = (value: unknown, key = '') => {
+    if (typeof value === 'number' && PRICE_KEYS.test(key)) prices.push(value)
+    else if (typeof value === 'string') {
+      for (const p of findPrices(value)) prices.push(p.amount)
+      if (value.length > 3 && value.length < 600) facts.push(value)
+    } else if (Array.isArray(value)) for (const v of value) walk(v, key)
+    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) walk(v, k)
+  }
+  for (const step of steps as { toolResults?: { payload?: { result?: unknown }; result?: unknown }[] }[]) {
+    for (const r of step.toolResults ?? []) walk(r.payload?.result ?? r.result)
+  }
+  return { prices, facts: facts.slice(0, 40) }
+}
+
+const lastCustomerText = (messages: { role: string; content: unknown }[]) => {
+  const m = messages.findLast((x) => x.role === 'user')
+  const parts = (m?.content as { parts?: { type: string; text?: string }[] })?.parts ?? []
+  return parts
+    .filter((p) => p.type === 'text')
+    .map((p) => p.text)
+    .join('\n')
+}
+
+/** What the owner allows, in words the checks and the AI's correction can use. */
+const rulesOf = (g: Guardrails) => ({
+  discounts:
+    g.discountMaxPercent > 0
+      ? `Up to ${g.discountMaxPercent}% off${g.discountMinOrder > 0 ? `, only on orders of ${g.discountMinOrder} or more` : ''}. No other discounts.`
+      : 'No discounts.',
+  never_promise: g.neverPromise,
+})
+
+/**
+ * Checks each finished reply before it is sent: its prices against the catalogue prices the AI got this turn
+ * (exact), and, with Decisions on, whether it promises something the shop's rules and facts don't support. A
+ * failed check sends the AI back once with a note saying what to fix; a second failure stops the reply, and the
+ * caller hands the chat to the team.
+ */
+export class ReplyGuard implements Processor {
+  readonly id = 'reply-guard'
+  async processOutputStep({
+    text,
+    toolCalls,
+    steps,
+    messages,
+    abort,
+    retryCount,
+    requestContext,
+  }: ProcessOutputStepArgs) {
+    // Only the final answer: steps that call tools aren't sent to the customer.
+    if (!text?.trim() || (toolCalls?.length ?? 0) > 0) return messages
+    const db = getDb()
+    const { guardrails: g } = await getPermissions(db)
+    const conversationId = requestContext?.get('conversationId') as string | undefined
+    const { prices, facts } = toolFacts(steps ?? [])
+    const problems: string[] = []
+
+    if (g.prices) {
+      const discount =
+        g.discountMaxPercent > 0 ? { maxPercent: g.discountMaxPercent, minOrder: g.discountMinOrder } : null
+      const wrong = wrongPrices(text, { prices, fees: [], discount })
+      if (wrong.length) {
+        problems.push(
+          `These prices are not from the catalogue this turn: ${wrong.map((w) => w.text).join(', ')}. ` +
+            'Look the products up with search-products and use only the prices it returns.',
+        )
+      }
+    }
+
+    const key = g.promises ? checksKeyOf(await getAiSettingsCached(db)) : undefined
+    if (key) {
+      try {
+        const { answers } = await jevClassifier(key).decide({
+          state: {
+            shop_rules: rulesOf(g),
+            facts_from_tools: facts,
+            customer: lastCustomerText(messages),
+            shop_reply: text,
+          },
+          questions: { promise: { type: 'boolean', ...GUARD_QUESTIONS.promise } },
+          abortSignal: AbortSignal.timeout(3000),
+          maxRetries: 0,
+        })
+        const p = answers.promise as { type: string; probability?: number }
+        if (p.type === 'boolean' && (p.probability ?? 0) >= PROMISE_FROM) {
+          problems.push(
+            `The reply may promise something the shop doesn't offer. Shop rules: ${rulesOf(g).discounts}` +
+              (g.neverPromise.length ? ` Never promise: ${g.neverPromise.join(', ')}.` : '') +
+              ' Only say what the tools and these rules support; otherwise offer to check with the team.',
+          )
+        }
+      } catch {
+        // A slow or failed check lets the reply through, as without Decisions.
+      }
+    }
+
+    if (!problems.length) return messages
+    if (retryCount < 1) {
+      if (conversationId)
+        await systemNote(conversationId, `Guardrail asked the AI to fix its reply: ${problems.join(' ')}`)
+      return abort(problems.join('\n'), { retry: true, metadata: { guardrail: true } })
+    }
+    return abort(`Guardrail stopped a reply that still failed after a fix: ${problems.join(' ')}`, {
+      metadata: { guardrail: true },
+    })
+  }
+}

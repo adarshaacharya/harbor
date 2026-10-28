@@ -47,6 +47,8 @@ export type MessageChecks = {
   handover: number
   memorable: number
   model: string
+  /** Chance the message tries to trick the AI; only asked when that guardrail is on. */
+  trick?: number
   /** Chances for the shop's auto-applied labels, by name. */
   labels?: Record<string, number>
 }
@@ -2209,6 +2211,32 @@ export type AiPermissions = {
   customActions: PermissionMode
   orders: 'auto' | 'never'
   photos: 'auto' | 'never'
+  guardrails: Guardrails
+}
+
+/** Checks on what the AI writes and reads, before a customer sees it. */
+export type Guardrails = {
+  /** Every price in a reply must match the catalogue. */
+  prices: boolean
+  /** The Decisions model checks replies for promises the shop doesn't make. */
+  promises: boolean
+  /** The Decisions model flags customers trying to trick the AI; the chat goes to the team. */
+  tricks: boolean
+  /** The largest discount the AI may offer, in percent; 0 means none. */
+  discountMaxPercent: number
+  /** The order total a discount needs. */
+  discountMinOrder: number
+  /** Things the AI must never promise, in the owner's words, e.g. "free delivery". */
+  neverPromise: string[]
+}
+
+export const DEFAULT_GUARDRAILS: Guardrails = {
+  prices: true,
+  promises: true,
+  tricks: true,
+  discountMaxPercent: 0,
+  discountMinOrder: 0,
+  neverPromise: [],
 }
 
 export const DEFAULT_PERMISSIONS: AiPermissions = {
@@ -2218,6 +2246,7 @@ export const DEFAULT_PERMISSIONS: AiPermissions = {
   customActions: 'ask',
   orders: 'auto',
   photos: 'auto',
+  guardrails: DEFAULT_GUARDRAILS,
 }
 
 const mode = z.enum(['auto', 'ask', 'never'])
@@ -2228,6 +2257,14 @@ export const aiPermissionsBody = z.object({
   customActions: mode,
   orders: z.enum(['auto', 'never']),
   photos: z.enum(['auto', 'never']),
+  guardrails: z.object({
+    prices: z.boolean(),
+    promises: z.boolean(),
+    tricks: z.boolean(),
+    discountMaxPercent: z.number().min(0).max(90),
+    discountMinOrder: z.number().min(0).max(100_000_000),
+    neverPromise: z.array(z.string().trim().min(2).max(80)).max(20),
+  }),
 })
 
 export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'custom_action'] as const

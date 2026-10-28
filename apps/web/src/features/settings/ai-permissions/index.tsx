@@ -7,9 +7,10 @@ import { useAbility } from '@/hooks/use-ability'
 import { permissionsQuery, savePermissions } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { GuardrailsPanel } from './guardrails'
 
 type Row = {
-  key: keyof AiPermissions
+  key: Exclude<keyof AiPermissions, 'guardrails'>
   title: string
   desc: string
   modes: readonly PermissionMode[]
@@ -119,6 +120,7 @@ export function SettingsAiPermissions() {
           })}
         </SettingsBox>
       )}
+      {data && <GuardrailsPanel permissions={data} canEdit={canEdit} />}
     </ContentSection>
   )
 }
