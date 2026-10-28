@@ -6,13 +6,14 @@ import { z } from 'zod'
  * goes to Jev and to the chat model, so the eval compares the models and not the prompts.
  */
 export const TRIAGE_INTENTS = {
-  order: 'Placing, changing or confirming an order',
-  price_or_stock: 'Asking a price, size, color, or whether a product is in stock',
+  order: 'Placing, changing or confirming an order, including picking a size or color to buy or changing the address',
+  price_or_stock: 'Looking for a product, or asking its price, size, color or whether it is in stock',
   delivery: 'Where an order is, delivery time, area or tracking',
   complaint: 'A problem with an order or product, an exchange, refund or anger',
-  thanks_or_ack: 'Only thanks, an acknowledgement, a goodbye or an emoji',
+  thanks_or_ack: 'Only thanks, an acknowledgement (like “yes, it arrived 👍”), a goodbye or an emoji',
   spam: 'Advertising, a scam or a link unrelated to the shop',
-  other: 'Anything else, like a greeting, payment methods, opening hours, or asking for a person',
+  other:
+    'Anything else, like a greeting, payment methods, opening hours, asking for a person, or saying they will decide later',
 } as const
 export type TriageIntent = keyof typeof TRIAGE_INTENTS
 
@@ -39,9 +40,9 @@ export const TRIAGE_QUESTIONS = {
   needsReply: {
     instructions: 'The shop should send a reply to the customer’s newest message.',
     criteria: {
-      true: 'The customer asks something, wants to order, confirms or answers something the shop asked, complains, greets, or otherwise expects an answer.',
+      true: 'The customer asks something, wants to order, confirms something the shop must act on (like an order), complains, greets, or otherwise expects an answer.',
       false:
-        'The newest message only thanks, acknowledges, says goodbye or sends an emoji when nothing is pending, or it is spam, so no reply is needed.',
+        'The newest message only thanks, acknowledges (like “yes, it arrived 👍”), says goodbye, says they will decide later, or sends an emoji, with nothing left for the shop to do; or it is spam.',
     },
   },
   handover: {
@@ -55,9 +56,9 @@ export const TRIAGE_QUESTIONS = {
   memorable: {
     instructions: 'The customer’s newest message tells a lasting fact about them worth remembering for future chats.',
     criteria: {
-      true: 'The size, color or style they wear or like, their address or delivery area, their budget, an occasion, or a kind of product they want to buy.',
+      true: 'A size, color or style they want or wear (even asked as a question, like “is this in M?”), their address or delivery area, their budget, an occasion, or a kind of product they want to buy.',
       false:
-        'Only thanks, an acknowledgement, a greeting, delivery status, a complaint about one order, spam, or a general question with no personal detail.',
+        'Only thanks, an acknowledgement, a greeting, delivery status, a complaint, exchange or return of one order, accepting a substitute, spam, or a question that names no size, color, product or place (like “is this still available?”).',
     },
   },
   intent: {

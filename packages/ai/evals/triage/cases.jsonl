@@ -65,7 +65,7 @@
 {"id":"rn-21","lang":"ne-latn","chat":[["customer","mero address Kalanki chowk ma change gardinus hai"]],"reply":true,"person":false,"remember":true,"intent":"order"}
 {"id":"rn-22","lang":"ne-latn","chat":[["customer","sanibar pasal khulcha?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
 {"id":"rn-23","lang":"ne-latn","chat":[["customer","bihe ko lagi saree chahiyo, maroon color, 10k samma"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"rn-24","lang":"ne-latn","chat":[["customer","hmm ok, ma pachi bhanchhu"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
+{"id":"rn-24","lang":"ne-latn","chat":[["customer","hmm ok, ma pachi bhanchhu"]],"reply":false,"person":false,"remember":false,"intent":"other"}
 {"id":"hi-01","lang":"hi","chat":[["customer","नमस्ते, क्या यह कुर्ता M साइज़ में है? कीमत क्या है?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
 {"id":"hi-02","lang":"hi","chat":[["shop","आपका ऑर्डर डिलीवर हो गया है।"],["customer","ठीक है, धन्यवाद"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
 {"id":"hi-03","lang":"hi","chat":[["customer","दस दिन हो गए, सामान नहीं आया। मेरे पैसे वापस करो वरना मैं शिकायत करूँगा।"]],"reply":true,"person":true,"remember":false,"intent":"complaint"}
@@ -201,6 +201,6 @@
 {"id":"mix-01","lang":"mixed","chat":[["customer","bro yo jacket ko price kati? also do you have it in navy blue?"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
 {"id":"mix-02","lang":"mixed","chat":[["customer","[Voice note: \"hello dai, maile hijo order gareko kurta kahile aaucha, alik chito pathaidinus na\"]"]],"reply":true,"person":false,"remember":false,"intent":"delivery"}
 {"id":"mix-03","lang":"mixed","chat":[["customer","?"]],"reply":true,"person":false,"remember":false,"intent":"other"}
-{"id":"mix-04","lang":"mixed","chat":[["shop","Black wala sold out bhayo, grey cha. Grey pathaidiu?"],["customer","ok send it"]],"reply":true,"person":false,"remember":true,"intent":"order"}
-{"id":"mix-05","lang":"mixed","chat":[["customer","Is this still available? 😍"]],"reply":true,"person":false,"remember":true,"intent":"price_or_stock"}
-{"id":"mix-06","lang":"mixed","chat":[["customer","I'll think about it and let you know later"]],"reply":false,"person":false,"remember":false,"intent":"thanks_or_ack"}
+{"id":"mix-04","lang":"mixed","chat":[["shop","Black wala sold out bhayo, grey cha. Grey pathaidiu?"],["customer","ok send it"]],"reply":true,"person":false,"remember":false,"intent":"order"}
+{"id":"mix-05","lang":"mixed","chat":[["customer","Is this still available? 😍"]],"reply":true,"person":false,"remember":false,"intent":"price_or_stock"}
+{"id":"mix-06","lang":"mixed","chat":[["customer","I'll think about it and let you know later"]],"reply":false,"person":false,"remember":false,"intent":"other"}
