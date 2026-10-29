@@ -232,7 +232,7 @@ function ChannelStep({ done, onNext, onBack }: StepProps & { done: boolean }) {
   return (
     <StepLayout
       title="Connect a channel"
-      desc="Where customers message you. Website chat is ready in a minute; WhatsApp needs your Meta app."
+      desc="Where customers message you. Website chat takes a minute."
       onBack={onBack}
       next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Connect at least one' }}
     >

@@ -51,7 +51,7 @@ export function SignIn() {
     <AuthShell>
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="text-sm text-muted-foreground">Sign in to your team inbox.</p>
+        <p className="text-sm text-muted-foreground">Sign in to your inbox.</p>
       </div>
       <form.AppForm>
         <form.FormError error={error} />
