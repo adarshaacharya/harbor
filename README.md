@@ -42,6 +42,10 @@ Files (product photos, chat attachments, logos) are kept on disk unless the `S3_
 
 With `SMTP_URL` and `EMAIL_FROM` set, the app emails password resets and teammate invites. Any SMTP server works; for Resend use `smtps://resend:<api key>@smtp.resend.com:465`. Without them, admins share temporary passwords instead.
 
+## Sandbox
+
+The owner's assistant makes charts, Excel exports and PDFs, and reads spreadsheets, in a sandbox: a separate service (`apps/sandbox`, image `docker/sandbox.Dockerfile`) with Python and the data packages. Docker Compose runs it on a private network with no internet, a read-only system and no keys except `SANDBOX_TOKEN`; each shop's session runs as its own user with time and memory limits. On other hosts, run it as its own service and set `SANDBOX_URL`. In development, `pnpm dev` starts it with your local `python3` (`pip install pandas openpyxl xlsxwriter matplotlib reportlab pdfplumber`); there it isn't walled off, so don't run untrusted jobs locally. Settings → System shows whether it works.
+
 ## Keys and secrets
 
 AI keys (chat model, embeddings, voice notes), channel tokens, payment keys and bot tokens are entered in Settings and stored in the database, never read from `.env`. They are encrypted with AES-256-GCM using `ENCRYPTION_KEY`, and the settings pages only ever show their last four characters.
