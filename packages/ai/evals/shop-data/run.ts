@@ -6,6 +6,7 @@
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { askShopAssistant } from '../../src/index.ts'
+import { recordEval } from '../lib.ts'
 
 const db = getDb()
 const one = async (q: ReturnType<typeof sql>) => (await db.execute<{ v: number | string }>(q)).rows[0]?.v
@@ -129,6 +130,7 @@ await inShop(s.id, async () => {
       `${ok ? '✓' : '✗'} ${c.q}\n    want ${JSON.stringify(want)} · tools ${r.tools.join(', ') || 'none'} · ${Date.now() - started} ms${ok ? '' : `\n    got: ${r.text.replace(/\n/g, ' ').slice(0, 200)}`}`,
     )
   }
+  recordEval('shop-data', 'owner questions answered', passed, CASES.length)
   console.log(`\n${passed}/${CASES.length} right · SQL used in ${sqlUsed}`)
 })
 process.exit(0)

@@ -1,0 +1,1 @@
+ALTER TABLE "shop_events" ADD COLUMN "data" jsonb;

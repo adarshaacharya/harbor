@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { decryptSecret, getAiSettings, getDb, inShop, photoKeyOf, sql } from '@omni/db'
 import { PHOTO_PROVIDERS, type PhotoProviderId, type PhotoReading } from '@omni/shared'
 import { readPhotoWith } from '../../src/photos.ts'
+import { recordEval } from '../lib.ts'
 
 type Case = {
   file: string
@@ -99,6 +100,8 @@ await inShop(row.id, async () => {
         else misses.push(`${c.file}: caption "${r.caption}" text "${r.text ?? ''}"`)
       }
     }
+    recordEval('photos', `${id} photo kind`, kindOk, cases.length)
+    if (pays) recordEval('photos', `${id} payment amounts`, payOk, pays)
     console.log(
       `\n${id}: kind ${kindOk}/${cases.length} · payments exact ${payOk}/${pays} · caption/text ${extraOk}/${extras} · ${Math.round(ms / cases.length)} ms each`,
     )

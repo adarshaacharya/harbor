@@ -11,6 +11,7 @@ import { checkOpenAttempts } from '@omni/payments/service'
 import {
   type AiReplyJob,
   type BroadcastJob,
+  type ChatEventJob,
   type InboundWebhookJob,
   type OwnerAnswerJob,
   QUEUES,
@@ -20,14 +21,13 @@ import {
 import { PgBoss } from 'pg-boss'
 import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
+import { processChatEvent } from './chat-events.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
 import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
-import { startMemory } from './memory.ts'
-import { startQuality } from './quality.ts'
 import { relayOwnerAnswer } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
@@ -87,14 +87,16 @@ onRoutineFire(async (job) => {
 await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
   if (job) await processRoutineRun(db, job.data)
 })
+// Chat events (went quiet, still going) for memory and quality checks.
+await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
+  if (job) await processChatEvent(db, job.data)
+})
 await getMastra().startWorkers()
 await prepareRoutines(db)
 
 const stopEmail = startEmailPolling(db, boss)
 const stopFollowUps = startFollowUps(db, boss)
 const stopGoals = startGoals(db, boss)
-const stopMemory = startMemory(db)
-const stopQuality = startQuality(db)
 const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
@@ -113,8 +115,6 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopEmail()
     stopFollowUps()
     stopGoals()
-    stopMemory()
-    stopQuality()
     stopEmbeddings()
     stopInsights()
     stopTelegram()

@@ -400,6 +400,20 @@
       "when": 1793293233679,
       "tag": "0056_chat_reviews_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1793296618427,
+      "tag": "0057_shop_event_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1793296683588,
+      "tag": "0058_shop_events_subject_idx",
+      "breakpoints": true
     }
   ]
 }

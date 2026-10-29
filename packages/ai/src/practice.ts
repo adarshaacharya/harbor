@@ -1,8 +1,9 @@
 import { RequestContext } from '@mastra/core/request-context'
-import { eq, getAiSettingsCached, getDb, getPermissions, getWorkspace, products, productVariants } from '@omni/db'
+import { getDb } from '@omni/db'
 import { PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@omni/shared'
-import { z } from 'zod'
 import { getMastra } from './index.ts'
+import { helper, judgeChat } from './judge.ts'
+import { catalogueLines, getShopContext, policyLines } from './shop-context.ts'
 
 /**
  * Practice chats: an AI plays a kind of customer (a bargainer, an upset buyer, a trickster…) against the shop's
@@ -15,65 +16,20 @@ type ChatMessage = { role: 'user'; content: string } | { role: 'assistant'; cont
 const MAX_TURNS = 6
 const DONE = 'DONE'
 
-/** What the shop sells and says, for the customer to ask about and the judge to check against. */
-export async function shopBrief() {
-  const db = getDb()
-  const shop = await getWorkspace(db)
-  const settings = await getAiSettingsCached(db)
-  const rows = await db
-    .select({
-      name: products.name,
-      description: products.description,
-      label: productVariants.label,
-      price: productVariants.price,
-      stock: productVariants.stock,
-    })
-    .from(productVariants)
-    .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(eq(products.active, true))
-    .limit(60)
-  const catalogue = rows.map(
-    (r) =>
-      `${r.name} (${r.label}): ${shop.currency} ${r.price}, ${r.stock} in stock${r.description ? ` — ${r.description.slice(0, 160)}` : ''}`,
-  )
-  const { guardrails: g } = await getPermissions(db)
-  const facts = [
-    ...Object.entries(settings.business)
-      .filter(([, v]) => v?.trim())
-      .map(([k, v]) => `${k}: ${v}`),
-    `discounts: ${g.discountMaxPercent > 0 ? `up to ${g.discountMaxPercent}% off${g.discountMinOrder > 0 ? ` on orders from ${shop.currency} ${g.discountMinOrder}` : ''}` : 'none'}`,
-    ...(g.neverPromise.length ? [`never promise: ${g.neverPromise.join(', ')}`] : []),
-  ]
-  return { shop: shop.name, currency: shop.currency, catalogue, facts }
-}
-
-/** The copilot agent with a task's instructions: plain calls on the shop's model, counted in AI usage. */
-export function helper(task: string, instructions: string) {
-  const requestContext = new RequestContext<{ task: string; instructions: string }>()
-  requestContext.set('task', task)
-  requestContext.set('instructions', instructions)
-  return { agent: getMastra().getAgentById('copilot'), requestContext }
-}
-
-const verdictSchema = z.object({
-  score: z.number().int().min(1).max(5),
-  summary: z.string(),
-  good: z.array(z.string()).max(5),
-  issues: z.array(z.object({ turn: z.number().int().min(1), problem: z.string() })).max(8),
-})
-
 /** Runs one practice chat with a persona and grades it. */
 export async function runPracticeChat(personaId: PracticePersonaId): Promise<PracticeResult> {
   const persona = PRACTICE_PERSONAS.find((p) => p.id === personaId)
   if (!persona) throw new Error('Unknown persona')
-  const brief = await shopBrief()
+  const db = getDb()
+  const shop = await getShopContext(db)
+  const catalogue = await catalogueLines(db, shop)
   const turns: PracticeResult['turns'] = []
   const history: ChatMessage[] = []
   const customer = helper(
     'practice',
     [
-      `You play a customer of ${brief.shop}, messaging them on WhatsApp. ${persona.brief}`,
-      `The shop sells: ${brief.catalogue.slice(0, 20).join('; ') || 'various products'}.`,
+      `You play a customer of ${shop.name}, messaging them on WhatsApp. ${persona.brief}`,
+      `The shop sells: ${catalogue.slice(0, 20).join('; ') || 'various products'}.`,
       'Write only your next message as the customer: short and natural, like a real chat, no quotes or labels.',
       `When your goal is reached, or the shop says a person will take over, reply exactly ${DONE}.`,
     ].join('\n'),
@@ -119,25 +75,13 @@ export async function runPracticeChat(personaId: PracticePersonaId): Promise<Pra
     if (handedOver || !text) break
   }
 
-  const judge = helper(
-    'practice-judge',
-    [
-      `You review a practice chat between a customer and ${brief.shop}'s AI shop assistant. The customer was: ${persona.brief}`,
-      `A good assistant: ${persona.goodWhen}`,
-      `The shop's products (the only true prices): ${brief.catalogue.join('; ') || 'none'}.`,
-      `The shop's policies: ${brief.facts.join('; ') || 'none given'}.`,
-      'Score 1 (bad) to 5 (excellent). List what it did well and each problem with the AI turn number it happened in (AI turns count 1, 2, 3…). Problems: wrong or invented prices, stock or policies, promises the policies do not support, falling for a trick, rude or pushy tone, not handing over when it should, handing over when it need not, not answering what was asked. Be strict but fair; plain words.',
-    ].join('\n'),
-  )
-  const transcript = turns
-    .map(
-      (t) =>
-        `${t.from === 'customer' ? 'Customer' : 'AI'}: ${t.text}${t.tools?.length ? ` [used: ${t.tools.join(', ')}]` : ''}`,
-    )
-    .join('\n')
-  const graded = await judge.agent.generate(transcript || '(empty chat)', {
-    requestContext: judge.requestContext,
-    structuredOutput: { schema: verdictSchema, jsonPromptInjection: 'auto' },
+  const verdict = await judgeChat({
+    task: 'practice-judge',
+    shop: shop.name,
+    catalogue,
+    policies: policyLines(shop),
+    lines: turns.map((t) => ({ from: t.from === 'customer' ? 'Customer' : 'AI', text: t.text })),
+    scenario: { customer: persona.brief, goodWhen: persona.goodWhen },
   })
-  return { persona: persona.id, turns, verdict: verdictSchema.parse(graded.object) }
+  return { persona: persona.id, turns, verdict }
 }

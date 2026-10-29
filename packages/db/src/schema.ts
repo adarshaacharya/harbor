@@ -31,7 +31,6 @@ import type {
   PhotoProviderId,
   QuietHours,
   RoutineChannel,
-  RoutineEvent,
   RoutineFollowUp,
   RoutineNotify,
   RoutineRunItem,
@@ -41,6 +40,8 @@ import type {
   RoutineTrigger,
   SegmentRules,
   SentTemplate,
+  ShopEventData,
+  ShopEventType,
   TemplateComponent,
   VoiceProviderId,
 } from '@omni/shared'
@@ -1189,14 +1190,20 @@ export const shopEvents = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     shopId: shopId(),
-    type: text('type').$type<RoutineEvent>().notNull(),
+    type: text('type').$type<ShopEventType>().notNull(),
     /** What it is about: an order, a product variant or a chat. */
     subjectId: text('subject_id').notNull(),
     summary: text('summary').notNull(),
+    /** Details code reads, e.g. why a chat was handed over. */
+    data: jsonb('data').$type<ShopEventData>(),
     routedAt: timestamp('routed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('shop_events_unrouted_idx').on(t.createdAt).where(sql`routed_at is null`)],
+  (t) => [
+    index('shop_events_unrouted_idx').on(t.createdAt).where(sql`routed_at is null`),
+    // "Has this chat (or order) already had this event since…?", asked by the event detector.
+    index('shop_events_subject_idx').on(t.subjectId, t.type, t.createdAt),
+  ],
 )
 
 /** A skill, piece of knowledge or unanswered question the AI suggests from the shop's chats. */

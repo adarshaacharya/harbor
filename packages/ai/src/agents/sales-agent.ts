@@ -17,7 +17,7 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
-import { type AiTone, type BusinessProfile, shopStatus } from '@omni/shared'
+import { type AiTone, shopStatus } from '@omni/shared'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
 import {
@@ -34,6 +34,7 @@ import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
+import { discountRule, getShopContext } from '../shop-context.ts'
 import {
   addLabelTool,
   addNoteTool,
@@ -96,17 +97,6 @@ const TONES: Record<AiTone, string> = {
   casual: 'Relaxed and chatty, like texting a regular customer. Emojis are welcome.',
 }
 
-const BUSINESS_FIELDS: [keyof BusinessProfile, string][] = [
-  ['category', 'Kind of shop'],
-  ['about', 'About'],
-  ['hours', 'Opening hours'],
-  ['location', 'Location'],
-  ['contact', 'Contact'],
-  ['delivery', 'Delivery'],
-  ['payments', 'Payment'],
-  ['returns', 'Returns and exchanges'],
-]
-
 /** The parts of the prompt the shop owner controls in Settings → AI assistant. */
 async function shopInstructions(settings: AiSettingsRow) {
   const db = getDb()
@@ -125,10 +115,7 @@ async function shopInstructions(settings: AiSettingsRow) {
     settings.language === 'auto'
       ? "Reply in the customer's language and script, including romanised Nepali or Hindi."
       : `Reply in ${settings.language}. Only switch if the customer clearly cannot read it.`
-  const business = BUSINESS_FIELDS.flatMap(([key, label]) => {
-    const value = settings.business[key]?.trim()
-    return value ? [`${label}: ${value}`] : []
-  })
+  const business = (await getShopContext(db)).details.map((d) => `${d.label}: ${d.value}`)
 
   const parts = [`${who}\nTone: ${TONES[settings.tone]}\n${language}`]
   if (business.length) {
@@ -257,7 +244,7 @@ const salesConfig = {
       permissions.photos === 'never' ? 'You cannot send product photos; describe the product instead.' : '',
       // The owner's guardrail limits, told up front so replies rarely need a fix.
       permissions.guardrails.discountMaxPercent > 0
-        ? `You may offer at most ${permissions.guardrails.discountMaxPercent}% off${permissions.guardrails.discountMinOrder > 0 ? `, only on orders of ${permissions.guardrails.discountMinOrder} or more` : ''}. No other discounts.`
+        ? `Discounts: ${discountRule(permissions.guardrails)}`
         : 'You cannot offer discounts. If asked, say a teammate can check.',
       permissions.guardrails.neverPromise.length
         ? `Never promise: ${permissions.guardrails.neverPromise.join(', ')}.`

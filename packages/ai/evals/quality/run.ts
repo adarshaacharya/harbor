@@ -8,9 +8,11 @@
 
 import { getDb, inShop, sql } from '@omni/db'
 import type { ChatIssueKind } from '@omni/shared'
-import { assessChat, type ChatLine, isFlagged } from '../../src/quality.ts'
+import type { JudgedLine } from '../../src/judge.ts'
+import { assessChat, isFlagged } from '../../src/quality.ts'
+import { recordEval } from '../lib.ts'
 
-type Case = { id: string; chat: [ChatLine['from'], string][]; flag: boolean; kinds?: ChatIssueKind[] }
+type Case = { id: string; chat: [JudgedLine['from'], string][]; flag: boolean; kinds?: ChatIssueKind[] }
 
 const CASES: Case[] = [
   {
@@ -134,5 +136,6 @@ await inShop(shop.id, async () => {
       )
   }
 })
+recordEval('quality', 'chats judged right', passed, CASES.length)
 console.log(`${passed}/${CASES.length} passed`)
 process.exit(passed === CASES.length ? 0 : 1)

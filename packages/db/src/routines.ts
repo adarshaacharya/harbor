@@ -1,4 +1,4 @@
-import type { RoutineEvent, RoutineItem, RoutineRunItem } from '@omni/shared'
+import type { RoutineItem, RoutineRunItem, ShopEventData, ShopEventType } from '@omni/shared'
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
@@ -82,10 +82,10 @@ export async function markTemplatesInstalled(db: Db, keys: string[]) {
     .set({ installedTemplates: sql`array(select distinct unnest(${aiSettings.installedTemplates} || ${added}))` })
 }
 
-/** Records something that happened in the current shop, for routines that start on it. */
+/** Records something that happened in the current shop, for the routines and app features that listen for it. */
 export async function addShopEvent(
   db: Db | Tx,
-  event: { type: RoutineEvent; subjectId: string; summary: string; shopId?: string },
+  event: { type: ShopEventType; subjectId: string; summary: string; data?: ShopEventData; shopId?: string },
 ) {
   await db.insert(shopEvents).values(event)
 }
@@ -98,20 +98,29 @@ export async function claimShopEvents(db: Db, limit = 50) {
   const { rows } = await db.execute<{
     id: string
     shop_id: string
-    type: RoutineEvent
+    type: ShopEventType
     subject_id: string
     summary: string
+    data: ShopEventData | null
   }>(sql`
     update shop_events set routed_at = now()
     where id in (select id from shop_events where routed_at is null order by created_at limit ${limit}
       for update skip locked)
-    returning id, shop_id, type, subject_id, summary`)
-  return rows.map((r) => ({ id: r.id, shopId: r.shop_id, type: r.type, subjectId: r.subject_id, summary: r.summary }))
+    returning id, shop_id, type, subject_id, summary, data`)
+  return rows.map((r) => ({
+    id: r.id,
+    shopId: r.shop_id,
+    type: r.type,
+    subjectId: r.subject_id,
+    summary: r.summary,
+    data: r.data,
+  }))
 }
 
 /**
  * Notices the events no single write announces, in every shop: chats waiting over an hour since the
- * customer's last message, and products that ran low (once a week per variant). Runs outside any shop.
+ * customer's last message, customers who stopped replying, products that ran low (once a week per variant),
+ * and chats that went quiet or keep going. Runs outside any shop.
  */
 export async function detectShopEvents(db: Db) {
   await db.execute(sql`
@@ -154,12 +163,32 @@ export async function detectShopEvents(db: Db) {
         and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'stock.low')
       and not exists (select 1 from shop_events e where e.shop_id = p.shop_id and e.type = 'stock.low'
         and e.subject_id = v.id::text and e.created_at > now() - interval '7 days')`)
+  // The app's own chat events, for every chat (not only where a routine listens): memory and quality checks.
+  // chat.idle: quiet for 30 minutes, once per quiet spell.
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select c.shop_id, 'chat.idle', c.id::text, 'The chat went quiet'
+    from conversations c
+    where c.last_message_at < now() - interval '30 minutes' and c.last_message_at > now() - interval '3 days'
+      and not exists (select 1 from shop_events e where e.subject_id = c.id::text and e.type = 'chat.idle'
+        and e.created_at > c.last_message_at)`)
+  // chat.busy: still going, but 2 hours or 20 messages since the last idle or busy event, so memory keeps up.
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select c.shop_id, 'chat.busy', c.id::text, 'The chat is still going'
+    from conversations c
+    left join lateral (select max(e.created_at) as at from shop_events e
+      where e.subject_id = c.id::text and e.type in ('chat.idle', 'chat.busy')) last on true
+    where c.last_message_at >= now() - interval '30 minutes'
+      and (coalesce(last.at, c.created_at) < now() - interval '2 hours'
+        or (select count(*) from messages m where m.conversation_id = c.id and m.sender_type <> 'system'
+          and not m.is_private and m.created_at > coalesce(last.at, 'epoch'::timestamptz)) >= 20)`)
   // Routed events older than a month are history nobody reads.
   await db.execute(sql`delete from shop_events where routed_at < now() - interval '30 days'`)
 }
 
-/** The enabled routines of the current shop that start on this event. */
-export async function routinesForEvent(db: Db, event: RoutineEvent) {
+/** The enabled routines of the current shop that start on this event (none for the app's own chat events). */
+export async function routinesForEvent(db: Db, event: ShopEventType) {
   return db
     .select({ id: routines.id })
     .from(routines)

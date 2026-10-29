@@ -14,6 +14,7 @@ export const QUEUES = {
   broadcast: 'broadcast.send',
   ownerAnswer: 'owner.answer',
   routineRun: 'routine.run',
+  chatEvent: 'chat.event',
 } as const
 
 export type InboundWebhookJob = { eventId: string }
@@ -30,6 +31,9 @@ export type RoutineRunJob = {
   key: string
   eventId?: string
 }
+
+/** A chat event (`chat.idle`, `chat.busy`…) for the app's own features that listen for it. */
+export type ChatEventJob = { eventId: string; shopId: string; type: string; conversationId: string }
 
 /** Images people upload, stored under /uploads, e.g. "/uploads/2f1c….jpg". */
 export const UPLOAD_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp|gif)$/
@@ -2104,6 +2108,29 @@ export const ROUTINE_EVENTS = {
 } as const
 export type RoutineEvent = keyof typeof ROUTINE_EVENTS
 
+/** Why a chat went from the AI to a person: kept with each handover, for quality checks and reports. */
+export const HANDOVER_KINDS = [
+  /** The AI decided to (its handover tool), e.g. it couldn't help or a playbook said so. */
+  'ai-chose',
+  /** The Decisions model saw the customer wants a person, is upset or wants money back. */
+  'needs-person',
+  'damaged-item',
+  'trick',
+  /** The reply guard stopped the AI's reply twice. */
+  'guardrail',
+  'ai-limit',
+  'approval-expired',
+] as const
+export type HandoverKind = (typeof HANDOVER_KINDS)[number]
+
+/**
+ * Everything recorded in shop_events: the events routines can start on, plus the chat events the app's own
+ * features listen to (memory and quality checks on `chat.idle` and `chat.busy`; handovers for reports).
+ */
+export type ShopEventType = RoutineEvent | 'chat.idle' | 'chat.busy' | 'chat.handover'
+export type ShopEventData = { handover?: HandoverKind }
+export const isRoutineEvent = (type: string): type is RoutineEvent => type in ROUTINE_EVENTS
+
 /** Events about one customer: a routine on one of these can follow up with that customer. */
 export const CUSTOMER_EVENTS = [
   'order.placed',
@@ -2698,7 +2725,7 @@ export type PracticePersonaId = (typeof PRACTICE_PERSONAS)[number]['id']
 export type PracticeResult = {
   persona: PracticePersonaId
   turns: { from: 'customer' | 'ai'; text: string; tools?: string[]; handedOver?: boolean }[]
-  verdict: { score: number; summary: string; good: string[]; issues: { turn: number; problem: string }[] }
+  verdict: { score: number; summary: string; good: string[]; issues: ChatReviewIssue[] }
 }
 
 /** Kinds of problem a quality check can find in a chat the AI handled. */
@@ -2731,6 +2758,7 @@ export type ChatReviewIssue = { kind: ChatIssueKind; reply: number; problem: str
 /** What a quality check saw before (or instead of) the full review. */
 export type ChatReviewSignals = {
   handovers?: string[]
+  handoverKinds?: HandoverKind[]
   failedSends?: number
   /** The customer's last message got no reply and nobody took over. */
   unanswered?: boolean

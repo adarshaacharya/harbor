@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "eval": "tsx --env-file-if-exists=../../.env evals/all.ts",
     "eval:triage": "tsx --env-file-if-exists=../../.env evals/triage/run.ts",
     "eval:guardrails": "tsx --env-file-if-exists=../../.env evals/guardrails/run.ts",
     "eval:shop-data": "tsx --env-file-if-exists=../../.env evals/shop-data/run.ts",

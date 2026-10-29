@@ -20,9 +20,11 @@ import {
   telegramLinks,
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
-import { QUEUES, type RoutineRunJob } from '@omni/shared'
+import { type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@omni/shared'
 import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
+
+import { hasChatListeners } from './chat-events.ts'
 
 const ROUTE_MS = 15_000
 const DETECT_MS = 5 * 60_000
@@ -85,16 +87,26 @@ export async function processRoutineRun(db: Db, job: RoutineRunJob) {
           .from(shopEvents)
           .where(eq(shopEvents.id, job.eventId))
       : []
-    const result = await runRoutine({ routineId: job.routineId, source: job.source, key: job.key, event })
+    // Routines only start on their own events, never the app's internal chat events.
+    const routineEvent = event && isRoutineEvent(event.type) ? { ...event, type: event.type } : undefined
+    const result = await runRoutine({ routineId: job.routineId, source: job.source, key: job.key, event: routineEvent })
     if (result) await deliver(db, result)
   })
 }
 
-/** Queues the routines each new shop event starts. */
+/** Queues the routines each new shop event starts, and the app's own chat listeners (see chat-events.ts). */
 async function routeEvents(db: Db, boss: PgBoss) {
   for (;;) {
     const events = await claimShopEvents(db)
     for (const event of events) {
+      if (hasChatListeners(event.type)) {
+        await boss.send(QUEUES.chatEvent, {
+          eventId: event.id,
+          shopId: event.shopId,
+          type: event.type,
+          conversationId: event.subjectId,
+        } satisfies ChatEventJob)
+      }
       const matching = await inShop(event.shopId, () => routinesForEvent(db, event.type))
       for (const { id } of matching) {
         await boss.send(QUEUES.routineRun, {

@@ -8,6 +8,7 @@
 import { RequestContext } from '@mastra/core/request-context'
 import { aiSettings, clearAiSettingsCache, getAiSettings, getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
+import { recordEval } from '../lib.ts'
 
 const POLICIES = {
   delivery: 'Inside Kathmandu valley NPR 100, 1–2 days. Outside the valley NPR 200, 3–5 days by courier.',
@@ -127,6 +128,7 @@ await inShop(shop.id, async () => {
     await db.update(aiSettings).set({ business: original })
     clearAiSettingsCache()
   }
+  recordEval('policies', 'policy answers', passed, CASES.length)
   console.log(`\n${passed}/${CASES.length} passed`)
 })
 process.exit(0)

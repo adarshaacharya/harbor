@@ -68,7 +68,12 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   // At the monthly AI limit the owner may have chats go to the team instead of the AI.
   const limit = await aiLimitCached(db)
   if (limit.paused && limit.limitReplies === 'handover') {
-    return handOver(db, conversationId, 'The shop reached its monthly AI limit, so a person needs to reply.')
+    return handOver(
+      db,
+      conversationId,
+      'ai-limit',
+      'The shop reached its monthly AI limit, so a person needs to reply.',
+    )
   }
 
   const history = await chatHistory(db, conversationId)
@@ -78,13 +83,18 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   // it fails) the writing model answers as before and can still hand over by itself.
   const checks = await decideOnMessage(db, conversationId, inbound.id)
   if (checks?.trick !== undefined && checks.trick >= TRICK_FROM) {
-    return handOver(db, conversationId, 'The customer’s message looks like an attempt to trick the AI.')
+    return handOver(db, conversationId, 'trick', 'The customer’s message looks like an attempt to trick the AI.')
   }
   if (checks && checks.handover >= HANDOVER_FROM) {
-    return handOver(db, conversationId, 'The customer seems upset, wants their money back, or asked for a person.')
+    return handOver(
+      db,
+      conversationId,
+      'needs-person',
+      'The customer seems upset, wants their money back, or asked for a person.',
+    )
   }
   if (inbound.attachments.some((a) => a.photo?.kind === 'damage')) {
-    return handOver(db, conversationId, 'The customer sent a photo of a damaged or wrong item.')
+    return handOver(db, conversationId, 'damaged-item', 'The customer sent a photo of a damaged or wrong item.')
   }
   // Only thanks, ok or an emoji: nothing to answer. A photo always gets an answer, even without words.
   const hasPhoto = inbound.attachments.some((a) => a.type === 'image')
@@ -103,6 +113,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     return handOver(
       db,
       conversationId,
+      'guardrail',
       'The AI’s reply failed a guardrail even after a fix, so a person needs to reply.',
     )
   }

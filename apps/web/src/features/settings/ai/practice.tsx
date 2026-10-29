@@ -1,4 +1,4 @@
-import { PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@omni/shared'
+import { chatIssueLabel, PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@omni/shared'
 import { useMutation } from '@tanstack/react-query'
 import { ChevronLeft, LoaderCircle, Play, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
@@ -56,8 +56,8 @@ export function Practice({ open, onOpenChange }: { open: boolean; onOpenChange: 
                 {shown.verdict.issues.length > 0 && (
                   <ul className="flex flex-col gap-1">
                     {shown.verdict.issues.map((i) => (
-                      <li key={`${i.turn}-${i.problem}`} className="text-destructive">
-                        AI reply {i.turn}: {i.problem}
+                      <li key={`${i.reply}-${i.problem}`} className="text-destructive">
+                        {chatIssueLabel[i.kind]} (reply {i.reply}): {i.problem}
                       </li>
                     ))}
                   </ul>

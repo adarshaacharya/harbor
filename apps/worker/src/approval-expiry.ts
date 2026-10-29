@@ -25,6 +25,7 @@ async function expireShop(db: Db) {
     await handOver(
       db,
       a.conversationId,
+      'approval-expired',
       `Nobody approved this in 2 hours, so it was cancelled: ${a.summary}. Please reply to the customer.`,
     )
   }

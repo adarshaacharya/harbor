@@ -18,6 +18,7 @@ import { decideWithChatModel } from '../../src/triage/chat-model.ts'
 import { checksKeyOf } from '../../src/triage/jev.ts'
 import { labelWithJev } from '../../src/triage/labels.ts'
 import type { TriageInput, TriageIntent, TriageResult } from '../../src/triage/questions.ts'
+import { recordEval } from '../lib.ts'
 
 type Case = {
   labels: string[]
@@ -131,6 +132,13 @@ function report(name: string, rows: Row[], wallMs: number, price: { input: numbe
     ['Topic', (r: Row & { out: TriageResult }) => r.out.intent === r.truth.intent],
   ] as const
   const missed = ok.filter((r) => r.truth.reply && !yes(r.out.needsReply))
+  // The two that change what the customer gets: whether to reply, and whether a person takes over.
+  recordEval(
+    'triage',
+    `${name} reply and person`,
+    ok.filter((r) => yes(r.out.needsReply) === r.truth.reply && yes(r.out.handover) === r.truth.person).length,
+    rows.length,
+  )
   const tokensIn = ok.reduce((n, r) => n + r.out.inputTokens, 0)
   const tokensOut = ok.reduce((n, r) => n + r.out.outputTokens, 0)
   const cost = price ? tokensIn * price.input + tokensOut * price.output : null

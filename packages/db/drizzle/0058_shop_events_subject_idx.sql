@@ -1,0 +1,1 @@
+CREATE INDEX "shop_events_subject_idx" ON "shop_events" USING btree ("subject_id","type","created_at");

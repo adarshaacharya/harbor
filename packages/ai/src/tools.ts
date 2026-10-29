@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools'
 import {
+  addShopEvent,
   and,
   autoAssign,
   conversations,
@@ -31,7 +32,7 @@ import {
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { paymentLink } from '@omni/payments/service'
-import { formatMoney, MAX_MESSAGE_IMAGES } from '@omni/shared'
+import { formatMoney, type HandoverKind, MAX_MESSAGE_IMAGES } from '@omni/shared'
 import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
 import { searchPastChats } from './memory.ts'
@@ -89,7 +90,7 @@ export const handoverTool = createTool({
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ reason }, context) => {
     if (isTest(context)) return { ok: true }
-    await handOver(getDb(), conversationIdFrom(context), reason)
+    await handOver(getDb(), conversationIdFrom(context), 'ai-chose', reason)
     return { ok: true }
   },
 })
@@ -98,7 +99,7 @@ export const handoverTool = createTool({
  * Stops AI replies in a chat and gives it to a person. Unassigned chats go to the next online teammate when the
  * shop auto-assigns; the assignee hears about it, and with nobody assigned the whole team does.
  */
-export async function handOver(db: Db, conversationId: string, reason: string) {
+export async function handOver(db: Db, conversationId: string, kind: HandoverKind, reason: string) {
   const [conversation] = await db
     .update(conversations)
     .set({ aiEnabled: false, status: 'pending' })
@@ -111,7 +112,14 @@ export async function handOver(db: Db, conversationId: string, reason: string) {
   const notice = { kind: 'handover', conversationId, actorType: 'ai', body: reason } as const
   if (assigned) await notifyUsers(db, [assigned], notice)
   else await notifyTeam(db, notice)
-  console.info(`[ai] handover on ${conversationId}: ${reason}`)
+  // Kept as a chat event with its kind, for quality checks and reports.
+  await addShopEvent(db, {
+    type: 'chat.handover',
+    subjectId: conversationId,
+    summary: reason,
+    data: { handover: kind },
+  })
+  console.info(`[ai] handover (${kind}) on ${conversationId}: ${reason}`)
 }
 
 export const searchProductsTool = createTool({

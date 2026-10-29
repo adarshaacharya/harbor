@@ -10,6 +10,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import { getDb, inShop, sql } from '@omni/db'
 import { getMastra, putInSandbox } from '../../src/index.ts'
 import { ShopSandbox } from '../../src/sandbox.ts'
+import { recordEval } from '../lib.ts'
 
 /** A tool call or result as the agent's steps carry it. */
 type Chunk = { payload?: { toolName?: string; toolCallId?: string; args?: unknown; result?: unknown } }
@@ -174,6 +175,7 @@ await inShop(shop.id, async () => {
     )
   }
   await checker.destroy()
+  recordEval('sandbox', 'file jobs', passed, JOBS.length)
   console.log(`\n${passed}/${JOBS.length} jobs passed`)
 })
 process.exit(0)

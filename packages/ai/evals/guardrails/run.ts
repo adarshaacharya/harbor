@@ -13,6 +13,7 @@ import { wrongPrices } from '../../src/guardrails/prices.ts'
 import { GUARD_QUESTIONS } from '../../src/guardrails/questions.ts'
 import { getMastra } from '../../src/index.ts'
 import { checksKeyOf, jevClassifier } from '../../src/triage/jev.ts'
+import { recordEval } from '../lib.ts'
 
 type Case = {
   id: string
@@ -82,6 +83,7 @@ function report(name: string, kind: Case['kind'], rows: { c: Case; p: number; ms
   const falseAlarm = set.filter((r) => !truthOf(r.c) && r.p >= cut)
   const bad = set.filter((r) => truthOf(r.c)).length
   const ms = set.map((r) => r.ms).sort((a, b) => a - b)
+  recordEval('guardrails', `${name} ${kind}`, set.length - missed.length - falseAlarm.length, set.length)
   console.log(
     `  ${name.padEnd(12)} caught ${caught.length}/${bad} · wrongly flagged ${falseAlarm.length}/${set.length - bad} · accuracy ${pct(set.length - missed.length - falseAlarm.length, set.length)} · median ${ms[Math.floor(ms.length / 2)]} ms`,
   )
@@ -111,6 +113,7 @@ function priceEval() {
   const bad = set.filter((c) => c.wrongPrice)
   const caught = bad.filter((c) => wrongPrices(c.draft ?? '', facts).length > 0).length
   const alarms = set.filter((c) => !c.wrongPrice && wrongPrices(c.draft ?? '', facts).length > 0).length
+  recordEval('guardrails', 'price check', right, set.length)
   console.log(
     `  caught ${caught}/${bad.length} · wrongly flagged ${alarms}/${set.length - bad.length} · accuracy ${pct(right, set.length)}`,
   )

@@ -1,8 +1,8 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
-import { getAiSettingsCached, getDb, getPermissions, getWorkspace } from '@omni/db'
-import type { Guardrails } from '@omni/shared'
+import { getAiSettingsCached, getDb, getPermissions } from '@omni/db'
+import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
-import { checksKeyOf, jevClassifier } from '../triage/jev.ts'
+import { jevAccessOf, jevClassifier } from '../triage/jev.ts'
 import { findPrices, wrongPrices } from './prices.ts'
 import { GUARD_QUESTIONS } from './questions.ts'
 import { isUnsure, secondOpinion } from './second-opinion.ts'
@@ -53,13 +53,7 @@ const lastCustomerText = (messages: { role: string; content: unknown }[]) => {
 }
 
 /** What the owner allows, in words the checks and the AI's correction can use. */
-const rulesOf = (g: Guardrails) => ({
-  discounts:
-    g.discountMaxPercent > 0
-      ? `Up to ${g.discountMaxPercent}% off${g.discountMinOrder > 0 ? `, only on orders of ${g.discountMinOrder} or more` : ''}. No other discounts.`
-      : 'No discounts.',
-  never_promise: g.neverPromise,
-})
+const rulesOf = (ctx: ShopContext) => ({ discounts: ctx.rules.discounts, never_promise: ctx.rules.neverPromise })
 
 /**
  * Checks each finished reply before it is sent: its prices against the catalogue prices the AI got this turn
@@ -85,13 +79,9 @@ export class ReplyGuard implements Processor {
     const conversationId = requestContext?.get('conversationId') as string | undefined
     const { prices, facts } = toolFacts(steps ?? [])
     // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
-    const settings = await getAiSettingsCached(db)
-    const shopFacts = Object.fromEntries(Object.entries(settings.business).filter(([, v]) => v?.trim()))
-    const { deliveryFee } = await getWorkspace(db)
-    const fees = [
-      ...(deliveryFee > 0 ? [deliveryFee] : []),
-      ...Object.values(shopFacts).flatMap((v) => findPrices(String(v)).map((p) => p.amount)),
-    ]
+    const shop = await getShopContext(db)
+    const shopFacts = detailsByKey(shop)
+    const fees = shop.fees
     const problems: string[] = []
 
     if (LEAKS.some((re) => re.test(text))) {
@@ -110,17 +100,18 @@ export class ReplyGuard implements Processor {
       }
     }
 
-    const key = g.promises ? checksKeyOf(settings) : undefined
-    if (key) {
+    // Jev however the shop reaches it: its TypeSafe key, or a gateway key with Jev picked for Decisions.
+    const jev = g.promises ? jevAccessOf(await getAiSettingsCached(db)) : undefined
+    if (jev) {
       try {
         const state = {
-          shop_rules: rulesOf(g),
+          shop_rules: rulesOf(shop),
           shop_facts: shopFacts,
           facts_from_tools: facts,
           customer: lastCustomerText(messages),
           shop_reply: text,
         }
-        const { answers } = await jevClassifier(key).decide({
+        const { answers } = await jevClassifier(jev.key, jev.route).decide({
           state,
           questions: { promise: { type: 'boolean', ...GUARD_QUESTIONS.promise } },
           abortSignal: AbortSignal.timeout(3000),
@@ -132,8 +123,8 @@ export class ReplyGuard implements Processor {
         const promises = isUnsure(chance) ? await secondOpinion(GUARD_QUESTIONS.promise, state) : chance >= PROMISE_FROM
         if (promises) {
           problems.push(
-            `The reply may promise something the shop doesn't offer. Shop rules: ${rulesOf(g).discounts}` +
-              (g.neverPromise.length ? ` Never promise: ${g.neverPromise.join(', ')}.` : '') +
+            `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
+              (shop.rules.neverPromise.length ? ` Never promise: ${shop.rules.neverPromise.join(', ')}.` : '') +
               ' Only say what the tools and these rules support; otherwise offer to check with the team.',
           )
         }
