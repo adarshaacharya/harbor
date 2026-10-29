@@ -197,9 +197,7 @@ export function AiPreview({ connected }: { connected: boolean }) {
             { from: 'customer', text: 'Is this shawl real pashmina? 📷' },
             {
               from: 'ai',
-              text: connected
-                ? 'Yes, that’s real pashmina, the grey one. Want me to keep one for you?'
-                : undefined,
+              text: connected ? 'Yes, that’s real pashmina, the grey one. Want me to keep one for you?' : undefined,
               empty: 'Connect AI to see it reply',
             },
           ]}

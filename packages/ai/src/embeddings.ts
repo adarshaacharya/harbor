@@ -12,6 +12,9 @@ export type Embedder = { id: string; model: ModelRouterEmbeddingModel }
  * Key: the saved embedding key, else the chat key when it is the same provider. Never an env var: without a
  * key the model router would read one, so a provider other than a custom server needs a saved key.
  */
+/** Mastra's registry has no address for Vercel AI Gateway's embeddings; its OpenAI-compatible API serves them. */
+const VERCEL_GATEWAY = 'https://ai-gateway.vercel.sh/v1'
+
 export function embedderFor(settings: AiSettingsRow): Embedder | undefined {
   const provider = settings.embeddingProvider
   if (!provider || !settings.embeddingModel) return undefined
@@ -23,7 +26,12 @@ export function embedderFor(settings: AiSettingsRow): Embedder | undefined {
     model: new ModelRouterEmbeddingModel({
       providerId: provider,
       modelId: settings.embeddingModel,
-      url: provider === 'custom' ? (settings.embeddingBaseUrl ?? undefined) : undefined,
+      url:
+        provider === 'custom'
+          ? (settings.embeddingBaseUrl ?? undefined)
+          : provider === 'vercel'
+            ? VERCEL_GATEWAY
+            : undefined,
       apiKey: apiKey ?? (provider === 'custom' ? 'none' : undefined),
     }),
   }

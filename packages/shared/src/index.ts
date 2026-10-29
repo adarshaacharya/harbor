@@ -1251,6 +1251,12 @@ export const AI_PROVIDERS = [
     keyUrl: 'https://openrouter.ai/keys',
   },
   {
+    id: 'vercel',
+    label: 'Vercel AI Gateway',
+    models: ['deepseek/deepseek-v4-flash', 'openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite'],
+    keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
+  },
+  {
     id: 'groq',
     label: 'Groq',
     models: ['llama-3.3-70b-versatile', 'qwen/qwen3.6-27b'],
@@ -1322,6 +1328,12 @@ export const EMBEDDING_PROVIDERS = [
     models: ['openai/text-embedding-3-small'],
     keyUrl: 'https://openrouter.ai/keys',
   },
+  {
+    id: 'vercel',
+    label: 'Vercel AI Gateway',
+    models: ['openai/text-embedding-3-small', 'google/gemini-embedding-001'],
+    keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
+  },
   { id: 'mistral', label: 'Mistral', models: ['mistral-embed'], keyUrl: 'https://console.mistral.ai/api-keys' },
   { id: 'custom', label: 'Other (OpenAI-compatible, e.g. Ollama)', models: [], keyUrl: null },
 ] as const
@@ -1371,8 +1383,14 @@ export const PHOTO_PROVIDERS = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
-    models: ['openai/gpt-5.4-mini', 'google/gemini-2.5-flash-lite'],
+    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite'],
     keyUrl: 'https://openrouter.ai/keys',
+  },
+  {
+    id: 'vercel',
+    label: 'Vercel AI Gateway',
+    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite'],
+    keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
   },
 ] as const
 export type PhotoProviderId = (typeof PHOTO_PROVIDERS)[number]['id']
@@ -2423,6 +2441,16 @@ export const AI_QUICK_SETUPS = [
     label: 'OpenRouter',
     note: 'One key for everything. About 5% extra.',
     keyUrl: 'https://openrouter.ai/keys',
+    writing: 'deepseek/deepseek-v4-flash',
+    photos: 'openai/gpt-5.4-mini',
+    search: 'openai/text-embedding-3-small',
+    voice: null,
+  },
+  {
+    id: 'vercel',
+    label: 'Vercel AI Gateway',
+    note: 'One key for everything, no extra fee. Needs a Vercel account.',
+    keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
     writing: 'deepseek/deepseek-v4-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',

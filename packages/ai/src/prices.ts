@@ -12,6 +12,8 @@ const RATES: Record<string, Rate> = {
   'openai/text-embedding-ada-002': { input: 0.1 },
   'openrouter/openai/text-embedding-3-small': { input: 0.02 },
   'openrouter/openai/text-embedding-3-large': { input: 0.13 },
+  'vercel/openai/text-embedding-3-small': { input: 0.02 },
+  'vercel/google/gemini-embedding-001': { input: 0.15 },
   'google/gemini-embedding-001': { input: 0.15 },
   'google/gemini-embedding-2': { input: 0.2 },
   'mistral/mistral-embed': { input: 0.1 },

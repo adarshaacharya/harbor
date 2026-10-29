@@ -80,7 +80,7 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
 /** Provider errors can be long JSON; the first readable line is enough for the settings page. */
 export function modelError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err)
-  if (/401|unauthori[sz]ed|invalid.*key|incorrect api key/i.test(message)) return 'The API key was not accepted'
+  if (/401|unauthori[sz]ed|authentication failed|invalid.*key|incorrect api key/i.test(message)) return 'The API key was not accepted'
   if (/404|not.?found|does not exist/i.test(message)) return 'The provider does not know that model'
   if (/ECONNREFUSED|ENOTFOUND|fetch failed/i.test(message)) return 'Could not reach the provider'
   return message.split('\n')[0]?.slice(0, 200) ?? 'The model did not answer'

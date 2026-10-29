@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 import { AiUsage } from '../ai-usage'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { ModelDialog, type ModelSlot, type SlotChoice } from './model-dialog'
+import { OneKeyCard } from './one-key'
 
 const route = getRouteApi('/_authenticated/settings/ai-model')
 
@@ -63,7 +64,16 @@ export function SettingsAiModel() {
           onChange={(next) => void navigate({ search: next === 'usage' ? { tab: next } : {}, replace: true })}
         />
       )}
-      {tab === 'usage' ? <AiUsage /> : data ? <ModelList settings={data} /> : <Skeleton className="h-44 rounded-xl" />}
+      {tab === 'usage' ? (
+        <AiUsage />
+      ) : data ? (
+        <div className="flex flex-col gap-4">
+          <OneKeyCard settings={data} canEdit={canManage} />
+          <ModelList settings={data} />
+        </div>
+      ) : (
+        <Skeleton className="h-44 rounded-xl" />
+      )}
     </ContentSection>
   )
 }
