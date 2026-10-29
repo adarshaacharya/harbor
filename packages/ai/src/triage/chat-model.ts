@@ -1,6 +1,8 @@
 import { RequestContext } from '@mastra/core/request-context'
 import { z } from 'zod'
+import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { getMastra } from '../index.ts'
+import type { LabelDefinition } from './labels.ts'
 import {
   TRIAGE_INTENTS,
   TRIAGE_QUESTIONS,
@@ -45,5 +47,59 @@ export async function triageWithChatModel(input: TriageInput, opts: { eval?: boo
     inputTokens: result.usage?.inputTokens ?? 0,
     outputTokens: result.usage?.outputTokens ?? 0,
     ms: Date.now() - started,
+  }
+}
+
+/**
+ * The live decisions with the shop's own chat model, for shops without a TypeSafe key: the same questions and
+ * wording as Jev, answered yes or no. Its cost is recorded like any agent call.
+ */
+export async function decideWithChatModel(
+  input: TriageInput,
+  signal: AbortSignal,
+  labels: LabelDefinition[] = [],
+  withTrick = false,
+) {
+  const questions = [
+    ...Object.entries(TRIAGE_QUESTIONS)
+      .filter(([key]) => key !== 'intent')
+      .map(([key, q]) => `- ${key}: ${q.instructions} ${JSON.stringify(q.criteria)}`),
+    ...(withTrick
+      ? [`- trick: ${GUARD_QUESTIONS.trick.instructions} ${JSON.stringify(GUARD_QUESTIONS.trick.criteria)}`]
+      : []),
+  ]
+  const schema = z.object({
+    needsReply: z.boolean(),
+    handover: z.boolean(),
+    memorable: z.boolean(),
+    trick: z.boolean().optional(),
+    labels: z.array(z.string()).optional(),
+  })
+  const labelText = labels.length
+    ? `\nThe shop's labels (list in "labels" only those that clearly fit the newest message, by exact name):\n${labels.map((l) => `- ${l.name}: ${l.description}`).join('\n')}`
+    : ''
+  const requestContext = new RequestContext<{ task: string; instructions: string; eval: boolean }>()
+  requestContext.set('task', 'decisions')
+  requestContext.set(
+    'instructions',
+    `You check a shop's chat. Answer yes (true) or no (false) about the customer's newest message:\n${questions.join('\n')}${labelText}`,
+  )
+  requestContext.set('eval', false)
+  const result = await getMastra()
+    .getAgentById('copilot')
+    .generate(JSON.stringify(triageState(input)), {
+      requestContext,
+      abortSignal: signal,
+      structuredOutput: { schema, jsonPromptInjection: 'auto' },
+    })
+  const a = schema.parse(result.object)
+  const fits = new Set(a.labels ?? [])
+  return {
+    needsReply: a.needsReply ? 1 : 0,
+    handover: a.handover ? 1 : 0,
+    memorable: a.memorable ? 1 : 0,
+    trick: withTrick ? (a.trick ? 1 : 0) : undefined,
+    labels: Object.fromEntries(labels.map((l) => [l.name, fits.has(l.name) ? 1 : 0])),
+    model: 'chat-model',
   }
 }

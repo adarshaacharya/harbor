@@ -263,11 +263,21 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // One key for every job (setup's "Connect AI"): checks writing and photos with it, then saves it once as the
   // writing key. Photos, search and voice notes reuse a writing key of the same provider, so nothing is copied.
   app.post('/quick-setup', can('update', 'Workspace'), zValidator('json', aiQuickSetupBody), async (c) => {
-    const { provider, apiKey } = c.req.valid('json')
+    const { provider, apiKey: typed, models } = c.req.valid('json')
     const preset = AI_QUICK_SETUPS.find((p) => p.id === provider)
     if (!preset) return c.json({ ok: false, error: 'Pick a provider' }, 400)
-    const writing: `${string}/${string}` = `${provider}/${preset.writing}`
-    const photos: `${string}/${string}` = `${provider}/${preset.photos}`
+    // Changing only the models keeps the key already saved for this service.
+    const saved = await getAiSettings(db)
+    const apiKey =
+      typed ?? (saved.provider === provider && saved.apiKeyEncrypted ? decryptSecret(saved.apiKeyEncrypted) : null)
+    if (!apiKey) return c.json({ ok: false, error: 'Paste your key' })
+    const chosen = {
+      writing: models?.writing ?? preset.writing,
+      photos: models?.photos ?? preset.photos,
+      search: models?.search ?? preset.search,
+    }
+    const writing: `${string}/${string}` = `${provider}/${chosen.writing}`
+    const photos: `${string}/${string}` = `${provider}/${chosen.photos}`
     try {
       await testModel({ id: writing, apiKey })
     } catch (err) {
@@ -282,16 +292,16 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .update(aiSettings)
       .set({
         provider,
-        model: preset.writing,
+        model: chosen.writing,
         baseUrl: null,
         apiKeyEncrypted: encryptSecret(apiKey),
         apiKeyHint: apiKey.slice(-4),
         photoProvider: provider,
-        photoModel: preset.photos,
+        photoModel: chosen.photos,
         photoKeyEncrypted: null,
         photoKeyHint: null,
         embeddingProvider: provider,
-        embeddingModel: preset.search,
+        embeddingModel: chosen.search,
         embeddingBaseUrl: null,
         embeddingKeyEncrypted: null,
         embeddingKeyHint: null,

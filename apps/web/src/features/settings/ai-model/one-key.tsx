@@ -1,14 +1,24 @@
-import { AI_QUICK_SETUPS, type AiQuickSetupId, type AiSettings } from '@omni/shared'
+import {
+  AI_PROVIDERS,
+  AI_QUICK_SETUPS,
+  type AiQuickSetupId,
+  type AiSettings,
+  EMBEDDING_PROVIDERS,
+  PHOTO_PROVIDERS,
+} from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, KeyRound, Minus, Zap } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { aiQuickSetup, aiSettingsQuery, onboardingQuery, saveAiChecks, testAiChecks } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -59,9 +69,87 @@ export function JobList({ settings }: { settings: AiSettings }) {
   )
 }
 
+const GROUPS: { title: string; ids: AiQuickSetupId[] }[] = [
+  { title: 'One key, any model', ids: ['openrouter', 'vercel'] },
+  { title: 'Already have a key?', ids: ['openai', 'google'] },
+]
+
+const JOBS = [
+  { job: 'writing', label: 'Writing', providers: AI_PROVIDERS },
+  { job: 'photos', label: 'Photos', providers: PHOTO_PROVIDERS },
+  { job: 'search', label: 'Search', providers: EMBEDDING_PROVIDERS },
+] as const
+type Models = Record<(typeof JOBS)[number]['job'], string>
+
+const presetModels = (id: AiQuickSetupId): Models => {
+  const p = AI_QUICK_SETUPS.find((q) => q.id === id)
+  return { writing: p?.writing ?? '', photos: p?.photos ?? '', search: p?.search ?? '' }
+}
+/** Gateways take any model they list, so their pickers also accept a typed name. */
+const isGateway = (id: string) => id === 'openrouter' || id === 'vercel'
+
+/** One job's model: the service's suggestions, plus "Other model…" on a gateway. */
+function ModelPick({
+  id,
+  service,
+  job,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string
+  service: AiQuickSetupId
+  job: (typeof JOBS)[number]
+  value: string
+  onChange: (model: string) => void
+  disabled?: boolean
+}) {
+  const suggested = [...((job.providers.find((p) => p.id === service)?.models ?? []) as readonly string[])]
+  const options = suggested.includes(value) || !value ? suggested : [value, ...suggested]
+  const [typing, setTyping] = useState(false)
+  if (typing) {
+    return (
+      <Input
+        id={id}
+        autoFocus
+        defaultValue={value}
+        placeholder="e.g. anthropic/claude-haiku-4.5"
+        disabled={disabled}
+        onBlur={(e) => {
+          if (e.target.value.trim()) onChange(e.target.value.trim())
+          setTyping(false)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
+      />
+    )
+  }
+  return (
+    <Select value={value} onValueChange={(v) => (v === OTHER ? setTyping(true) : onChange(v))} disabled={disabled}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((m) => (
+          <SelectItem key={m} value={m}>
+            {m}
+          </SelectItem>
+        ))}
+        {isGateway(service) && <SelectItem value={OTHER}>Other model…</SelectItem>}
+      </SelectContent>
+    </Select>
+  )
+}
+const OTHER = '__other__'
+
 /**
- * Pick a one-key service and paste its key: it's checked with a real reply and a test photo, then runs writing,
- * photos, search and (where the service can) voice notes. Used by setup and by Settings → AI model.
+ * Pick a service and paste its key: it's checked with a real reply and a test photo, then runs writing, photos,
+ * search and (where the service can) voice notes. Each job's model can be changed before connecting. Used by
+ * setup and by Settings → AI model.
  */
 export function OneKeyConnect({
   initial = 'openrouter',
@@ -76,6 +164,8 @@ export function OneKeyConnect({
   const queryClient = useQueryClient()
   const [choice, setChoice] = useState<string>(initial)
   const [apiKey, setApiKey] = useState('')
+  const [models, setModels] = useState<Models>(() => presetModels(initial))
+  const [picking, setPicking] = useState(false)
   const preset = AI_QUICK_SETUPS.find((p) => p.id === choice)
   const connect = useMutation({
     mutationFn: aiQuickSetup,
@@ -90,43 +180,89 @@ export function OneKeyConnect({
   const failed = connect.data && !connect.data.ok ? connect.data.error : connect.error?.message
   const ready = apiKey.trim().length >= 8
 
+  const option = (p: { id: string; label: string; note: string }) => (
+    <label
+      key={p.id}
+      htmlFor={`one-key-${p.id}`}
+      className="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-accent/60 has-[[data-state=checked]]:border-primary/60 has-[[data-state=checked]]:bg-primary/[0.04]"
+    >
+      <RadioGroupItem id={`one-key-${p.id}`} value={p.id} className="mt-0.5" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-center gap-2 font-medium">
+          {p.label}
+          {BADGES[p.id as AiQuickSetupId] && <Badge variant="secondary">{BADGES[p.id as AiQuickSetupId]}</Badge>}
+        </span>
+        <span className="text-sm text-muted-foreground">{p.note}</span>
+      </span>
+    </label>
+  )
+
   return (
     <div className="flex flex-col gap-5">
       <RadioGroup
         value={choice}
         onValueChange={(v) => {
           setChoice(v)
+          if (AI_QUICK_SETUPS.some((p) => p.id === v)) setModels(presetModels(v as AiQuickSetupId))
           connect.reset()
         }}
-        className="gap-2"
+        className="gap-5"
         aria-label="AI service"
       >
-        {[...AI_QUICK_SETUPS, ...(extra ? [extra] : [])].map((p) => (
-          <label
-            key={p.id}
-            htmlFor={`one-key-${p.id}`}
-            className="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-accent/60 has-[[data-state=checked]]:border-primary/60 has-[[data-state=checked]]:bg-primary/[0.04]"
-          >
-            <RadioGroupItem id={`one-key-${p.id}`} value={p.id} className="mt-0.5" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex items-center gap-2 font-medium">
-                {p.label}
-                {BADGES[p.id as AiQuickSetupId] && <Badge variant="secondary">{BADGES[p.id as AiQuickSetupId]}</Badge>}
-              </span>
-              <span className="text-sm text-muted-foreground">{p.note}</span>
-            </span>
-          </label>
+        {GROUPS.map((group, i) => (
+          <div key={group.title} className="flex flex-col gap-2">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.title}</span>
+            {group.ids.map((id) => {
+              const p = AI_QUICK_SETUPS.find((q) => q.id === id)
+              return p ? option(p) : null
+            })}
+            {i === GROUPS.length - 1 && extra && option(extra)}
+          </div>
         ))}
       </RadioGroup>
 
       {preset && (
         <form
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (ready) connect.mutate({ provider: preset.id, apiKey: apiKey.trim() })
+            if (ready) connect.mutate({ provider: preset.id, apiKey: apiKey.trim(), models })
           }}
         >
+          <div className="flex flex-col gap-2 rounded-lg bg-muted/50 px-4 py-3 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-medium">Models</span>
+              <button
+                type="button"
+                onClick={() => setPicking((v) => !v)}
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                {picking ? 'Done' : 'Change'}
+              </button>
+            </div>
+            {picking ? (
+              <div className="grid gap-3 sm:grid-cols-[6rem_1fr] sm:items-center">
+                {JOBS.map((job) => (
+                  <Fragment key={job.job}>
+                    <label htmlFor={`pick-${job.job}`} className="text-muted-foreground">
+                      {job.label}
+                    </label>
+                    <ModelPick
+                      id={`pick-${job.job}`}
+                      service={preset.id}
+                      job={job}
+                      value={models[job.job]}
+                      onChange={(m) => setModels((prev) => ({ ...prev, [job.job]: m }))}
+                    />
+                  </Fragment>
+                ))}
+              </div>
+            ) : (
+              <span className="text-muted-foreground">
+                {JOBS.map((job) => `${job.label}: ${models[job.job]}`).join(' · ')}
+              </span>
+            )}
+          </div>
           <Field>
             <div className="flex items-center justify-between gap-3">
               <FieldLabel htmlFor="one-key">{preset.label} key</FieldLabel>
@@ -170,148 +306,205 @@ export function OneKeyConnect({
   )
 }
 
-/** Settings → AI model: the one-key service in use, or the offer to switch to one. */
-export function OneKeyCard({ settings, canEdit }: { settings: AiSettings; canEdit: boolean }) {
-  const [open, setOpen] = useState(false)
-  const service = oneKeyService(settings)
+/** Settings, once on one key: the service and key, and each job's model, changed in place on the same key. */
+export function OneKeyPanel({
+  settings,
+  service,
+  canEdit,
+}: {
+  settings: AiSettings
+  service: (typeof AI_QUICK_SETUPS)[number]
+  canEdit: boolean
+}) {
+  const queryClient = useQueryClient()
+  const [changingKey, setChangingKey] = useState(false)
+  const current: Models = {
+    writing: settings.model ?? '',
+    photos: settings.photoModel ?? '',
+    search: settings.embeddingModel ?? '',
+  }
+  const save = useMutation({
+    mutationFn: (models: Partial<Models>) => aiQuickSetup({ provider: service.id, models: { ...current, ...models } }),
+    onSuccess: (result) => {
+      if (result.ok) {
+        queryClient.setQueryData(aiSettingsQuery.queryKey, result.settings)
+        toast.success('Model changed')
+      } else toast.error(result.error)
+    },
+    onError: (err) => toast.error(err.message),
+  })
 
   return (
-    <>
-      <div className="flex items-center gap-3 rounded-xl border px-4 py-3.5">
+    <div className="overflow-hidden rounded-xl border">
+      <div className="flex items-center gap-3 border-b px-4 py-3.5">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <KeyRound className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          {service ? (
-            <>
-              <span className="font-medium">One key · {service.label}</span>
-              <span className="truncate text-sm text-muted-foreground">
-                Key ending {settings.apiKeyHint} runs writing, photos and search
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="font-medium">Use one key for everything</span>
-              <span className="truncate text-sm text-muted-foreground">
-                OpenRouter, Vercel AI Gateway, OpenAI or Gemini. Replaces the models below.
-              </span>
-            </>
-          )}
+          <span className="font-medium">{service.label}</span>
+          <span className="truncate text-sm text-muted-foreground">Key ending {settings.apiKeyHint}</span>
         </span>
+        {save.isPending && <Spinner className="text-muted-foreground" />}
         {canEdit && (
-          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-            {service ? 'Change' : 'Set up'}
+          <Button variant="outline" size="sm" onClick={() => setChangingKey(true)}>
+            Change
           </Button>
         )}
       </div>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+      <div className="grid gap-x-4 gap-y-3 px-4 py-4 sm:grid-cols-[7rem_1fr] sm:items-center">
+        {JOBS.map((job) => (
+          <Fragment key={job.job}>
+            <label htmlFor={`job-${job.job}`} className="text-sm font-medium">
+              {job.label}
+            </label>
+            <ModelPick
+              id={`job-${job.job}`}
+              service={service.id}
+              job={job}
+              value={current[job.job]}
+              disabled={!canEdit || save.isPending}
+              onChange={(m) => m !== current[job.job] && save.mutate({ [job.job]: m })}
+            />
+          </Fragment>
+        ))}
+      </div>
+      <Dialog open={changingKey} onOpenChange={setChangingKey}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{service ? 'Change your key' : 'One key for everything'}</DialogTitle>
-            <DialogDescription>
-              Writing, photos and search run on this key. Voice notes stay as they are if the service can’t do them.
-            </DialogDescription>
+            <DialogTitle>Change your key</DialogTitle>
+            <DialogDescription>Writing, photos and search run on this key.</DialogDescription>
           </DialogHeader>
-          <OneKeyConnect initial={service?.id} onConnected={() => setOpen(false)} />
+          <OneKeyConnect initial={service.id} onConnected={() => setChangingKey(false)} />
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   )
 }
 
 /**
- * The optional Decisions model (TypeSafe's Jev): a separate key, so it's offered on its own after the main
- * connection. Without it everything still works; with it small messages skip the costly model.
+ * What runs the decisions on every customer message (needs a reply? a person? a trick? which labels?): TypeSafe's
+ * Jev, recommended for speed and cost, or the shop's own AI model with no extra key.
  */
-export function DecisionsCard({ settings }: { settings: AiSettings }) {
+export function DecisionsChoice({ settings, canEdit = true }: { settings: AiSettings; canEdit?: boolean }) {
   const queryClient = useQueryClient()
+  const usingJev = Boolean(settings.checksKeyHint)
+  const [choice, setChoice] = useState<'jev' | 'model'>(usingJev ? 'jev' : 'model')
   const [apiKey, setApiKey] = useState('')
-  const turnOn = useMutation({
-    mutationFn: async (key: string) => {
-      const test = await testAiChecks({ provider: 'typesafe', apiKey: key })
+  const save = useMutation({
+    mutationFn: async (next: { jev: false } | { jev: true; key: string }) => {
+      if (!next.jev) return saveAiChecks({ provider: null })
+      const test = await testAiChecks({ provider: 'typesafe', apiKey: next.key })
       if (!test.ok) throw new Error(test.error)
-      return saveAiChecks({ provider: 'typesafe', apiKey: key })
+      return saveAiChecks({ provider: 'typesafe', apiKey: next.key })
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(aiSettingsQuery.queryKey, saved)
       setApiKey('')
     },
   })
-
-  if (settings.checksKeyHint) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border px-4 py-3.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/15 text-success-foreground">
-          <Zap className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium">Decisions are on</span>
-          <span className="truncate text-sm text-muted-foreground">
-            Key ending {settings.checksKeyHint}. Small messages skip the costly model.
-          </span>
-        </span>
-      </div>
-    )
-  }
+  const yourModel = settings.model ? `Uses ${settings.model}.` : 'Uses your AI model.'
 
   return (
-    <form
-      className="flex flex-col gap-3 rounded-xl border p-4"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (apiKey.trim().length >= 8) turnOn.mutate(apiKey.trim())
-      }}
-    >
+    <div className="flex flex-col gap-3 rounded-xl border p-4">
       <div className="flex items-start gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Zap className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2 font-medium">
-            Save on AI costs
-            <Badge variant="secondary">Optional</Badge>
-          </span>
+          <span className="font-medium">Decisions</span>
           <span className="text-sm text-muted-foreground">
-            Add Decisions: messages like “ok” and “thanks” skip the costly model, upset customers reach your team
-            sooner, and labels are added for you.
+            On every message: does it need a reply, a person, or a label? Is it a trick?
           </span>
         </span>
       </div>
-      <Field>
-        <div className="flex items-center justify-between gap-3">
-          <FieldLabel htmlFor="decisions-key">TypeSafe key</FieldLabel>
-          <a
-            href="https://console.typesafe.ai/keys"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+      <RadioGroup
+        value={choice}
+        onValueChange={(v) => {
+          const next = v as 'jev' | 'model'
+          setChoice(next)
+          save.reset()
+          // Back to the shop's own model takes effect right away; Jev waits for its key.
+          if (next === 'model' && usingJev) save.mutate({ jev: false })
+        }}
+        disabled={!canEdit || save.isPending}
+        className="gap-2"
+        aria-label="What runs decisions"
+      >
+        {[
+          {
+            id: 'jev',
+            label: 'Jev by TypeSafe',
+            badge: 'Recommended',
+            note: usingJev
+              ? `Key ending ${settings.checksKeyHint}. Fast and very cheap.`
+              : 'Fast and very cheap: messages like “ok” skip your costlier model. Needs a TypeSafe key.',
+          },
+          {
+            id: 'model',
+            label: 'Your AI model',
+            badge: null,
+            note: `${yourModel} No extra key, but a little slower and it costs more.`,
+          },
+        ].map((o) => (
+          <label
+            key={o.id}
+            htmlFor={`decisions-${o.id}`}
+            className="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-accent/60 has-[[data-state=checked]]:border-primary/60 has-[[data-state=checked]]:bg-primary/[0.04]"
           >
-            Get a key
-            <ExternalLink className="size-3.5" />
-          </a>
-        </div>
-        <div className="flex gap-2">
-          <PasswordInput
-            id="decisions-key"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="Paste your key"
-            aria-invalid={Boolean(turnOn.error)}
-            className="flex-1"
-          />
-          <Button type="submit" variant="outline" disabled={apiKey.trim().length < 8 || turnOn.isPending}>
-            {turnOn.isPending && <Spinner data-icon="inline-start" />}
-            {turnOn.isPending ? 'Checking…' : 'Turn on'}
-          </Button>
-        </div>
-      </Field>
-      {turnOn.error && (
+            <RadioGroupItem id={`decisions-${o.id}`} value={o.id} className="mt-0.5" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex items-center gap-2 font-medium">
+                {o.label}
+                {o.badge && <Badge variant="secondary">{o.badge}</Badge>}
+              </span>
+              <span className="text-sm text-muted-foreground">{o.note}</span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+      {choice === 'jev' && !usingJev && canEdit && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (apiKey.trim().length >= 8) save.mutate({ jev: true, key: apiKey.trim() })
+          }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <FieldLabel htmlFor="decisions-key">TypeSafe key</FieldLabel>
+            <a
+              href="https://console.typesafe.ai/keys"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+            >
+              Get a key
+              <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+          <div className="flex gap-2">
+            <PasswordInput
+              id="decisions-key"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Paste your key"
+              aria-invalid={Boolean(save.error)}
+              className="flex-1"
+            />
+            <Button type="submit" variant="outline" disabled={apiKey.trim().length < 8 || save.isPending}>
+              {save.isPending && <Spinner data-icon="inline-start" />}
+              {save.isPending ? 'Checking…' : 'Use Jev'}
+            </Button>
+          </div>
+        </form>
+      )}
+      {save.error && (
         <Alert variant="destructive">
-          <AlertDescription>{turnOn.error.message}</AlertDescription>
+          <AlertDescription>{save.error.message}</AlertDescription>
         </Alert>
       )}
-    </form>
+    </div>
   )
 }

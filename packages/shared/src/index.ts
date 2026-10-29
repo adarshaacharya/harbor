@@ -1247,13 +1247,29 @@ export const AI_PROVIDERS = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
-    models: ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro'],
+    models: [
+      'deepseek/deepseek-v4-flash',
+      'deepseek/deepseek-v4-pro',
+      'openai/gpt-5.4-mini',
+      'openai/gpt-5.4',
+      'google/gemini-3.1-flash-lite',
+      'anthropic/claude-haiku-4.5',
+      'anthropic/claude-sonnet-5.5',
+    ],
     keyUrl: 'https://openrouter.ai/keys',
   },
   {
     id: 'vercel',
     label: 'Vercel AI Gateway',
-    models: ['deepseek/deepseek-v4-flash', 'openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite'],
+    models: [
+      'deepseek/deepseek-v4-flash',
+      'deepseek/deepseek-v4-pro',
+      'openai/gpt-5.4-mini',
+      'openai/gpt-5.4',
+      'google/gemini-3.1-flash-lite',
+      'anthropic/claude-haiku-4.5',
+      'anthropic/claude-sonnet-5.5',
+    ],
     keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
   },
   {
@@ -1325,13 +1341,13 @@ export const EMBEDDING_PROVIDERS = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
-    models: ['openai/text-embedding-3-small'],
+    models: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large'],
     keyUrl: 'https://openrouter.ai/keys',
   },
   {
     id: 'vercel',
     label: 'Vercel AI Gateway',
-    models: ['openai/text-embedding-3-small', 'google/gemini-embedding-001'],
+    models: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large', 'google/gemini-embedding-001'],
     keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
   },
   { id: 'mistral', label: 'Mistral', models: ['mistral-embed'], keyUrl: 'https://console.mistral.ai/api-keys' },
@@ -1383,13 +1399,13 @@ export const PHOTO_PROVIDERS = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
-    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite'],
+    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite', 'anthropic/claude-haiku-4.5'],
     keyUrl: 'https://openrouter.ai/keys',
   },
   {
     id: 'vercel',
     label: 'Vercel AI Gateway',
-    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite'],
+    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite', 'anthropic/claude-haiku-4.5'],
     keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
   },
 ] as const
@@ -2479,9 +2495,19 @@ export const AI_QUICK_SETUPS = [
 ] as const
 export type AiQuickSetupId = (typeof AI_QUICK_SETUPS)[number]['id']
 
+const modelId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[\w.:/~-]+$/, 'Not a model name')
+
+/** The service and its key; each job's model can be picked, otherwise the service's suggested one is used. */
 export const aiQuickSetupBody = z.object({
   provider: z.enum(AI_QUICK_SETUPS.map((p) => p.id) as [AiQuickSetupId, ...AiQuickSetupId[]]),
-  apiKey: z.string().trim().min(8).max(400),
+  /** Left out to keep the key already saved for this service, e.g. when only changing a model. */
+  apiKey: z.string().trim().min(8).max(400).optional(),
+  models: z.object({ writing: modelId, photos: modelId, search: modelId }).partial().optional(),
 })
 export type AiQuickSetupBody = z.infer<typeof aiQuickSetupBody>
 

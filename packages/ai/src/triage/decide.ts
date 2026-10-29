@@ -1,4 +1,5 @@
 import {
+  aiModelReady,
   and,
   conversations,
   type Db,
@@ -13,7 +14,9 @@ import {
 import type { MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
+import { decideWithChatModel } from './chat-model.ts'
 import { checksKeyOf, decideWithJev } from './jev.ts'
+import type { TriageInput } from './questions.ts'
 
 /** Below this the message needs no reply (thanks, ok, an emoji): the eval missed no needed reply at 0.35. */
 export const SKIP_REPLY_BELOW = 0.35
@@ -25,16 +28,20 @@ export const TRICK_FROM = 0.8
 export const LABEL_FROM = 0.8
 /** A slow answer is not worth a customer's wait: past this the app goes on as if there were no Decisions model. */
 const TIMEOUT_MS = 3000
+/** The shop's own chat model is slower than Jev; it gets a little longer before the app goes on without it. */
+const CHAT_MODEL_TIMEOUT_MS = 6000
 /** Earlier messages Jev sees, so an "ok" after "Shall I confirm your order?" reads right. */
 const CONTEXT = 6
 
 /**
- * Asks the Decisions model (TypeSafe's Jev) about the customer's newest message and saves its answers on it.
- * Returns null when Decisions are off, or the call failed or was too slow: then everything works as before.
+ * Decides about the customer's newest message and saves the answers on it: with TypeSafe's Jev when the shop has
+ * its key, else with the shop's own chat model. Returns null when no model is set up, or the call failed or was
+ * too slow: then everything works as before.
  */
 export async function decideOnMessage(db: Db, conversationId: string, messageId: string) {
-  const key = checksKeyOf(await getAiSettingsCached(db))
-  if (!key) return null
+  const settings = await getAiSettingsCached(db)
+  const key = checksKeyOf(settings)
+  if (!key && !aiModelReady(settings)) return null
   const turns = (await chatHistory(db, conversationId)).slice(-CONTEXT)
   if (turns.at(-1)?.role !== 'user') return null
   const auto = await db
@@ -42,13 +49,14 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
     .from(labels)
     .where(and(eq(labels.autoApply, true), isNotNull(labels.description)))
   try {
-    const result = await decideWithJev(
-      { messages: turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: String(t.content) })) },
-      key,
-      AbortSignal.timeout(TIMEOUT_MS),
-      auto.map((l) => ({ name: l.name, description: l.description ?? '' })),
-      (await getPermissions(db)).guardrails.tricks,
-    )
+    const input: TriageInput = {
+      messages: turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: String(t.content) })),
+    }
+    const labelsToCheck = auto.map((l) => ({ name: l.name, description: l.description ?? '' }))
+    const tricks = (await getPermissions(db)).guardrails.tricks
+    const result = key
+      ? await decideWithJev(input, key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks)
+      : await decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks)
     const checks: MessageChecks = {
       needsReply: result.needsReply,
       handover: result.handover,
@@ -74,14 +82,17 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
         .where(eq(conversations.id, conversationId))
         .catch((err) => console.warn('[decisions] labels not added:', err instanceof Error ? err.message : err))
     }
-    await recordDirectCall({
-      source: 'helpers',
-      agent: 'decisions',
-      provider: 'typesafe',
-      model: result.model,
-      inputTokens: result.inputTokens,
-      conversationId,
-    })
+    // The chat model's call is recorded by the agent exporter; Jev's is a direct call.
+    if ('inputTokens' in result && typeof result.inputTokens === 'number') {
+      await recordDirectCall({
+        source: 'helpers',
+        agent: 'decisions',
+        provider: 'typesafe',
+        model: result.model,
+        inputTokens: result.inputTokens,
+        conversationId,
+      })
+    }
     return checks
   } catch (err) {
     console.warn('[decisions] skipped:', err instanceof Error ? err.message : err)
