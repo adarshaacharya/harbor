@@ -25,7 +25,7 @@ import { z } from 'zod'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
-import { ownerCodeMode } from './code-mode.ts'
+import { queryShopData, shopDataGuide } from './shop-data.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
 export type AssistantContext = {
@@ -447,12 +447,12 @@ export function shopAssistant(database: Db = getDb()) {
       return [
         `You are the operations assistant inside the inbox app of ${shop.name}, talking to ${String(requestContext.get('userName'))} (${String(requestContext.get('role'))}). It is ${now} (${shop.timezone}).`,
         'Answer questions about chats, customers, orders, sales and stock using your tools; never guess numbers. Be brief: a sentence or a short list.',
-        'For anything that needs totals, counting, grouping, comparing periods or going through many records ("top products last week", "unpaid cash on delivery by city", "this month vs last", "repeat customers who did not order this month"), write one program with run-analysis and answer from its result; say in a few words how you counted (e.g. "orders not cancelled, placed 20–26 Oct"). Use the other tools for single lookups. Dates are in the shop’s time zone.',
-        ownerCodeMode.instructions,
+        'For anything that needs totals, counting, grouping, comparing periods or going through many records ("top products last week", "unpaid cash on delivery by city", "this month vs last", "repeat customers who did not order this month"), answer with one query-shop-data SQL query and answer from its rows; say in a few words what you counted (e.g. "orders not cancelled, placed 20–26 Oct"). Use the other tools for single lookups and links.',
         'For "who should I message", "who are my best customers" or "who is slipping away", use who-to-message, find-customers with a group, or customer-insights, and give each customer\'s reason. Offer to message them (message-customer, with a preview first).',
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, AI switch, messaging a customer, routines): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
+        await shopDataGuide(database, shop.timezone),
         'Reply in the language the user writes in, speaking to them as "you". You cannot change settings beyond your tools; point to the right page instead: AI replies, persona and business details [AI assistant](/settings/ai), [Playbooks](/settings/playbooks), [AI tools](/settings/ai-tools), [Knowledge](/settings/knowledge), [Channels](/settings/channels), [Payments](/settings/payments), [Assignment & hours](/settings/routing), [Team](/settings/team), [Products](/products), [Reports](/reports).',
       ].join('\n')
     },
@@ -462,7 +462,7 @@ export function shopAssistant(database: Db = getDb()) {
       findOrders,
       findCustomers,
       customerInsightsTool,
-      [ownerCodeMode.tool.id]: ownerCodeMode.tool,
+      queryShopData,
       whoToMessage,
       findChats,
       stockLevels,

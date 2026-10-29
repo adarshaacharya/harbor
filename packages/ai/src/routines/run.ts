@@ -27,8 +27,8 @@ import {
   routineCron,
 } from '@omni/shared'
 import { z } from 'zod'
-import { ownerCodeMode } from '../agents/code-mode.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
+import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
 import { resolveModel } from '../model.ts'
 import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
@@ -45,8 +45,8 @@ export const ROUTINE_DAILY_CAP = 48
 export const ROUTINE_MAX_FAILURES = 3
 
 const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
-  // Looking things up includes Code Mode, so report numbers are computed, not added up by the model.
-  shop: { ...assistantTools.read, [ownerCodeMode.tool.id]: ownerCodeMode.tool },
+  // Looking things up includes the SQL tool, so report numbers are computed, not added up by the model.
+  shop: { ...assistantTools.read, queryShopData },
   team: teamTools,
   outreach: outreachTools,
   learning: learningTools,
@@ -87,8 +87,8 @@ export const routineAgent = new Agent({
       'Finish by calling report once.',
       ...((requestContext.get('toolsets') as RoutineToolset[] | undefined)?.includes('shop')
         ? [
-            'For totals, counts, comparisons or going through many records, write one program with run-analysis and report its numbers.',
-            ownerCodeMode.instructions,
+            'For totals, counts, comparisons or going through many records, use one query-shop-data SQL query and report its numbers.',
+            await shopDataGuide(getDb(), shop.timezone),
           ]
         : []),
       '',

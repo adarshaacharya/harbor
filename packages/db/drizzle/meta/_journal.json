@@ -330,6 +330,20 @@
       "when": 1793217756372,
       "tag": "0046_label_auto_apply",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1793253148987,
+      "tag": "0047_ai_analyst_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1793253474997,
+      "tag": "0048_analyst_comments",
+      "breakpoints": true
     }
   ]
 }

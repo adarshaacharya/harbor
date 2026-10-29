@@ -1,8 +1,8 @@
 /**
- * Code Mode eval: owner questions whose answers come straight from SQL, asked to the shop assistant. A case
+ * Shop data eval (the owner assistant's SQL tool): owner questions whose answers come straight from SQL, asked to the shop assistant. A case
  * passes when every expected number appears in the answer.
  *
- *   pnpm --filter @omni/ai eval:code-mode
+ *   pnpm --filter @omni/ai eval:shop-data
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { askShopAssistant } from '../../src/index.ts'
@@ -112,7 +112,7 @@ const {
 if (!s) throw new Error('No shop')
 await inShop(s.id, async () => {
   let passed = 0
-  let codeUsed = 0
+  let sqlUsed = 0
   for (const c of CASES) {
     const want = await c.expect()
     const started = Date.now()
@@ -124,11 +124,11 @@ await inShop(s.id, async () => {
     })
     const ok = want.every((v) => hasValue(r.text, v))
     if (ok) passed++
-    if (r.tools.includes('run-analysis')) codeUsed++
+    if (r.tools.some((t) => t === 'queryShopData' || t === 'query-shop-data')) sqlUsed++
     console.log(
       `${ok ? '✓' : '✗'} ${c.q}\n    want ${JSON.stringify(want)} · tools ${r.tools.join(', ') || 'none'} · ${Date.now() - started} ms${ok ? '' : `\n    got: ${r.text.replace(/\n/g, ' ').slice(0, 200)}`}`,
     )
   }
-  console.log(`\n${passed}/${CASES.length} right · code mode used in ${codeUsed}`)
+  console.log(`\n${passed}/${CASES.length} right · SQL used in ${sqlUsed}`)
 })
 process.exit(0)
