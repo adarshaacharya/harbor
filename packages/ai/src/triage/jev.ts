@@ -8,8 +8,14 @@ import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } fr
 const MODEL = 'jev-latest'
 const classifiers = new Map<string, Classifier>()
 
-/** Where Jev is reached: TypeSafe itself with its key, or OpenRouter (same SDK, its System One API) with that key. */
-export type JevRoute = { via: 'typesafe' } | { via: 'openrouter'; model: string }
+/** Where Jev is reached: TypeSafe itself with its key, or a gateway (same SDK, its System One API) with that key. */
+export type JevRoute = { via: 'typesafe' } | { via: 'openrouter' | 'vercel'; model: string }
+
+/** Each gateway's TypeSafe-compatible address; the SDK adds /systemone. */
+const GATEWAY_BASE = {
+  openrouter: 'https://openrouter.ai/api/v1',
+  vercel: 'https://ai-gateway.vercel.sh/typesafe/v1',
+} as const
 
 /**
  * A Mastra classifier on TypeSafe's Jev with the shop's key, questions given per call. Mastra traces each call as
@@ -20,9 +26,9 @@ export function jevClassifier(apiKey: string, route: JevRoute = { via: 'typesafe
   let classifier = classifiers.get(id)
   if (!classifier) {
     const model =
-      route.via === 'openrouter'
-        ? createTypeSafeAi({ apiKey, baseURL: 'https://openrouter.ai/api/v1' }).decisionModel(route.model)
-        : createTypeSafeAi({ apiKey }).decisionModel(MODEL)
+      route.via === 'typesafe'
+        ? createTypeSafeAi({ apiKey }).decisionModel(MODEL)
+        : createTypeSafeAi({ apiKey, baseURL: GATEWAY_BASE[route.via] }).decisionModel(route.model)
     classifier = new Classifier({ id: 'jev', model })
     classifiers.set(id, classifier)
   }

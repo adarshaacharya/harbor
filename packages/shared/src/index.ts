@@ -2460,11 +2460,16 @@ export const SHOP_CATEGORIES = [
   'Sports & outdoors',
 ] as const
 
-/** TypeSafe's Jev as OpenRouter serves it: Decisions on an OpenRouter key, with no TypeSafe account. */
-export const OPENROUTER_JEV = '~typesafe/jev-latest'
-/** Whether a Decisions model is Jev on OpenRouter rather than a chat model. */
-export const isOpenRouterJev = (provider: string | null, model: string | null) =>
-  provider === 'openrouter' && Boolean(model && /^~?typesafe\/jev/.test(model))
+/**
+ * TypeSafe's Jev as each gateway serves it, on the gateway's own key, so Decisions need no TypeSafe account.
+ * Sources: OpenRouter's Jev guide and Vercel AI Gateway's TypeSafe API page (checked 2026-10-29).
+ */
+export const GATEWAY_JEV: Record<string, string> = { openrouter: '~typesafe/jev-latest', vercel: 'typesafe-ai/jev' }
+/** The Jev model a provider's key can run, or null when it needs a TypeSafe key. */
+export const jevOn = (provider: string | null) => (provider && GATEWAY_JEV[provider]) || null
+/** Whether a Decisions model is Jev on a gateway rather than a chat model. */
+export const isGatewayJev = (provider: string | null, model: string | null) =>
+  Boolean(jevOn(provider) && model && /^~?typesafe(-ai)?\/jev/.test(model))
 
 /**
  * One key, every AI job: the models each provider runs for writing, photos, search and voice notes. A job left out
@@ -2479,8 +2484,8 @@ export const AI_QUICK_SETUPS = [
     writing: 'deepseek/deepseek-v4-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
-    /** OpenRouter serves TypeSafe's Jev on the same key. */
-    decisions: OPENROUTER_JEV,
+    /** The gateway serves TypeSafe's Jev on the same key. */
+    decisions: GATEWAY_JEV.openrouter ?? null,
     voice: null,
   },
   {
@@ -2491,7 +2496,7 @@ export const AI_QUICK_SETUPS = [
     writing: 'deepseek/deepseek-v4-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
-    decisions: null,
+    decisions: GATEWAY_JEV.vercel ?? null,
     voice: null,
   },
   {

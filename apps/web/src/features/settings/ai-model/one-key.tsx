@@ -4,8 +4,8 @@ import {
   type AiQuickSetupId,
   type AiSettings,
   EMBEDDING_PROVIDERS,
-  isOpenRouterJev,
-  OPENROUTER_JEV,
+  isGatewayJev,
+  jevOn,
   PHOTO_PROVIDERS,
 } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -106,25 +106,26 @@ const presetModels = (id: AiQuickSetupId): Models => {
 const JEV = '__jev__'
 
 /**
- * The choices for what runs decisions on a provider's key. On OpenRouter, Jev itself runs on the same key; elsewhere
- * Jev needs its own TypeSafe key. Then the provider's chat models, the writing model marked.
+ * The choices for what runs decisions on a provider's key. On a gateway (OpenRouter, Vercel), Jev itself runs on the
+ * same key; elsewhere Jev needs its own TypeSafe key. Then the provider's chat models, the writing model marked.
  */
 function decisionOptions(provider: string, writing: string | null, picked: string | null) {
-  const jev = provider === 'openrouter' ? OPENROUTER_JEV : JEV
+  const onKey = jevOn(provider)
+  const jev = onKey ?? JEV
   const suggested = [...((AI_PROVIDERS.find((p) => p.id === provider)?.models ?? []) as readonly string[])]
   const models = [...new Set([writing, picked, ...suggested])].filter(
-    (m): m is string => Boolean(m) && !isOpenRouterJev(provider, m ?? null),
+    (m): m is string => Boolean(m) && !isGatewayJev(provider, m ?? null),
   )
   return {
     jev,
     items: [
-      { value: jev, label: provider === 'openrouter' ? 'Jev · recommended' : 'Jev by TypeSafe · recommended' },
+      { value: jev, label: onKey ? 'Jev · recommended' : 'Jev by TypeSafe · recommended' },
       ...models.map((m) => ({ value: m, label: m === writing ? `${m} · writing model` : m })),
     ],
   }
 }
 
-const decisionsLabel = (m: string | null) => (m && /typesafe\/jev/.test(m) ? 'Jev' : (m ?? 'Jev'))
+const decisionsLabel = (m: string | null) => (m && /typesafe(-ai)?\/jev/.test(m) ? 'Jev' : (m ?? 'Jev'))
 /** Gateways take any model they list, so their pickers also accept a typed name. */
 const isGateway = (id: string) => id === 'openrouter' || id === 'vercel'
 
@@ -508,7 +509,7 @@ function JevKeyForm() {
 }
 
 /**
- * What runs the decisions on every message: Jev (recommended; on OpenRouter it runs on the same key, elsewhere it
+ * What runs the decisions on every message: Jev (recommended; on a gateway it runs on the same key, elsewhere it
  * needs a TypeSafe key) or a model on the writing provider's key, such as a small, cheap one.
  */
 export function DecisionsPick({
@@ -587,7 +588,7 @@ export function DecisionsPick({
       )}
       <p className="text-sm text-muted-foreground">
         {value === jev && jev !== JEV
-          ? 'Fast and very cheap, on your OpenRouter key. No extra account.'
+          ? 'Fast and very cheap, on the same key. No extra account.'
           : value === JEV
             ? 'Fast and very cheap, so messages like “ok” skip your costlier model.'
             : 'Runs on your key. A small model is cheapest; Jev is faster and cheaper still.'}

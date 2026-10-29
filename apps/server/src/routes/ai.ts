@@ -39,7 +39,7 @@ import {
   aiPhotoBody,
   aiQuickSetupBody,
   aiVoiceBody,
-  isOpenRouterJev,
+  isGatewayJev,
   modelPriceBody,
   rewriteBody,
   updateAiSettingsBody,
@@ -383,22 +383,22 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json(toSettings(row))
   })
 
-  // Tries a Decisions model on the writing provider's key: Jev on OpenRouter answers a yes/no question, a chat
+  // Tries a Decisions model on the writing provider's key: Jev on a gateway answers a yes/no question, a chat
   // model answers a short prompt.
   app.post('/decisions/test', can('update', 'Workspace'), zValidator('json', aiDecisionsBody), async (c) => {
     const { model } = c.req.valid('json')
     const saved = await getAiSettings(db)
     if (!model) return c.json({ ok: true })
     try {
-      if (isOpenRouterJev(saved.provider, model)) {
-        if (!saved.apiKeyEncrypted) return c.json({ ok: false, error: 'Connect your OpenRouter key first' })
+      if (isGatewayJev(saved.provider, model)) {
+        if (!saved.apiKeyEncrypted) return c.json({ ok: false, error: 'Connect your key first' })
         await decideWithJev(
           { messages: [{ from: 'customer', text: 'thanks!' }] },
           decryptSecret(saved.apiKeyEncrypted),
           AbortSignal.timeout(10_000),
           [],
           false,
-          { via: 'openrouter', model },
+          { via: saved.provider as 'openrouter' | 'vercel', model },
         )
       } else {
         await testModel(await resolveModel({ ...saved, model }))

@@ -12,7 +12,7 @@ import {
   messages,
   sql,
 } from '@omni/db'
-import { isOpenRouterJev, type MessageChecks } from '@omni/shared'
+import { isGatewayJev, type MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'
@@ -41,16 +41,16 @@ const CONTEXT = 6
  */
 export async function decideOnMessage(db: Db, conversationId: string, messageId: string) {
   const settings = await getAiSettingsCached(db)
-  // A model picked for decisions wins (Jev itself on an OpenRouter key); else Jev with a TypeSafe key; else the
+  // A model picked for decisions wins (Jev itself on a gateway's key); else Jev with a TypeSafe key; else the
   // writing model.
-  const viaOpenRouter = isOpenRouterJev(settings.provider, settings.decisionsModel) && settings.apiKeyEncrypted
-  const key = viaOpenRouter
+  const viaGateway = isGatewayJev(settings.provider, settings.decisionsModel) && settings.apiKeyEncrypted
+  const key = viaGateway
     ? decryptSecret(settings.apiKeyEncrypted as string)
     : settings.decisionsModel
       ? undefined
       : checksKeyOf(settings)
-  const route: JevRoute = viaOpenRouter
-    ? { via: 'openrouter', model: settings.decisionsModel as string }
+  const route: JevRoute = viaGateway
+    ? { via: settings.provider as 'openrouter' | 'vercel', model: settings.decisionsModel as string }
     : { via: 'typesafe' }
   if (!key && !aiModelReady(settings)) return null
   const turns = (await chatHistory(db, conversationId)).slice(-CONTEXT)
@@ -99,7 +99,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
         source: 'helpers',
         agent: 'decisions',
         provider: route.via,
-        model: route.via === 'openrouter' ? route.model : result.model,
+        model: route.via === 'typesafe' ? result.model : route.model,
         inputTokens: result.inputTokens,
         conversationId,
       })

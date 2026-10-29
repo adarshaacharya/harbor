@@ -4,8 +4,8 @@ import {
   type AiSettings,
   EMBEDDING_PROVIDERS,
   type EmbeddingProviderId,
-  isOpenRouterJev,
-  OPENROUTER_JEV,
+  isGatewayJev,
+  jevOn,
   PHOTO_PROVIDERS,
   type PhotoProviderId,
   VOICE_PROVIDERS,
@@ -113,8 +113,8 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
       icon: Zap,
       use: 'Decides what needs a reply, a person, a label or a memory update',
       value: s.decisionsModel
-        ? isOpenRouterJev(s.provider, s.decisionsModel)
-          ? 'Jev · on your OpenRouter key'
+        ? isGatewayJev(s.provider, s.decisionsModel)
+          ? `Jev · on your ${labelOf(AI_PROVIDERS, s.provider)} key`
           : `${labelOf(AI_PROVIDERS, s.provider)} · ${s.decisionsModel}`
         : s.checksKeyHint
           ? 'Jev by TypeSafe'
@@ -132,9 +132,9 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
                 {
                   id: s.provider,
                   label: `${labelOf(AI_PROVIDERS, s.provider)} (your writing key)`,
-                  // OpenRouter serves Jev itself on the same key, so it leads that list.
+                  // A gateway serves Jev itself on the same key, so it leads that list.
                   models: [
-                    ...(s.provider === 'openrouter' ? [OPENROUTER_JEV] : []),
+                    ...(jevOn(s.provider) ? [jevOn(s.provider) as string] : []),
                     ...(AI_PROVIDERS.find((p) => p.id === s.provider)?.models ?? []),
                   ],
                   keyUrl: null,
