@@ -14,6 +14,7 @@ import { logger } from 'hono/logger'
 import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
 import { type AuthEnv, auth, needsSetup } from './auth.ts'
+import { emailNotificationLater } from './email-alerts.ts'
 import { pushNotification } from './push.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { aiRoutes } from './routes/ai.ts'
@@ -68,6 +69,7 @@ const realtime = createRealtimeHub(env.DATABASE_URL, (event) => {
   if (event.type === 'change' && event.table === 'notifications' && event.op === 'insert') {
     pushNotification(db, event.id).catch((err) => console.error('[push]', err))
     telegramNotification(db, event.id).catch((err) => console.error('[telegram]', err.message))
+    emailNotificationLater(db, event.id)
   }
 })
 await realtime.start()

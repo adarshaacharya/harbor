@@ -18,6 +18,8 @@ export const users = pgTable('users', {
   banExpires: timestamp('ban_expires'),
   /** Signed in with a password someone else set; they choose their own on first sign-in. */
   mustChangePassword: boolean('must_change_password').default(false).notNull(),
+  /** Emails about chats handed to them and approvals they left unread (when the install can send email). */
+  emailAlerts: boolean('email_alerts').default(true).notNull(),
 })
 
 export const sessions = pgTable(

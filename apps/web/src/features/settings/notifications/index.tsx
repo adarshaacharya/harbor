@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { BellRing, Download } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
@@ -20,6 +21,7 @@ import {
   pushSupported,
   sendTestPush,
 } from '@/features/notifications/push'
+import { authClient, fetchAuthConfig } from '@/lib/auth-client'
 import { ContentSection, SettingsBox } from '../components/content-section'
 
 const messageOptions: { value: MessageAlerts; label: string; hint: string }[] = [
@@ -106,6 +108,7 @@ export function SettingsNotifications() {
           )}
         </Row>
         <PushRow />
+        <EmailRow />
         <div className="px-4 py-3.5">
           <span className="font-medium text-foreground">New customer messages</span>
           <RadioGroup
@@ -205,5 +208,32 @@ function InstallRow() {
         </Button>
       </Row>
     </SettingsBox>
+  )
+}
+
+/** Emails about work left waiting (a chat handed to you, an approval), only when the install can send email. */
+function EmailRow() {
+  const { data: config } = useQuery({ queryKey: ['auth-config'], queryFn: fetchAuthConfig, staleTime: Infinity })
+  const { data: session, refetch } = authClient.useSession()
+  const [saving, setSaving] = useState(false)
+  if (!config?.email || !session) return null
+  return (
+    <Row
+      title="Email"
+      hint="When a chat is handed or assigned to you, or an approval or question waits for you, and you haven’t seen it in 5 minutes."
+    >
+      <Switch
+        aria-label="Email"
+        checked={session.user.emailAlerts !== false}
+        disabled={saving}
+        onCheckedChange={async (emailAlerts) => {
+          setSaving(true)
+          const { error } = await authClient.updateUser({ emailAlerts })
+          setSaving(false)
+          if (error) toast.error(error.message ?? 'Could not save')
+          else void refetch()
+        }}
+      />
+    </Row>
   )
 }

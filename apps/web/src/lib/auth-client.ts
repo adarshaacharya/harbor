@@ -10,7 +10,12 @@ export const authClient = createAuthClient({
     organizationClient({ ac: shopAc, roles: shopRoles }),
     // On the sign-in and consent pages of an AI app's connect flow, sends the signed OAuth query along.
     oauthProviderClient(),
-    inferAdditionalFields({ user: { mustChangePassword: { type: 'boolean', input: false } } }),
+    inferAdditionalFields({
+      user: {
+        mustChangePassword: { type: 'boolean', input: false },
+        emailAlerts: { type: 'boolean', input: true, required: false },
+      },
+    }),
   ],
 })
 

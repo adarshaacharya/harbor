@@ -64,6 +64,7 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       mustChangePassword: { type: 'boolean', defaultValue: false, input: false },
+      emailAlerts: { type: 'boolean', defaultValue: true, input: true, required: false },
     },
   },
   // The Vite dev server proxies the API, so its origin must be trusted in development.
