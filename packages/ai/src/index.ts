@@ -9,6 +9,7 @@ import type { Channel } from '@omni/shared'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 import { copilotAgent } from './copilot.ts'
+import { photoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
@@ -32,6 +33,7 @@ export { explainTrace } from './inspect.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
+export { MAX_PHOTO_BYTES, readPhoto } from './photos.ts'
 export {
   addRoutineFromTemplate,
   dropRoutineSchedule,
@@ -87,6 +89,7 @@ export function getMastra(): Mastra {
         routineAgent,
         copilot: copilotAgent,
         modelCheck: modelCheckAgent,
+        photoReader: photoReaderAgent,
       },
       workflows: {
         runRoutine: runRoutineWorkflow,

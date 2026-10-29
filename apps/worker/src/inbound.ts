@@ -1,4 +1,4 @@
-import { decideOnMessage, transcribe } from '@omni/ai'
+import { decideOnMessage, readPhoto, transcribe } from '@omni/ai'
 import type { ChannelAdapter, InboundMessage } from '@omni/channels'
 import {
   aiOn,
@@ -25,6 +25,7 @@ import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import { processComment } from './comments.ts'
+import { notePaymentPhotos } from './payment-photos.ts'
 import { routeInbound } from './routing.ts'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -94,16 +95,21 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
     item.contactName = await adapter.lookupName(item.from)
   }
-  const attachments = await withTranscripts(db, await collectAttachments(adapter, item))
+  const attachments = await withReadings(db, await collectAttachments(adapter, item))
   const stored = await storeInboundMessage(db, item, attachments)
   // A bare STOP/START only changes broadcast consent; the AI does not answer it.
   const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
+  if (stored) {
+    await notePaymentPhotos(db, stored, attachments).catch((err) =>
+      console.warn('[photos] payment note failed:', err instanceof Error ? err.message : err),
+    )
+  }
   const hasContent = Boolean(item.text || attachments.length > 0)
   const aiAnswers = Boolean(stored?.aiEnabled) && aiOn(await getAiSettingsCached(db))
   // Chats the AI won't answer still get the Decisions model's labels and memory check; the reply job does it
   // for the rest, once the customer stops typing.
   if (stored && !consent && hasContent && !aiAnswers) await decideOnMessage(db, stored.conversationId, stored.messageId)
-  // Photos wake the AI too: it cannot see them, but it can ask what the customer is looking for.
+  // Photos wake the AI too: it reads what the photo model saw, or asks what the customer is looking for.
   if (stored?.aiEnabled && !consent && hasContent) {
     await boss.send(
       QUEUES.aiReply,
@@ -178,14 +184,25 @@ async function alreadyStored(db: Db, externalId: string) {
   return Boolean(row)
 }
 
-/** Voice notes get a transcript (when set up), so the AI and the team can read what was said. */
-async function withTranscripts(db: Db, attachments: Attachment[]) {
+/**
+ * Voice notes get a transcript and photos a description (when set up), so the AI and the team know what the
+ * customer sent.
+ */
+async function withReadings(db: Db, attachments: Attachment[]) {
   return Promise.all(
     attachments.map(async (a) => {
-      if (!a.url || !(a.type === 'audio' || a.mimeType?.startsWith('audio/'))) return a
+      if (!a.url) return a
+      const audio = a.type === 'audio' || a.mimeType?.startsWith('audio/')
+      const image = a.type === 'image' || (a.type !== 'sticker' && a.mimeType?.startsWith('image/'))
+      if (!audio && !image) return a
       const file = await readUpload(a.url).catch(() => undefined)
-      const transcript = file && (await transcribe(db, { ...file, name: a.name }))
-      return transcript ? { ...a, transcript } : a
+      if (!file) return a
+      if (audio) {
+        const transcript = await transcribe(db, { ...file, name: a.name })
+        return transcript ? { ...a, transcript } : a
+      }
+      const photo = await readPhoto(db, file)
+      return photo ? { ...a, photo } : a
     }),
   )
 }

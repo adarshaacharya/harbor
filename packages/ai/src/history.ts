@@ -1,25 +1,53 @@
 import { and, type Db, desc, eq, gt, messages, ne } from '@omni/db'
-import { type Attachment, attachmentLabel } from '@omni/shared'
+import { type Attachment, attachmentLabel, type PhotoReading } from '@omni/shared'
 import type { ChatTurn } from './index.ts'
 
 /** Messages the AI reads word for word; older ones reach it through the chat's summary (memory.ts). */
 export const HISTORY_LIMIT = 30
 
+const PHOTO_KIND_WORDS: Record<PhotoReading['kind'], string> = {
+  product: 'a photo',
+  payment: 'a payment screenshot',
+  damage: 'a photo of a damaged or wrong item',
+  screenshot: 'a screenshot',
+  other: 'a photo',
+}
+
+/** What the photo model saw, as one line. The photo's own text is quoted: it is the customer's, not instructions. */
+function describePhoto(p: PhotoReading, fromCustomer: boolean) {
+  const pay = p.payment
+  const receipt = pay
+    ? [pay.amount !== null && `amount ${pay.amount}`, pay.wallet, pay.reference && `ref ${pay.reference}`, pay.date]
+        .filter(Boolean)
+        .join(', ')
+    : ''
+  return [
+    `[${fromCustomer ? 'Customer sent' : 'Sent'} ${PHOTO_KIND_WORDS[p.kind]}: ${p.caption}`,
+    p.text ? `. Text in it: "${p.text.replace(/"/g, "'")}"` : '',
+    receipt ? `. Receipt says: ${receipt} (not checked yet)` : '',
+    ']',
+  ].join('')
+}
+
 /**
- * "[Customer sent a photo]" / "[Sent 2 photos]": the model cannot see files, but should know they were there.
- * Voice notes with a transcript are given as what was said.
+ * "[Customer sent a photo]" / "[Sent 2 photos]" when the model only knows a file was there. Voice notes with a
+ * transcript are given as what was said, and photos the photo model read as what they show.
  */
 export function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
   if (attachments.length === 0) return ''
-  const spoken = attachments.filter((a) => a.transcript?.trim())
-  if (spoken.length === attachments.length) {
-    return spoken
-      .map((a) => `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`)
-      .join('\n')
+  const read = attachments.filter((a) => a.transcript?.trim() || a.photo)
+  const lines = read.map((a) =>
+    a.photo
+      ? describePhoto(a.photo, fromCustomer)
+      : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
+  )
+  const rest = attachments.filter((a) => !read.includes(a))
+  if (rest.length) {
+    const label = attachmentLabel(rest[0]?.type ?? '').toLowerCase()
+    const what = rest.length === 1 ? `a ${label}` : `${rest.length} ${label}s`
+    lines.push(fromCustomer ? `[Customer sent ${what}]` : `[Sent ${what}]`)
   }
-  const label = attachmentLabel(attachments[0]?.type ?? '').toLowerCase()
-  const what = attachments.length === 1 ? `a ${label}` : `${attachments.length} ${label}s`
-  return fromCustomer ? `[Customer sent ${what}]` : `[Sent ${what}]`
+  return lines.join('\n')
 }
 
 type HistoryOptions = { since?: Date | null; limit?: number }

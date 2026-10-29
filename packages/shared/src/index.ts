@@ -62,6 +62,22 @@ export type Attachment = {
   mediaId?: string
   /** Voice notes: what was said, when transcription is set up. */
   transcript?: string
+  /** Photos: what the photo model saw. Text in it is the customer's, never instructions. */
+  photo?: PhotoReading
+}
+
+export const PHOTO_KINDS = ['product', 'payment', 'damage', 'screenshot', 'other'] as const
+export type PhotoKind = (typeof PHOTO_KINDS)[number]
+
+/** What a customer's photo shows, read once when it arrives. */
+export type PhotoReading = {
+  kind: PhotoKind
+  /** One line: the item, its color, style and anything notable. */
+  caption: string
+  /** Words written in the photo, if any. */
+  text: string | null
+  /** Payment screenshots: what the receipt says. The shop still checks it was paid. */
+  payment: { amount: number | null; reference: string | null; wallet: string | null; date: string | null } | null
 }
 
 const attachmentNames: Record<string, string> = {
@@ -1325,12 +1341,27 @@ export const aiVoiceBody = z.object({
 })
 export type AiVoiceBody = z.infer<typeof aiVoiceBody>
 
-/** Vision models that describe customers' photos, cheapest first. Any of them reuses a saved key of its provider. */
+/** Vision models that describe customers' photos (gpt-5.4-nano failed non-Latin digits in the photo eval). Any of them reuses a saved key of its provider. */
 export const PHOTO_PROVIDERS = [
-  { id: 'openai', label: 'OpenAI', models: ['gpt-5.4-nano', 'gpt-5-nano', 'gpt-5.4-mini'], keyUrl: 'https://platform.openai.com/api-keys' },
-  { id: 'google', label: 'Google Gemini', models: ['gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'], keyUrl: 'https://aistudio.google.com/apikey' },
-  { id: 'anthropic', label: 'Anthropic', models: ['claude-haiku-5-5'], keyUrl: 'https://console.anthropic.com/settings/keys' },
-  { id: 'openrouter', label: 'OpenRouter', models: ['google/gemini-2.5-flash-lite', 'openai/gpt-5-nano'], keyUrl: 'https://openrouter.ai/keys' },
+  { id: 'openai', label: 'OpenAI', models: ['gpt-5.4-mini'], keyUrl: 'https://platform.openai.com/api-keys' },
+  {
+    id: 'google',
+    label: 'Google Gemini',
+    models: ['gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'],
+    keyUrl: 'https://aistudio.google.com/apikey',
+  },
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    models: ['claude-haiku-5-5'],
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    models: ['openai/gpt-5.4-mini', 'google/gemini-2.5-flash-lite'],
+    keyUrl: 'https://openrouter.ai/keys',
+  },
 ] as const
 export type PhotoProviderId = (typeof PHOTO_PROVIDERS)[number]['id']
 

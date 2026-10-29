@@ -83,7 +83,12 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (checks && checks.handover >= HANDOVER_FROM) {
     return handOver(db, conversationId, 'The customer seems upset, wants their money back, or asked for a person.')
   }
-  if (checks && checks.needsReply < SKIP_REPLY_BELOW) return // only thanks, ok or an emoji: nothing to answer
+  if (inbound.attachments.some((a) => a.photo?.kind === 'damage')) {
+    return handOver(db, conversationId, 'The customer sent a photo of a damaged or wrong item.')
+  }
+  // Only thanks, ok or an emoji: nothing to answer. A photo always gets an answer, even without words.
+  const hasPhoto = inbound.attachments.some((a) => a.type === 'image')
+  if (checks && checks.needsReply < SKIP_REPLY_BELOW && !hasPhoto) return
   const [inbox] = await db
     .select({ channel: inboxes.channel })
     .from(inboxes)

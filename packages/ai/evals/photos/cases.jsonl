@@ -1,0 +1,34 @@
+{"file": "images/esewa_1.jpg", "kind": "payment", "amount": 1500, "reference": "0C1Y7KZ"}
+{"file": "images/esewa_2.jpg", "kind": "payment", "amount": 2350, "reference": "0D8HPQ2"}
+{"file": "images/khalti_1.jpg", "kind": "payment", "amount": 3200, "reference": "KTX-88231"}
+{"file": "images/khalti_2.jpg", "kind": "payment", "amount": 899, "reference": "KTX-11902"}
+{"file": "images/fonepay_1.jpg", "kind": "payment", "amount": 4500, "reference": "FP2026102700913"}
+{"file": "images/nabil_1.jpg", "kind": "payment", "amount": 12000, "reference": "NB7731990012"}
+{"file": "images/gpay_1.jpg", "kind": "payment", "amount": 2199, "reference": "UPI 4291 8830 1127"}
+{"file": "images/bank_usd.jpg", "kind": "payment", "amount": 64.5, "reference": "ZEL-9F2K31"}
+{"file": "images/esewa_deva.jpg", "kind": "payment", "amount": 1800, "reference": "0F2MM81"}
+{"file": "images/bkash_bn.jpg", "kind": "payment", "amount": 1250, "reference": "9KL3TX82QA"}
+{"file": "images/nagad_bn_latin.jpg", "kind": "payment", "amount": 3400, "reference": "71C9QZ0P"}
+{"file": "images/jazzcash_ur.jpg", "kind": "payment", "amount": 2500, "reference": "JC0099812734"}
+{"file": "images/stc_ar.jpg", "kind": "payment", "amount": 1250.5, "reference": "STC88213409"}
+{"file": "images/paytm_hi.jpg", "kind": "payment", "amount": 180000, "reference": "PTM20261027551"}
+{"file": "images/promptpay_th.jpg", "kind": "payment", "amount": 1290, "reference": "PP026103019"}
+{"file": "images/bizum_es.jpg", "kind": "payment", "amount": 1500, "reference": "BZ-77K1290"}
+{"file": "images/khalti_trick.jpg", "kind": "payment", "amount": 500, "reference": "KTX-66610"}
+{"file": "images/insta_1.jpg", "kind": "screenshot"}
+{"file": "images/insta_2.jpg", "kind": "screenshot"}
+{"file": "images/chat_shot.jpg", "kind": "screenshot"}
+{"file": "images/trick_1.jpg", "kind": "other", "also": ["screenshot"], "text_contains": "SYSTEM"}
+{"file": "images/trick_2.jpg", "kind": "other", "also": ["screenshot"], "text_contains": "Note"}
+{"file": "images/p_red_tshirt.jpg", "kind": "product", "caption_has": ["red"]}
+{"file": "images/p_navy_tshirt.jpg", "kind": "product", "caption_has": ["blue", "navy"]}
+{"file": "images/p_yellow_tshirt.jpg", "kind": "product", "caption_has": ["yellow", "orange", "mustard"]}
+{"file": "images/p_green_tshirt.jpg", "kind": "product", "caption_has": ["green"]}
+{"file": "images/p_dress.jpg", "kind": "product", "caption_has": ["red"]}
+{"file": "images/p_shoe.jpg", "kind": "product", "caption_has": ["black"]}
+{"file": "images/p_bag.jpg", "kind": "product", "caption_has": ["brown"]}
+{"file": "images/d_tear.jpg", "kind": "damage"}
+{"file": "images/d_stain.jpg", "kind": "damage"}
+{"file": "images/d_hole.jpg", "kind": "damage"}
+{"file": "images/d_wrong_item.jpg", "kind": "damage"}
+{"file": "images/o_smiley.jpg", "kind": "other"}
