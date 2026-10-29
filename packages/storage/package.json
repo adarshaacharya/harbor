@@ -7,11 +7,15 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "move-to-bucket": "tsx --env-file-if-exists=../../.env src/move-to-bucket.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",
     "@omni/shared": "workspace:*",
     "aws4fetch": "1.0.20"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
   }
 }

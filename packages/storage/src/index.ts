@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { env } from '@omni/env'
+import { env, storageConfigured } from '@omni/env'
 import type { UPLOAD_TYPES } from '@omni/shared'
+import { AwsClient } from 'aws4fetch'
 
 /** File types we keep, by extension. Anything else is stored as .bin and served as a download. */
 const EXTENSIONS: Record<string, string> = {
@@ -51,22 +52,84 @@ export function sniffImage(bytes: Uint8Array): (typeof UPLOAD_TYPES)[number] | n
 /** "audio/ogg; codecs=opus" → "audio/ogg". */
 const baseType = (mimeType: string) => mimeType.split(';')[0]?.trim().toLowerCase() ?? ''
 
+/**
+ * Files live in an S3-compatible bucket (R2, S3, B2, MinIO) when one is set up, else on disk. Either way a
+ * file's public path stays "/uploads/<name>", so saved links keep working if a shop moves to a bucket.
+ */
+let s3: AwsClient | undefined
+const bucket = () => {
+  s3 ??= new AwsClient({
+    accessKeyId: env.S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? '',
+    service: 's3',
+    region: env.S3_REGION,
+  })
+  return s3
+}
+/** Path-style object URL, which every S3-compatible service accepts. */
+const objectUrl = (name: string) =>
+  `${(env.S3_ENDPOINT ?? '').replace(/\/$/, '')}/${env.S3_BUCKET}/uploads/${encodeURIComponent(name)}`
+
+/** "/uploads/ab12….jpg" → "ab12….jpg", refusing anything that isn't one of our names. */
+export function uploadName(path: string) {
+  const name = basename(path)
+  if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(name)) throw new Error(`not an upload path: ${path}`)
+  return name
+}
+
 /** Saves a file under a random, unguessable name and returns its public path, e.g. "/uploads/ab12….jpg". */
 export async function saveUpload(bytes: Uint8Array, mimeType: string) {
   const ext = EXTENSIONS[baseType(mimeType)] ?? 'bin'
   const name = `${randomBytes(16).toString('hex')}.${ext}`
+  await putUpload(name, bytes)
+  return `/uploads/${name}`
+}
+
+/** Stores bytes under a name we chose, in the bucket or on disk. */
+export async function putUpload(name: string, bytes: Uint8Array) {
+  if (storageConfigured) {
+    const res = await bucket().fetch(objectUrl(name), {
+      method: 'PUT',
+      body: bytes,
+      headers: { 'Content-Type': mimeTypeOf(name) },
+    })
+    if (!res.ok) throw new Error(`file storage refused the upload (${res.status})`)
+    return
+  }
   const dir = uploadDir()
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, name), bytes)
-  return `/uploads/${name}`
 }
 
 /** Reads a stored upload back, e.g. to hand it to WhatsApp. */
 export async function readUpload(path: string) {
-  const name = basename(path)
-  if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(name)) throw new Error(`not an upload path: ${path}`)
+  const name = uploadName(path)
+  if (storageConfigured) {
+    const res = await bucket().fetch(objectUrl(name))
+    if (!res.ok) throw new Error(`upload not found: ${name} (${res.status})`)
+    return { bytes: new Uint8Array(await res.arrayBuffer()), mimeType: mimeTypeOf(name) }
+  }
   const bytes = await readFile(join(uploadDir(), name))
   return { bytes: new Uint8Array(bytes), mimeType: mimeTypeOf(name) }
+}
+
+/** Streams an upload from the bucket for /uploads/<name>; null when it doesn't exist. */
+export async function openUpload(name: string) {
+  const res = await bucket().fetch(objectUrl(uploadName(name)))
+  if (res.status === 404) return null
+  if (!res.ok || !res.body) throw new Error(`file storage answered ${res.status}`)
+  return { body: res.body, size: res.headers.get('content-length'), mimeType: mimeTypeOf(name) }
+}
+
+/** Removes an upload nothing points to any more. Missing files are fine. */
+export async function deleteUpload(path: string) {
+  const name = uploadName(path)
+  if (storageConfigured) {
+    const res = await bucket().fetch(objectUrl(name), { method: 'DELETE' })
+    if (!res.ok && res.status !== 404) throw new Error(`file storage refused the delete (${res.status})`)
+    return
+  }
+  await rm(join(uploadDir(), name), { force: true })
 }
 
 export function mimeTypeOf(path: string) {

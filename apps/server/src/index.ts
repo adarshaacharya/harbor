@@ -4,10 +4,10 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
-import { env, publicUrl } from '@omni/env'
+import { env, publicUrl, storageConfigured } from '@omni/env'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
-import { uploadDir } from '@omni/storage'
+import { openUpload, uploadDir } from '@omni/storage'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { logger } from 'hono/logger'
@@ -86,7 +86,16 @@ app.use(
     // Unknown file types download instead of opening in the browser.
     if (c.req.path.endsWith('.bin')) c.header('Content-Disposition', 'attachment')
   },
-  serveStatic({ root: uploadDir(), rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
+  storageConfigured
+    ? async (c) => {
+        // Streamed from the bucket, which stays private; only names we handed out can be asked for.
+        const file = await openUpload(c.req.path.slice('/uploads/'.length)).catch(() => null)
+        if (!file) return c.notFound()
+        c.header('Content-Type', file.mimeType)
+        if (file.size) c.header('Content-Length', file.size)
+        return c.body(file.body)
+      }
+    : serveStatic({ root: uploadDir(), rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
 )
 app.route(
   '/webhooks',
