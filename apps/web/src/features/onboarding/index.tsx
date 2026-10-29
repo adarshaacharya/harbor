@@ -1,0 +1,311 @@
+import { ONBOARDING_STEPS, type OnboardingStep, type WorkspaceSettings } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { Check, LogOut } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { Logo } from '@/assets/logo'
+import { SignOutDialog } from '@/components/sign-out-dialog'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { LANGUAGES } from '@/features/settings/ai'
+import { PlaygroundChat } from '@/features/settings/ai/playground'
+import { ChannelList } from '@/features/settings/channels'
+import {
+  aiSettingsQuery,
+  completeOnboarding,
+  inboxesQuery,
+  onboardingQuery,
+  productsQuery,
+  teamQuery,
+  updateAiSettings,
+  workspaceQuery,
+} from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { StepLayout, type StepProps } from './step-layout'
+import { AiStep } from './steps/ai'
+import { ProductsStep } from './steps/products'
+import { SellingStep } from './steps/selling'
+import { ShopStep } from './steps/shop'
+import { TeamStep } from './steps/team'
+
+const TITLES: Record<OnboardingStep, string> = {
+  shop: 'Your shop',
+  selling: 'How you sell',
+  ai: 'Connect AI',
+  products: 'Products',
+  channel: 'Channel',
+  try: 'Try it',
+  team: 'Team',
+  live: 'Go live',
+}
+
+/**
+ * First-run setup for a new shop, one step at a time on its own page. Every step must be done before the
+ * inbox opens; each counts as done when its data exists, so work done in Settings counts too.
+ */
+export function Onboarding({ step: asked, onStep }: { step?: OnboardingStep; onStep: (s: OnboardingStep) => void }) {
+  const queryClient = useQueryClient()
+  const { data: status } = useQuery(onboardingQuery)
+  const { data: ai } = useQuery(aiSettingsQuery)
+  const { data: workspace } = useQuery(workspaceQuery)
+  const [signingOut, setSigningOut] = useState(false)
+
+  // Saving a model in "Another provider" changes AI settings outside this page's own calls.
+  useEffect(() => {
+    if (ai) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
+  }, [ai, queryClient])
+
+  if (!status || !ai || !workspace) return <Skeleton className="m-8 h-96 rounded-xl" />
+
+  // The furthest step open: the first one not done yet. Steps after it wait.
+  const firstOpen = ONBOARDING_STEPS.find((s) => !status.done[s]) ?? 'live'
+  const reachable = (s: OnboardingStep) => ONBOARDING_STEPS.indexOf(s) <= ONBOARDING_STEPS.indexOf(firstOpen)
+  const step = asked && reachable(asked) ? asked : firstOpen
+  const index = ONBOARDING_STEPS.indexOf(step)
+  const go = (s: OnboardingStep | undefined) => s && onStep(s)
+  const props: StepProps = {
+    onNext: () => go(ONBOARDING_STEPS[index + 1]),
+    onBack: index > 0 ? () => go(ONBOARDING_STEPS[index - 1]) : undefined,
+  }
+  const doneCount = ONBOARDING_STEPS.filter((s) => status.done[s]).length
+
+  return (
+    <div className="flex h-svh flex-col bg-background md:flex-row">
+      {/* Phone: name, step and a thin progress line. */}
+      <header className="flex flex-col gap-2.5 border-b px-4 pt-3 pb-0 md:hidden">
+        <div className="flex items-center gap-2">
+          <ShopBadge workspace={workspace} />
+          <span className="ms-auto text-sm text-muted-foreground tabular-nums">
+            {index + 1} of {ONBOARDING_STEPS.length}
+          </span>
+        </div>
+        <div className="-mx-4 h-0.5 bg-border">
+          <div
+            className="h-full bg-primary transition-[width] duration-500 ease-out"
+            style={{ width: `${((index + 1) / ONBOARDING_STEPS.length) * 100}%` }}
+          />
+        </div>
+      </header>
+
+      <nav
+        aria-label="Setup steps"
+        className="hidden w-64 shrink-0 flex-col gap-8 border-e bg-sidebar px-4 py-6 md:flex lg:w-72 lg:px-6"
+      >
+        <div className="flex items-center gap-2.5 px-2">
+          <ShopBadge workspace={workspace} />
+        </div>
+        <ol className="flex flex-col">
+          {ONBOARDING_STEPS.map((s, i) => {
+            const done = status.done[s]
+            const current = s === step
+            const open = reachable(s)
+            return (
+              <li key={s} className="relative">
+                {i < ONBOARDING_STEPS.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute start-[1.1875rem] top-8 h-[calc(100%-1.25rem)] w-px',
+                      done ? 'bg-primary/40' : 'bg-border',
+                    )}
+                  />
+                )}
+                <button
+                  type="button"
+                  disabled={!open}
+                  aria-current={current ? 'step' : undefined}
+                  onClick={() => onStep(s)}
+                  className={cn(
+                    'relative flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start text-sm transition-colors',
+                    current ? 'bg-sidebar-accent font-medium text-foreground' : 'text-sidebar-foreground',
+                    open && !current && 'hover:bg-sidebar-accent/60',
+                    !open && 'cursor-default text-faint-foreground',
+                    'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex size-5.5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums transition-colors',
+                      done
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : current
+                          ? 'border-primary bg-background text-primary'
+                          : 'border-input bg-background text-faint-foreground',
+                    )}
+                  >
+                    {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+                  </span>
+                  {TITLES[s]}
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+        <div className="mt-auto flex flex-col gap-3 px-2">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {doneCount} of {ONBOARDING_STEPS.length} done
+            </span>
+            <div className="h-1 overflow-hidden rounded-full bg-border">
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+                style={{ width: `${(doneCount / ONBOARDING_STEPS.length) * 100}%` }}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSigningOut(true)}
+            className="inline-flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground"
+          >
+            <LogOut className="size-3.5" />
+            Sign out
+          </button>
+        </div>
+      </nav>
+
+      <main className="flex min-h-0 flex-1 flex-col">
+        {step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
+        {step === 'selling' && <SellingStep key="selling" ai={ai} {...props} />}
+        {step === 'ai' && <AiStep key="ai" ai={ai} done={status.done.ai} {...props} />}
+        {step === 'products' && <ProductsStep key="products" currency={workspace.currency} {...props} />}
+        {step === 'channel' && <ChannelStep done={status.done.channel} {...props} />}
+        {step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
+        {step === 'team' && <TeamStep {...props} />}
+        {step === 'live' && (
+          <LiveStep {...props} ready={ONBOARDING_STEPS.every((s) => s === 'live' || status.done[s])} />
+        )}
+      </main>
+      <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
+    </div>
+  )
+}
+
+/** The shop's logo and name once it has them, so setup feels like their shop from the first step. */
+function ShopBadge({ workspace }: { workspace: WorkspaceSettings }) {
+  return (
+    <>
+      {workspace.logo ? (
+        <img src={workspace.logo} alt="" className="size-7 shrink-0 rounded-lg border object-cover" />
+      ) : (
+        <Logo className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
+      )}
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-sm font-semibold">{workspace.name}</span>
+        <span className="text-xs text-muted-foreground">Setup</span>
+      </span>
+    </>
+  )
+}
+
+function ChannelStep({ done, onNext, onBack }: StepProps & { done: boolean }) {
+  return (
+    <StepLayout
+      title="Connect a channel"
+      desc="Where customers message you. Website chat is ready in a minute; WhatsApp needs your Meta app."
+      onBack={onBack}
+      next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Connect at least one' }}
+    >
+      <ChannelList />
+    </StepLayout>
+  )
+}
+
+function TryStep({ done, language, onNext, onBack }: StepProps & { done: boolean; language: string }) {
+  const queryClient = useQueryClient()
+  const setLanguage = useMutation({
+    mutationFn: (next: string) => updateAiSettings({ language: next }),
+    onSuccess: (saved) => queryClient.setQueryData(aiSettingsQuery.queryKey, saved),
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <StepLayout
+      title="Try your AI"
+      desc="Write as a customer would. It answers from your products and shop details. Nothing is sent."
+      onBack={onBack}
+      next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Send one message first' }}
+    >
+      <Field orientation="horizontal" className="w-auto">
+        <FieldLabel htmlFor="reply-language" className="shrink-0">
+          AI replies in
+        </FieldLabel>
+        <Select value={setLanguage.variables ?? language} onValueChange={(v) => setLanguage.mutate(v)}>
+          <SelectTrigger id="reply-language" className="w-52">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LANGUAGES.map((l) => (
+              <SelectItem key={l.value} value={l.value}>
+                {l.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <div className="flex h-[min(30rem,60svh)] flex-col overflow-hidden rounded-xl border">
+        <PlaygroundChat onReply={() => void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })} />
+      </div>
+    </StepLayout>
+  )
+}
+
+function LiveStep({ ready, onBack }: StepProps & { ready: boolean }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { data: products = [] } = useQuery(productsQuery)
+  const { data: inboxes = [] } = useQuery(inboxesQuery)
+  const { data: ai } = useQuery(aiSettingsQuery)
+  const finish = useMutation({
+    mutationFn: completeOnboarding,
+    onSuccess: async (status) => {
+      queryClient.setQueryData(onboardingQuery.queryKey, status)
+      await queryClient.invalidateQueries({ queryKey: aiSettingsQuery.queryKey })
+      toast.success('Your AI is answering customers')
+      await navigate({ to: '/inbox', replace: true })
+    },
+  })
+  const { data: team = [] } = useQuery(teamQuery)
+  const { data: workspace } = useQuery(workspaceQuery)
+  const channels = inboxes.filter((i) => !i.config.disconnectedAt).map((i) => i.name)
+  const rows = [
+    { label: 'Shop', value: [workspace?.name, ai?.business.category].filter(Boolean).join(' · ') },
+    { label: 'AI', value: ai?.model ?? '' },
+    { label: 'Products', value: `${products.length} ${products.length === 1 ? 'product' : 'products'}` },
+    { label: 'Channels', value: channels.join(', ') },
+    { label: 'Team', value: team.length > 1 ? `${team.length} people` : 'Just you' },
+  ]
+
+  return (
+    <StepLayout
+      title="You’re ready"
+      desc="Turn on AI replies and it starts answering customers. You can switch it off any time."
+      onBack={onBack}
+      next={{
+        label: 'Turn on AI replies',
+        pending: finish.isPending,
+        disabled: !ready,
+        onClick: () => finish.mutate(),
+      }}
+    >
+      <dl className="overflow-hidden rounded-xl border">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
+            <dt className="w-24 shrink-0 text-sm text-muted-foreground">{r.label}</dt>
+            <dd className="min-w-0 flex-1 truncate font-medium">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-muted-foreground">
+        Orders the AI takes wait for your OK, and it hands a chat to your team when it should.
+      </p>
+      {finish.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{finish.error.message}</AlertDescription>
+        </Alert>
+      )}
+    </StepLayout>
+  )
+}

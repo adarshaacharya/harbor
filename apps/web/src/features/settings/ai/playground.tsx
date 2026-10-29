@@ -40,14 +40,32 @@ const describeStep = (name: string, a: Record<string, unknown>): string | undefi
     goalDoneTool: 'Would mark a goal done',
   })[name]
 
+/** The test chat in a side sheet, from Settings → AI assistant. */
+export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="border-b px-4 py-3.5">
+          <SheetTitle className="pe-8">Try your assistant</SheetTitle>
+          <SheetDescription>
+            Write as a customer. It uses your saved settings, knowledge and products. Nothing is sent or saved.
+          </SheetDescription>
+        </SheetHeader>
+        <PlaygroundChat />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 /**
  * A chat with the assistant using the saved settings, knowledge and catalogue, streamed as it thinks. Tools
  * that would change anything (orders, labels, handover) only say what they would have done.
  */
-export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function PlaygroundChat({ onReply }: { onReply?: () => void }) {
   const [text, setText] = useState('')
   const { messages, sendMessage, status, setMessages, error, stop } = useChat({
     transport: agentTransport('/api/ai/playground/stream'),
+    onFinish: () => onReply?.(),
   })
   const busy = status === 'submitted' || status === 'streaming'
   const last = messages.at(-1)
@@ -67,160 +85,150 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="border-b px-4 py-3.5">
-          <div className="flex items-center gap-2 pe-8">
-            <SheetTitle className="flex-1">Try your assistant</SheetTitle>
-            {messages.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  stop()
-                  setMessages([])
-                }}
-              >
-                <RotateCcw />
-                Start over
-              </Button>
-            )}
-          </div>
-          <SheetDescription>
-            Write as a customer. It uses your saved settings, knowledge and products. Nothing is sent or saved.
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="min-h-0 flex-1">
-          <MessageScrollerProvider autoScroll>
-            <MessageScroller>
-              <MessageScrollerViewport>
-                <MessageScrollerContent aria-busy={busy} className="gap-5 px-4 py-4 text-[13px]">
-                  {messages.length === 0 && (
-                    <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
-                      <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Sparkles className="size-5" />
-                      </span>
-                      <p className="text-muted-foreground">Ask what your customers usually ask.</p>
-                    </div>
-                  )}
-                  {messages.map((message) => {
-                    const user = message.role === 'user'
-                    const photos = message.parts.flatMap((p) =>
-                      p.type === 'data-photos' ? ((p as { data: string[] }).data ?? []) : [],
-                    )
-                    const reply = messageText(message)
-                    return (
-                      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={user}>
-                        <Message align={user ? 'end' : 'start'}>
-                          <MessageContent className="gap-2">
-                            {!user && (
-                              <AgentSteps
-                                message={message}
-                                streaming={busy && message === last}
-                                labels={{}}
-                                describe={describeStep}
-                              />
-                            )}
-                            {photos.length > 0 && (
-                              <div className="flex gap-1.5">
-                                {photos.map((src) => (
-                                  <img key={src} src={src} alt="" className="size-20 rounded-lg border object-cover" />
-                                ))}
-                              </div>
-                            )}
-                            {reply && (
-                              <Bubble align={user ? 'end' : 'start'} variant={user ? 'default' : 'muted'}>
-                                <BubbleContent className="whitespace-pre-wrap">{reply}</BubbleContent>
-                              </Bubble>
-                            )}
-                          </MessageContent>
-                        </Message>
-                      </MessageScrollerItem>
-                    )
-                  })}
-                  {status === 'submitted' && (
-                    <MessageScrollerItem messageId="thinking">
-                      <Trace>
-                        <TraceLine status="running">
-                          <TraceIcon>
-                            <LoaderCircle className="animate-spin" />
-                          </TraceIcon>
-                          <TraceTitle>Writing a reply</TraceTitle>
-                        </TraceLine>
-                      </Trace>
-                    </MessageScrollerItem>
-                  )}
-                  {error && (
-                    <MessageScrollerItem messageId="error">
-                      <Bubble variant="destructive">
-                        <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
-                      </Bubble>
-                    </MessageScrollerItem>
-                  )}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          </MessageScrollerProvider>
-        </div>
-
-        <div className="flex flex-col gap-2 border-t p-3">
-          {messages.length === 0 && (
-            <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
-              {STARTERS.map((s) => (
-                <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => send(s)}>
-                  {s}
-                </Button>
-              ))}
-            </div>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              send()
-            }}
-          >
-            <InputGroup>
-              <InputGroupTextarea
-                aria-label="Message as a customer"
-                rows={1}
-                placeholder="Message as a customer…"
-                value={text}
-                maxLength={4000}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKeyDown}
-                className="max-h-32 min-h-10"
-              />
-              <InputGroupAddon align="block-end">
-                {busy ? (
-                  <InputGroupButton
-                    type="button"
-                    size="icon-sm"
-                    variant="outline"
-                    className="ms-auto rounded-full"
-                    aria-label="Stop"
-                    onClick={() => stop()}
-                  >
-                    <Square className="fill-current" />
-                  </InputGroupButton>
-                ) : (
-                  <InputGroupButton
-                    type="submit"
-                    size="icon-sm"
-                    variant="default"
-                    className="ms-auto rounded-full"
-                    aria-label="Send"
-                    disabled={!text.trim()}
-                  >
-                    <ArrowUp />
-                  </InputGroupButton>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {messages.length > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="absolute end-2 top-2 z-10"
+          onClick={() => {
+            stop()
+            setMessages([])
+          }}
+        >
+          <RotateCcw />
+          Start over
+        </Button>
+      )}
+      <div className="min-h-0 flex-1">
+        <MessageScrollerProvider autoScroll>
+          <MessageScroller>
+            <MessageScrollerViewport>
+              <MessageScrollerContent aria-busy={busy} className="gap-5 px-4 py-4 text-[13px]">
+                {messages.length === 0 && (
+                  <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <Sparkles className="size-5" />
+                    </span>
+                    <p className="text-muted-foreground">Ask what your customers usually ask.</p>
+                  </div>
                 )}
-              </InputGroupAddon>
-            </InputGroup>
-          </form>
-        </div>
-      </SheetContent>
-    </Sheet>
+                {messages.map((message) => {
+                  const user = message.role === 'user'
+                  const photos = message.parts.flatMap((p) =>
+                    p.type === 'data-photos' ? ((p as { data: string[] }).data ?? []) : [],
+                  )
+                  const reply = messageText(message)
+                  return (
+                    <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={user}>
+                      <Message align={user ? 'end' : 'start'}>
+                        <MessageContent className="gap-2">
+                          {!user && (
+                            <AgentSteps
+                              message={message}
+                              streaming={busy && message === last}
+                              labels={{}}
+                              describe={describeStep}
+                            />
+                          )}
+                          {photos.length > 0 && (
+                            <div className="flex gap-1.5">
+                              {photos.map((src) => (
+                                <img key={src} src={src} alt="" className="size-20 rounded-lg border object-cover" />
+                              ))}
+                            </div>
+                          )}
+                          {reply && (
+                            <Bubble align={user ? 'end' : 'start'} variant={user ? 'default' : 'muted'}>
+                              <BubbleContent className="whitespace-pre-wrap">{reply}</BubbleContent>
+                            </Bubble>
+                          )}
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  )
+                })}
+                {status === 'submitted' && (
+                  <MessageScrollerItem messageId="thinking">
+                    <Trace>
+                      <TraceLine status="running">
+                        <TraceIcon>
+                          <LoaderCircle className="animate-spin" />
+                        </TraceIcon>
+                        <TraceTitle>Writing a reply</TraceTitle>
+                      </TraceLine>
+                    </Trace>
+                  </MessageScrollerItem>
+                )}
+                {error && (
+                  <MessageScrollerItem messageId="error">
+                    <Bubble variant="destructive">
+                      <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
+                    </Bubble>
+                  </MessageScrollerItem>
+                )}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </MessageScrollerProvider>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t p-3">
+        {messages.length === 0 && (
+          <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
+            {STARTERS.map((s) => (
+              <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => send(s)}>
+                {s}
+              </Button>
+            ))}
+          </div>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            send()
+          }}
+        >
+          <InputGroup>
+            <InputGroupTextarea
+              aria-label="Message as a customer"
+              rows={1}
+              placeholder="Message as a customer…"
+              value={text}
+              maxLength={4000}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+              className="max-h-32 min-h-10"
+            />
+            <InputGroupAddon align="block-end">
+              {busy ? (
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="outline"
+                  className="ms-auto rounded-full"
+                  aria-label="Stop"
+                  onClick={() => stop()}
+                >
+                  <Square className="fill-current" />
+                </InputGroupButton>
+              ) : (
+                <InputGroupButton
+                  type="submit"
+                  size="icon-sm"
+                  variant="default"
+                  className="ms-auto rounded-full"
+                  aria-label="Send"
+                  disabled={!text.trim()}
+                >
+                  <ArrowUp />
+                </InputGroupButton>
+              )}
+            </InputGroupAddon>
+          </InputGroup>
+        </form>
+      </div>
+    </div>
   )
 }

@@ -36,7 +36,12 @@ export const shopRole = (userId: AnyPgColumn = users.id) =>
 /** The shops a person belongs to, with their role in each, for the shop switcher. */
 export async function listShops(db: Db, userId: string): Promise<ShopSummary[]> {
   return db
-    .select({ id: organizations.id, name: organizations.name, role: sql<ShopRole>`${members.role}` })
+    .select({
+      id: organizations.id,
+      name: organizations.name,
+      logo: organizations.logo,
+      role: sql<ShopRole>`${members.role}`,
+    })
     .from(members)
     .innerJoin(organizations, eq(organizations.id, members.organizationId))
     .where(eq(members.userId, userId))

@@ -97,12 +97,14 @@ const TONES: Record<AiTone, string> = {
 }
 
 const BUSINESS_FIELDS: [keyof BusinessProfile, string][] = [
+  ['category', 'Kind of shop'],
   ['about', 'About'],
   ['hours', 'Opening hours'],
   ['location', 'Location'],
   ['contact', 'Contact'],
   ['delivery', 'Delivery'],
   ['payments', 'Payment'],
+  ['returns', 'Returns and exchanges'],
 ]
 
 /** The parts of the prompt the shop owner controls in Settings → AI assistant. */

@@ -30,6 +30,7 @@ import { labelRoutes } from './routes/labels.ts'
 import { learningRoutes } from './routes/learning.ts'
 import { apiTokenRoutes, mcpEndpoint } from './routes/mcp.ts'
 import { notificationRoutes } from './routes/notifications.ts'
+import { onboardingRoutes } from './routes/onboarding.ts'
 import { orderRoutes } from './routes/orders.ts'
 import { payRoutes } from './routes/pay.ts'
 import { paymentRoutes } from './routes/payments.ts'
@@ -198,6 +199,7 @@ app.route('/api/orders', orderRoutes({ db, boss }))
 app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
+app.route('/api/onboarding', onboardingRoutes({ db }))
 app.route('/api/notifications', notificationRoutes({ db }))
 app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))

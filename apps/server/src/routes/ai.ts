@@ -6,15 +6,15 @@ import {
   streamShopAssistant,
   streamTestReply,
   testEmbedder,
-  testPhotoModel,
   testModel,
+  testPhotoModel,
   toAISdkStream,
 } from '@omni/ai'
 import {
   type AiSettingsRow,
   aiModelReady,
-  aiPhotoReady,
   aiMonthStatus,
+  aiPhotoReady,
   aiSettings,
   aiUsageReport,
   clearAiLimitCache,
@@ -28,12 +28,14 @@ import {
   sql,
 } from '@omni/db'
 import {
+  AI_QUICK_SETUPS,
   type AiSettings,
   aiChecksBody,
-  aiPhotoBody,
   aiEmbeddingBody,
   aiLimitBody,
   aiModelBody,
+  aiPhotoBody,
+  aiQuickSetupBody,
   aiVoiceBody,
   modelPriceBody,
   rewriteBody,
@@ -46,6 +48,7 @@ import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { markTried } from './onboarding.ts'
 
 const toSettings = (row: AiSettingsRow): AiSettings => ({
   enabled: row.enabled,
@@ -256,6 +259,56 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
   })
 
+  // One key for every job (setup's "Connect AI"): checks writing and photos with it, then saves it once as the
+  // writing key. Photos, search and voice notes reuse a writing key of the same provider, so nothing is copied.
+  app.post('/quick-setup', can('update', 'Workspace'), zValidator('json', aiQuickSetupBody), async (c) => {
+    const { provider, apiKey } = c.req.valid('json')
+    const preset = AI_QUICK_SETUPS.find((p) => p.id === provider)
+    if (!preset) return c.json({ ok: false, error: 'Pick a provider' }, 400)
+    const writing: `${string}/${string}` = `${provider}/${preset.writing}`
+    const photos: `${string}/${string}` = `${provider}/${preset.photos}`
+    try {
+      await testModel({ id: writing, apiKey })
+    } catch (err) {
+      return c.json({ ok: false, error: modelError(err) })
+    }
+    try {
+      await testPhotoModel({ id: photos, apiKey })
+    } catch (err) {
+      return c.json({ ok: false, error: `Writing works, but photos didn't: ${modelError(err)}` })
+    }
+    const [row] = await db
+      .update(aiSettings)
+      .set({
+        provider,
+        model: preset.writing,
+        baseUrl: null,
+        apiKeyEncrypted: encryptSecret(apiKey),
+        apiKeyHint: apiKey.slice(-4),
+        photoProvider: provider,
+        photoModel: preset.photos,
+        photoKeyEncrypted: null,
+        photoKeyHint: null,
+        embeddingProvider: provider,
+        embeddingModel: preset.search,
+        embeddingBaseUrl: null,
+        embeddingKeyEncrypted: null,
+        embeddingKeyHint: null,
+        ...(preset.voice
+          ? {
+              voiceProvider: provider as 'openai',
+              voiceModel: preset.voice,
+              voiceKeyEncrypted: null,
+              voiceKeyHint: null,
+            }
+          : {}),
+      })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json({ ok: true, settings: toSettings(row) })
+  })
+
   // Photos: the vision model. A key typed here is saved; otherwise a saved key of the same provider is reused.
   app.put('/photos', can('update', 'Workspace'), zValidator('json', aiPhotoBody), async (c) => {
     const { provider, model, apiKey } = c.req.valid('json')
@@ -281,7 +334,11 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const { provider, model, apiKey } = c.req.valid('json')
     if (!provider || !model) return c.json({ ok: false, error: 'Choose a provider and model' })
     const saved = await getAiSettings(db)
-    const stored = photoKeyOf({ ...saved, photoProvider: provider, photoKeyEncrypted: provider === saved.photoProvider ? saved.photoKeyEncrypted : null })
+    const stored = photoKeyOf({
+      ...saved,
+      photoProvider: provider,
+      photoKeyEncrypted: provider === saved.photoProvider ? saved.photoKeyEncrypted : null,
+    })
     const key = apiKey ?? (stored ? decryptSecret(stored) : undefined)
     if (!key) return c.json({ ok: false, error: 'Paste your API key' })
     try {
@@ -359,6 +416,8 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const { stream, photos } = await streamTestReply(turnsFrom(messages))
     return uiStream(messages, stream, (writer) => {
       if (photos.length) writer.write({ type: 'data-photos', data: photos })
+      // A finished test reply ticks off "Try it" in setup.
+      void markTried(db).catch((err) => console.warn('[onboarding] try not saved:', err))
     })
   })
 

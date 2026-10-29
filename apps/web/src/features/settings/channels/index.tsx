@@ -7,7 +7,7 @@ import {
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Copy, ExternalLink, Mail, MessageCircle, Plus, Sparkles } from 'lucide-react'
+import { Copy, ExternalLink, type LucideIcon, Mail, MessageCircle, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -51,63 +51,12 @@ const copy = (text: string, label: string) =>
 const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_120px_130px]'
 
 export function SettingsChannels() {
-  const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
-  const [creating, setCreating] = useState(false)
-  const [connecting, setConnecting] = useState<{ channel: MetaChannel; accountId?: string } | null>(null)
-  const [connectingEmail, setConnectingEmail] = useState(false)
-  const ability = useAbility()
-
   return (
     <ContentSection
       title="Channels"
       desc="Where customers reach you. Every channel lands in the same inbox, and you choose where the AI replies on its own."
-      action={
-        ability.can('create', 'Inbox') && (
-          <Button onClick={() => setCreating(true)} className="max-md:h-10">
-            <Plus data-icon="inline-start" />
-            Add website chat
-          </Button>
-        )
-      }
     >
-      {isPending && <Skeleton className="h-48 w-full rounded-xl" />}
-      {!isPending && (
-        <SettingsBox>
-          <div className={cn(COLS, 'h-8.5 bg-sidebar px-4 text-xs text-muted-foreground')}>
-            <span>Channel</span>
-            <span className="hidden text-end md:block">Chats, 30 days</span>
-            <span className="text-end">AI replies</span>
-          </div>
-          {inboxes.map((inbox) => (
-            <ChannelRow
-              key={inbox.id}
-              inbox={inbox}
-              onConnect={(channel) => setConnecting({ channel, accountId: inbox.externalAccountId })}
-            />
-          ))}
-          {META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
-            <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting({ channel: ch })} />
-          ))}
-          {ability.can('create', 'Inbox') && (
-            <div className="flex items-center gap-3 border-t px-4 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-input text-muted-foreground">
-                <Mail className="size-4" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium text-foreground">
-                  {inboxes.some((i) => i.channel === 'email') ? 'Another mailbox' : 'Email'}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Your shop mailbox on Gmail, Zoho or your own domain
-                </span>
-              </span>
-              <Button variant="outline" size="sm" onClick={() => setConnectingEmail(true)}>
-                Connect
-              </Button>
-            </div>
-          )}
-        </SettingsBox>
-      )}
+      <ChannelList />
       <div className="flex gap-2.5 rounded-[10px] border border-ai-border bg-ai-soft p-3 text-foreground">
         <Sparkles className="mt-0.5 size-3.5 shrink-0 text-ai" />
         <span className="text-pretty">
@@ -115,10 +64,85 @@ export function SettingsChannels() {
           WhatsApp, Instagram and Messenger.
         </span>
       </div>
+    </ContentSection>
+  )
+}
+
+/** Connected channels and the ones still to connect, with their connect dialogs. Also used in setup. */
+export function ChannelList() {
+  const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
+  const [creating, setCreating] = useState(false)
+  const [connecting, setConnecting] = useState<{ channel: MetaChannel; accountId?: string } | null>(null)
+  const [connectingEmail, setConnectingEmail] = useState(false)
+  const ability = useAbility()
+
+  if (isPending) return <Skeleton className="h-48 w-full rounded-xl" />
+  return (
+    <>
+      <SettingsBox>
+        <div className={cn(COLS, 'h-8.5 bg-sidebar px-4 text-xs text-muted-foreground')}>
+          <span>Channel</span>
+          <span className="hidden text-end md:block">Chats, 30 days</span>
+          <span className="text-end">AI replies</span>
+        </div>
+        {inboxes.map((inbox) => (
+          <ChannelRow
+            key={inbox.id}
+            inbox={inbox}
+            onConnect={(channel) => setConnecting({ channel, accountId: inbox.externalAccountId })}
+          />
+        ))}
+        {META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
+          <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting({ channel: ch })} />
+        ))}
+        {ability.can('create', 'Inbox') && (
+          <>
+            <AddRow
+              icon={Mail}
+              title={inboxes.some((i) => i.channel === 'email') ? 'Another mailbox' : 'Email'}
+              hint="Your shop mailbox on Gmail, Zoho or your own domain"
+              onAdd={() => setConnectingEmail(true)}
+            />
+            <AddRow
+              icon={MessageCircle}
+              title={inboxes.some((i) => i.channel === 'widget') ? 'Another website chat' : 'Website chat'}
+              hint="A chat bubble on your website. Ready in a minute, no approval needed"
+              onAdd={() => setCreating(true)}
+            />
+          </>
+        )}
+      </SettingsBox>
       <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
       <ConnectDialog target={connecting} onClose={() => setConnecting(null)} />
       <EmailDialog open={connectingEmail} onOpenChange={setConnectingEmail} />
-    </ContentSection>
+    </>
+  )
+}
+
+function AddRow({
+  icon: Icon,
+  title,
+  hint,
+  onAdd,
+}: {
+  icon: LucideIcon
+  title: string
+  hint: string
+  onAdd: () => void
+}) {
+  return (
+    <div className="flex items-center gap-3 border-t px-4 py-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-input text-muted-foreground">
+        <Icon className="size-4" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium text-foreground">{title}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      </span>
+      <Button variant="outline" size="sm" onClick={onAdd}>
+        Connect
+      </Button>
+    </div>
   )
 }
 

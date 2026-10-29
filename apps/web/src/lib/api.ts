@@ -7,6 +7,7 @@ import type {
   AiMonthStatus,
   AiPermissions,
   AiPhotoBody,
+  AiQuickSetupBody,
   AiRunExplanation,
   AiSettings,
   AiTool,
@@ -47,6 +48,7 @@ import type {
   FollowUpItem,
   GoalItem,
   ImportContactsBody,
+  ImportProductsBody,
   InboxItem,
   KnowledgeSource,
   KnowledgeSourceDetail,
@@ -58,6 +60,7 @@ import type {
   MessageTemplate,
   ModelPriceBody,
   NotificationList,
+  OnboardingStatus,
   OrderActionBody,
   OrderStatus,
   OrderView,
@@ -818,3 +821,23 @@ export const connectedAppsQuery = queryOptions({
 export const disconnectApp = (id: string) => request<{ ok: true }>(`/agent-tokens/apps/${id}`, { method: 'DELETE' })
 
 export const revokeAgentToken = (id: string) => request<{ ok: true }>(`/agent-tokens/${id}`, { method: 'DELETE' })
+
+export const onboardingQuery = queryOptions({
+  queryKey: ['onboarding'],
+  queryFn: () => request<OnboardingStatus>('/onboarding'),
+})
+
+export const completeOnboarding = () => request<OnboardingStatus>('/onboarding/complete', { method: 'POST' })
+export const passTeamStep = () => request<OnboardingStatus>('/onboarding/team', { method: 'POST' })
+
+export const aiQuickSetup = (body: AiQuickSetupBody) =>
+  request<{ ok: true; settings: AiSettings } | { ok: false; error: string }>('/ai/quick-setup', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const importProducts = (body: ImportProductsBody) =>
+  request<{ products: number; photos: number; photosSkipped: number }>('/products/import', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })

@@ -168,7 +168,7 @@ export const SHOP_ROLES = ['owner', 'admin', 'agent'] as const
 export type ShopRole = (typeof SHOP_ROLES)[number]
 
 /** A shop the signed-in person belongs to, for the shop switcher. */
-export type ShopSummary = { id: string; name: string; role: ShopRole }
+export type ShopSummary = { id: string; name: string; logo: string | null; role: ShopRole }
 
 /** Someone on the current shop's team, for Settings → Team. */
 export type ShopTeammate = {
@@ -802,6 +802,8 @@ export type AutoAssignMode = (typeof AUTO_ASSIGN_MODES)[number]
 
 export type WorkspaceSettings = {
   name: string
+  /** The shop's logo, an /uploads path. */
+  logo: string | null
   currency: string
   deliveryFee: number
   /** IANA zone the shop works in, e.g. "Asia/Kathmandu". Opening hours use it. */
@@ -814,6 +816,7 @@ export type WorkspaceSettings = {
   maxOpenChats: number
   /** No messages the AI starts itself (follow-ups) between these local times. */
   quietHours: QuietHours
+  onboarding: OnboardingState
 }
 
 export type QuietHours = { from: string; to: string }
@@ -860,6 +863,10 @@ export function shopStatus(hours: BusinessHours, timezone: string, now = new Dat
 export const workspaceSettingsBody = z
   .object({
     name: z.string().trim().min(1).max(80),
+    logo: z
+      .string()
+      .regex(/^\/uploads\/[\w.-]+$/, 'Upload the logo first')
+      .nullable(),
     currency: z
       .string()
       .trim()
@@ -1194,12 +1201,14 @@ export type AiTone = (typeof AI_TONES)[number]
 
 /** Facts about the shop the AI can quote. Every field is optional free text. */
 export const businessProfileBody = z.object({
+  category: z.string().max(80).optional(),
   about: z.string().max(2000).optional(),
   hours: z.string().max(500).optional(),
   location: z.string().max(500).optional(),
   contact: z.string().max(500).optional(),
   delivery: z.string().max(2000).optional(),
   payments: z.string().max(1000).optional(),
+  returns: z.string().max(1000).optional(),
 })
 export type BusinessProfile = z.infer<typeof businessProfileBody>
 
@@ -2370,3 +2379,96 @@ export type ConnectedAppItem = {
   scope: 'read' | 'write'
   createdAt: string
 }
+
+// --- Onboarding ----------------------------------------------------------------------------------
+
+export const ONBOARDING_STEPS = ['shop', 'selling', 'ai', 'products', 'channel', 'try', 'team', 'live'] as const
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
+
+/** Where a new shop's setup stands: each step is done when its data exists, never by ticking it off. */
+export type OnboardingStatus = {
+  done: Record<OnboardingStep, boolean>
+  /** Set once the owner turned the AI on at the end; the shop then opens on the inbox. */
+  completed: boolean
+}
+
+/** Saved on the shop: the test chat got a reply, the team step was passed, and setup finished. */
+export type OnboardingState = { triedAt?: string; teamAt?: string; completedAt?: string }
+
+/** Kinds of shop offered in setup; anything else is typed in. The AI reads the label. */
+export const SHOP_CATEGORIES = [
+  'Clothing & fashion',
+  'Beauty & personal care',
+  'Electronics & gadgets',
+  'Food & groceries',
+  'Home & living',
+  'Handicrafts & gifts',
+  'Jewellery & accessories',
+  'Health & wellness',
+  'Kids & toys',
+  'Books & stationery',
+  'Sports & outdoors',
+] as const
+
+/**
+ * One key, every AI job: the models each provider runs for writing, photos, search and voice notes. A job left out
+ * isn't covered by that provider's key yet and can be set up later in Settings.
+ */
+export const AI_QUICK_SETUPS = [
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    note: 'One key for everything. About 5% extra.',
+    keyUrl: 'https://openrouter.ai/keys',
+    writing: 'deepseek/deepseek-v4-flash',
+    photos: 'openai/gpt-5.4-mini',
+    search: 'openai/text-embedding-3-small',
+    voice: null,
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    note: 'Writing, photos, search and voice notes.',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    writing: 'gpt-5.4-mini',
+    photos: 'gpt-5.4-mini',
+    search: 'text-embedding-3-small',
+    voice: 'gpt-4o-mini-transcribe',
+  },
+  {
+    id: 'google',
+    label: 'Google Gemini',
+    note: 'Writing, photos and search.',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    writing: 'gemini-3.1-flash-lite',
+    photos: 'gemini-3.1-flash-lite',
+    search: 'gemini-embedding-001',
+    voice: null,
+  },
+] as const
+export type AiQuickSetupId = (typeof AI_QUICK_SETUPS)[number]['id']
+
+export const aiQuickSetupBody = z.object({
+  provider: z.enum(AI_QUICK_SETUPS.map((p) => p.id) as [AiQuickSetupId, ...AiQuickSetupId[]]),
+  apiKey: z.string().trim().min(8).max(400),
+})
+export type AiQuickSetupBody = z.infer<typeof aiQuickSetupBody>
+
+export const MAX_IMPORT_PRODUCTS = 500
+
+/** Products from a spreadsheet: rows with the same name are one product's variants. Photo links are fetched. */
+export const importProductsBody = z.object({
+  products: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(200),
+        description: z.string().trim().max(2000).optional(),
+        category: z.string().trim().max(60).optional(),
+        imageUrls: z.array(z.url().max(1000)).max(3).default([]),
+        variants: z.array(variantInput).min(1).max(100),
+      }),
+    )
+    .min(1)
+    .max(MAX_IMPORT_PRODUCTS),
+})
+export type ImportProductsBody = z.input<typeof importProductsBody>

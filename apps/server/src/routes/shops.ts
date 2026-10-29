@@ -33,7 +33,7 @@ export function shopRoutes({ db }: { db: Db }) {
       await db.update(workspaceSettings).set({ name, ...(currency && { currency }), ...(timezone && { timezone }) })
       await installRoutines()
     })
-    return c.json({ id: created.id, name: created.name, role: 'owner' } satisfies ShopSummary, 201)
+    return c.json({ id: created.id, name: created.name, logo: null, role: 'owner' } satisfies ShopSummary, 201)
   })
 
   return app

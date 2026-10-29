@@ -1,0 +1,83 @@
+import {
+  aiModelReady,
+  aiPhotoReady,
+  aiSettings,
+  clearAiSettingsCache,
+  type Db,
+  getAiSettings,
+  getWorkspace,
+  inboxes,
+  members,
+  products,
+  sql,
+  workspaceSettings,
+} from '@omni/db'
+import type { OnboardingStatus } from '@omni/shared'
+import { Hono } from 'hono'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+
+/** Each step is done when its data exists, so setup done elsewhere (Settings, another tab) counts too. */
+export async function onboardingStatus(db: Db): Promise<OnboardingStatus> {
+  const [workspace, ai, [counts]] = await Promise.all([
+    getWorkspace(db),
+    getAiSettings(db),
+    db
+      .select({
+        products: sql<number>`(select count(*) from ${products})::int`,
+        channels: sql<number>`(select count(*) from ${inboxes} where ${inboxes.config}->>'disconnectedAt' is null)::int`,
+        team: sql<number>`(select count(*) from ${members} where ${members.organizationId} = current_setting('app.shop_id', true))::int`,
+      })
+      .from(sql`(select 1) as one`),
+  ])
+  const business = ai.business
+  return {
+    done: {
+      shop: Boolean(business.category?.trim()),
+      selling: Boolean(business.delivery?.trim() && business.payments?.trim()),
+      ai: aiModelReady(ai) && aiPhotoReady(ai),
+      products: (counts?.products ?? 0) > 0,
+      channel: (counts?.channels ?? 0) > 0,
+      try: Boolean(workspace.onboarding.triedAt),
+      team: Boolean(workspace.onboarding.teamAt) || (counts?.team ?? 0) > 1,
+      live: Boolean(workspace.onboarding.completedAt),
+    },
+    completed: Boolean(workspace.onboarding.completedAt),
+  }
+}
+
+/** Notes that the test chat answered, the "Try it" step. */
+export async function markTried(db: Db) {
+  const { onboarding } = await getWorkspace(db)
+  if (onboarding.triedAt) return
+  await db.update(workspaceSettings).set({ onboarding: { ...onboarding, triedAt: new Date().toISOString() } })
+}
+
+export function onboardingRoutes({ db }: { db: Db }) {
+  const app = new Hono<AuthEnv>()
+
+  app.get('/', async (c) => c.json(await onboardingStatus(db)))
+
+  // Teammates are optional: moving past the step counts, with or without adding anyone.
+  app.post('/team', can('update', 'Workspace'), async (c) => {
+    const { onboarding } = await getWorkspace(db)
+    if (!onboarding.teamAt) {
+      await db.update(workspaceSettings).set({ onboarding: { ...onboarding, teamAt: new Date().toISOString() } })
+    }
+    return c.json(await onboardingStatus(db))
+  })
+
+  // The last step: AI replies go on and the shop opens on the inbox from now on. Every earlier step must be done.
+  app.post('/complete', can('update', 'Workspace'), async (c) => {
+    const status = await onboardingStatus(db)
+    const missing = Object.entries(status.done).filter(([step, done]) => step !== 'live' && !done)
+    if (missing.length) return c.json({ error: 'Finish the earlier steps first' }, 400)
+    await db.update(aiSettings).set({ enabled: true })
+    clearAiSettingsCache()
+    const { onboarding } = await getWorkspace(db)
+    await db.update(workspaceSettings).set({ onboarding: { ...onboarding, completedAt: new Date().toISOString() } })
+    return c.json(await onboardingStatus(db))
+  })
+
+  return app
+}

@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
-import { shopsQuery } from '@/lib/api'
+import { onboardingQuery, shopsQuery } from '@/lib/api'
 import { authClient, fetchNeedsSetup } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
 
@@ -12,9 +12,14 @@ export const Route = createFileRoute('/_authenticated')({
       throw redirect({ to: '/sign-in', search: { redirect: location.href } })
     }
     // The server answers with the shop this tab asked for, or the person's last or first shop.
-    const { current } = await context.queryClient.ensureQueryData(shopsQuery)
+    const { shops, current } = await context.queryClient.ensureQueryData(shopsQuery)
     if (!current) throw redirect({ to: '/new-shop' })
     setShopId(current)
+    // A shop that isn't set up yet opens on setup for its owners; agents wait in the inbox.
+    if (shops.find((s) => s.id === current)?.role !== 'agent') {
+      const status = await context.queryClient.ensureQueryData(onboardingQuery)
+      if (!status.completed) throw redirect({ to: '/onboarding' })
+    }
     return { user: data.user }
   },
   component: AuthenticatedLayout,

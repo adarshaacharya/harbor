@@ -25,6 +25,8 @@ import type {
   Learning,
   MessageChecks,
   ModelPrice,
+  OnboardingState,
+  PhotoProviderId,
   QuietHours,
   RoutineChannel,
   RoutineEvent,
@@ -38,7 +40,6 @@ import type {
   SegmentRules,
   SentTemplate,
   TemplateComponent,
-  PhotoProviderId,
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -524,6 +525,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   quietHours: jsonb('quiet_hours').$type<QuietHours>().notNull().default({ from: '21:00', to: '08:00' }),
   /** The next order number; each shop counts from #1001. */
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
+  /** First-run setup: when the test chat got a reply and when the owner finished. */
+  onboarding: jsonb('onboarding').$type<OnboardingState>().notNull().default({}),
   ...timestamps,
 })
 

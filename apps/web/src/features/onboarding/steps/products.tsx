@@ -1,0 +1,220 @@
+import { formatMoney, type ProductItem } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Download, FileSpreadsheet, Plus, Upload, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ProductDialog } from '@/features/products/product-dialog'
+import { ProductThumb } from '@/features/products/product-thumb'
+import { importProducts, onboardingQuery, productsQuery } from '@/lib/api'
+import { readProducts, type SheetResult, TEMPLATE_CSV } from '../spreadsheet'
+import { StepLayout, type StepProps } from '../step-layout'
+
+const priceOf = (p: ProductItem) => {
+  const prices = p.variants.map((v) => v.price)
+  return formatMoney(Math.min(...prices), p.currency)
+}
+
+function downloadTemplate() {
+  const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'products.csv' })
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export function ProductsStep({ currency, onNext, onBack }: StepProps & { currency: string }) {
+  const queryClient = useQueryClient()
+  const { data: products = [], isPending } = useQuery(productsQuery)
+  const [adding, setAdding] = useState(false)
+  const [sheet, setSheet] = useState<(SheetResult & { file: string }) | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  const upload = useMutation({
+    mutationFn: importProducts,
+    onSuccess: async (result) => {
+      setSheet(null)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: productsQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey }),
+      ])
+      toast.success(
+        `Added ${result.products} ${result.products === 1 ? 'product' : 'products'}` +
+          (result.photosSkipped ? `. ${result.photosSkipped} photo links didn’t work.` : ''),
+      )
+    },
+  })
+
+  async function pick(file: File | undefined) {
+    if (!file) return
+    upload.reset()
+    if (!/\.(csv|txt)$/i.test(file.name) && file.type !== 'text/csv') {
+      setSheet({
+        file: file.name,
+        products: [],
+        found: [],
+        skipped: [],
+        error: 'Save it as CSV first: File → Download → CSV.',
+      })
+      return
+    }
+    setSheet({ file: file.name, ...readProducts(await file.text()) })
+  }
+
+  return (
+    <StepLayout
+      title="Add your products"
+      desc="The AI only sells what’s here, at these prices."
+      onBack={onBack}
+      next={{
+        onClick: onNext,
+        disabled: products.length === 0,
+        hint: products.length === 0 ? 'Add at least one product' : undefined,
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="flex items-center gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-primary/10 text-primary">
+            <Plus className="size-4" />
+          </span>
+          <span className="flex flex-col">
+            <span className="font-medium">Add a product</span>
+            <span className="text-sm text-muted-foreground">Name, price, sizes and photos</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          className="flex items-center gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-muted text-foreground">
+            <FileSpreadsheet className="size-4" />
+          </span>
+          <span className="flex flex-col">
+            <span className="font-medium">Upload a spreadsheet</span>
+            <span className="text-sm text-muted-foreground">CSV from Excel or Google Sheets</span>
+          </span>
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept=".csv,text/csv"
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => {
+            void pick(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </div>
+
+      {sheet && (
+        <div className="flex flex-col gap-3 rounded-xl border p-4">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="size-4 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate font-medium">{sheet.file}</span>
+            <Button variant="ghost" size="icon-sm" aria-label="Remove file" onClick={() => setSheet(null)}>
+              <X />
+            </Button>
+          </div>
+          {sheet.error && (
+            <Alert variant={sheet.products.length ? 'default' : 'destructive'}>
+              <AlertDescription>{sheet.error}</AlertDescription>
+            </Alert>
+          )}
+          {sheet.products.length > 0 && (
+            <>
+              <ul className="flex flex-col divide-y rounded-lg border text-sm">
+                {sheet.products.slice(0, 5).map((p) => (
+                  <li key={p.name} className="flex items-center gap-3 px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    <span className="text-muted-foreground">
+                      {p.variants.length > 1 ? `${p.variants.length} options · ` : ''}
+                      {formatMoney(p.variants[0]?.price ?? 0, currency)}
+                    </span>
+                  </li>
+                ))}
+                {sheet.products.length > 5 && (
+                  <li className="px-3 py-2 text-muted-foreground">and {sheet.products.length - 5} more</li>
+                )}
+              </ul>
+              {sheet.skipped.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {sheet.skipped.length} {sheet.skipped.length === 1 ? 'row' : 'rows'} left out (no name or price): row{' '}
+                  {sheet.skipped
+                    .slice(0, 5)
+                    .map((s) => s.row)
+                    .join(', ')}
+                  {sheet.skipped.length > 5 ? '…' : ''}
+                </p>
+              )}
+              {upload.error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{upload.error.message}</AlertDescription>
+                </Alert>
+              )}
+              <Button
+                className="self-start"
+                disabled={upload.isPending}
+                onClick={() => upload.mutate({ products: sheet.products })}
+              >
+                <Upload data-icon="inline-start" />
+                {upload.isPending
+                  ? 'Adding…'
+                  : `Add ${sheet.products.length} ${sheet.products.length === 1 ? 'product' : 'products'}`}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {!sheet && (
+        <button
+          type="button"
+          onClick={downloadTemplate}
+          className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          <Download className="size-3.5" />
+          Sample spreadsheet
+        </button>
+      )}
+
+      {isPending ? (
+        <Skeleton className="h-24 rounded-xl" />
+      ) : (
+        products.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-sm font-medium text-muted-foreground">
+              {products.length} {products.length === 1 ? 'product' : 'products'} added
+            </h2>
+            <ul className="flex flex-col divide-y overflow-hidden rounded-xl border">
+              {products.slice(0, 6).map((p) => (
+                <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <ProductThumb name={p.name} src={p.images[0]} className="size-9 rounded-md" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                  <span className="text-sm text-muted-foreground tabular-nums">{priceOf(p)}</span>
+                </li>
+              ))}
+              {products.length > 6 && (
+                <li className="px-3 py-2.5 text-sm text-muted-foreground">and {products.length - 6} more</li>
+              )}
+            </ul>
+          </section>
+        )
+      )}
+
+      <ProductDialog
+        open={adding}
+        onOpenChange={(open) => {
+          setAdding(open)
+          if (!open) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
+        }}
+      />
+    </StepLayout>
+  )
+}

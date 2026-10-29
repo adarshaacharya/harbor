@@ -79,7 +79,7 @@ const checksProviders = [
 type Row = { slot: ModelSlot; icon: LucideIcon; use: string; value: string; missing?: boolean }
 
 /** The three models the AI uses, each named by its job, edited in a dialog. */
-function ModelList({ settings: s }: { settings: AiSettings }) {
+export function ModelList({ settings: s }: { settings: AiSettings }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<ModelSlot | null>(null)
   // Search, voice notes and photos reuse a saved key when they use the same provider.

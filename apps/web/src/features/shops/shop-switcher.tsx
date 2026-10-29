@@ -21,7 +21,8 @@ import { useSwitchShop } from './use-switch-shop'
 const ROLE_LABEL = { owner: 'Owner', admin: 'Admin', agent: 'Agent' } as const
 
 /** A square with the shop's first letter, so shops are told apart at a glance. */
-function ShopMark({ name, className }: { name: string; className?: string }) {
+function ShopMark({ name, logo, className }: { name: string; logo?: string | null; className?: string }) {
+  if (logo) return <img src={logo} alt="" className={cn('size-5 shrink-0 rounded-[5px] object-cover', className)} />
   return (
     <span
       aria-hidden
@@ -48,7 +49,7 @@ export function ShopSwitcher() {
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger className="-ms-1.5 flex h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-start transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent">
-          {current && <ShopMark name={current.name} className="max-md:hidden" />}
+          {current && <ShopMark name={current.name} logo={current.logo} className="max-md:hidden" />}
           <span className="truncate font-semibold text-foreground md:font-medium">{current?.name ?? ''}</span>
           <ChevronsUpDown className="size-3.5 shrink-0 text-faint-foreground" />
         </DropdownMenuTrigger>
@@ -61,7 +62,7 @@ export function ShopSwitcher() {
                 onClick={() => shop.id !== shopId && void switchShop(shop.id)}
                 className="gap-2.5"
               >
-                <ShopMark name={shop.name} />
+                <ShopMark name={shop.name} logo={shop.logo} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{shop.name}</span>
                   <span className="text-xs text-muted-foreground">{ROLE_LABEL[shop.role]}</span>

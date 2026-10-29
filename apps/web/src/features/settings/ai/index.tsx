@@ -29,14 +29,14 @@ const TONES: Record<AiTone, { label: string; sample: string }> = {
   casual: { label: 'Casual', sample: 'Hey! Yep, got it in maroon 🔥 want to see it?' },
 }
 
-const LANGUAGES = [
+export const LANGUAGES = [
   { value: 'auto', label: 'Match the customer' },
   { value: 'English', label: 'English' },
   { value: 'Nepali', label: 'Nepali' },
   { value: 'Hindi', label: 'Hindi' },
 ]
 
-const BUSINESS: { key: keyof BusinessProfile; label: string; placeholder: string; long?: boolean }[] = [
+export const BUSINESS: { key: keyof BusinessProfile; label: string; placeholder: string; long?: boolean }[] = [
   {
     key: 'about',
     label: 'About the shop',
@@ -56,6 +56,12 @@ const BUSINESS: { key: keyof BusinessProfile; label: string; placeholder: string
     key: 'payments',
     label: 'Payment',
     placeholder: 'e.g. Cash on delivery, eSewa, Khalti or bank transfer.',
+    long: true,
+  },
+  {
+    key: 'returns',
+    label: 'Returns and exchanges',
+    placeholder: 'e.g. Exchange within 7 days if unused, with the tag on. No refunds on sale items.',
     long: true,
   },
 ]

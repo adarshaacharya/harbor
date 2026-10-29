@@ -7,15 +7,18 @@ import { submitWith, useAppForm } from '@/components/form'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { LogoUpload } from '@/features/shops/logo-upload'
 import { useAbility } from '@/hooks/use-ability'
 import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
+import { CurrencyPicker } from './currency-picker'
 import { browserZone, TimezonePicker } from './timezone-picker'
 
 const rules = workspaceSettingsBody.shape
 
 // The delivery charge is typed as text so "12." survives while typing, then checked as a number.
 const shopForm = z.object({
+  logo: rules.logo.unwrap(),
   name: rules.name.unwrap(),
   currency: rules.currency.unwrap(),
   deliveryFee: z
@@ -50,6 +53,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
   })
   const form = useAppForm({
     defaultValues: {
+      logo: settings.logo,
       name: settings.name,
       currency: settings.currency,
       deliveryFee: String(settings.deliveryFee),
@@ -59,6 +63,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
     validators: { onChange: shopForm },
     onSubmit: async ({ value }) => {
       await save.mutateAsync({
+        logo: value.logo,
         name: value.name.trim(),
         currency: value.currency,
         deliveryFee: Number(value.deliveryFee) || 0,
@@ -75,6 +80,14 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex max-w-lg flex-col gap-6">
         <FieldGroup>
+          <form.AppField name="logo">
+            {(field) => (
+              <Field>
+                <FieldLabel>Logo</FieldLabel>
+                <LogoUpload value={field.state.value} onChange={field.handleChange} disabled={!canEdit} />
+              </Field>
+            )}
+          </form.AppField>
           <form.AppField name="name">
             {(field) => (
               <field.TextField
@@ -86,22 +99,18 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
             )}
           </form.AppField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <form.AppField
-              name="currency"
-              listeners={{
-                onChange: ({ value, fieldApi }) => {
-                  const code = value.toUpperCase().replace(/[^A-Z]/g, '')
-                  if (code !== value) fieldApi.setValue(code)
-                },
-              }}
-            >
+            <form.AppField name="currency">
               {(field) => (
-                <field.TextField
-                  label="Currency"
-                  maxLength={3}
-                  disabled={!canEdit}
-                  description="Three-letter code, e.g. NPR, INR, USD. Used for new products."
-                />
+                <Field>
+                  <FieldLabel htmlFor="currency">Currency</FieldLabel>
+                  <CurrencyPicker
+                    id="currency"
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    disabled={!canEdit}
+                  />
+                  <FieldDescription>Used for new products.</FieldDescription>
+                </Field>
               )}
             </form.AppField>
             <form.AppField

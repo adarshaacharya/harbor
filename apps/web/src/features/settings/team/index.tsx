@@ -46,8 +46,8 @@ import { addTeammate, removeTeammate, resetTeammatePassword, setTeammateRole, te
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 
-const roleLabel: Record<ShopRole, string> = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
-const roleHelp: Record<ShopRole, string> = {
+export const roleLabel: Record<ShopRole, string> = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
+export const roleHelp: Record<ShopRole, string> = {
   owner: 'Everything an admin can do, plus adding and removing other owners.',
   admin: 'Manages the team, channels, products and settings.',
   agent: 'Answers conversations, takes over from the AI and confirms orders.',
@@ -257,7 +257,7 @@ function MemberRow({ member, myRole }: { member: ShopTeammate; myRole: string })
   )
 }
 
-function AddTeammateDialog({
+export function AddTeammateDialog({
   open,
   onOpenChange,
   myRole,
