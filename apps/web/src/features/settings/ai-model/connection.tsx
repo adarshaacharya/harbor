@@ -48,7 +48,11 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
             <OneKeyPanel settings={settings} service={service} canEdit={canEdit} />
           </div>
         ) : canEdit ? (
-          <div className="rounded-xl border p-4">
+          <div className="flex flex-col gap-3 rounded-xl border p-4">
+            {/* Picking this way changes nothing on its own; connecting a key does. */}
+            {settings.modelReady && (
+              <p className="text-sm text-muted-foreground">Your current models keep working until you connect.</p>
+            )}
             <OneKeyConnect />
           </div>
         ) : (
