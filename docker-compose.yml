@@ -50,10 +50,11 @@ services:
     networks: [sandbox]
     read_only: true
     tmpfs:
-      - /work:size=2g,mode=1777
+      - /work:size=2g,mode=0711
       - /tmp:size=256m
     cap_drop: [ALL]
-    cap_add: [SETUID, SETGID, CHOWN, KILL]
+    # The runner manages each session's folder and user; jobs drop all of it when they switch to that user.
+    cap_add: [SETUID, SETGID, CHOWN, KILL, DAC_OVERRIDE, FOWNER]
     security_opt: [no-new-privileges:true]
     pids_limit: 256
     mem_limit: 2g
