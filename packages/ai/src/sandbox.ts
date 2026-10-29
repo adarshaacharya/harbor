@@ -144,6 +144,10 @@ const sandboxById = (id: string) => {
 }
 const sandboxFor = (requestContext: RequestContext) => sandboxById(sessionOf(requestContext))
 
+/** A file from the teammate's sandbox, for tools that act on what the sandbox worked out. */
+export const readSandboxFile = (requestContext: RequestContext, path: string) =>
+  sandboxFor(requestContext).readFile(path)
+
 /** Files the teammate attached in the assistant chat, put in data/inbox/ of their sandbox for the AI to read. */
 export async function putInSandbox(userId: string, files: { name: string; bytes: Uint8Array }[]) {
   if (!files.length) return

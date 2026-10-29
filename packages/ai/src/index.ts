@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
@@ -289,6 +290,7 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
+  requestContext.set('turnId', randomUUID())
   const result = await getMastra().getAgentById('shop-assistant').generate(history, { requestContext, maxSteps: 8 })
   const text = result.steps
     .map((s) => s.text?.trim())
@@ -310,6 +312,7 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
+  requestContext.set('turnId', randomUUID())
   // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
   return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 16 })
 }

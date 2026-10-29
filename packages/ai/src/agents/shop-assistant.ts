@@ -25,7 +25,7 @@ import { z } from 'zod'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
-import { copyToSandbox, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
+import { copyToSandbox, readSandboxFile, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
@@ -34,6 +34,8 @@ export type AssistantContext = {
   userName: string
   role: string
   queue: { send(name: string, data: object, options?: object): Promise<unknown> }
+  /** One per message from the teammate, so a bulk change can't be previewed and applied in the same turn. */
+  turnId?: string
 }
 
 type Ctx = { requestContext?: { get(key: string): unknown } }
@@ -340,6 +342,166 @@ const updatePrice = createTool({
   },
 })
 
+/** The most changes one approval applies. */
+const MAX_BULK = 500
+/**
+ * The bulk change each teammate was last shown, exactly as checked. Applying uses this saved list, not the file
+ * again, and only from a later turn: the owner approves what they saw, and the AI can't preview and apply at once.
+ */
+type PendingChange = { id: string; name: string; to: number }
+const pending = new Map<string, { kind: 'price' | 'stock'; changes: PendingChange[]; turn: string; at: number }>()
+const PREVIEW_TTL_MS = 30 * 60_000
+
+/** Tells the assistant a bulk preview is waiting, since the chat history it sees is text only. */
+function waitingChange(user: string) {
+  const shown = pending.get(user)
+  if (!shown || Date.now() - shown.at > PREVIEW_TTL_MS) return ''
+  const names = shown.changes.slice(0, 5).map((c) => c.name)
+  return `A bulk ${shown.kind} change of ${shown.changes.length} variants (${names.join(', ')}${shown.changes.length > 5 ? ', …' : ''}) is waiting for the owner's answer. If their latest message says yes, call apply-changes with only confirmed=true, nothing else first. If they want something different, preview the new changes instead.`
+}
+
+/** A small CSV reader for the change files the sandbox writes (quoted cells allowed). */
+function parseCsv(text: string) {
+  const rowsOut: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else if (ch === '"') quoted = false
+      else cell += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') {
+      row.push(cell)
+      cell = ''
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      row.push(cell)
+      if (row.some((c) => c.trim())) rowsOut.push(row)
+      row = []
+      cell = ''
+    } else cell += ch
+  }
+  row.push(cell)
+  if (row.some((c) => c.trim())) rowsOut.push(row)
+  return rowsOut
+}
+
+const applyChanges = createTool({
+  id: 'apply-changes',
+  description:
+    'Many price or stock changes at once. Preview: confirmed=false with a CSV your sandbox wrote (columns ' +
+    'variant_id and new_price, or new_stock); every row is checked against the catalogue and the owner sees the ' +
+    'list. After their clear yes in the next message: confirmed=true alone applies exactly that list.',
+  inputSchema: z.object({
+    file: z
+      .string()
+      .regex(/^out\/[\w.-]{1,80}\.csv$/, 'A CSV in out/')
+      .optional()
+      .describe('For the preview'),
+    kind: z.enum(['price', 'stock']).optional().describe('For the preview'),
+    confirmed,
+  }),
+  execute: async ({ file, kind, confirmed: yes }, context) => {
+    if (!allowed(context, 'update', 'Product'))
+      return { ok: false, error: 'You do not have permission to change products' }
+    if (!context.requestContext) return { ok: false, error: 'No sandbox for this chat' }
+    const user = who(context).id
+    const turn = String(context.requestContext.get('turnId') ?? '')
+
+    if (yes) {
+      const shown = pending.get(user)
+      if (!shown || Date.now() - shown.at > PREVIEW_TTL_MS) {
+        return { ok: false, error: 'There are no previewed changes to apply. Preview them first.' }
+      }
+      if (!turn || shown.turn === turn) {
+        return {
+          ok: false,
+          error: 'The owner hasn’t seen this preview yet. Show it and wait for their yes in the next message.',
+        }
+      }
+      pending.delete(user)
+      await db().transaction(async (tx) => {
+        for (const c of shown.changes) {
+          await tx
+            .update(productVariants)
+            .set(shown.kind === 'price' ? { price: c.to } : { stock: c.to })
+            .where(eq(productVariants.id, c.id))
+        }
+      })
+      return {
+        ok: true,
+        done: `${shown.changes.length} ${shown.kind === 'price' ? 'prices' : 'stock counts'} changed.`,
+        link: '/products',
+      }
+    }
+
+    if (!file || !kind) return { ok: false, error: 'Give the file and whether it changes prices or stock' }
+    let text: string
+    try {
+      text = (await readSandboxFile(context.requestContext as never, file)).toString('utf8')
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Could not read the file' }
+    }
+    const [header, ...lines] = parseCsv(text)
+    const column = kind === 'price' ? 'new_price' : 'new_stock'
+    const idAt = header?.findIndex((h) => h.trim().toLowerCase() === 'variant_id') ?? -1
+    const valueAt = header?.findIndex((h) => h.trim().toLowerCase() === column) ?? -1
+    if (idAt < 0 || valueAt < 0) return { ok: false, error: `The CSV needs the columns variant_id and ${column}` }
+    if (lines.length === 0) return { ok: false, error: 'The file has no changes' }
+    if (lines.length > MAX_BULK) return { ok: false, error: `At most ${MAX_BULK} changes at once` }
+
+    const wanted = new Map<string, number>()
+    const problems: string[] = []
+    for (const [i, line] of lines.entries()) {
+      const id = (line[idAt] ?? '').trim()
+      const value = Number((line[valueAt] ?? '').trim())
+      const valid =
+        kind === 'price'
+          ? Number.isFinite(value) && value >= 0 && value <= 10_000_000
+          : Number.isInteger(value) && value >= 0 && value <= 100_000
+      if (!z.uuid().safeParse(id).success || !valid) problems.push(`row ${i + 2}`)
+      else wanted.set(id, value)
+    }
+    // Only this shop's variants come back (row-level security), so another shop's ids just don't match.
+    const found = wanted.size
+      ? await rows<{ id: string; name: string; price: number; stock: number; currency: string }>(
+          sql`select v.id::text as id, p.name || ' (' || v.label || ')' as name, v.price::float as price, v.stock,
+            p.currency from product_variants v join products p on p.id = v.product_id
+            where v.id in (${sql.join(
+              [...wanted.keys()].map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})`,
+        )
+      : []
+    const unknown = wanted.size - found.length
+    const changes = found
+      .map((v) => {
+        const to = wanted.get(v.id) as number
+        return { id: v.id, name: v.name, from: kind === 'price' ? v.price : v.stock, to, currency: v.currency }
+      })
+      .filter((c) => c.from !== c.to)
+      .sort((a, b) => a.name.localeCompare(b.name))
+    if (changes.length === 0) return { ok: false, error: 'Nothing would change' }
+    const show = (n: number, currency: string) => (kind === 'price' ? formatMoney(n, currency) : String(n))
+    const skipped = [
+      ...(problems.length ? [`${problems.length} rows not understood (${problems.slice(0, 5).join(', ')})`] : []),
+      ...(unknown ? [`${unknown} variants not in this shop`] : []),
+    ]
+    pending.set(user, { kind, changes: changes.map(({ id, name, to }) => ({ id, name, to })), turn, at: Date.now() })
+    return {
+      ...preview(
+        `${kind === 'price' ? 'Change' : 'Set stock of'} ${changes.length} ${changes.length === 1 ? 'variant' : 'variants'}.${skipped.length ? ` Left out: ${skipped.join('; ')}.` : ''}`,
+      ),
+      changes: changes.map((c) => ({ name: c.name, from: show(c.from, c.currency), to: show(c.to, c.currency) })),
+    }
+  },
+})
+
 const orderAction = createTool({
   id: 'update-order',
   description: 'Confirm a pending order (takes stock off) or mark an order paid.',
@@ -453,8 +615,9 @@ export function shopAssistant(database: Db = getDb()) {
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, AI switch, messaging a customer, routines): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
-        'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop: to apply changes it worked out (new prices, stock), use your change tools with a preview as usual.',
+        'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then apply-changes with confirmed=false: its checked preview shows the owner every change, so do not write your own table of new values. After their yes in the next message, call apply-changes with just confirmed=true: it applies exactly the list they saw, so do not run the script again. One or two changes: use update-price or update-stock.',
         await shopDataGuide(database, shop.timezone),
+        waitingChange(String(requestContext.get('userId') ?? '')),
         'Reply in the language the user writes in, speaking to them as "you". You cannot change settings beyond your tools; point to the right page instead: AI replies, persona and business details [AI assistant](/settings/ai), [Playbooks](/settings/playbooks), [AI tools](/settings/ai-tools), [Knowledge](/settings/knowledge), [Channels](/settings/channels), [Payments](/settings/payments), [Assignment & hours](/settings/routing), [Team](/settings/team), [Products](/products), [Reports](/reports).',
       ].join('\n')
     },
@@ -473,6 +636,7 @@ export function shopAssistant(database: Db = getDb()) {
       stockLevels,
       updateStock,
       updatePrice,
+      applyChanges,
       orderAction,
       setAi,
       messageCustomer,
