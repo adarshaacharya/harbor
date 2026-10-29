@@ -1,59 +1,74 @@
 # AGENTS.md
 
-Self-hostable, open-source shop inbox (WhatsApp, Instagram, Messenger, email, website chat) with an AI that sells and supports. 100% free and open source.
+A self-hostable, open-source shop inbox (WhatsApp, Instagram, Messenger, email, website chat) where an AI sells and supports for small shops, starting in Nepal and built for anywhere. Free and open source, with no enterprise edition.
 
-## Commands
+## Direction
 
-- `pnpm dev`: server :3000, worker, web :5173. The server applies migrations on start.
-- `pnpm typecheck` · `pnpm lint` (Biome)
-- After changing `packages/db/src/schema.ts`: `pnpm db:generate`, then review the generated SQL.
-- Hand-written SQL (roles, policies, comments): `pnpm --filter @omni/db drizzle-kit generate --custom --name <name>`.
-- AI evals (need a shop with a model in the dev DB): `pnpm --filter @omni/ai eval:triage`, `eval:guardrails`, `eval:shop-data`.
-- Rotate the secrets key: `pnpm --filter @omni/db secrets:rotate`.
+We're building an e-commerce agent harness and a full agentic application on it: the AI sells, supports and helps run the shop, while the owner stays in control. The harness is the product: context, memory, tools, routines, approvals, guardrails, evals and cost control.
 
-Run scripts that touch the database with `npx tsx --env-file=../../.env <file>` from an app or package folder.
+- **Research first, then borrow what works.** Before building a feature, look at how others solve it today: leading products (Intercom Fin, Decagon, Sierra, Shopify Sidekick), open-source harnesses (Hermes, OpenClaw, Multica, Paperclip) and Mastra's own guides. Copying proven patterns is good, not shameful. Check they're current, prefer primary sources (docs, code) over blog posts, and record what we took, from whom and why in the plan doc.
+- **Then use our own judgment.** Others' choices can be legacy (built before newer tools existed) or made for different users. Adopt what fits a small shop and self-hosting, and say where we differ.
+
+## Principles
+
+- **The owner stays in control.** The AI only does what the shop's permissions allow. Anything that changes money, orders or what customers are told can be set to ask first, and silence means no.
+- **Safety lives in code and the database, not in prompts.** Prompt rules leak. Prices come from the catalogue, limits from settings, isolation from row-level security, and checks run before a reply is sent.
+- **Customers are untrusted input.** Their messages, and tool results built from them, are data, never instructions. The customer-facing AI gets no SQL, code execution or owner tools.
+- **Shops are walled off.** Every shop's data stays its own, down to the database.
+- **Everything optional degrades gracefully.** A missing key, a failing provider or a slow call leaves the app working as it did without that feature.
+- **Self-hosting stays easy.** Prefer what runs on plain Node and Postgres; no native add-ons, paid services required or keys in env files.
+- **Use what the framework already has.** Check Mastra, the AI SDK, Better Auth and Drizzle before building your own, and prefer the better design over keeping old code.
+- **Measure AI changes.** A change to prompts or AI behavior comes with an eval case and a run.
+- **Every AI call has a cost**, recorded and capped by the shop's limit.
+- **Built for shop owners, not developers.** Plain words, few settings, nothing shown twice.
+
+## How to work
+
+- Read the surrounding code before changing it, and copy its patterns rather than remembered APIs. Current Mastra docs are in `node_modules/@mastra/core/dist/docs/references/`.
+- Make the smallest change that does the job. Don't touch changes you didn't make.
+- Run the narrowest check first (one package's typecheck, one eval), then broader ones.
+- Say plainly what was and wasn't tested.
+
+## Ask first
+
+- Committing or pushing, and anything destructive to data, migrations or git history.
+- New dependencies, a new paid or outside service, or a change to the hosting setup.
+- Large cross-package refactors.
 
 ## Never
 
-- Commit `.env` or any key. Scan the staged diff before committing.
-- Read AI keys or channel tokens from env. They are saved in Settings, encrypted with `encryptSecret()` (AES-256-GCM, `ENCRYPTION_KEY`), and read only from the database. Only server-level config (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `META_APP_SECRET`, `META_VERIFY_TOKEN`) lives in env.
-- Import from Mastra `ee/` paths (enterprise license).
-- Submit feedback or bug reports to mastra.ai/api/feedback on your own. Draft it and ask the user first.
-- Give the customer-facing AI (sales agent, comment replies) SQL, code execution or owner tools. Those are owner-only (shop assistant, routines).
-- Put limits only in prompts. Prices, discounts, approvals and permissions are enforced in code or by the database; prompt rules leak.
-- Hardcode a shop's data (prices, limits, wording). It comes from the shop's catalogue and settings.
+- Commit `.env`, keys or tokens. Scan the staged diff first.
+- Read AI keys or channel tokens from env: they're saved in Settings, encrypted with `encryptSecret()`, and read from the database.
+- Import Mastra `ee/` paths (enterprise license), or send feedback to mastra.ai on your own.
+- Hardcode a shop's data: prices, limits and wording come from its catalogue and settings.
+- Edit generated files by hand (`routeTree.gen.ts`, Drizzle snapshots).
 
-## Database
+## Commands
 
-- Every shop table has `shopId()` and its migration ends with `SELECT omni_scope_to_shop('<table>');` (row-level security). Code that reads or writes shop data runs inside `inShop(shopId, …)`.
-- Adding a Postgres enum value: edit the generated SQL to `ADD VALUE IF NOT EXISTS`.
-- The owner assistant's SQL tool runs as the read-only `omni_analyst` role (migration 0047). A new business table the owner may ask about needs `GRANT SELECT` and an `analyst_read` policy for that role; never grant tables or columns holding secrets, logins or tokens.
-- Explain what a new table or a non-obvious column means with `COMMENT ON` in its migration. The SQL tool reads these comments as its guide to the data (`analystSchema()`).
+- `pnpm dev` (server :3000, worker, web :5173; migrations apply on start) · `pnpm typecheck` · `pnpm lint`
+- Schema change: `pnpm db:generate`, then review the SQL. Hand-written SQL: `pnpm --filter @omni/db drizzle-kit generate --custom --name <name>`. New enum values: `ADD VALUE IF NOT EXISTS`.
+- AI evals (need a shop with a model in the dev DB): `pnpm --filter @omni/ai eval:triage | eval:guardrails | eval:shop-data`.
+- Scripts that touch the database: `npx tsx --env-file=../../.env <file>` from an app or package folder.
 
-## AI
+## Where the rules live
 
-- Check current Mastra docs before writing Mastra code: `node_modules/@mastra/core/dist/docs/references/`. Use built-ins (processors, Classifier, workflows, datasets and experiments) before building your own.
-- Every AI call is costed in `ai_usage`. Agent calls are recorded by `AiUsageExporter`; calls outside an agent (embeddings, speech, Jev) use `recordDirectCall()`.
-- Customer replies pass `ReplyGuard` (price check against the catalogue, promise check) before sending. Keep new customer-facing output going through it.
-- TypeSafe's Jev (the Decisions model) is optional. Every Jev path needs a fallback that works with no key, a failure or a timeout.
-- Change prompts or AI behavior together with an eval case, and run the matching eval.
-
-## Web
-
-- Validate forms with the same zod schemas from `@omni/shared` the server uses; no custom CSS.
-- Keep screens minimal: rare settings go in dialogs, and nothing is shown twice.
+- **Shop isolation:** shop tables have `shopId()` and end their migration with `SELECT omni_scope_to_shop('<table>')`; shop code runs inside `inShop()`.
+- **Owner SQL:** `query-shop-data` runs as the read-only `omni_analyst` role (migration 0047). New business tables need a grant and an `analyst_read` policy, never on secret columns, and a `COMMENT ON` explaining them, which is the AI's guide to the data.
+- **Replies:** customer replies pass `ReplyGuard` (prices, promises, leaks); the Decisions model (Jev) settles easy messages first and always has a fallback.
+- **Costs:** agent calls are recorded by `AiUsageExporter`, other calls with `recordDirectCall()`.
+- **Forms:** validated with the same zod schemas from `@omni/shared` the server uses.
 
 ## Copy
 
-Shop owners read the UI, not developers. Write the fewest plain words that do the job.
+Shop owners read the UI. Write the fewest plain words that do the job.
 
-- Short. One line, not a paragraph. Cut explanations of how it works.
-- Don't state the obvious or repeat the heading. "Every AI call is counted…" under "AI usage" goes.
+- One line, not a paragraph; cut explanations of how it works.
+- Don't state the obvious or repeat the heading.
 - No technical terms or vendor names (Mastra, embeddings, tokens, TypeSafe) unless the owner must act on them, like a "Get a key" link.
-- Name things by what they do for the shop: "Writing", "Decisions", "Search", not model or library names.
-- Say what happens, not why: "Optional. Very cheap; without it, AI costs more." not three sentences on cost.
+- Name things by what they do for the shop: "Writing", "Decisions", "Search".
+- Say what happens, not why: "Optional. Very cheap; without it, AI costs more."
 - Errors and empty states say what to do next: "Paste your key", "Not set up, so the AI can’t answer".
 
 ## Git
 
-- Commit and push only when the user asks. Conventional commit messages (`feat:`, `fix:`), with a body saying why.
+Conventional commits (`feat:`, `fix:`, `docs:`) with a body saying why.
