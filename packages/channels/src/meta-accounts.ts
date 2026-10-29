@@ -1,3 +1,4 @@
+import { env } from '@omni/env'
 import { createMetaMessagingAdapter } from './meta-messaging.ts'
 import type { ChannelAdapter } from './types.ts'
 import { createWhatsAppAdapter, createWhatsAppTemplates } from './whatsapp.ts'
@@ -5,13 +6,13 @@ import { createWhatsAppAdapter, createWhatsAppTemplates } from './whatsapp.ts'
 type MetaChannel = 'whatsapp' | 'messenger' | 'instagram'
 type Credentials = { accessToken: string; businessAccountId?: string }
 
-const graphVersion = () => process.env.META_GRAPH_VERSION ?? 'v25.0'
+const graphVersion = () => env.META_GRAPH_VERSION
 
 /** A sending adapter for one shop's account, built from its own token. */
 export function metaAdapter(channel: MetaChannel, credentials: Credentials): ChannelAdapter {
   const config = { accessToken: credentials.accessToken, graphVersion: graphVersion() }
   if (channel === 'whatsapp') return createWhatsAppAdapter(config)
-  return createMetaMessagingAdapter(channel, { ...config, publicUrl: process.env.PUBLIC_URL })
+  return createMetaMessagingAdapter(channel, { ...config, publicUrl: env.PUBLIC_URL })
 }
 
 export const whatsAppTemplatesFor = (credentials: Credentials | undefined) =>

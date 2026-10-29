@@ -2,6 +2,7 @@ import { cimd } from '@better-auth/cimd'
 import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { mcp } from '@better-auth/mcp'
 import { getDb, inShop, schema, workspaceSettings } from '@omni/db'
+import { env } from '@omni/env'
 import type { ShopRole, ShopSummary } from '@omni/shared'
 import type { AppAbility } from '@omni/shared/ability'
 import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
@@ -17,8 +18,8 @@ const countUsers = () => db.$count(schema.users)
 
 const SELF_PROTECTED = new Set(['/admin/set-role', '/admin/ban-user', '/admin/remove-user'])
 
-const production = process.env.NODE_ENV === 'production'
-const publicUrl = process.env.PUBLIC_URL ?? 'http://localhost:3000'
+const production = env.NODE_ENV === 'production'
+const publicUrl = env.PUBLIC_URL
 // Where the web app's pages live: the same server in production, the Vite dev server in development.
 const appUrl = production ? publicUrl : 'http://localhost:5173'
 
@@ -82,7 +83,7 @@ export const auth = betterAuth({
     // Public sign-up only exists to create the first admin (unless ALLOW_SIGNUP opens it, for a hosted
     // install where each person starts their own shop); teammates are added by a shop admin.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === '/sign-up/email' && process.env.ALLOW_SIGNUP !== 'true' && (await countUsers()) > 0) {
+      if (ctx.path === '/sign-up/email' && !env.ALLOW_SIGNUP && (await countUsers()) > 0) {
         throw new APIError('FORBIDDEN', { message: 'Sign-up is closed. Ask an admin to add you.' })
       }
       // Admins cannot demote, ban or remove themselves, so the workspace always keeps an admin.

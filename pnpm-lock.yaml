@@ -50,6 +50,9 @@ importers:
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../../packages/env
       '@omni/payments':
         specifier: workspace:*
         version: link:../../packages/payments
@@ -304,6 +307,9 @@ importers:
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../../packages/env
       '@omni/payments':
         specifier: workspace:*
         version: link:../../packages/payments
@@ -350,6 +356,9 @@ importers:
       '@omni/db':
         specifier: workspace:*
         version: link:../db
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
       '@omni/payments':
         specifier: workspace:*
         version: link:../payments
@@ -366,6 +375,9 @@ importers:
 
   packages/channels:
     dependencies:
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
@@ -391,6 +403,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
@@ -411,11 +426,23 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
+  packages/env:
+    dependencies:
+      '@t3-oss/env-core':
+        specifier: 0.13.11
+        version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/payments:
     dependencies:
       '@omni/db':
         specifier: workspace:*
         version: link:../db
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
@@ -434,9 +461,15 @@ importers:
 
   packages/storage:
     dependencies:
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
 
 packages:
 
@@ -2518,6 +2551,23 @@ packages:
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
 
+  '@t3-oss/env-core@0.13.11':
+    resolution: {integrity: sha512-sM7GYY+KL7H/Hl0BE0inWfk3nRHZOLhmVn7sHGxaZt9FAR6KqREXAE+6TqKfiavfXmpRxO/OZ2QgKRd+oiBYRQ==}
+    peerDependencies:
+      arktype: ^2.1.0
+      typescript: '>=5.0.0'
+      valibot: ^1.0.0-beta.7 || ^1.0.0
+      zod: ^3.24.0 || ^4.0.0
+    peerDependenciesMeta:
+      arktype:
+        optional: true
+      typescript:
+        optional: true
+      valibot:
+        optional: true
+      zod:
+        optional: true
+
   '@tabby_ai/hijri-converter@1.0.5':
     resolution: {integrity: sha512-r5bClKrcIusDoo049dSL8CawnHR6mRdDwhlQuIgZRNty68q0x8k3Lf1BtPAMxRf/GgnHBnIO4ujd3+GQdLWzxQ==}
     engines: {node: '>=16.0.0'}
@@ -3026,6 +3076,9 @@ packages:
   atomic-sleep@1.0.0:
     resolution: {integrity: sha512-kNOjDqAh7px0XWNI+4QbzoiR/nTkHAWNud2uvnJquD1/x5a7EQZMJT0AczqK0Qn67oY/TTQ1LbUKajZpp3I9tQ==}
     engines: {node: '>=8.0.0'}
+
+  aws4fetch@1.0.20:
+    resolution: {integrity: sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g==}
 
   babel-dead-code-elimination@1.0.12:
     resolution: {integrity: sha512-GERT7L2TiYcYDtYk1IpD+ASAYXjKbLTDPhBtYj7X1NuRMDTMtAx9kyBenub1Ev41lo91OHCKdmP+egTDmfQ7Ig==}
@@ -6577,6 +6630,11 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  '@t3-oss/env-core@0.13.11(typescript@7.0.2)(zod@4.6.7)':
+    optionalDependencies:
+      typescript: 7.0.2
+      zod: 4.6.7
+
   '@tabby_ai/hijri-converter@1.0.5': {}
 
   '@tailwindcss/node@4.3.3':
@@ -7003,6 +7061,8 @@ snapshots:
       tslib: 2.8.1
 
   atomic-sleep@1.0.0: {}
+
+  aws4fetch@1.0.20: {}
 
   babel-dead-code-elimination@1.0.12:
     dependencies:

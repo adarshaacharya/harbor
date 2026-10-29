@@ -10,6 +10,7 @@ import {
   pushSubscriptions,
   sql,
 } from '@omni/db'
+import { env } from '@omni/env'
 import { describeNotification, notificationPath } from '@omni/shared'
 import webpush from 'web-push'
 
@@ -34,7 +35,7 @@ export async function vapidKeys(db: Db) {
   const admin = await db.execute<{ email: string }>(
     sql`select email from users where role = 'admin' order by created_at limit 1`,
   )
-  const subject = process.env.PUSH_CONTACT ?? `mailto:${admin.rows[0]?.email ?? 'admin@localhost'}`
+  const subject = env.PUSH_CONTACT ?? `mailto:${admin.rows[0]?.email ?? 'admin@localhost'}`
   keys = { publicKey: row.publicKey, privateKey: decryptSecret(row.privateKeyEncrypted), subject }
   return keys
 }

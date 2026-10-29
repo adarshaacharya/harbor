@@ -5,6 +5,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
 import { getDb } from '@omni/db'
+import { env } from '@omni/env'
 import type { Channel } from '@omni/shared'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
@@ -79,8 +80,7 @@ export function runSchedulesHere() {
 /** Mastra instance with storage in the `mastra` Postgres schema, beside the app's own tables. */
 export function getMastra(): Mastra {
   if (!instance) {
-    const connectionString = process.env.DATABASE_URL
-    if (!connectionString) throw new Error('DATABASE_URL is not set')
+    const connectionString = env.DATABASE_URL
     instance = new Mastra({
       agents: {
         salesAgent,

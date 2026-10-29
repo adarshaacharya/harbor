@@ -15,6 +15,7 @@ import {
   messages,
   webhookEvents,
 } from '@omni/db'
+import { env } from '@omni/env'
 import {
   type InboundWebhookJob,
   QUEUES,
@@ -81,7 +82,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
   const messageLimit = rateLimit({ windowMs: 60_000, max: 30 })
   const uploadLimit = rateLimit({ windowMs: 60_000, max: 10 })
   // Forwarding headers are client-controlled unless a trusted proxy (e.g. Cloudflare Tunnel) sets them.
-  const trustProxy = process.env.TRUST_PROXY === 'true'
+  const trustProxy = env.TRUST_PROXY
   const clientIp = (c: Context) =>
     (trustProxy && (c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0]?.trim())) ||
     getConnInfo(c).remote.address ||

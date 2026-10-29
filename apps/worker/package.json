@@ -13,10 +13,11 @@
     "@omni/ai": "workspace:*",
     "@omni/channels": "workspace:*",
     "@omni/db": "workspace:*",
+    "@omni/env": "workspace:*",
+    "@omni/payments": "workspace:*",
     "@omni/shared": "workspace:*",
     "@omni/storage": "workspace:*",
-    "pg-boss": "^12.38.0",
-    "@omni/payments": "workspace:*"
+    "pg-boss": "^12.38.0"
   },
   "devDependencies": {
     "tsup": "^9.0.0",

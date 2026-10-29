@@ -1,0 +1,106 @@
+import { createEnv } from '@t3-oss/env-core'
+import { z } from 'zod'
+
+/**
+ * Settings for the whole install, read once from the environment and checked at startup. Per-shop keys (AI
+ * providers, channels) never live here: they are saved in Settings, encrypted, in the database.
+ */
+
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((v) => v === 'true')
+
+const base64Key = (name: string) =>
+  z.string().refine((v) => Buffer.from(v.trim(), 'base64').length === 32, {
+    message: `${name} must be 32 bytes in base64. Make one with: openssl rand -base64 32`,
+  })
+
+/** Groups that only work whole: set every variable in the group, or none of them. */
+const GROUPS = {
+  'File storage': ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'],
+  Email: ['SMTP_URL', 'EMAIL_FROM'],
+} as const
+
+export const env = createEnv({
+  server: {
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+
+    // Required
+    DATABASE_URL: z.url({ message: 'DATABASE_URL must be a postgres:// address' }),
+    PUBLIC_URL: z.url({ message: 'PUBLIC_URL must be the address people open, e.g. https://inbox.example.com' }),
+    BETTER_AUTH_SECRET: z
+      .string()
+      .min(32, 'BETTER_AUTH_SECRET must be at least 32 characters. Make one with: openssl rand -base64 32'),
+    ENCRYPTION_KEY: base64Key('ENCRYPTION_KEY'),
+
+    // Server
+    PORT: z.coerce.number().int().positive().default(3000),
+    TRUST_PROXY: flag,
+    ALLOW_SIGNUP: flag,
+    /** Only this email can create the owner account on a fresh install. */
+    OWNER_EMAIL: z.email({ message: 'OWNER_EMAIL must be an email address' }).optional(),
+
+    // File storage: any S3-compatible service (Cloudflare R2, AWS S3, Backblaze B2, MinIO). Without it, files
+    // are kept on disk in UPLOAD_DIR.
+    S3_ENDPOINT: z
+      .url({ message: 'S3_ENDPOINT must be a full address, e.g. https://<account>.r2.cloudflarestorage.com' })
+      .optional(),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    UPLOAD_DIR: z.string().min(1).optional(),
+
+    // Email the app sends itself (password resets, invites). Any SMTP server, Resend included.
+    SMTP_URL: z
+      .url({ message: 'SMTP_URL looks like smtps://user:password@smtp.example.com:465' })
+      .refine((v) => /^smtps?:\/\//.test(v), 'SMTP_URL must start with smtp:// or smtps://')
+      .optional(),
+    EMAIL_FROM: z.string().min(3).optional(),
+
+    // Meta (WhatsApp, Messenger, Instagram webhooks)
+    META_APP_SECRET: z.string().min(1).optional(),
+    META_VERIFY_TOKEN: z.string().min(1).optional(),
+    META_GRAPH_VERSION: z.string().default('v25.0'),
+
+    // Advanced
+    PUSH_CONTACT: z.string().optional(),
+    ENCRYPTION_KEYS_OLD: z.string().optional(),
+    WEB_DIST: z.string().optional(),
+    WIDGET_FILE: z.string().optional(),
+    MIGRATIONS_DIR: z.string().optional(),
+    TELEGRAM_API_URL: z.url().default('https://api.telegram.org'),
+  },
+  runtimeEnv: process.env,
+  emptyStringAsUndefined: true,
+  createFinalSchema: (shape) =>
+    z.object(shape).superRefine((values, ctx) => {
+      const set = values as Record<string, unknown>
+      for (const [group, names] of Object.entries(GROUPS)) {
+        const missing = names.filter((n) => set[n] === undefined)
+        if (missing.length && missing.length < names.length) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [missing[0] as string],
+            message: `${group} needs ${missing.join(', ')} too (set all of ${names.join(', ')}, or none)`,
+          })
+        }
+      }
+    }),
+  onValidationError: (issues) => {
+    const lines = issues.map((i) => {
+      const name = i.path?.map((p) => (typeof p === 'object' ? p.key : p)).join('.') ?? ''
+      if (i.message.includes('received undefined')) return `  • ${name} is missing`
+      return `  • ${i.message.includes(String(name)) || !name ? i.message : `${name}: ${i.message}`}`
+    })
+    console.error(`\nSome settings in .env are missing or wrong:\n${lines.join('\n')}\n\nSee .env.example.\n`)
+    throw new Error('Invalid environment variables')
+  },
+})
+
+/** The public address without a trailing slash, for building links. */
+export const publicUrl = env.PUBLIC_URL.replace(/\/$/, '')
+
+export const storageConfigured = Boolean(env.S3_BUCKET)
+export const emailConfigured = Boolean(env.SMTP_URL)

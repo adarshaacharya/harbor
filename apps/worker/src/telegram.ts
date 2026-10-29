@@ -22,12 +22,13 @@ import {
   telegramLinks,
   users,
 } from '@omni/db'
+import { publicUrl as base } from '@omni/env'
 import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import type { PgBoss } from 'pg-boss'
 
 const POLL_MS = 3_000
-const publicUrl = () => process.env.PUBLIC_URL ?? 'http://localhost:3000'
+const publicUrl = () => base
 /** Earlier turns the assistant sees: the last few, within a few hours, like a chat picking up where it left off. */
 const HISTORY_TURNS = 12
 const HISTORY_HOURS = 6

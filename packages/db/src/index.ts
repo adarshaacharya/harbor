@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { env } from '@omni/env'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -57,9 +58,7 @@ let shared: Db | undefined
 /** Process-wide database handle, created on first use from DATABASE_URL. */
 export function getDb(): Db {
   if (!shared) {
-    const url = process.env.DATABASE_URL
-    if (!url) throw new Error('DATABASE_URL is not set')
-    shared = createDb(url)
+    shared = createDb(env.DATABASE_URL)
   }
   return shared
 }
@@ -72,6 +71,6 @@ export async function migrateDb(db: Db = getDb()) {
   await db.$client.query('create extension if not exists vector')
   await db.$client.query('create extension if not exists pg_trgm')
   await db.$client.query('create schema if not exists mastra')
-  const migrationsFolder = process.env.MIGRATIONS_DIR ?? fileURLToPath(new URL('../drizzle', import.meta.url))
+  const migrationsFolder = env.MIGRATIONS_DIR ?? fileURLToPath(new URL('../drizzle', import.meta.url))
   await migrate(db, { migrationsFolder })
 }

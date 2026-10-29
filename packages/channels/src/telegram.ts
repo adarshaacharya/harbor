@@ -1,8 +1,10 @@
+import { env } from '@omni/env'
+
 /**
  * Telegram Bot API: the shop's private bot for its team (not customers). Plain HTTPS calls with the
  * bot token; the worker polls getUpdates, so it works without a public address.
  */
-const API = () => process.env.TELEGRAM_API_URL ?? 'https://api.telegram.org'
+const API = () => env.TELEGRAM_API_URL
 
 export type TelegramButton = { text: string; data?: string; url?: string }
 

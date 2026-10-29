@@ -20,6 +20,7 @@ COPY packages/channels/package.json packages/channels/
 COPY packages/shared/package.json packages/shared/
 COPY packages/storage/package.json packages/storage/
 COPY packages/payments/package.json packages/payments/
+COPY packages/env/package.json packages/env/
 RUN pnpm install --frozen-lockfile --prod --filter @omni/server... --filter @omni/worker...
 
 FROM node:24-alpine AS runtime

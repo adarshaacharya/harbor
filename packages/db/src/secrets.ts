@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
+import { env } from '@omni/env'
 import { sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 
@@ -23,24 +24,22 @@ let loaded: { current: Key; byId: Map<string, Key>; legacy: Buffer | null } | un
 
 function keys() {
   if (loaded) return loaded
-  const auth = process.env.BETTER_AUTH_SECRET
-  const raw = process.env.ENCRYPTION_KEY
-  // Installs from before ENCRYPTION_KEY derive one from the auth secret, so they keep working until they set it.
-  const current = raw
-    ? parseKey(raw, 'ENCRYPTION_KEY')
-    : auth
-      ? keyOf(Buffer.from(hkdfSync('sha256', auth, 'omni', 'omni-secrets-v2', 32)))
-      : undefined
-  if (!current) throw new Error('ENCRYPTION_KEY is not set')
-  const old = (process.env.ENCRYPTION_KEYS_OLD ?? '')
-    .split(',')
-    .filter((k) => k.trim())
-    .map((k) => parseKey(k, 'ENCRYPTION_KEYS_OLD'))
+  const auth = env.BETTER_AUTH_SECRET
+  const current = parseKey(env.ENCRYPTION_KEY, 'ENCRYPTION_KEY')
+  // Installs from before ENCRYPTION_KEY derived one from the auth secret; values saved then still open.
+  const derived = keyOf(Buffer.from(hkdfSync('sha256', auth, 'omni', 'omni-secrets-v2', 32)))
+  const old = [
+    ...(env.ENCRYPTION_KEYS_OLD ?? '')
+      .split(',')
+      .filter((k) => k.trim())
+      .map((k) => parseKey(k, 'ENCRYPTION_KEYS_OLD')),
+    derived,
+  ]
   loaded = {
     current,
     byId: new Map([current, ...old].map((k) => [k.id, k])),
     // v1 values were keyed by a plain hash of the auth secret.
-    legacy: auth ? createHash('sha256').update(`${auth}:omni-secrets`).digest() : null,
+    legacy: createHash('sha256').update(`${auth}:omni-secrets`).digest(),
   }
   return loaded
 }

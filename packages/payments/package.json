@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@omni/shared": "workspace:*",
-    "@omni/db": "workspace:*"
+    "@omni/db": "workspace:*",
+    "@omni/env": "workspace:*",
+    "@omni/shared": "workspace:*"
   }
 }

@@ -22,6 +22,7 @@
     "@mastra/observability": "1.18.4",
     "@mastra/pg": "^1.32.0",
     "@omni/db": "workspace:*",
+    "@omni/env": "workspace:*",
     "@omni/payments": "workspace:*",
     "@omni/shared": "workspace:*",
     "zod": "^4.6.7"

@@ -17,6 +17,7 @@ import {
   oauthConsents,
   users,
 } from '@omni/db'
+import { publicUrl } from '@omni/env'
 import { type ApiTokenItem, type ConnectedAppItem, createApiTokenBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
@@ -36,7 +37,6 @@ export function mcpEndpoint({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<{ Bindings: { incoming: IncomingMessage; outgoing: ServerResponse } }>()
   const limit = rateLimit({ windowMs: 60_000, max: 120 })
 
-  const publicUrl = (process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, '')
   // OAuth access tokens from apps that signed in (Claude, ChatGPT): checked against our own signing keys.
   // Without a token this answers 401 with the challenge that starts their sign-in.
   const verifyOAuth = (request: Request) => {
@@ -145,7 +145,7 @@ export function apiTokenRoutes({ db }: { db: Db }) {
 
   // The address to give AI apps, and whether they can reach it from the internet.
   app.get('/info', (c) => {
-    const url = `${(process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/mcp`
+    const url = `${publicUrl}/mcp`
     const host = new URL(url).hostname
     return c.json({ url, public: url.startsWith('https://') && !/^(localhost|127\.|10\.|192\.168\.)/.test(host) })
   })

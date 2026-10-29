@@ -19,12 +19,13 @@ import {
   telegramBots,
   telegramLinks,
 } from '@omni/db'
+import { publicUrl as base } from '@omni/env'
 import { QUEUES, type RoutineRunJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
 const ROUTE_MS = 15_000
 const DETECT_MS = 5 * 60_000
-const publicUrl = () => process.env.PUBLIC_URL ?? 'http://localhost:3000'
+const publicUrl = () => base
 
 /** Owners and admins of the current shop: they hear about routines. */
 async function owners(db: Db) {

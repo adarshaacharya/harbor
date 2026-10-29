@@ -12,9 +12,10 @@ import {
   telegramBots,
   telegramLinks,
 } from '@omni/db'
+import { publicUrl as base } from '@omni/env'
 import { describeNotification, notificationPath } from '@omni/shared'
 
-const publicUrl = () => (process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+const publicUrl = () => base
 
 /**
  * Sends a new bell item to its owner's Telegram, when they linked one in that shop. A new order awaiting

@@ -4,6 +4,7 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
+import { env } from '@omni/env'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { uploadDir } from '@omni/storage'
@@ -50,35 +51,18 @@ import { widgetRoutes } from './routes/widget.ts'
 import { workspaceRoutes } from './routes/workspace.ts'
 import { telegramNotification } from './telegram-alerts.ts'
 
-const env = {
-  databaseUrl: required('DATABASE_URL'),
-  authSecret: required('BETTER_AUTH_SECRET'),
-  port: Number(process.env.PORT ?? 3000),
-  verifyToken: process.env.META_VERIFY_TOKEN ?? '',
-  appSecret: process.env.META_APP_SECRET,
-  webDist: process.env.WEB_DIST,
-  uploadDir: uploadDir(),
-  production: process.env.NODE_ENV === 'production',
-}
-
-function required(name: string) {
-  const value = process.env[name]
-  if (!value) throw new Error(`${name} is not set`)
-  return value
-}
-
 const db = getDb()
 await migrateDb(db)
 
-const boss = new PgBoss(env.databaseUrl)
+const boss = new PgBoss(env.DATABASE_URL)
 boss.on('error', (err) => console.error('[pg-boss]', err))
 await boss.start()
 for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
 
-const whatsapp = createWhatsAppAdapter({ appSecret: env.appSecret })
+const whatsapp = createWhatsAppAdapter({ appSecret: env.META_APP_SECRET })
 
 // New bell items also go to each teammate's devices (push) and their linked Telegram.
-const realtime = createRealtimeHub(env.databaseUrl, (event) => {
+const realtime = createRealtimeHub(env.DATABASE_URL, (event) => {
   if (event.type === 'change' && event.table === 'notifications' && event.op === 'insert') {
     pushNotification(db, event.id).catch((err) => console.error('[push]', err))
     telegramNotification(db, event.id).catch((err) => console.error('[telegram]', err.message))
@@ -101,7 +85,7 @@ app.use(
     // Unknown file types download instead of opening in the browser.
     if (c.req.path.endsWith('.bin')) c.header('Content-Disposition', 'attachment')
   },
-  serveStatic({ root: env.uploadDir, rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
+  serveStatic({ root: uploadDir(), rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
 )
 app.route(
   '/webhooks',
@@ -111,11 +95,11 @@ app.route(
     // Only signatures are checked here; the worker holds the tokens that send.
     adapters: {
       whatsapp,
-      messenger: createMetaMessagingAdapter('messenger', { appSecret: env.appSecret }),
-      instagram: createMetaMessagingAdapter('instagram', { appSecret: env.appSecret }),
+      messenger: createMetaMessagingAdapter('messenger', { appSecret: env.META_APP_SECRET }),
+      instagram: createMetaMessagingAdapter('instagram', { appSecret: env.META_APP_SECRET }),
     },
-    verifyToken: env.verifyToken,
-    allowUnsigned: !env.production && !env.appSecret,
+    verifyToken: env.META_VERIFY_TOKEN ?? '',
+    allowUnsigned: env.NODE_ENV !== 'production' && !env.META_APP_SECRET,
   }),
 )
 
@@ -139,8 +123,8 @@ app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup() }))
 // Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
 // Customer-facing payment pages: public, outside /api.
 app.route('/pay', payRoutes({ db, boss }))
-app.route('/api/widget', widgetRoutes({ db, boss, secret: env.authSecret }))
-const widgetFile = process.env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))
+app.route('/api/widget', widgetRoutes({ db, boss, secret: env.BETTER_AUTH_SECRET }))
+const widgetFile = env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))
 app.get('/widget.js', async (c) => {
   const script = await readFile(widgetFile, 'utf8').catch(() => null)
   if (!script) return c.text('// widget not built: run pnpm --filter @omni/widget build', 404)
@@ -224,13 +208,13 @@ app.get(
 )
 
 // In production the built SPA is served from the same process; unknown paths fall back to index.html.
-if (env.webDist) {
-  app.use('/*', serveStatic({ root: env.webDist }))
-  app.get('*', serveStatic({ path: `${env.webDist}/index.html` }))
+if (env.WEB_DIST) {
+  app.use('/*', serveStatic({ root: env.WEB_DIST }))
+  app.get('*', serveStatic({ path: `${env.WEB_DIST}/index.html` }))
 }
 
 const server = serve(
-  { fetch: app.fetch, port: env.port, websocket: { server: new WebSocketServer({ noServer: true }) } },
+  { fetch: app.fetch, port: env.PORT, websocket: { server: new WebSocketServer({ noServer: true }) } },
   (info) => {
     console.info(`server listening on http://localhost:${info.port}`)
   },

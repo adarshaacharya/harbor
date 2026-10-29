@@ -18,6 +18,7 @@ import {
   paymentProviders,
   payments,
 } from '@omni/db'
+import { publicUrl } from '@omni/env'
 import { formatMoney, QUEUES, type SendMessageJob } from '@omni/shared'
 import {
   ESEWA_TEST,
@@ -35,7 +36,7 @@ import {
 type Queue = { send(name: string, data: object, options?: object): Promise<unknown> }
 
 /** Where customers open payment pages: PUBLIC_URL, or the local server while developing. */
-export const publicBase = () => (process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+export const publicBase = () => publicUrl
 
 function build(id: PaymentProviderId, testMode: boolean, creds: Record<string, string>): PaymentProvider {
   if (id === 'khalti') return khalti(creds as ProviderCredentials['khalti'], testMode)

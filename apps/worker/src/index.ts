@@ -6,6 +6,7 @@ import {
   createWidgetAdapter,
 } from '@omni/channels'
 import { broadcasts, conversations, getDb, inShop, messages, ownerQuestions, shopOf } from '@omni/db'
+import { env } from '@omni/env'
 import { checkOpenAttempts } from '@omni/payments/service'
 import {
   type AiReplyJob,
@@ -31,8 +32,7 @@ import { processAiReply, processSend } from './reply.ts'
 import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { startTelegram } from './telegram.ts'
 
-const databaseUrl = process.env.DATABASE_URL
-if (!databaseUrl) throw new Error('DATABASE_URL is not set')
+const databaseUrl = env.DATABASE_URL
 
 // This process fires routine schedules (Mastra's scheduler); the server only creates and edits them.
 runSchedulesHere()
@@ -40,7 +40,7 @@ const db = getDb()
 // These read webhooks. Sending as a shop's WhatsApp, Messenger or Instagram account uses that shop's own
 // token (see channel-adapters.ts), so they hold none.
 const adapters: Adapters = {
-  whatsapp: createWhatsAppAdapter({ appSecret: process.env.META_APP_SECRET }),
+  whatsapp: createWhatsAppAdapter({ appSecret: env.META_APP_SECRET }),
   widget: createWidgetAdapter(),
   messenger: createMetaMessagingAdapter('messenger', {}),
   instagram: createMetaMessagingAdapter('instagram', {}),

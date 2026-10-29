@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@omni/shared": "workspace:*"
+    "@omni/env": "workspace:*",
+    "@omni/shared": "workspace:*",
+    "aws4fetch": "1.0.20"
   }
 }

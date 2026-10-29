@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { env } from '@omni/env'
 import type { UPLOAD_TYPES } from '@omni/shared'
 
 /** File types we keep, by extension. Anything else is stored as .bin and served as a download. */
@@ -26,7 +27,7 @@ const TYPES = Object.fromEntries(Object.entries(EXTENSIONS).map(([type, ext]) =>
  * up to pnpm-workspace.yaml), so the server and the worker share one folder whatever their cwd.
  */
 export function uploadDir() {
-  if (process.env.UPLOAD_DIR) return resolve(process.env.UPLOAD_DIR)
+  if (env.UPLOAD_DIR) return resolve(env.UPLOAD_DIR)
   let dir = process.cwd()
   while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
     const parent = dirname(dir)

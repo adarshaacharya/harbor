@@ -14,6 +14,7 @@
     "secrets:rotate": "tsx --env-file-if-exists=../../.env src/rotate-secrets.ts"
   },
   "dependencies": {
+    "@omni/env": "workspace:*",
     "@omni/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
