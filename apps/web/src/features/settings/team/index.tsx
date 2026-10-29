@@ -338,6 +338,11 @@ export function AddTeammateDialog({
                   </form.AppField>
                 )}
               </FieldGroup>
+              {config && !invite && (
+                <p className="text-sm text-muted-foreground">
+                  To email invites instead, set up email on your server (SMTP_URL).
+                </p>
+              )}
               <form.FormError error={create.error} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
