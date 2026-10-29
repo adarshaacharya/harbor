@@ -31,8 +31,8 @@ export type ModelSlot = {
   /** Voice providers come with their one model, so there is nothing to pick. */
   fixedModel?: boolean
   saved: { provider: string | null; model: string | null; baseUrl: string | null; keyHint: string | null }
-  /** The replies model's provider when its saved key can be reused here. */
-  sharedKeyProvider: string | null
+  /** Saved keys of other models this one can reuse, by provider, with whose key it is ("writing model"). */
+  sharedKeys: { provider: string; from: string }[]
   /** Search and voice notes can be turned off; replies can't. */
   canTurnOff: boolean
   test: (choice: SlotChoice) => Promise<{ ok: true } | { ok: false; error: string }>
@@ -73,7 +73,8 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
   const [turningOff, setTurningOff] = useState(false)
 
   const keySaved = (provider: string) =>
-    (provider === slot.saved.provider && slot.saved.keyHint !== null) || provider === slot.sharedKeyProvider
+    (provider === slot.saved.provider && slot.saved.keyHint !== null) ||
+    slot.sharedKeys.some((k) => k.provider === provider)
   const rules = z
     .object({ provider: z.string(), choice: z.string(), model: z.string(), baseUrl: z.string(), apiKey: z.string() })
     .superRefine((v, ctx) => {
@@ -219,8 +220,8 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
                   placeholder={
                     provider === slot.saved.provider && slot.saved.keyHint
                       ? `Saved key ····${slot.saved.keyHint}`
-                      : provider === slot.sharedKeyProvider
-                        ? 'Uses your writing model key'
+                      : slot.sharedKeys.find((k) => k.provider === provider)
+                        ? `Uses your ${slot.sharedKeys.find((k) => k.provider === provider)?.from} key`
                         : 'Paste your key'
                   }
                 />

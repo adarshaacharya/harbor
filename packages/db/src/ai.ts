@@ -14,6 +14,22 @@ export type AiSettingsRow = typeof aiSettings.$inferSelect
 export const aiModelReady = (s: AiSettingsRow) =>
   Boolean(s.provider && s.model && (s.provider === 'custom' || s.apiKeyEncrypted))
 
+/**
+ * The saved key the photo model uses: its own, else the writing or search key when it is the same provider (a
+ * shop with an OpenAI or Gemini key needs nothing new). Encrypted; null when none fits.
+ */
+export function photoKeyOf(s: AiSettingsRow) {
+  const p = s.photoProvider
+  if (!p) return null
+  if (s.photoKeyEncrypted) return s.photoKeyEncrypted
+  if (s.provider === p && s.apiKeyEncrypted) return s.apiKeyEncrypted
+  if (s.embeddingProvider === p && s.embeddingKeyEncrypted) return s.embeddingKeyEncrypted
+  return null
+}
+
+/** Whether photos are read: a vision model is chosen and a key fits it. */
+export const aiPhotoReady = (s: AiSettingsRow) => Boolean(s.photoProvider && s.photoModel && photoKeyOf(s))
+
 /** Whether the AI may answer: switched on in Settings → AI assistant, with a model set up. */
 export const aiOn = (s: AiSettingsRow) => s.enabled && aiModelReady(s)
 

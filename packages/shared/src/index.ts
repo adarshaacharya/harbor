@@ -1265,6 +1265,11 @@ export type AiSettings = {
   embeddingModel: string | null
   embeddingBaseUrl: string | null
   embeddingKeyHint: string | null
+  photoProvider: PhotoProviderId | null
+  photoModel: string | null
+  photoKeyHint: string | null
+  /** A vision model with a usable key is set up, so photos are read. */
+  photoReady: boolean
   /** Last four characters of the TypeSafe key for the quick checks; null when they are off. */
   checksKeyHint: string | null
 }
@@ -1319,6 +1324,23 @@ export const aiVoiceBody = z.object({
   apiKey: z.string().trim().min(8).max(400).optional(),
 })
 export type AiVoiceBody = z.infer<typeof aiVoiceBody>
+
+/** Vision models that describe customers' photos, cheapest first. Any of them reuses a saved key of its provider. */
+export const PHOTO_PROVIDERS = [
+  { id: 'openai', label: 'OpenAI', models: ['gpt-5.4-nano', 'gpt-5-nano', 'gpt-5.4-mini'], keyUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'google', label: 'Google Gemini', models: ['gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'], keyUrl: 'https://aistudio.google.com/apikey' },
+  { id: 'anthropic', label: 'Anthropic', models: ['claude-haiku-5-5'], keyUrl: 'https://console.anthropic.com/settings/keys' },
+  { id: 'openrouter', label: 'OpenRouter', models: ['google/gemini-2.5-flash-lite', 'openai/gpt-5-nano'], keyUrl: 'https://openrouter.ai/keys' },
+] as const
+export type PhotoProviderId = (typeof PHOTO_PROVIDERS)[number]['id']
+
+/** Saving `apiKey` replaces the stored key; leaving it out keeps (or reuses) a saved key; provider null clears it. */
+export const aiPhotoBody = z.object({
+  provider: z.enum(PHOTO_PROVIDERS.map((p) => p.id) as [PhotoProviderId, ...PhotoProviderId[]]).nullable(),
+  model: z.string().trim().min(1).max(120).nullable(),
+  apiKey: z.string().trim().min(8).max(400).optional(),
+})
+export type AiPhotoBody = z.infer<typeof aiPhotoBody>
 
 /** Quick checks with TypeSafe's Jev. Provider null turns them off; leaving `apiKey` out keeps the saved key. */
 export const aiChecksBody = z.object({

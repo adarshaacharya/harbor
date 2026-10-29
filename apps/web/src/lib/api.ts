@@ -6,6 +6,7 @@ import type {
   AiModelBody,
   AiMonthStatus,
   AiPermissions,
+  AiPhotoBody,
   AiRunExplanation,
   AiSettings,
   AiTool,
@@ -579,6 +580,15 @@ export const saveAiVoice = (body: AiVoiceBody) =>
 
 export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
+
+export const saveAiPhotos = (body: AiPhotoBody) =>
+  request<AiSettings>('/ai/photos', { method: 'PUT', body: JSON.stringify(body) })
+
+export const testAiPhotos = (body: AiPhotoBody) =>
+  request<{ ok: true } | { ok: false; error: string }>('/ai/photos/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
 
 export const saveAiChecks = (body: AiChecksBody) =>
   request<AiSettings>('/ai/checks', { method: 'PUT', body: JSON.stringify(body) })

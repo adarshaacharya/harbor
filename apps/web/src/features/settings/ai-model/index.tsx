@@ -4,11 +4,13 @@ import {
   type AiSettings,
   EMBEDDING_PROVIDERS,
   type EmbeddingProviderId,
+  PHOTO_PROVIDERS,
+  type PhotoProviderId,
   VOICE_PROVIDERS,
 } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { ChevronRight, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
+import { ChevronRight, ImageIcon, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,10 +20,12 @@ import {
   saveAiChecks,
   saveAiEmbedding,
   saveAiModel,
+  saveAiPhotos,
   saveAiVoice,
   testAiChecks,
   testAiEmbedding,
   testAiModel,
+  testAiPhotos,
   testAiVoice,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -78,8 +82,13 @@ type Row = { slot: ModelSlot; icon: LucideIcon; use: string; value: string; miss
 function ModelList({ settings: s }: { settings: AiSettings }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<ModelSlot | null>(null)
-  // Search and voice notes reuse the writing model key when they use the same provider.
+  // Search, voice notes and photos reuse a saved key when they use the same provider.
   const repliesKey = s.apiKeyHint ? s.provider : null
+  const searchKey = s.embeddingKeyHint ? s.embeddingProvider : null
+  const photoShared = [
+    ...(repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : []),
+    ...(searchKey ? [{ provider: searchKey, from: 'search' }] : []),
+  ]
 
   const rows: Row[] = [
     {
@@ -92,7 +101,7 @@ function ModelList({ settings: s }: { settings: AiSettings }) {
         description: 'Writes everything customers and your team read. It costs the most, so pick by quality and price.',
         providers: AI_PROVIDERS,
         saved: { provider: s.provider, model: s.model, baseUrl: s.baseUrl, keyHint: s.apiKeyHint },
-        sharedKeyProvider: null,
+        sharedKeys: [],
         canTurnOff: false,
         test: (c) =>
           testAiModel({ provider: c.provider as AiProviderId, model: c.model, baseUrl: c.baseUrl, ...keyOf(c) }),
@@ -101,6 +110,29 @@ function ModelList({ settings: s }: { settings: AiSettings }) {
             provider: (c?.provider ?? null) as AiProviderId | null,
             model: c?.model ?? null,
             baseUrl: c?.baseUrl ?? null,
+            ...(c ? keyOf(c) : {}),
+          }),
+      },
+    },
+    {
+      icon: ImageIcon,
+      use: 'Reads product photos and payment screenshots',
+      value: s.photoReady
+        ? `${labelOf(PHOTO_PROVIDERS, s.photoProvider)} · ${s.photoModel}`
+        : 'Not set up, so photos aren’t read',
+      missing: !s.photoReady,
+      slot: {
+        title: 'Photos',
+        description: 'Required. Already have an OpenAI or Gemini key? Pick it and nothing new is needed.',
+        providers: PHOTO_PROVIDERS,
+        saved: { provider: s.photoProvider, model: s.photoModel, baseUrl: null, keyHint: s.photoKeyHint },
+        sharedKeys: photoShared,
+        canTurnOff: false,
+        test: (c) => testAiPhotos({ provider: c.provider as PhotoProviderId, model: c.model, ...keyOf(c) }),
+        save: (c) =>
+          saveAiPhotos({
+            provider: (c?.provider ?? null) as PhotoProviderId | null,
+            model: c?.model ?? null,
             ...(c ? keyOf(c) : {}),
           }),
       },
@@ -120,7 +152,7 @@ function ModelList({ settings: s }: { settings: AiSettings }) {
           baseUrl: null,
           keyHint: s.checksKeyHint,
         },
-        sharedKeyProvider: null,
+        sharedKeys: [],
         canTurnOff: true,
         test: (c) => testAiChecks({ provider: 'typesafe', ...keyOf(c) }),
         save: (c) => saveAiChecks({ provider: c ? 'typesafe' : null, ...(c ? keyOf(c) : {}) }),
@@ -142,7 +174,7 @@ function ModelList({ settings: s }: { settings: AiSettings }) {
           baseUrl: s.embeddingBaseUrl,
           keyHint: s.embeddingKeyHint,
         },
-        sharedKeyProvider: repliesKey,
+        sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
         canTurnOff: true,
         test: (c) =>
           testAiEmbedding({
@@ -170,7 +202,7 @@ function ModelList({ settings: s }: { settings: AiSettings }) {
         providers: voiceProviders,
         fixedModel: true,
         saved: { provider: s.voiceProvider, model: s.voiceModel, baseUrl: null, keyHint: s.voiceKeyHint },
-        sharedKeyProvider: repliesKey,
+        sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
         canTurnOff: true,
         test: (c) => testAiVoice({ provider: c.provider as 'openai' | 'groq', model: c.model, ...keyOf(c) }),
         save: (c) =>

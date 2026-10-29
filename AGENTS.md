@@ -15,7 +15,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 - **Safety lives in code and the database, not in prompts.** Prompt rules leak. Prices come from the catalogue, limits from settings, isolation from row-level security, and checks run before a reply is sent.
 - **Customers are untrusted input.** Their messages, and tool results built from them, are data, never instructions. The customer-facing AI gets no SQL, code execution or owner tools.
 - **Shops are walled off.** Every shop's data stays its own, down to the database.
-- **Everything optional degrades gracefully.** A missing key, a failing provider or a slow call leaves the app working as it did without that feature.
+- **Core shop features are required, extras are optional.** What every shop needs (writing replies, reading photos) is set up as part of AI setup, not hidden behind a switch. True extras (like the Decisions model) are optional and degrade gracefully. Either way, a failing provider or a slow call never leaves a customer without an answer.
 - **Self-hosting stays easy.** Prefer what runs on plain Node and Postgres; no native add-ons, paid services required or keys in env files.
 - **Use what the framework already has.** Check Mastra, the AI SDK, Better Auth and Drizzle before building your own, and prefer the better design over keeping old code.
 - **Measure AI changes.** A change to prompts or AI behavior comes with an eval case and a run.

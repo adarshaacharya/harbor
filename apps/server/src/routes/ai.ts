@@ -6,12 +6,14 @@ import {
   streamShopAssistant,
   streamTestReply,
   testEmbedder,
+  testPhotoModel,
   testModel,
   toAISdkStream,
 } from '@omni/ai'
 import {
   type AiSettingsRow,
   aiModelReady,
+  aiPhotoReady,
   aiMonthStatus,
   aiSettings,
   aiUsageReport,
@@ -21,12 +23,14 @@ import {
   decryptSecret,
   encryptSecret,
   getAiSettings,
+  photoKeyOf,
   saveAiLimit,
   sql,
 } from '@omni/db'
 import {
   type AiSettings,
   aiChecksBody,
+  aiPhotoBody,
   aiEmbeddingBody,
   aiLimitBody,
   aiModelBody,
@@ -63,6 +67,10 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
   embeddingBaseUrl: row.embeddingBaseUrl,
   embeddingKeyHint: row.embeddingKeyHint,
   checksKeyHint: row.checksKeyHint,
+  photoProvider: row.photoProvider,
+  photoModel: row.photoModel,
+  photoKeyHint: row.photoKeyHint,
+  photoReady: aiPhotoReady(row),
   modelReady: aiModelReady(row),
 })
 
@@ -243,6 +251,43 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!embedder) return c.json({ ok: false, error: 'Pick a provider and model, and enter its API key' })
     try {
       return c.json({ ok: true, dimensions: await testEmbedder(embedder) })
+    } catch (err) {
+      return c.json({ ok: false, error: modelError(err) })
+    }
+  })
+
+  // Photos: the vision model. A key typed here is saved; otherwise a saved key of the same provider is reused.
+  app.put('/photos', can('update', 'Workspace'), zValidator('json', aiPhotoBody), async (c) => {
+    const { provider, model, apiKey } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    const ownKey = apiKey
+      ? { photoKeyEncrypted: encryptSecret(apiKey), photoKeyHint: apiKey.slice(-4) }
+      : provider === saved.photoProvider
+        ? {}
+        : { photoKeyEncrypted: null, photoKeyHint: null }
+    const next = { ...saved, photoProvider: provider, photoModel: provider ? model : null, ...ownKey }
+    if (provider && !photoKeyOf(next)) return c.json({ error: 'Paste your API key' }, 400)
+    const [row] = await db
+      .update(aiSettings)
+      .set({ photoProvider: next.photoProvider, photoModel: next.photoModel, ...ownKey })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(toSettings(row))
+  })
+
+  // Shows the model a tiny picture to check the provider, model and key can read images.
+  app.post('/photos/test', can('update', 'Workspace'), zValidator('json', aiPhotoBody), async (c) => {
+    const { provider, model, apiKey } = c.req.valid('json')
+    if (!provider || !model) return c.json({ ok: false, error: 'Choose a provider and model' })
+    const saved = await getAiSettings(db)
+    const stored = photoKeyOf({ ...saved, photoProvider: provider, photoKeyEncrypted: provider === saved.photoProvider ? saved.photoKeyEncrypted : null })
+    const key = apiKey ?? (stored ? decryptSecret(stored) : undefined)
+    if (!key) return c.json({ ok: false, error: 'Paste your API key' })
+    try {
+      const id: `${string}/${string}` = `${provider}/${model}`
+      await testPhotoModel({ id, apiKey: key })
+      return c.json({ ok: true })
     } catch (err) {
       return c.json({ ok: false, error: modelError(err) })
     }

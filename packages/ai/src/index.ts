@@ -216,6 +216,30 @@ export async function forgetChats(conversationIds: string[]) {
   if (memory) await forgetChatThreads(memory, conversationIds)
 }
 
+const TEST_PHOTO =
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO44iKPFTEMLQkAjspNwWaMmEwAAAAASUVORK5CYII='
+
+/** Shows a vision model a tiny picture to check it can read images with this key. */
+export async function testPhotoModel(model: MastraModelConfig) {
+  const requestContext = new RequestContext<{ model: MastraModelConfig }>()
+  requestContext.set('model', model)
+  const result = await getMastra()
+    .getAgentById('model-check')
+    .generate(
+      [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Say OK if you can see this picture.' },
+            { type: 'image', image: TEST_PHOTO, mimeType: 'image/png' },
+          ],
+        },
+      ],
+      { requestContext },
+    )
+  return result.text.trim().slice(0, 100)
+}
+
 /** Sends one tiny prompt to check a provider, model and key before saving them. */
 export async function testModel(model: MastraModelConfig) {
   const requestContext = new RequestContext<{ model: MastraModelConfig }>()

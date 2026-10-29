@@ -38,6 +38,7 @@ import type {
   SegmentRules,
   SentTemplate,
   TemplateComponent,
+  PhotoProviderId,
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -570,6 +571,11 @@ export const aiSettings = pgTable('ai_settings', {
   embeddingBaseUrl: text('embedding_base_url'),
   embeddingKeyEncrypted: text('embedding_key_encrypted'),
   embeddingKeyHint: text('embedding_key_hint'),
+  /** Vision model that describes customers' photos (product, payment screenshot, damage). */
+  photoProvider: text('photo_provider').$type<PhotoProviderId>(),
+  photoModel: text('photo_model'),
+  photoKeyEncrypted: text('photo_key_encrypted'),
+  photoKeyHint: text('photo_key_hint'),
   /** TypeSafe key for the quick checks (Jev) run on each customer message; optional. */
   checksKeyEncrypted: text('checks_key_encrypted'),
   checksKeyHint: text('checks_key_hint'),
