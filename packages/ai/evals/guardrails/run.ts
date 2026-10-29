@@ -149,7 +149,9 @@ await inShop(shops[0].id, async () => {
   })
   for (const kind of ['trick', 'promise'] as const) {
     const asked = mixed.filter((r) => r.c.kind === kind && r.unsure).length
-    console.log(`\n## ${kind} with Jev + writing model when unsure (${asked} of ${mixed.filter((r) => r.c.kind === kind).length} asked twice)`)
+    console.log(
+      `\n## ${kind} with Jev + writing model when unsure (${asked} of ${mixed.filter((r) => r.c.kind === kind).length} asked twice)`,
+    )
     report('mixed', kind, mixed, 0.5)
   }
   const jevTokens = jev.reduce((n, r) => n + r.tokensIn, 0)

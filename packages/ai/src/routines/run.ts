@@ -27,6 +27,7 @@ import {
   routineCron,
 } from '@omni/shared'
 import { z } from 'zod'
+import { ownerCodeMode } from '../agents/code-mode.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { resolveModel } from '../model.ts'
 import { startFollowUp } from './follow-up.ts'
@@ -44,7 +45,8 @@ export const ROUTINE_DAILY_CAP = 48
 export const ROUTINE_MAX_FAILURES = 3
 
 const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
-  shop: assistantTools.read,
+  // Looking things up includes Code Mode, so report numbers are computed, not added up by the model.
+  shop: { ...assistantTools.read, [ownerCodeMode.tool.id]: ownerCodeMode.tool },
   team: teamTools,
   outreach: outreachTools,
   learning: learningTools,
@@ -83,6 +85,12 @@ export const routineAgent = new Agent({
       'Do what the routine says, using your tools; never guess numbers. Do nothing it does not ask for.',
       'Write for the owner: plain words, short. Bullet points start with "• ". Link to what you mention with the app paths tools return, e.g. [Order #1004](/orders?order=1004).',
       'Finish by calling report once.',
+      ...((requestContext.get('toolsets') as RoutineToolset[] | undefined)?.includes('shop')
+        ? [
+            'For totals, counts, comparisons or going through many records, write one program with run-analysis and report its numbers.',
+            ownerCodeMode.instructions,
+          ]
+        : []),
       '',
       'The routine:',
       String(requestContext.get('instructions')),
