@@ -5,6 +5,7 @@
       "**",
       "!**/dist",
       "!**/.turbo",
+      "!**/.astro",
       "!**/drizzle",
       "!.claude",
       "!skills-lock.json",

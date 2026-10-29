@@ -1,0 +1,15 @@
+{
+  "name": "@omni/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:dev": "astro dev --port 4321",
+    "build": "node gen-settings.mjs && astro build",
+    "gen:settings": "node gen-settings.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.42.6",
+    "astro": "7.3.8"
+  }
+}

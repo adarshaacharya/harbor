@@ -1,0 +1,17 @@
+---
+
+title: Ask your shop
+description: The owner's assistant, its sandbox, files and bulk changes.
+sidebar:
+order: 3
+---
+
+**Ask your shop** (the sparkle button) answers questions about chats, orders, sales and stock, and makes changes after you say yes.
+
+- **Questions:** "How were sales this week?", "Who are my best customers?". Numbers come from your data, never guessed.
+- **Files:** "Chart my sales by category", "Export orders to Excel for my accountant", "Make a PDF price list". The file shows under the answer.
+- **Your files:** attach a supplier's Excel, a CSV or a PDF with the paperclip. "Compare these prices with mine."
+- **Many changes at once:** "Raise all saree prices 5%, round to 50". You get one card listing every change, old and new, with **Approve all**. Nothing changes until you do.
+- **Routines:** "Every Sunday, send me a sales PDF on Telegram." The assistant sets up the routine; you can edit it in **Routines**.
+
+The assistant works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: changes always go through a preview and your yes.
