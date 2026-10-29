@@ -1,0 +1,220 @@
+import { createHash } from 'node:crypto'
+import type { RequestContext } from '@mastra/core/request-context'
+import { createTool } from '@mastra/core/tools'
+import {
+  type CommandResult,
+  type ExecuteCommandOptions,
+  MastraSandbox,
+  type ProviderStatus,
+  type SandboxFileInput,
+  type SandboxStartResult,
+  Workspace,
+} from '@mastra/core/workspace'
+import { AnalystQueryError, getDb, requireShopId, runAnalystQuery } from '@omni/db'
+import { env } from '@omni/env'
+import { mimeTypeOf, saveUpload } from '@omni/storage'
+import { z } from 'zod'
+
+/**
+ * The owner assistant's sandbox: a separate service (apps/sandbox) with Python and the data packages, no internet
+ * and no keys. Each shop's assistant gets a session folder there; shop data goes in as CSV through the same
+ * read-only, shop-limited access as the SQL tool, and finished files come back out to storage.
+ */
+
+type Json = Record<string, unknown>
+
+async function call<T extends Json>(path: string, init: { method?: string; body?: Json; timeoutMs?: number } = {}) {
+  const res = await fetch(`${env.SANDBOX_URL.replace(/\/$/, '')}${path}`, {
+    method: init.method ?? 'GET',
+    headers: { Authorization: `Bearer ${env.SANDBOX_TOKEN}`, 'Content-Type': 'application/json' },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+    signal: AbortSignal.timeout(init.timeoutMs ?? 30_000),
+  }).catch((err: Error) => {
+    throw new Error(`The sandbox isn't reachable (${err.message})`)
+  })
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string }
+  if (!res.ok || body.error) throw new Error(body.error ?? `The sandbox answered ${res.status}`)
+  return body
+}
+
+/** What the System page shows: whether the sandbox answers, and with which Python and packages. */
+export async function sandboxHealth() {
+  const started = Date.now()
+  const body = await call<{ ok: boolean; python: string; packages: Record<string, string | null>; isolation: string }>(
+    '/health',
+    { timeoutMs: 15_000 },
+  )
+  return { ...body, ms: Date.now() - started }
+}
+
+/** One session folder in the sandbox, reached through Mastra's sandbox interface. */
+export class ShopSandbox extends MastraSandbox {
+  readonly id: string
+  readonly name = 'Shop sandbox'
+  readonly provider = 'omni-sandbox'
+  status: ProviderStatus = 'pending'
+
+  constructor(id: string) {
+    super({ name: 'ShopSandbox', workingDirectory: '.' })
+    this.id = id
+  }
+
+  async start(): Promise<SandboxStartResult> {
+    this.status = 'starting'
+    const { outcome } = await call<{ outcome: 'created' | 'connected' }>(`/sessions/${this.id}`, { method: 'POST' })
+    this.status = 'running'
+    return { outcome }
+  }
+
+  async executeCommand(
+    command: string,
+    args: string[] = [],
+    options: ExecuteCommandOptions = {},
+  ): Promise<CommandResult> {
+    if (this.status !== 'running') await this.start()
+    const timeoutMs = options.timeout ?? 120_000
+    const r = await call<{ exitCode: number; stdout: string; stderr: string; timedOut: boolean; durationMs: number }>(
+      `/sessions/${this.id}/exec`,
+      {
+        method: 'POST',
+        body: { command, args, cwd: options.cwd, timeoutMs, env: options.env },
+        timeoutMs: timeoutMs + 15_000,
+      },
+    )
+    options.onStdout?.(r.stdout)
+    options.onStderr?.(r.stderr)
+    return {
+      success: r.exitCode === 0,
+      exitCode: r.exitCode,
+      stdout: r.stdout,
+      stderr: r.stderr,
+      executionTimeMs: r.durationMs,
+      timedOut: r.timedOut,
+      command,
+      args,
+    }
+  }
+
+  async writeFiles(files: SandboxFileInput[]) {
+    if (this.status !== 'running') await this.start()
+    await call(`/sessions/${this.id}/files`, {
+      method: 'PUT',
+      body: {
+        files: files.map((f) => ({ path: f.path, content: Buffer.from(f.content).toString('base64') })),
+      },
+      timeoutMs: 60_000,
+    })
+  }
+
+  async readFile(path: string) {
+    const { content } = await call<{ content: string }>(`/sessions/${this.id}/files?path=${encodeURIComponent(path)}`, {
+      timeoutMs: 60_000,
+    })
+    return Buffer.from(content, 'base64')
+  }
+
+  async destroy() {
+    this.status = 'destroying'
+    await call(`/sessions/${this.id}`, { method: 'DELETE' }).catch(() => undefined)
+    this.status = 'destroyed'
+  }
+
+  getInstructions() {
+    return [
+      'Sandbox: Linux with Python 3 and pandas, openpyxl, xlsxwriter, matplotlib, reportlab and pdfplumber. No internet; you cannot install packages.',
+      'Your folder has data/ (shop data you copied in with copy-to-sandbox, and files the owner gave you) and out/ (put finished files here).',
+      'Write a short script to a file and run it with python3, rather than long one-liners. Each command has 2 minutes.',
+    ].join(' ')
+  }
+}
+
+/** A session per shop and teammate: their files stay theirs, and the shop's data never mixes with another's. */
+const sessionOf = (requestContext: RequestContext) =>
+  `s${createHash('sha256')
+    .update(`${requireShopId()}:${String(requestContext.get('userId') ?? 'routine')}`)
+    .digest('hex')
+    .slice(0, 32)}`
+
+const sandboxes = new Map<string, ShopSandbox>()
+const sandboxFor = (requestContext: RequestContext) => {
+  const id = sessionOf(requestContext)
+  let sandbox = sandboxes.get(id)
+  if (!sandbox) {
+    sandbox = new ShopSandbox(id)
+    sandboxes.set(id, sandbox)
+  }
+  return sandbox
+}
+
+/** The workspace the owner assistant runs commands in. Customer-facing agents never get one. */
+export const shopWorkspace = () =>
+  new Workspace({
+    sandbox: ({ requestContext }) => sandboxFor(requestContext),
+    sandboxCacheKey: ({ requestContext }) => sessionOf(requestContext),
+  })
+
+/** Rows as CSV, quoted where needed. */
+function toCsv(rows: Record<string, unknown>[]) {
+  const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))]
+  const cell = (v: unknown) => {
+    if (v === null || v === undefined) return ''
+    const s = v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v)
+    return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
+  }
+  return [columns.join(','), ...rows.map((r) => columns.map((c) => cell(r[c])).join(','))].join('\n')
+}
+
+const EXPORT_MAX_ROWS = 50_000
+
+export const copyToSandbox = createTool({
+  id: 'copy-to-sandbox',
+  description:
+    'Copy shop data into your sandbox as a CSV file under data/, from one read-only SQL SELECT over the same tables ' +
+    'as query-shop-data. Use it before analysing, charting or exporting with Python. Up to 50,000 rows.',
+  inputSchema: z.object({
+    sql: z.string().min(8).max(4000).describe('One Postgres SELECT (or WITH … SELECT), no semicolon'),
+    file: z
+      .string()
+      .regex(/^[\w-]{1,60}\.csv$/, 'A plain file name ending in .csv')
+      .describe('e.g. orders.csv'),
+  }),
+  execute: async ({ sql, file }, context) => {
+    if (!context.requestContext) throw new Error('No request context')
+    try {
+      const { rows, truncated } = await runAnalystQuery(getDb(), sql, EXPORT_MAX_ROWS)
+      await sandboxFor(context.requestContext).writeFiles([{ path: `data/${file}`, content: toCsv(rows) }])
+      return { ok: true as const, path: `data/${file}`, rows: rows.length, truncated }
+    } catch (err) {
+      if (err instanceof AnalystQueryError) return { ok: false as const, error: err.message }
+      return { ok: false as const, error: err instanceof Error ? err.message : 'Could not copy the data' }
+    }
+  },
+})
+
+const SHAREABLE = /^out\/[\w .()-]{1,100}\.(png|jpg|jpeg|pdf|csv|xlsx)$/i
+
+export const shareSandboxFile = createTool({
+  id: 'share-sandbox-file',
+  description:
+    'Give the owner a finished file from your sandbox (in out/: png, jpg, pdf, csv or xlsx). Returns a link: show ' +
+    'images with markdown ![title](url) and other files as [name](url).',
+  inputSchema: z.object({ path: z.string().describe('e.g. out/sales-by-category.png') }),
+  execute: async ({ path }, context) => {
+    if (!context.requestContext) throw new Error('No request context')
+    if (!SHAREABLE.test(path)) return { ok: false as const, error: 'Save it in out/ as png, jpg, pdf, csv or xlsx' }
+    try {
+      const bytes = await sandboxFor(context.requestContext).readFile(path)
+      const ext = path.split('.').pop()?.toLowerCase() ?? ''
+      const type =
+        ext === 'xlsx'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : ext === 'csv'
+            ? 'text/csv'
+            : mimeTypeOf(`x.${ext === 'jpeg' ? 'jpg' : ext}`)
+      const url = await saveUpload(new Uint8Array(bytes), type)
+      return { ok: true as const, url, name: path.slice(4), image: /\.(png|jpe?g)$/i.test(path) }
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : 'Could not share the file' }
+    }
+  },
+})

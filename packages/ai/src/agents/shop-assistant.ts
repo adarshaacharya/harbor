@@ -25,6 +25,7 @@ import { z } from 'zod'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
+import { copyToSandbox, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
@@ -452,17 +453,21 @@ export function shopAssistant(database: Db = getDb()) {
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, AI switch, messaging a customer, routines): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
+        'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file and show the link (images inline). For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop: to apply changes it worked out (new prices, stock), use your change tools with a preview as usual.',
         await shopDataGuide(database, shop.timezone),
         'Reply in the language the user writes in, speaking to them as "you". You cannot change settings beyond your tools; point to the right page instead: AI replies, persona and business details [AI assistant](/settings/ai), [Playbooks](/settings/playbooks), [AI tools](/settings/ai-tools), [Knowledge](/settings/knowledge), [Channels](/settings/channels), [Payments](/settings/payments), [Assignment & hours](/settings/routing), [Team](/settings/team), [Products](/products), [Reports](/reports).',
       ].join('\n')
     },
     model: async () => resolveModel(await getAiSettingsCached(database)),
+    workspace: shopWorkspace(),
     tools: {
       shopStats,
       findOrders,
       findCustomers,
       customerInsightsTool,
       queryShopData,
+      copyToSandbox,
+      shareSandboxFile,
       whoToMessage,
       findChats,
       stockLevels,

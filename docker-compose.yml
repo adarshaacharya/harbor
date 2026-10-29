@@ -9,12 +9,16 @@ services:
     environment:
       DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
       UPLOAD_DIR: /app/data/uploads
+      SANDBOX_URL: http://sandbox:8000
     # Photos and chat files, shared with the worker.
     volumes:
       - ./data/uploads:/app/data/uploads
+    networks: [default, sandbox]
     depends_on:
       db:
         condition: service_healthy
+      sandbox:
+        condition: service_started
     restart: unless-stopped
 
   worker:
@@ -26,11 +30,34 @@ services:
     environment:
       DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
       UPLOAD_DIR: /app/data/uploads
+      SANDBOX_URL: http://sandbox:8000
     volumes:
       - ./data/uploads:/app/data/uploads
+    networks: [default, sandbox]
     depends_on:
       app:
         condition: service_started
+    restart: unless-stopped
+
+  # Runs the owner assistant's file jobs (spreadsheets, charts, PDFs). Only the app and worker can reach it, it
+  # has no internet, and it gets just its token: no database, keys or .env.
+  sandbox:
+    build:
+      context: .
+      dockerfile: docker/sandbox.Dockerfile
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:?Set SANDBOX_TOKEN in .env}
+    networks: [sandbox]
+    read_only: true
+    tmpfs:
+      - /work:size=2g,mode=1777
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, KILL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
     restart: unless-stopped
 
   db:
@@ -48,3 +75,8 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+
+networks:
+  # Private: no route to the internet, so code in the sandbox can't reach anything outside.
+  sandbox:
+    internal: true

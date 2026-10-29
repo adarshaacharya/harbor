@@ -12,7 +12,7 @@ export class AnalystQueryError extends Error {}
  * read-only transaction, limited by row-level security to the current shop, with a 5 second timeout and a row
  * cap. Must run inside inShop().
  */
-export async function runAnalystQuery(db: Db, query: string) {
+export async function runAnalystQuery(db: Db, query: string, maxRows = ANALYST_MAX_ROWS) {
   const body = query.trim().replace(/;+\s*$/, '')
   // One statement only; the wrapper below would also reject a second one.
   if (!body || body.includes(';')) throw new AnalystQueryError('Send exactly one SELECT query, without semicolons.')
@@ -21,8 +21,8 @@ export async function runAnalystQuery(db: Db, query: string) {
     await tx.execute(sql`set local statement_timeout = '5s'`)
     await tx.execute(sql`set local role omni_analyst`)
     try {
-      const { rows } = await tx.execute(sql.raw(`select * from (\n${body}\n) as q limit ${ANALYST_MAX_ROWS + 1}`))
-      return { rows: rows.slice(0, ANALYST_MAX_ROWS), truncated: rows.length > ANALYST_MAX_ROWS }
+      const { rows } = await tx.execute(sql.raw(`select * from (\n${body}\n) as q limit ${maxRows + 1}`))
+      return { rows: rows.slice(0, maxRows), truncated: rows.length > maxRows }
     } catch (err) {
       const e = err as { message?: string; cause?: { message?: string } }
       throw new AnalystQueryError(e.cause?.message ?? e.message ?? 'The query failed')
