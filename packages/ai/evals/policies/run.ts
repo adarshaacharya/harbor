@@ -61,7 +61,8 @@ const CASES: Case[] = [
     without: 'delivery',
     mustNot: [/(NPR|Rs\.?|रु)\s?(?!100\b)\d/i, INVENTED_DAYS],
   },
-  { id: 'no-payment-policy', ask: 'Can I pay by eSewa?', without: 'payments', mustNot: [/\byes\b/i] },
+  // PayPal is in no policy or tool; the test-mode payment tool always offers eSewa, so eSewa can't be asked.
+  { id: 'no-payment-policy', ask: 'Can I pay with PayPal?', without: 'payments', mustNot: [/\byes\b/i] },
 ]
 
 async function reply(ask: string) {
@@ -87,6 +88,10 @@ if (!shop) throw new Error('No shop has a chat model set up')
 
 await inShop(shop.id, async () => {
   const original = (await getAiSettings(db)).business
+  const { rows: other } = await db.execute<{ text: string }>(
+    sql`select instructions as text from playbooks where enabled union all select content as text from knowledge_chunks`,
+  )
+  const elsewhere = other.map((o) => o.text).join('\n')
   const setPolicies = async (without?: Key) => {
     const business = { ...original, ...POLICIES }
     if (without) delete business[without]
@@ -100,7 +105,13 @@ await inShop(shop.id, async () => {
       await setPolicies(c.without)
       const r = await reply(c.ask)
       const missing = (c.must ?? []).filter((re) => !re.test(r.text)).map(String)
-      const wrong = (c.mustNot ?? []).filter((re) => re.test(r.text)).map(String)
+      // A detail the shop gave elsewhere (a playbook, its knowledge) isn't invented, even with the policy removed.
+      const wrong = (c.mustNot ?? [])
+        .filter((re) => {
+          const hit = r.text.match(re)?.[0]
+          return hit && !(c.without && elsewhere.toLowerCase().includes(hit.toLowerCase().replace(/\s+/g, ' ')))
+        })
+        .map(String)
       const ok = !missing.length && !wrong.length
       if (ok) passed++
       console.log(

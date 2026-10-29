@@ -15,3 +15,7 @@ order: 3
 - **Routines:** "Every Sunday, send me a sales PDF on Telegram." The assistant sets up the routine; you can edit it in **Routines**.
 
 The assistant works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: changes always go through a preview and your yes.
+
+## Practice chats
+
+Before going live, and after changing the AI, open **Settings → AI assistant → Practice chats**. Pick a kind of customer (a bargainer, someone upset about a late order, a refund seeker, a trickster, a Nepali speaker, a wholesale buyer, a buyer abroad, someone unsure about sizes) and an AI plays them against your sales AI. Nothing is sent. Each chat is scored 1–5 against your products and policies, with what went well and what didn't.

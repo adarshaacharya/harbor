@@ -69,6 +69,8 @@ import type {
   PaymentSettings,
   Playbook,
   PlaybookBody,
+  PracticePersonaId,
+  PracticeResult,
   ProductItem,
   REWRITE_MODE_IDS,
   ReportData,
@@ -852,6 +854,9 @@ export const systemQuery = queryOptions({
   queryFn: () => request<{ checks: SystemCheck[]; checkedAt: string }>('/system'),
   staleTime: 5 * 60_000,
 })
+
+export const runPractice = (persona: PracticePersonaId) =>
+  request<PracticeResult>('/ai/practice', { method: 'POST', body: JSON.stringify({ persona }) })
 
 export const setFirstPassword = (password: string) =>
   request<{ ok: true }>('/me/password', { method: 'POST', body: JSON.stringify({ password }) })

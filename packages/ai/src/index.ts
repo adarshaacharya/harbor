@@ -36,6 +36,7 @@ export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
 export { assertPublicUrl, UnsafeUrlError } from './net.ts'
 export { MAX_PHOTO_BYTES, readPhoto } from './photos.ts'
+export { runPracticeChat } from './practice.ts'
 export {
   addRoutineFromTemplate,
   dropRoutineSchedule,

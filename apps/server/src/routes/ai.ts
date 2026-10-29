@@ -5,6 +5,7 @@ import {
   putInSandbox,
   resolveModel,
   rewriteDraft,
+  runPracticeChat,
   silentWav,
   streamShopAssistant,
   streamTestReply,
@@ -44,6 +45,8 @@ import {
   aiVoiceBody,
   isGatewayJev,
   modelPriceBody,
+  PRACTICE_PERSONAS,
+  type PracticePersonaId,
   rewriteBody,
   updateAiSettingsBody,
   usageQuery,
@@ -471,6 +474,23 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       return c.json({ error: modelError(err) }, 502)
     }
   })
+
+  // Practice chats: an AI customer against the sales AI in test mode, then graded. Takes up to a minute.
+  app.post(
+    '/practice',
+    can('update', 'Workspace'),
+    zValidator(
+      'json',
+      z.object({ persona: z.enum(PRACTICE_PERSONAS.map((p) => p.id) as [PracticePersonaId, ...PracticePersonaId[]]) }),
+    ),
+    async (c) => {
+      try {
+        return c.json(await runPracticeChat(c.req.valid('json').persona))
+      } catch (err) {
+        return c.json({ error: modelError(err) }, 502)
+      }
+    },
+  )
 
   // A file for the assistant (a supplier's spreadsheet, a PDF list): kept in storage, then copied into the
   // teammate's sandbox when they send it.

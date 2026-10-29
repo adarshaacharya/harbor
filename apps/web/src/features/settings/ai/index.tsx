@@ -9,7 +9,7 @@ import {
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { BookOpen, Cpu, MessageSquareText } from 'lucide-react'
+import { BookOpen, Cpu, MessageSquareText, Users } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -22,6 +22,7 @@ import { aiSettingsQuery, knowledgeQuery, updateAiSettings } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { Playground } from './playground'
+import { Practice } from './practice'
 
 const TONES: Record<AiTone, { label: string; sample: string }> = {
   friendly: { label: 'Friendly', sample: 'Hi! 😊 Yes, we have it in maroon. Want a photo?' },
@@ -91,6 +92,7 @@ export function SettingsAi() {
   const { data } = useQuery(aiSettingsQuery)
   const canEdit = useAbility().can('update', 'Workspace')
   const [trying, setTrying] = useState(false)
+  const [practising, setPractising] = useState(false)
 
   return (
     <ContentSection
@@ -98,15 +100,22 @@ export function SettingsAi() {
       desc="How your assistant talks to customers and what it knows about your shop. Changes apply to the next reply."
       action={
         canEdit && (
-          <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
-            <MessageSquareText />
-            Try it
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPractising(true)}>
+              <Users />
+              Practice chats
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
+              <MessageSquareText />
+              Try it
+            </Button>
+          </div>
         )
       }
     >
       {data ? <AiForm settings={data} canEdit={canEdit} /> : <Skeleton className="h-96" />}
       {canEdit && <Playground open={trying} onOpenChange={setTrying} />}
+      {canEdit && <Practice open={practising} onOpenChange={setPractising} />}
     </ContentSection>
   )
 }
