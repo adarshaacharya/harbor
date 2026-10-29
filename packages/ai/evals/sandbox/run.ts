@@ -11,6 +11,8 @@ import { getDb, inShop, sql } from '@omni/db'
 import { getMastra, putInSandbox } from '../../src/index.ts'
 import { ShopSandbox } from '../../src/sandbox.ts'
 
+/** A tool call or result as the agent's steps carry it. */
+type Chunk = { payload?: { toolName?: string; toolCallId?: string; args?: unknown; result?: unknown } }
 type Turn = { text: string; tools: { name: string; args: unknown; result: unknown }[]; ms: number }
 type Job = {
   id: string
@@ -138,12 +140,12 @@ async function ask(job: Job, shopUser: string): Promise<Turn> {
     .generate([{ role: 'user', content }], { requestContext: rc, maxSteps: 16 })
   const results = new Map<string, unknown>()
   for (const s of r.steps ?? [])
-    for (const x of (s.toolResults ?? []) as any[]) results.set(x.payload?.toolCallId, x.payload?.result)
+    for (const x of (s.toolResults ?? []) as Chunk[]) results.set(x.payload?.toolCallId ?? '', x.payload?.result)
   const tools = (r.steps ?? []).flatMap((s) =>
-    ((s.toolCalls ?? []) as any[]).map((c) => ({
-      name: c.payload?.toolName,
+    ((s.toolCalls ?? []) as Chunk[]).map((c) => ({
+      name: c.payload?.toolName ?? '',
       args: c.payload?.args,
-      result: results.get(c.payload?.toolCallId),
+      result: results.get(c.payload?.toolCallId ?? ''),
     })),
   )
   return { text: r.text, tools, ms: Date.now() - started }
