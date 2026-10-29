@@ -26,6 +26,7 @@ import {
 import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { Finish } from './finish'
+import { ChannelPreview } from './preview'
 import { StepLayout, type StepProps } from './step-layout'
 import { AiStep } from './steps/ai'
 import { ProductsStep } from './steps/products'
@@ -273,12 +274,14 @@ function ShopBadge({ workspace }: { workspace?: WorkspaceSettings }) {
 }
 
 function ChannelStep({ done, onNext, onBack }: StepProps & { done: boolean }) {
+  const { data: inboxes = [] } = useQuery(inboxesQuery)
   return (
     <StepLayout
       title="Connect a channel"
       desc="Where customers message you. Website chat takes a minute."
       onBack={onBack}
       next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Connect at least one' }}
+      preview={<ChannelPreview inboxes={inboxes} />}
     >
       <ChannelList />
     </StepLayout>

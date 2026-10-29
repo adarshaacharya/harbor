@@ -7,6 +7,7 @@ import { submitWith, useAppForm } from '@/components/form'
 import { FieldGroup } from '@/components/ui/field'
 import { BUSINESS } from '@/features/settings/ai'
 import { aiSettingsQuery, onboardingQuery, updateAiSettings } from '@/lib/api'
+import { SellingPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
 import { optional } from './shop'
 
@@ -49,6 +50,7 @@ export function SellingStep({ ai, onNext, onBack }: StepProps & { ai: AiSettings
     },
   })
   const pending = useStore(form.store, (s) => s.isSubmitting)
+  const values = useStore(form.store, (s) => s.values)
 
   return (
     <StepLayout
@@ -56,6 +58,7 @@ export function SellingStep({ ai, onNext, onBack }: StepProps & { ai: AiSettings
       desc="Customers ask about these most. The AI answers with your words, so keep them true and short."
       onBack={onBack}
       next={{ form: 'selling-step', pending }}
+      preview={<SellingPreview delivery={values.delivery} payments={values.payments} returns={values.returns} />}
     >
       <form.AppForm>
         <form.FormError error={error} />

@@ -10,6 +10,7 @@ import { ContactAvatar } from '@/features/inbox/channel'
 import { AddTeammateDialog, roleHelp, roleLabel } from '@/features/settings/team'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { onboardingQuery, passTeamStep, teamQuery } from '@/lib/api'
+import { TeamPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
 
 /** Optional: the people who answer chats with the AI. Moving on counts, with or without adding anyone. */
@@ -38,6 +39,7 @@ export function TeamStep({ onNext, onBack }: StepProps) {
         onClick: () => pass.mutate(),
         hint: alone ? 'You can add people later in Settings' : undefined,
       }}
+      preview={<TeamPreview team={members} />}
     >
       {isPending ? (
         <Skeleton className="h-32 rounded-xl" />

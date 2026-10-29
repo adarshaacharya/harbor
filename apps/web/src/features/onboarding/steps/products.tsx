@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ProductDialog } from '@/features/products/product-dialog'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { importProducts, onboardingQuery, productsQuery } from '@/lib/api'
+import { ProductsPreview } from '../preview'
 import { readProducts, type SheetResult, TEMPLATE_CSV } from '../spreadsheet'
 import { StepLayout, type StepProps } from '../step-layout'
 
@@ -72,6 +73,7 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
         disabled: products.length === 0,
         hint: products.length === 0 ? 'Add at least one product' : undefined,
       }}
+      preview={<ProductsPreview products={products} currency={currency} />}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <button

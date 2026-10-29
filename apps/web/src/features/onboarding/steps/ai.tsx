@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { ModelList } from '@/features/settings/ai-model'
 import { aiQuickSetup, aiSettingsQuery, onboardingQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { AiPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
 
 type Choice = AiQuickSetupId | 'other'
@@ -51,6 +52,7 @@ export function AiStep({ ai, done, onNext, onBack }: StepProps & { ai: AiSetting
         desc="These run with your key. You pay your AI provider directly."
         onBack={onBack}
         next={{ onClick: onNext }}
+        preview={<AiPreview connected />}
       >
         <div className="overflow-hidden rounded-xl border">
           {jobs(ai).map(({ job, model }) => (
@@ -80,6 +82,7 @@ export function AiStep({ ai, done, onNext, onBack }: StepProps & { ai: AiSetting
       title="Connect your AI"
       desc="Paste one key and the AI can write replies, read photos and search your products."
       onBack={onBack}
+      preview={<AiPreview connected={false} />}
       next={
         choice === 'other'
           ? { onClick: onNext, disabled: !done, hint: done ? undefined : 'Set up Writing and Photos first' }

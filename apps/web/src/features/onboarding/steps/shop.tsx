@@ -19,6 +19,7 @@ import {
   workspaceQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ShopPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
 import { PLACEHOLDER_SHOP } from './you'
 
@@ -94,6 +95,7 @@ export function ShopStep({
   })
   const pending = useStore(form.store, (s) => s.isSubmitting)
   const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
+  const values = useStore(form.store, (s) => s.values)
 
   return (
     <StepLayout
@@ -101,6 +103,7 @@ export function ShopStep({
       desc="Customers see the name and logo. The AI uses the rest."
       onBack={onBack}
       next={{ form: 'shop-step', pending }}
+      preview={<ShopPreview logo={values.logo} name={values.name} category={values.category} />}
     >
       <form.AppForm>
         <form.FormError error={error} />

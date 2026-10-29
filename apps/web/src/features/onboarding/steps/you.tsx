@@ -10,6 +10,7 @@ import { browserZone } from '@/features/settings/shop/timezone-picker'
 import { createShop, uploadImage } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
+import { YouPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
 import { optional } from './shop'
 
@@ -66,6 +67,7 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
     },
   })
   const pending = useStore(form.store, (s) => s.isSubmitting)
+  const values = useStore(form.store, (s) => s.values)
 
   return (
     <StepLayout
@@ -76,6 +78,7 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
           : 'Your teammates see this name and photo.'
       }
       next={{ form: 'you-step', pending, label: fresh ? 'Create account' : undefined }}
+      preview={<YouPreview name={values.name} image={values.image} />}
     >
       <form.AppForm>
         <form.FormError error={error} />
