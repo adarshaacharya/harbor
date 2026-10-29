@@ -1,4 +1,5 @@
-import { Check, MessageCircle, PackageCheck, Truck } from 'lucide-react'
+import { Check, Globe, MessageCircle, PackageCheck, Truck } from 'lucide-react'
+import { InstagramIcon, MessengerIcon, WhatsAppIcon } from '@/assets/brand-icons'
 import { Logo } from '@/assets/logo'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { cn } from '@/lib/utils'
@@ -30,15 +31,36 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             An AI team for your shop.
           </h2>
           <p className="max-w-md text-[15px] text-muted-foreground text-pretty">
-            It answers customers, takes orders and follows up on WhatsApp, Instagram, Messenger and your website. Day
-            and night. You just approve.
+            It answers customers, takes orders and follows up, day and night. You just approve.
           </p>
+          <div className="mt-2 flex items-center gap-2">
+            {CHANNELS.map(({ label, icon: Icon, className }) => (
+              <span
+                key={label}
+                title={label}
+                className={cn('flex size-9 items-center justify-center rounded-xl shadow-xs', className)}
+              >
+                <Icon className="size-[18px]" aria-label={label} />
+              </span>
+            ))}
+          </div>
         </div>
         <Scene />
       </div>
     </div>
   )
 }
+
+const CHANNELS = [
+  { label: 'WhatsApp', icon: WhatsAppIcon, className: 'bg-[#25D366] text-white' },
+  {
+    label: 'Instagram',
+    icon: InstagramIcon,
+    className: 'bg-[linear-gradient(45deg,#F58529,#DD2A7B_50%,#8134AF)] text-white',
+  },
+  { label: 'Messenger', icon: MessengerIcon, className: 'bg-[#0084FF] text-white' },
+  { label: 'Your website', icon: Globe, className: 'bg-card text-foreground ring-1 ring-border' },
+]
 
 /** Not interactive: a chat in the middle, the order it produced on top, and the AI's other work below. */
 function Scene() {

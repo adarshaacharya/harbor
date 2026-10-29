@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
 import { and, conversations, type Db, eq, members, ne, requireShopId, sessions, sql, users } from '@omni/db'
+import { emailConfigured } from '@omni/env'
 import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { type AuthEnv, auth } from '../auth.ts'
+import { type AuthEnv, appUrl, auth, invites } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 /**
@@ -59,16 +60,26 @@ export function teamRoutes({ db }: { db: Db }) {
       return c.json({ error: 'Only an owner can add owners' }, 403)
     let [person] = await db.select({ id: users.id }).from(users).where(eq(users.email, email))
     if (person && (await membership(person.id))) return c.json({ error: 'They are already on this team' }, 409)
+    // With email set up and no password given, they get an invite link and choose their own.
+    const invite = !person && !password && emailConfigured
     if (!person) {
-      if (!password) return c.json({ error: 'Set a password for their new account', code: 'NEEDS_PASSWORD' }, 400)
-      const created = await auth.api.createUser({ body: { name, email, password, role: 'agent' } })
+      if (!password && !invite) {
+        return c.json({ error: 'Set a password for their new account', code: 'NEEDS_PASSWORD' }, 400)
+      }
+      const created = await auth.api.createUser({
+        body: { name, email, password: password ?? randomBytes(24).toString('base64url'), role: 'agent' },
+      })
       person = { id: created.user.id }
-      await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, person.id))
+      if (!invite) await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, person.id))
     }
     await db
       .insert(members)
       .values({ id: randomUUID(), organizationId: requireShopId(), userId: person.id, role, createdAt: new Date() })
-    return c.json({ id: person.id, created: Boolean(password) }, 201)
+    if (invite) {
+      invites.set(email, c.get('shop')?.name ?? 'the shop')
+      await auth.api.requestPasswordReset({ body: { email, redirectTo: `${appUrl}/reset-password` } })
+    }
+    return c.json({ id: person.id, created: Boolean(password), invited: invite }, 201)
   })
 
   app.patch('/:userId', zValidator('json', z.object({ role: z.enum(SHOP_ROLES) })), async (c) => {

@@ -17,10 +17,12 @@ Free, open-source, self-hosted inbox for WhatsApp, Instagram, Messenger, email a
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env   # fill in Meta and DeepSeek keys
+cp .env.example .env   # fill in the required settings at the top
 docker compose up -d --build
 open http://localhost:3000
 ```
+
+The first visit opens setup: create the owner account, then name the shop, connect AI and the rest. Set `OWNER_EMAIL` to reserve the install for one email.
 
 ## Local development
 
@@ -33,6 +35,12 @@ pnpm dev               # server :3000, worker, web :5173
 ```
 
 The server applies migrations on start. After changing `packages/db/src/schema.ts`, run `pnpm db:generate` to create a new migration.
+
+## Files and email
+
+Files (product photos, chat attachments, logos) are kept on disk unless the `S3_*` settings point to an S3-compatible bucket: Cloudflare R2, AWS S3, Backblaze B2 or MinIO. The bucket stays private; the server serves files at the same `/uploads/...` links. To move existing files, run `pnpm --filter @omni/storage move-to-bucket`.
+
+With `SMTP_URL` and `EMAIL_FROM` set, the app emails password resets and teammate invites. Any SMTP server works; for Resend use `smtps://resend:<api key>@smtp.resend.com:465`. Without them, admins share temporary passwords instead.
 
 ## Keys and secrets
 

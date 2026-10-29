@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
@@ -26,6 +26,7 @@ export function afterSignIn(redirect?: string) {
 export function SignIn() {
   const navigate = useNavigate()
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
+  const { canEmail } = useRouteContext({ from: '/(auth)/sign-in' })
   const [error, setError] = useState<Error | null>(null)
   const form = useAppForm({
     defaultValues: { email: '', password: '' },
@@ -61,13 +62,29 @@ export function SignIn() {
               {(field) => <field.TextField label="Email" type="email" autoComplete="email" />}
             </form.AppField>
             <form.AppField name="password">
-              {(field) => <field.PasswordField label="Password" autoComplete="current-password" />}
+              {(field) => (
+                <field.PasswordField
+                  label="Password"
+                  autoComplete="current-password"
+                  description={
+                    canEmail ? (
+                      <Link to="/forgot-password" className="text-foreground underline-offset-4 hover:underline">
+                        Forgot password?
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              )}
             </form.AppField>
             <form.SubmitButton>Sign in</form.SubmitButton>
           </FieldGroup>
         </form>
       </form.AppForm>
-      <p className="text-sm text-muted-foreground">New to the team? Ask your admin to add you.</p>
+      <p className="text-sm text-muted-foreground">
+        {canEmail
+          ? 'New to the team? Ask your admin to invite you.'
+          : 'Forgot your password or new here? Ask your admin.'}
+      </p>
     </AuthShell>
   )
 }

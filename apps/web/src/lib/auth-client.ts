@@ -14,8 +14,11 @@ export const authClient = createAuthClient({
   ],
 })
 
-export async function fetchNeedsSetup() {
+/** What this install offers before sign-in: whether it still needs its owner, and whether it can send email. */
+export async function fetchAuthConfig(): Promise<{ needsSetup: boolean; email: boolean }> {
   const res = await fetch('/api/setup')
-  if (!res.ok) return false
-  return ((await res.json()) as { needsSetup: boolean }).needsSetup
+  if (!res.ok) return { needsSetup: false, email: false }
+  return res.json()
 }
+
+export const fetchNeedsSetup = async () => (await fetchAuthConfig()).needsSetup

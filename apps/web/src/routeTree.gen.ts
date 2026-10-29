@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as authConnectRouteImport } from './routes/(auth)/connect'
+import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
 import { Route as authNewShopRouteImport } from './routes/(auth)/new-shop'
 import { Route as authOnboardingRouteImport } from './routes/(auth)/onboarding'
+import { Route as authResetPasswordRouteImport } from './routes/(auth)/reset-password'
 import { Route as authSetupRouteImport } from './routes/(auth)/setup'
 import { Route as authSignInRouteImport } from './routes/(auth)/sign-in'
 import { Route as authWelcomeRouteImport } from './routes/(auth)/welcome'
@@ -66,6 +68,11 @@ const authConnectRoute = authConnectRouteImport.update({
   path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
+const authForgotPasswordRoute = authForgotPasswordRouteImport.update({
+  id: '/(auth)/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const authNewShopRoute = authNewShopRouteImport.update({
   id: '/(auth)/new-shop',
   path: '/new-shop',
@@ -74,6 +81,11 @@ const authNewShopRoute = authNewShopRouteImport.update({
 const authOnboardingRoute = authOnboardingRouteImport.update({
   id: '/(auth)/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const authResetPasswordRoute = authResetPasswordRouteImport.update({
+  id: '/(auth)/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const authSetupRoute = authSetupRouteImport.update({
@@ -328,8 +340,10 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof AuthenticatedInboxRouteRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
   '/connect': typeof authConnectRoute
+  '/forgot-password': typeof authForgotPasswordRoute
   '/new-shop': typeof authNewShopRoute
   '/onboarding': typeof authOnboardingRoute
+  '/reset-password': typeof authResetPasswordRoute
   '/setup': typeof authSetupRoute
   '/sign-in': typeof authSignInRoute
   '/welcome': typeof authWelcomeRoute
@@ -373,8 +387,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/connect': typeof authConnectRoute
+  '/forgot-password': typeof authForgotPasswordRoute
   '/new-shop': typeof authNewShopRoute
   '/onboarding': typeof authOnboardingRoute
+  '/reset-password': typeof authResetPasswordRoute
   '/setup': typeof authSetupRoute
   '/sign-in': typeof authSignInRoute
   '/welcome': typeof authWelcomeRoute
@@ -423,8 +439,10 @@ export interface FileRoutesById {
   '/_authenticated/inbox': typeof AuthenticatedInboxRouteRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
   '/(auth)/connect': typeof authConnectRoute
+  '/(auth)/forgot-password': typeof authForgotPasswordRoute
   '/(auth)/new-shop': typeof authNewShopRoute
   '/(auth)/onboarding': typeof authOnboardingRoute
+  '/(auth)/reset-password': typeof authResetPasswordRoute
   '/(auth)/setup': typeof authSetupRoute
   '/(auth)/sign-in': typeof authSignInRoute
   '/(auth)/welcome': typeof authWelcomeRoute
@@ -474,8 +492,10 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/settings'
     | '/connect'
+    | '/forgot-password'
     | '/new-shop'
     | '/onboarding'
+    | '/reset-password'
     | '/setup'
     | '/sign-in'
     | '/welcome'
@@ -519,8 +539,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
+    | '/forgot-password'
     | '/new-shop'
     | '/onboarding'
+    | '/reset-password'
     | '/setup'
     | '/sign-in'
     | '/welcome'
@@ -568,8 +590,10 @@ export interface FileRouteTypes {
     | '/_authenticated/inbox'
     | '/_authenticated/settings'
     | '/(auth)/connect'
+    | '/(auth)/forgot-password'
     | '/(auth)/new-shop'
     | '/(auth)/onboarding'
+    | '/(auth)/reset-password'
     | '/(auth)/setup'
     | '/(auth)/sign-in'
     | '/(auth)/welcome'
@@ -616,8 +640,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   authConnectRoute: typeof authConnectRoute
+  authForgotPasswordRoute: typeof authForgotPasswordRoute
   authNewShopRoute: typeof authNewShopRoute
   authOnboardingRoute: typeof authOnboardingRoute
+  authResetPasswordRoute: typeof authResetPasswordRoute
   authSetupRoute: typeof authSetupRoute
   authSignInRoute: typeof authSignInRoute
   authWelcomeRoute: typeof authWelcomeRoute
@@ -644,6 +670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(auth)/forgot-password': {
+      id: '/(auth)/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof authForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(auth)/new-shop': {
       id: '/(auth)/new-shop'
       path: '/new-shop'
@@ -656,6 +689,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof authOnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(auth)/reset-password': {
+      id: '/(auth)/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof authResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(auth)/setup': {
@@ -1072,8 +1112,10 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   authConnectRoute: authConnectRoute,
+  authForgotPasswordRoute: authForgotPasswordRoute,
   authNewShopRoute: authNewShopRoute,
   authOnboardingRoute: authOnboardingRoute,
+  authResetPasswordRoute: authResetPasswordRoute,
   authSetupRoute: authSetupRoute,
   authSignInRoute: authSignInRoute,
   authWelcomeRoute: authWelcomeRoute,

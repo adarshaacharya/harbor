@@ -4,7 +4,7 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
-import { env, publicUrl, storageConfigured } from '@omni/env'
+import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { openUpload, uploadDir } from '@omni/storage'
@@ -128,7 +128,7 @@ app.route('/mcp', mcpEndpoint({ db, boss }))
 
 // Auth. Order matters: these public routes are registered before the session guard below.
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
-app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup() }))
+app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup(), email: emailConfigured }))
 
 // Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
 // Customer-facing payment pages: public, outside /api.

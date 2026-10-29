@@ -43,6 +43,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { addTeammate, removeTeammate, resetTeammatePassword, setTeammateRole, teamQuery, usersQuery } from '@/lib/api'
+import { fetchAuthConfig } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 
@@ -56,8 +57,9 @@ export const roleHelp: Record<ShopRole, string> = {
 const COLS =
   'grid grid-cols-[minmax(0,1fr)_104px_28px] items-center gap-2 md:grid-cols-[minmax(0,1fr)_140px_32px] md:gap-3'
 
-// The server's rules; here the password is always filled in (it is generated).
+// The server's rules; here the password is always filled in (it is generated), unless an invite is emailed.
 const teammateForm = z.object({ ...addTeammateBody.shape, password: addTeammateBody.shape.password.unwrap() })
+const inviteForm = z.object({ ...addTeammateBody.shape, password: z.string() })
 
 const blankTeammate = () => ({ name: '', email: '', role: 'agent' as ShopRole, password: generatePassword() })
 
@@ -271,13 +273,16 @@ export function AddTeammateDialog({
   const [defaultValues] = useState(blankTeammate)
   const [created, setCreated] = useState<{ email: string; password: string }>()
 
+  const { data: config } = useQuery({ queryKey: ['auth-config'], queryFn: fetchAuthConfig, staleTime: Infinity })
+  const invite = Boolean(config?.email)
   const create = useMutation({
     mutationFn: addTeammate,
-    onSuccess: ({ created: isNew }, body) => {
+    onSuccess: ({ created: isNew, invited }, body) => {
       void queryClient.invalidateQueries({ queryKey: teamQuery.queryKey })
       void queryClient.invalidateQueries({ queryKey: usersQuery.queryKey })
       // Someone who already has an account keeps their own password.
-      if (isNew) setCreated({ email: body.email, password: body.password ?? '' })
+      if (invited) toast.success(`Invite sent to ${body.email}`)
+      else if (isNew) setCreated({ email: body.email, password: body.password ?? '' })
       else toast.success(`${body.name} joined this shop. They sign in with their existing password.`)
       onOpenChange(false)
       form.reset(blankTeammate(), { keepDefaultValues: true })
@@ -285,8 +290,14 @@ export function AddTeammateDialog({
   })
   const form = useAppForm({
     defaultValues,
-    validators: { onChange: teammateForm },
-    onSubmit: ({ value }) => create.mutateAsync({ ...value, name: value.name.trim(), email: value.email.trim() }),
+    validators: { onChange: invite ? inviteForm : teammateForm },
+    onSubmit: ({ value }) =>
+      create.mutateAsync({
+        ...value,
+        name: value.name.trim(),
+        email: value.email.trim(),
+        password: invite ? undefined : value.password,
+      }),
   })
 
   return (
@@ -298,8 +309,9 @@ export function AddTeammateDialog({
               <DialogHeader>
                 <DialogTitle>Add teammate</DialogTitle>
                 <DialogDescription>
-                  Someone new signs in with this email and the temporary password. Someone who already has an account
-                  (in another shop) keeps theirs.
+                  {invite
+                    ? 'They get an email to choose a password. Someone who already has an account joins as they are.'
+                    : 'Someone new signs in with this email and the temporary password. Someone who already has an account (in another shop) keeps theirs.'}
                 </DialogDescription>
               </DialogHeader>
               <FieldGroup>
@@ -314,22 +326,24 @@ export function AddTeammateDialog({
                     />
                   )}
                 </form.AppField>
-                <form.AppField name="password">
-                  {(field) => (
-                    <field.TextField
-                      label="Temporary password"
-                      maxLength={128}
-                      description="Generated for you. Share it privately. Not used if they already have an account."
-                    />
-                  )}
-                </form.AppField>
+                {!invite && (
+                  <form.AppField name="password">
+                    {(field) => (
+                      <field.TextField
+                        label="Temporary password"
+                        maxLength={128}
+                        description="Generated for you. Share it privately. Not used if they already have an account."
+                      />
+                    )}
+                  </form.AppField>
+                )}
               </FieldGroup>
               <form.FormError error={create.error} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
-                <form.SubmitButton>Add teammate</form.SubmitButton>
+                <form.SubmitButton>{invite ? 'Send invite' : 'Add teammate'}</form.SubmitButton>
               </DialogFooter>
             </form>
           </form.AppForm>

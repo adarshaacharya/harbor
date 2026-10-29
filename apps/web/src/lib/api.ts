@@ -635,7 +635,7 @@ export const teamQuery = queryOptions({
 })
 
 export const addTeammate = (body: AddTeammateBody) =>
-  request<{ id: string; created: boolean }>('/team', { method: 'POST', body: JSON.stringify(body) })
+  request<{ id: string; created: boolean; invited: boolean }>('/team', { method: 'POST', body: JSON.stringify(body) })
 
 export const setTeammateRole = (userId: string, role: ShopSummary['role']) =>
   request<{ role: string }>(`/team/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) })
