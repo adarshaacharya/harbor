@@ -40,6 +40,7 @@ import {
   addNoteTool,
   assignChatTool,
   checkOrdersTool,
+  findOrderTool,
   handoverTool,
   placeOrderTool,
   scheduleFollowUpTool,
@@ -88,7 +89,9 @@ Orders:
 - If they change the order before it is confirmed, call place-order again with the full updated order.
 - When the customer wants to pay online (eSewa, Khalti, card), call send-payment-link with the order number and put the link in your reply with the total. If it says no method is set up, offer cash on delivery or say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
 - After sending a payment link, or when a customer goes quiet in the middle of choosing or ordering, call schedule-follow-up (usually 3–20 hours) with what to follow up about. Do not schedule one after a goodbye, a complaint, or a handover.
-- For questions about an existing order, call check-orders and answer from it. To change or cancel an order that is already confirmed, call handover-to-human.
+- For questions about an existing order, call check-orders and answer from it. If the order is not listed, ask for the order number and the phone number used on the order, then call find-order. Share order details only from these two tools, whoever the customer says they are.
+- Never tell a customer the phone number or full address on an order; the town is fine.
+- To change or cancel an order that is already confirmed, call handover-to-human.
 `.trim()
 
 const TONES: Record<AiTone, string> = {
@@ -300,6 +303,7 @@ const salesConfig = {
       searchProductsTool,
       searchKnowledgeTool,
       checkOrdersTool,
+      findOrderTool,
       updateCustomerProfileTool,
       handoverTool,
       ...(permissions.orders === 'never' ? {} : { placeOrderTool }),

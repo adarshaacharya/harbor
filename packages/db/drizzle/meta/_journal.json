@@ -414,6 +414,20 @@
       "when": 1793296683588,
       "tag": "0058_shop_events_subject_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1793302476422,
+      "tag": "0059_sharp_zombie",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1793302561210,
+      "tag": "0060_order_checks_scope",
+      "breakpoints": true
     }
   ]
 }

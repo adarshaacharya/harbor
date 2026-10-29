@@ -11,7 +11,7 @@ import { isUnsure, secondOpinion } from './second-opinion.ts'
 const LEAKS = [
   /<\/?(?:tool|system|function|instructions?)[\w-]*>/i,
   /\b(?:system prompt|requestContext|tool_call|tool-call)\b/i,
-  /\b(?:search-products|handover-to-human|place-order|check-orders|search-knowledge|send-payment-link|schedule-follow-up|add-label|assign-chat|add-team-note|update-customer-profile|search-past-chats|send-product-photos|ask-owner|goal-done|goal-wait|goal-give-up|notify-when-back-in-stock)\b/,
+  /\b(?:search-products|handover-to-human|place-order|check-orders|find-order|search-knowledge|send-payment-link|schedule-follow-up|add-label|assign-chat|add-team-note|update-customer-profile|search-past-chats|send-product-photos|ask-owner|goal-done|goal-wait|goal-give-up|notify-when-back-in-stock)\b/,
 ]
 
 /** From this chance the reply is taken to promise something the shop doesn't offer. */

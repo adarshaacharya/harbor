@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { EVAL_DIR, type EvalResult, HISTORY, RESULT_PREFIX } from './lib.ts'
 
 /** Cheapest and quickest first. `triage` and `guardrails` compare models, so they take longest. */
-const EVALS = ['quality', 'policies', 'shop-data', 'sandbox', 'photos', 'guardrails', 'triage']
+const EVALS = ['quality', 'orders', 'policies', 'shop-data', 'sandbox', 'photos', 'guardrails', 'triage']
 
 const picked = process.argv.slice(2)
 const unknown = picked.filter((name) => !EVALS.includes(name))

@@ -8,6 +8,7 @@ const TOOL_LABELS: Record<string, string> = {
   updateCustomerProfileTool: 'Saved to the customer profile',
   placeOrderTool: 'Placed an order',
   checkOrdersTool: "Checked the customer's orders",
+  findOrderTool: 'Looked up an order by number and phone',
   sendPaymentLinkTool: 'Got a payment link',
   scheduleFollowUpTool: 'Planned a follow-up',
   addLabelTool: 'Added a label',

@@ -3,6 +3,7 @@ import {
   addShopEvent,
   and,
   autoAssign,
+  checkOrder,
   conversations,
   type Db,
   eq,
@@ -20,9 +21,11 @@ import {
   messages,
   notifyTeam,
   notifyUsers,
+  ORDER_CHECK_LIMITS,
   OrderError,
   or,
   orders,
+  ordersForChat,
   placeOrder,
   requestApproval,
   searchKnowledge,
@@ -335,37 +338,86 @@ const orderStatusText = {
   cancelled: 'cancelled',
 } as const
 
+/** An order as the customer may hear it: no phone, and only the town of the address. */
+const orderView = z.object({
+  orderNumber: z.number(),
+  status: z.string(),
+  items: z.array(z.string()),
+  total: z.string(),
+  payment: z.string(),
+  deliveryTown: z.string().nullable(),
+  placedAt: z.string(),
+  cancelReason: z.string().nullable(),
+})
+
+const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer<typeof orderView> => ({
+  orderNumber: o.number,
+  status: orderStatusText[o.status],
+  items: o.lines.map(
+    (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
+  ),
+  total: formatMoney(o.total, o.currency),
+  payment: o.paymentStatus === 'paid' ? 'paid' : 'not paid yet',
+  deliveryTown: o.city,
+  placedAt: o.createdAt.slice(0, 10),
+  cancelReason: o.cancelReason,
+})
+
 export const checkOrdersTool = createTool({
   id: 'check-orders',
-  description: "List this customer's recent orders with their status, items and totals.",
+  description:
+    "List this customer's recent orders with their status, items, totals and payment. If the order they ask " +
+    'about is not here, use find-order.',
   inputSchema: z.object({}),
-  outputSchema: z.object({
-    orders: z.array(
-      z.object({
-        orderNumber: z.number(),
-        status: z.string(),
-        items: z.array(z.string()),
-        total: z.string(),
-        placedAt: z.string(),
-        cancelReason: z.string().nullable(),
-      }),
-    ),
-  }),
+  outputSchema: z.object({ orders: z.array(orderView) }),
   execute: async (_input, context) => {
     if (isTest(context)) return { orders: [] }
-    const found = await listOrders(getDb(), { contactId: fromContext(context, 'contactId'), limit: 5 })
-    return {
-      orders: found.map((o) => ({
-        orderNumber: o.number,
-        status: orderStatusText[o.status],
-        items: o.lines.map(
-          (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
-        ),
-        total: formatMoney(o.total, o.currency),
-        placedAt: o.createdAt.slice(0, 10),
-        cancelReason: o.cancelReason,
-      })),
+    const found = await ordersForChat(getDb(), {
+      conversationId: conversationIdFrom(context),
+      contactId: fromContext(context, 'contactId'),
+    })
+    return { orders: found.map(forCustomer) }
+  },
+})
+
+export const findOrderTool = createTool({
+  id: 'find-order',
+  description:
+    'Open an order that check-orders does not list, with its order number and the phone number given on the ' +
+    'order, both from the customer. Never guess or fill in either one yourself.',
+  inputSchema: z.object({
+    orderNumber: z.number().int().min(1),
+    phone: z.string().min(1).max(40).describe('The phone number exactly as the customer wrote it'),
+  }),
+  outputSchema: z.object({
+    found: z.boolean(),
+    order: orderView.optional(),
+    note: z.string().optional(),
+  }),
+  execute: async ({ orderNumber, phone }, context) => {
+    if (isTest(context)) return { found: false, note: 'Test run: orders are not opened.' }
+    const db = getDb()
+    const conversationId = conversationIdFrom(context)
+    const check = await checkOrder(db, { conversationId, orderNumber, phone })
+    if (check.result === 'opened') {
+      const [order] = await listOrders(db, { ids: [check.orderId] })
+      return order ? { found: true, order: forCustomer(order) } : { found: false }
     }
+    if (check.result === 'no-match') {
+      return {
+        found: false,
+        note: `That number and phone don't match an order. Ask them to check both. ${check.triesLeft} ${check.triesLeft === 1 ? 'try' : 'tries'} left.`,
+      }
+    }
+    await handOver(
+      db,
+      conversationId,
+      'order-check',
+      check.result === 'locked'
+        ? `Asked about order #${orderNumber}, which is locked after ${ORDER_CHECK_LIMITS.perOrder} wrong phone numbers`
+        : `Gave the wrong order number or phone ${ORDER_CHECK_LIMITS.perChat} times`,
+    )
+    return { found: false, note: 'A teammate will help with this order. Tell the customer so, without details.' }
   },
 })
 
@@ -394,7 +446,7 @@ export const sendPaymentLinkTool = createTool({
   description:
     "Get the online payment link (eSewa, Khalti or card, whichever the shop set up) for one of this customer's " +
     'orders, to include in your reply when they want to pay now. The order is marked paid automatically once ' +
-    'they pay. Use orderNumber from place-order or check-orders.',
+    'they pay. Use orderNumber from place-order, check-orders or find-order.',
   inputSchema: z.object({ orderNumber: z.number().int().describe('e.g. 1004') }),
   outputSchema: z.object({
     ok: z.boolean(),

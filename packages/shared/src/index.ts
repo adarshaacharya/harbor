@@ -667,6 +667,17 @@ export function normalizePhone(raw: string, countryCode: string) {
   return digits.length >= 8 && digits.length <= 15 ? digits : null
 }
 
+/**
+ * Whether two phone numbers are the same line, however they were written: "+977 984-1234567", "9841234567" and
+ * "09841234567" match. Needs at least 7 digits; the longer may only add a country code (up to 4 digits).
+ */
+export function samePhone(a: string | null | undefined, b: string | null | undefined) {
+  const da = (a ?? '').replace(/\D/g, '').replace(/^0+/, '')
+  const db = (b ?? '').replace(/\D/g, '').replace(/^0+/, '')
+  const [short, long] = da.length <= db.length ? [da, db] : [db, da]
+  return short.length >= 7 && long.length - short.length <= 4 && long.endsWith(short)
+}
+
 /** Broadcasts: an approved template to a group of customers on WhatsApp. */
 /** A template variable's value for one customer. Unnamed customers get "there" ("Hi there"). */
 export function broadcastValue(variable: BroadcastVariable, contactName: string | null) {
@@ -2120,6 +2131,8 @@ export const HANDOVER_KINDS = [
   'guardrail',
   'ai-limit',
   'approval-expired',
+  /** Too many wrong tries opening an order by number and phone. */
+  'order-check',
 ] as const
 export type HandoverKind = (typeof HANDOVER_KINDS)[number]
 

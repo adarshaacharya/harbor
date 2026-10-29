@@ -453,6 +453,30 @@ export const orderItems = pgTable(
   (t) => [index('order_items_order_idx').on(t.orderId)],
 )
 
+/**
+ * A customer in a chat trying to open an order that isn't theirs by the chat (order number + the phone on it).
+ * Matched rows open that order for the chat; failed ones count toward the limits in order-access.ts.
+ */
+export const orderChecks = pgTable(
+  'order_checks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    /** The number the customer gave, kept even when no such order exists. */
+    orderNumber: integer('order_number').notNull(),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+    matched: boolean('matched').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('order_checks_conversation_idx').on(t.conversationId),
+    index('order_checks_number_created_idx').on(t.shopId, t.orderNumber, t.createdAt),
+  ],
+)
+
 export type Inbox = typeof inboxes.$inferSelect
 export type Contact = typeof contacts.$inferSelect
 export type Conversation = typeof conversations.$inferSelect

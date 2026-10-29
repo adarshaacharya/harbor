@@ -300,7 +300,11 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
   )
 }
 
-export async function listOrders(db: Db, filter: { status?: OrderStatus; contactId?: string; limit?: number } = {}) {
+export async function listOrders(
+  db: Db,
+  filter: { status?: OrderStatus; contactId?: string; ids?: string[]; limit?: number } = {},
+) {
+  if (filter.ids?.length === 0) return []
   const rows = await db
     .select({ order: orders, contact: contacts })
     .from(orders)
@@ -309,6 +313,7 @@ export async function listOrders(db: Db, filter: { status?: OrderStatus; contact
       and(
         filter.status ? eq(orders.status, filter.status) : undefined,
         filter.contactId ? eq(orders.contactId, filter.contactId) : undefined,
+        filter.ids ? inArray(orders.id, filter.ids) : undefined,
       ),
     )
     .orderBy(desc(orders.createdAt))
