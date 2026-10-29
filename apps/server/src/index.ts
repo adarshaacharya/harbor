@@ -43,6 +43,7 @@ import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { routineRoutes } from './routes/routines.ts'
 import { shopRoutes } from './routes/shops.ts'
+import { systemRoutes } from './routes/system.ts'
 import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
 import { templateRoutes } from './routes/templates.ts'
@@ -179,6 +180,7 @@ app.use('/ws', requireSession)
 app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
 app.route('/api/me', meRoutes({ db }))
+app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/learning', learningRoutes({ db }))

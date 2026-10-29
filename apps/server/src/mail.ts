@@ -9,6 +9,13 @@ let transport: Transporter | undefined
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)
 
+/** Checks the SMTP login without sending anything, for Settings → System. */
+export async function verifyMail() {
+  if (!emailConfigured || !env.SMTP_URL) return false
+  transport ??= nodemailer.createTransport(env.SMTP_URL)
+  return transport.verify()
+}
+
 /** A short plain email with one button. */
 export async function sendMail({
   to,

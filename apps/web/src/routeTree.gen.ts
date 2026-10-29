@@ -54,6 +54,7 @@ import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsRoutingRouteImport } from './routes/_authenticated/settings/routing'
 import { Route as AuthenticatedSettingsSavedRepliesRouteImport } from './routes/_authenticated/settings/saved-replies'
 import { Route as AuthenticatedSettingsShopRouteImport } from './routes/_authenticated/settings/shop'
+import { Route as AuthenticatedSettingsSystemRouteImport } from './routes/_authenticated/settings/system'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated/settings/team'
 import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_authenticated/settings/telegram'
 import { Route as AuthenticatedSettingsTemplatesRouteImport } from './routes/_authenticated/settings/templates'
@@ -310,6 +311,12 @@ const AuthenticatedSettingsShopRoute =
     path: '/shop',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsSystemRoute =
+  AuthenticatedSettingsSystemRouteImport.update({
+    id: '/system',
+    path: '/system',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsTeamRoute =
   AuthenticatedSettingsTeamRouteImport.update({
     id: '/team',
@@ -372,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/settings/routing': typeof AuthenticatedSettingsRoutingRoute
   '/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
   '/settings/shop': typeof AuthenticatedSettingsShopRoute
+  '/settings/system': typeof AuthenticatedSettingsSystemRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/telegram': typeof AuthenticatedSettingsTelegramRoute
   '/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
@@ -420,6 +428,7 @@ export interface FileRoutesByTo {
   '/settings/routing': typeof AuthenticatedSettingsRoutingRoute
   '/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
   '/settings/shop': typeof AuthenticatedSettingsShopRoute
+  '/settings/system': typeof AuthenticatedSettingsSystemRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/telegram': typeof AuthenticatedSettingsTelegramRoute
   '/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
@@ -472,6 +481,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/routing': typeof AuthenticatedSettingsRoutingRoute
   '/_authenticated/settings/saved-replies': typeof AuthenticatedSettingsSavedRepliesRoute
   '/_authenticated/settings/shop': typeof AuthenticatedSettingsShopRoute
+  '/_authenticated/settings/system': typeof AuthenticatedSettingsSystemRoute
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/_authenticated/settings/telegram': typeof AuthenticatedSettingsTelegramRoute
   '/_authenticated/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
@@ -524,6 +534,7 @@ export interface FileRouteTypes {
     | '/settings/routing'
     | '/settings/saved-replies'
     | '/settings/shop'
+    | '/settings/system'
     | '/settings/team'
     | '/settings/telegram'
     | '/settings/templates'
@@ -572,6 +583,7 @@ export interface FileRouteTypes {
     | '/settings/routing'
     | '/settings/saved-replies'
     | '/settings/shop'
+    | '/settings/system'
     | '/settings/team'
     | '/settings/telegram'
     | '/settings/templates'
@@ -623,6 +635,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/routing'
     | '/_authenticated/settings/saved-replies'
     | '/_authenticated/settings/shop'
+    | '/_authenticated/settings/system'
     | '/_authenticated/settings/team'
     | '/_authenticated/settings/telegram'
     | '/_authenticated/settings/templates'
@@ -971,6 +984,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsShopRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/system': {
+      id: '/_authenticated/settings/system'
+      path: '/system'
+      fullPath: '/settings/system'
+      preLoaderRoute: typeof AuthenticatedSettingsSystemRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/team': {
       id: '/_authenticated/settings/team'
       path: '/team'
@@ -1038,6 +1058,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsRoutingRoute: typeof AuthenticatedSettingsRoutingRoute
   AuthenticatedSettingsSavedRepliesRoute: typeof AuthenticatedSettingsSavedRepliesRoute
   AuthenticatedSettingsShopRoute: typeof AuthenticatedSettingsShopRoute
+  AuthenticatedSettingsSystemRoute: typeof AuthenticatedSettingsSystemRoute
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
   AuthenticatedSettingsTelegramRoute: typeof AuthenticatedSettingsTelegramRoute
   AuthenticatedSettingsTemplatesRoute: typeof AuthenticatedSettingsTemplatesRoute
@@ -1067,6 +1088,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsSavedRepliesRoute:
       AuthenticatedSettingsSavedRepliesRoute,
     AuthenticatedSettingsShopRoute: AuthenticatedSettingsShopRoute,
+    AuthenticatedSettingsSystemRoute: AuthenticatedSettingsSystemRoute,
     AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,
     AuthenticatedSettingsTelegramRoute: AuthenticatedSettingsTelegramRoute,
     AuthenticatedSettingsTemplatesRoute: AuthenticatedSettingsTemplatesRoute,

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet } from '@tanstack/react-router'
 import {
+  Activity,
   Bell,
   BookOpen,
   Bot,
@@ -23,7 +24,16 @@ import {
   Workflow,
   Zap,
 } from 'lucide-react'
-import { cannedResponsesQuery, inboxesQuery, knowledgeQuery, labelsQuery, templatesQuery, usersQuery } from '@/lib/api'
+import { useAbility } from '@/hooks/use-ability'
+import {
+  cannedResponsesQuery,
+  inboxesQuery,
+  knowledgeQuery,
+  labelsQuery,
+  systemQuery,
+  templatesQuery,
+  usersQuery,
+} from '@/lib/api'
 import { SidebarNav } from './components/sidebar-nav'
 
 export function Settings() {
@@ -33,6 +43,8 @@ export function Settings() {
   const { data: replies } = useQuery(cannedResponsesQuery)
   const { data: templates } = useQuery(templatesQuery)
   const { data: knowledge } = useQuery(knowledgeQuery)
+  const canManage = useAbility().can('update', 'Workspace')
+  const { data: system } = useQuery({ ...systemQuery, enabled: canManage })
   const sections = [
     {
       title: 'Workspace',
@@ -46,6 +58,16 @@ export function Settings() {
         { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length },
         { title: 'Templates', href: '/settings/templates', icon: FileText, count: templates?.items.length },
         { title: 'Comment replies', href: '/settings/comments', icon: MessageSquareReply },
+        ...(canManage
+          ? [
+              {
+                title: 'System',
+                href: '/settings/system',
+                icon: Activity,
+                alert: system?.checks.some((c) => c.status === 'error'),
+              },
+            ]
+          : []),
       ],
     },
     {

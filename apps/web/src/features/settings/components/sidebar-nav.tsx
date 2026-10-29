@@ -2,7 +2,10 @@ import { Link, useLocation } from '@tanstack/react-router'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type Section = { title: string; items: { title: string; href: string; icon: LucideIcon; count?: number }[] }
+type Section = {
+  title: string
+  items: { title: string; href: string; icon: LucideIcon; count?: number; alert?: boolean }[]
+}
 
 /** Settings sections: a list with counts on desktop, a scrolling row of chips on phones. */
 export function SidebarNav({ sections }: { sections: Section[] }) {
@@ -37,6 +40,12 @@ export function SidebarNav({ sections }: { sections: Section[] }) {
               >
                 <item.icon className="size-3.5 md:size-4" />
                 <span className="md:flex-1">{item.title}</span>
+                {item.alert && (
+                  <>
+                    <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-destructive" />
+                    <span className="sr-only">Needs attention</span>
+                  </>
+                )}
                 {item.count !== undefined && (
                   <span className="hidden text-xs text-faint-foreground tabular-nums md:inline">{item.count}</span>
                 )}

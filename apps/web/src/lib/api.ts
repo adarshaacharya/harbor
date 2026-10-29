@@ -84,6 +84,7 @@ import type {
   ShopTeammate,
   SocialCommentItem,
   SocialPost,
+  SystemCheck,
   TeamMember,
   TelegramStatus,
   UpdateAiSettingsBody,
@@ -838,6 +839,13 @@ export const onboardingQuery = queryOptions({
 })
 
 export const completeOnboarding = () => request<OnboardingStatus>('/onboarding/complete', { method: 'POST' })
+/** Settings → System: each part of the install, working or not. Owners and admins only. */
+export const systemQuery = queryOptions({
+  queryKey: ['system'],
+  queryFn: () => request<{ checks: SystemCheck[]; checkedAt: string }>('/system'),
+  staleTime: 5 * 60_000,
+})
+
 export const setFirstPassword = (password: string) =>
   request<{ ok: true }>('/me/password', { method: 'POST', body: JSON.stringify({ password }) })
 

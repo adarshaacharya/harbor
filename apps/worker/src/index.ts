@@ -47,7 +47,8 @@ const adapters: Adapters = {
   email: createEmailAdapter({ account: (accountId) => loadEmailAccount(db, accountId) }),
 }
 
-const boss = new PgBoss(databaseUrl)
+// Named so Settings → System can tell the worker is running.
+const boss = new PgBoss({ connectionString: databaseUrl, application_name: 'omni-worker' })
 boss.on('error', (err) => console.error('[pg-boss]', err))
 await boss.start()
 // The server creates queues on start; creating them here too keeps the worker independent of start order.
