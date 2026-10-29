@@ -131,7 +131,12 @@ async function shopInstructions(settings: AiSettingsRow) {
   })
 
   const parts = [`${who}\nTone: ${TONES[settings.tone]}\n${language}`]
-  if (business.length) parts.push(`Business details:\n${business.join('\n')}`)
+  if (business.length) {
+    parts.push(
+      `Business details:\n${business.join('\n')}\n` +
+        'Answer delivery, payment and returns questions with these details in their exact terms, even if the customer uses another word: if the shop offers exchanges, say exchange, not return or refund. If a detail is missing here, say you will check with the team.',
+    )
+  }
   if (!hours.open) {
     const back = hours.opensAt ? ` ${hours.opensAt}` : ' when the shop opens'
     parts.push(

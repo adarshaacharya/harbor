@@ -1,5 +1,5 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
-import { getAiSettingsCached, getDb, getPermissions } from '@omni/db'
+import { getAiSettingsCached, getDb, getPermissions, getWorkspace } from '@omni/db'
 import type { Guardrails } from '@omni/shared'
 import { systemNote } from '../tools.ts'
 import { checksKeyOf, jevClassifier } from '../triage/jev.ts'
@@ -77,6 +77,14 @@ export class ReplyGuard implements Processor {
     const { guardrails: g } = await getPermissions(db)
     const conversationId = requestContext?.get('conversationId') as string | undefined
     const { prices, facts } = toolFacts(steps ?? [])
+    // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
+    const settings = await getAiSettingsCached(db)
+    const shopFacts = Object.fromEntries(Object.entries(settings.business).filter(([, v]) => v?.trim()))
+    const { deliveryFee } = await getWorkspace(db)
+    const fees = [
+      ...(deliveryFee > 0 ? [deliveryFee] : []),
+      ...Object.values(shopFacts).flatMap((v) => findPrices(String(v)).map((p) => p.amount)),
+    ]
     const problems: string[] = []
 
     if (LEAKS.some((re) => re.test(text))) {
@@ -86,7 +94,7 @@ export class ReplyGuard implements Processor {
     if (g.prices) {
       const discount =
         g.discountMaxPercent > 0 ? { maxPercent: g.discountMaxPercent, minOrder: g.discountMinOrder } : null
-      const wrong = wrongPrices(text, { prices, fees: [], discount })
+      const wrong = wrongPrices(text, { prices, fees, discount })
       if (wrong.length) {
         problems.push(
           `These prices are not from the catalogue this turn: ${wrong.map((w) => w.text).join(', ')}. ` +
@@ -95,11 +103,12 @@ export class ReplyGuard implements Processor {
       }
     }
 
-    const key = g.promises ? checksKeyOf(await getAiSettingsCached(db)) : undefined
+    const key = g.promises ? checksKeyOf(settings) : undefined
     if (key) {
       try {
         const state = {
           shop_rules: rulesOf(g),
+          shop_facts: shopFacts,
           facts_from_tools: facts,
           customer: lastCustomerText(messages),
           shop_reply: text,
