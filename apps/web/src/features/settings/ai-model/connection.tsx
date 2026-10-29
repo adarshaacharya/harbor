@@ -7,7 +7,7 @@ import { OneKeyConnect, OneKeyPanel, oneKeyService } from './one-key'
 type Mode = 'one' | 'each'
 
 /**
- * Settings → AI model. Either one gateway key (OpenRouter, Vercel AI Gateway) runs every job, or
+ * Settings → Models, keys & usage. Either one gateway key (OpenRouter, Vercel AI Gateway) runs every job, or
  * each job has its own provider and key; only the chosen way shows, so the two never look like they both apply.
  * Decisions is one of the jobs either way.
  */
@@ -46,8 +46,6 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
         (service ? (
           <div className="flex flex-col gap-3">
             <OneKeyPanel settings={settings} service={service} canEdit={canEdit} />
-            {/* Voice notes join the key when it can transcribe; either way they're changed here. */}
-            <ModelList settings={settings} jobs={['voice']} />
           </div>
         ) : canEdit ? (
           <div className="rounded-xl border p-4">

@@ -205,7 +205,7 @@ function AiForm({ settings, canEdit }: { settings: AiSettings; canEdit: boolean 
           >
             <Cpu className="size-4 text-muted-foreground" />
             <span className="flex-1">
-              <span className="font-medium text-foreground">AI model</span>
+              <span className="font-medium text-foreground">Models, keys & usage</span>
               <span className="block truncate text-muted-foreground">
                 {settings.modelReady ? `${settings.provider} / ${settings.model}` : 'Not set up: choose a model'}
               </span>

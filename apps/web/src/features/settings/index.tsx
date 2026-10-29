@@ -56,7 +56,7 @@ export function Settings() {
         { title: 'AI tools', href: '/settings/ai-tools', icon: Plug },
         { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
         { title: 'AI permissions', href: '/settings/ai-permissions', icon: ShieldCheck },
-        { title: 'AI model', href: '/settings/ai-model', icon: Cpu },
+        { title: 'Models, keys & usage', href: '/settings/ai-model', icon: Cpu },
         { title: 'Telegram assistant', href: '/settings/telegram', icon: Send },
         { title: 'MCP', href: '/settings/agents', icon: Bot },
       ],

@@ -19,7 +19,7 @@ export function SettingsAiModel() {
   const tab = canManage ? (search.tab ?? 'model') : 'model'
   return (
     <ContentSection
-      title="AI model"
+      title="Models, keys & usage"
       desc={
         tab === 'usage'
           ? 'What the AI costs this shop, estimated from each model’s price or the price you set. Your AI provider’s bill is the final word.'
@@ -28,10 +28,10 @@ export function SettingsAiModel() {
     >
       {canManage && (
         <ViewTabs
-          label="AI model"
+          label="Models, keys & usage"
           className="self-start"
           tabs={[
-            { value: 'model', label: 'Model' },
+            { value: 'model', label: 'Models & keys' },
             { value: 'usage', label: 'Usage' },
           ]}
           value={tab}

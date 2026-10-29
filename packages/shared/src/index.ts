@@ -1299,7 +1299,7 @@ export type AiSettings = {
   /** Topics to avoid and cases that always go to a person. */
   avoid: string
   business: BusinessProfile
-  /** Null until a model is chosen in Settings → AI model; the AI doesn't answer without one. */
+  /** Null until a model is chosen in Settings → Models, keys & usage; the AI doesn't answer without one. */
   provider: AiProviderId | null
   model: string | null
   baseUrl: string | null
@@ -2570,7 +2570,13 @@ export const aiQuickSetupBody = z.object({
   /** Left out to keep the key already saved for this service, e.g. when only changing a model. */
   apiKey: z.string().trim().min(8).max(400).optional(),
   models: z
-    .object({ writing: modelId, photos: modelId, search: modelId, decisions: modelId.nullable() })
+    .object({
+      writing: modelId,
+      photos: modelId,
+      search: modelId,
+      decisions: modelId.nullable(),
+      voice: modelId.nullable(),
+    })
     .partial()
     .optional(),
 })

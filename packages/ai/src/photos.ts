@@ -66,7 +66,7 @@ export const photoReaderAgent = new Agent({
   model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
 })
 
-/** The photo model saved in Settings → AI model, with its key; null when photos aren't set up. */
+/** The photo model saved in Settings → Models, keys & usage, with its key; null when photos aren't set up. */
 async function photoModel(db: Db): Promise<MastraModelConfig | null> {
   const s = await getAiSettingsCached(db)
   const key = photoKeyOf(s)

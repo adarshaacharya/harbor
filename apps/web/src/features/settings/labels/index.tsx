@@ -302,7 +302,7 @@ function LabelForm({ label, onDone }: { label: LabelItem | null; onDone: () => v
                 description={
                   ai?.checksKeyHint
                     ? 'The AI adds it to chats that fit the description.'
-                    : 'Needs Decisions, in Settings → AI model.'
+                    : 'Needs Decisions, in Settings → Models, keys & usage.'
                 }
               />
             )}

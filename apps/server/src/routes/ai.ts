@@ -282,6 +282,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       photos: models?.photos ?? preset.photos,
       search: models?.search ?? preset.search,
       decisions: models?.decisions === undefined ? preset.decisions : models.decisions,
+      voice: models?.voice === undefined ? preset.voice : models.voice,
     }
     const writing: `${string}/${string}` = `${provider}/${chosen.writing}`
     const photos: `${string}/${string}` = `${provider}/${chosen.photos}`
@@ -297,8 +298,8 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
     // Voice notes join only if this key can transcribe (on some gateways access is still rolling out); otherwise
     // whatever was set up for them stays.
-    const voiceWorks = preset.voice
-      ? await transcribeWith(provider as VoiceProviderId, preset.voice, apiKey, silentWav()).then(
+    const voiceWorks = chosen.voice
+      ? await transcribeWith(provider as VoiceProviderId, chosen.voice, apiKey, silentWav()).then(
           () => true,
           () => false,
         )
@@ -324,16 +325,21 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         ...(voiceWorks
           ? {
               voiceProvider: provider as VoiceProviderId,
-              voiceModel: preset.voice,
+              voiceModel: chosen.voice,
               voiceKeyEncrypted: null,
               voiceKeyHint: null,
             }
-          : {}),
+          : models?.voice === null
+            ? { voiceProvider: null, voiceModel: null, voiceKeyEncrypted: null, voiceKeyHint: null }
+            : {}),
       })
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json({ ok: true, settings: toSettings(row) })
+    // A voice model that didn't transcribe is reported, not fatal: the other jobs are saved.
+    const warning =
+      chosen.voice && !voiceWorks ? 'Voice notes didn’t work with this key, so they weren’t changed.' : undefined
+    return c.json({ ok: true, settings: toSettings(row), ...(warning ? { warning } : {}) })
   })
 
   // Photos: the vision model. A key typed here is saved; otherwise a saved key of the same provider is reused.

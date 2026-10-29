@@ -35,7 +35,7 @@ export function jevClassifier(apiKey: string, route: JevRoute = { via: 'typesafe
   return classifier
 }
 
-/** The shop's TypeSafe key from Settings → AI model (never env), or undefined when Decisions are off. */
+/** The shop's TypeSafe key from Settings → Models, keys & usage (never env), or undefined when Decisions are off. */
 export const checksKeyOf = (settings: AiSettingsRow) =>
   settings.checksKeyEncrypted ? decryptSecret(settings.checksKeyEncrypted) : undefined
 

@@ -17,7 +17,7 @@ export const triageJevWorkflow = createWorkflow({
       outputSchema: triageResult,
       execute: async ({ inputData }) => {
         const key = checksKeyOf(await getAiSettingsCached(getDb()))
-        if (!key) throw new Error('Quick checks are off: add a TypeSafe key in Settings → AI model')
+        if (!key) throw new Error('Quick checks are off: add a TypeSafe key in Settings → Models, keys & usage')
         return triageWithJev(inputData, key)
       },
     }),

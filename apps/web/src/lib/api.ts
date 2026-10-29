@@ -844,7 +844,7 @@ export const setFirstPassword = (password: string) =>
 export const passTeamStep = () => request<OnboardingStatus>('/onboarding/team', { method: 'POST' })
 
 export const aiQuickSetup = (body: AiQuickSetupBody) =>
-  request<{ ok: true; settings: AiSettings } | { ok: false; error: string }>('/ai/quick-setup', {
+  request<{ ok: true; settings: AiSettings; warning?: string } | { ok: false; error: string }>('/ai/quick-setup', {
     method: 'POST',
     body: JSON.stringify(body),
   })

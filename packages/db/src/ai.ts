@@ -8,7 +8,7 @@ import { requireShopId } from './tenant.ts'
 export type AiSettingsRow = typeof aiSettings.$inferSelect
 
 /**
- * Whether a chat model is set up in Settings → AI model: a provider, a model and its saved key (a custom
+ * Whether a chat model is set up in Settings → Models, keys & usage: a provider, a model and its saved key (a custom
  * OpenAI-compatible server, like Ollama, may need none). Keys are only ever read from here, never from env.
  */
 export const aiModelReady = (s: AiSettingsRow) =>

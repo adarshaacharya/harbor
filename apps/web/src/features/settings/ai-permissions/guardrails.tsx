@@ -67,7 +67,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
                   {c.title}
                 </Label>
                 <span className="text-xs text-muted-foreground">
-                  {off ? 'Needs Decisions, in Settings → AI model.' : c.desc}
+                  {off ? 'Needs Decisions, in Settings → Models, keys & usage.' : c.desc}
                 </span>
               </div>
               <Switch

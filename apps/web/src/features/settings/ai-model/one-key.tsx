@@ -7,6 +7,7 @@ import {
   isGatewayJev,
   jevOn,
   PHOTO_PROVIDERS,
+  VOICE_PROVIDERS,
 } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, KeyRound, Minus, Zap } from 'lucide-react'
@@ -87,6 +88,7 @@ const JOBS = [
   { job: 'writing', label: 'Writing', providers: AI_PROVIDERS },
   { job: 'photos', label: 'Photos', providers: PHOTO_PROVIDERS },
   { job: 'search', label: 'Search', providers: EMBEDDING_PROVIDERS },
+  { job: 'voice', label: 'Voice notes', providers: VOICE_PROVIDERS },
 ] as const
 type Models = Record<(typeof JOBS)[number]['job'], string> & {
   /** Null runs decisions on Jev with its own TypeSafe key (or the writing model without one). */
@@ -99,11 +101,15 @@ const presetModels = (id: AiQuickSetupId): Models => {
     writing: p?.writing ?? '',
     photos: p?.photos ?? '',
     search: p?.search ?? '',
+    voice: p?.voice ?? '',
     decisions: p?.decisions ?? null,
   }
 }
 
 const JEV = '__jev__'
+
+/** Jobs with no model picked are left to the service's suggestion. */
+const filled = (m: Models) => Object.fromEntries(Object.entries(m).filter(([, v]) => v !== '')) as Partial<Models>
 
 /**
  * The choices for what runs decisions on a provider's key. On a gateway (OpenRouter, Vercel), Jev itself runs on the
@@ -190,7 +196,7 @@ const OTHER = '__other__'
 /**
  * Pick a service and paste its key: it's checked with a real reply and a test photo, then runs writing, photos,
  * search and (where the service can) voice notes. Each job's model can be changed before connecting. Used by
- * setup and by Settings → AI model.
+ * setup and by Settings → Models, keys & usage.
  */
 export function OneKeyConnect({
   initial = 'openrouter',
@@ -267,7 +273,7 @@ export function OneKeyConnect({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (ready) connect.mutate({ provider: preset.id, apiKey: apiKey.trim(), models })
+            if (ready) connect.mutate({ provider: preset.id, apiKey: apiKey.trim(), models: filled(models) })
           }}
         >
           <div className="flex flex-col gap-2 rounded-lg bg-muted/50 px-4 py-3 text-sm">
@@ -384,14 +390,17 @@ export function OneKeyPanel({
     writing: settings.model ?? '',
     photos: settings.photoModel ?? '',
     search: settings.embeddingModel ?? '',
+    voice: settings.voiceProvider === service.id ? (settings.voiceModel ?? '') : '',
     decisions: settings.decisionsModel,
   }
   const save = useMutation({
-    mutationFn: (models: Partial<Models>) => aiQuickSetup({ provider: service.id, models: { ...current, ...models } }),
+    mutationFn: (models: Partial<Models>) =>
+      aiQuickSetup({ provider: service.id, models: filled({ ...current, ...models }) }),
     onSuccess: (result) => {
       if (result.ok) {
         queryClient.setQueryData(aiSettingsQuery.queryKey, result.settings)
-        toast.success('Model changed')
+        if (result.warning) toast.warning(result.warning)
+        else toast.success('Model changed')
       } else toast.error(result.error)
     },
     onError: (err) => toast.error(err.message),
