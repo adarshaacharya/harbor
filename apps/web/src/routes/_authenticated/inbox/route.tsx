@@ -11,6 +11,7 @@ const inboxSearch = z.object({
   channel: z.enum(CHANNELS).optional().catch(undefined),
   label: z.string().max(60).optional().catch(undefined),
   handler: z.enum(['ai', 'human']).optional().catch(undefined),
+  review: z.enum(['needs-look']).optional().catch(undefined),
   q: z.string().max(100).optional().catch(undefined),
 })
 

@@ -14,6 +14,8 @@ import type {
   BusinessHours,
   BusinessProfile,
   BuyingRhythm,
+  ChatReviewIssue,
+  ChatReviewSignals,
   CustomerAttributes,
   CustomerStage,
   EmailMeta,
@@ -188,6 +190,41 @@ export const conversations = pgTable(
     index('conversations_contact_idx').on(t.contactId),
     index('conversations_assignee_idx').on(t.assigneeUserId),
     index('conversations_labels_idx').using('gin', t.labels),
+  ],
+)
+
+/**
+ * The AI checking how one of its chats went, once the chat goes quiet: free signals from the chat, quick
+ * questions with the Decisions model, and a full review only when something looks off. One row per check;
+ * a chat that carries on is checked again from where the last check ended.
+ */
+export const chatReviews = pgTable(
+  'chat_reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    /** Time of the last message this check covers. */
+    coversUntil: timestamp('covers_until', { withTimezone: true }).notNull(),
+    /** Something looks off: the chat shows under "Needs a look" until someone marks it done. */
+    flagged: boolean('flagged').notNull().default(false),
+    /** 1 (bad) to 5 (excellent), from the full review; null when the quick checks found nothing to review. */
+    score: integer('score'),
+    /** One line on what went wrong (or right). */
+    summary: text('summary').notNull().default(''),
+    issues: jsonb('issues').$type<ChatReviewIssue[]>().notNull().default([]),
+    /** What raised the flag: handovers, failed sends, unanswered messages and the quick checks' chances. */
+    signals: jsonb('signals').$type<ChatReviewSignals>().notNull().default({}),
+    /** A teammate's answer: "done" (looked at it) or "wrong" (not a problem; the reviewer learns from it). */
+    verdict: text('verdict').$type<'done' | 'wrong'>(),
+    verdictBy: text('verdict_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('chat_reviews_conversation_idx').on(t.conversationId, t.createdAt.desc()),
+    index('chat_reviews_open_idx').on(t.shopId, t.createdAt.desc()).where(sql`${t.flagged} and ${t.verdict} is null`),
   ],
 )
 

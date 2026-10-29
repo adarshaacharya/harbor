@@ -157,6 +157,8 @@ const HELPER_LABELS: Record<string, string> = {
   'copilot.guardrail': 'Guardrail checks',
   'copilot.practice': 'Practice chats',
   'copilot.practice-judge': 'Practice chats',
+  'copilot.quality': 'Quality checks',
+  'quality.jev': 'Quality checks',
   observer: 'Chat memory',
 }
 

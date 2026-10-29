@@ -3,7 +3,6 @@ import {
   and,
   conversations,
   type Db,
-  decryptSecret,
   eq,
   getAiSettingsCached,
   getPermissions,
@@ -12,11 +11,11 @@ import {
   messages,
   sql,
 } from '@omni/db'
-import { isGatewayJev, type MessageChecks } from '@omni/shared'
+import type { MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'
-import { checksKeyOf, decideWithJev, type JevRoute } from './jev.ts'
+import { decideWithJev, type JevRoute, jevAccessOf } from './jev.ts'
 import type { TriageInput } from './questions.ts'
 
 /** Below this the message needs no reply (thanks, ok, an emoji): the eval missed no needed reply at 0.35. */
@@ -43,15 +42,9 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
   const settings = await getAiSettingsCached(db)
   // A model picked for decisions wins (Jev itself on a gateway's key); else Jev with a TypeSafe key; else the
   // writing model.
-  const viaGateway = isGatewayJev(settings.provider, settings.decisionsModel) && settings.apiKeyEncrypted
-  const key = viaGateway
-    ? decryptSecret(settings.apiKeyEncrypted as string)
-    : settings.decisionsModel
-      ? undefined
-      : checksKeyOf(settings)
-  const route: JevRoute = viaGateway
-    ? { via: settings.provider as 'openrouter' | 'vercel', model: settings.decisionsModel as string }
-    : { via: 'typesafe' }
+  const jev = jevAccessOf(settings)
+  const key = jev?.key
+  const route: JevRoute = jev?.route ?? { via: 'typesafe' }
   if (!key && !aiModelReady(settings)) return null
   const turns = (await chatHistory(db, conversationId)).slice(-CONTEXT)
   if (turns.at(-1)?.role !== 'user') return null

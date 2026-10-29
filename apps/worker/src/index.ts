@@ -27,6 +27,7 @@ import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
 import { startMemory } from './memory.ts'
+import { startQuality } from './quality.ts'
 import { relayOwnerAnswer } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
@@ -93,6 +94,7 @@ const stopEmail = startEmailPolling(db, boss)
 const stopFollowUps = startFollowUps(db, boss)
 const stopGoals = startGoals(db, boss)
 const stopMemory = startMemory(db)
+const stopQuality = startQuality(db)
 const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
@@ -112,6 +114,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopFollowUps()
     stopGoals()
     stopMemory()
+    stopQuality()
     stopEmbeddings()
     stopInsights()
     stopTelegram()

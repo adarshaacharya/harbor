@@ -19,3 +19,7 @@ The assistant works on a copy of your data in a locked-down sandbox with no inte
 ## Practice chats
 
 Before going live, and after changing the AI, open **Settings → AI assistant → Practice chats**. Pick a kind of customer (a bargainer, someone upset about a late order, a refund seeker, a trickster, a Nepali speaker, a wholesale buyer, a buyer abroad, someone unsure about sizes) and an AI plays them against your sales AI. Nothing is sent. Each chat is scored 1–5 against your products and policies, with what went well and what didn't.
+
+## Quality checks
+
+Half an hour after a chat goes quiet, the AI checks how its replies went: wrong prices or policies, promises your policies don't support, questions left unanswered, missed sales, tone, and passing to a person too late or for no reason. Chats that went wrong show **to check** at the top of the inbox, with what went wrong under each AI reply. Mark them **Done**, or **Not a problem** so the check stops flagging the same thing. **Settings → AI assistant** shows the week: how many chats were checked and what went wrong most. The cost shows in usage as "Quality checks".

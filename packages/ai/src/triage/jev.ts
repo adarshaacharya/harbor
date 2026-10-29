@@ -1,6 +1,7 @@
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
 import { Classifier } from '@mastra/core/classifier'
 import { type AiSettingsRow, decryptSecret } from '@omni/db'
+import { isGatewayJev } from '@omni/shared'
 import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
 import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
@@ -39,10 +40,25 @@ export function jevClassifier(apiKey: string, route: JevRoute = { via: 'typesafe
 export const checksKeyOf = (settings: AiSettingsRow) =>
   settings.checksKeyEncrypted ? decryptSecret(settings.checksKeyEncrypted) : undefined
 
+/**
+ * How this shop reaches Jev, if it does: a gateway's key with Jev picked for Decisions, else a TypeSafe key
+ * (unless another model was picked for Decisions). Undefined when the shop has no Jev.
+ */
+export function jevAccessOf(settings: AiSettingsRow): { key: string; route: JevRoute } | undefined {
+  if (isGatewayJev(settings.provider, settings.decisionsModel) && settings.apiKeyEncrypted) {
+    return {
+      key: decryptSecret(settings.apiKeyEncrypted),
+      route: { via: settings.provider as 'openrouter' | 'vercel', model: settings.decisionsModel as string },
+    }
+  }
+  const key = settings.decisionsModel ? undefined : checksKeyOf(settings)
+  return key ? { key, route: { via: 'typesafe' } } : undefined
+}
+
 type Answer = { type: string; probability?: number; choice?: string; probabilities?: Record<string, number> }
 /** A refused question counts as "no": the app then behaves as if the check hadn't run. */
-const chance = (a: Answer | undefined) => (a?.type === 'boolean' ? (a.probability ?? 0) : 0)
-const yesNo = (q: { instructions: string; criteria: { true: string; false: string } }) => ({
+export const chance = (a: Answer | undefined) => (a?.type === 'boolean' ? (a.probability ?? 0) : 0)
+export const yesNo = (q: { instructions: string; criteria: { true: string; false: string } }) => ({
   type: 'boolean' as const,
   ...q,
 })

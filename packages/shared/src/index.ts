@@ -112,11 +112,20 @@ export const conversationFilters = z.object({
   channel: z.enum(CHANNELS).optional(),
   label: z.string().max(60).optional(),
   handler: z.enum(['ai', 'human']).optional(),
+  /** Chats a quality check flagged that nobody has looked at yet. */
+  review: z.enum(['needs-look']).optional(),
   q: z.string().trim().max(100).optional(),
 })
 export type ConversationFilters = z.input<typeof conversationFilters>
 
-export type ConversationCounts = { mine: number; unassigned: number; all: number; unread: number }
+export type ConversationCounts = {
+  mine: number
+  unassigned: number
+  all: number
+  unread: number
+  /** Flagged by a quality check and not looked at yet, whatever the status. */
+  needsLook: number
+}
 
 export const updateConversationBody = z.object({
   status: z.enum(CONVERSATION_STATUSES).optional(),
@@ -141,6 +150,8 @@ export type ConversationListItem = {
   assignee: { id: string; name: string } | null
   labels: string[]
   unreadCount: number
+  /** The latest quality check, when it flagged the chat and nobody has looked yet. */
+  review: ChatReviewBadge | null
 }
 
 export type MessageItem = {
@@ -2688,4 +2699,65 @@ export type PracticeResult = {
   persona: PracticePersonaId
   turns: { from: 'customer' | 'ai'; text: string; tools?: string[]; handedOver?: boolean }[]
   verdict: { score: number; summary: string; good: string[]; issues: { turn: number; problem: string }[] }
+}
+
+/** Kinds of problem a quality check can find in a chat the AI handled. */
+export const CHAT_ISSUE_KINDS = [
+  'wrong-info',
+  'broken-promise',
+  'unanswered',
+  'missed-sale',
+  'tone',
+  'should-hand-over',
+  'needless-handover',
+  'other',
+] as const
+export type ChatIssueKind = (typeof CHAT_ISSUE_KINDS)[number]
+/** Short names for the owner, e.g. on the AI page's weekly card. */
+export const chatIssueLabel: Record<ChatIssueKind, string> = {
+  'wrong-info': 'Wrong price, stock or policy',
+  'broken-promise': 'Promised too much',
+  unanswered: 'Didn’t answer',
+  'missed-sale': 'Missed a sale',
+  tone: 'Tone',
+  'should-hand-over': 'Should have passed to a person',
+  'needless-handover': 'Passed to a person needlessly',
+  other: 'Other',
+}
+
+/** One problem in a checked chat; `reply` is the AI reply it happened in (1 = its first reply in the chat). */
+export type ChatReviewIssue = { kind: ChatIssueKind; reply: number; problem: string }
+
+/** What a quality check saw before (or instead of) the full review. */
+export type ChatReviewSignals = {
+  handovers?: string[]
+  failedSends?: number
+  /** The customer's last message got no reply and nobody took over. */
+  unanswered?: boolean
+  /** The quick checks' chances, when the Decisions model ran them. */
+  quick?: Partial<Record<'unhappy' | 'unanswered' | 'missedSale' | 'wrongInfo', number>>
+}
+
+/** A chat's latest check that still needs a look, as the inbox shows it. */
+export type ChatReviewBadge = { id: string; score: number | null; summary: string }
+
+/** A chat's latest quality check, for the banner in the thread. */
+export type ChatReview = {
+  id: string
+  flagged: boolean
+  score: number | null
+  summary: string
+  issues: ChatReviewIssue[]
+  verdict: 'done' | 'wrong' | null
+  createdAt: string
+}
+
+export const reviewVerdictBody = z.object({ verdict: z.enum(['done', 'wrong']) })
+
+/** The AI page's card: the last 7 days of quality checks. */
+export type QualitySummary = {
+  checked: number
+  flagged: number
+  open: number
+  topIssues: { kind: ChatIssueKind; count: number }[]
 }

@@ -77,6 +77,11 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     )
   }
 
+  /** The chat's latest quality check that flagged it and nobody has looked at yet, selecting `what`. */
+  const openReview = (what: SQL) => sql`select ${what} from chat_reviews r
+    where r.conversation_id = ${conversations.id} and r.flagged and r.verdict is null
+    order by r.created_at desc limit 1`
+
   /** The inbox list query; `id` narrows it to one conversation for the thread header. */
   async function listConversations(userId: string, f: z.output<typeof conversationFilters>, id?: string) {
     const filters: (SQL | undefined)[] = [
@@ -88,6 +93,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       f.channel ? eq(inboxes.channel, f.channel) : undefined,
       f.label ? sql`${f.label} = any(${conversations.labels})` : undefined,
       f.handler ? eq(conversations.aiEnabled, f.handler === 'ai') : undefined,
+      f.review ? sql`exists (${openReview(sql`1`)})` : undefined,
     ]
     if (f.q) {
       const pattern = `%${escapeLike(f.q)}%`
@@ -123,6 +129,9 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         lastMessageSender: sql<ConversationListItem['lastMessageSender']>`${lastVisible('sender_type')}`,
         lastMessageAttachment: sql<string | null>`${lastVisible("attachments->0->>'type'")}`,
         unreadCount: unreadFor(userId),
+        review: sql<ConversationListItem['review']>`(${openReview(
+          sql`json_build_object('id', r.id, 'score', r.score, 'summary', r.summary)`,
+        )})`,
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -146,6 +155,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       assignee: r.assigneeId ? { id: r.assigneeId, name: r.assigneeName ?? '' } : null,
       labels: r.labels,
       unreadCount: r.unreadCount,
+      review: r.review,
     }))
     return items
   }
@@ -176,7 +186,14 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
               ? eq(conversations.status, 'resolved')
               : undefined,
         )
-      return c.json((row ?? { mine: 0, unassigned: 0, all: 0, unread: 0 }) satisfies ConversationCounts)
+      const [flagged] = await db
+        .select({ needsLook: sql<number>`count(*)::int` })
+        .from(conversations)
+        .where(sql`exists (${openReview(sql`1`)})`)
+      return c.json({
+        ...(row ?? { mine: 0, unassigned: 0, all: 0, unread: 0 }),
+        needsLook: flagged?.needsLook ?? 0,
+      } satisfies ConversationCounts)
     },
   )
 

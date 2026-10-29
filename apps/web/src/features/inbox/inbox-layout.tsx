@@ -1,7 +1,7 @@
 import { attachmentLabel, CHANNELS, type ConversationListItem } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, Outlet, useParams } from '@tanstack/react-router'
-import { Bot, Check, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
+import { Bot, Check, Flag, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -61,7 +61,7 @@ export function InboxLayout() {
     return () => clearTimeout(timer)
   })
 
-  const activeFilters = [search.channel, search.label, search.handler].filter(Boolean).length
+  const activeFilters = [search.channel, search.label, search.handler, search.review].filter(Boolean).length
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -104,6 +104,17 @@ export function InboxLayout() {
                 </button>
               )
             })}
+            {/* Chats a quality check flagged; checked chats are usually resolved, so this looks at every status. */}
+            {(counts?.needsLook ?? 0) > 0 && !search.review && (
+              <button
+                type="button"
+                onClick={() => setSearch({ review: 'needs-look', status: 'all' })}
+                className="ms-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-warning-foreground transition-colors hover:bg-warning/10"
+              >
+                <Flag className="size-3.5 text-warning" />
+                {counts?.needsLook} to check
+              </button>
+            )}
           </div>
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint-foreground" />
@@ -282,6 +293,7 @@ function ActiveFilters({ search, onChange }: { search: Filters; onChange: (patch
       )}
       {search.handler &&
         chip(search.handler === 'ai' ? 'AI handling' : 'Needs a person', () => onChange({ handler: undefined }))}
+      {search.review && chip('Needs a look', () => onChange({ review: undefined, status: 'active' }))}
     </div>
   )
 }
@@ -337,8 +349,17 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
             <UserRound className="size-3.5 shrink-0 text-warning" aria-label="Needs a person" />
           )}
         </div>
-        {(c.labels.length > 0 || c.assignee || c.status === 'resolved') && (
+        {(c.labels.length > 0 || c.assignee || c.status === 'resolved' || c.review) && (
           <div className="mt-1 flex items-center gap-1 overflow-hidden">
+            {c.review && (
+              <span
+                title={c.review.summary}
+                className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-warning/12 px-1.5 text-[11px] text-warning-foreground"
+              >
+                <Flag className="size-3" />
+                Check
+              </span>
+            )}
             {c.status === 'resolved' && (
               <span className="inline-flex h-5 items-center gap-1 rounded-full bg-success/12 px-1.5 text-[11px] text-success">
                 <Check className="size-3" />

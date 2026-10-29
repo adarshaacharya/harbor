@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { Playground } from './playground'
 import { Practice } from './practice'
+import { QualityCard } from './quality-card'
 
 const TONES: Record<AiTone, { label: string; sample: string }> = {
   friendly: { label: 'Friendly', sample: 'Hi! 😊 Yes, we have it in maroon. Want a photo?' },
@@ -113,6 +114,7 @@ export function SettingsAi() {
         )
       }
     >
+      <QualityCard />
       {data ? <AiForm settings={data} canEdit={canEdit} /> : <Skeleton className="h-96" />}
       {canEdit && <Playground open={trying} onOpenChange={setTrying} />}
       {canEdit && <Practice open={practising} onOpenChange={setPractising} />}

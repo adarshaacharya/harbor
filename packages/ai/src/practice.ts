@@ -16,7 +16,7 @@ const MAX_TURNS = 6
 const DONE = 'DONE'
 
 /** What the shop sells and says, for the customer to ask about and the judge to check against. */
-async function shopBrief() {
+export async function shopBrief() {
   const db = getDb()
   const shop = await getWorkspace(db)
   const settings = await getAiSettingsCached(db)
@@ -48,7 +48,7 @@ async function shopBrief() {
 }
 
 /** The copilot agent with a task's instructions: plain calls on the shop's model, counted in AI usage. */
-function helper(task: string, instructions: string) {
+export function helper(task: string, instructions: string) {
   const requestContext = new RequestContext<{ task: string; instructions: string }>()
   requestContext.set('task', task)
   requestContext.set('instructions', instructions)

@@ -40,6 +40,7 @@ import { paymentRoutes } from './routes/payments.ts'
 import { playbookRoutes } from './routes/playbooks.ts'
 import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
+import { qualityRoutes } from './routes/quality.ts'
 import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { routineRoutes } from './routes/routines.ts'
@@ -205,6 +206,7 @@ app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db, boss }))
 app.route('/api/ai-tools', aiToolRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
+app.route('/api/quality', qualityRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
 app.route('/api/payments', paymentRoutes({ db }))
 app.route('/api/playbooks', playbookRoutes({ db }))

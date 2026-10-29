@@ -60,6 +60,7 @@ import { CustomerPanel } from './customer-panel'
 import { ExplainSheet } from './explain-sheet'
 import { PastChats } from './past-chats'
 import { AssigneePicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
+import { ReviewBanner } from './review-banner'
 
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
 const GROUP_GAP_MS = 5 * 60_000
@@ -286,6 +287,7 @@ export function ConversationView() {
             </div>
           )}
         </header>
+        {conversation?.review && <ReviewBanner conversationId={conversationId} canUpdate={canUpdate} />}
 
         {resolved && (
           <div className="flex shrink-0 items-center justify-center gap-1.5 border-b bg-success/8 px-4 py-1.5 text-xs text-success">

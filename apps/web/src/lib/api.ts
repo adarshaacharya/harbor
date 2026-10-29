@@ -24,6 +24,7 @@ import type {
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
+  ChatReview,
   CommentRule,
   CommentRuleBody,
   ConfirmOrderBody,
@@ -72,6 +73,7 @@ import type {
   PracticePersonaId,
   PracticeResult,
   ProductItem,
+  QualitySummary,
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
@@ -168,6 +170,21 @@ export const conversationCountsQuery = (status: NonNullable<ConversationFilters[
     queryFn: () => request<ConversationCounts>(`/conversations/counts?status=${status}`),
     refetchInterval: LIVE_INTERVAL_MS,
   })
+
+/** A chat's latest quality check, for its banner. */
+export const chatReviewQuery = (conversationId: string) =>
+  queryOptions({
+    queryKey: ['chat-review', conversationId],
+    queryFn: () => request<ChatReview | null>(`/quality/conversations/${conversationId}`),
+  })
+
+export const qualitySummaryQuery = queryOptions({
+  queryKey: ['quality-summary'],
+  queryFn: () => request<QualitySummary>('/quality/summary'),
+})
+
+export const setReviewVerdict = (reviewId: string, verdict: 'done' | 'wrong') =>
+  request<{ ok: true }>(`/quality/${reviewId}/verdict`, { method: 'POST', body: JSON.stringify({ verdict }) })
 
 export const conversationQuery = (conversationId: string) =>
   queryOptions({
