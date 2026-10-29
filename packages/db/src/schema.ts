@@ -40,6 +40,7 @@ import type {
   SegmentRules,
   SentTemplate,
   TemplateComponent,
+  VoiceProviderId,
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -564,7 +565,7 @@ export const aiSettings = pgTable('ai_settings', {
   apiKeyEncrypted: text('api_key_encrypted'),
   apiKeyHint: text('api_key_hint'),
   /** Speech-to-text for voice notes: null = off. */
-  voiceProvider: text('voice_provider').$type<'openai' | 'groq'>(),
+  voiceProvider: text('voice_provider').$type<VoiceProviderId>(),
   voiceModel: text('voice_model'),
   voiceKeyEncrypted: text('voice_key_encrypted'),
   voiceKeyHint: text('voice_key_hint'),

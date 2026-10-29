@@ -46,12 +46,8 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
         (service ? (
           <div className="flex flex-col gap-3">
             <OneKeyPanel settings={settings} service={service} canEdit={canEdit} />
-            {!service.voice && (
-              <div className="flex flex-col gap-2">
-                <span className="text-sm text-muted-foreground">Not covered by this key</span>
-                <ModelList settings={settings} jobs={['voice']} />
-              </div>
-            )}
+            {/* Voice notes join the key when it can transcribe; either way they're changed here. */}
+            <ModelList settings={settings} jobs={['voice']} />
           </div>
         ) : canEdit ? (
           <div className="rounded-xl border p-4">

@@ -49,7 +49,7 @@ export {
 } from './routines/run.ts'
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
 export { handOver } from './tools.ts'
-export { transcribe, transcribeWith } from './transcribe.ts'
+export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
 export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
 export { decideWithJev } from './triage/jev.ts'
 

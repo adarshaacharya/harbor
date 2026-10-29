@@ -21,6 +21,13 @@ const RATES: Record<string, Rate> = {
   // Billed by tokens; OpenAI's per-minute estimate covers a reply that doesn't report them.
   'openai/gpt-4o-transcribe': { input: 2.5, output: 10, hour: 0.36 },
   'openai/gpt-4o-mini-transcribe': { input: 1.25, output: 5, hour: 0.18 },
+  // Through the gateways at the same per-token prices (OpenRouter adds its fee when credit is bought).
+  'openrouter/openai/gpt-4o-transcribe': { input: 2.5, output: 10, hour: 0.36 },
+  'openrouter/openai/gpt-4o-mini-transcribe': { input: 1.25, output: 5, hour: 0.18 },
+  'openrouter/openai/whisper-1': { hour: 0.36 },
+  'vercel/openai/gpt-4o-transcribe': { hour: 0.36 },
+  'vercel/openai/gpt-4o-mini-transcribe': { hour: 0.18 },
+  'vercel/openai/whisper-1': { hour: 0.36 },
   // Groq bills every request as at least 10 seconds of audio.
   'groq/whisper-large-v3-turbo': { hour: 0.04, minSeconds: 10 },
   'groq/whisper-large-v3': { hour: 0.111, minSeconds: 10 },

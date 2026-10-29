@@ -1,13 +1,19 @@
 import { type Db, decryptSecret, getAiSettingsCached } from '@omni/db'
+import { VOICE_PROVIDERS, type VoiceProviderId } from '@omni/shared'
 import { recordDirectCall } from './usage.ts'
 
-const BASE = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1' } as const
-const DEFAULT_MODEL = { openai: 'gpt-4o-mini-transcribe', groq: 'whisper-large-v3-turbo' } as const
-/** Both providers cap uploads at 25 MB. */
+/** OpenAI-compatible /audio/transcriptions (multipart upload). Vercel AI Gateway has its own endpoint, below. */
+const BASE = {
+  openai: 'https://api.openai.com/v1',
+  groq: 'https://api.groq.com/openai/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
+} as const
+const defaultModel = (provider: VoiceProviderId) => VOICE_PROVIDERS.find((p) => p.id === provider)?.models[0] ?? ''
+/** The providers cap uploads at 25 MB. */
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
 type VoiceSettings = {
-  voiceProvider: 'openai' | 'groq' | null
+  voiceProvider: VoiceProviderId | null
   voiceModel: string | null
   voiceKeyEncrypted: string | null
 }
@@ -31,13 +37,14 @@ type TranscriptionBody = {
   segments?: { end?: number }[]
 }
 
-/** Speech to text through an OpenAI-compatible /audio/transcriptions endpoint; records what it cost. */
+/** Speech to text with the provider's API; records what it cost. */
 export async function transcribeWith(
-  provider: 'openai' | 'groq',
+  provider: VoiceProviderId,
   model: string,
   apiKey: string,
   audio: { bytes: Uint8Array; mimeType: string; name?: string },
 ) {
+  if (provider === 'vercel') return transcribeOnVercel(model, apiKey, audio)
   const form = new FormData()
   const extension = audio.mimeType.split('/')[1]?.split(';')[0]?.replace('mpeg', 'mp3') ?? 'ogg'
   form.append(
@@ -77,9 +84,66 @@ export async function transcribe(db: Db, audio: { bytes: Uint8Array; mimeType: s
   const key = keyFor(settings)
   if (!provider || !key || audio.bytes.byteLength > MAX_AUDIO_BYTES) return undefined
   try {
-    return await transcribeWith(provider, settings.voiceModel ?? DEFAULT_MODEL[provider], key, audio)
+    return await transcribeWith(provider, settings.voiceModel ?? defaultModel(provider), key, audio)
   } catch (err) {
     console.warn('[voice] transcription failed:', err instanceof Error ? err.message : err)
     return undefined
   }
+}
+
+/** Vercel AI Gateway's transcription endpoint: base64 audio in JSON, the model in a header. */
+async function transcribeOnVercel(model: string, apiKey: string, audio: { bytes: Uint8Array; mimeType: string }) {
+  const res = await fetch('https://ai-gateway.vercel.sh/v4/ai/transcription-model', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'ai-gateway-protocol-version': '0.0.1',
+      'ai-transcription-model-specification-version': '4',
+      'ai-model-id': model,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      audio: Buffer.from(audio.bytes).toString('base64'),
+      mediaType: audio.mimeType.split(';')[0],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  })
+  const body = (await res.json().catch(() => ({}))) as {
+    text?: string
+    durationInSeconds?: number
+    error?: { message?: string } | string
+    message?: string
+  }
+  if (!res.ok) {
+    const message = typeof body.error === 'string' ? body.error : (body.error?.message ?? body.message)
+    throw new Error(message ?? `transcription failed (${res.status})`)
+  }
+  await recordDirectCall({
+    source: 'search',
+    agent: 'voice',
+    provider: 'vercel',
+    model,
+    audioSeconds: body.durationInSeconds,
+  })
+  return (body.text ?? '').trim()
+}
+
+/** One second of silence as a 16 kHz WAV: enough to check a voice key and model without a real recording. */
+export function silentWav() {
+  const rate = 16_000
+  const data = rate * 2
+  const buf = Buffer.alloc(44 + data)
+  buf.write('RIFF', 0)
+  buf.writeUInt32LE(36 + data, 4)
+  buf.write('WAVEfmt ', 8)
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20)
+  buf.writeUInt16LE(1, 22)
+  buf.writeUInt32LE(rate, 24)
+  buf.writeUInt32LE(rate * 2, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36)
+  buf.writeUInt32LE(data, 40)
+  return { bytes: new Uint8Array(buf), mimeType: 'audio/wav', name: 'check.wav' }
 }

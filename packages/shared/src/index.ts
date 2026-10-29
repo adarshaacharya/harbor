@@ -1307,7 +1307,7 @@ export type AiSettings = {
   apiKeyHint: string | null
   /** A provider, model and (except for a custom server) its key are saved, so the AI can answer. */
   modelReady: boolean
-  voiceProvider: 'openai' | 'groq' | null
+  voiceProvider: VoiceProviderId | null
   voiceModel: string | null
   voiceKeyHint: string | null
   /** Null means no embedding model: search matches words only. */
@@ -1370,14 +1370,47 @@ export const aiEmbeddingBody = z
   .refine((b) => b.provider !== 'custom' || b.baseUrl, { message: 'Enter the server URL', path: ['baseUrl'] })
 export type AiEmbeddingBody = z.infer<typeof aiEmbeddingBody>
 
+/**
+ * Speech-to-text for voice notes. Each provider's first model is the suggested one. Sources (checked 2026-10-29):
+ * OpenAI and Groq model pages, OpenRouter's audio transcription docs, Vercel AI Gateway's speech-to-text docs.
+ */
 export const VOICE_PROVIDERS = [
-  { id: 'groq', label: 'Groq (Whisper)', model: 'whisper-large-v3-turbo', keyUrl: 'https://console.groq.com/keys' },
-  { id: 'openai', label: 'OpenAI', model: 'gpt-4o-mini-transcribe', keyUrl: 'https://platform.openai.com/api-keys' },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    models: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1'],
+    keyUrl: 'https://platform.openai.com/api-keys',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    models: ['whisper-large-v3-turbo', 'whisper-large-v3'],
+    keyUrl: 'https://console.groq.com/keys',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    models: ['openai/gpt-4o-mini-transcribe', 'openai/gpt-4o-transcribe', 'openai/whisper-1'],
+    keyUrl: 'https://openrouter.ai/keys',
+  },
+  {
+    id: 'vercel',
+    label: 'Vercel AI Gateway',
+    models: [
+      'openai/gpt-4o-mini-transcribe',
+      'openai/gpt-4o-transcribe',
+      'openai/whisper-1',
+      'google/gemini-3.5-transcribe',
+      'elevenlabs/scribe-v2',
+    ],
+    keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
+  },
 ] as const
+export type VoiceProviderId = (typeof VOICE_PROVIDERS)[number]['id']
 
 /** Saving `apiKey` replaces the stored key; leaving it out keeps it; provider null turns voice notes off. */
 export const aiVoiceBody = z.object({
-  provider: z.enum(['openai', 'groq']).nullable(),
+  provider: z.enum(VOICE_PROVIDERS.map((p) => p.id) as [VoiceProviderId, ...VoiceProviderId[]]).nullable(),
   model: z.string().trim().min(1).max(80).nullable(),
   apiKey: z.string().trim().min(8).max(400).optional(),
 })
@@ -2486,7 +2519,7 @@ export const AI_QUICK_SETUPS = [
     search: 'openai/text-embedding-3-small',
     /** The gateway serves TypeSafe's Jev on the same key. */
     decisions: GATEWAY_JEV.openrouter ?? null,
-    voice: null,
+    voice: 'openai/gpt-4o-mini-transcribe',
   },
   {
     id: 'vercel',
@@ -2497,7 +2530,7 @@ export const AI_QUICK_SETUPS = [
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
     decisions: GATEWAY_JEV.vercel ?? null,
-    voice: null,
+    voice: 'openai/gpt-4o-mini-transcribe',
   },
   {
     id: 'openai',

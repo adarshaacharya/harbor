@@ -9,6 +9,7 @@ import {
   PHOTO_PROVIDERS,
   type PhotoProviderId,
   VOICE_PROVIDERS,
+  type VoiceProviderId,
 } from '@omni/shared'
 import { ChevronRight, ImageIcon, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
 import { useState } from 'react'
@@ -34,7 +35,6 @@ import { ModelDialog, type ModelSlot, type SlotChoice } from './model-dialog'
 const labelOf = (providers: readonly { id: string; label: string }[], id: string | null) =>
   providers.find((p) => p.id === id)?.label ?? id ?? ''
 const keyOf = (c: SlotChoice) => (c.apiKey ? { apiKey: c.apiKey } : {})
-const voiceProviders = VOICE_PROVIDERS.map((p) => ({ ...p, models: [p.model] }))
 const checksProviders = [
   {
     id: 'typesafe',
@@ -201,19 +201,18 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
       job: 'voice',
       icon: Mic,
       use: 'Turns customers’ voice messages into text',
-      value: s.voiceProvider ? labelOf(VOICE_PROVIDERS, s.voiceProvider) : 'Off',
+      value: s.voiceProvider ? `${labelOf(VOICE_PROVIDERS, s.voiceProvider)} · ${s.voiceModel}` : 'Off',
       slot: {
         title: 'Voice notes',
         description: 'Understands Nepali, Hindi and English.',
-        providers: voiceProviders,
-        fixedModel: true,
+        providers: VOICE_PROVIDERS,
         saved: { provider: s.voiceProvider, model: s.voiceModel, baseUrl: null, keyHint: s.voiceKeyHint },
         sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
         canTurnOff: true,
-        test: (c) => testAiVoice({ provider: c.provider as 'openai' | 'groq', model: c.model, ...keyOf(c) }),
+        test: (c) => testAiVoice({ provider: c.provider as VoiceProviderId, model: c.model, ...keyOf(c) }),
         save: (c) =>
           saveAiVoice({
-            provider: (c?.provider ?? null) as 'openai' | 'groq' | null,
+            provider: (c?.provider ?? null) as VoiceProviderId | null,
             model: c?.model ?? null,
             ...(c ? keyOf(c) : {}),
           }),

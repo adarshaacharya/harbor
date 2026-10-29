@@ -4,12 +4,14 @@ import {
   embedderFor,
   resolveModel,
   rewriteDraft,
+  silentWav,
   streamShopAssistant,
   streamTestReply,
   testEmbedder,
   testModel,
   testPhotoModel,
   toAISdkStream,
+  transcribeWith,
 } from '@omni/ai'
 import {
   type AiSettingsRow,
@@ -44,6 +46,7 @@ import {
   rewriteBody,
   updateAiSettingsBody,
   usageQuery,
+  type VoiceProviderId,
 } from '@omni/shared'
 import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
@@ -196,9 +199,10 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json(toSettings(row))
   })
 
-  // Checks a voice provider key by listing its models; a typed key is tried, else the saved one.
+  // Checks a voice provider, key and model by transcribing a second of silence; a typed key is tried, else the
+  // saved one (or the writing model's, for the same provider).
   app.post('/voice/test', can('update', 'Workspace'), zValidator('json', aiVoiceBody), async (c) => {
-    const { provider, apiKey } = c.req.valid('json')
+    const { provider, model, apiKey } = c.req.valid('json')
     if (!provider) return c.json({ ok: false, error: 'Pick a provider' })
     const saved = await getAiSettings(db)
     const key =
@@ -209,17 +213,12 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           ? decryptSecret(saved.apiKeyEncrypted)
           : undefined)
     if (!key) return c.json({ ok: false, error: 'Enter an API key' })
-    const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1'
-    const res = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` } }).catch(() => undefined)
-    if (!res) return c.json({ ok: false, error: 'Could not reach the provider' })
-    return c.json(
-      res.ok
-        ? { ok: true }
-        : {
-            ok: false,
-            error: res.status === 401 ? 'The API key was not accepted' : `The provider answered ${res.status}`,
-          },
-    )
+    try {
+      await transcribeWith(provider, model ?? '', key, silentWav())
+      return c.json({ ok: true })
+    } catch (err) {
+      return c.json({ ok: false, error: modelError(err) })
+    }
   })
 
   // Changing the model re-embeds everything in the background (the worker sees rows of another model).
@@ -296,6 +295,14 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     } catch (err) {
       return c.json({ ok: false, error: `Writing works, but photos didn't: ${modelError(err)}` })
     }
+    // Voice notes join only if this key can transcribe (on some gateways access is still rolling out); otherwise
+    // whatever was set up for them stays.
+    const voiceWorks = preset.voice
+      ? await transcribeWith(provider as VoiceProviderId, preset.voice, apiKey, silentWav()).then(
+          () => true,
+          () => false,
+        )
+      : false
     const [row] = await db
       .update(aiSettings)
       .set({
@@ -314,9 +321,9 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         embeddingBaseUrl: null,
         embeddingKeyEncrypted: null,
         embeddingKeyHint: null,
-        ...(preset.voice
+        ...(voiceWorks
           ? {
-              voiceProvider: provider as 'openai',
+              voiceProvider: provider as VoiceProviderId,
               voiceModel: preset.voice,
               voiceKeyEncrypted: null,
               voiceKeyHint: null,
