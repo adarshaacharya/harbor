@@ -29,6 +29,9 @@
     "nodemailer": "10.0.16",
     "pg": "^8.23.1",
     "pg-boss": "^12.38.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-email": "6.11.6",
     "unpdf": "1.8.1",
     "web-push": "3.6.7",
     "ws": "^8.22.0",
@@ -37,6 +40,7 @@
   "devDependencies": {
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "tsup": "^9.0.0",

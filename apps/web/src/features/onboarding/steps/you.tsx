@@ -6,6 +6,7 @@ import { submitWith, useAppForm } from '@/components/form'
 import { ImagePick } from '@/components/image-pick'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { ConfirmCode } from '@/features/auth/confirm-code'
 import { browserZone } from '@/features/settings/shop/timezone-picker'
 import { createShop, uploadImage } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
@@ -36,6 +37,19 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
   const [error, setError] = useState<Error | null>(null)
   // Before sign-in nothing can be uploaded yet: keep the picked photo and upload it once the account exists.
   const photo = useRef<File | null>(null)
+  // With email set up, the new account confirms its address with a code before it is signed in.
+  const [confirming, setConfirming] = useState<string | null>(null)
+
+  /** The account is signed in: start its shop and save the photo picked before it existed. */
+  const startShop = async () => {
+    const shop = await createShop({ name: PLACEHOLDER_SHOP, timezone: browserZone() })
+    setShopId(shop.id)
+    if (photo.current) {
+      const { path } = await uploadImage(photo.current)
+      await authClient.updateUser({ image: path })
+    }
+    onNext()
+  }
 
   const form = useAppForm({
     defaultValues: { image: user?.image ?? null, name: user?.name ?? '', email: user?.email ?? '', password: '' },
@@ -44,22 +58,17 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
       setError(null)
       try {
         if (fresh) {
-          const { error: failed } = await authClient.signUp.email({
+          const { data, error: failed } = await authClient.signUp.email({
             name: value.name.trim(),
             email: value.email.trim(),
             password: value.password,
           })
           if (failed) throw new Error(failed.message ?? 'Could not create your account.')
-          const shop = await createShop({ name: PLACEHOLDER_SHOP, timezone: browserZone() })
-          setShopId(shop.id)
-          if (photo.current) {
-            const { path } = await uploadImage(photo.current)
-            await authClient.updateUser({ image: path })
-          }
-        } else {
-          const { error: failed } = await authClient.updateUser({ name: value.name.trim(), image: value.image })
-          if (failed) throw new Error(failed.message ?? 'Could not save. Try again.')
+          if (!data?.token) return setConfirming(value.email.trim())
+          return await startShop()
         }
+        const { error: failed } = await authClient.updateUser({ name: value.name.trim(), image: value.image })
+        if (failed) throw new Error(failed.message ?? 'Could not save. Try again.')
         onNext()
       } catch (err) {
         setError(err instanceof Error ? err : new Error('Could not save. Try again.'))
@@ -68,6 +77,28 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
   })
   const pending = useStore(form.store, (s) => s.isSubmitting)
   const values = useStore(form.store, (s) => s.values)
+
+  if (confirming)
+    return (
+      <StepLayout
+        title="Confirm your email"
+        desc="So we know it’s you, and your emails reach you."
+        // A typo? Going back and signing up again replaces the unconfirmed account.
+        onBack={() => setConfirming(null)}
+        next={{ label: 'Continue', disabled: true, hint: 'Continues once the code is in' }}
+        preview={<YouPreview name={values.name} image={values.image} />}
+      >
+        <ConfirmCode
+          email={confirming}
+          onConfirmed={() =>
+            void startShop().catch(() => setError(new Error('Could not start your shop. Reload the page.')))
+          }
+        />
+        <form.AppForm>
+          <form.FormError error={error} />
+        </form.AppForm>
+      </StepLayout>
+    )
 
   return (
     <StepLayout

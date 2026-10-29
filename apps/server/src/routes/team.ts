@@ -5,8 +5,9 @@ import { emailConfigured } from '@omni/env'
 import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { type AuthEnv, appUrl, auth, invites } from '../auth.ts'
+import { type AuthEnv, appUrl, auth, invites, sendPasswordChanged } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { sendMail } from '../mail.ts'
 
 /**
  * The current shop's team. People are shared across shops (one login, many shops), so everything here
@@ -58,7 +59,8 @@ export function teamRoutes({ db }: { db: Db }) {
     const { name, email, password, role } = c.req.valid('json')
     if (role === 'owner' && c.get('user').role !== 'owner')
       return c.json({ error: 'Only an owner can add owners' }, 403)
-    let [person] = await db.select({ id: users.id }).from(users).where(eq(users.email, email))
+    let [person] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.email, email))
+    const existing = Boolean(person)
     if (person && (await membership(person.id))) return c.json({ error: 'They are already on this team' }, 409)
     // With email set up and no password given, they get an invite link and choose their own.
     const invite = !person && !password && emailConfigured
@@ -69,15 +71,28 @@ export function teamRoutes({ db }: { db: Db }) {
       const created = await auth.api.createUser({
         body: { name, email, password: password ?? randomBytes(24).toString('base64url'), role: 'agent' },
       })
-      person = { id: created.user.id }
+      person = { id: created.user.id, name }
       if (!invite) await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, person.id))
     }
     await db
       .insert(members)
       .values({ id: randomUUID(), organizationId: requireShopId(), userId: person.id, role, createdAt: new Date() })
+    const shop = c.get('shop')?.name ?? 'the shop'
     if (invite) {
-      invites.set(email, c.get('shop')?.name ?? 'the shop')
+      invites.set(email, shop)
       await auth.api.requestPasswordReset({ body: { email, redirectTo: `${appUrl}/reset-password` } })
+    } else if (existing && emailConfigured) {
+      // They already have an account: tell them where to find the new shop.
+      await sendMail({
+        to: email,
+        from: shop,
+        subject: `You've been added to ${shop}`,
+        lines: [
+          `Hi ${person.name.split(' ')[0] || 'there'},`,
+          `You're now on ${shop}'s team. Sign in as usual and pick ${shop} from your shops.`,
+        ],
+        action: { label: 'Open the inbox', url: `${appUrl}/inbox` },
+      }).catch((err) => console.error('[mail] added-to-shop email failed:', err))
     }
     return c.json({ id: person.id, created: Boolean(password), invited: invite }, 201)
   })
@@ -136,6 +151,8 @@ export function teamRoutes({ db }: { db: Db }) {
       await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, userId))
     // Signed out everywhere, so the old password's sessions end.
     await db.delete(sessions).where(eq(sessions.userId, userId))
+    const [changed] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId))
+    if (changed) await sendPasswordChanged(changed)
     return c.json({ ok: true })
   })
 

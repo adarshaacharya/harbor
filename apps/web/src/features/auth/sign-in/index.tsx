@@ -2,9 +2,11 @@ import { Link, useNavigate, useRouteContext, useSearch } from '@tanstack/react-r
 import { useState } from 'react'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { authClient } from '@/lib/auth-client'
 import { AuthShell } from '../auth-shell'
+import { ConfirmCode } from '../confirm-code'
 
 // Only presence is checked here; whether the password is right is the server's call.
 const signInForm = z.object({
@@ -28,6 +30,9 @@ export function SignIn() {
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
   const { canEmail } = useRouteContext({ from: '/(auth)/sign-in' })
   const [error, setError] = useState<Error | null>(null)
+  // An account that hasn't confirmed its email yet does it here, with a code, then carries on signing in.
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const done = () => navigate({ href: afterSignIn(redirect), replace: true })
   const form = useAppForm({
     defaultValues: { email: '', password: '' },
     validators: { onChange: signInForm },
@@ -37,6 +42,7 @@ export function SignIn() {
         email: value.email.trim(),
         password: value.password,
       })
+      if (failure?.code === 'EMAIL_NOT_VERIFIED') return setConfirming(value.email.trim())
       if (failure) {
         setError(new Error(failure.message ?? 'Could not sign in.'))
         return
@@ -44,9 +50,23 @@ export function SignIn() {
       // Connecting an AI app: the auth client is already taking them on to the consent page.
       if ((data as { redirect?: boolean } | null)?.redirect) return
       // `href`, not `to`: the saved path can carry its own query, like ?tab=usage.
-      await navigate({ href: afterSignIn(redirect), replace: true })
+      await done()
     },
   })
+
+  if (confirming)
+    return (
+      <AuthShell>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold tracking-tight">Confirm your email</h1>
+          <p className="text-sm text-muted-foreground">One last step before your inbox.</p>
+        </div>
+        <ConfirmCode email={confirming} send onConfirmed={() => void done()} />
+        <Button variant="ghost" className="self-start" onClick={() => setConfirming(null)}>
+          Use a different account
+        </Button>
+      </AuthShell>
+    )
 
   return (
     <AuthShell>

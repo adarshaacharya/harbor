@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -5,10 +6,12 @@ import { submitWith, useAppForm } from '@/components/form'
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { authClient } from '@/lib/auth-client'
+import { authClient, fetchAuthConfig } from '@/lib/auth-client'
 import { ContentSection } from '../components/content-section'
 
 const nameForm = z.object({ name: z.string().trim().min(1, 'Enter your name').max(80) })
+
+const emailForm = z.object({ email: z.email('Enter an email address') })
 
 const passwordForm = z
   .object({
@@ -26,6 +29,7 @@ export function SettingsProfile() {
       {user ? (
         <div className="flex max-w-md flex-col gap-8">
           <NameForm name={user.name} email={user.email} role={user.role} />
+          <EmailForm email={user.email} />
           <PasswordForm />
         </div>
       ) : (
@@ -60,6 +64,53 @@ function NameForm({ name, email, role }: { name: string; email: string; role: st
         </p>
         <form.FormError error={error} />
         <form.SubmitButton className="self-start">Save</form.SubmitButton>
+      </form>
+    </form.AppForm>
+  )
+}
+
+/**
+ * A new sign-in email: the current address approves the change, then the new one is confirmed. Needs the
+ * install's email; without it the field isn't offered.
+ */
+function EmailForm({ email }: { email: string }) {
+  const { data: config } = useQuery({ queryKey: ['auth-config'], queryFn: fetchAuthConfig })
+  const [error, setError] = useState<Error | null>(null)
+  const form = useAppForm({
+    defaultValues: { email: '' },
+    validators: { onChange: emailForm },
+    onSubmit: async ({ value }) => {
+      setError(null)
+      const next = value.email.trim()
+      if (next.toLowerCase() === email.toLowerCase()) return setError(new Error('That’s already your email'))
+      const { error: failed } = await authClient.changeEmail({
+        newEmail: next,
+        callbackURL: `${window.location.origin}/settings/profile`,
+      })
+      if (failed) return setError(new Error(failed.message ?? 'Could not change the email'))
+      form.reset()
+      toast.success(`Check ${email} to approve the change`)
+    },
+  })
+  if (!config?.email) return null
+  return (
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-4 border-t pt-6">
+        <h3 className="font-semibold text-foreground">Email</h3>
+        <FieldGroup>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField
+                label="New email"
+                type="email"
+                autoComplete="email"
+                description={`We’ll email ${email} to approve it first.`}
+              />
+            )}
+          </form.AppField>
+        </FieldGroup>
+        <form.FormError error={error} />
+        <form.SubmitButton className="self-start">Change email</form.SubmitButton>
       </form>
     </form.AppForm>
   )
