@@ -20,7 +20,7 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { aiQuickSetup, aiSettingsQuery, onboardingQuery, saveAiChecks, testAiChecks } from '@/lib/api'
+import { aiQuickSetup, aiSettingsQuery, onboardingQuery, saveAiChecks, saveAiDecisions, testAiChecks } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const BADGES: Partial<Record<AiQuickSetupId, string>> = { openrouter: 'Easiest', vercel: 'No extra fee' }
@@ -31,7 +31,7 @@ const BADGES: Partial<Record<AiQuickSetupId, string>> = { openrouter: 'Easiest',
  */
 export function oneKeyService(s: AiSettings) {
   const preset = AI_QUICK_SETUPS.find((p) => p.id === s.provider)
-  if (!preset || !s.apiKeyHint) return null
+  if (!preset || !GATEWAYS.includes(preset.id) || !s.apiKeyHint) return null
   const photos = s.photoProvider === preset.id && !s.photoKeyHint
   const search = s.embeddingProvider === preset.id && !s.embeddingKeyHint
   return photos && search ? preset : null
@@ -69,10 +69,9 @@ export function JobList({ settings }: { settings: AiSettings }) {
   )
 }
 
-const GROUPS: { title: string; ids: AiQuickSetupId[] }[] = [
-  { title: 'One key, any model', ids: ['openrouter', 'vercel'] },
-  { title: 'Already have a key?', ids: ['openai', 'google'] },
-]
+/** Gateways: one key reaches every company's models, so each job can use a different one. */
+const GATEWAYS: AiQuickSetupId[] = ['openrouter', 'vercel']
+const GROUPS: { title: string; ids: AiQuickSetupId[] }[] = [{ title: 'One key, any model', ids: GATEWAYS }]
 
 const JOBS = [
   { job: 'writing', label: 'Writing', providers: AI_PROVIDERS },
@@ -367,6 +366,10 @@ export function OneKeyPanel({
             />
           </Fragment>
         ))}
+        <label htmlFor="job-decisions" className="self-start pt-2 text-sm font-medium">
+          Decisions
+        </label>
+        <DecisionsPick id="job-decisions" settings={settings} canEdit={canEdit} />
       </div>
       <Dialog open={changingKey} onOpenChange={setChangingKey}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
@@ -381,29 +384,157 @@ export function OneKeyPanel({
   )
 }
 
-/**
- * What runs the decisions on every customer message (needs a reply? a person? a trick? which labels?): TypeSafe's
- * Jev, recommended for speed and cost, or the shop's own AI model with no extra key.
- */
-export function DecisionsChoice({ settings, canEdit = true }: { settings: AiSettings; canEdit?: boolean }) {
+const JEV = '__jev__'
+
+/** The TypeSafe key Jev needs, checked before it's saved. */
+function JevKeyForm() {
   const queryClient = useQueryClient()
-  const usingJev = Boolean(settings.checksKeyHint)
-  const [choice, setChoice] = useState<'jev' | 'model'>(usingJev ? 'jev' : 'model')
   const [apiKey, setApiKey] = useState('')
   const save = useMutation({
-    mutationFn: async (next: { jev: false } | { jev: true; key: string }) => {
-      if (!next.jev) return saveAiChecks({ provider: null })
-      const test = await testAiChecks({ provider: 'typesafe', apiKey: next.key })
+    mutationFn: async (key: string) => {
+      const test = await testAiChecks({ provider: 'typesafe', apiKey: key })
       if (!test.ok) throw new Error(test.error)
-      return saveAiChecks({ provider: 'typesafe', apiKey: next.key })
+      return saveAiChecks({ provider: 'typesafe', apiKey: key })
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(aiSettingsQuery.queryKey, saved)
       setApiKey('')
     },
   })
-  const yourModel = settings.model ? `Uses ${settings.model}.` : 'Uses your AI model.'
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (apiKey.trim().length >= 8) save.mutate(apiKey.trim())
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <FieldLabel htmlFor="decisions-key">TypeSafe key</FieldLabel>
+        <a
+          href="https://console.typesafe.ai/keys"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+        >
+          Get a key
+          <ExternalLink className="size-3.5" />
+        </a>
+      </div>
+      <div className="flex gap-2">
+        <PasswordInput
+          id="decisions-key"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste your key"
+          aria-invalid={Boolean(save.error)}
+          className="flex-1"
+        />
+        <Button type="submit" variant="outline" disabled={apiKey.trim().length < 8 || save.isPending}>
+          {save.isPending && <Spinner data-icon="inline-start" />}
+          {save.isPending ? 'Checking…' : 'Save'}
+        </Button>
+      </div>
+      {save.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{save.error.message}</AlertDescription>
+        </Alert>
+      )}
+    </form>
+  )
+}
 
+/**
+ * What runs the decisions on every message: Jev by TypeSafe (recommended, its own key), or a model on the writing
+ * provider's key, such as a small, cheap one.
+ */
+export function DecisionsPick({
+  id,
+  settings,
+  canEdit = true,
+}: {
+  id: string
+  settings: AiSettings
+  canEdit?: boolean
+}) {
+  const queryClient = useQueryClient()
+  const _usingJev = !settings.decisionsModel && Boolean(settings.checksKeyHint)
+  const current = settings.decisionsModel ?? (settings.checksKeyHint ? JEV : (settings.model ?? ''))
+  const [wantJev, setWantJev] = useState(false)
+  const value = wantJev ? JEV : current
+  const provider = settings.provider ?? ''
+  const suggested = [...((AI_PROVIDERS.find((p) => p.id === provider)?.models ?? []) as readonly string[])]
+  const models = [
+    ...new Set([settings.model, settings.decisionsModel, ...suggested].filter((m): m is string => Boolean(m))),
+  ]
+  const [typing, setTyping] = useState(false)
+  const save = useMutation({
+    mutationFn: saveAiDecisions,
+    onSuccess: (saved) => queryClient.setQueryData(aiSettingsQuery.queryKey, saved),
+    onError: (err) => toast.error(err.message),
+  })
+
+  function pick(next: string) {
+    if (next === OTHER) return setTyping(true)
+    if (next === JEV) {
+      setWantJev(true)
+      // With a saved TypeSafe key Jev takes over at once; otherwise it waits for the key below.
+      if (settings.checksKeyHint) save.mutate({ model: null })
+      return
+    }
+    setWantJev(false)
+    save.mutate({ model: next })
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {typing ? (
+        <Input
+          id={id}
+          autoFocus
+          placeholder="e.g. openai/gpt-5.4-mini"
+          onBlur={(e) => {
+            if (e.target.value.trim()) pick(e.target.value.trim())
+            setTyping(false)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              e.currentTarget.blur()
+            }
+          }}
+        />
+      ) : (
+        <Select value={value} onValueChange={pick} disabled={!canEdit || save.isPending}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={JEV}>Jev by TypeSafe · recommended</SelectItem>
+            {models.map((m) => (
+              <SelectItem key={m} value={m}>
+                {m}
+                {m === settings.model ? ' · writing model' : ''}
+              </SelectItem>
+            ))}
+            {isGateway(provider) && <SelectItem value={OTHER}>Other model…</SelectItem>}
+          </SelectContent>
+        </Select>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {value === JEV
+          ? 'Fast and very cheap, so messages like “ok” skip your costlier model.'
+          : 'Runs on your key. A small model is cheapest; Jev is faster and cheaper still.'}
+      </p>
+      {value === JEV && !settings.checksKeyHint && canEdit && <JevKeyForm />}
+    </div>
+  )
+}
+
+/** Decisions on their own, where jobs have a key each: a card with the same choice. */
+export function DecisionsCard({ settings, canEdit = true }: { settings: AiSettings; canEdit?: boolean }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border p-4">
       <div className="flex items-start gap-3">
@@ -411,100 +542,15 @@ export function DecisionsChoice({ settings, canEdit = true }: { settings: AiSett
           <Zap className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-medium">Decisions</span>
+          <label htmlFor="decisions-card" className="font-medium">
+            Decisions
+          </label>
           <span className="text-sm text-muted-foreground">
             On every message: does it need a reply, a person, or a label? Is it a trick?
           </span>
         </span>
       </div>
-      <RadioGroup
-        value={choice}
-        onValueChange={(v) => {
-          const next = v as 'jev' | 'model'
-          setChoice(next)
-          save.reset()
-          // Back to the shop's own model takes effect right away; Jev waits for its key.
-          if (next === 'model' && usingJev) save.mutate({ jev: false })
-        }}
-        disabled={!canEdit || save.isPending}
-        className="gap-2"
-        aria-label="What runs decisions"
-      >
-        {[
-          {
-            id: 'jev',
-            label: 'Jev by TypeSafe',
-            badge: 'Recommended',
-            note: usingJev
-              ? `Key ending ${settings.checksKeyHint}. Fast and very cheap.`
-              : 'Fast and very cheap: messages like “ok” skip your costlier model. Needs a TypeSafe key.',
-          },
-          {
-            id: 'model',
-            label: 'Your AI model',
-            badge: null,
-            note: `${yourModel} No extra key, but a little slower and it costs more.`,
-          },
-        ].map((o) => (
-          <label
-            key={o.id}
-            htmlFor={`decisions-${o.id}`}
-            className="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-accent/60 has-[[data-state=checked]]:border-primary/60 has-[[data-state=checked]]:bg-primary/[0.04]"
-          >
-            <RadioGroupItem id={`decisions-${o.id}`} value={o.id} className="mt-0.5" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex items-center gap-2 font-medium">
-                {o.label}
-                {o.badge && <Badge variant="secondary">{o.badge}</Badge>}
-              </span>
-              <span className="text-sm text-muted-foreground">{o.note}</span>
-            </span>
-          </label>
-        ))}
-      </RadioGroup>
-      {choice === 'jev' && !usingJev && canEdit && (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (apiKey.trim().length >= 8) save.mutate({ jev: true, key: apiKey.trim() })
-          }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <FieldLabel htmlFor="decisions-key">TypeSafe key</FieldLabel>
-            <a
-              href="https://console.typesafe.ai/keys"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
-            >
-              Get a key
-              <ExternalLink className="size-3.5" />
-            </a>
-          </div>
-          <div className="flex gap-2">
-            <PasswordInput
-              id="decisions-key"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="Paste your key"
-              aria-invalid={Boolean(save.error)}
-              className="flex-1"
-            />
-            <Button type="submit" variant="outline" disabled={apiKey.trim().length < 8 || save.isPending}>
-              {save.isPending && <Spinner data-icon="inline-start" />}
-              {save.isPending ? 'Checking…' : 'Use Jev'}
-            </Button>
-          </div>
-        </form>
-      )}
-      {save.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{save.error.message}</AlertDescription>
-        </Alert>
-      )}
+      <DecisionsPick id="decisions-card" settings={settings} canEdit={canEdit} />
     </div>
   )
 }

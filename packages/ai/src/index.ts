@@ -9,7 +9,7 @@ import { env } from '@omni/env'
 import type { Channel } from '@omni/shared'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
-import { copilotAgent } from './copilot.ts'
+import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { photoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
@@ -88,6 +88,7 @@ export function getMastra(): Mastra {
         shopAssistant: shopAssistant(),
         routineAgent,
         copilot: copilotAgent,
+        decisions: decisionsAgent,
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
       },

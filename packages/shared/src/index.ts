@@ -1322,6 +1322,8 @@ export type AiSettings = {
   photoReady: boolean
   /** Last four characters of the TypeSafe key for the quick checks; null when they are off. */
   checksKeyHint: string | null
+  /** The model that runs decisions on the writing provider's key; null means Jev (with its key) or the writing model. */
+  decisionsModel: string | null
 }
 
 /** Embedding models for search by meaning, through Mastra's embedding router. */
@@ -1425,6 +1427,17 @@ export const aiChecksBody = z.object({
   apiKey: z.string().trim().min(8).max(400).optional(),
 })
 export type AiChecksBody = z.infer<typeof aiChecksBody>
+
+const modelIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[\w.:/~-]+$/, 'Not a model name')
+
+/** Which model runs decisions: one on the writing provider's key, or null for Jev. */
+export const aiDecisionsBody = z.object({ model: modelIdSchema.nullable() })
+export type AiDecisionsBody = z.infer<typeof aiDecisionsBody>
 
 export const updateAiSettingsBody = z.object({
   enabled: z.boolean().optional(),

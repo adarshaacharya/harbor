@@ -582,6 +582,8 @@ export const aiSettings = pgTable('ai_settings', {
   /** TypeSafe key for the quick checks (Jev) run on each customer message; optional. */
   checksKeyEncrypted: text('checks_key_encrypted'),
   checksKeyHint: text('checks_key_hint'),
+  /** A model on the writing provider's key that runs decisions instead of Jev; null means Jev when its key is saved, else the writing model. */
+  decisionsModel: text('decisions_model'),
   /** Ready-made routines already added to this shop, so each is added once (deleted ones stay deleted). */
   installedTemplates: text('installed_templates').array().notNull().default(sql`'{}'::text[]`),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */

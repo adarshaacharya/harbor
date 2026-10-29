@@ -22,7 +22,6 @@ import {
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
 import { goalQuery, stopGoal } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { GOAL_STATUS_LABEL, goalLabel, nextStep } from './labels'
 
 const EVENT: Record<GoalEventItem['kind'], { icon: typeof CircleDot; label: string; tone: string }> = {

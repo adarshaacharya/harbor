@@ -365,6 +365,13 @@
       "when": 1793269690652,
       "tag": "0051_freezing_tusk",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1793274738724,
+      "tag": "0052_grey_fallen_one",
+      "breakpoints": true
     }
   ]
 }

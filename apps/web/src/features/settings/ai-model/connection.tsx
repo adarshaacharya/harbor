@@ -2,12 +2,12 @@ import type { AiSettings } from '@omni/shared'
 import { useState } from 'react'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { ModelList } from './model-list'
-import { DecisionsChoice, OneKeyConnect, OneKeyPanel, oneKeyService } from './one-key'
+import { DecisionsCard, OneKeyConnect, OneKeyPanel, oneKeyService } from './one-key'
 
 type Mode = 'one' | 'each'
 
 /**
- * Settings → AI model. Either one key runs every job (a gateway like OpenRouter, or an OpenAI or Gemini key), or
+ * Settings → AI model. Either one gateway key (OpenRouter, Vercel AI Gateway) runs every job, or
  * each job has its own provider and key; only the chosen way shows, so the two never look like they both apply.
  * Decisions sit below either way.
  */
@@ -25,8 +25,8 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
         aria-label="How AI is connected"
       >
         {[
-          { id: 'one', label: 'One key for everything', note: 'OpenRouter, Vercel AI Gateway, OpenAI or Gemini' },
-          { id: 'each', label: 'A key for each job', note: 'Mix providers, like DeepSeek for writing' },
+          { id: 'one', label: 'One key for everything', note: 'OpenRouter or Vercel AI Gateway: any model, one bill' },
+          { id: 'each', label: 'A key for each job', note: 'Your own OpenAI, Gemini, DeepSeek or other keys' },
         ].map((o) => (
           <label
             key={o.id}
@@ -63,7 +63,8 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
 
       {mode === 'each' && <ModelList settings={settings} jobs={['writing', 'photos', 'search', 'voice']} />}
 
-      <DecisionsChoice settings={settings} canEdit={canEdit} />
+      {/* With one key, Decisions is one of its models; with a key per job it stands on its own. */}
+      {!(mode === 'one' && service) && <DecisionsCard settings={settings} canEdit={canEdit} />}
     </div>
   )
 }

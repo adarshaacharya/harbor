@@ -86,7 +86,7 @@ export async function decideWithChatModel(
   )
   requestContext.set('eval', false)
   const result = await getMastra()
-    .getAgentById('copilot')
+    .getAgentById('decisions')
     .generate(JSON.stringify(triageState(input)), {
       requestContext,
       abortSignal: signal,

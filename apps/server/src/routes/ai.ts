@@ -31,6 +31,7 @@ import {
   AI_QUICK_SETUPS,
   type AiSettings,
   aiChecksBody,
+  aiDecisionsBody,
   aiEmbeddingBody,
   aiLimitBody,
   aiModelBody,
@@ -70,6 +71,7 @@ const toSettings = (row: AiSettingsRow): AiSettings => ({
   embeddingBaseUrl: row.embeddingBaseUrl,
   embeddingKeyHint: row.embeddingKeyHint,
   checksKeyHint: row.checksKeyHint,
+  decisionsModel: row.decisionsModel,
   photoProvider: row.photoProvider,
   photoModel: row.photoModel,
   photoKeyHint: row.photoKeyHint,
@@ -362,6 +364,18 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   })
 
   // Quick checks (Jev): the key is the whole setting. Off clears it; a new key replaces the saved one.
+  // Decisions: a model on the writing provider's key, or null for Jev (which needs its own key, saved at /checks).
+  app.put('/decisions', can('update', 'Workspace'), zValidator('json', aiDecisionsBody), async (c) => {
+    await getAiSettings(db)
+    const [row] = await db
+      .update(aiSettings)
+      .set({ decisionsModel: c.req.valid('json').model })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(toSettings(row))
+  })
+
   app.put('/checks', can('update', 'Workspace'), zValidator('json', aiChecksBody), async (c) => {
     const { provider, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)

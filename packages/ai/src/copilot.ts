@@ -32,6 +32,20 @@ export const copilotAgent = new Agent({
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
 })
 
+/**
+ * The decisions on each customer message when Jev isn't used: the model picked for them on the writing provider's
+ * key, else the writing model itself.
+ */
+export const decisionsAgent = new Agent({
+  id: 'decisions',
+  name: 'Decisions',
+  instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? ''),
+  model: async () => {
+    const s = await getAiSettingsCached(getDb())
+    return resolveModel(s.decisionsModel ? { ...s, model: s.decisionsModel } : s)
+  },
+})
+
 /** What a helper call is for, kept with its cost in AI usage. */
 type HelperTask = 'summary' | 'rewrite' | 'memory'
 

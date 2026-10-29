@@ -40,7 +40,8 @@ const CONTEXT = 6
  */
 export async function decideOnMessage(db: Db, conversationId: string, messageId: string) {
   const settings = await getAiSettingsCached(db)
-  const key = checksKeyOf(settings)
+  // A model picked for decisions wins; else Jev with its key; else the writing model.
+  const key = settings.decisionsModel ? undefined : checksKeyOf(settings)
   if (!key && !aiModelReady(settings)) return null
   const turns = (await chatHistory(db, conversationId)).slice(-CONTEXT)
   if (turns.at(-1)?.role !== 'user') return null

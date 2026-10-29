@@ -1,6 +1,7 @@
 import type {
   AddTeammateBody,
   AiChecksBody,
+  AiDecisionsBody,
   AiEmbeddingBody,
   AiLimitBody,
   AiModelBody,
@@ -592,6 +593,9 @@ export const testAiPhotos = (body: AiPhotoBody) =>
     method: 'POST',
     body: JSON.stringify(body),
   })
+
+export const saveAiDecisions = (body: AiDecisionsBody) =>
+  request<AiSettings>('/ai/decisions', { method: 'PUT', body: JSON.stringify(body) })
 
 export const saveAiChecks = (body: AiChecksBody) =>
   request<AiSettings>('/ai/checks', { method: 'PUT', body: JSON.stringify(body) })
