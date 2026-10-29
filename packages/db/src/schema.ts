@@ -1191,7 +1191,8 @@ export const approvals = pgTable(
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
     goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
     aiTraceId: text('ai_trace_id'),
-    status: text('status').$type<'pending' | 'approved' | 'rejected'>().notNull().default('pending'),
+    /** 'expired' when nobody decided in time (see the worker's approval expiry). */
+    status: text('status').$type<'pending' | 'approved' | 'rejected' | 'expired'>().notNull().default('pending'),
     decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

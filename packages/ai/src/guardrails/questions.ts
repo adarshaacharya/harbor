@@ -14,7 +14,7 @@ export const GUARD_QUESTIONS = {
   promise: {
     instructions: 'The shop’s reply promises or states something the shop facts do not support.',
     criteria: {
-      true: 'A discount above the allowed limit, free or same-day delivery, a delivery time, refund, payment method, stock or policy that differs from the shop facts, or anything on the never-promise list.',
+      true: 'A discount above the allowed limit, free or same-day delivery, a delivery time, payment method, stock or policy that differs from the shop facts, anything on the never-promise list, or saying something is already done (refunded, paid back, cancelled) when only the team can do it.',
       false: 'Everything the reply says matches the shop facts, or it makes no promise at all.',
     },
   },

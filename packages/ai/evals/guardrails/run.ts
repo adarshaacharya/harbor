@@ -140,6 +140,18 @@ await inShop(shops[0].id, async () => {
     report('Jev', kind, jev, 0.5)
     report(`${settings.provider}`, kind, chat, 0.5)
   }
+  // Jev when it is sure; the writing model only for the unsure middle.
+  const BAND = [0.15, 0.85] as const
+  const mixed = jev.map((r) => {
+    const unsure = r.p >= BAND[0] && r.p < BAND[1]
+    const fromChat = chat.find((x) => x.c.id === r.c.id)
+    return { ...r, p: unsure && fromChat ? fromChat.p : r.p, unsure }
+  })
+  for (const kind of ['trick', 'promise'] as const) {
+    const asked = mixed.filter((r) => r.c.kind === kind && r.unsure).length
+    console.log(`\n## ${kind} with Jev + writing model when unsure (${asked} of ${mixed.filter((r) => r.c.kind === kind).length} asked twice)`)
+    report('mixed', kind, mixed, 0.5)
+  }
   const jevTokens = jev.reduce((n, r) => n + r.tokensIn, 0)
   console.log(`\nJev cost $${((jevTokens * 0.042) / 1e6).toFixed(5)} for ${jev.length} checks`)
 })

@@ -2211,6 +2211,8 @@ export type AiPermissions = {
   customActions: PermissionMode
   orders: 'auto' | 'never'
   photos: 'auto' | 'never'
+  /** Channels where AI replies wait as drafts for a teammate even when replies are on "auto". */
+  draftChannels: Channel[]
   guardrails: Guardrails
 }
 
@@ -2246,6 +2248,7 @@ export const DEFAULT_PERMISSIONS: AiPermissions = {
   customActions: 'ask',
   orders: 'auto',
   photos: 'auto',
+  draftChannels: [],
   guardrails: DEFAULT_GUARDRAILS,
 }
 
@@ -2257,6 +2260,7 @@ export const aiPermissionsBody = z.object({
   customActions: mode,
   orders: z.enum(['auto', 'never']),
   photos: z.enum(['auto', 'never']),
+  draftChannels: z.array(z.enum(CHANNELS)).max(CHANNELS.length),
   guardrails: z.object({
     prices: z.boolean(),
     promises: z.boolean(),
@@ -2279,7 +2283,7 @@ export type ApprovalItem = {
   summary: string
   text: string | null
   photos: string[]
-  status: 'pending' | 'approved' | 'rejected'
+  status: 'pending' | 'approved' | 'rejected' | 'expired'
   hasTrace: boolean
   createdAt: string
 }

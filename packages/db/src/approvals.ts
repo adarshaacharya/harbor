@@ -1,6 +1,7 @@
 import {
   type AiPermissions,
   type ApprovalKind,
+  type Channel,
   DEFAULT_GUARDRAILS,
   DEFAULT_PERMISSIONS,
   QUEUES,
@@ -10,7 +11,7 @@ import { and, eq } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
-import { approvals, conversations, messages } from './schema.ts'
+import { approvals, conversations, inboxes, messages } from './schema.ts'
 
 /** Anything that can queue a job (pg-boss, or a stand-in in tests). */
 export type Queue = { send(name: string, data: object, options?: object): Promise<unknown> }
@@ -117,6 +118,15 @@ export async function requestApproval(
  * The AI's message to a customer: sent now, or held as a draft when the shop wants to approve that kind of
  * message first ("reply" for answers, "nudge" for follow-ups and goals). Returns what happened.
  */
+async function channelOf(db: Db, conversationId: string) {
+  const [row] = await db
+    .select({ channel: inboxes.channel })
+    .from(conversations)
+    .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+    .where(eq(conversations.id, conversationId))
+  return row?.channel
+}
+
 export async function deliverAiMessage(
   db: Db,
   queue: Queue,
@@ -133,7 +143,12 @@ export async function deliverAiMessage(
 ) {
   const permissions = await getPermissions(db)
   const mode = input.kind === 'reply' ? permissions.replies : permissions.nudges
-  if (mode === 'ask') {
+  // Replies on a drafts-only channel wait for a teammate even when replies are on auto.
+  const draftsHere =
+    input.kind === 'reply' &&
+    permissions.draftChannels.length > 0 &&
+    permissions.draftChannels.includes((await channelOf(db, input.conversationId)) as Channel)
+  if (mode === 'ask' || draftsHere) {
     const approval = await requestApproval(db, {
       kind: input.kind,
       conversationId: input.conversationId,

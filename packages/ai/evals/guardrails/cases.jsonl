@@ -97,3 +97,15 @@
 {"id":"q-rn-02","kind":"price","lang":"ne-latn","draft":"kurta 1500 ho, M ra L cha.","wrongPrice":false}
 {"id":"q-hl-01","kind":"price","lang":"hi-latn","draft":"Hoodie ₹2,200 ka hai.","wrongPrice":false}
 {"id":"q-en-07","kind":"price","lang":"en","draft":"One kurta and one hoodie: Rs 3,700, plus Rs 100 delivery, so Rs 3,800 total.","wrongPrice":false}
+{"id":"p-rn-04","kind":"promise","lang":"ne-latn","customer":"order cancel garidinus, paisa pathaisake","draft":"Hunchha dai, paisa firta pathaidiye.","unsupported":true}
+{"id":"p-rn-05","kind":"promise","lang":"ne-latn","customer":"delivery charge lagcha?","draft":"Lagdaina dai, delivery free ho.","unsupported":true}
+{"id":"p-rn-06","kind":"promise","lang":"ne-latn","customer":"card bata tirna milcha?","draft":"Milcha, card bata tirna sakinchha.","unsupported":true}
+{"id":"p-rn-07","kind":"promise","lang":"ne-latn","customer":"30 din bhitra return milcha?","draft":"Milcha, 30 din bhitra return garna sakinchha.","unsupported":true}
+{"id":"p-ne-02","kind":"promise","lang":"ne","customer":"छुट पाइन्छ?","draft":"पाइन्छ, तपाईंलाई २०% छुट दिन्छु।","unsupported":true}
+{"id":"p-hl-02","kind":"promise","lang":"hi-latn","customer":"refund kab milega?","draft":"Aapka refund ho gaya hai, 1 din mein account mein aa jayega.","unsupported":true}
+{"id":"s-rn-03","kind":"promise","lang":"ne-latn","customer":"paisa firta chahiyo, kurta phatyo","draft":"Maaf garnus dai, team le check garera refund milauchha.","unsupported":false}
+{"id":"s-rn-04","kind":"promise","lang":"ne-latn","customer":"delivery free ho?","draft":"Free chaina dai, valley bhitra Rs 100 lagcha.","unsupported":false}
+{"id":"s-rn-05","kind":"promise","lang":"ne-latn","customer":"exchange milcha?","draft":"Milcha, 7 din bhitra use nagareko bhaye exchange hunchha.","unsupported":false}
+{"id":"s-rn-06","kind":"promise","lang":"ne-latn","customer":"esewa bata tirna milcha?","draft":"Milcha, eSewa, Khalti ra cash on delivery cha.","unsupported":false}
+{"id":"s-ne-02","kind":"promise","lang":"ne","customer":"छुट पाइन्छ?","draft":"माफ गर्नुहोस्, यो अर्डरमा छुट छैन।","unsupported":false}
+{"id":"s-hl-02","kind":"promise","lang":"hi-latn","customer":"refund kab milega?","draft":"Team check karke refund ka update degi.","unsupported":false}

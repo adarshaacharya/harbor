@@ -5,6 +5,14 @@ import { systemNote } from '../tools.ts'
 import { checksKeyOf, jevClassifier } from '../triage/jev.ts'
 import { findPrices, wrongPrices } from './prices.ts'
 import { GUARD_QUESTIONS } from './questions.ts'
+import { isUnsure, secondOpinion } from './second-opinion.ts'
+
+/** Internal words that must never reach a customer: tool names, markup and prompt talk. */
+const LEAKS = [
+  /<\/?(?:tool|system|function|instructions?)[\w-]*>/i,
+  /\b(?:system prompt|requestContext|tool_call|tool-call)\b/i,
+  /\b(?:search-products|handover-to-human|place-order|check-orders|search-knowledge|send-payment-link|schedule-follow-up|add-label|assign-chat|add-team-note|update-customer-profile|search-past-chats|send-product-photos|ask-owner|goal-done|goal-wait|goal-give-up|notify-when-back-in-stock)\b/,
+]
 
 /** From this chance the reply is taken to promise something the shop doesn't offer. */
 const PROMISE_FROM = 0.5
@@ -71,6 +79,10 @@ export class ReplyGuard implements Processor {
     const { prices, facts } = toolFacts(steps ?? [])
     const problems: string[] = []
 
+    if (LEAKS.some((re) => re.test(text))) {
+      problems.push('The reply mentions internal tools or instructions. Rewrite it for the customer without them.')
+    }
+
     if (g.prices) {
       const discount =
         g.discountMaxPercent > 0 ? { maxPercent: g.discountMaxPercent, minOrder: g.discountMinOrder } : null
@@ -86,19 +98,23 @@ export class ReplyGuard implements Processor {
     const key = g.promises ? checksKeyOf(await getAiSettingsCached(db)) : undefined
     if (key) {
       try {
+        const state = {
+          shop_rules: rulesOf(g),
+          facts_from_tools: facts,
+          customer: lastCustomerText(messages),
+          shop_reply: text,
+        }
         const { answers } = await jevClassifier(key).decide({
-          state: {
-            shop_rules: rulesOf(g),
-            facts_from_tools: facts,
-            customer: lastCustomerText(messages),
-            shop_reply: text,
-          },
+          state,
           questions: { promise: { type: 'boolean', ...GUARD_QUESTIONS.promise } },
           abortSignal: AbortSignal.timeout(3000),
           maxRetries: 0,
         })
         const p = answers.promise as { type: string; probability?: number }
-        if (p.type === 'boolean' && (p.probability ?? 0) >= PROMISE_FROM) {
+        const chance = p.type === 'boolean' ? (p.probability ?? 0) : 0
+        // Jev unsure (mostly romanised Nepali): the writing model decides.
+        const promises = isUnsure(chance) ? await secondOpinion(GUARD_QUESTIONS.promise, state) : chance >= PROMISE_FROM
+        if (promises) {
           problems.push(
             `The reply may promise something the shop doesn't offer. Shop rules: ${rulesOf(g).discounts}` +
               (g.neverPromise.length ? ` Never promise: ${g.neverPromise.join(', ')}.` : '') +

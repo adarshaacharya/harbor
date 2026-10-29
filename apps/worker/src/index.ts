@@ -17,6 +17,7 @@ import {
   type SendMessageJob,
 } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
+import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
@@ -95,6 +96,7 @@ const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
 const stopRoutines = startRoutines(db, boss)
+const stopApprovalExpiry = startApprovalExpiry(db)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -113,6 +115,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopInsights()
     stopTelegram()
     stopRoutines()
+    stopApprovalExpiry()
     clearInterval(paymentCheck)
     await boss.stop()
     await getMastra().stopWorkers()
