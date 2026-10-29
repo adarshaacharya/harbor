@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "SANDBOX_WORK=../../data/sandbox SANDBOX_PORT=8790 SANDBOX_HOST=127.0.0.1 python3 runner.py --env-file ../../.env"
+    "dev": "SANDBOX_WORK=../../data/sandbox SANDBOX_PORT=8790 SANDBOX_HOST=127.0.0.1 python3 runner.py --env-file ../../.env",
+    "test:attacks": "sh attack-test.sh"
   }
 }
