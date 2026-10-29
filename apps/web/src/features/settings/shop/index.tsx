@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { ImagePick } from '@/components/image-pick'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LogoUpload } from '@/features/shops/logo-upload'
 import { useAbility } from '@/hooks/use-ability'
 import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
@@ -84,7 +84,12 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
             {(field) => (
               <Field>
                 <FieldLabel>Logo</FieldLabel>
-                <LogoUpload value={field.state.value} onChange={field.handleChange} disabled={!canEdit} />
+                <ImagePick
+                  label="Upload logo"
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                  disabled={!canEdit}
+                />
               </Field>
             )}
           </form.AppField>

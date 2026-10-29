@@ -828,6 +828,9 @@ export const onboardingQuery = queryOptions({
 })
 
 export const completeOnboarding = () => request<OnboardingStatus>('/onboarding/complete', { method: 'POST' })
+export const setFirstPassword = (password: string) =>
+  request<{ ok: true }>('/me/password', { method: 'POST', body: JSON.stringify({ password }) })
+
 export const passTeamStep = () => request<OnboardingStatus>('/onboarding/team', { method: 'POST' })
 
 export const aiQuickSetup = (body: AiQuickSetupBody) =>

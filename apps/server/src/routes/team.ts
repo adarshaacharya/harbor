@@ -63,6 +63,7 @@ export function teamRoutes({ db }: { db: Db }) {
       if (!password) return c.json({ error: 'Set a password for their new account', code: 'NEEDS_PASSWORD' }, 400)
       const created = await auth.api.createUser({ body: { name, email, password, role: 'agent' } })
       person = { id: created.user.id }
+      await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, person.id))
     }
     await db
       .insert(members)
@@ -120,6 +121,8 @@ export function teamRoutes({ db }: { db: Db }) {
     }
     const context = await auth.$context
     await context.internalAdapter.updatePassword(userId, await context.password.hash(c.req.valid('json').password))
+    if (userId !== c.get('user').id)
+      await db.update(users).set({ mustChangePassword: true }).where(eq(users.id, userId))
     // Signed out everywhere, so the old password's sessions end.
     await db.delete(sessions).where(eq(sessions.userId, userId))
     return c.json({ ok: true })

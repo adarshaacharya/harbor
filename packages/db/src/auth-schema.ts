@@ -16,6 +16,8 @@ export const users = pgTable('users', {
   banned: boolean('banned').default(false),
   banReason: text('ban_reason'),
   banExpires: timestamp('ban_expires'),
+  /** Signed in with a password someone else set; they choose their own on first sign-in. */
+  mustChangePassword: boolean('must_change_password').default(false).notNull(),
 })
 
 export const sessions = pgTable(

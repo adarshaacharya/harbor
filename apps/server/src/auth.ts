@@ -28,6 +28,11 @@ export const auth = betterAuth({
   baseURL: publicUrl,
   database: drizzleAdapter(db, { provider: 'pg', usePlural: true, schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 10 },
+  user: {
+    additionalFields: {
+      mustChangePassword: { type: 'boolean', defaultValue: false, input: false },
+    },
+  },
   // The Vite dev server proxies the API, so its origin must be trusted in development.
   trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173'],
   plugins: [
@@ -83,8 +88,18 @@ export const auth = betterAuth({
     // Public sign-up only exists to create the first admin (unless ALLOW_SIGNUP opens it, for a hosted
     // install where each person starts their own shop); teammates are added by a shop admin.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === '/sign-up/email' && !env.ALLOW_SIGNUP && (await countUsers()) > 0) {
-        throw new APIError('FORBIDDEN', { message: 'Sign-up is closed. Ask an admin to add you.' })
+      if (ctx.path === '/sign-up/email') {
+        const first = (await countUsers()) === 0
+        if (!first && !env.ALLOW_SIGNUP) {
+          throw new APIError('FORBIDDEN', { message: 'Sign-up is closed. Ask an admin to add you.' })
+        }
+        // OWNER_EMAIL reserves a fresh install for its owner, so a stranger can't claim it first.
+        const email = String(ctx.body?.email ?? '')
+          .trim()
+          .toLowerCase()
+        if (first && env.OWNER_EMAIL && email !== env.OWNER_EMAIL.toLowerCase()) {
+          throw new APIError('FORBIDDEN', { message: 'This install is set up for a different owner email.' })
+        }
       }
       // Admins cannot demote, ban or remove themselves, so the workspace always keeps an admin.
       if (SELF_PROTECTED.has(ctx.path)) {

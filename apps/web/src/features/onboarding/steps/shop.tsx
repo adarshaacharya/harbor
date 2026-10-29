@@ -4,12 +4,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { ImagePick } from '@/components/image-pick'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { BUSINESS } from '@/features/settings/ai'
 import { CurrencyPicker, guessCurrency } from '@/features/settings/shop/currency-picker'
 import { browserZone, TimezonePicker } from '@/features/settings/shop/timezone-picker'
-import { LogoUpload } from '@/features/shops/logo-upload'
 import {
   aiSettingsQuery,
   onboardingQuery,
@@ -20,6 +20,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { StepLayout, type StepProps } from '../step-layout'
+import { PLACEHOLDER_SHOP } from './you'
 
 const shopForm = z.object({
   logo: z.string().nullable(),
@@ -52,7 +53,7 @@ export function ShopStep({ workspace, ai, onNext }: StepProps & { workspace: Wor
   const form = useAppForm({
     defaultValues: {
       logo: workspace.logo,
-      name: workspace.name,
+      name: workspace.name === PLACEHOLDER_SHOP ? '' : workspace.name,
       category,
       about: ai.business.about ?? '',
       currency,
@@ -103,7 +104,7 @@ export function ShopStep({ workspace, ai, onNext }: StepProps & { workspace: Wor
               {(field) => (
                 <Field>
                   <FieldLabel>{optional('Logo')}</FieldLabel>
-                  <LogoUpload value={field.state.value} onChange={field.handleChange} />
+                  <ImagePick label="Upload logo" value={field.state.value} onChange={field.handleChange} />
                 </Field>
               )}
             </form.AppField>

@@ -924,6 +924,9 @@ export const addTeammateBody = z.object({
 })
 export type AddTeammateBody = z.infer<typeof addTeammateBody>
 
+/** A teammate's own password, chosen at first sign-in. */
+export const firstPasswordBody = z.object({ password: z.string().min(10, 'At least 10 characters').max(128) })
+
 /** WhatsApp message templates: the only messages Meta delivers once the 24-hour window has closed. */
 export const TEMPLATE_CATEGORIES = ['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number]
@@ -2382,7 +2385,7 @@ export type ConnectedAppItem = {
 
 // --- Onboarding ----------------------------------------------------------------------------------
 
-export const ONBOARDING_STEPS = ['shop', 'selling', 'ai', 'products', 'channel', 'try', 'team', 'live'] as const
+export const ONBOARDING_STEPS = ['you', 'shop', 'selling', 'ai', 'products', 'channel', 'try', 'team', 'live'] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
 /** Where a new shop's setup stands: each step is done when its data exists, never by ticking it off. */

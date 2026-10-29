@@ -15,6 +15,7 @@ import { Route as authNewShopRouteImport } from './routes/(auth)/new-shop'
 import { Route as authOnboardingRouteImport } from './routes/(auth)/onboarding'
 import { Route as authSetupRouteImport } from './routes/(auth)/setup'
 import { Route as authSignInRouteImport } from './routes/(auth)/sign-in'
+import { Route as authWelcomeRouteImport } from './routes/(auth)/welcome'
 import { Route as errors401RouteImport } from './routes/(errors)/401'
 import { Route as errors403RouteImport } from './routes/(errors)/403'
 import { Route as errors404RouteImport } from './routes/(errors)/404'
@@ -83,6 +84,11 @@ const authSetupRoute = authSetupRouteImport.update({
 const authSignInRoute = authSignInRouteImport.update({
   id: '/(auth)/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const authWelcomeRoute = authWelcomeRouteImport.update({
+  id: '/(auth)/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const errors401Route = errors401RouteImport.update({
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof authOnboardingRoute
   '/setup': typeof authSetupRoute
   '/sign-in': typeof authSignInRoute
+  '/welcome': typeof authWelcomeRoute
   '/401': typeof errors401Route
   '/403': typeof errors403Route
   '/404': typeof errors404Route
@@ -370,6 +377,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof authOnboardingRoute
   '/setup': typeof authSetupRoute
   '/sign-in': typeof authSignInRoute
+  '/welcome': typeof authWelcomeRoute
   '/401': typeof errors401Route
   '/403': typeof errors403Route
   '/404': typeof errors404Route
@@ -419,6 +427,7 @@ export interface FileRoutesById {
   '/(auth)/onboarding': typeof authOnboardingRoute
   '/(auth)/setup': typeof authSetupRoute
   '/(auth)/sign-in': typeof authSignInRoute
+  '/(auth)/welcome': typeof authWelcomeRoute
   '/(errors)/401': typeof errors401Route
   '/(errors)/403': typeof errors403Route
   '/(errors)/404': typeof errors404Route
@@ -469,6 +478,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/setup'
     | '/sign-in'
+    | '/welcome'
     | '/401'
     | '/403'
     | '/404'
@@ -513,6 +523,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/setup'
     | '/sign-in'
+    | '/welcome'
     | '/401'
     | '/403'
     | '/404'
@@ -561,6 +572,7 @@ export interface FileRouteTypes {
     | '/(auth)/onboarding'
     | '/(auth)/setup'
     | '/(auth)/sign-in'
+    | '/(auth)/welcome'
     | '/(errors)/401'
     | '/(errors)/403'
     | '/(errors)/404'
@@ -608,6 +620,7 @@ export interface RootRouteChildren {
   authOnboardingRoute: typeof authOnboardingRoute
   authSetupRoute: typeof authSetupRoute
   authSignInRoute: typeof authSignInRoute
+  authWelcomeRoute: typeof authWelcomeRoute
   errors401Route: typeof errors401Route
   errors403Route: typeof errors403Route
   errors404Route: typeof errors404Route
@@ -657,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof authSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(auth)/welcome': {
+      id: '/(auth)/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof authWelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(errors)/401': {
@@ -1056,6 +1076,7 @@ const rootRouteChildren: RootRouteChildren = {
   authOnboardingRoute: authOnboardingRoute,
   authSetupRoute: authSetupRoute,
   authSignInRoute: authSignInRoute,
+  authWelcomeRoute: authWelcomeRoute,
   errors401Route: errors401Route,
   errors403Route: errors403Route,
   errors404Route: errors404Route,

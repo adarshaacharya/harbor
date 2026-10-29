@@ -33,6 +33,8 @@ export async function onboardingStatus(db: Db): Promise<OnboardingStatus> {
   const business = ai.business
   return {
     done: {
+      // Signed in means the account exists; the photo and name are optional to change.
+      you: true,
       shop: Boolean(business.category?.trim()),
       selling: Boolean(business.delivery?.trim() && business.payments?.trim()),
       ai: aiModelReady(ai) && aiPhotoReady(ai),

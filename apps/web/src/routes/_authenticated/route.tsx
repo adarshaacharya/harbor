@@ -8,9 +8,11 @@ export const Route = createFileRoute('/_authenticated')({
   beforeLoad: async ({ location, context }) => {
     const { data } = await authClient.getSession()
     if (!data) {
-      if (await fetchNeedsSetup()) throw redirect({ to: '/setup' })
+      if (await fetchNeedsSetup()) throw redirect({ to: '/onboarding' })
       throw redirect({ to: '/sign-in', search: { redirect: location.href } })
     }
+    // Someone given a temporary password picks their own first.
+    if (data.user.mustChangePassword) throw redirect({ to: '/welcome' })
     // The server answers with the shop this tab asked for, or the person's last or first shop.
     const { shops, current } = await context.queryClient.ensureQueryData(shopsQuery)
     if (!current) throw redirect({ to: '/new-shop' })

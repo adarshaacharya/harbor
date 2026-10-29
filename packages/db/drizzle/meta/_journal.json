@@ -358,6 +358,13 @@
       "when": 1793263132662,
       "tag": "0050_foamy_madripoor",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1793269690652,
+      "tag": "0051_freezing_tusk",
+      "breakpoints": true
     }
   ]
 }

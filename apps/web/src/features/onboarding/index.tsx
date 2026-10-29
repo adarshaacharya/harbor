@@ -1,4 +1,4 @@
-import { ONBOARDING_STEPS, type OnboardingStep, type WorkspaceSettings } from '@omni/shared'
+import { ONBOARDING_STEPS, type OnboardingStatus, type OnboardingStep, type WorkspaceSettings } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Check, LogOut } from 'lucide-react'
@@ -30,8 +30,16 @@ import { ProductsStep } from './steps/products'
 import { SellingStep } from './steps/selling'
 import { ShopStep } from './steps/shop'
 import { TeamStep } from './steps/team'
+import { PLACEHOLDER_SHOP, YouStep } from './steps/you'
+
+/** Before an account exists nothing is done yet. */
+const FRESH: OnboardingStatus = {
+  done: Object.fromEntries(ONBOARDING_STEPS.map((s) => [s, false])) as OnboardingStatus['done'],
+  completed: false,
+}
 
 const TITLES: Record<OnboardingStep, string> = {
+  you: 'You',
   shop: 'Your shop',
   selling: 'How you sell',
   ai: 'Connect AI',
@@ -46,11 +54,22 @@ const TITLES: Record<OnboardingStep, string> = {
  * First-run setup for a new shop, one step at a time on its own page. Every step must be done before the
  * inbox opens; each counts as done when its data exists, so work done in Settings counts too.
  */
-export function Onboarding({ step: asked, onStep }: { step?: OnboardingStep; onStep: (s: OnboardingStep) => void }) {
+export function Onboarding({
+  step: asked,
+  onStep,
+  fresh,
+  onAccount,
+}: {
+  step?: OnboardingStep
+  onStep: (s: OnboardingStep) => void
+  /** A fresh install with no account yet: only the first step is open, and it creates the owner. */
+  fresh: boolean
+  onAccount: () => void
+}) {
   const queryClient = useQueryClient()
-  const { data: status } = useQuery(onboardingQuery)
-  const { data: ai } = useQuery(aiSettingsQuery)
-  const { data: workspace } = useQuery(workspaceQuery)
+  const { data: status = fresh ? FRESH : undefined } = useQuery({ ...onboardingQuery, enabled: !fresh })
+  const { data: ai } = useQuery({ ...aiSettingsQuery, enabled: !fresh })
+  const { data: workspace } = useQuery({ ...workspaceQuery, enabled: !fresh })
   const [signingOut, setSigningOut] = useState(false)
 
   // Saving a model in "Another provider" changes AI settings outside this page's own calls.
@@ -58,7 +77,7 @@ export function Onboarding({ step: asked, onStep }: { step?: OnboardingStep; onS
     if (ai) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
   }, [ai, queryClient])
 
-  if (!status || !ai || !workspace) return <Skeleton className="m-8 h-96 rounded-xl" />
+  if (!status || (!fresh && (!ai || !workspace))) return <Skeleton className="m-8 h-96 rounded-xl" />
 
   // The furthest step open: the first one not done yet. Steps after it wait.
   const firstOpen = ONBOARDING_STEPS.find((s) => !status.done[s]) ?? 'live'
@@ -156,24 +175,31 @@ export function Onboarding({ step: asked, onStep }: { step?: OnboardingStep; onS
               />
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setSigningOut(true)}
-            className="inline-flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground"
-          >
-            <LogOut className="size-3.5" />
-            Sign out
-          </button>
+          {!fresh && (
+            <button
+              type="button"
+              onClick={() => setSigningOut(true)}
+              className="inline-flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="size-3.5" />
+              Sign out
+            </button>
+          )}
         </div>
       </nav>
 
       <main className="flex min-h-0 flex-1 flex-col">
-        {step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
-        {step === 'selling' && <SellingStep key="selling" ai={ai} {...props} />}
-        {step === 'ai' && <AiStep key="ai" ai={ai} done={status.done.ai} {...props} />}
-        {step === 'products' && <ProductsStep key="products" currency={workspace.currency} {...props} />}
+        {step === 'you' && (
+          <YouStep key={fresh ? 'new' : 'you'} fresh={fresh} {...props} onNext={fresh ? onAccount : props.onNext} />
+        )}
+        {ai && workspace && step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
+        {ai && workspace && step === 'selling' && <SellingStep key="selling" ai={ai} {...props} />}
+        {ai && workspace && step === 'ai' && <AiStep key="ai" ai={ai} done={status.done.ai} {...props} />}
+        {ai && workspace && step === 'products' && (
+          <ProductsStep key="products" currency={workspace.currency} {...props} />
+        )}
         {step === 'channel' && <ChannelStep done={status.done.channel} {...props} />}
-        {step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
+        {ai && workspace && step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
         {step === 'team' && <TeamStep {...props} />}
         {step === 'live' && (
           <LiveStep {...props} ready={ONBOARDING_STEPS.every((s) => s === 'live' || status.done[s])} />
@@ -185,16 +211,17 @@ export function Onboarding({ step: asked, onStep }: { step?: OnboardingStep; onS
 }
 
 /** The shop's logo and name once it has them, so setup feels like their shop from the first step. */
-function ShopBadge({ workspace }: { workspace: WorkspaceSettings }) {
+function ShopBadge({ workspace }: { workspace?: WorkspaceSettings }) {
+  const named = workspace && workspace.name !== PLACEHOLDER_SHOP
   return (
     <>
-      {workspace.logo ? (
+      {workspace?.logo ? (
         <img src={workspace.logo} alt="" className="size-7 shrink-0 rounded-lg border object-cover" />
       ) : (
         <Logo className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
       )}
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-sm font-semibold">{workspace.name}</span>
+        <span className="truncate text-sm font-semibold">{named ? workspace.name : 'Your inbox'}</span>
         <span className="text-xs text-muted-foreground">Setup</span>
       </span>
     </>

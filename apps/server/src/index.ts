@@ -4,7 +4,7 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
-import { env } from '@omni/env'
+import { env, publicUrl } from '@omni/env'
 import { QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { uploadDir } from '@omni/storage'
@@ -30,6 +30,7 @@ import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { learningRoutes } from './routes/learning.ts'
 import { apiTokenRoutes, mcpEndpoint } from './routes/mcp.ts'
+import { meRoutes } from './routes/me.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { onboardingRoutes } from './routes/onboarding.ts'
 import { orderRoutes } from './routes/orders.ts'
@@ -168,6 +169,7 @@ app.use('/ws', requireSession)
 
 app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
+app.route('/api/me', meRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/learning', learningRoutes({ db }))
@@ -217,6 +219,13 @@ const server = serve(
   { fetch: app.fetch, port: env.PORT, websocket: { server: new WebSocketServer({ noServer: true }) } },
   (info) => {
     console.info(`server listening on http://localhost:${info.port}`)
+    // A fresh install is claimed in the browser: say where.
+    void needsSetup().then((fresh) => {
+      if (fresh)
+        console.info(
+          `No owner yet. Open ${env.WEB_DIST ? publicUrl : 'http://localhost:5173'}/onboarding to create the owner account.`,
+        )
+    })
   },
 )
 
