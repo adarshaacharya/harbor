@@ -39,7 +39,12 @@ export const optional = (label: string) => (
 )
 
 /** Who the shop is: the name and logo customers see, what it sells, and the money and clock it runs on. */
-export function ShopStep({ workspace, ai, onNext, onBack }: StepProps & { workspace: WorkspaceSettings; ai: AiSettings }) {
+export function ShopStep({
+  workspace,
+  ai,
+  onNext,
+  onBack,
+}: StepProps & { workspace: WorkspaceSettings; ai: AiSettings }) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<Error | null>(null)
   // A shop fresh from setup still has the defaults; guess from this browser instead.

@@ -1,8 +1,8 @@
 import { ONBOARDING_STEPS, type OnboardingStatus, type OnboardingStep, type WorkspaceSettings } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Check, LogOut } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Logo } from '@/assets/logo'
 import { SignOutDialog } from '@/components/sign-out-dialog'
@@ -23,7 +23,9 @@ import {
   updateAiSettings,
   workspaceQuery,
 } from '@/lib/api'
+import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
+import { Finish } from './finish'
 import { StepLayout, type StepProps } from './step-layout'
 import { AiStep } from './steps/ai'
 import { ProductsStep } from './steps/products'
@@ -31,6 +33,13 @@ import { SellingStep } from './steps/selling'
 import { ShopStep } from './steps/shop'
 import { TeamStep } from './steps/team'
 import { PLACEHOLDER_SHOP, YouStep } from './steps/you'
+import { Welcome } from './welcome'
+
+const slide = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 24 }),
+  center: { opacity: 1, x: 0, transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] as const } },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -16, transition: { duration: 0.14, ease: 'easeIn' as const } }),
+}
 
 /** Before an account exists nothing is done yet. */
 const FRESH: OnboardingStatus = {
@@ -71,6 +80,11 @@ export function Onboarding({
   const { data: ai } = useQuery({ ...aiSettingsQuery, enabled: !fresh })
   const { data: workspace } = useQuery({ ...workspaceQuery, enabled: !fresh })
   const [signingOut, setSigningOut] = useState(false)
+  // The welcome screen opens setup, unless a link or reload already points at a step.
+  const [intro, setIntro] = useState(!asked)
+  const [finished, setFinished] = useState(false)
+  const { data: session } = authClient.useSession()
+  const previous = useRef<number | null>(null)
 
   // Saving a model in "Another provider" changes AI settings outside this page's own calls.
   useEffect(() => {
@@ -90,6 +104,20 @@ export function Onboarding({
     onBack: index > 0 ? () => go(ONBOARDING_STEPS[index - 1]) : undefined,
   }
   const doneCount = ONBOARDING_STEPS.filter((s) => status.done[s]).length
+  // Forward slides in from the right, back from the left.
+  const direction = previous.current === null || index >= previous.current ? 1 : -1
+  previous.current = index
+
+  if (finished && workspace) return <Finish workspace={workspace} />
+  if (intro) {
+    return (
+      <Welcome
+        name={fresh ? undefined : session?.user.name.split(' ')[0]}
+        stepsLeft={ONBOARDING_STEPS.length - doneCount}
+        onStart={() => setIntro(false)}
+      />
+    )
+  }
 
   return (
     <div className="flex h-svh flex-col bg-background md:flex-row">
@@ -188,22 +216,38 @@ export function Onboarding({
         </div>
       </nav>
 
-      <main className="flex min-h-0 flex-1 flex-col">
-        {step === 'you' && (
-          <YouStep key={fresh ? 'new' : 'you'} fresh={fresh} {...props} onNext={fresh ? onAccount : props.onNext} />
-        )}
-        {ai && workspace && step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
-        {ai && workspace && step === 'selling' && <SellingStep key="selling" ai={ai} {...props} />}
-        {ai && workspace && step === 'ai' && <AiStep key="ai" ai={ai} done={status.done.ai} {...props} />}
-        {ai && workspace && step === 'products' && (
-          <ProductsStep key="products" currency={workspace.currency} {...props} />
-        )}
-        {step === 'channel' && <ChannelStep done={status.done.channel} {...props} />}
-        {ai && workspace && step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
-        {step === 'team' && <TeamStep {...props} />}
-        {step === 'live' && (
-          <LiveStep {...props} ready={ONBOARDING_STEPS.every((s) => s === 'live' || status.done[s])} />
-        )}
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
+          <motion.div
+            key={step}
+            custom={direction}
+            variants={slide}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            {step === 'you' && (
+              <YouStep key={fresh ? 'new' : 'you'} fresh={fresh} {...props} onNext={fresh ? onAccount : props.onNext} />
+            )}
+            {ai && workspace && step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
+            {ai && workspace && step === 'selling' && <SellingStep key="selling" ai={ai} {...props} />}
+            {ai && workspace && step === 'ai' && <AiStep key="ai" ai={ai} done={status.done.ai} {...props} />}
+            {ai && workspace && step === 'products' && (
+              <ProductsStep key="products" currency={workspace.currency} {...props} />
+            )}
+            {step === 'channel' && <ChannelStep done={status.done.channel} {...props} />}
+            {ai && workspace && step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
+            {step === 'team' && <TeamStep {...props} />}
+            {step === 'live' && (
+              <LiveStep
+                {...props}
+                onDone={() => setFinished(true)}
+                ready={ONBOARDING_STEPS.every((s) => s === 'live' || status.done[s])}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
       <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
     </div>
@@ -279,8 +323,7 @@ function TryStep({ done, language, onNext, onBack }: StepProps & { done: boolean
   )
 }
 
-function LiveStep({ ready, onBack }: StepProps & { ready: boolean }) {
-  const navigate = useNavigate()
+function LiveStep({ ready, onBack, onDone }: StepProps & { ready: boolean; onDone: () => void }) {
   const queryClient = useQueryClient()
   const { data: products = [] } = useQuery(productsQuery)
   const { data: inboxes = [] } = useQuery(inboxesQuery)
@@ -290,8 +333,7 @@ function LiveStep({ ready, onBack }: StepProps & { ready: boolean }) {
     onSuccess: async (status) => {
       queryClient.setQueryData(onboardingQuery.queryKey, status)
       await queryClient.invalidateQueries({ queryKey: aiSettingsQuery.queryKey })
-      toast.success('Your AI is answering customers')
-      await navigate({ to: '/inbox', replace: true })
+      onDone()
     },
   })
   const { data: team = [] } = useQuery(teamQuery)
