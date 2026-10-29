@@ -8,6 +8,7 @@ import {
   eq,
   getAiSettingsCached,
   gt,
+  gte,
   messages,
   notifications,
 } from '@omni/db'
@@ -150,6 +151,13 @@ export async function reviewChat(db: Db, conversationId: string) {
 
   const review = await assessChat(db, lines, signals, conversationId)
 
+  // Another run may have checked this chat meanwhile (the review takes seconds); keep one row per stretch.
+  const [meanwhile] = await db
+    .select({ id: chatReviews.id })
+    .from(chatReviews)
+    .where(and(eq(chatReviews.conversationId, conversationId), gte(chatReviews.coversUntil, chat.lastMessageAt)))
+    .limit(1)
+  if (meanwhile) return null
   const [saved] = await db
     .insert(chatReviews)
     .values({
