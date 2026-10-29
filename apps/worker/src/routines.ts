@@ -21,6 +21,7 @@ import {
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
 import { QUEUES, type RoutineRunJob } from '@omni/shared'
+import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
 const ROUTE_MS = 15_000
@@ -37,7 +38,7 @@ async function owners(db: Db) {
 }
 
 /** Tells the owners what a run found (bell and/or Telegram), or that the routine switched itself off. */
-async function deliver(db: Db, { routine, run, notify, paused }: RoutineRunResult) {
+async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineRunResult) {
   if (!notify && !paused) return
   const text = paused ? (routine.pausedReason ?? 'It kept failing and switched itself off.') : run.report
   const recipients = await owners(db)
@@ -53,9 +54,20 @@ async function deliver(db: Db, { routine, run, notify, paused }: RoutineRunResul
     .where(and(isNotNull(telegramLinks.chatId), inArray(telegramLinks.userId, recipients)))
   const token = decryptSecret(bot.tokenEncrypted)
   const html = toTelegramHtml(`**${routine.name}**\n\n${text}`, publicUrl())
+  const attachments = await Promise.all(
+    (files ?? []).map(async (f) => {
+      const { bytes, mimeType } = await readUpload(f.url)
+      return { bytes, name: f.name, type: mimeType }
+    }),
+  ).catch(() => [])
   for (const { chatId } of links) {
-    if (chatId)
-      await telegram.sendMessage(token, chatId, html).catch((err) => console.warn('[routines] telegram', err.message))
+    if (!chatId) continue
+    await telegram.sendMessage(token, chatId, html).catch((err) => console.warn('[routines] telegram', err.message))
+    for (const file of attachments) {
+      await telegram
+        .sendDocument(token, chatId, file)
+        .catch((err) => console.warn('[routines] telegram file', err.message))
+    }
   }
 }
 

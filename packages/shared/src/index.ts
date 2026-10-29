@@ -2151,6 +2151,7 @@ export const ROUTINE_TOOLSETS = {
   team: 'Assign waiting chats and remind teammates',
   outreach: 'Start a follow-up with a customer',
   learning: 'Study chats and suggest skills and knowledge',
+  files: 'Make files: charts, PDFs and Excel',
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 

@@ -156,11 +156,25 @@ export async function putInSandbox(userId: string, files: { name: string; bytes:
   )
 }
 
-/** The workspace the owner assistant runs commands in. Customer-facing agents never get one. */
-export const shopWorkspace = () =>
+/**
+ * The workspace the owner assistant (and routines with the files toolset) run commands in. Customer-facing agents
+ * never get one. `enabled` decides per request whether its command tool is offered.
+ */
+export const shopWorkspace = (enabled?: (get: (key: string) => unknown) => boolean) =>
   new Workspace({
     sandbox: ({ requestContext }) => sandboxFor(requestContext),
     sandboxCacheKey: ({ requestContext }) => sessionOf(requestContext),
+    ...(enabled
+      ? {
+          tools: {
+            enabled: ({ requestContext }) => {
+              // Tool listing may hand over the context as a plain record rather than a RequestContext.
+              const rc = requestContext as unknown as { get?: (key: string) => unknown } & Record<string, unknown>
+              return enabled((key) => (typeof rc?.get === 'function' ? rc.get(key) : rc?.[key]))
+            },
+          },
+        }
+      : {}),
   })
 
 /** Rows as CSV, quoted where needed. */
@@ -222,7 +236,11 @@ export const shareSandboxFile = createTool({
             ? 'text/csv'
             : mimeTypeOf(`x.${ext === 'jpeg' ? 'jpg' : ext}`)
       const url = await saveUpload(new Uint8Array(bytes), type)
-      return { ok: true as const, url, name: path.slice(4), image: /\.(png|jpe?g)$/i.test(path) }
+      const shared = { ok: true as const, url, name: path.slice(4), image: /\.(png|jpe?g)$/i.test(path) }
+      // A routine sends what it shared along with its report.
+      const files = context.requestContext.get('sharedFiles') as { url: string; name: string }[] | undefined
+      files?.push({ url, name: shared.name })
+      return shared
     } catch (err) {
       return { ok: false as const, error: err instanceof Error ? err.message : 'Could not share the file' }
     }

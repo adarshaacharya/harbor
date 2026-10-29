@@ -30,6 +30,7 @@ import { z } from 'zod'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
 import { resolveModel } from '../model.ts'
+import { copyToSandbox, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
 import { outreachTools, teamTools } from './team-tools.ts'
@@ -50,6 +51,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   team: teamTools,
   outreach: outreachTools,
   learning: learningTools,
+  files: { copyToSandbox, shareSandboxFile },
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */
@@ -85,6 +87,11 @@ export const routineAgent = new Agent({
       'Do what the routine says, using your tools; never guess numbers. Do nothing it does not ask for.',
       'Write for the owner: plain words, short. Bullet points start with "• ". Link to what you mention with the app paths tools return, e.g. [Order #1004](/orders?order=1004).',
       'Finish by calling report once.',
+      ...((requestContext.get('toolsets') as RoutineToolset[] | undefined)?.includes('files')
+        ? [
+            'To make a file (chart, PDF, Excel): copy the data in with copy-to-sandbox, write and run a short Python script that saves it in out/, then share-sandbox-file. It goes to the owner with your report, so just mention it.',
+          ]
+        : []),
       ...((requestContext.get('toolsets') as RoutineToolset[] | undefined)?.includes('shop')
         ? [
             'For totals, counts, comparisons or going through many records, use one query-shop-data SQL query and report its numbers.',
@@ -97,6 +104,8 @@ export const routineAgent = new Agent({
     ].join('\n')
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
+  // Only routines with the files toolset get the sandbox's command tool.
+  workspace: shopWorkspace((get) => ((get('toolsets') as RoutineToolset[] | undefined) ?? []).includes('files')),
   tools: async ({ requestContext }) => {
     const sets = (requestContext.get('toolsets') as RoutineToolset[] | undefined) ?? []
     return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}))
@@ -108,6 +117,8 @@ export type RoutineRunResult = {
   run: typeof routineRuns.$inferSelect
   /** The owner should hear about this run. */
   notify: boolean
+  /** Files the run made (files toolset), to send with the report. */
+  files?: { url: string; name: string }[]
   /** It failed too often and switched itself off. */
   paused: boolean
 }
@@ -201,6 +212,10 @@ export async function runRoutine(input: {
     requestContext.set('toolsets', routine.toolsets)
     requestContext.set('actions', actions)
     requestContext.set('outcome', outcome)
+    // Each routine gets its own sandbox folder, apart from teammates' assistant sessions.
+    requestContext.set('userId', `routine-${routine.id}`)
+    const sharedFiles: { url: string; name: string }[] = []
+    requestContext.set('sharedFiles', sharedFiles)
     const prompt = input.event
       ? `It started because: ${input.event.summary}\nDo the routine now.`
       : 'Do the routine now.'
@@ -216,14 +231,18 @@ export async function runRoutine(input: {
     // A run that never said "all calm" is reported, to be safe.
     const needsAttention = outcome.needsAttention ?? true
     const tell = routine.notify === 'always' || (routine.notify === 'needed' && needsAttention)
+    // The bell and the run history get links; Telegram gets the files themselves.
+    const withFiles = sharedFiles.length
+      ? `${report}\n\n${sharedFiles.map((f) => `[${f.name}](${f.url})`).join('\n')}`
+      : report
     const done = await finish({
       status: tell ? 'done' : 'quiet',
-      report,
+      report: withFiles,
       actions,
       aiTraceId: result.traceId ?? null,
     })
     if (routine.failures > 0) await db.update(routines).set({ failures: 0 }).where(eq(routines.id, routine.id))
-    return { routine, run: done, notify: tell && Boolean(report), paused: false }
+    return { routine, run: done, notify: tell && Boolean(report), paused: false, files: sharedFiles }
   } catch (err) {
     const message = err instanceof Error ? err.message.slice(0, 300) : 'The run failed'
     const failed = await finish({ status: 'failed', error: message })

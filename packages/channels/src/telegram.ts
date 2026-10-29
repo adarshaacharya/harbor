@@ -79,6 +79,20 @@ export const telegram = {
   answerCallback: (token: string, callbackId: string, text?: string) =>
     call(token, 'answerCallbackQuery', { callback_query_id: callbackId, text }),
 
+  /** A file (a report PDF, an Excel export, a chart) sent as a document; photos stay sharp this way too. */
+  sendDocument: async (token: string, chatId: string, file: { bytes: Uint8Array; name: string; type: string }) => {
+    const form = new FormData()
+    form.append('chat_id', chatId)
+    form.append('document', new Blob([file.bytes as Uint8Array<ArrayBuffer>], { type: file.type }), file.name)
+    const res = await fetch(`${API()}/bot${token}/sendDocument`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(60_000),
+    })
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string }
+    if (!json.ok) throw new TelegramError(json.description ?? `Telegram sendDocument failed (${res.status})`)
+  },
+
   /** "typing…" while the assistant thinks. */
   typing: (token: string, chatId: string) =>
     call(token, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined),

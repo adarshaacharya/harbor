@@ -9,6 +9,23 @@ import type { RoutineTemplate } from '@omni/shared'
  */
 export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
   {
+    key: 'weekly-report-pdf',
+    name: 'Weekly sales report (PDF)',
+    description: 'Every Sunday morning: last week in a one-page PDF with a chart, on Telegram.',
+    trigger: { type: 'weekly', time: '08:00', days: [0] },
+    followUp: null,
+    toolsets: ['shop', 'files'],
+    notify: 'always',
+    channels: ['telegram', 'inbox'],
+    installed: false,
+    instructions: [
+      'Make the owner a one-page PDF report of the last 7 days, and send it.',
+      'Copy the data in with copy-to-sandbox: orders not cancelled in the last 7 days with their items, products and amounts, and the 7 days before for comparison.',
+      'In the PDF: sales total and order count with the change from the week before, a bar chart of sales by day, the top 5 products by sales, and products that sold nothing. Use the shop currency.',
+      'Save it as out/weekly-report.pdf and share it. Report in 3 short lines: total sales and orders, the change, and the best seller.',
+    ].join('\n'),
+  },
+  {
     key: 'morning-check',
     name: 'Morning check',
     description: 'Looks over waiting chats, orders, stock and goals, nudges the team, and reports what needs you.',
