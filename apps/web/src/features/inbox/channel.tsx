@@ -1,13 +1,21 @@
 import type { Channel } from '@omni/shared'
 import { differenceInCalendarDays, format, isToday } from 'date-fns'
-import { Camera, Globe, Mail, MessageCircle, Send } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { Globe, Mail } from 'lucide-react'
+import type { ComponentType, CSSProperties } from 'react'
+import { InstagramIcon, MessengerIcon, WhatsAppIcon } from '@/assets/brand-icons'
 import { cn, getDisplayNameInitials } from '@/lib/utils'
 
-export const channelMeta: Record<Channel, { label: string; icon: typeof Globe; className: string }> = {
-  whatsapp: { label: 'WhatsApp', icon: MessageCircle, className: 'bg-[#25D366] text-white' },
-  instagram: { label: 'Instagram', icon: Camera, className: 'bg-[#E1306C] text-white' },
-  messenger: { label: 'Messenger', icon: Send, className: 'bg-[#0084FF] text-white' },
+type ChannelIcon = ComponentType<{ className?: string; strokeWidth?: number }>
+
+/** Each channel's name, mark and colour. WhatsApp, Instagram and Messenger use their own brand marks. */
+export const channelMeta: Record<Channel, { label: string; icon: ChannelIcon; className: string }> = {
+  whatsapp: { label: 'WhatsApp', icon: WhatsAppIcon, className: 'bg-[#25D366] text-white' },
+  instagram: {
+    label: 'Instagram',
+    icon: InstagramIcon,
+    className: 'bg-[linear-gradient(45deg,#F58529,#DD2A7B_50%,#8134AF)] text-white',
+  },
+  messenger: { label: 'Messenger', icon: MessengerIcon, className: 'bg-[#0084FF] text-white' },
   email: { label: 'Email', icon: Mail, className: 'bg-muted-foreground text-background' },
   widget: { label: 'Website chat', icon: Globe, className: 'bg-primary text-primary-foreground' },
 }
