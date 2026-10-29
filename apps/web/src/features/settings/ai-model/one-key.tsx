@@ -4,6 +4,8 @@ import {
   type AiQuickSetupId,
   type AiSettings,
   EMBEDDING_PROVIDERS,
+  isOpenRouterJev,
+  OPENROUTER_JEV,
   PHOTO_PROVIDERS,
 } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -20,7 +22,15 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { aiQuickSetup, aiSettingsQuery, onboardingQuery, saveAiChecks, saveAiDecisions, testAiChecks } from '@/lib/api'
+import {
+  aiQuickSetup,
+  aiSettingsQuery,
+  onboardingQuery,
+  saveAiChecks,
+  saveAiDecisions,
+  testAiChecks,
+  testAiDecisions,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const BADGES: Partial<Record<AiQuickSetupId, string>> = { openrouter: 'Easiest', vercel: 'No extra fee' }
@@ -78,12 +88,43 @@ const JOBS = [
   { job: 'photos', label: 'Photos', providers: PHOTO_PROVIDERS },
   { job: 'search', label: 'Search', providers: EMBEDDING_PROVIDERS },
 ] as const
-type Models = Record<(typeof JOBS)[number]['job'], string>
+type Models = Record<(typeof JOBS)[number]['job'], string> & {
+  /** Null runs decisions on Jev with its own TypeSafe key (or the writing model without one). */
+  decisions: string | null
+}
 
 const presetModels = (id: AiQuickSetupId): Models => {
   const p = AI_QUICK_SETUPS.find((q) => q.id === id)
-  return { writing: p?.writing ?? '', photos: p?.photos ?? '', search: p?.search ?? '' }
+  return {
+    writing: p?.writing ?? '',
+    photos: p?.photos ?? '',
+    search: p?.search ?? '',
+    decisions: p?.decisions ?? null,
+  }
 }
+
+const JEV = '__jev__'
+
+/**
+ * The choices for what runs decisions on a provider's key. On OpenRouter, Jev itself runs on the same key; elsewhere
+ * Jev needs its own TypeSafe key. Then the provider's chat models, the writing model marked.
+ */
+function decisionOptions(provider: string, writing: string | null, picked: string | null) {
+  const jev = provider === 'openrouter' ? OPENROUTER_JEV : JEV
+  const suggested = [...((AI_PROVIDERS.find((p) => p.id === provider)?.models ?? []) as readonly string[])]
+  const models = [...new Set([writing, picked, ...suggested])].filter(
+    (m): m is string => Boolean(m) && !isOpenRouterJev(provider, m ?? null),
+  )
+  return {
+    jev,
+    items: [
+      { value: jev, label: provider === 'openrouter' ? 'Jev · recommended' : 'Jev by TypeSafe · recommended' },
+      ...models.map((m) => ({ value: m, label: m === writing ? `${m} · writing model` : m })),
+    ],
+  }
+}
+
+const decisionsLabel = (m: string | null) => (m && /typesafe\/jev/.test(m) ? 'Jev' : (m ?? 'Jev'))
 /** Gateways take any model they list, so their pickers also accept a typed name. */
 const isGateway = (id: string) => id === 'openrouter' || id === 'vercel'
 
@@ -255,10 +296,31 @@ export function OneKeyConnect({
                     />
                   </Fragment>
                 ))}
+                <label htmlFor="pick-decisions" className="text-muted-foreground">
+                  Decisions
+                </label>
+                <Select
+                  value={models.decisions ?? JEV}
+                  onValueChange={(v) => setModels((prev) => ({ ...prev, decisions: v === JEV ? null : v }))}
+                >
+                  <SelectTrigger id="pick-decisions" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {decisionOptions(preset.id, models.writing, models.decisions).items.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             ) : (
               <span className="text-muted-foreground">
-                {JOBS.map((job) => `${job.label}: ${models[job.job]}`).join(' · ')}
+                {[
+                  ...JOBS.map((job) => `${job.label}: ${models[job.job]}`),
+                  `Decisions: ${decisionsLabel(models.decisions)}`,
+                ].join(' · ')}
               </span>
             )}
           </div>
@@ -321,6 +383,7 @@ export function OneKeyPanel({
     writing: settings.model ?? '',
     photos: settings.photoModel ?? '',
     search: settings.embeddingModel ?? '',
+    decisions: settings.decisionsModel,
   }
   const save = useMutation({
     mutationFn: (models: Partial<Models>) => aiQuickSetup({ provider: service.id, models: { ...current, ...models } }),
@@ -384,8 +447,6 @@ export function OneKeyPanel({
   )
 }
 
-const JEV = '__jev__'
-
 /** The TypeSafe key Jev needs, checked before it's saved. */
 function JevKeyForm() {
   const queryClient = useQueryClient()
@@ -447,8 +508,8 @@ function JevKeyForm() {
 }
 
 /**
- * What runs the decisions on every message: Jev by TypeSafe (recommended, its own key), or a model on the writing
- * provider's key, such as a small, cheap one.
+ * What runs the decisions on every message: Jev (recommended; on OpenRouter it runs on the same key, elsewhere it
+ * needs a TypeSafe key) or a model on the writing provider's key, such as a small, cheap one.
  */
 export function DecisionsPick({
   id,
@@ -460,19 +521,22 @@ export function DecisionsPick({
   canEdit?: boolean
 }) {
   const queryClient = useQueryClient()
-  const _usingJev = !settings.decisionsModel && Boolean(settings.checksKeyHint)
+  const provider = settings.provider ?? ''
+  const { jev, items } = decisionOptions(provider, settings.model, settings.decisionsModel)
   const current = settings.decisionsModel ?? (settings.checksKeyHint ? JEV : (settings.model ?? ''))
   const [wantJev, setWantJev] = useState(false)
   const value = wantJev ? JEV : current
-  const provider = settings.provider ?? ''
-  const suggested = [...((AI_PROVIDERS.find((p) => p.id === provider)?.models ?? []) as readonly string[])]
-  const models = [
-    ...new Set([settings.model, settings.decisionsModel, ...suggested].filter((m): m is string => Boolean(m))),
-  ]
   const [typing, setTyping] = useState(false)
   const save = useMutation({
-    mutationFn: saveAiDecisions,
-    onSuccess: (saved) => queryClient.setQueryData(aiSettingsQuery.queryKey, saved),
+    mutationFn: async (model: string | null) => {
+      const test = await testAiDecisions({ model })
+      if (!test.ok) throw new Error(test.error)
+      return saveAiDecisions({ model })
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(aiSettingsQuery.queryKey, saved)
+      toast.success('Decisions model changed')
+    },
     onError: (err) => toast.error(err.message),
   })
 
@@ -481,11 +545,11 @@ export function DecisionsPick({
     if (next === JEV) {
       setWantJev(true)
       // With a saved TypeSafe key Jev takes over at once; otherwise it waits for the key below.
-      if (settings.checksKeyHint) save.mutate({ model: null })
+      if (settings.checksKeyHint) save.mutate(null)
       return
     }
     setWantJev(false)
-    save.mutate({ model: next })
+    save.mutate(next)
   }
 
   return (
@@ -512,11 +576,9 @@ export function DecisionsPick({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={JEV}>Jev by TypeSafe · recommended</SelectItem>
-            {models.map((m) => (
-              <SelectItem key={m} value={m}>
-                {m}
-                {m === settings.model ? ' · writing model' : ''}
+            {items.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
               </SelectItem>
             ))}
             {isGateway(provider) && <SelectItem value={OTHER}>Other model…</SelectItem>}
@@ -524,9 +586,11 @@ export function DecisionsPick({
         </Select>
       )}
       <p className="text-sm text-muted-foreground">
-        {value === JEV
-          ? 'Fast and very cheap, so messages like “ok” skip your costlier model.'
-          : 'Runs on your key. A small model is cheapest; Jev is faster and cheaper still.'}
+        {value === jev && jev !== JEV
+          ? 'Fast and very cheap, on your OpenRouter key. No extra account.'
+          : value === JEV
+            ? 'Fast and very cheap, so messages like “ok” skip your costlier model.'
+            : 'Runs on your key. A small model is cheapest; Jev is faster and cheaper still.'}
       </p>
       {value === JEV && !settings.checksKeyHint && canEdit && <JevKeyForm />}
     </div>

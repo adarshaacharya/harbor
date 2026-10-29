@@ -3,6 +3,7 @@ import {
   and,
   conversations,
   type Db,
+  decryptSecret,
   eq,
   getAiSettingsCached,
   getPermissions,
@@ -11,11 +12,11 @@ import {
   messages,
   sql,
 } from '@omni/db'
-import type { MessageChecks } from '@omni/shared'
+import { isOpenRouterJev, type MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'
-import { checksKeyOf, decideWithJev } from './jev.ts'
+import { checksKeyOf, decideWithJev, type JevRoute } from './jev.ts'
 import type { TriageInput } from './questions.ts'
 
 /** Below this the message needs no reply (thanks, ok, an emoji): the eval missed no needed reply at 0.35. */
@@ -40,8 +41,17 @@ const CONTEXT = 6
  */
 export async function decideOnMessage(db: Db, conversationId: string, messageId: string) {
   const settings = await getAiSettingsCached(db)
-  // A model picked for decisions wins; else Jev with its key; else the writing model.
-  const key = settings.decisionsModel ? undefined : checksKeyOf(settings)
+  // A model picked for decisions wins (Jev itself on an OpenRouter key); else Jev with a TypeSafe key; else the
+  // writing model.
+  const viaOpenRouter = isOpenRouterJev(settings.provider, settings.decisionsModel) && settings.apiKeyEncrypted
+  const key = viaOpenRouter
+    ? decryptSecret(settings.apiKeyEncrypted as string)
+    : settings.decisionsModel
+      ? undefined
+      : checksKeyOf(settings)
+  const route: JevRoute = viaOpenRouter
+    ? { via: 'openrouter', model: settings.decisionsModel as string }
+    : { via: 'typesafe' }
   if (!key && !aiModelReady(settings)) return null
   const turns = (await chatHistory(db, conversationId)).slice(-CONTEXT)
   if (turns.at(-1)?.role !== 'user') return null
@@ -56,7 +66,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
     const labelsToCheck = auto.map((l) => ({ name: l.name, description: l.description ?? '' }))
     const tricks = (await getPermissions(db)).guardrails.tricks
     const result = key
-      ? await decideWithJev(input, key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks)
+      ? await decideWithJev(input, key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks, route)
       : await decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks)
     const checks: MessageChecks = {
       needsReply: result.needsReply,
@@ -88,8 +98,8 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       await recordDirectCall({
         source: 'helpers',
         agent: 'decisions',
-        provider: 'typesafe',
-        model: result.model,
+        provider: route.via,
+        model: route.via === 'openrouter' ? route.model : result.model,
         inputTokens: result.inputTokens,
         conversationId,
       })

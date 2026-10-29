@@ -32,8 +32,9 @@ export function priceCall(
   model: string,
   use: { inputTokens?: number; outputTokens?: number; audioSeconds?: number },
 ) {
-  // TypeSafe prices every Jev version the same: input tokens only.
-  const rate = provider === 'typesafe' ? { input: 0.042 } : RATES[`${provider}/${model}`]
+  // TypeSafe prices every Jev version the same, input tokens only; OpenRouter passes that price on.
+  const jev = provider === 'typesafe' || (provider === 'openrouter' && /typesafe\/jev/.test(model))
+  const rate = jev ? { input: 0.042 } : RATES[`${provider}/${model}`]
   if (!rate) return null
   const tokens = (use.inputTokens ?? 0) + (use.outputTokens ?? 0)
   if (rate.hour !== undefined && (rate.input === undefined || tokens === 0)) {

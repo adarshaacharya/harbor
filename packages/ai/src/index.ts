@@ -51,6 +51,7 @@ export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
 export { handOver } from './tools.ts'
 export { transcribe, transcribeWith } from './transcribe.ts'
 export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
+export { decideWithJev } from './triage/jev.ts'
 
 import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'

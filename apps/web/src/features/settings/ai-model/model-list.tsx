@@ -4,6 +4,8 @@ import {
   type AiSettings,
   EMBEDDING_PROVIDERS,
   type EmbeddingProviderId,
+  isOpenRouterJev,
+  OPENROUTER_JEV,
   PHOTO_PROVIDERS,
   type PhotoProviderId,
   VOICE_PROVIDERS,
@@ -19,6 +21,7 @@ import {
   saveAiPhotos,
   saveAiVoice,
   testAiChecks,
+  testAiDecisions,
   testAiEmbedding,
   testAiModel,
   testAiPhotos,
@@ -110,7 +113,9 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
       icon: Zap,
       use: 'Decides what needs a reply, a person, a label or a memory update',
       value: s.decisionsModel
-        ? `${labelOf(AI_PROVIDERS, s.provider)} · ${s.decisionsModel}`
+        ? isOpenRouterJev(s.provider, s.decisionsModel)
+          ? 'Jev · on your OpenRouter key'
+          : `${labelOf(AI_PROVIDERS, s.provider)} · ${s.decisionsModel}`
         : s.checksKeyHint
           ? 'Jev by TypeSafe'
           : s.modelReady
@@ -127,7 +132,11 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
                 {
                   id: s.provider,
                   label: `${labelOf(AI_PROVIDERS, s.provider)} (your writing key)`,
-                  models: AI_PROVIDERS.find((p) => p.id === s.provider)?.models ?? [],
+                  // OpenRouter serves Jev itself on the same key, so it leads that list.
+                  models: [
+                    ...(s.provider === 'openrouter' ? [OPENROUTER_JEV] : []),
+                    ...(AI_PROVIDERS.find((p) => p.id === s.provider)?.models ?? []),
+                  ],
                   keyUrl: null,
                 },
               ]
@@ -143,7 +152,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
         test: (c) =>
           c.provider === 'typesafe'
             ? testAiChecks({ provider: 'typesafe', ...keyOf(c) })
-            : testAiModel({ provider: c.provider as AiProviderId, model: c.model, baseUrl: null }),
+            : testAiDecisions({ model: c.model }),
         save: async (c) => {
           if (c?.provider === 'typesafe') {
             await saveAiChecks({ provider: 'typesafe', ...keyOf(c) })

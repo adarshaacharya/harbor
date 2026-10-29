@@ -8,15 +8,23 @@ import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } fr
 const MODEL = 'jev-latest'
 const classifiers = new Map<string, Classifier>()
 
+/** Where Jev is reached: TypeSafe itself with its key, or OpenRouter (same SDK, its System One API) with that key. */
+export type JevRoute = { via: 'typesafe' } | { via: 'openrouter'; model: string }
+
 /**
  * A Mastra classifier on TypeSafe's Jev with the shop's key, questions given per call. Mastra traces each call as
  * a classifier span, so it shows in the Why? inspector.
  */
-export function jevClassifier(apiKey: string) {
-  let classifier = classifiers.get(apiKey)
+export function jevClassifier(apiKey: string, route: JevRoute = { via: 'typesafe' }) {
+  const id = `${route.via}:${apiKey}`
+  let classifier = classifiers.get(id)
   if (!classifier) {
-    classifier = new Classifier({ id: 'jev', model: createTypeSafeAi({ apiKey }).decisionModel(MODEL) })
-    classifiers.set(apiKey, classifier)
+    const model =
+      route.via === 'openrouter'
+        ? createTypeSafeAi({ apiKey, baseURL: 'https://openrouter.ai/api/v1' }).decisionModel(route.model)
+        : createTypeSafeAi({ apiKey }).decisionModel(MODEL)
+    classifier = new Classifier({ id: 'jev', model })
+    classifiers.set(id, classifier)
   }
   return classifier
 }
@@ -70,8 +78,9 @@ export async function decideWithJev(
   signal: AbortSignal,
   labels: LabelDefinition[] = [],
   withTrick = false,
+  route: JevRoute = { via: 'typesafe' },
 ) {
-  const result = await jevClassifier(apiKey).decide({
+  const result = await jevClassifier(apiKey, route).decide({
     state: triageState(input),
     abortSignal: signal,
     maxRetries: 1,

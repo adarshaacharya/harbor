@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  decideWithJev,
   embedderFor,
   resolveModel,
   rewriteDraft,
@@ -38,6 +39,7 @@ import {
   aiPhotoBody,
   aiQuickSetupBody,
   aiVoiceBody,
+  isOpenRouterJev,
   modelPriceBody,
   rewriteBody,
   updateAiSettingsBody,
@@ -277,6 +279,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       writing: models?.writing ?? preset.writing,
       photos: models?.photos ?? preset.photos,
       search: models?.search ?? preset.search,
+      decisions: models?.decisions === undefined ? preset.decisions : models.decisions,
     }
     const writing: `${string}/${string}` = `${provider}/${chosen.writing}`
     const photos: `${string}/${string}` = `${provider}/${chosen.photos}`
@@ -304,6 +307,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         photoKeyHint: null,
         embeddingProvider: provider,
         embeddingModel: chosen.search,
+        decisionsModel: chosen.decisions,
         embeddingBaseUrl: null,
         embeddingKeyEncrypted: null,
         embeddingKeyHint: null,
@@ -374,6 +378,32 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
     return c.json(toSettings(row))
+  })
+
+  // Tries a Decisions model on the writing provider's key: Jev on OpenRouter answers a yes/no question, a chat
+  // model answers a short prompt.
+  app.post('/decisions/test', can('update', 'Workspace'), zValidator('json', aiDecisionsBody), async (c) => {
+    const { model } = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    if (!model) return c.json({ ok: true })
+    try {
+      if (isOpenRouterJev(saved.provider, model)) {
+        if (!saved.apiKeyEncrypted) return c.json({ ok: false, error: 'Connect your OpenRouter key first' })
+        await decideWithJev(
+          { messages: [{ from: 'customer', text: 'thanks!' }] },
+          decryptSecret(saved.apiKeyEncrypted),
+          AbortSignal.timeout(10_000),
+          [],
+          false,
+          { via: 'openrouter', model },
+        )
+      } else {
+        await testModel(await resolveModel({ ...saved, model }))
+      }
+      return c.json({ ok: true })
+    } catch (err) {
+      return c.json({ ok: false, error: modelError(err) })
+    }
   })
 
   app.put('/checks', can('update', 'Workspace'), zValidator('json', aiChecksBody), async (c) => {

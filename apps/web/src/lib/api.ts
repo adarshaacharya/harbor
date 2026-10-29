@@ -594,6 +594,12 @@ export const testAiPhotos = (body: AiPhotoBody) =>
     body: JSON.stringify(body),
   })
 
+export const testAiDecisions = (body: AiDecisionsBody) =>
+  request<{ ok: true } | { ok: false; error: string }>('/ai/decisions/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
 export const saveAiDecisions = (body: AiDecisionsBody) =>
   request<AiSettings>('/ai/decisions', { method: 'PUT', body: JSON.stringify(body) })
 

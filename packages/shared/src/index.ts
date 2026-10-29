@@ -2460,6 +2460,12 @@ export const SHOP_CATEGORIES = [
   'Sports & outdoors',
 ] as const
 
+/** TypeSafe's Jev as OpenRouter serves it: Decisions on an OpenRouter key, with no TypeSafe account. */
+export const OPENROUTER_JEV = '~typesafe/jev-latest'
+/** Whether a Decisions model is Jev on OpenRouter rather than a chat model. */
+export const isOpenRouterJev = (provider: string | null, model: string | null) =>
+  provider === 'openrouter' && Boolean(model && /^~?typesafe\/jev/.test(model))
+
 /**
  * One key, every AI job: the models each provider runs for writing, photos, search and voice notes. A job left out
  * isn't covered by that provider's key yet and can be set up later in Settings.
@@ -2473,6 +2479,8 @@ export const AI_QUICK_SETUPS = [
     writing: 'deepseek/deepseek-v4-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
+    /** OpenRouter serves TypeSafe's Jev on the same key. */
+    decisions: OPENROUTER_JEV,
     voice: null,
   },
   {
@@ -2483,6 +2491,7 @@ export const AI_QUICK_SETUPS = [
     writing: 'deepseek/deepseek-v4-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
+    decisions: null,
     voice: null,
   },
   {
@@ -2493,6 +2502,7 @@ export const AI_QUICK_SETUPS = [
     writing: 'gpt-5.4-mini',
     photos: 'gpt-5.4-mini',
     search: 'text-embedding-3-small',
+    decisions: null,
     voice: 'gpt-4o-mini-transcribe',
   },
   {
@@ -2503,6 +2513,7 @@ export const AI_QUICK_SETUPS = [
     writing: 'gemini-3.1-flash-lite',
     photos: 'gemini-3.1-flash-lite',
     search: 'gemini-embedding-001',
+    decisions: null,
     voice: null,
   },
 ] as const
@@ -2520,7 +2531,10 @@ export const aiQuickSetupBody = z.object({
   provider: z.enum(AI_QUICK_SETUPS.map((p) => p.id) as [AiQuickSetupId, ...AiQuickSetupId[]]),
   /** Left out to keep the key already saved for this service, e.g. when only changing a model. */
   apiKey: z.string().trim().min(8).max(400).optional(),
-  models: z.object({ writing: modelId, photos: modelId, search: modelId }).partial().optional(),
+  models: z
+    .object({ writing: modelId, photos: modelId, search: modelId, decisions: modelId.nullable() })
+    .partial()
+    .optional(),
 })
 export type AiQuickSetupBody = z.infer<typeof aiQuickSetupBody>
 
