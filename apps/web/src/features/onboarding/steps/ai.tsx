@@ -2,7 +2,7 @@ import type { AiSettings } from '@omni/shared'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ModelList } from '@/features/settings/ai-model'
-import { JobList, OneKeyConnect } from '@/features/settings/ai-model/one-key'
+import { DecisionsCard, JobList, OneKeyConnect } from '@/features/settings/ai-model/one-key'
 import { AiPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
 
@@ -19,6 +19,7 @@ export function AiStep({ ai, done, onNext, onBack }: StepProps & { ai: AiSetting
         preview={<AiPreview connected />}
       >
         <JobList settings={ai} />
+        <DecisionsCard settings={ai} />
         <Button variant="outline" className="self-start" onClick={() => setEditing(true)}>
           Use a different key
         </Button>

@@ -1,6 +1,6 @@
 import { AI_QUICK_SETUPS, type AiQuickSetupId, type AiSettings } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, ExternalLink, KeyRound, Minus } from 'lucide-react'
+import { Check, ExternalLink, KeyRound, Minus, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -10,7 +10,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { PasswordInput } from '@/components/ui/password-input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
-import { aiQuickSetup, aiSettingsQuery, onboardingQuery } from '@/lib/api'
+import { aiQuickSetup, aiSettingsQuery, onboardingQuery, saveAiChecks, testAiChecks } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const BADGES: Partial<Record<AiQuickSetupId, string>> = { openrouter: 'Easiest', vercel: 'No extra fee' }
@@ -216,5 +216,102 @@ export function OneKeyCard({ settings, canEdit }: { settings: AiSettings; canEdi
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+/**
+ * The optional Decisions model (TypeSafe's Jev): a separate key, so it's offered on its own after the main
+ * connection. Without it everything still works; with it small messages skip the costly model.
+ */
+export function DecisionsCard({ settings }: { settings: AiSettings }) {
+  const queryClient = useQueryClient()
+  const [apiKey, setApiKey] = useState('')
+  const turnOn = useMutation({
+    mutationFn: async (key: string) => {
+      const test = await testAiChecks({ provider: 'typesafe', apiKey: key })
+      if (!test.ok) throw new Error(test.error)
+      return saveAiChecks({ provider: 'typesafe', apiKey: key })
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(aiSettingsQuery.queryKey, saved)
+      setApiKey('')
+    },
+  })
+
+  if (settings.checksKeyHint) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border px-4 py-3.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/15 text-success-foreground">
+          <Zap className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium">Decisions are on</span>
+          <span className="truncate text-sm text-muted-foreground">
+            Key ending {settings.checksKeyHint}. Small messages skip the costly model.
+          </span>
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-xl border p-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (apiKey.trim().length >= 8) turnOn.mutate(apiKey.trim())
+      }}
+    >
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Zap className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-2 font-medium">
+            Save on AI costs
+            <Badge variant="secondary">Optional</Badge>
+          </span>
+          <span className="text-sm text-muted-foreground">
+            Add Decisions: messages like “ok” and “thanks” skip the costly model, upset customers reach your team
+            sooner, and labels are added for you.
+          </span>
+        </span>
+      </div>
+      <Field>
+        <div className="flex items-center justify-between gap-3">
+          <FieldLabel htmlFor="decisions-key">TypeSafe key</FieldLabel>
+          <a
+            href="https://console.typesafe.ai/keys"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+          >
+            Get a key
+            <ExternalLink className="size-3.5" />
+          </a>
+        </div>
+        <div className="flex gap-2">
+          <PasswordInput
+            id="decisions-key"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Paste your key"
+            aria-invalid={Boolean(turnOn.error)}
+            className="flex-1"
+          />
+          <Button type="submit" variant="outline" disabled={apiKey.trim().length < 8 || turnOn.isPending}>
+            {turnOn.isPending && <Spinner data-icon="inline-start" />}
+            {turnOn.isPending ? 'Checking…' : 'Turn on'}
+          </Button>
+        </div>
+      </Field>
+      {turnOn.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{turnOn.error.message}</AlertDescription>
+        </Alert>
+      )}
+    </form>
   )
 }
