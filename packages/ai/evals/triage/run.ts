@@ -5,6 +5,7 @@
  *
  *   pnpm --filter @omni/ai eval:triage            both models
  *   pnpm --filter @omni/ai eval:triage jev        only Jev
+ *   pnpm --filter @omni/ai eval:triage decide     the live decisions on the shop's own model (no TypeSafe key)
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -13,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { createScorer } from '@mastra/core/evals'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
+import { decideWithChatModel } from '../../src/triage/chat-model.ts'
 import { checksKeyOf } from '../../src/triage/jev.ts'
 import { labelWithJev } from '../../src/triage/labels.ts'
 import type { TriageInput, TriageIntent, TriageResult } from '../../src/triage/questions.ts'
@@ -249,6 +251,73 @@ async function labelsEval(key: string) {
   }
 }
 
+/**
+ * The decisions the app makes when a shop has no TypeSafe key: decideWithChatModel, the same function and
+ * timeout as live, on every case. Topic isn't asked live, so only reply, person and remember are scored.
+ */
+async function decideEval(label: string) {
+  const started = Date.now()
+  const rows: {
+    c: Case
+    out?: { needsReply: number; handover: number; memorable: number }
+    ms: number
+    error?: string
+  }[] = []
+  const queue = [...cases]
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      for (let c = queue.shift(); c; c = queue.shift()) {
+        const t = Date.now()
+        try {
+          const out = await decideWithChatModel(
+            { messages: c.chat.map(([from, text]) => ({ from, text })) },
+            AbortSignal.timeout(30_000),
+          )
+          rows.push({ c, out, ms: Date.now() - t })
+        } catch (err) {
+          rows.push({ c, ms: Date.now() - t, error: err instanceof Error ? err.message : String(err) })
+        }
+      }
+    }),
+  )
+  const ok = rows.filter((r) => r.out) as ((typeof rows)[number] & { out: NonNullable<(typeof rows)[number]['out']> })[]
+  const fields = [
+    ['Needs a reply', (r: (typeof ok)[number]) => yes(r.out.needsReply) === r.c.reply],
+    ['Needs a person', (r: (typeof ok)[number]) => yes(r.out.handover) === r.c.person],
+    ['Worth remembering', (r: (typeof ok)[number]) => yes(r.out.memorable) === r.c.remember],
+  ] as const
+  const missed = ok.filter((r) => r.c.reply && !yes(r.out.needsReply))
+  const ms = ok.map((r) => r.ms).sort((a, b) => a - b)
+  const slow = ok.filter((r) => r.ms > 6000).length
+  console.log(`\n## Live decisions on ${label}\n`)
+  console.log(
+    `${ok.length}/${rows.length} cases answered${rows.length - ok.length ? ` (${rows.length - ok.length} failed)` : ''}`,
+  )
+  for (const [name, check] of fields) console.log(`- ${name.padEnd(18)} ${pct(ok.filter(check).length, ok.length)}`)
+  console.log(
+    `- Missed replies     ${missed.length}${missed.length ? ` (${missed.map((r) => r.c.id).join(', ')})` : ''}`,
+  )
+  console.log(
+    `- Speed              median ${ms[Math.floor(ms.length / 2)] ?? 0} ms, slowest ${ms.at(-1) ?? 0} ms; ${slow} over the app's 6 s limit · all in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+  )
+  console.log('\nBy language (reply / person / remember):')
+  for (const lang of [...new Set(rows.map((r) => r.c.lang))]) {
+    const set = ok.filter((r) => r.c.lang === lang)
+    console.log(
+      `  ${lang.padEnd(8)} ${fields.map(([, check]) => pct(set.filter(check).length, set.length).padStart(6)).join(' ')}  (${set.length})`,
+    )
+  }
+  const wrong = ok.filter((r) => fields.some(([, check]) => !check(r)))
+  if (wrong.length) {
+    console.log('\nWrong answers:')
+    for (const r of wrong) {
+      const bad = fields.filter(([, check]) => !check(r)).map(([name]) => name)
+      console.log(`  ${r.c.id.padEnd(7)} ${bad.join(', ')} · "${r.c.chat.at(-1)?.[1].slice(0, 60)}"`)
+    }
+  }
+  for (const r of rows.filter((r) => r.error)) console.log(`  failed ${r.c.id}: ${r.error}`)
+}
+
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
   sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null order by checks_key_encrypted is null limit 1`,
@@ -268,6 +337,10 @@ await inShop(shop.id, async () => {
     const key = checksKeyOf(await getAiSettings(db))
     if (!key) throw new Error('Decisions are off: add a TypeSafe key in Settings → AI model')
     await labelsEval(key)
+  }
+  if (only === 'decide') {
+    const settings = await getAiSettings(db)
+    await decideEval(`${settings.provider}/${settings.decisionsModel ?? settings.model}`)
   }
   if (!only || only === 'chat') {
     const settings = await getAiSettings(db)
