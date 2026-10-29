@@ -202,9 +202,9 @@ function RunRow({ run, onWhy }: { run: RoutineRunItem; onWhy: () => void }) {
         )}
       </div>
       {text && (
-        <p className="text-pretty text-foreground">
+        <div className="text-pretty text-foreground">
           <Rich text={text} onLink={(href) => void router.navigate({ href })} />
-        </p>
+        </div>
       )}
       {run.actions.length > 0 && (
         <Trace>

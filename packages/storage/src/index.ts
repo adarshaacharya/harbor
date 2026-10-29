@@ -21,6 +21,7 @@ const EXTENSIONS: Record<string, string> = {
   'video/3gpp': '3gp',
   'application/pdf': 'pdf',
   'text/csv': 'csv',
+  'application/vnd.ms-excel': 'xls',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
 }
 const TYPES = Object.fromEntries(Object.entries(EXTENSIONS).map(([type, ext]) => [ext, type]))

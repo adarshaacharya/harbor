@@ -261,6 +261,13 @@ export const createVariant = (productId: string, body: VariantInput) =>
 export const deleteVariant = (productId: string, variantId: string) =>
   request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'DELETE' })
 
+/** A file for the assistant (Excel, CSV, PDF or an image); its sandbox gets a copy when the message is sent. */
+export function uploadAssistantFile(file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return request<{ path: string; name: string; mediaType: string }>('/ai/assistant/files', { method: 'POST', body })
+}
+
 /** Uploads one product photo and returns its /uploads path. */
 export function uploadImage(file: File) {
   const body = new FormData()

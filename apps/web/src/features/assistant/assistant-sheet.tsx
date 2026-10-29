@@ -2,8 +2,9 @@ import { useChat } from '@ai-sdk/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import type { UIMessage } from 'ai'
-import { ArrowUp, LoaderCircle, RotateCcw, ShieldQuestion, Sparkles, Square } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { ArrowUp, LoaderCircle, Paperclip, RotateCcw, ShieldQuestion, Sparkles, Square } from 'lucide-react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -20,13 +21,16 @@ import {
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { uploadAssistantFile } from '@/lib/api'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
+import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { onOpenAssistant } from './open'
 
 const STARTERS = [
   'How were sales this week?',
   'Which chats are waiting for a reply?',
   'What is running low on stock?',
+  'Chart my sales by category this month',
   'Show orders awaiting approval',
   'Every Friday, tell me what sold slowly',
 ]
@@ -45,6 +49,21 @@ const TOOL_LABEL: Record<string, string> = {
   listRoutines: 'Looked at routines',
   createRoutine: 'New routine',
   changeRoutine: 'Routine change',
+  queryShopData: 'Looked through shop data',
+  copyToSandbox: 'Copied shop data to work on',
+  shareSandboxFile: 'Prepared a file',
+  mastra_workspace_execute_command: 'Ran a script',
+}
+
+/** "Ran make_chart.py" rather than the whole command. */
+function describeStep(name: string, input: Record<string, unknown>) {
+  if (name !== 'mastra_workspace_execute_command') return undefined
+  const command = String(input.command ?? '')
+  const script = command.match(/python3?\s+([\w./-]+\.py)/)?.[1]
+  if (script) return `Ran ${script.split('/').pop()}`
+  if (/cat\s*>\s*[\w./-]+\.py/.test(command)) return 'Wrote a script'
+  if (/^\s*(cat|head|ls)\b/.test(command)) return 'Looked at the files'
+  return 'Ran a script'
 }
 
 /** Tools that change something are called first with confirmed=false (a preview), then with true after a yes. */
@@ -74,6 +93,9 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const router = useRouter()
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
+  const [files, setFiles] = useState<Attachment[]>([])
+  const [uploading, setUploading] = useState(0)
+  const picker = useRef<HTMLInputElement>(null)
   // Opened from elsewhere in the app (e.g. the routine dialog), with a draft to finish.
   useEffect(
     () =>
@@ -97,9 +119,28 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 
   function send(message = text) {
     const content = message.trim()
-    if (!content || busy) return
+    if ((!content && !files.length) || busy || uploading) return
     setText('')
-    void sendMessage({ text: content })
+    const attached = files
+    setFiles([])
+    void sendMessage({
+      text: content || 'Here is a file.',
+      files: attached.map((f) => ({ type: 'file' as const, mediaType: f.mediaType, filename: f.name, url: f.path })),
+    })
+  }
+
+  async function attach(list: FileList | null) {
+    for (const file of Array.from(list ?? []).slice(0, 5)) {
+      setUploading((n) => n + 1)
+      try {
+        const saved = await uploadAssistantFile(file)
+        setFiles((prev) => [...prev, saved])
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not attach the file')
+      } finally {
+        setUploading((n) => n - 1)
+      }
+    }
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -137,7 +178,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             )}
           </div>
           <SheetDescription>
-            Questions about chats, orders, sales and stock. It asks before changing anything.
+            Questions, charts, exports and spreadsheets. It asks before changing anything.
           </SheetDescription>
         </SheetHeader>
 
@@ -167,6 +208,13 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                         {message.role === 'user' ? (
                           <Message align="end">
                             <MessageContent>
+                              {sentFiles(message).length > 0 && (
+                                <div className="flex flex-wrap justify-end gap-1.5">
+                                  {sentFiles(message).map((f) => (
+                                    <FileChip key={f.url} name={f.name} />
+                                  ))}
+                                </div>
+                              )}
                               <Bubble align="end" variant="muted">
                                 <BubbleContent>{messageText(message)}</BubbleContent>
                               </Bubble>
@@ -175,12 +223,20 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                         ) : (
                           <Message>
                             <MessageContent className="gap-3">
-                              <AgentSteps message={message} streaming={streaming} labels={TOOL_LABEL} />
+                              <AgentSteps
+                                message={message}
+                                streaming={streaming}
+                                labels={TOOL_LABEL}
+                                describe={describeStep}
+                              />
                               {messageText(message) && (
                                 <div className="text-[13px] leading-relaxed text-foreground">
                                   <Rich text={messageText(message)} onLink={go} />
                                 </div>
                               )}
+                              {sharedFiles(message).map((f) => (
+                                <SharedFile key={f.url} file={f} />
+                              ))}
                               {!busy && message === last && awaitsConfirmation(message) && (
                                 <Item variant="outline" size="sm" className="bg-ai-soft/50">
                                   <ItemMedia variant="icon">
@@ -248,6 +304,29 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               send()
             }}
           >
+            {files.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {files.map((f) => (
+                  <FileChip
+                    key={f.path}
+                    name={f.name}
+                    onRemove={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
+                  />
+                ))}
+              </div>
+            )}
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              accept=".xlsx,.xls,.csv,.pdf,image/png,image/jpeg,image/webp"
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(e) => {
+                void attach(e.target.files)
+                e.target.value = ''
+              }}
+            />
             <InputGroup>
               <InputGroupTextarea
                 aria-label="Ask about your shop"
@@ -260,6 +339,17 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 className="max-h-32 min-h-10"
               />
               <InputGroupAddon align="block-end">
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  className="rounded-full"
+                  aria-label="Attach a file"
+                  disabled={busy || uploading > 0}
+                  onClick={() => picker.current?.click()}
+                >
+                  {uploading > 0 ? <LoaderCircle className="animate-spin" /> : <Paperclip />}
+                </InputGroupButton>
                 {busy ? (
                   <InputGroupButton
                     type="button"
@@ -278,7 +368,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                     variant="default"
                     className="ms-auto rounded-full"
                     aria-label="Ask"
-                    disabled={!text.trim()}
+                    disabled={(!text.trim() && !files.length) || uploading > 0}
                   >
                     <ArrowUp />
                   </InputGroupButton>

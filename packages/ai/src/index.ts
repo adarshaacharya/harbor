@@ -48,7 +48,7 @@ export {
   syncShopSchedules,
 } from './routines/run.ts'
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
-export { sandboxHealth } from './sandbox.ts'
+export { putInSandbox, sandboxHealth } from './sandbox.ts'
 export { handOver } from './tools.ts'
 export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
 export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
@@ -310,7 +310,8 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
-  return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 8 })
+  // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
+  return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 16 })
 }
 
 /**

@@ -122,28 +122,34 @@ export class ShopSandbox extends MastraSandbox {
   getInstructions() {
     return [
       'Sandbox: Linux with Python 3 and pandas, openpyxl, xlsxwriter, matplotlib, reportlab and pdfplumber. No internet; you cannot install packages.',
-      'Your folder has data/ (shop data you copied in with copy-to-sandbox, and files the owner gave you) and out/ (put finished files here).',
+      'Your folder has data/ (shop data you copied in with copy-to-sandbox), data/inbox/ (files the owner attached) and out/ (put finished files here).',
       'Write a short script to a file and run it with python3, rather than long one-liners. Each command has 2 minutes.',
     ].join(' ')
   }
 }
 
 /** A session per shop and teammate: their files stay theirs, and the shop's data never mixes with another's. */
-const sessionOf = (requestContext: RequestContext) =>
-  `s${createHash('sha256')
-    .update(`${requireShopId()}:${String(requestContext.get('userId') ?? 'routine')}`)
-    .digest('hex')
-    .slice(0, 32)}`
+const sessionFor = (userId: string) =>
+  `s${createHash('sha256').update(`${requireShopId()}:${userId}`).digest('hex').slice(0, 32)}`
+const sessionOf = (requestContext: RequestContext) => sessionFor(String(requestContext.get('userId') ?? 'routine'))
 
 const sandboxes = new Map<string, ShopSandbox>()
-const sandboxFor = (requestContext: RequestContext) => {
-  const id = sessionOf(requestContext)
+const sandboxById = (id: string) => {
   let sandbox = sandboxes.get(id)
   if (!sandbox) {
     sandbox = new ShopSandbox(id)
     sandboxes.set(id, sandbox)
   }
   return sandbox
+}
+const sandboxFor = (requestContext: RequestContext) => sandboxById(sessionOf(requestContext))
+
+/** Files the teammate attached in the assistant chat, put in data/inbox/ of their sandbox for the AI to read. */
+export async function putInSandbox(userId: string, files: { name: string; bytes: Uint8Array }[]) {
+  if (!files.length) return
+  await sandboxById(sessionFor(userId)).writeFiles(
+    files.map((f) => ({ path: `data/inbox/${f.name}`, content: Buffer.from(f.bytes) })),
+  )
 }
 
 /** The workspace the owner assistant runs commands in. Customer-facing agents never get one. */
@@ -196,8 +202,8 @@ const SHAREABLE = /^out\/[\w .()-]{1,100}\.(png|jpg|jpeg|pdf|csv|xlsx)$/i
 export const shareSandboxFile = createTool({
   id: 'share-sandbox-file',
   description:
-    'Give the owner a finished file from your sandbox (in out/: png, jpg, pdf, csv or xlsx). Returns a link: show ' +
-    'images with markdown ![title](url) and other files as [name](url).',
+    'Give the owner a finished file from your sandbox (in out/: png, jpg, pdf, csv or xlsx). It appears as a card ' +
+    "under your reply (images shown), so just say what it is; don't paste the link.",
   inputSchema: z.object({ path: z.string().describe('e.g. out/sales-by-category.png') }),
   execute: async ({ path }, context) => {
     if (!context.requestContext) throw new Error('No request context')
