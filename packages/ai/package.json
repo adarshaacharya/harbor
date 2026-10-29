@@ -11,7 +11,8 @@
     "eval:triage": "tsx --env-file-if-exists=../../.env evals/triage/run.ts",
     "eval:guardrails": "tsx --env-file-if-exists=../../.env evals/guardrails/run.ts",
     "eval:shop-data": "tsx --env-file-if-exists=../../.env evals/shop-data/run.ts",
-    "eval:photos": "tsx --env-file-if-exists=../../.env evals/photos/run.ts"
+    "eval:photos": "tsx --env-file-if-exists=../../.env evals/photos/run.ts",
+    "eval:sandbox": "tsx --env-file-if-exists=../../.env evals/sandbox/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",
