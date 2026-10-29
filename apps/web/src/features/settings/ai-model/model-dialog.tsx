@@ -18,7 +18,14 @@ import {
 import { FieldGroup } from '@/components/ui/field'
 import { aiSettingsQuery } from '@/lib/api'
 
-type Provider = { id: string; label: string; models: readonly string[]; keyUrl: string | null }
+type Provider = {
+  id: string
+  label: string
+  models: readonly string[]
+  keyUrl: string | null
+  /** Comes with its one model, so there is nothing to pick. */
+  fixed?: boolean
+}
 
 /** What is sent to the server: the same shape for the chat, search and voice models. */
 export type SlotChoice = { provider: string; model: string; baseUrl: string | null; apiKey?: string }
@@ -72,6 +79,8 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
   const [error, setError] = useState<Error | null>(null)
   const [turningOff, setTurningOff] = useState(false)
 
+  const fixedFor = (provider: string) =>
+    Boolean(slot.fixedModel || slot.providers.find((p) => p.id === provider)?.fixed)
   const keySaved = (provider: string) =>
     (provider === slot.saved.provider && slot.saved.keyHint !== null) ||
     slot.sharedKeys.some((k) => k.provider === provider)
@@ -79,7 +88,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
     .object({ provider: z.string(), choice: z.string(), model: z.string(), baseUrl: z.string(), apiKey: z.string() })
     .superRefine((v, ctx) => {
       if (!v.provider) ctx.addIssue({ code: 'custom', message: 'Choose a provider', path: ['provider'] })
-      if (!slot.fixedModel && v.choice === OTHER && !v.model.trim())
+      if (!fixedFor(v.provider) && v.choice === OTHER && !v.model.trim())
         ctx.addIssue({ code: 'custom', message: 'Enter the model name', path: ['model'] })
       if (v.provider === 'custom' && !z.url().safeParse(v.baseUrl.trim()).success)
         ctx.addIssue({ code: 'custom', message: 'Enter the server address', path: ['baseUrl'] })
@@ -104,7 +113,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
       setError(null)
       const choice: SlotChoice = {
         provider: value.provider,
-        model: slot.fixedModel
+        model: fixedFor(value.provider)
           ? (slot.providers.find((p) => p.id === value.provider)?.models[0] ?? '')
           : modelOf(value),
         baseUrl: value.provider === 'custom' ? value.baseUrl.trim() : null,
@@ -171,7 +180,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
             </form.AppField>
           )}
 
-          {provider && !slot.fixedModel && meta && meta.models.length > 0 && (
+          {provider && !fixedFor(provider) && meta && meta.models.length > 0 && (
             <form.AppField name="choice">
               {(field) => (
                 <field.SelectField
@@ -184,7 +193,7 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
               )}
             </form.AppField>
           )}
-          {provider && !slot.fixedModel && (choice === OTHER || !meta?.models.length) && (
+          {provider && !fixedFor(provider) && (choice === OTHER || !meta?.models.length) && (
             <form.AppField name="model">
               {(field) => (
                 <field.TextField

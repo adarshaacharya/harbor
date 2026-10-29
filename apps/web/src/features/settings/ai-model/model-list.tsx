@@ -13,6 +13,7 @@ import { useState } from 'react'
 import { useAbility } from '@/hooks/use-ability'
 import {
   saveAiChecks,
+  saveAiDecisions,
   saveAiEmbedding,
   saveAiModel,
   saveAiPhotos,
@@ -32,7 +33,12 @@ const labelOf = (providers: readonly { id: string; label: string }[], id: string
 const keyOf = (c: SlotChoice) => (c.apiKey ? { apiKey: c.apiKey } : {})
 const voiceProviders = VOICE_PROVIDERS.map((p) => ({ ...p, models: [p.model] }))
 const checksProviders = [
-  { id: 'typesafe', label: 'TypeSafe (Jev)', models: ['jev-latest'], keyUrl: 'https://console.typesafe.ai/keys' },
+  {
+    id: 'typesafe',
+    label: 'TypeSafe (Jev)',
+    models: ['jev-latest'],
+    keyUrl: 'https://console.typesafe.ai/keys',
+  } as const,
 ]
 
 export type Job = 'writing' | 'photos' | 'decisions' | 'search' | 'voice'
@@ -103,22 +109,48 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
       job: 'decisions',
       icon: Zap,
       use: 'Decides what needs a reply, a person, a label or a memory update',
-      value: s.checksKeyHint ? 'On' : 'Off',
+      value: s.decisionsModel
+        ? `${labelOf(AI_PROVIDERS, s.provider)} · ${s.decisionsModel}`
+        : s.checksKeyHint
+          ? 'Jev by TypeSafe'
+          : s.modelReady
+            ? `${s.model} · writing model`
+            : 'Set up Writing first',
       slot: {
         title: 'Decisions',
-        description: 'Optional. Very cheap; without it, AI costs more.',
-        providers: checksProviders,
-        fixedModel: true,
-        saved: {
-          provider: s.checksKeyHint ? 'typesafe' : null,
-          model: null,
-          baseUrl: null,
-          keyHint: s.checksKeyHint,
+        description:
+          'Runs on every message. Jev is fastest and cheapest; a small model on your writing key also works.',
+        providers: [
+          { ...checksProviders[0], label: 'Jev by TypeSafe (recommended)', fixed: true },
+          ...(s.provider && s.provider !== 'custom'
+            ? [
+                {
+                  id: s.provider,
+                  label: `${labelOf(AI_PROVIDERS, s.provider)} (your writing key)`,
+                  models: AI_PROVIDERS.find((p) => p.id === s.provider)?.models ?? [],
+                  keyUrl: null,
+                },
+              ]
+            : []),
+        ],
+        saved: s.decisionsModel
+          ? { provider: s.provider, model: s.decisionsModel, baseUrl: null, keyHint: null }
+          : s.checksKeyHint
+            ? { provider: 'typesafe', model: null, baseUrl: null, keyHint: s.checksKeyHint }
+            : { provider: s.provider, model: s.model, baseUrl: null, keyHint: null },
+        sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
+        canTurnOff: false,
+        test: (c) =>
+          c.provider === 'typesafe'
+            ? testAiChecks({ provider: 'typesafe', ...keyOf(c) })
+            : testAiModel({ provider: c.provider as AiProviderId, model: c.model, baseUrl: null }),
+        save: async (c) => {
+          if (c?.provider === 'typesafe') {
+            await saveAiChecks({ provider: 'typesafe', ...keyOf(c) })
+            return saveAiDecisions({ model: null })
+          }
+          return saveAiDecisions({ model: c?.model ?? null })
         },
-        sharedKeys: [],
-        canTurnOff: true,
-        test: (c) => testAiChecks({ provider: 'typesafe', ...keyOf(c) }),
-        save: (c) => saveAiChecks({ provider: c ? 'typesafe' : null, ...(c ? keyOf(c) : {}) }),
       },
     },
     {
