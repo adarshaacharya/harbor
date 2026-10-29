@@ -198,7 +198,7 @@ export function AiPreview({ connected }: { connected: boolean }) {
             {
               from: 'ai',
               text: connected
-                ? 'Yes, it’s 100% pashmina from Kathmandu. It’s NPR 8,500. Want me to keep one?'
+                ? 'Yes, that’s real pashmina, the grey one. Want me to keep one for you?'
                 : undefined,
               empty: 'Connect AI to see it reply',
             },
