@@ -148,7 +148,9 @@ const HELPER_LABELS: Record<string, string> = {
   'sales-draft': 'Reply drafts and tests',
   'comment-reply': 'Comment replies',
   'model-check': 'Model checks',
-  decisions: 'Decisions',
+  'photo-reader': 'Reading photos',
+  'decisions.jev': 'Decisions · Jev',
+  'decisions.model': 'Decisions · your model',
   'copilot.summary': 'Chat summaries',
   'copilot.rewrite': 'Rewrites',
   'copilot.memory': 'Customer memory',
@@ -226,7 +228,12 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
     }>(sql`
       ${withPrices}
       select u.source, coalesce(r.id, gr.id)::text as routine_id, coalesce(r.name, gr.name) as routine_name,
-        u.user_id, us.name as user_name, u.agent, count(*)::int as calls,
+        u.user_id, us.name as user_name,
+        -- Decisions show which model made them: Jev (TypeSafe's, directly or through a gateway) or a chat model.
+        case when u.agent in ('decisions', 'copilot.decisions')
+          then case when u.model ~ 'jev' then 'decisions.jev' else 'decisions.model' end
+          else u.agent end as agent,
+        count(*)::int as calls,
         coalesce(sum(u.input_tokens + u.output_tokens), 0)::float8 as tokens,
         coalesce(sum(${cost}), 0)::float8 as cost
       from ai_usage u cross join p
