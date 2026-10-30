@@ -512,6 +512,13 @@
       "when": 1793353221506,
       "tag": "0072_wakeful_cassandra_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1793357236666,
+      "tag": "0073_lonely_scarlet_witch",
+      "breakpoints": true
     }
   ]
 }

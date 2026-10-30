@@ -1,0 +1,252 @@
+import { zValidator } from '@hono/zod-validator'
+import {
+  ConnectorProblem,
+  exchangeGoogleCode,
+  fetchSheetLink,
+  googleAuthUrl,
+  googlePickerConfig,
+  googleReady,
+  previewGoogleSheet,
+  previewSheetLink,
+  readSourceRows,
+  revokeGoogle,
+} from '@omni/connectors'
+import { catalogSources, catalogSyncRuns, type Db, decryptSecret, desc, encryptSecret, eq, sql } from '@omni/db'
+import { publicUrl } from '@omni/env'
+import {
+  type CatalogState,
+  type CatalogSyncJob,
+  type CatalogSyncRun,
+  catalogSettingsBody,
+  googleSheetId,
+  MAX_SYNC_PRODUCTS,
+  parseCsv,
+  pickSheetBody,
+  QUEUES,
+  readProductRows,
+  sheetLinkBody,
+} from '@omni/shared'
+import type { Context } from 'hono'
+import { Hono } from 'hono'
+import type { PgBoss } from 'pg-boss'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+
+type Source = typeof catalogSources.$inferSelect
+
+/** Signing in with Google must come back within this long. */
+const STATE_TTL_MS = 10 * 60_000
+const PAGE = `${publicUrl}/settings/connectors/sheet`
+
+/** Owner-fixable problems as a 422 with their words; anything else is a real error. */
+async function guarded<T>(c: Context<AuthEnv>, run: () => Promise<T>) {
+  try {
+    return await run()
+  } catch (err) {
+    if (err instanceof ConnectorProblem) return c.json({ error: err.message }, 422)
+    throw err
+  }
+}
+
+/**
+ * The shop's Products connector: Google Sheets, two ways. A pasted link needs no setup and only reads. Connect with
+ * Google (offline access to only the files the owner picks, when the install has a Google app) also writes stock and
+ * orders back. Either way the worker syncs now and every 15 minutes. Owners and admins only.
+ */
+export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
+  const app = new Hono<AuthEnv>()
+
+  const toItem = async (row: Source) => {
+    const { rows } = await db.execute<{ products: number; syncing: boolean }>(sql`select
+      (select count(*)::int from products where source_id = ${row.id} and active) as products,
+      exists (select 1 from catalog_sync_runs where source_id = ${row.id} and status = 'running'
+        and started_at > now() - interval '15 minutes') as syncing`)
+    return {
+      id: row.id,
+      kind: row.kind,
+      account: row.account,
+      spreadsheetId: row.externalId,
+      title: row.title,
+      tab: row.tab,
+      editUrl:
+        row.externalId && row.externalId !== 'link'
+          ? `https://docs.google.com/spreadsheets/d/${row.externalId}/edit`
+          : null,
+      writeOrders: row.writeOrders,
+      lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
+      lastError: row.lastError,
+      products: rows[0]?.products ?? 0,
+      syncing: rows[0]?.syncing ?? false,
+    }
+  }
+  const current = async () => (await db.select().from(catalogSources).limit(1))[0]
+  const state = async (): Promise<CatalogState> => {
+    const row = await current()
+    return { googleReady: googleReady(), source: row ? await toItem(row) : null }
+  }
+  const queue = (sourceId: string) =>
+    boss.send(QUEUES.catalogSync, { sourceId, trigger: 'manual' } satisfies CatalogSyncJob, {
+      singletonKey: sourceId,
+      retryLimit: 0,
+    })
+
+  app.get('/', can('read', 'Workspace'), async (c) => c.json(await state()))
+
+  app.post('/link/preview', can('update', 'Workspace'), zValidator('json', sheetLinkBody), async (c) =>
+    guarded(c, async () => c.json(await previewSheetLink(c.req.valid('json').url))),
+  )
+
+  // Uses a pasted link (replacing a Google connection, if any), then syncs.
+  app.put('/link', can('update', 'Workspace'), zValidator('json', sheetLinkBody), async (c) => {
+    const { url } = c.req.valid('json')
+    return guarded(c, async () => {
+      const read = readProductRows(parseCsv(await fetchSheetLink(url)), MAX_SYNC_PRODUCTS)
+      if (read.products.length === 0) throw new ConnectorProblem(read.error ?? 'No products found in this sheet.')
+      const values = {
+        kind: 'sheet_link' as const,
+        credentialsEncrypted: encryptSecret(url),
+        // Shown on the page; the link itself stays encrypted.
+        account: null,
+        externalId: googleSheetId(url) ?? 'link',
+        title: new URL(url).hostname === 'docs.google.com' ? 'Google Sheet' : new URL(url).hostname,
+        tab: null,
+        lastError: null,
+      }
+      const existing = await current()
+      if (existing?.kind === 'google_sheets') await revokeGoogle(existing)
+      const [row] = existing
+        ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
+        : await db.insert(catalogSources).values(values).returning()
+      if (!row) return c.json({ error: 'Could not save' }, 500)
+      await queue(row.id)
+      return c.json(await state())
+    })
+  })
+
+  // Off to Google's sign-in. The state names this shop and teammate, encrypted, so the callback can trust it.
+  app.get('/google/start', can('update', 'Workspace'), (c) => {
+    if (!googleReady()) return c.redirect(`${PAGE}?error=${encodeURIComponent('Google isn’t set up on this install.')}`)
+    const shop = c.get('shop')
+    if (!shop) return c.json({ error: 'No shop' }, 400)
+    const token = encryptSecret(JSON.stringify({ shop: shop.id, user: c.get('user').id, at: Date.now() }))
+    return c.redirect(googleAuthUrl(token))
+  })
+
+  // Google sends the owner back here with a code (or an error, if they said no).
+  app.get('/google/callback', can('update', 'Workspace'), async (c) => {
+    const fail = (message: string) => c.redirect(`${PAGE}?error=${encodeURIComponent(message)}`)
+    const code = c.req.query('code')
+    if (!code) return fail('Google wasn’t connected.')
+    try {
+      const sent = JSON.parse(decryptSecret(c.req.query('state') ?? '')) as { shop: string; user: string; at: number }
+      if (sent.shop !== c.get('shop')?.id || sent.user !== c.get('user').id || Date.now() - sent.at > STATE_TTL_MS) {
+        return fail('That sign-in expired. Try again.')
+      }
+    } catch {
+      return fail('That sign-in expired. Try again.')
+    }
+    try {
+      const { refreshToken, email } = await exchangeGoogleCode(code)
+      const existing = await current()
+      if (existing) {
+        if (existing.kind === 'google_sheets') await revokeGoogle(existing)
+        // Switching from a pasted link keeps the sheet picked only if it's a Google one we can open; else pick again.
+        await db
+          .update(catalogSources)
+          .set({
+            kind: 'google_sheets',
+            credentialsEncrypted: encryptSecret(refreshToken),
+            account: email,
+            lastError: null,
+            ...(existing.kind === 'sheet_link' ? { externalId: null, title: null, tab: null } : {}),
+          })
+          .where(eq(catalogSources.id, existing.id))
+      } else {
+        await db.insert(catalogSources).values({ credentialsEncrypted: encryptSecret(refreshToken), account: email })
+      }
+      return c.redirect(PAGE)
+    } catch (err) {
+      if (err instanceof ConnectorProblem) return fail(err.message)
+      console.error('[google] connect failed', err)
+      return fail('Google couldn’t be connected. Try again.')
+    }
+  })
+
+  // What the browser needs to open Google's picker.
+  app.get('/google/picker', can('update', 'Workspace'), async (c) => {
+    const row = await current()
+    if (row?.kind !== 'google_sheets') return c.json({ error: 'Connect Google first' }, 404)
+    return guarded(c, async () => c.json(await googlePickerConfig(row)))
+  })
+
+  app.post('/google/preview', can('update', 'Workspace'), zValidator('json', pickSheetBody), async (c) => {
+    const row = await current()
+    if (row?.kind !== 'google_sheets') return c.json({ error: 'Connect Google first' }, 404)
+    return guarded(c, async () => c.json(await previewGoogleSheet(row, c.req.valid('json'))))
+  })
+
+  // Uses the picked sheet (and tab) for products, then syncs.
+  app.put('/sheet', can('update', 'Workspace'), zValidator('json', pickSheetBody), async (c) => {
+    const row = await current()
+    if (row?.kind !== 'google_sheets') return c.json({ error: 'Connect Google first' }, 404)
+    const pick = c.req.valid('json')
+    return guarded(c, async () => {
+      const read = await readSourceRows(row, pick)
+      const [updated] = await db
+        .update(catalogSources)
+        .set({ externalId: pick.spreadsheetId, title: read.title, tab: read.tab, lastError: null })
+        .where(eq(catalogSources.id, row.id))
+        .returning()
+      if (!updated) return c.json({ error: 'Connect Google first' }, 404)
+      await queue(updated.id)
+      return c.json(await state())
+    })
+  })
+
+  app.patch('/', can('update', 'Workspace'), zValidator('json', catalogSettingsBody), async (c) => {
+    const row = await current()
+    if (!row) return c.json({ error: 'Connect Google first' }, 404)
+    const body = c.req.valid('json')
+    await db.update(catalogSources).set(body).where(eq(catalogSources.id, row.id))
+    if (body.tab && body.tab !== row.tab) await queue(row.id)
+    return c.json(await state())
+  })
+
+  app.post('/sync', can('update', 'Workspace'), async (c) => {
+    const row = await current()
+    if (!row?.externalId) return c.json({ error: 'Pick a sheet first' }, 404)
+    await queue(row.id)
+    const next = await state()
+    return c.json({ ...next, source: next.source && { ...next.source, syncing: true } })
+  })
+
+  // Google's access is revoked; products stay and can be edited here again.
+  app.delete('/', can('update', 'Workspace'), async (c) => {
+    const row = await current()
+    if (row) {
+      if (row.kind === 'google_sheets') await revokeGoogle(row)
+      await db.delete(catalogSources).where(eq(catalogSources.id, row.id))
+    }
+    return c.body(null, 204)
+  })
+
+  app.get('/runs', can('read', 'Workspace'), async (c) => {
+    const rows = await db.select().from(catalogSyncRuns).orderBy(desc(catalogSyncRuns.startedAt)).limit(20)
+    return c.json(
+      rows.map(
+        (r): CatalogSyncRun => ({
+          id: r.id,
+          trigger: r.trigger,
+          status: r.status,
+          counts: r.counts,
+          problems: r.problems,
+          error: r.error,
+          startedAt: r.startedAt.toISOString(),
+          finishedAt: r.finishedAt?.toISOString() ?? null,
+        }),
+      ),
+    )
+  })
+
+  return app
+}

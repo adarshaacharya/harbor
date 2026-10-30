@@ -1,9 +1,8 @@
 ---
-
 title: Architecture
 description: How the code is laid out and the rules it follows.
 sidebar:
-order: 1
+  order: 1
 ---
 
 A pnpm monorepo on plain Node and Postgres.

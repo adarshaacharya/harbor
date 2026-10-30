@@ -200,7 +200,7 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
                       className={cn(
                         'h-7 rounded-md px-2.5 text-xs font-medium transition-colors disabled:opacity-60',
                         t.mode === mode
-                          ? cn('bg-background shadow-xs', mode === 'never' ? 'text-foreground' : 'text-ai')
+                          ? cn('bg-background shadow-xs', 'text-foreground')
                           : 'text-muted-foreground hover:text-foreground',
                       )}
                     >

@@ -1,4 +1,4 @@
-import { desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { products, productVariants } from './schema.ts'
 
@@ -11,6 +11,7 @@ export type CatalogProduct = {
   active: boolean
   images: string[]
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
+  synced: boolean
 }
 
 async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Promise<CatalogProduct[]> {
@@ -33,13 +34,14 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     currency: p.currency,
     active: p.active,
     images: p.images,
+    synced: p.sourceId !== null,
     variants: variants
       .filter((v) => v.productId === p.id)
       .map((v) => ({ id: v.id, label: v.label, sku: v.sku, price: v.price, stock: v.stock })),
   }))
 }
 
-export async function listProducts(db: Db, limit = 200) {
+export async function listProducts(db: Db, limit = 2000) {
   const rows = await db.select().from(products).orderBy(desc(products.createdAt)).limit(limit)
   return withVariants(db, rows)
 }
@@ -75,6 +77,24 @@ export async function searchProducts(db: Db, query: string, limit = 5) {
     .limit(limit)
   return withVariants(db, rows)
 }
+
+/** Synced products and their variants change in the sheet, not here; these say which ones are synced. */
+export async function isSyncedProduct(db: Db, productId: string) {
+  const [row] = await db.select({ sourceId: products.sourceId }).from(products).where(eq(products.id, productId))
+  return Boolean(row?.sourceId)
+}
+
+export async function syncedVariantIds(db: Db, variantIds: string[]) {
+  if (variantIds.length === 0) return new Set<string>()
+  const rows = await db
+    .select({ id: productVariants.id })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(inArray(productVariants.id, variantIds), isNotNull(products.sourceId)))
+  return new Set(rows.map((r) => r.id))
+}
+
+export const SYNCED_PRODUCT_ERROR = 'This product comes from your sheet. Change it there; it syncs every 15 minutes.'
 
 export async function getProduct(db: Db, id: string) {
   const rows = await db.select().from(products).where(eq(products.id, id))

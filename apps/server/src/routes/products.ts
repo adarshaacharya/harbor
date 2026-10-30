@@ -1,38 +1,21 @@
 import { zValidator } from '@hono/zod-validator'
-import { assertPublicUrl } from '@omni/ai'
-import { and, type Db, eq, getProduct, getWorkspace, listProducts, products, productVariants } from '@omni/db'
+import { fetchImages } from '@omni/connectors'
+import {
+  and,
+  type Db,
+  eq,
+  getProduct,
+  getWorkspace,
+  isSyncedProduct,
+  listProducts,
+  products,
+  productVariants,
+  SYNCED_PRODUCT_ERROR,
+} from '@omni/db'
 import { createProductBody, importProductsBody, updateProductBody, updateVariantBody, variantInput } from '@omni/shared'
-import { saveUpload, sniffImage } from '@omni/storage'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
-
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024
-
-/**
- * Downloads a photo link from a spreadsheet into /uploads. Only public addresses (each redirect is checked again),
- * only real images, at most 8 MB; anything else is skipped and the product is imported without it.
- */
-async function fetchImage(raw: string) {
-  try {
-    let url = await assertPublicUrl(raw)
-    for (let hop = 0; hop < 4; hop++) {
-      const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
-      const next = res.headers.get('location')
-      if (res.status >= 300 && res.status < 400 && next) {
-        url = await assertPublicUrl(new URL(next, url).href)
-        continue
-      }
-      if (!res.ok || Number(res.headers.get('content-length') ?? 0) > MAX_IMAGE_BYTES) return null
-      const bytes = new Uint8Array(await res.arrayBuffer())
-      const type = bytes.byteLength <= MAX_IMAGE_BYTES ? sniffImage(bytes) : null
-      return type ? await saveUpload(bytes, type) : null
-    }
-  } catch {
-    // A broken or unsafe link only costs that photo.
-  }
-  return null
-}
 
 export function productRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
@@ -54,14 +37,7 @@ export function productRoutes({ db }: { db: Db }) {
   app.post('/import', can('create', 'Product'), zValidator('json', importProductsBody), async (c) => {
     const { currency } = await getWorkspace(db)
     const items = c.req.valid('json').products
-    const images: string[][] = []
-    for (let i = 0; i < items.length; i += 6) {
-      const batch = items.slice(i, i + 6)
-      const fetched = await Promise.all(
-        batch.map(async (p) => (await Promise.all(p.imageUrls.map(fetchImage))).filter((u): u is string => Boolean(u))),
-      )
-      images.push(...fetched)
-    }
+    const images = await fetchImages(items.map((p) => p.imageUrls))
     await db.transaction(async (tx) => {
       for (const [i, { variants, imageUrls: _links, ...product }] of items.entries()) {
         const [created] = await tx
@@ -78,9 +54,14 @@ export function productRoutes({ db }: { db: Db }) {
   })
 
   app.patch('/:id', can('update', 'Product'), zValidator('json', updateProductBody), async (c) => {
+    const body = c.req.valid('json')
+    // A synced product's details come from its sheet; photos and on/off are still the shop's to change here.
+    const sheetOwned = Object.keys(body).some((k) => k !== 'active' && k !== 'images')
+    if (sheetOwned && (await isSyncedProduct(db, c.req.param('id'))))
+      return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
     const [updated] = await db
       .update(products)
-      .set(c.req.valid('json'))
+      .set(body)
       .where(eq(products.id, c.req.param('id')))
       .returning({ id: products.id })
     if (!updated) return c.json({ error: 'Product not found' }, 404)
@@ -88,6 +69,7 @@ export function productRoutes({ db }: { db: Db }) {
   })
 
   app.delete('/:id', can('delete', 'Product'), async (c) => {
+    if (await isSyncedProduct(db, c.req.param('id'))) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
     const [deleted] = await db
       .delete(products)
       .where(eq(products.id, c.req.param('id')))
@@ -98,13 +80,16 @@ export function productRoutes({ db }: { db: Db }) {
 
   app.post('/:id/variants', can('create', 'Product'), zValidator('json', variantInput), async (c) => {
     const productId = c.req.param('id')
-    if (!(await getProduct(db, productId))) return c.json({ error: 'Product not found' }, 404)
+    const product = await getProduct(db, productId)
+    if (!product) return c.json({ error: 'Product not found' }, 404)
+    if (product.synced) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
     await db.insert(productVariants).values({ ...c.req.valid('json'), productId })
     return c.json(await getProduct(db, productId), 201)
   })
 
   app.patch('/:id/variants/:variantId', can('update', 'Product'), zValidator('json', updateVariantBody), async (c) => {
     const productId = c.req.param('id')
+    if (await isSyncedProduct(db, productId)) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
     const [updated] = await db
       .update(productVariants)
       .set(c.req.valid('json'))
@@ -116,6 +101,7 @@ export function productRoutes({ db }: { db: Db }) {
 
   app.delete('/:id/variants/:variantId', can('delete', 'Product'), async (c) => {
     const productId = c.req.param('id')
+    if (await isSyncedProduct(db, productId)) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
     const [deleted] = await db
       .delete(productVariants)
       .where(and(eq(productVariants.id, c.req.param('variantId')), eq(productVariants.productId, productId)))

@@ -2,6 +2,7 @@ import { installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules }
 import { telegram, toTelegramHtml } from '@omni/channels'
 import {
   and,
+  catalogSources,
   claimShopEvents,
   type Db,
   decryptSecret,
@@ -20,7 +21,7 @@ import {
   telegramLinks,
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
-import { type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@omni/shared'
+import { type CatalogPushJob, type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@omni/shared'
 import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
@@ -112,6 +113,19 @@ async function routeEvents(db: Db, boss: PgBoss) {
           conversationId: event.subjectId,
         } satisfies ChatEventJob)
       }
+      // A shop with a Google Sheet gets each order change written back to it.
+      if (event.type.startsWith('order.') && (await inShop(event.shopId, () => hasPickedSheet(db)))) {
+        await boss.send(
+          QUEUES.catalogPush,
+          {
+            shopId: event.shopId,
+            orderId: event.subjectId,
+            event: event.type,
+            eventId: event.id,
+          } satisfies CatalogPushJob,
+          { retryLimit: 3, retryDelay: 60 },
+        )
+      }
       const matching = await inShop(event.shopId, () => routinesForEvent(db, event.type))
       for (const { id } of matching) {
         await boss.send(QUEUES.routineRun, {
@@ -154,4 +168,19 @@ export function startRoutines(db: Db, boss: PgBoss) {
     clearInterval(route)
     clearInterval(detect)
   }
+}
+
+async function hasPickedSheet(db: Db) {
+  const [row] = await db
+    .select({ id: catalogSources.id })
+    .from(catalogSources)
+    .where(
+      and(
+        eq(catalogSources.kind, 'google_sheets'),
+        isNotNull(catalogSources.externalId),
+        eq(catalogSources.enabled, true),
+      ),
+    )
+    .limit(1)
+  return Boolean(row)
 }

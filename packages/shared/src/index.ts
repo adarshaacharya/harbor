@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import type { SheetColumn, SheetProduct } from './sheet.ts'
+
+export * from './sheet.ts'
 
 export const CHANNELS = ['whatsapp', 'instagram', 'messenger', 'email', 'widget'] as const
 export type Channel = (typeof CHANNELS)[number]
@@ -15,9 +18,20 @@ export const QUEUES = {
   ownerAnswer: 'owner.answer',
   routineRun: 'routine.run',
   chatEvent: 'chat.event',
+  catalogSync: 'catalog.sync',
+  catalogPush: 'catalog.push',
 } as const
 
+/** Queues that need more than pg-boss's standard policy: one sync per sheet queued or running at a time. */
+export const QUEUE_POLICIES: Partial<Record<(typeof QUEUES)[keyof typeof QUEUES], 'exclusive'>> = {
+  [QUEUES.catalogSync]: 'exclusive',
+}
+
 export type InboundWebhookJob = { eventId: string }
+/** Read the shop's catalogue source (a sheet) and mirror its products. */
+export type CatalogSyncJob = { sourceId: string; trigger: 'schedule' | 'manual' }
+/** An order changed: update its row in the sheet, and the sheet's stock when it was confirmed or cancelled. */
+export type CatalogPushJob = { shopId: string; orderId: string; event: string; eventId: string }
 export type AiReplyJob = { conversationId: string; messageId: string }
 export type SendMessageJob = { messageId: string }
 export type BroadcastJob = { broadcastId: string }
@@ -321,6 +335,8 @@ export type ProductItem = {
   active: boolean
   images: string[]
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
+  /** Comes from the shop's sheet: only its photos and on/off can change here. */
+  synced: boolean
 }
 
 export const NOTIFICATION_KINDS = [
@@ -2069,6 +2085,78 @@ export type ConnectorCall = {
   createdAt: string
 }
 
+/** The most products a catalogue source mirrors. */
+export const MAX_SYNC_PRODUCTS = 5000
+
+/** A sheet link: Google Sheets (shared with anyone who has the link, or published) or any CSV address. */
+export const sheetLinkBody = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((v) => /^https:\/\/\S+$/.test(v), 'Paste the sheet’s link (https://…)'),
+})
+export type SheetLinkBody = z.infer<typeof sheetLinkBody>
+
+/** The spreadsheet the owner picked in Google's picker, and optionally which tab holds the products. */
+export const pickSheetBody = z.object({
+  spreadsheetId: z.string().regex(/^[\w-]{20,100}$/, 'Pick a sheet'),
+  tab: z.string().trim().min(1).max(100).optional(),
+})
+export type PickSheetBody = z.infer<typeof pickSheetBody>
+
+export const catalogSettingsBody = z
+  .object({ writeOrders: z.boolean(), tab: z.string().trim().min(1).max(100) })
+  .partial()
+
+/** What a sheet holds, before using it. */
+export type SheetPreview = {
+  title: string
+  /** The sheet's tabs, and the one products were read from. */
+  tabs: string[]
+  tab: string
+  products: number
+  variants: number
+  found: SheetColumn[]
+  /** The first few products, as they will be added. */
+  sample: SheetProduct[]
+  skipped: { row: number; reason: string }[]
+  error: string | null
+}
+
+export type CatalogSyncRun = {
+  id: string
+  trigger: 'schedule' | 'manual'
+  status: 'running' | 'ok' | 'failed'
+  counts: { added: number; updated: number; unchanged: number; hidden: number; photos: number }
+  problems: string[]
+  error: string | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+export type CatalogSourceItem = {
+  id: string
+  /** Signed in with Google (reads and writes back), or a pasted link (reads only). */
+  kind: 'google_sheets' | 'sheet_link'
+  /** The Google account that connected it. */
+  account: string | null
+  /** Unset until a sheet is picked. */
+  spreadsheetId: string | null
+  title: string | null
+  tab: string | null
+  editUrl: string | null
+  writeOrders: boolean
+  lastSyncAt: string | null
+  lastError: string | null
+  /** Products it currently shows to the AI. */
+  products: number
+  syncing: boolean
+}
+
+/** The Products connector: whether this install can connect Google, and the shop's connection. */
+export type CatalogState = { googleReady: boolean; source: CatalogSourceItem | null }
+
 /** An input the AI fills in when it calls a custom tool. */
 export const aiToolParam = z.object({
   name: z
@@ -2827,7 +2915,7 @@ export type ImportProductsBody = z.input<typeof importProductsBody>
 
 /** One part of the install on Settings → System. "off" is an optional part that isn't set up. */
 export type SystemCheck = {
-  id: 'database' | 'worker' | 'sandbox' | 'storage' | 'email'
+  id: 'database' | 'worker' | 'sandbox' | 'storage' | 'email' | 'google'
   label: string
   status: 'ok' | 'warn' | 'error' | 'off'
   detail: string

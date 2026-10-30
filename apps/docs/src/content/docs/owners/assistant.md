@@ -1,9 +1,8 @@
 ---
-
 title: Ask your shop
 description: The owner's assistant, its sandbox, files and bulk changes.
 sidebar:
-order: 3
+  order: 3
 ---
 
 **Ask your shop** (the sparkle button) answers questions about chats, orders, sales and stock, and makes changes after you say yes.

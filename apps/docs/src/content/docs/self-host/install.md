@@ -1,9 +1,8 @@
 ---
-
 title: Install
 description: Run it with Docker Compose on your own server.
 sidebar:
-order: 1
+  order: 1
 ---
 
 You need a server with Docker (2 GB of memory is enough to start) and, for WhatsApp and the other channels, a public HTTPS address.

@@ -19,7 +19,8 @@
     "eval:orders": "tsx --env-file-if-exists=../../.env evals/orders/run.ts",
     "eval:payments": "tsx --env-file-if-exists=../../.env evals/payments/run.ts",
     "eval:learning": "tsx --env-file-if-exists=../../.env evals/learning/run.ts",
-    "eval:connectors": "tsx --env-file-if-exists=../../.env evals/connectors/run.ts"
+    "eval:connectors": "tsx --env-file-if-exists=../../.env evals/connectors/run.ts",
+    "eval:catalog": "tsx --env-file-if-exists=../../.env evals/catalog/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",
@@ -29,6 +30,7 @@
     "@mastra/memory": "1.39.0",
     "@mastra/observability": "1.18.4",
     "@mastra/pg": "^1.32.0",
+    "@omni/connectors": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
     "@omni/payments": "workspace:*",

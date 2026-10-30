@@ -1,7 +1,7 @@
 import { type CreateProductBody, createProductBody, formatMoney, type ProductItem, variantInput } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Sparkles, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
@@ -86,14 +86,16 @@ export function ProductForm({
 
   const save = useMutation({
     mutationFn: (body: CreateProductBody) =>
-      product
-        ? updateProduct(product.id, {
-            name: body.name,
-            description: body.description ?? '',
-            category: body.category ?? '',
-            images: body.images,
-          })
-        : createProduct(body),
+      product?.synced
+        ? updateProduct(product.id, { images: body.images })
+        : product
+          ? updateProduct(product.id, {
+              name: body.name,
+              description: body.description ?? '',
+              category: body.category ?? '',
+              images: body.images,
+            })
+          : createProduct(body),
     onSuccess: (saved) => {
       toast.success(editing ? `Saved ${saved.name}` : `Added ${saved.name} · the AI can offer it now`)
       void queryClient.invalidateQueries({ queryKey: ['products'] })
@@ -150,41 +152,49 @@ export function ProductForm({
                 <PhotoPicker name={name || 'New product'} value={field.state.value} onChange={field.handleChange} />
               )}
             </form.Field>
-            <div className="flex min-w-0 flex-col gap-3.5">
-              <form.AppField name="name">
-                {(field) => <field.TextField label="Name" required maxLength={200} className="gap-1.5" />}
-              </form.AppField>
-              <form.AppField name="category">
-                {(field) => (
-                  <field.TextField
-                    label="Category"
-                    placeholder="Kurta, Saree, Shoes…"
-                    maxLength={60}
-                    className="gap-1.5"
-                    description="Groups what each customer buys, e.g. “loves kurtas”."
-                  />
+            {product?.synced ? (
+              <div className="flex min-w-0 flex-col gap-3.5">
+                <p className="rounded-[10px] bg-muted px-3 py-2.5 text-muted-foreground">
+                  From your sheet. Change the name, price and stock there; photos can be added here.
+                </p>
+                <ReadOnly label="Name" value={product.name} />
+                <ReadOnly label="Category" value={product.category} />
+                <ReadOnly label="Description" value={product.description} />
+              </div>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-3.5">
+                <form.AppField name="name">
+                  {(field) => <field.TextField label="Name" required maxLength={200} className="gap-1.5" />}
+                </form.AppField>
+                <form.AppField name="category">
+                  {(field) => (
+                    <field.TextField
+                      label="Category"
+                      placeholder="Kurta, Saree, Shoes…"
+                      maxLength={60}
+                      className="gap-1.5"
+                      description="Groups what each customer buys, e.g. “loves kurtas”."
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField name="description">
+                  {(field) => (
+                    <field.MarkdownField
+                      label="Description"
+                      minRows={5}
+                      className="gap-1.5"
+                      description="Fabric, fit and care. The AI uses it to match questions like “cotton kurta for summer”."
+                    />
+                  )}
+                </form.AppField>
+                {!editing && (
+                  <div className="flex flex-col gap-1.5 rounded-lg border bg-sidebar p-3">
+                    <span className="text-xs font-medium text-muted-foreground">How the AI will offer it</span>
+                    <span className="text-pretty text-foreground">{aiPreview(name, rows, currency)}</span>
+                  </div>
                 )}
-              </form.AppField>
-              <form.AppField name="description">
-                {(field) => (
-                  <field.MarkdownField
-                    label="Description"
-                    minRows={5}
-                    className="gap-1.5"
-                    description="Fabric, fit and care. The AI uses it to match questions like “cotton kurta for summer”."
-                  />
-                )}
-              </form.AppField>
-              {!editing && (
-                <div className="flex flex-col gap-2 rounded-[10px] border border-ai-border bg-ai-soft p-3">
-                  <span className="flex items-center gap-1.5 font-medium text-ai">
-                    <Sparkles className="size-3.5" />
-                    How the AI will offer it
-                  </span>
-                  <span className="text-pretty text-foreground">{aiPreview(name, rows, currency)}</span>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {!editing && (
@@ -309,5 +319,16 @@ export function ProductForm({
         </div>
       </form>
     </form.AppForm>
+  )
+}
+
+function ReadOnly({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className={value ? 'whitespace-pre-wrap text-foreground' : 'text-faint-foreground'}>
+        {value || 'Empty'}
+      </span>
+    </div>
   )
 }

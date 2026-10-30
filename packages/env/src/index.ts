@@ -20,6 +20,7 @@ const base64Key = (name: string) =>
 const GROUPS = {
   'File storage': ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'],
   Email: ['SMTP_URL', 'EMAIL_FROM'],
+  'Google app': ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_API_KEY'],
 } as const
 
 export const env = createEnv({
@@ -72,6 +73,17 @@ export const env = createEnv({
     META_APP_SECRET: z.string().min(1).optional(),
     META_VERIFY_TOKEN: z.string().min(1).optional(),
     META_GRAPH_VERSION: z.string().default('v25.0'),
+
+    // Google app (Connect with Google for Sheets). Install-wide; each shop signs in with its own account.
+    GOOGLE_CLIENT_ID: z
+      .string()
+      .regex(
+        /^\d+-[\w-]+\.apps\.googleusercontent\.com$/,
+        'GOOGLE_CLIENT_ID looks like 1234-abc.apps.googleusercontent.com',
+      )
+      .optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    GOOGLE_API_KEY: z.string().min(1).optional(),
 
     // Advanced
     PUSH_CONTACT: z.string().optional(),

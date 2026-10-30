@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { assertPublicUrl, UnsafeUrlError } from '@omni/ai'
+import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
 import { type Db, desc, eq, knowledgeSources, rebuildChunks } from '@omni/db'
 import {
   KNOWLEDGE_FILE_TYPES,

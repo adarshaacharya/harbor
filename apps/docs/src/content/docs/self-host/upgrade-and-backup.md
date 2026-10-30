@@ -1,9 +1,8 @@
 ---
-
 title: Upgrade and back up
 description: Updating to a new version, backups, and changing the encryption key.
 sidebar:
-order: 5
+  order: 5
 ---
 
 ## Upgrade

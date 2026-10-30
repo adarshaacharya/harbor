@@ -1,6 +1,6 @@
 import { MCPClient, type SerializableMCPToolCatalog, type SerializableMCPToolDefinition } from '@mastra/mcp'
+import { assertPublicUrl } from '@omni/connectors'
 import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } from '@omni/db'
-import { assertPublicUrl } from './net.ts'
 
 /**
  * Connectors: MCP servers a shop connects, through Mastra's MCPClient. Their tools go to the owner's assistant

@@ -18,6 +18,7 @@
     "@hono/zod-validator": "^0.9.1",
     "@omni/ai": "workspace:*",
     "@omni/channels": "workspace:*",
+    "@omni/connectors": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
     "@omni/payments": "workspace:*",

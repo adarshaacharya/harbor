@@ -1,9 +1,8 @@
 ---
-
 title: AI models and keys
 description: One key for everything, or a key per job, and what Decisions are.
 sidebar:
-order: 2
+  order: 2
 ---
 
 The AI does five jobs: **Writing** replies, reading **Photos**, **Search** by meaning, **Voice notes** and **Decisions**. You pay your AI provider directly; nothing goes through us.

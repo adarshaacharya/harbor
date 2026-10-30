@@ -360,10 +360,19 @@ export const products = pgTable(
     active: boolean('active').notNull().default(true),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
+    /** Set when the product comes from the shop's catalogue source (a sheet, later a store): edit it there. */
+    sourceId: uuid('source_id').references((): AnyPgColumn => catalogSources.id, { onDelete: 'set null' }),
+    /** The product's key in that source (for a sheet, its name in lower case). */
+    externalId: text('external_id'),
+    /** What the last sync saw, so unchanged rows are skipped and photos are only fetched when their links change. */
+    syncState: jsonb('sync_state').$type<{ hash: string; imageUrls: string[]; removed?: boolean }>(),
     ...timestamps,
   },
-  // Trigram index for fuzzy name search ("kurta", "kurtha", "Kurta set").
-  (t) => [index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops'))],
+  (t) => [
+    // Trigram index for fuzzy name search ("kurta", "kurtha", "Kurta set").
+    index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    uniqueIndex('products_source_external_idx').on(t.sourceId, t.externalId),
+  ],
 )
 
 /** A sellable option of a product, e.g. "Red / XL". Every product has at least one. */
@@ -379,6 +388,8 @@ export const productVariants = pgTable(
     sku: text('sku'),
     price: numeric('price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     stock: integer('stock').notNull().default(0),
+    /** The variant's key in the product's catalogue source (its SKU, or its label in lower case). */
+    externalId: text('external_id'),
     ...timestamps,
   },
   (t) => [index('product_variants_product_idx').on(t.productId)],
@@ -971,6 +982,60 @@ export const connectors = pgTable('connectors', {
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   ...timestamps,
 })
+
+/**
+ * Where the shop's products live when not in this app: a Google Sheet today, a store later. One per shop: the source
+ * wins, and its products are a read-only mirror here, refreshed every 15 minutes.
+ */
+export const catalogSources = pgTable(
+  'catalog_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Signed in with Google (reads and writes back), or a pasted sheet link (reads only). */
+    kind: text('kind').$type<'google_sheets' | 'sheet_link'>().notNull().default('google_sheets'),
+    /** Who connected it, e.g. the Google account's email. */
+    account: text('account'),
+    /** Encrypted: Google's refresh token, or the pasted link (anyone holding a shared sheet's link can read it). */
+    credentialsEncrypted: text('credentials_encrypted').notNull(),
+    /** The chosen spreadsheet's id; unset until the owner picks one. */
+    externalId: text('external_id'),
+    title: text('title'),
+    /** The tab products are read from; unset means the first one. */
+    tab: text('tab'),
+    /** Keep an "Orders" tab in the sheet up to date. */
+    writeOrders: boolean('write_orders').notNull().default(true),
+    enabled: boolean('enabled').notNull().default(true),
+    lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('catalog_sources_shop_idx').on(t.shopId)],
+)
+
+/** One sync of a catalogue source: what changed, and the rows it had to skip. */
+export const catalogSyncRuns = pgTable(
+  'catalog_sync_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => catalogSources.id, { onDelete: 'cascade' }),
+    trigger: text('trigger').$type<'schedule' | 'manual'>().notNull(),
+    status: text('status').$type<'running' | 'ok' | 'failed'>().notNull().default('running'),
+    counts: jsonb('counts')
+      .$type<{ added: number; updated: number; unchanged: number; hidden: number; photos: number }>()
+      .notNull()
+      .default({ added: 0, updated: 0, unchanged: 0, hidden: 0, photos: 0 }),
+    /** Rows left out, with why ("Row 12: no price"). */
+    problems: jsonb('problems').$type<string[]>().notNull().default([]),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('catalog_sync_runs_source_idx').on(t.sourceId, t.startedAt)],
+)
 
 /** Every call the AI made to a connector's tool. */
 export const connectorCalls = pgTable(

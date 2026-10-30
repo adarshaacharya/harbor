@@ -1,9 +1,8 @@
 ---
-
 title: Files and email
 description: S3-compatible storage for files, and SMTP for the emails the app sends.
 sidebar:
-order: 3
+  order: 3
 ---
 
 ## Files

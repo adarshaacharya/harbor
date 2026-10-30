@@ -1,9 +1,8 @@
 ---
-
 title: Getting started
 description: Setting up a shop, step by step.
 sidebar:
-order: 1
+  order: 1
 ---
 
 The first time anyone opens a fresh install, setup starts. It takes about ten minutes and you can change everything later.

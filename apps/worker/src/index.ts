@@ -5,15 +5,19 @@ import {
   createWhatsAppAdapter,
   createWidgetAdapter,
 } from '@omni/channels'
-import { broadcasts, conversations, getDb, inShop, messages, ownerQuestions, shopOf } from '@omni/db'
+import { pushOrder, syncCatalog } from '@omni/connectors'
+import { broadcasts, catalogSources, conversations, getDb, inShop, messages, ownerQuestions, shopOf } from '@omni/db'
 import { env } from '@omni/env'
 import { checkOpenAttempts } from '@omni/payments/service'
 import {
   type AiReplyJob,
   type BroadcastJob,
+  type CatalogPushJob,
+  type CatalogSyncJob,
   type ChatEventJob,
   type InboundWebhookJob,
   type OwnerAnswerJob,
+  QUEUE_POLICIES,
   QUEUES,
   type RoutineRunJob,
   type SendMessageJob,
@@ -21,6 +25,7 @@ import {
 import { PgBoss } from 'pg-boss'
 import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
+import { startCatalogSync } from './catalog-sync.ts'
 import { processChatEvent } from './chat-events.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
@@ -53,7 +58,7 @@ const boss = new PgBoss({ connectionString: databaseUrl, application_name: 'omni
 boss.on('error', (err) => console.error('[pg-boss]', err))
 await boss.start()
 // The server creates queues on start; creating them here too keeps the worker independent of start order.
-for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
+for (const queue of Object.values(QUEUES)) await boss.createQueue(queue, { policy: QUEUE_POLICIES[queue] })
 
 await boss.work<InboundWebhookJob>(QUEUES.inboundWebhook, async ([job]) => {
   if (job) await processInboundEvent(db, boss, adapters, job.data.eventId)
@@ -91,6 +96,15 @@ await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
   if (job) await processChatEvent(db, job.data)
 })
+// The shop's sheet, mirrored into its products: on "Sync now" and every 15 minutes.
+await boss.work<CatalogSyncJob>(QUEUES.catalogSync, async ([job]) => {
+  const shop = job && (await shopOf(db, catalogSources, job.data.sourceId))
+  if (job && shop) await inShop(shop, () => syncCatalog(db, job.data.sourceId, job.data.trigger))
+})
+// Order changes written back to the sheet: stock on confirm or cancel, and the Orders tab.
+await boss.work<CatalogPushJob>(QUEUES.catalogPush, async ([job]) => {
+  if (job) await inShop(job.data.shopId, () => pushOrder(db, job.data))
+})
 await getMastra().startWorkers()
 await prepareRoutines(db)
 
@@ -102,6 +116,7 @@ const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
 const stopRoutines = startRoutines(db, boss)
 const stopApprovalExpiry = startApprovalExpiry(db)
+const stopCatalogSync = startCatalogSync(db, boss)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -120,6 +135,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopTelegram()
     stopRoutines()
     stopApprovalExpiry()
+    stopCatalogSync()
     clearInterval(paymentCheck)
     await boss.stop()
     await getMastra().stopWorkers()

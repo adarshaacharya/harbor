@@ -58,6 +58,9 @@ importers:
       '@omni/channels':
         specifier: workspace:*
         version: link:../../packages/channels
+      '@omni/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -351,6 +354,9 @@ importers:
       '@omni/channels':
         specifier: workspace:*
         version: link:../../packages/channels
+      '@omni/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -400,6 +406,9 @@ importers:
       '@mastra/pg':
         specifier: ^1.32.0
         version: 1.32.0(@mastra/core@1.79.0(@opentelemetry/api@1.10.0)(ai@7.0.138(zod@4.6.7))(zod@4.6.7))
+      '@omni/connectors':
+        specifier: workspace:*
+        version: link:../connectors
       '@omni/db':
         specifier: workspace:*
         version: link:../db
@@ -450,6 +459,21 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+
+  packages/connectors:
+    dependencies:
+      '@omni/db':
+        specifier: workspace:*
+        version: link:../db
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
+      '@omni/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@omni/storage':
+        specifier: workspace:*
+        version: link:../storage
 
   packages/db:
     dependencies:

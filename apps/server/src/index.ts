@@ -5,7 +5,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
-import { QUEUES } from '@omni/shared'
+import { QUEUE_POLICIES, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { openUpload, uploadDir } from '@omni/storage'
 import { Hono } from 'hono'
@@ -23,6 +23,7 @@ import { apiRoutes } from './routes/api.ts'
 import { approvalRoutes } from './routes/approvals.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
+import { catalogRoutes } from './routes/catalog.ts'
 import { commentRoutes } from './routes/comments.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { contactRoutes } from './routes/contacts.ts'
@@ -62,7 +63,7 @@ await migrateDb(db)
 const boss = new PgBoss(env.DATABASE_URL)
 boss.on('error', (err) => console.error('[pg-boss]', err))
 await boss.start()
-for (const queue of Object.values(QUEUES)) await boss.createQueue(queue)
+for (const queue of Object.values(QUEUES)) await boss.createQueue(queue, { policy: QUEUE_POLICIES[queue] })
 
 const whatsapp = createWhatsAppAdapter({ appSecret: env.META_APP_SECRET })
 
@@ -207,6 +208,7 @@ app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db, boss }))
 app.route('/api/ai-tools', aiToolRoutes({ db }))
 app.route('/api/connectors', connectorRoutes({ db }))
+app.route('/api/catalog-source', catalogRoutes({ db, boss }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/quality', qualityRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))

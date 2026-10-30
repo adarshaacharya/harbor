@@ -12,6 +12,7 @@
   "dependencies": {
     "@omni/ai": "workspace:*",
     "@omni/channels": "workspace:*",
+    "@omni/connectors": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
     "@omni/payments": "workspace:*",

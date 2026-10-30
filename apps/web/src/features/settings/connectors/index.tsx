@@ -4,12 +4,14 @@ import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Bot, ChevronRight, Code, Plug, Plus, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
+import sheetsLogo from '@/assets/brands/google-sheets.svg'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { aiToolsQuery, connectorsQuery } from '@/lib/api'
+import { aiToolsQuery, catalogSourceQuery, connectorsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { sheetStatus } from './sheet-page'
 
 export const hostOf = (url: string) => {
   try {
@@ -31,6 +33,8 @@ export function SettingsConnectors() {
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: connectors, isPending } = useQuery(connectorsQuery)
   const { data: apis = [] } = useQuery(aiToolsQuery)
+  const { data: catalog } = useQuery(catalogSourceQuery)
+  const sheet = catalog?.source
 
   return (
     <ContentSection
@@ -47,6 +51,19 @@ export function SettingsConnectors() {
         )
       }
     >
+      <section className="flex flex-col gap-2">
+        <h3 className="text-[13px] font-semibold text-foreground">Products</h3>
+        <SettingsBox>
+          <LinkRow
+            to="/settings/connectors/sheet"
+            icon={<img src={sheetsLogo} alt="" className="h-4.5" />}
+            title="Google Sheets"
+            hint={sheet ? sheetStatus(sheet) : 'Sell from the sheet you already keep.'}
+            status={sheet ? (sheet.lastError ? 'broken' : 'on') : undefined}
+          />
+        </SettingsBox>
+      </section>
+
       {isPending && <Skeleton className="h-32 rounded-xl" />}
       {connectors && connectors.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
@@ -96,7 +113,7 @@ export function SettingsConnectors() {
 
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <ShieldCheck className="mt-px size-3.5 shrink-0" />
-        Connectors are only for you and your automations. The AI that talks to customers never gets them.
+        The AI that talks to customers only uses your products and your own APIs, never other connectors.
       </p>
     </ContentSection>
   )
@@ -138,14 +155,34 @@ function ConnectorRow({ connector: c }: { connector: ConnectorItem }) {
   )
 }
 
-function LinkRow({ to, icon, title, hint }: { to: string; icon: ReactNode; title: string; hint: string }) {
+function LinkRow({
+  to,
+  icon,
+  title,
+  hint,
+  status,
+}: {
+  to: string
+  icon: ReactNode
+  title: string
+  hint: string
+  status?: 'on' | 'broken'
+}) {
   return (
     <Link to={to} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/60">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium text-foreground">{title}</span>
+        <span className="flex items-center gap-2 font-medium text-foreground">
+          {title}
+          {status && (
+            <span
+              className={cn('size-1.5 rounded-full', status === 'broken' ? 'bg-destructive' : 'bg-success')}
+              title={status === 'broken' ? 'Last sync failed' : 'Connected'}
+            />
+          )}
+        </span>
         <span className="truncate text-xs text-muted-foreground">{hint}</span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

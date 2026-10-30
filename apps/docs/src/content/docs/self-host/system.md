@@ -1,9 +1,8 @@
 ---
-
 title: Settings → System
 description: Checking that each part of the install works.
 sidebar:
-order: 6
+  order: 6
 ---
 
 Owners and admins see **Settings → System**: one line per part, green when it works, red with what to do when it doesn't, grey when an optional part isn't set up.

@@ -17,9 +17,11 @@ import {
   OrderError,
   orders,
   productVariants,
+  SYNCED_PRODUCT_ERROR,
   sql,
+  syncedVariantIds,
 } from '@omni/db'
-import { formatMoney, QUEUES, type SendMessageJob } from '@omni/shared'
+import { formatMoney, parseCsv, QUEUES, type SendMessageJob } from '@omni/shared'
 import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
 import { z } from 'zod'
 import { describeInsights } from '../insights.ts'
@@ -315,6 +317,7 @@ const updateStock = createTool({
     const [v] = await rows<{ name: string; stock: number }>(sql`select p.name || ' (' || v.label || ')' as name, v.stock
       from product_variants v join products p on p.id = v.product_id where v.id = ${variantId}`)
     if (!v) return { ok: false, error: 'No such variant' }
+    if ((await syncedVariantIds(db(), [variantId])).size) return { ok: false, error: SYNCED_PRODUCT_ERROR }
     if (!yes) return preview(`Set stock of ${v.name} from ${v.stock} to ${stock}.`)
     await db().update(productVariants).set({ stock }).where(eq(productVariants.id, variantId))
     return { ok: true, done: `${v.name} stock is now ${stock}.` }
@@ -335,6 +338,7 @@ const updatePrice = createTool({
     }>(sql`select p.name || ' (' || v.label || ')' as name,
       v.price::float as price, p.currency from product_variants v join products p on p.id = v.product_id where v.id = ${variantId}`)
     if (!v) return { ok: false, error: 'No such variant' }
+    if ((await syncedVariantIds(db(), [variantId])).size) return { ok: false, error: SYNCED_PRODUCT_ERROR }
     if (!yes)
       return preview(`Change ${v.name} from ${formatMoney(v.price, v.currency)} to ${formatMoney(price, v.currency)}.`)
     await db().update(productVariants).set({ price }).where(eq(productVariants.id, variantId))
@@ -358,37 +362,6 @@ function waitingChange(user: string) {
   if (!shown || Date.now() - shown.at > PREVIEW_TTL_MS) return ''
   const names = shown.changes.slice(0, 5).map((c) => c.name)
   return `A bulk ${shown.kind} change of ${shown.changes.length} variants (${names.join(', ')}${shown.changes.length > 5 ? ', …' : ''}) is waiting for the owner's answer. If their latest message says yes, call apply-changes with only confirmed=true, nothing else first. If they want something different, preview the new changes instead.`
-}
-
-/** A small CSV reader for the change files the sandbox writes (quoted cells allowed). */
-function parseCsv(text: string) {
-  const rowsOut: string[][] = []
-  let row: string[] = []
-  let cell = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        cell += '"'
-        i++
-      } else if (ch === '"') quoted = false
-      else cell += ch
-    } else if (ch === '"') quoted = true
-    else if (ch === ',') {
-      row.push(cell)
-      cell = ''
-    } else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && text[i + 1] === '\n') i++
-      row.push(cell)
-      if (row.some((c) => c.trim())) rowsOut.push(row)
-      row = []
-      cell = ''
-    } else cell += ch
-  }
-  row.push(cell)
-  if (row.some((c) => c.trim())) rowsOut.push(row)
-  return rowsOut
 }
 
 const applyChanges = createTool({
@@ -479,18 +452,25 @@ const applyChanges = createTool({
         )
       : []
     const unknown = wanted.size - found.length
+    // Products from the shop's sheet change there, not here.
+    const synced = await syncedVariantIds(
+      db(),
+      found.map((v) => v.id),
+    )
     const changes = found
+      .filter((v) => !synced.has(v.id))
       .map((v) => {
         const to = wanted.get(v.id) as number
         return { id: v.id, name: v.name, from: kind === 'price' ? v.price : v.stock, to, currency: v.currency }
       })
       .filter((c) => c.from !== c.to)
       .sort((a, b) => a.name.localeCompare(b.name))
-    if (changes.length === 0) return { ok: false, error: 'Nothing would change' }
+    if (changes.length === 0) return { ok: false, error: synced.size ? SYNCED_PRODUCT_ERROR : 'Nothing would change' }
     const show = (n: number, currency: string) => (kind === 'price' ? formatMoney(n, currency) : String(n))
     const skipped = [
       ...(problems.length ? [`${problems.length} rows not understood (${problems.slice(0, 5).join(', ')})`] : []),
       ...(unknown ? [`${unknown} variants not in this shop`] : []),
+      ...(synced.size ? [`${synced.size} from the shop’s sheet (change them there)`] : []),
     ]
     pending.set(user, { kind, changes: changes.map(({ id, name, to }) => ({ id, name, to })), turn, at: Date.now() })
     return {

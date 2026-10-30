@@ -1,9 +1,8 @@
 ---
-
 title: Sandbox
 description: Where the owner's assistant runs its file jobs, and how it is locked down.
 sidebar:
-order: 4
+  order: 4
 ---
 
 The assistant makes charts, Excel and PDFs, and reads spreadsheets, in a separate container with Python and data packages (pandas, openpyxl, xlsxwriter, matplotlib, reportlab, pdfplumber). Customer chats never use it.

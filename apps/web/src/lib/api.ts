@@ -24,6 +24,8 @@ import type {
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
+  CatalogState,
+  CatalogSyncRun,
   ChatReview,
   CommentRule,
   CommentRuleBody,
@@ -50,6 +52,7 @@ import type {
   CreateWidgetInboxBody,
   CustomerInsights,
   CustomerProfile,
+  catalogSettingsBody,
   connectorSettingsBody,
   FollowUpItem,
   FulfillOrderBody,
@@ -74,6 +77,7 @@ import type {
   OwnerQuestion,
   PaymentMethodInput,
   PaymentSettings,
+  PickSheetBody,
   Playbook,
   PlaybookBody,
   PracticePersonaId,
@@ -90,6 +94,7 @@ import type {
   SegmentRules,
   SendMessageBody,
   SendTemplateBody,
+  SheetPreview,
   ShopSummary,
   ShopTeammate,
   SocialCommentItem,
@@ -308,6 +313,33 @@ export const changeConnector = (id: string, body: z.input<typeof connectorSettin
   request<ConnectorItem>(`/connectors/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 export const refreshConnector = (id: string) => request<ConnectorItem>(`/connectors/${id}/refresh`, { method: 'POST' })
 export const deleteConnector = (id: string) => request<void>(`/connectors/${id}`, { method: 'DELETE' })
+
+/** The Products connector (Google Sheets): whether it can connect, and the shop's connection. Polled while syncing. */
+export const catalogSourceQuery = queryOptions({
+  queryKey: ['catalog-source'],
+  queryFn: () => request<CatalogState>('/catalog-source'),
+  refetchInterval: (q) => (q.state.data?.source?.syncing ? 2000 : false),
+})
+export const catalogRunsQuery = queryOptions({
+  queryKey: ['catalog-source', 'runs'],
+  queryFn: () => request<CatalogSyncRun[]>('/catalog-source/runs'),
+})
+export const previewSheetLink = (url: string) =>
+  request<SheetPreview>('/catalog-source/link/preview', { method: 'POST', body: JSON.stringify({ url }) })
+export const connectSheetLink = (url: string) =>
+  request<CatalogState>('/catalog-source/link', { method: 'PUT', body: JSON.stringify({ url }) })
+/** Full-page address that starts Connect with Google. */
+export const GOOGLE_CONNECT_URL = '/api/catalog-source/google/start'
+export const googlePickerConfig = () =>
+  request<{ accessToken: string; apiKey: string; appId: string }>('/catalog-source/google/picker')
+export const previewGoogleSheet = (body: PickSheetBody) =>
+  request<SheetPreview>('/catalog-source/google/preview', { method: 'POST', body: JSON.stringify(body) })
+export const pickGoogleSheet = (body: PickSheetBody) =>
+  request<CatalogState>('/catalog-source/sheet', { method: 'PUT', body: JSON.stringify(body) })
+export const changeCatalogSettings = (body: z.input<typeof catalogSettingsBody>) =>
+  request<CatalogState>('/catalog-source', { method: 'PATCH', body: JSON.stringify(body) })
+export const syncSheet = () => request<CatalogState>('/catalog-source/sync', { method: 'POST' })
+export const disconnectSheet = () => request<void>('/catalog-source', { method: 'DELETE' })
 
 /** The teammate's own chats with the shop assistant, newest first. */
 export const assistantChatsQuery = queryOptions({

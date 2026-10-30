@@ -1,5 +1,4 @@
 ---
-
 title: Settings reference
 description: Every setting in .env, what it does and whether you need it.
 ---

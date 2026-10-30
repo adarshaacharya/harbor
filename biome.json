@@ -12,7 +12,8 @@
       "!pnpm-lock.yaml",
       "!**/routeTree.gen.ts",
       "!**/components/ui",
-      "!**/public"
+      "!**/public",
+      "!apps/docs/src/content"
     ]
   },
   "formatter": {

@@ -1,10 +1,11 @@
-import { formatMoney, type ProductItem, type VariantInput, variantInput } from '@omni/shared'
+import { type CatalogSourceItem, formatMoney, type ProductItem, type VariantInput, variantInput } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import {
   ChevronDown,
   ChevronRight,
+  ExternalLink,
   Eye,
   EyeOff,
   Minus,
@@ -12,7 +13,7 @@ import {
   Package,
   Pencil,
   Plus,
-  Sparkles,
+  RefreshCw,
   Trash2,
 } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -44,8 +45,17 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { sheetStatus } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
-import { createVariant, deleteProduct, productsQuery, updateProduct, updateVariant } from '@/lib/api'
+import {
+  catalogSourceQuery,
+  createVariant,
+  deleteProduct,
+  productsQuery,
+  syncSheet,
+  updateProduct,
+  updateVariant,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ProductThumb } from './product-thumb'
 
@@ -117,14 +127,7 @@ function productStats(products: ProductItem[], setFilter: (f: StockFilter) => vo
     {
       label: 'Out of stock',
       value: out,
-      hint: out ? (
-        <span className="inline-flex items-center gap-1 text-ai">
-          <Sparkles className="size-3" />
-          The AI offers other sizes and colours
-        </span>
-      ) : (
-        'Everything available'
-      ),
+      hint: out ? 'The AI offers other sizes and colours' : 'Everything available',
       tone: out ? 'danger' : 'default',
       onClick: () => setFilter('out'),
     },
@@ -157,21 +160,31 @@ export function Products() {
       const current = ids ?? filtered.filter(isOpen).map((p) => p.id)
       return current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
     })
-  const brandNew = !isPending && products.length === 0
+  const { data: catalog } = useQuery({ ...catalogSourceQuery, retry: false })
+  const sheet = catalog?.source?.spreadsheetId ? catalog.source : null
+  const brandNew = !isPending && products.length === 0 && !sheet
 
   return (
     <div className="@container/products flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Products"
-        description="The catalogue the AI quotes from. It only offers prices and stock you keep here."
+        description={
+          sheet
+            ? `From your Google Sheet · ${sheetStatus(sheet)}. Change products there.`
+            : 'The catalogue the AI quotes from. It only offers prices and stock you keep here.'
+        }
         actions={
-          canCreate &&
-          !brandNew && (
-            <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
-              <Plus data-icon="inline-start" />
-              <span className="md:hidden">Add</span>
-              <span className="max-md:hidden">Add product</span>
-            </Button>
+          sheet ? (
+            <SheetActions sheet={sheet} />
+          ) : (
+            canCreate &&
+            !brandNew && (
+              <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
+                <Plus data-icon="inline-start" />
+                <span className="md:hidden">Add</span>
+                <span className="max-md:hidden">Add product</span>
+              </Button>
+            )
           )
         }
       />
@@ -297,6 +310,46 @@ export function Products() {
   )
 }
 
+/** Open the sheet the products come from, or sync it now. */
+function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
+  const queryClient = useQueryClient()
+  const canSync = useAbility().can('update', 'Workspace')
+  const sync = useMutation({
+    mutationFn: syncSheet,
+    onSuccess: (next) => queryClient.setQueryData(catalogSourceQuery.queryKey, next),
+    onError: (err) => toast.error(err.message),
+  })
+  // Products refresh once a sync finishes.
+  const [wasSyncing, setWasSyncing] = useState(sheet.syncing)
+  if (wasSyncing !== sheet.syncing) {
+    setWasSyncing(sheet.syncing)
+    if (!sheet.syncing) void queryClient.invalidateQueries({ queryKey: productsQuery.queryKey })
+  }
+  return (
+    <span className="flex gap-2">
+      {canSync && (
+        <Button
+          variant="outline"
+          disabled={sheet.syncing || sync.isPending}
+          onClick={() => sync.mutate()}
+          className="max-md:h-10"
+        >
+          <RefreshCw data-icon="inline-start" className={cn(sheet.syncing && 'animate-spin')} />
+          Sync now
+        </Button>
+      )}
+      {sheet.editUrl && (
+        <Button asChild className="max-md:h-10">
+          <a href={sheet.editUrl} target="_blank" rel="noreferrer">
+            Open sheet
+            <ExternalLink data-icon="inline-end" />
+          </a>
+        </Button>
+      )}
+    </span>
+  )
+}
+
 function StockDots({ product }: { product: ProductItem }) {
   return (
     <span className="mt-1 flex gap-0.5" aria-hidden="true">
@@ -395,13 +448,13 @@ function ProductMenu({ product, onEdit }: { product: ProductItem; onEdit: () => 
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
           <DropdownMenuItem onClick={onEdit}>
             <Pencil />
-            Edit details and photos
+            {product.synced ? 'Edit photos' : 'Edit details and photos'}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => visibility.mutate()}>
             {product.active ? <EyeOff /> : <Eye />}
             {product.active ? 'Hide from the AI' : 'Show to the AI'}
           </DropdownMenuItem>
-          {ability.can('delete', 'Product') && (
+          {ability.can('delete', 'Product') && !product.synced && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
@@ -515,7 +568,7 @@ function ProductRow({
           {product.variants.map((v) => (
             <VariantRow key={v.id} product={product} variant={v} />
           ))}
-          <AddVariant product={product} inline />
+          {!product.synced && <AddVariant product={product} inline />}
         </div>
       )}
     </div>
@@ -564,6 +617,17 @@ export function StockStepper({
   }
 
   const flag = isOut(variant) ? 'Sold out' : isLow(variant) ? 'Low' : null
+  // Stock of a synced product changes in its sheet.
+  if (product.synced) {
+    return (
+      <span className="flex items-center gap-2" title="Change stock in your sheet">
+        <span className={cn('font-medium tabular-nums', large && 'text-base')}>{variant.stock}</span>
+        {flag && !large && (
+          <span className={cn('text-xs', isOut(variant) ? 'text-destructive' : 'text-warning-foreground')}>{flag}</span>
+        )}
+      </span>
+    )
+  }
   return (
     <span className="flex items-center gap-2">
       <span className={cn('flex items-center rounded-lg border bg-background', large ? 'h-10' : 'h-7')}>
@@ -951,9 +1015,7 @@ function ProductCardMobile({
               </li>
             ))}
           </ul>
-          <div className="pb-2">
-            <AddVariant product={product} />
-          </div>
+          <div className="pb-2">{!product.synced && <AddVariant product={product} />}</div>
         </div>
       )}
     </li>

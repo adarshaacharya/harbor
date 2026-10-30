@@ -89,7 +89,7 @@ export function ProductPage({ productId }: { productId?: string }) {
                 />
               </span>
             )}
-            {product && ability.can('delete', 'Product') && (
+            {product && !product.synced && ability.can('delete', 'Product') && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button size="icon-sm" variant="ghost" aria-label="More">
@@ -158,7 +158,7 @@ const GRID =
 /** Every variant, edited in place: changes save when you leave a field. */
 function VariantsEditor({ product }: { product: ProductItem }) {
   const queryClient = useQueryClient()
-  const canEdit = useAbility().can('update', 'Product')
+  const canEdit = useAbility().can('update', 'Product') && !product.synced
   const [label, setLabel] = useState('')
   const [sku, setSku] = useState('')
   const [price, setPrice] = useState('')
@@ -186,7 +186,11 @@ function VariantsEditor({ product }: { product: ProductItem }) {
     <section className="flex flex-col gap-2">
       <span className="flex items-baseline gap-2">
         <span className="font-medium text-foreground">Variants</span>
-        <span className="text-xs text-muted-foreground">Prices in {product.currency} · changes save as you go</span>
+        <span className="text-xs text-muted-foreground">
+          {product.synced
+            ? `Prices in ${product.currency} · from your sheet`
+            : `Prices in ${product.currency} · changes save as you go`}
+        </span>
       </span>
       <div className="overflow-hidden rounded-[10px] border">
         <div className={`${GRID} h-8 border-b bg-sidebar px-2.5 text-xs text-muted-foreground`}>
@@ -308,7 +312,7 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
         type="button"
         size="icon-sm"
         variant="ghost"
-        className="size-7"
+        className={product.synced ? 'invisible size-7' : 'size-7'}
         aria-label={`Remove ${variant.label}`}
         disabled={!canEdit || product.variants.length === 1 || remove.isPending}
         onClick={() => remove.mutate()}

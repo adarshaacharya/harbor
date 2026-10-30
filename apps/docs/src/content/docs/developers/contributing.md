@@ -1,9 +1,8 @@
 ---
-
 title: Contributing
 description: Running it locally, checks and evals.
 sidebar:
-order: 2
+  order: 2
 ---
 
 ```bash

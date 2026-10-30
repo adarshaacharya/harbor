@@ -1,4 +1,5 @@
 import { createTool } from '@mastra/core/tools'
+import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
 import {
   aiToolCalls,
   aiTools,
@@ -12,7 +13,6 @@ import {
 } from '@omni/db'
 import type { AiToolParam, AiToolTestResult } from '@omni/shared'
 import { z } from 'zod'
-import { assertPublicUrl, UnsafeUrlError } from './net.ts'
 
 const TIMEOUT_MS = 10_000
 const MAX_RESPONSE_BYTES = 200_000

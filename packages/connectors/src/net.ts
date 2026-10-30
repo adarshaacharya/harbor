@@ -41,3 +41,34 @@ export async function assertPublicUrl(raw: string, options: { httpsOnly?: boolea
     throw new UnsafeUrlError('That address is not on the public internet')
   return url
 }
+
+/**
+ * Fetches a public address, following redirects only to other public addresses (Google's export link redirects to
+ * its content host), at most `maxBytes`.
+ */
+export async function fetchPublic(raw: string, maxBytes: number, accept: string) {
+  let url = await assertPublicUrl(raw, { httpsOnly: true })
+  for (let hop = 0; hop < 5; hop++) {
+    const res = await fetch(url, {
+      redirect: 'manual',
+      headers: { accept },
+      signal: AbortSignal.timeout(20_000),
+    })
+    const next = res.headers.get('location')
+    if (res.status >= 300 && res.status < 400 && next) {
+      url = await assertPublicUrl(new URL(next, url).href, { httpsOnly: true })
+      continue
+    }
+    if (Number(res.headers.get('content-length') ?? 0) > maxBytes) return { res, url, bytes: null }
+    if (!res.body) return { res, url, bytes: new Uint8Array() }
+    const chunks: Uint8Array[] = []
+    let size = 0
+    for await (const chunk of res.body) {
+      size += chunk.byteLength
+      if (size > maxBytes) return { res, url, bytes: null }
+      chunks.push(chunk)
+    }
+    return { res, url, bytes: Buffer.concat(chunks) }
+  }
+  throw new UnsafeUrlError('The link redirects too many times.')
+}

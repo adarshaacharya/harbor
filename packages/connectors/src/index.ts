@@ -1,0 +1,19 @@
+/**
+ * Connectors that bring a shop's data in from where it already lives (Google Sheets today; WooCommerce and Shopify
+ * next) and keep it in sync both ways. MCP servers, which give the assistant extra tools, live in @omni/ai instead.
+ */
+export { ConnectorProblem } from './errors.ts'
+export {
+  exchangeGoogleCode,
+  googleAuthUrl,
+  googlePickerConfig,
+  googleReady,
+  googleRedirectUri,
+  revokeGoogle,
+} from './google-sheets/auth.ts'
+export { previewGoogleSheet, previewSheetLink, readSourceRows } from './google-sheets/read.ts'
+export { ORDER_COLUMNS, orderRow, pushOrder, stockUpdates } from './google-sheets/write-back.ts'
+export { fetchImage, fetchImages } from './images.ts'
+export { assertPublicUrl, fetchPublic, isPrivateAddress, UnsafeUrlError } from './net.ts'
+export { fetchSheetLink } from './sheet-link.ts'
+export { syncCatalog } from './sync.ts'

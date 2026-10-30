@@ -11,19 +11,12 @@ import { ProductForm } from '@/features/products/product-form'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { importProducts, onboardingQuery, productsQuery } from '@/lib/api'
 import { ProductsPreview } from '../preview'
-import { readProducts, type SheetResult, TEMPLATE_CSV } from '../spreadsheet'
+import { downloadTemplate, readProducts, type SheetResult } from '../spreadsheet'
 import { StepLayout, type StepProps } from '../step-layout'
 
 const priceOf = (p: ProductItem) => {
   const prices = p.variants.map((v) => v.price)
   return formatMoney(Math.min(...prices), p.currency)
-}
-
-function downloadTemplate() {
-  const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: 'products.csv' })
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 export function ProductsStep({ currency, onNext, onBack }: StepProps & { currency: string }) {

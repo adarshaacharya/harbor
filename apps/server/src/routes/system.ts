@@ -1,4 +1,5 @@
 import { sandboxHealth } from '@omni/ai'
+import { googleReady } from '@omni/connectors'
 import { type Db, sql } from '@omni/db'
 import { emailConfigured, storageConfigured } from '@omni/env'
 import type { SystemCheck } from '@omni/shared'
@@ -101,6 +102,15 @@ export function systemRoutes({ db }: { db: Db }) {
           }
         }
       })(),
+      googleReady()
+        ? { id: 'google', label: 'Google', status: 'ok', detail: 'Shops can connect Google Sheets' }
+        : {
+            id: 'google',
+            label: 'Google',
+            status: 'off',
+            detail:
+              'Not set up · add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_API_KEY so shops can connect Google Sheets',
+          },
     ])
     return c.json({ checks, checkedAt: new Date().toISOString() })
   })
