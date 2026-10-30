@@ -127,3 +127,13 @@
   pointer-events: none;
   white-space: pre-line;
 }
+
+/* The table's loading bar: a third of the width sliding across. */
+@keyframes table-loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

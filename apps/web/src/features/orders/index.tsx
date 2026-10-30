@@ -1,13 +1,18 @@
-import { formatMoney, type OrderStatus, type OrderView } from '@omni/shared'
+import { formatMoney, type OrderStatus, type OrdersSummary, type OrderView } from '@omni/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import type { Column, ColumnDef } from '@tanstack/react-table'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Check, ShoppingBag, Truck, X } from 'lucide-react'
-import { type MouseEvent, useState } from 'react'
+import { useQueryState } from 'nuqs'
+import { type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { DataTable } from '@/components/data-table/data-table'
+import { DataTableColumnHeader, DataTableFilterChips } from '@/components/data-table/data-table-column-header'
+import { getDataTableSelectColumn } from '@/components/data-table/data-table-select-column'
 import { PageHeader } from '@/components/layout/page-header'
 import {
   AlertDialog,
@@ -20,28 +25,31 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
+import { useDataTable } from '@/hooks/use-data-table'
+import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { invalidateConversations, type OrderAction, ordersQuery, updateOrderStatus, workspaceQuery } from '@/lib/api'
+import {
+  invalidateConversations,
+  type OrderAction,
+  orderByNumberQuery,
+  ordersSummaryQuery,
+  ordersTableQuery,
+  updateOrderStatus,
+  workspaceQuery,
+} from '@/lib/api'
+import type { DataTableFeatures } from '@/lib/data-table-features'
+import { toTableQuery } from '@/lib/data-table-query'
+import { getVisibleSelectedRows } from '@/lib/data-table-utils'
 import { cn } from '@/lib/utils'
 import { OrderActionDialog } from './order-actions'
 import { OrderDetail } from './order-detail'
-import {
-  dayLabel,
-  defaultMessage,
-  deliverTo,
-  itemCount,
-  itemsText,
-  lineName,
-  orderCustomer,
-  paymentInfo,
-} from './order-utils'
+import { defaultMessage, deliverTo, itemCount, itemsText, lineName, orderCustomer, paymentInfo } from './order-utils'
 import { StatusPill } from './status-pill'
 
 export type OrdersTab = OrderStatus | 'all'
@@ -64,64 +72,52 @@ const emptyText: Record<OrdersTab, string> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const route = getRouteApi('/_authenticated/orders/')
+const PAGE_SIZE = 50
 
-// Table columns grow with the list's width: payment and time at 1200px, the delivery area at 1640px.
-const ROW_GRID =
-  'grid gap-x-3 grid-cols-[16px_72px_minmax(150px,1fr)_minmax(180px,1.4fr)_128px_136px_156px] @min-[1200px]/orders:grid-cols-[16px_80px_minmax(170px,1fr)_minmax(220px,1.5fr)_120px_128px_140px_84px_156px] @min-[1640px]/orders:grid-cols-[16px_88px_minmax(200px,1fr)_minmax(320px,2.2fr)_minmax(170px,0.9fr)_140px_144px_150px_100px_170px]'
-const PAY_COL = 'hidden @min-[1200px]/orders:flex'
-const WIDE_COL = 'hidden @min-[1640px]/orders:flex'
-
-/** The currency most orders use, for totals across orders. */
-function mainCurrency(orders: OrderView[]) {
-  const tally = new Map<string, number>()
-  for (const o of orders) tally.set(o.currency, (tally.get(o.currency) ?? 0) + 1)
-  return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'USD'
+/** Today, Yesterday, This week, then one group per month: few headings even when orders are sparse. */
+function periodLabel(iso: string) {
+  const date = new Date(iso)
+  const now = new Date()
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((startOf(now) - startOf(date)) / DAY_MS)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return 'This week'
+  return date.toLocaleDateString('en', {
+    month: 'long',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  })
 }
 
 const ago = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true })
 
-function orderStats(orders: OrderView[], openTab: (tab: OrdersTab) => void): Stat[] {
-  const currency = mainCurrency(orders)
-  const money = (n: number) => formatMoney(n, currency)
-  const sum = (list: OrderView[]) => list.filter((o) => o.currency === currency).reduce((n, o) => n + o.total, 0)
-  const now = Date.now()
-  const pending = orders.filter((o) => o.status === 'pending')
-  const toShip = orders.filter((o) => o.status === 'confirmed')
-  const week = orders.filter((o) => now - new Date(o.createdAt).getTime() < 7 * DAY_MS && o.status !== 'cancelled')
-  const sold = week.filter((o) => o.status === 'confirmed' || o.status === 'fulfilled')
-  const byAi = week.filter((o) => o.createdBy === 'ai').length
-
-  // Daily sales for the little bar chart, today last.
-  const daily = Array.from({ length: 7 }, () => 0)
-  for (const o of sold) {
-    if (o.currency !== currency) continue
-    const daysAgo = Math.floor((now - new Date(o.createdAt).getTime()) / DAY_MS)
-    daily[6 - Math.min(6, daysAgo)] = (daily[6 - Math.min(6, daysAgo)] ?? 0) + o.total
-  }
+function orderStats(summary: OrdersSummary, openTab: (tab: OrdersTab) => void): Stat[] {
+  const money = (n: number) => formatMoney(n, summary.currency)
+  const { pending, toShip, week } = summary
+  const daily = week.daily
   const top = Math.max(...daily, 1)
-  const oldest = pending.at(-1)
 
   return [
     {
       label: 'To confirm',
-      value: pending.length,
-      aside: pending.length ? money(sum(pending)) : undefined,
-      hint: oldest ? `Oldest placed ${ago(oldest.createdAt)}` : 'All caught up',
-      tone: pending.length ? 'attention' : 'default',
+      value: pending.count,
+      aside: pending.count ? money(pending.total) : undefined,
+      hint: pending.oldestAt ? `Oldest placed ${ago(pending.oldestAt)}` : 'All caught up',
+      tone: pending.count ? 'attention' : 'default',
       onClick: () => openTab('pending'),
     },
     {
       label: 'To ship',
-      value: toShip.length,
-      aside: toShip.length ? money(sum(toShip)) : undefined,
-      hint: toShip.length ? 'Confirmed, not handed to the courier' : 'Nothing to send',
+      value: toShip.count,
+      aside: toShip.count ? money(toShip.total) : undefined,
+      hint: toShip.count ? 'Confirmed, not handed to the courier' : 'Nothing to send',
       onClick: () => openTab('confirmed'),
     },
     {
       label: 'Sales, last 7 days',
-      value: money(sum(sold)),
-      hint: `${sold.length} confirmed ${sold.length === 1 ? 'order' : 'orders'}`,
-      phoneHint: `${sold.length} confirmed`,
+      value: money(week.soldTotal),
+      hint: `${week.sold} confirmed ${week.sold === 1 ? 'order' : 'orders'}`,
+      phoneHint: `${week.sold} confirmed`,
       chart: (
         <span className="flex h-10 items-end gap-0.75 pb-0.5" role="img" aria-label="Sales per day this week">
           {daily.map((v, i) => (
@@ -129,7 +125,7 @@ function orderStats(orders: OrderView[], openTab: (tab: OrdersTab) => void): Sta
               // biome-ignore lint/suspicious/noArrayIndexKey: one bar per weekday, in a fixed order
               key={i}
               title={money(v)}
-              className={cn('w-1.5 rounded-xs', i === 6 ? 'bg-foreground' : 'bg-input')}
+              className={cn('w-1.5 rounded-xs', i === 6 ? 'bg-primary' : 'bg-primary/25')}
               style={{ height: `${Math.max(3, Math.round((v / top) * 36))}px` }}
             />
           ))}
@@ -138,23 +134,20 @@ function orderStats(orders: OrderView[], openTab: (tab: OrdersTab) => void): Sta
     },
     {
       label: 'Orders, last 7 days',
-      value: week.length,
+      value: week.count,
       hint: (
         <span className="flex items-center gap-2">
           <span className="flex h-1 max-w-30 flex-1 overflow-hidden rounded-full bg-muted">
-            <span
-              className="bg-muted-foreground/60"
-              style={{ width: `${week.length ? (byAi / week.length) * 100 : 0}%` }}
-            />
+            <span className="bg-primary" style={{ width: `${week.count ? (week.byAi / week.count) * 100 : 0}%` }} />
           </span>
           <span>
-            {byAi} of {week.length} placed by the AI
+            {week.byAi} of {week.count} placed by the AI
           </span>
         </span>
       ),
       phoneHint: (
         <span>
-          {byAi} of {week.length} by the AI
+          {week.byAi} of {week.count} by the AI
         </span>
       ),
     },
@@ -168,49 +161,71 @@ export function Orders() {
   const docked = useMediaQuery('(min-width: 1800px)')
   const phone = useIsMobile()
   const canUpdate = useAbility().can('update', 'Order')
-  const { data: orders = [], isPending, error } = useQuery(ordersQuery())
+  const { data: summary } = useQuery(ordersSummaryQuery)
   const { data: workspace } = useQuery(workspaceQuery)
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
+  const [query, setQuery] = useState('')
   const [acting, setActing] = useState<{ order: OrderView; action: OrderAction } | null>(null)
-  const [bulk, setBulk] = useState<'confirm' | 'cancel' | null>(null)
+  const [bulk, setBulk] = useState<{ kind: 'confirm' | 'cancel'; orders: OrderView[] } | null>(null)
+  // Orders read best grouped by day; once sorted by something else, groups would only break the list up.
+  const [sort] = useQueryState('sort')
+  // The server's count of matching orders, which sets how many pages the table has.
+  const [rowCount, setRowCount] = useState(0)
 
-  const open = orders.find((o) => o.number === openNumber)
   const setOpen = (number?: number) => navigate({ search: (prev) => ({ ...prev, order: number }), replace: true })
-  const openTab = (tab: OrdersTab) => {
-    setSelected([])
-    navigate({ search: (prev) => ({ ...prev, status: tab }) })
-  }
+  const openTab = (tab: OrdersTab) => navigate({ search: (prev) => ({ ...prev, status: tab }) })
+  const byStatus = summary?.byStatus ?? {}
+  const count = (tab: OrdersTab) =>
+    tab === 'all' ? Object.values(byStatus).reduce((n, c) => n + (c ?? 0), 0) : (byStatus[tab] ?? 0)
+  const currency = summary?.currency ?? workspace?.currency ?? 'USD'
 
-  const count = (tab: OrdersTab) => (tab === 'all' ? orders.length : orders.filter((o) => o.status === tab).length)
-  const query = search.trim().toLowerCase()
-  const digits = query.replace(/\D/g, '')
-  const visible = orders.filter(
-    (o) =>
-      (status === 'all' || o.status === status) &&
-      (!query ||
-        String(o.number).includes(query.replace('#', '')) ||
-        orderCustomer(o).toLowerCase().includes(query) ||
-        (digits.length > 2 && (o.phone ?? '').replace(/\D/g, '').includes(digits)) ||
-        o.lines.some((l) => lineName(l).toLowerCase().includes(query))),
+  const act = useCallback(
+    (order: OrderView, action: OrderAction) => (e?: MouseEvent) => {
+      e?.stopPropagation()
+      setActing({ order, action })
+    },
+    [],
   )
-  const groups: { label: string; orders: OrderView[] }[] = []
-  for (const o of visible) {
-    const label = dayLabel(o.createdAt)
-    const group = groups.find((g) => g.label === label)
-    if (group) group.orders.push(o)
-    else groups.push({ label, orders: [o] })
-  }
+  const columns = useMemo(() => orderColumns({ canUpdate, act }), [canUpdate, act])
+  const [rows, setRows] = useState<OrderView[]>([])
+  const { table, state } = useDataTable({
+    mode: 'server',
+    pageCount: Math.max(1, Math.ceil(rowCount / PAGE_SIZE)),
+    rowCount,
+    data: rows,
+    columns,
+    getRowId: (o) => o.id,
+    initialState: {
+      pagination: { pageIndex: 0, pageSize: PAGE_SIZE },
+      sorting: [{ id: 'placed', desc: true }],
+      columnPinning: { start: [], end: ['actions'] },
+    },
+  })
+  const grouped = !sort || sort.includes('"placed"')
+  const debounceSearch = useDebouncedCallback((value: string) => {
+    setQuery(value)
+    table.setPageIndex(0)
+  }, 300)
+  const {
+    data: page,
+    isPending,
+    isFetching,
+    error,
+  } = useQuery(ordersTableQuery(toTableQuery(state, query), status === 'all' ? undefined : status))
+  useEffect(() => {
+    if (!page) return
+    setRows(page.rows)
+    setRowCount(page.rowCount)
+  }, [page])
+  const shown = page?.rows ?? []
+  const { data: linked } = useQuery({
+    ...orderByNumberQuery(openNumber),
+    enabled: Boolean(openNumber) && !shown.some((o) => o.number === openNumber),
+  })
+  const open = shown.find((o) => o.number === openNumber) ?? linked ?? undefined
+  const pageTotal = page?.totals?.[currency]
 
-  const currency = mainCurrency(orders)
-  const selectedOrders = orders.filter((o) => selected.includes(o.id))
-  const selectedPending = selectedOrders.filter((o) => o.status === 'pending')
-  const selectedOpen = selectedOrders.filter((o) => o.status === 'pending' || o.status === 'confirmed')
-  const allSelected = visible.length > 0 && visible.every((o) => selected.includes(o.id))
-  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
-
-  async function runBulk(kind: 'confirm' | 'cancel') {
-    const list = kind === 'confirm' ? selectedPending : selectedOpen
+  async function runBulk(kind: 'confirm' | 'cancel', list: OrderView[]) {
     const fee = workspace?.deliveryFee ?? 0
     const failed: string[] = []
     for (const order of list) {
@@ -229,17 +244,15 @@ export function Orders() {
     if (done)
       toast.success(`${done} ${done === 1 ? 'order' : 'orders'} ${kind === 'confirm' ? 'confirmed' : 'cancelled'}`)
     if (failed.length) toast.error(failed.join('\n'))
-    setSelected([])
+    table.resetRowSelection()
     void queryClient.invalidateQueries({ queryKey: ['orders'] })
     void queryClient.invalidateQueries({ queryKey: ['products'] })
     invalidateConversations(queryClient)
   }
 
-  const act = (order: OrderView, action: OrderAction) => (e?: MouseEvent) => {
-    e?.stopPropagation()
-    setActing({ order, action })
-  }
-  const brandNew = !isPending && orders.length === 0
+  const brandNew = !isPending && count('all') === 0 && summary !== undefined
+  const bulkPending = bulk?.orders.filter((o) => o.status === 'pending') ?? []
+  const bulkOpen = bulk?.orders.filter((o) => o.status === 'pending' || o.status === 'confirmed') ?? []
 
   const detail = open && (
     <OrderDetail
@@ -250,6 +263,21 @@ export function Orders() {
     />
   )
 
+  const emptyState = (
+    <span className="flex flex-col items-center gap-1 py-6">
+      <span className="font-medium text-foreground">
+        {query ? 'No matching orders' : brandNew ? 'No orders yet' : 'Nothing here'}
+      </span>
+      <span className="max-w-105 text-pretty">
+        {query
+          ? `Nothing matches “${search}”.`
+          : brandNew
+            ? 'When a customer buys in chat, the AI places the order here for you to approve.'
+            : emptyText[status]}
+      </span>
+    </span>
+  )
+
   return (
     <div className="relative flex min-h-0 flex-1">
       <div className="@container/orders flex min-w-0 flex-1 flex-col overflow-y-auto text-[13px]">
@@ -258,15 +286,19 @@ export function Orders() {
           description="The AI places orders for you to confirm. Confirming takes the items off stock."
         />
 
-        {isPending && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" />}
-        {!isPending && orders.length > 0 && <StatStrip stats={orderStats(orders, openTab)} />}
+        {!summary && <Skeleton className="mx-4 h-24 rounded-lg md:mx-6" />}
+        {summary && count('all') > 0 && <StatStrip stats={orderStats(summary, openTab)} />}
 
         {!brandNew && (
-          <div className="sticky top-0 z-10 flex shrink-0 flex-col gap-2.5 bg-background px-4 pt-3 pb-2.5 md:flex-row md:items-center md:gap-3 md:px-7 md:pt-4 md:pb-3">
+          <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-2 md:flex-row md:items-center md:gap-3 md:px-6">
             <ViewTabs
               label="Order status"
               value={status}
-              onChange={openTab}
+              onChange={(tab) => {
+                table.resetRowSelection()
+                table.setPageIndex(0)
+                openTab(tab)
+              }}
               tabs={tabs.map((t) => ({ ...t, count: count(t.value), highlight: t.value === 'pending' }))}
               className="-mx-4 px-4 md:mx-0 md:px-0.5"
             />
@@ -275,92 +307,54 @@ export function Orders() {
               label="Search orders"
               placeholder="Order #, customer, phone or item"
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                debounceSearch(value)
+              }}
               className="md:w-70"
             />
           </div>
         )}
+        <DataTableFilterChips table={table} className="px-4 pb-2 md:px-6" />
 
-        {error && <p className="px-7 py-5 text-destructive">Could not load orders.</p>}
+        {error && <p className="px-6 py-5 text-destructive">Could not load orders.</p>}
 
-        {(brandNew || (!isPending && visible.length === 0)) && (
-          <div className="mx-4 my-2 flex flex-col items-center gap-3.5 rounded-xl border border-dashed border-input px-5 py-12 text-center md:mx-7 md:mb-7 md:py-16">
-            <span className="flex size-11 items-center justify-center rounded-[10px] bg-muted text-foreground">
-              <ShoppingBag className="size-5.5" />
-            </span>
-            <span className="text-[15px] font-semibold text-foreground">
-              {query ? 'No matching orders' : brandNew ? 'No orders yet' : 'Nothing here'}
-            </span>
-            <span className="-mt-1.5 max-w-105 text-pretty text-muted-foreground">
-              {query
-                ? `Nothing matches “${search}”.`
-                : brandNew
-                  ? 'When a customer buys in chat, the AI places the order here for you to approve. Confirming takes the items off stock and messages the customer.'
-                  : emptyText[status]}
-            </span>
-          </div>
-        )}
-
-        {visible.length > 0 && (
+        {
           <>
-            {/* Desktop: a table grouped by day. */}
-            <div className="hidden @min-[900px]/orders:block">
-              <div
-                className={cn(
-                  ROW_GRID,
-                  'sticky top-15 z-[9] h-8.5 items-center border-y bg-background px-7 text-xs text-muted-foreground',
-                )}
-              >
-                <span>
-                  <Checkbox
-                    aria-label="Select all orders shown"
-                    checked={allSelected}
-                    onCheckedChange={() => setSelected(allSelected ? [] : visible.map((o) => o.id))}
-                  />
-                </span>
-                <span>Order</span>
-                <span>Customer</span>
-                <span>Items</span>
-                <span className={WIDE_COL}>Deliver to</span>
-                <span className={PAY_COL}>Payment</span>
-                <span className="pe-6 text-end">Total</span>
-                <span>Status</span>
-                <span className={PAY_COL}>Placed</span>
-                <span>
-                  <span className="sr-only">Actions</span>
-                </span>
-              </div>
-              {groups.map((g) => (
-                <div key={g.label}>
-                  <div className="flex h-8 items-center gap-2 border-b bg-sidebar px-7 text-xs">
-                    <span className="font-semibold text-foreground">{g.label}</span>
+            {/* Desktop: one table, grouped by day while sorted by date. */}
+            <div className="hidden px-6 pb-6 @min-[900px]/orders:block">
+              <DataTable
+                table={table}
+                aria-label="Orders"
+                onRowClick={(o) => setOpen(o.number)}
+                isRowActive={(o) => o.number === openNumber}
+                groupBy={grouped ? (o) => periodLabel(o.createdAt) : undefined}
+                renderGroup={(label, rows) => (
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold text-foreground">{label}</span>
                     <span className="text-muted-foreground">
-                      {g.orders.length} {g.orders.length === 1 ? 'order' : 'orders'} ·{' '}
+                      {rows.length} {rows.length === 1 ? 'order' : 'orders'} ·{' '}
                       {formatMoney(
-                        g.orders.filter((o) => o.currency === currency).reduce((n, o) => n + o.total, 0),
+                        rows
+                          .filter((o) => o.currency === currency && o.status !== 'cancelled')
+                          .reduce((n, o) => n + o.total, 0),
                         currency,
                       )}
                     </span>
-                  </div>
-                  {g.orders.map((o) => (
-                    <OrderRow
-                      key={o.id}
-                      order={o}
-                      open={o.number === openNumber}
-                      selected={selected.includes(o.id)}
-                      canUpdate={canUpdate}
-                      onOpen={() => setOpen(o.number)}
-                      onToggle={() => toggle(o.id)}
-                      onAction={(a) => act(o, a)}
-                    />
-                  ))}
-                </div>
-              ))}
+                  </span>
+                )}
+                empty={emptyState}
+                noun={['order', 'orders']}
+                loading={isPending}
+                pending={isFetching && !isPending}
+                footerNote={pageTotal ? `${formatMoney(pageTotal, currency)} in total` : undefined}
+              />
             </div>
 
-            {/* Phones: one card per order. */}
-            <ul className="flex flex-col gap-2.5 px-4 pb-4 md:px-7 @min-[900px]/orders:hidden">
-              {visible.map((o) => (
+            {/* Phones: one card per order, from the same filtered rows. */}
+            <ul className="flex flex-col gap-2.5 px-4 pb-4 md:px-6 @min-[900px]/orders:hidden">
+              {shown.length === 0 && <li className="py-10 text-center text-muted-foreground">{emptyState}</li>}
+              {shown.map((o) => (
                 <OrderCardMobile
                   key={o.id}
                   order={o}
@@ -372,7 +366,7 @@ export function Orders() {
             </ul>
             <div className="h-18 shrink-0" />
           </>
-        )}
+        }
       </div>
 
       {docked && (
@@ -403,44 +397,53 @@ export function Orders() {
         </Sheet>
       )}
 
-      {selectedOrders.length > 0 && (
-        <div className="absolute start-1/2 bottom-5 z-20 hidden -translate-x-1/2 items-center gap-1.5 rounded-[10px] bg-foreground py-1.5 ps-3.5 pe-1.5 text-[13px] whitespace-nowrap text-background shadow-xl md:flex">
-          <span className="font-medium">{selectedOrders.length} selected</span>
-          <span className="me-2 opacity-70 tabular-nums">
-            {formatMoney(
-              selectedOrders.filter((o) => o.currency === currency).reduce((n, o) => n + o.total, 0),
-              currency,
-            )}
-          </span>
-          {canUpdate && selectedOpen.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setBulk('cancel')}
-              className="h-7 rounded-md px-2.5 font-medium opacity-85 hover:bg-background/10"
-            >
-              Cancel orders
-            </button>
-          )}
-          {canUpdate && selectedPending.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setBulk('confirm')}
-              className="inline-flex h-7 items-center gap-1.25 rounded-md bg-primary px-2.5 font-medium text-primary-foreground"
-            >
-              <Check className="size-3" />
-              Confirm {selectedPending.length}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setSelected([])}
-            aria-label="Clear selection"
-            className="flex size-7 items-center justify-center rounded-md opacity-70 hover:bg-background/10"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
+      {/* Selected orders: one floating bar with what can be done to all of them. */}
+      <table.Subscribe selector={(state) => state.rowSelection}>
+        {() => {
+          const picked = getVisibleSelectedRows(table).map((r) => r.original)
+          if (picked.length === 0) return null
+          const pending = picked.filter((o) => o.status === 'pending')
+          const openOnes = picked.filter((o) => o.status === 'pending' || o.status === 'confirmed')
+          return (
+            <div className="absolute start-1/2 bottom-5 z-20 hidden -translate-x-1/2 items-center gap-1.5 rounded-[10px] bg-foreground py-1.5 ps-3.5 pe-1.5 text-[13px] whitespace-nowrap text-background shadow-xl md:flex">
+              <span className="font-medium">{picked.length} selected</span>
+              <span className="me-2 opacity-70 tabular-nums">
+                {formatMoney(
+                  picked.filter((o) => o.currency === currency).reduce((n, o) => n + o.total, 0),
+                  currency,
+                )}
+              </span>
+              {canUpdate && openOnes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setBulk({ kind: 'cancel', orders: picked })}
+                  className="h-7 rounded-md px-2.5 font-medium opacity-85 hover:bg-background/10"
+                >
+                  Cancel orders
+                </button>
+              )}
+              {canUpdate && pending.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setBulk({ kind: 'confirm', orders: picked })}
+                  className="inline-flex h-7 items-center gap-1.25 rounded-md bg-primary px-2.5 font-medium text-primary-foreground"
+                >
+                  <Check className="size-3" />
+                  Confirm {pending.length}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => table.resetRowSelection()}
+                aria-label="Clear selection"
+                className="flex size-7 items-center justify-center rounded-md opacity-70 hover:bg-background/10"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )
+        }}
+      </table.Subscribe>
 
       {acting && <OrderActionDialog order={acting.order} action={acting.action} onClose={() => setActing(null)} />}
 
@@ -448,13 +451,13 @@ export function Orders() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {bulk === 'confirm'
-                ? `Confirm ${selectedPending.length} ${selectedPending.length === 1 ? 'order' : 'orders'}?`
-                : `Cancel ${selectedOpen.length} ${selectedOpen.length === 1 ? 'order' : 'orders'}?`}
+              {bulk?.kind === 'confirm'
+                ? `Confirm ${bulkPending.length} ${bulkPending.length === 1 ? 'order' : 'orders'}?`
+                : `Cancel ${bulkOpen.length} ${bulkOpen.length === 1 ? 'order' : 'orders'}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {bulk === 'confirm'
-                ? `Takes ${selectedPending.reduce((n, o) => n + itemCount(o), 0)} items off stock${
+              {bulk?.kind === 'confirm'
+                ? `Takes ${bulkPending.reduce((n, o) => n + itemCount(o), 0)} items off stock${
                     workspace?.deliveryFee
                       ? `, adds your ${formatMoney(workspace.deliveryFee, currency)} delivery charge`
                       : ''
@@ -465,16 +468,204 @@ export function Orders() {
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
             <AlertDialogAction
-              className={bulk === 'cancel' ? buttonVariants({ variant: 'destructive' }) : undefined}
-              onClick={() => bulk && void runBulk(bulk)}
+              className={bulk?.kind === 'cancel' ? buttonVariants({ variant: 'destructive' }) : undefined}
+              onClick={() => bulk && void runBulk(bulk.kind, bulk.kind === 'confirm' ? bulkPending : bulkOpen)}
             >
-              {bulk === 'confirm' ? 'Confirm orders' : 'Cancel orders'}
+              {bulk?.kind === 'confirm' ? 'Confirm orders' : 'Cancel orders'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
   )
+}
+
+type OrderColumnsOptions = {
+  canUpdate: boolean
+  act: (order: OrderView, action: OrderAction) => (e?: MouseEvent) => void
+}
+
+const PAYMENT_OPTIONS = [
+  { label: 'Paid', value: 'paid' },
+  { label: 'Part paid', value: 'partial' },
+  { label: 'Unpaid', value: 'unpaid' },
+]
+
+/** The orders table: what each column shows, sorts by and filters on. */
+function orderColumns({ canUpdate, act }: OrderColumnsOptions): ColumnDef<DataTableFeatures, OrderView>[] {
+  const head =
+    (label: string) =>
+    ({ column }: { column: Column<DataTableFeatures, OrderView> }) => (
+      <DataTableColumnHeader column={column} label={label} />
+    )
+  return [
+    getDataTableSelectColumn<OrderView>(),
+    {
+      id: 'number',
+      accessorKey: 'number',
+      header: head('Order'),
+      size: 92,
+      meta: { label: 'Order #', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => (
+        <span className="flex items-baseline gap-1.5">
+          <span className="font-medium text-foreground tabular-nums">#{row.original.number}</span>
+          {row.original.createdBy === 'ai' && <span className="text-[11px] text-muted-foreground">AI</span>}
+        </span>
+      ),
+    },
+    {
+      id: 'customer',
+      accessorFn: (o) => orderCustomer(o),
+      header: head('Customer'),
+      size: 220,
+      meta: { label: 'Customer', variant: 'text' },
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const o = row.original
+        const name = orderCustomer(o)
+        return (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ContactAvatar
+              name={name}
+              channel={o.channel ?? undefined}
+              size="sm"
+              className="[&>span:first-child]:size-7"
+            />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate font-medium text-foreground">{name}</span>
+              <span className="truncate text-xs text-muted-foreground">{o.phone ?? o.contact.phone}</span>
+            </span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'items',
+      accessorFn: (o) => itemsText(o),
+      header: 'Items',
+      enableSorting: false,
+      size: 300,
+      cell: ({ row }) => {
+        const o = row.original
+        const [first, ...rest] = o.lines
+        if (!first) return null
+        return (
+          <span className="flex min-w-0 items-center gap-2">
+            <Thumbs order={o} size="size-6" />
+            <span className="truncate">
+              {first.quantity > 1 && <span className="text-muted-foreground">{first.quantity} × </span>}
+              {lineName(first)}
+              {rest.length > 0 && <span className="text-muted-foreground"> +{rest.length}</span>}
+            </span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'deliverTo',
+      accessorFn: (o) => deliverTo(o).city,
+      header: head('Deliver to'),
+      size: 170,
+      meta: { label: 'Deliver to', variant: 'text' },
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const place = deliverTo(row.original)
+        return (
+          <span className="block truncate">
+            {place.area}
+            {place.city && place.city !== place.area && <span className="text-muted-foreground">, {place.city}</span>}
+          </span>
+        )
+      },
+    },
+    {
+      id: 'payment',
+      accessorKey: 'paymentStatus',
+      header: head('Payment'),
+      size: 150,
+      meta: { label: 'Payment', variant: 'multiSelect', options: PAYMENT_OPTIONS },
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const pay = paymentInfo(row.original)
+        return (
+          <span className="flex min-w-0 items-center gap-1.5" title={pay.note}>
+            <span
+              className={cn('size-1.5 shrink-0 rounded-full', pay.paid ? 'bg-success' : 'bg-faint-foreground/60')}
+            />
+            <span className="truncate">{pay.label}</span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'total',
+      accessorKey: 'total',
+      header: ({ column }) => <DataTableColumnHeader column={column} label="Total" align="end" />,
+      size: 120,
+      meta: { label: 'Total', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const o = row.original
+        return (
+          <span
+            className={cn(
+              'block text-end whitespace-nowrap tabular-nums',
+              o.status === 'cancelled' ? 'text-muted-foreground line-through' : 'font-medium text-foreground',
+            )}
+          >
+            {formatMoney(o.total, o.currency)}
+          </span>
+        )
+      },
+    },
+    {
+      id: 'status',
+      accessorKey: 'status',
+      header: head('Status'),
+      size: 116,
+      cell: ({ row }) => <StatusPill status={row.original.status} />,
+    },
+    {
+      id: 'placed',
+      accessorKey: 'createdAt',
+      header: head('Placed'),
+      size: 110,
+      meta: { label: 'Placed', variant: 'dateRange' },
+      enableColumnFilter: true,
+      cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{ago(row.original.createdAt)}</span>,
+    },
+    {
+      id: 'actions',
+      size: 196,
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => {
+        const o = row.original
+        return (
+          <span className="flex justify-end gap-1">
+            {canUpdate && o.status === 'pending' && (
+              <>
+                <Button size="xs" variant="outline" className="h-7 px-2.25" onClick={act(o, 'cancel')}>
+                  Cancel
+                </Button>
+                <Button size="xs" className="h-7 px-2.5" onClick={act(o, 'confirm')}>
+                  <Check data-icon="inline-start" />
+                  Confirm
+                </Button>
+              </>
+            )}
+            {canUpdate && o.status === 'confirmed' && (
+              <Button size="xs" variant="outline" className="h-7 px-2.25" onClick={act(o, 'fulfill')}>
+                <Truck data-icon="inline-start" />
+                Mark shipped
+              </Button>
+            )}
+          </span>
+        )
+      },
+    },
+  ]
 }
 
 function PlacedBy({ order }: { order: OrderView }) {
@@ -514,122 +705,6 @@ function ItemsCell({ order, thumb }: { order: OrderView; thumb: string }) {
         </span>
       </span>
     </span>
-  )
-}
-
-function OrderRow({
-  order,
-  open,
-  selected,
-  canUpdate,
-  onOpen,
-  onToggle,
-  onAction,
-}: {
-  order: OrderView
-  open: boolean
-  selected: boolean
-  canUpdate: boolean
-  onOpen: () => void
-  onToggle: () => void
-  onAction: (action: OrderAction) => (e?: MouseEvent) => void
-}) {
-  const name = orderCustomer(order)
-  const pay = paymentInfo(order)
-  const place = deliverTo(order)
-  const cancelled = order.status === 'cancelled'
-
-  return (
-    // The row opens the order; the checkbox, order number and buttons inside are real controls.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users open the order with the #number button
-    // biome-ignore lint/a11y/noStaticElementInteractions: a click anywhere on the row is a shortcut, not the only way in
-    <div
-      onClick={onOpen}
-      className={cn(
-        ROW_GRID,
-        'min-h-14 cursor-pointer items-center border-b px-7 transition-colors hover:bg-accent',
-        open ? 'bg-accent' : selected && 'bg-primary/10',
-        cancelled && 'text-muted-foreground',
-      )}
-    >
-      <span className="flex">
-        <Checkbox
-          aria-label={`Select order #${order.number}`}
-          checked={selected}
-          onCheckedChange={onToggle}
-          onClick={(e) => e.stopPropagation()}
-        />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpen()
-          }}
-          className="self-start font-semibold text-foreground tabular-nums outline-none hover:underline focus-visible:underline"
-        >
-          #{order.number}
-        </button>
-        <PlacedBy order={order} />
-      </span>
-      <span className="flex min-w-0 items-center gap-2.5">
-        <ContactAvatar
-          name={name}
-          channel={order.channel ?? undefined}
-          size="sm"
-          className="[&>span:first-child]:size-7"
-        />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-foreground">{name}</span>
-          <span className="truncate text-xs text-muted-foreground">{order.phone ?? order.contact.phone}</span>
-        </span>
-      </span>
-      <span className="min-w-0">
-        <ItemsCell order={order} thumb="size-7" />
-      </span>
-      <span className={cn(WIDE_COL, 'min-w-0 flex-col')}>
-        <span className="truncate">{place.area}</span>
-        <span className="truncate text-xs text-muted-foreground">{place.city}</span>
-      </span>
-      <span className={cn(PAY_COL, 'min-w-0 flex-col')}>
-        <span className="truncate">{pay.label}</span>
-        <span className={cn('truncate text-xs', pay.paid ? 'text-success-foreground' : 'text-muted-foreground')}>
-          {pay.note}
-        </span>
-      </span>
-      <span
-        className={cn(
-          'pe-6 text-end whitespace-nowrap tabular-nums',
-          cancelled ? 'line-through' : 'font-semibold text-foreground',
-        )}
-      >
-        {formatMoney(order.total, order.currency)}
-      </span>
-      <span>
-        <StatusPill status={order.status} />
-      </span>
-      <span className={cn(PAY_COL, 'whitespace-nowrap text-muted-foreground')}>{ago(order.createdAt)}</span>
-      <span className="flex justify-end gap-1">
-        {canUpdate && order.status === 'pending' && (
-          <>
-            <Button size="xs" variant="outline" className="h-7 px-2.25" onClick={onAction('cancel')}>
-              Cancel order
-            </Button>
-            <Button size="xs" className="h-7 px-2.5" onClick={onAction('confirm')}>
-              <Check data-icon="inline-start" />
-              Confirm
-            </Button>
-          </>
-        )}
-        {canUpdate && order.status === 'confirmed' && (
-          <Button size="xs" variant="outline" className="h-7 px-2.25" onClick={onAction('fulfill')}>
-            <Truck data-icon="inline-start" />
-            Mark shipped
-          </Button>
-        )}
-      </span>
-    </div>
   )
 }
 

@@ -42,6 +42,7 @@ export * from './routing.ts'
 export * from './schema.ts'
 export * from './secrets.ts'
 export * from './shops.ts'
+export * from './table-query.ts'
 export { currentShopId, inShop, requireShopId } from './tenant.ts'
 export * from './usage.ts'
 export { schema }

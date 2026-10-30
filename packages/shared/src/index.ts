@@ -2085,6 +2085,72 @@ export type ConnectorCall = {
   createdAt: string
 }
 
+/**
+ * One page of a server-side table: what the browser asks for. Filter operators match the table's (Dice UI's)
+ * names, so a column filter goes to the server as it is. Dates travel as millisecond timestamps, already turned
+ * into whole days in the viewer's time zone.
+ */
+export const TABLE_OPERATORS = [
+  'iLike',
+  'notILike',
+  'eq',
+  'ne',
+  'inArray',
+  'notInArray',
+  'isEmpty',
+  'isNotEmpty',
+  'lt',
+  'lte',
+  'gt',
+  'gte',
+  'isBetween',
+] as const
+export type TableOperator = (typeof TABLE_OPERATORS)[number]
+
+export const tableQuery = z.object({
+  page: z.number().int().min(1).default(1),
+  perPage: z.number().int().min(1).max(100).default(50),
+  search: z.string().trim().max(200).optional(),
+  sort: z
+    .array(z.object({ id: z.string().max(40), desc: z.boolean() }))
+    .max(3)
+    .default([]),
+  filters: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        operator: z.enum(TABLE_OPERATORS),
+        value: z.union([z.string().max(200), z.array(z.string().max(200)).max(50)]),
+      }),
+    )
+    .max(20)
+    .default([]),
+})
+export type TableQuery = z.infer<typeof tableQuery>
+export type TableQueryInput = z.input<typeof tableQuery>
+
+/** Reads `?q=` (the query as JSON); anything unreadable is the first page with nothing applied. */
+export function parseTableQuery(raw: string | undefined): TableQuery {
+  try {
+    const parsed = tableQuery.safeParse(raw ? JSON.parse(raw) : {})
+    if (parsed.success) return parsed.data
+  } catch {
+    // fall through
+  }
+  return tableQuery.parse({})
+}
+
+export type TablePage<TRow, TTotals = undefined> = { rows: TRow[]; rowCount: number; totals?: TTotals }
+
+/** The Orders page's headline numbers, worked out over every order (not just the page shown). */
+export type OrdersSummary = {
+  currency: string
+  pending: { count: number; total: number; oldestAt: string | null }
+  toShip: { count: number; total: number }
+  week: { count: number; byAi: number; sold: number; soldTotal: number; daily: number[] }
+  byStatus: Partial<Record<OrderStatus, number>>
+}
+
 /** The most products a catalogue source mirrors. */
 export const MAX_SYNC_PRODUCTS = 5000
 

@@ -73,6 +73,7 @@ import type {
   OnboardingStatus,
   OrderActionBody,
   OrderStatus,
+  OrdersSummary,
   OrderView,
   OwnerQuestion,
   PaymentMethodInput,
@@ -100,6 +101,8 @@ import type {
   SocialCommentItem,
   SocialPost,
   SystemCheck,
+  TablePage,
+  TableQueryInput,
   TeamMember,
   TelegramStatus,
   TrackingBody,
@@ -113,7 +116,7 @@ import type {
   VariantInput,
   WorkspaceSettings,
 } from '@omni/shared'
-import { type QueryClient, queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import type { z } from 'zod'
 import { getShopId } from './shop'
@@ -478,6 +481,33 @@ export const ordersQuery = (status?: OrderStatus) =>
     queryKey: ['orders', 'list', status ?? 'all'],
     queryFn: () => request<OrderView[]>(`/orders${status ? `?status=${status}` : ''}`),
     refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+/** One page of the Orders table, filtered, searched and sorted on the server. Old rows stay while the next load. */
+export const ordersTableQuery = (q: TableQueryInput, status?: OrderStatus) =>
+  queryOptions({
+    queryKey: ['orders', 'table', status ?? 'all', q],
+    queryFn: () =>
+      request<TablePage<OrderView, Record<string, number>>>(
+        `/orders/table?${new URLSearchParams({ q: JSON.stringify(q), ...(status ? { status } : {}) })}`,
+      ),
+    placeholderData: keepPreviousData,
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+/** The Orders page's headline numbers and tab counts, over every order. */
+export const ordersSummaryQuery = queryOptions({
+  queryKey: ['orders', 'summary'],
+  queryFn: () => request<OrdersSummary>('/orders/summary'),
+  refetchInterval: LIVE_INTERVAL_MS,
+})
+
+/** One order by its number, for a link that opens an order not on the current page. */
+export const orderByNumberQuery = (number: number | undefined) =>
+  queryOptions({
+    queryKey: ['orders', 'number', number],
+    queryFn: async () => (await request<OrderView[]>(`/orders?number=${number}`))[0] ?? null,
+    enabled: Boolean(number),
   })
 
 export const orderCountsQuery = queryOptions({

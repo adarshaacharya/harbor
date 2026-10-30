@@ -4,6 +4,7 @@ import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
 import {
   ArrowLeft,
+  BookmarkCheck,
   Bot,
   Check,
   ChevronDown,
@@ -495,15 +496,7 @@ function MessageRow({
   subject?: string
   onExplain?: () => void
 }) {
-  if (m.senderType === 'system') {
-    return (
-      <div className="my-3 flex justify-center">
-        <span className="max-w-[90%] rounded-full bg-muted px-3 py-1 text-center text-xs text-muted-foreground">
-          {m.content} · {format(new Date(m.createdAt), 'h:mm a')}
-        </span>
-      </div>
-    )
-  }
+  if (m.senderType === 'system') return <SystemLine message={m} />
 
   if (m.isPrivate) {
     return (
@@ -587,6 +580,62 @@ function MessageRow({
             <span className={cn(failed && 'font-medium text-destructive')}>· {deliveryText[m.status] ?? m.status}</span>
           )}
         </span>
+      )}
+    </div>
+  )
+}
+
+/** Activity lines that read "Label: details", shown with a friendlier label. */
+const SYSTEM_LABELS: Record<string, string> = { 'AI remembered': 'Saved to customer' }
+
+/**
+ * Something that happened in the chat (memory saved, chat assigned…): one quiet line. A list of details ("name …
+ * · phone …") opens on click, so nothing is cut off.
+ */
+function SystemLine({ message: m }: { message: MessageItem }) {
+  const [open, setOpen] = useState(false)
+  const split = m.content.match(/^([^:]{2,40}):\s+(.+)$/s)
+  const label = split ? (SYSTEM_LABELS[split[1] ?? ''] ?? split[1]) : null
+  const items = split?.[2]?.split(' · ').filter(Boolean) ?? []
+  const Icon = split?.[1] === 'AI remembered' ? BookmarkCheck : Info
+  const time = format(new Date(m.createdAt), 'h:mm a')
+
+  if (!label || items.length < 2) {
+    return (
+      <div className="my-2.5 flex justify-center px-6">
+        <p className="flex max-w-[88%] items-start gap-1.5 text-center text-xs text-muted-foreground">
+          <Icon className="mt-px size-3.5 shrink-0 text-faint-foreground" />
+          <span className="text-pretty">
+            {label && <span className="font-medium text-foreground/80">{label} </span>}
+            {split ? split[2] : m.content}
+            <span className="text-faint-foreground"> · {time}</span>
+          </span>
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="my-2.5 flex flex-col items-center gap-1.5 px-6">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+      >
+        <Icon className="size-3.5 text-faint-foreground" />
+        <span className="font-medium text-foreground/80">{label}</span>
+        <span>· {items.length} details</span>
+        <span className="text-faint-foreground">· {time}</span>
+        <ChevronDown className={cn('size-3 text-faint-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul className="flex max-w-[88%] flex-wrap justify-center gap-1">
+          {items.map((item) => (
+            <li key={item} className="rounded-md border bg-background px-2 py-0.5 text-xs text-foreground">
+              {item}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

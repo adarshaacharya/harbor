@@ -12,7 +12,9 @@ import {
   listOrders,
   markOrderPaid,
   OrderError,
+  ordersSummary,
   placeOrder,
+  queryOrders,
   setOrderTracking,
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
@@ -23,6 +25,7 @@ import {
   createOrderBody,
   fulfillOrderBody,
   ORDER_STATUSES,
+  parseTableQuery,
   trackingBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
@@ -37,9 +40,28 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   app.get(
     '/',
-    zValidator('query', z.object({ status: z.enum(ORDER_STATUSES).optional(), contactId: z.uuid().optional() })),
+    zValidator(
+      'query',
+      z.object({
+        status: z.enum(ORDER_STATUSES).optional(),
+        contactId: z.uuid().optional(),
+        number: z.coerce.number().int().positive().optional(),
+      }),
+    ),
     async (c) => c.json(await listOrders(db, c.req.valid('query'))),
   )
+
+  // The Orders table: one page, filtered, searched and sorted in the database. `q` is the table query as JSON.
+  app.get(
+    '/table',
+    zValidator('query', z.object({ q: z.string().max(4000).optional(), status: z.enum(ORDER_STATUSES).optional() })),
+    async (c) => {
+      const { q, status } = c.req.valid('query')
+      return c.json(await queryOrders(db, parseTableQuery(q), { status }))
+    },
+  )
+
+  app.get('/summary', async (c) => c.json(await ordersSummary(db)))
 
   app.get('/counts', async (c) => c.json(await countOrdersByStatus(db)))
 

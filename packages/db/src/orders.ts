@@ -1,5 +1,13 @@
-import { formatMoney, type OrderEvent, type OrderStatus, type OrderView } from '@omni/shared'
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import {
+  formatMoney,
+  type OrderEvent,
+  type OrderStatus,
+  type OrdersSummary,
+  type OrderView,
+  type TablePage,
+  type TableQuery,
+} from '@omni/shared'
+import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
@@ -15,6 +23,7 @@ import {
   productVariants,
   workspaceSettings,
 } from './schema.ts'
+import { type FilterFields, likePattern, tableOffset, tableOrderBy, tableWhere } from './table-query.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -306,7 +315,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
 
 export async function listOrders(
   db: Db,
-  filter: { status?: OrderStatus; contactId?: string; ids?: string[]; limit?: number } = {},
+  filter: { status?: OrderStatus; contactId?: string; ids?: string[]; number?: number; limit?: number } = {},
 ) {
   if (filter.ids?.length === 0) return []
   const rows = await db
@@ -318,6 +327,7 @@ export async function listOrders(
         filter.status ? eq(orders.status, filter.status) : undefined,
         filter.contactId ? eq(orders.contactId, filter.contactId) : undefined,
         filter.ids ? inArray(orders.id, filter.ids) : undefined,
+        filter.number ? eq(orders.number, filter.number) : undefined,
       ),
     )
     .orderBy(desc(orders.createdAt))
@@ -332,6 +342,139 @@ export async function getOrder(db: Db, id: string) {
     .innerJoin(contacts, eq(contacts.id, orders.contactId))
     .where(eq(orders.id, id))
   return (await toViews(db, rows))[0]
+}
+
+const orderCustomer = sql`coalesce(nullif(${orders.customerName}, ''), ${contacts.name})`
+
+/** What the Orders table can filter on, by column id. */
+const ORDER_FIELDS: FilterFields = {
+  number: { variant: 'number', sql: orders.number },
+  customer: { variant: 'text', sql: orderCustomer },
+  deliverTo: { variant: 'text', sql: sql`concat_ws(', ', ${orders.address}, ${orders.city})` },
+  payment: { variant: 'select', sql: orders.paymentStatus },
+  total: { variant: 'number', sql: orders.total },
+  status: { variant: 'select', sql: orders.status },
+  placed: { variant: 'date', sql: orders.createdAt },
+  placedBy: { variant: 'select', sql: orders.createdBy },
+}
+const ORDER_SORT = {
+  number: orders.number,
+  customer: sql`lower(${orderCustomer})`,
+  deliverTo: sql`lower(coalesce(${orders.city}, ${orders.address}))`,
+  payment: orders.paymentStatus,
+  total: orders.total,
+  status: orders.status,
+  placed: orders.createdAt,
+}
+
+/**
+ * One page of orders for the Orders table: search (order #, customer, phone, item), column filters and sort, run
+ * in the database, with the total count and money per currency over every matching order (cancelled left out).
+ */
+export async function queryOrders(
+  db: Db,
+  q: TableQuery,
+  scope: { status?: OrderStatus } = {},
+): Promise<TablePage<OrderView, Record<string, number>>> {
+  const term = q.search?.trim() ?? ''
+  const digits = term.replace(/\D/g, '')
+  const search = term
+    ? or(
+        sql`${orders.number}::text = ${term.replace(/^#/, '')}`,
+        sql`${orderCustomer} ilike ${likePattern(term)}`,
+        digits.length > 2
+          ? sql`regexp_replace(coalesce(${orders.phone}, ${contacts.phone}, ''), '\\D', '', 'g') like ${`%${digits}%`}`
+          : undefined,
+        sql`exists (select 1 from ${orderItems} i where i.order_id = ${orders.id}
+          and (i.product_name ilike ${likePattern(term)} or i.variant_label ilike ${likePattern(term)}))`,
+      )
+    : undefined
+  const where = and(
+    scope.status ? eq(orders.status, scope.status) : undefined,
+    search,
+    tableWhere(ORDER_FIELDS, q.filters),
+  )
+  const [rows, counted, totals] = await Promise.all([
+    db
+      .select({ order: orders, contact: contacts })
+      .from(orders)
+      .innerJoin(contacts, eq(contacts.id, orders.contactId))
+      .where(where)
+      .orderBy(...tableOrderBy(ORDER_SORT, q.sort, [desc(orders.createdAt), desc(orders.id)]))
+      .limit(q.perPage)
+      .offset(tableOffset(q)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .innerJoin(contacts, eq(contacts.id, orders.contactId))
+      .where(where),
+    db
+      .select({
+        currency: orders.currency,
+        total: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'cancelled'), 0)::float`,
+      })
+      .from(orders)
+      .innerJoin(contacts, eq(contacts.id, orders.contactId))
+      .where(where)
+      .groupBy(orders.currency),
+  ])
+  return {
+    rows: await toViews(db, rows),
+    rowCount: counted[0]?.count ?? 0,
+    totals: Object.fromEntries(totals.map((t) => [t.currency, t.total])),
+  }
+}
+
+/** The Orders page's headline numbers over every order, in the shop's currency. */
+export async function ordersSummary(db: Db): Promise<OrdersSummary> {
+  const [settings] = await db.select({ currency: workspaceSettings.currency }).from(workspaceSettings)
+  const currency = settings?.currency ?? 'USD'
+  const week = sql`${orders.createdAt} > now() - interval '7 days'`
+  const sold = sql`${week} and ${orders.status} in ('confirmed', 'fulfilled')`
+  const inCurrency = sql`${orders.currency} = ${currency}`
+  const [[totals], daily, byStatus] = await Promise.all([
+    db
+      .select({
+        pendingCount: sql<number>`count(*) filter (where ${orders.status} = 'pending')::int`,
+        pendingTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} = 'pending' and ${inCurrency}), 0)::float`,
+        pendingOldest: sql<string | null>`min(${orders.createdAt}) filter (where ${orders.status} = 'pending')`,
+        shipCount: sql<number>`count(*) filter (where ${orders.status} = 'confirmed')::int`,
+        shipTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} = 'confirmed' and ${inCurrency}), 0)::float`,
+        weekCount: sql<number>`count(*) filter (where ${week} and ${orders.status} <> 'cancelled')::int`,
+        weekAi: sql<number>`count(*) filter (where ${week} and ${orders.status} <> 'cancelled' and ${orders.createdBy} = 'ai')::int`,
+        soldCount: sql<number>`count(*) filter (where ${sold})::int`,
+        soldTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${sold} and ${inCurrency}), 0)::float`,
+      })
+      .from(orders),
+    db
+      .select({
+        daysAgo: sql<number>`least(6, floor(extract(epoch from now() - ${orders.createdAt}) / 86400))::int`,
+        total: sql<number>`sum(${orders.total})::float`,
+      })
+      .from(orders)
+      .where(and(sold, inCurrency))
+      .groupBy(sql`1`),
+    countOrdersByStatus(db),
+  ])
+  const days = Array.from({ length: 7 }, () => 0)
+  for (const d of daily) days[6 - d.daysAgo] = (days[6 - d.daysAgo] ?? 0) + d.total
+  return {
+    currency,
+    pending: {
+      count: totals?.pendingCount ?? 0,
+      total: totals?.pendingTotal ?? 0,
+      oldestAt: totals?.pendingOldest ? new Date(totals.pendingOldest).toISOString() : null,
+    },
+    toShip: { count: totals?.shipCount ?? 0, total: totals?.shipTotal ?? 0 },
+    week: {
+      count: totals?.weekCount ?? 0,
+      byAi: totals?.weekAi ?? 0,
+      sold: totals?.soldCount ?? 0,
+      soldTotal: totals?.soldTotal ?? 0,
+      daily: days,
+    },
+    byStatus,
+  }
 }
 
 export async function countOrdersByStatus(db: Db) {
