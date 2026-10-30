@@ -46,6 +46,7 @@ import { qualityRoutes } from './routes/quality.ts'
 import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { routineRoutes } from './routes/routines.ts'
+import { secretRoutes } from './routes/secrets.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
 import { systemRoutes } from './routes/system.ts'
@@ -173,6 +174,7 @@ const requireSession = createMiddleware<AuthEnv>(async (c, next) => {
   const user = { id: session.user.id, name: session.user.name, email: session.user.email, role: shop?.role ?? 'agent' }
   c.set('user', user)
   c.set('shops', shops)
+  c.set('sessionId', session.session.id)
   c.set('ability', defineAbilityFor(shop ? user : null))
   if (!shop) {
     if (c.req.path.startsWith('/api/shops')) return next()
@@ -187,6 +189,7 @@ app.use('/ws', requireSession)
 app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
 app.route('/api/me', meRoutes({ db }))
+app.route('/api/secrets', secretRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))

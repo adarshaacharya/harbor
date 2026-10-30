@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
 import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@omni/channels'
-import { conversations, type Db, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
+import { conversations, type Db, decryptSecret, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
 import {
   connectEmailBody,
   connectMetaBody,
@@ -96,10 +96,18 @@ export function inboxRoutes({ db }: { db: Db }) {
   app.post('/email', can('create', 'Inbox'), zValidator('json', connectEmailBody), async (c) => {
     const body = c.req.valid('json')
     const address = body.address.toLowerCase()
+    const [existing] = await db
+      .select()
+      .from(inboxes)
+      .where(sql`${inboxes.channel} = 'email' and ${inboxes.externalAccountId} = ${address}`)
+    // Changing a connected mailbox without typing the password again keeps the saved one.
+    const saved = (existing?.config as EmailInboxConfig | undefined)?.passwordEncrypted
+    const password = body.password || (saved ? decryptSecret(saved) : '')
+    if (!password) return c.json({ error: 'Enter the password' }, 422)
     const account: EmailAccount = {
       address,
       username: body.username || address,
-      password: body.password,
+      password,
       fromName: body.fromName || undefined,
       imap: body.imap,
       smtp: body.smtp,
@@ -107,14 +115,10 @@ export function inboxRoutes({ db }: { db: Db }) {
     const problem = await verifyEmailAccount(account)
     if (problem) return c.json({ error: problem }, 422)
 
-    const [existing] = await db
-      .select()
-      .from(inboxes)
-      .where(sql`${inboxes.channel} = 'email' and ${inboxes.externalAccountId} = ${address}`)
     const config: EmailInboxConfig = {
       address,
       username: account.username,
-      passwordEncrypted: encryptSecret(body.password),
+      passwordEncrypted: encryptSecret(password),
       fromName: account.fromName,
       imap: body.imap,
       smtp: body.smtp,
@@ -134,7 +138,15 @@ export function inboxRoutes({ db }: { db: Db }) {
   // A shop's own WhatsApp number, Page or Instagram account, with its own token. Meta is asked first, so a
   // wrong ID or token is caught here. An account another shop connected cannot be taken over.
   app.post('/meta', can('create', 'Inbox'), zValidator('json', connectMetaBody), async (c) => {
-    const { channel, accountId, accessToken, businessAccountId } = c.req.valid('json')
+    const { channel, accountId, businessAccountId, ...body } = c.req.valid('json')
+    // Reconnecting without pasting a new token keeps the saved one.
+    const [before] = await db
+      .select({ config: inboxes.config })
+      .from(inboxes)
+      .where(sql`${inboxes.channel} = ${channel} and ${inboxes.externalAccountId} = ${accountId}`)
+    const saved = (before?.config as MetaInboxConfig | undefined)?.accessTokenEncrypted
+    const accessToken = body.accessToken || (saved ? decryptSecret(saved) : '')
+    if (!accessToken) return c.json({ error: 'Paste the access token' }, 422)
     let name: string
     try {
       name = await verifyMetaAccount(channel, accountId, { accessToken, businessAccountId })

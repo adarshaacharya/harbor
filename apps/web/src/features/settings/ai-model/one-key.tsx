@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, KeyRound, Minus, Zap } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
+import { SecretValue } from '@/components/secret-value'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -414,7 +415,7 @@ export function OneKeyPanel({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-medium">{service.label}</span>
-          <span className="truncate text-sm text-muted-foreground">Key ending {settings.apiKeyHint}</span>
+          <span className="truncate text-sm text-muted-foreground">One key for every job</span>
         </span>
         {save.isPending && <Spinner className="text-muted-foreground" />}
         {canEdit && (
@@ -424,6 +425,8 @@ export function OneKeyPanel({
         )}
       </div>
       <div className="grid gap-x-4 gap-y-3 px-4 py-4 sm:grid-cols-[7rem_1fr] sm:items-center">
+        <span className="text-sm font-medium">Key</span>
+        <SecretValue secret={{ name: 'ai.writing' }} hint={settings.apiKeyHint} label="AI key" />
         {JOBS.map((job) => (
           <Fragment key={job.job}>
             <label htmlFor={`job-${job.job}`} className="text-sm font-medium">
@@ -602,6 +605,9 @@ export function DecisionsPick({
             ? 'Fast and very cheap, so messages like “ok” skip your costlier model.'
             : 'Runs on your key. A small model is cheapest; Jev is faster and cheaper still.'}
       </p>
+      {value === JEV && settings.checksKeyHint && (
+        <SecretValue secret={{ name: 'ai.decisions' }} hint={settings.checksKeyHint} label="Decisions key" />
+      )}
       {value === JEV && !settings.checksKeyHint && canEdit && <JevKeyForm />}
     </div>
   )

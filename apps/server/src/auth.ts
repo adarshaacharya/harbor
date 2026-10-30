@@ -165,6 +165,12 @@ export const auth = betterAuth({
       emailAlerts: { type: 'boolean', defaultValue: true, input: true, required: false },
     },
   },
+  session: {
+    additionalFields: {
+      // Set by /api/secrets/confirm only, never from the browser.
+      confirmedAt: { type: 'date', required: false, input: false },
+    },
+  },
   // The Vite dev server proxies the API, so its origin must be trusted in development.
   trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173'],
   plugins: [
@@ -278,6 +284,8 @@ export type AuthEnv = {
     shop?: ShopSummary
     /** Every shop they belong to. */
     shops: ShopSummary[]
+    /** The sign-in this request came from (Better Auth session id). */
+    sessionId: string
   }
 }
 export const needsSetup = async () => (await countUsers()) === 0

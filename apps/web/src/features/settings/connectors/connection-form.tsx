@@ -3,10 +3,13 @@ import { useStore } from '@tanstack/react-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { createConnector, updateConnector } from '@/lib/api'
 
 const AUTH = [
@@ -22,6 +25,7 @@ const form = connectorBody.extend({ authHeader: z.string().max(80), secret: z.st
  * key shows up here, not later in a chat.
  */
 export function ConnectionForm({ connector, onSaved }: { connector?: ConnectorItem; onSaved?: () => void }) {
+  const [editingKey, setEditingKey] = useState(false)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const save = useMutation({
@@ -78,15 +82,22 @@ export function ConnectionForm({ connector, onSaved }: { connector?: ConnectorIt
             {(field) => <field.TextField label="Header name" placeholder="X-Api-Key" maxLength={80} />}
           </f.AppField>
         )}
-        {auth !== 'none' && (
+        {auth !== 'none' && connector?.hasSecret && !editingKey && (
+          <div className="flex flex-col gap-1.5">
+            <Label>Key</Label>
+            <SecretValue
+              secret={{ name: 'connector.key', id: connector.id }}
+              label="key"
+              onEdit={(current) => {
+                f.setFieldValue('secret', current)
+                setEditingKey(true)
+              }}
+            />
+          </div>
+        )}
+        {auth !== 'none' && (!connector?.hasSecret || editingKey) && (
           <f.AppField name="secret">
-            {(field) => (
-              <field.PasswordField
-                label="Key"
-                placeholder={connector?.hasSecret ? 'Saved · type to replace' : 'Paste the key'}
-                description="Kept encrypted. It's never shown again."
-              />
-            )}
+            {(field) => <field.PasswordField label="Key" placeholder="Paste the key" />}
           </f.AppField>
         )}
         <f.FormError error={save.error} />

@@ -39,6 +39,8 @@ export const sessions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     impersonatedBy: text('impersonated_by'),
     activeOrganizationId: text('active_organization_id'),
+    /** When this sign-in last confirmed the password; showing saved keys needs it within 15 minutes. */
+    confirmedAt: timestamp('confirmed_at'),
   },
   (table) => [index('sessions_userId_idx').on(table.userId)],
 )

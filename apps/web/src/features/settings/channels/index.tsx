@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { channelMeta } from '@/features/inbox/channel'
@@ -287,6 +289,13 @@ function ConnectForm({
   const queryClient = useQueryClient()
   const { channel } = target
   const info = connectSteps[channel]
+  const { data: inboxes = [] } = useQuery(inboxesQuery)
+  // Reconnecting an account: its saved token can be shown, like any saved key.
+  const saved = target.accountId
+    ? inboxes.find((i) => i.channel === channel && i.externalAccountId === target.accountId)
+    : undefined
+  const savedHint = saved && (saved.config as MetaInboxPublic).tokenHint
+  const [editingToken, setEditingToken] = useState(false)
   const url = `${serverOrigin()}/webhooks/${channel}`
   const connect = useMutation({
     mutationFn: connectMeta,
@@ -353,15 +362,30 @@ function ConnectForm({
               />
             )}
           </form.AppField>
-          <form.AppField name="accessToken">
-            {(field) => (
-              <field.PasswordField
-                label="Access token"
-                autoComplete="off"
-                description="Checked with Meta before it is saved."
+          {saved && savedHint && !editingToken ? (
+            <div className="flex flex-col gap-1.5">
+              <Label>Access token</Label>
+              <SecretValue
+                secret={{ name: 'inbox.token', id: saved.id }}
+                hint={savedHint}
+                label="access token"
+                onEdit={(current) => {
+                  form.setFieldValue('accessToken', current)
+                  setEditingToken(true)
+                }}
               />
-            )}
-          </form.AppField>
+            </div>
+          ) : (
+            <form.AppField name="accessToken">
+              {(field) => (
+                <field.PasswordField
+                  label="Access token"
+                  autoComplete="off"
+                  description="Checked with Meta before it is saved."
+                />
+              )}
+            </form.AppField>
+          )}
           {channel === 'whatsapp' && (
             <form.AppField name="businessAccountId">
               {(field) => (
@@ -520,7 +544,7 @@ function ChannelRow({
               Disconnect
             </Button>
           )}
-          <EmailDialog open={editingEmail} onOpenChange={setEditingEmail} existing={email} />
+          <EmailDialog open={editingEmail} onOpenChange={setEditingEmail} existing={email} inboxId={inbox.id} />
         </div>
       )}
       {metaAccount && canEdit && (

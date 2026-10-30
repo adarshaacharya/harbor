@@ -1039,6 +1039,23 @@ export const catalogSyncRuns = pgTable(
   (t) => [index('catalog_sync_runs_source_idx').on(t.sourceId, t.startedAt)],
 )
 
+/** Security-sensitive actions in a shop, for owners: who looked at which saved key, and when. */
+export const securityEvents = pgTable(
+  'security_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** "secret.viewed" */
+    action: text('action').notNull(),
+    /** What it was about, in words: "WhatsApp token · Main number". */
+    target: text('target').notNull(),
+    ipAddress: text('ip_address'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('security_events_shop_idx').on(t.shopId, t.createdAt)],
+)
+
 /**
  * What a products source did, for the owner's activity feed: syncs (with what changed), single products updated by
  * the store's webhooks or the stock check before an order, orders sent to the store, connection changes, failures.

@@ -45,22 +45,18 @@ import {
   parseCsv,
   pickSheetBody,
   QUEUES,
-  type RevealedKeys,
   readProductRows,
-  revealKeysBody,
   sheetLinkBody,
+  type WooConnectBody,
   wooConnectBody,
 } from '@omni/shared'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
-import { type AuthEnv, auth } from '../auth.ts'
+import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
-import { rateLimit } from '../rate-limit.ts'
 
 type Source = typeof catalogSources.$inferSelect
-
-const revealLimit = rateLimit({ windowMs: 10 * 60_000, max: 5 })
 
 const keyHint = (key: string) => `${key.slice(0, 3)}…${key.slice(-4)}`
 const wooCredentials = (row: Source) => JSON.parse(decryptSecret(row.credentialsEncrypted)) as WooCredentials
@@ -153,14 +149,27 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   app.get('/', can('read', 'Workspace'), async (c) => c.json(await state()))
 
+  // Keys left empty mean "keep the saved ones" (editing a connected store's address).
+  const withSavedKeys = async (body: WooConnectBody) => {
+    if (body.key && body.secret) return body
+    const row = await current()
+    const saved = row?.kind === 'woocommerce' ? wooCredentials(row) : null
+    const key = body.key || saved?.key
+    const secret = body.secret || saved?.secret
+    if (!key || !secret) throw new ConnectorProblem('Paste the consumer key and secret.')
+    return { ...body, key, secret }
+  }
+
   app.post('/woo/preview', can('update', 'Workspace'), zValidator('json', wooConnectBody), async (c) =>
-    guarded(c, async () => c.json(await previewWooStore(c.req.valid('json'), (await getWorkspace(db)).currency))),
+    guarded(c, async () =>
+      c.json(await previewWooStore(await withSavedKeys(c.req.valid('json')), (await getWorkspace(db)).currency)),
+    ),
   )
 
   // Connects a WooCommerce store (replacing any sheet), then syncs. The keys are stored encrypted.
   app.put('/woo', can('update', 'Workspace'), zValidator('json', wooConnectBody), async (c) => {
-    const body = c.req.valid('json')
     return guarded(c, async () => {
+      const body = await withSavedKeys(c.req.valid('json'))
       const base = wooBaseUrl(body.url)
       const store = { url: base, key: body.key, secret: body.secret }
       await wooFetch(store, 'products?per_page=1')
@@ -197,26 +206,6 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       await queue(row.id)
       return c.json(await state())
     })
-  })
-
-  // The store's saved keys, shown once the owner types their password again (like GitHub's sudo mode). Never part
-  // of the page; not cached; tried at most 5 times in 10 minutes; each look is written to Activity.
-  app.post('/reveal', can('update', 'Workspace'), zValidator('json', revealKeysBody), async (c) => {
-    const user = c.get('user')
-    if (!revealLimit(user.id)) return c.json({ error: 'Too many tries. Wait a few minutes.' }, 429)
-    const row = await current()
-    if (row?.kind !== 'woocommerce') return c.json({ error: 'No store connected' }, 404)
-    const checked = await auth.api
-      .verifyPassword({ body: { password: c.req.valid('json').password }, headers: c.req.raw.headers })
-      .then(
-        () => true,
-        () => false,
-      )
-    if (!checked) return c.json({ error: 'Wrong password' }, 403)
-    const creds = wooCredentials(row)
-    await logCatalogEvent(db, { sourceId: row.id, kind: 'connection', title: 'Keys viewed', detail: `By ${user.name}` })
-    c.header('Cache-Control', 'no-store')
-    return c.json({ key: creds.key, secret: creds.secret } satisfies RevealedKeys)
   })
 
   // The source's activity feed: newest first, optionally one kind.

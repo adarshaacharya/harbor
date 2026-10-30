@@ -90,7 +90,7 @@ import type {
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
-  RevealedKeys,
+  RevealSecretBody,
   RoutineBody,
   RoutineItem,
   RoutineRunItem,
@@ -129,6 +129,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The route's own error code, when it sent one ("CONFIRM_PASSWORD"). */
+    readonly code?: string,
   ) {
     super(message)
   }
@@ -162,8 +164,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   })
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string | { message?: string } } | null
-    throw new ApiError(res.status, errorMessage(body?.error) ?? `${res.status} ${res.statusText}`)
+    const body = (await res.json().catch(() => null)) as { error?: string | { message?: string }; code?: string } | null
+    throw new ApiError(res.status, errorMessage(body?.error) ?? `${res.status} ${res.statusText}`, body?.code)
   }
   if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
@@ -353,8 +355,10 @@ export const catalogActivityQuery = (kind: string) =>
     queryKey: ['catalog-source', 'activity', kind],
     queryFn: () => request<CatalogActivity>(`/catalog-source/activity${kind === 'all' ? '' : `?kind=${kind}`}`),
   })
-export const revealStoreKeys = (password: string) =>
-  request<RevealedKeys>('/catalog-source/reveal', { method: 'POST', body: JSON.stringify({ password }) })
+export const confirmPassword = (password: string) =>
+  request<{ ok: true }>('/secrets/confirm', { method: 'POST', body: JSON.stringify({ password }) })
+export const revealSecret = (body: RevealSecretBody) =>
+  request<{ value: string }>('/secrets/reveal', { method: 'POST', body: JSON.stringify(body) })
 export const previewWooStore = (body: WooConnectBody) =>
   request<SheetPreview>('/catalog-source/woo/preview', { method: 'POST', body: JSON.stringify(body) })
 export const connectWooStore = (body: WooConnectBody) =>

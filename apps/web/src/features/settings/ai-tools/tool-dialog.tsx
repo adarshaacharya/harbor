@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { submitWith, useAppForm } from '@/components/form'
+import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { aiToolCallsQuery, deleteAiTool, saveAiTool, testAiTool } from '@/lib/api'
@@ -125,6 +127,7 @@ function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => 
   const existing = 'id' in value ? value : undefined
   const start = existing ? bodyOf(existing) : value
   const [sample, setSample] = useState<Record<string, string>>({})
+  const [editingKey, setEditingKey] = useState(false)
   const [result, setResult] = useState<AiToolTestResult | null>(null)
   const refetch = () => void queryClient.invalidateQueries({ queryKey: ['ai-tools'] })
 
@@ -403,15 +406,30 @@ function ToolForm({ value, onDone }: { value: AiTool | ToolDraft; onDone: () => 
                   }}
                 </form.Field>
               )}
-              <form.AppField name="secret">
-                {(field) => (
-                  <field.PasswordField
-                    label={draft.auth === 'basic' ? 'username:password' : draft.auth === 'bearer' ? 'Token' : 'Key'}
-                    autoComplete="off"
-                    placeholder={existing?.hasSecret ? 'Saved · type to replace' : ''}
+              {existing?.hasSecret && !editingKey ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label>
+                    {draft.auth === 'basic' ? 'username:password' : draft.auth === 'bearer' ? 'Token' : 'Key'}
+                  </Label>
+                  <SecretValue
+                    secret={{ name: 'tool.key', id: existing.id }}
+                    label="key"
+                    onEdit={(current) => {
+                      form.setFieldValue('secret', current)
+                      setEditingKey(true)
+                    }}
                   />
-                )}
-              </form.AppField>
+                </div>
+              ) : (
+                <form.AppField name="secret">
+                  {(field) => (
+                    <field.PasswordField
+                      label={draft.auth === 'basic' ? 'username:password' : draft.auth === 'bearer' ? 'Token' : 'Key'}
+                      autoComplete="off"
+                    />
+                  )}
+                </form.AppField>
+              )}
             </div>
           )}
         </div>

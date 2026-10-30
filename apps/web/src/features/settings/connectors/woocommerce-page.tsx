@@ -1,13 +1,10 @@
-import { type CatalogSourceItem, type RevealedKeys, type SheetPreview, wooConnectBody } from '@omni/shared'
+import { type CatalogSourceItem, type SheetPreview, wooConnectBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
   ArrowLeft,
   CircleHelp,
-  Copy,
   ExternalLink,
-  Eye,
-  EyeOff,
   MoreHorizontal,
   Package,
   RefreshCw,
@@ -15,9 +12,10 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import wooLogo from '@/assets/brands/woocommerce.svg'
+import { SecretValue } from '@/components/secret-value'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,14 +27,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -52,7 +42,6 @@ import {
   disconnectSheet,
   previewWooStore,
   productsQuery,
-  revealStoreKeys,
   syncSheet,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -123,10 +112,7 @@ export function WooCommercePage() {
                   </Fact>
                 </SettingsBox>
               </section>
-              <section className="flex flex-col gap-2.5">
-                <h3 className="text-[13px] font-semibold text-foreground">Connection</h3>
-                <KeysRow source={connected} />
-              </section>
+              <KeysRow source={connected} />
             </div>
             <div className="lg:sticky lg:top-4 lg:border-s lg:ps-10">
               <ActivityFeed syncing={connected.syncing} action={<SyncButton syncing={connected.syncing} />} />
@@ -201,7 +187,7 @@ function Header({ source: s }: { source: CatalogSourceItem }) {
           </p>
         </div>
         {s.editUrl && (
-          <Button asChild variant="outline" size="sm">
+          <Button asChild size="sm">
             <a href={s.editUrl} target="_blank" rel="noreferrer">
               Open store
               <ExternalLink data-icon="inline-end" />
@@ -303,141 +289,25 @@ function KeysHelp({ address }: { address: string }) {
   )
 }
 
-/** How long revealed keys stay on screen. */
-const REVEAL_MS = 30_000
-
-/**
- * A connected store's keys: hidden, shown for 30 seconds after the owner types their password; Change opens the
- * form. The keys never come with the page and aren't kept anywhere in the browser.
- */
+/** A connected store's address and keys, edited in place: change any of them, then Check store. */
 function KeysRow({ source }: { source: CatalogSourceItem }) {
-  const queryClient = useQueryClient()
-  const canEdit = useAbility().can('update', 'Workspace')
-  const [editing, setEditing] = useState(false)
-  const [asking, setAsking] = useState(false)
-  const [password, setPassword] = useState('')
-  const [keys, setKeys] = useState<RevealedKeys | null>(null)
-  const reveal = useMutation({
-    mutationFn: () => revealStoreKeys(password),
-    onSuccess: (next) => {
-      setKeys(next)
-      setAsking(false)
-      setPassword('')
-      void queryClient.invalidateQueries({ queryKey: ['catalog-source', 'activity'] })
-    },
-  })
-  useEffect(() => {
-    if (!keys) return
-    const timer = setTimeout(() => setKeys(null), REVEAL_MS)
-    return () => clearTimeout(timer)
-  }, [keys])
-
-  if (editing) return <StoreForm current={source} onDone={() => setEditing(false)} />
   return (
-    <>
-      <SettingsBox className="divide-y">
-        <KeyLine label="Consumer key" hidden={source.keyHint ?? '••••'} value={keys?.key} />
-        <KeyLine label="Consumer secret" hidden="cs_••••••••••••" value={keys?.secret} />
-        {canEdit && (
-          <div className="flex items-center justify-end gap-2 px-4 py-2.5">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => (keys ? setKeys(null) : setAsking(true))}
-              aria-label={keys ? 'Hide keys' : 'Show keys'}
-            >
-              {keys ? <EyeOff data-icon="inline-start" /> : <Eye data-icon="inline-start" />}
-              {keys ? 'Hide' : 'Show'}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-              Change
-            </Button>
-          </div>
-        )}
-      </SettingsBox>
-      <Dialog
-        open={asking}
-        onOpenChange={(open) => {
-          if (open) return
-          setAsking(false)
-          setPassword('')
-          reveal.reset()
-        }}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Confirm it’s you</DialogTitle>
-            <DialogDescription>Type your password to see the store’s keys for 30 seconds.</DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (password) reveal.mutate()
-            }}
-          >
-            <PasswordInput
-              autoComplete="current-password"
-              autoFocus
-              aria-label="Password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {reveal.error && <p className="text-xs text-destructive">{reveal.error.message}</p>}
-            <DialogFooter>
-              <Button type="submit" disabled={!password || reveal.isPending}>
-                {reveal.isPending && <Spinner data-icon="inline-start" />}
-                Show keys
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
-  )
-}
-
-function KeyLine({ label, hidden, value }: { label: string; hidden: string; value?: string }) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
-      <span className="w-32 shrink-0 text-muted-foreground">{label}</span>
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate font-mono text-[12px]',
-          value ? 'text-foreground' : 'text-faint-foreground',
-        )}
-      >
-        {value ?? hidden}
-      </span>
-      {value && (
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={`Copy ${label.toLowerCase()}`}
-          onClick={() => void navigator.clipboard.writeText(value).then(() => toast.success('Copied'))}
-        >
-          <Copy />
-        </Button>
-      )}
-    </div>
+    <section className="flex flex-col gap-2.5">
+      <h3 className="text-[13px] font-semibold text-foreground">Connection</h3>
+      <StoreForm current={source} />
+    </section>
   )
 }
 
 /** The store's address and REST keys: check what it holds, then connect (or change the keys). */
-function StoreForm({
-  current,
-  replacing,
-  onDone,
-}: {
-  current?: CatalogSourceItem
-  replacing?: string | null
-  onDone?: () => void
-}) {
+function StoreForm({ current, replacing }: { current?: CatalogSourceItem; replacing?: string | null }) {
   const queryClient = useQueryClient()
-  const [url, setUrl] = useState(current?.title ? `https://${current.title}` : '')
+  const [url, setUrl] = useState(current?.spreadsheetId ?? '')
   const [key, setKey] = useState('')
   const [secret, setSecret] = useState('')
+  // Editing a connected store: saved keys stay masked until Edit fills them in.
+  const [editKey, setEditKey] = useState(false)
+  const [editSecret, setEditSecret] = useState(false)
   const [preview, setPreview] = useState<SheetPreview | null>(null)
   const body = { url, key, secret }
   const parsed = wooConnectBody.safeParse(body)
@@ -451,10 +321,21 @@ function StoreForm({
       setPreview(null)
       setKey('')
       setSecret('')
-      onDone?.()
+      setEditKey(false)
+      setEditSecret(false)
     },
   })
   const error = check.error ?? save.error
+  const dirty = !current || url.trim() !== (current.spreadsheetId ?? '') || editKey || editSecret
+  const reset = () => {
+    setUrl(current?.spreadsheetId ?? '')
+    setKey('')
+    setSecret('')
+    setEditKey(false)
+    setEditSecret(false)
+    setPreview(null)
+    check.reset()
+  }
   const issue = (field: 'url' | 'key' | 'secret') =>
     body[field] && !parsed.success ? parsed.error.issues.find((i) => i.path[0] === field)?.message : undefined
 
@@ -475,26 +356,49 @@ function StoreForm({
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="woo-key">Consumer key</Label>
-            <PasswordInput
-              id="woo-key"
-              placeholder="ck_…"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              autoComplete="off"
-              className="font-mono text-[12px]"
-            />
+            {current && !editKey ? (
+              <SecretValue
+                secret={{ name: 'store.key' }}
+                hint={current.keyHint?.slice(-4)}
+                label="consumer key"
+                onEdit={(v) => {
+                  setKey(v)
+                  setEditKey(true)
+                }}
+              />
+            ) : (
+              <PasswordInput
+                id="woo-key"
+                placeholder="ck_…"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                autoComplete="off"
+                className="font-mono text-[12px]"
+              />
+            )}
             {issue('key') && <span className="text-xs text-destructive">{issue('key')}</span>}
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="woo-secret">Consumer secret</Label>
-            <PasswordInput
-              id="woo-secret"
-              placeholder="cs_…"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              autoComplete="off"
-              className="font-mono text-[12px]"
-            />
+            {current && !editSecret ? (
+              <SecretValue
+                secret={{ name: 'store.secret' }}
+                label="consumer secret"
+                onEdit={(v) => {
+                  setSecret(v)
+                  setEditSecret(true)
+                }}
+              />
+            ) : (
+              <PasswordInput
+                id="woo-secret"
+                placeholder="cs_…"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                autoComplete="off"
+                className="font-mono text-[12px]"
+              />
+            )}
             {issue('secret') && <span className="text-xs text-destructive">{issue('secret')}</span>}
           </div>
         </div>
@@ -504,14 +408,14 @@ function StoreForm({
       <div className="flex gap-2">
         <Button
           variant={preview ? 'outline' : 'default'}
-          disabled={!parsed.success || check.isPending}
+          disabled={!dirty || !parsed.success || (!current && (!key || !secret)) || check.isPending}
           onClick={() => check.mutate()}
         >
           {check.isPending && <Spinner data-icon="inline-start" />}
           Check store
         </Button>
-        {onDone && (
-          <Button variant="ghost" onClick={onDone}>
+        {current && (
+          <Button variant="ghost" disabled={!dirty} onClick={reset}>
             Cancel
           </Button>
         )}

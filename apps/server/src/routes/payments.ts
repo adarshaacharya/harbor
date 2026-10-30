@@ -1,5 +1,14 @@
 import { zValidator } from '@hono/zod-validator'
-import { asc, type Db, encryptSecret, eq, getWorkspace, paymentMethods, paymentProviders } from '@omni/db'
+import {
+  asc,
+  type Db,
+  decryptSecret,
+  encryptSecret,
+  eq,
+  getWorkspace,
+  paymentMethods,
+  paymentProviders,
+} from '@omni/db'
 import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES } from '@omni/payments'
 import { methodItem, publicBase } from '@omni/payments/service'
 import { type PaymentMethodItem, type PaymentSettings, paymentMethodBody, paymentProviderBody } from '@omni/shared'
@@ -43,7 +52,15 @@ export function paymentRoutes({ db }: { db: Db }) {
     const provider = c.req.param('provider')
     if (!(PAYMENT_PROVIDERS as readonly string[]).includes(provider)) return c.json({ error: 'Unknown provider' }, 404)
     const { enabled, testMode, credentials } = c.req.valid('json')
-    const keys = credentials ? { credentialsEncrypted: encryptSecret(JSON.stringify(credentials)) } : {}
+    // Keys left out keep their saved values, so editing one key doesn't drop the others.
+    const [before] = credentials
+      ? await db.select().from(paymentProviders).where(eq(paymentProviders.provider, provider))
+      : []
+    const saved = before?.credentialsEncrypted
+      ? (JSON.parse(decryptSecret(before.credentialsEncrypted)) as Record<string, string>)
+      : {}
+    const filled = Object.fromEntries(Object.entries(credentials ?? {}).filter(([, v]) => v))
+    const keys = credentials ? { credentialsEncrypted: encryptSecret(JSON.stringify({ ...saved, ...filled })) } : {}
     await db
       .insert(paymentProviders)
       .values({ provider, enabled, testMode, ...keys })

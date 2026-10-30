@@ -2,14 +2,27 @@ import { connectTelegramBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { BellRing, CheckCircle2, ExternalLink, MessageCircleQuestion, Send, Sun } from 'lucide-react'
+import { BellRing, CheckCircle2, ExternalLink, MessageCircleQuestion, Send, Sun, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
+import { SecretValue } from '@/components/secret-value'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
 import {
@@ -143,6 +156,16 @@ function YourLink({
   const [link, setLink] = useState<{ url: string; code: string; minutes: number }>()
   const start = useMutation({ mutationFn: linkTelegram, onSuccess: setLink, onError: (e) => toast.error(e.message) })
   const unlink = useMutation({ mutationFn: () => unlinkTelegram(), onSuccess: refresh })
+  // While the link is open, check every 2 seconds whether Start was pressed.
+  useQuery({ ...telegramQuery, refetchInterval: link && !linked ? 2000 : false })
+  const [wasLinked, setWasLinked] = useState(linked)
+  if (wasLinked !== linked) {
+    setWasLinked(linked)
+    if (linked) {
+      setLink(undefined)
+      toast.success('Telegram linked')
+    }
+  }
   const test = useMutation({
     mutationFn: testTelegram,
     onSuccess: () => toast.success('Sent. Check Telegram.'),
@@ -157,10 +180,17 @@ function YourLink({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-medium text-foreground">Your Telegram</span>
-          <span className="text-xs text-muted-foreground">
-            {linked
-              ? `Linked${telegramName ? ` as ${telegramName}` : ''} · chat with @${username}`
-              : `Not linked to @${username} yet`}
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {linked ? (
+              `Linked${telegramName ? ` as ${telegramName}` : ''} · chat with @${username}`
+            ) : link ? (
+              <>
+                <Spinner className="size-3" />
+                Press Start in Telegram to finish…
+              </>
+            ) : (
+              `Not linked to @${username} yet`
+            )}
           </span>
         </span>
         {linked ? (
@@ -172,6 +202,13 @@ function YourLink({
               Unlink
             </Button>
           </div>
+        ) : link ? (
+          <Button asChild size="sm">
+            <a href={link.url} target="_blank" rel="noreferrer">
+              <ExternalLink data-icon="inline-start" />
+              Open Telegram
+            </a>
+          </Button>
         ) : (
           <Button size="sm" disabled={start.isPending} onClick={() => start.mutate()}>
             Link my Telegram
@@ -179,25 +216,20 @@ function YourLink({
         )}
       </div>
       {!linked && link && (
-        <div className="flex flex-col gap-2 rounded-[10px] bg-muted p-3 md:ps-15">
-          <span className="text-foreground">
-            Open the link and press <b>Start</b>. It works for {link.minutes} minutes.
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild size="sm">
-              <a href={link.url} target="_blank" rel="noreferrer">
-                <ExternalLink data-icon="inline-start" />
-                Open Telegram
-              </a>
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              or send <code className="rounded bg-background px-1 font-mono">/start {link.code}</code> to @{username}
-            </span>
-            <Button variant="ghost" size="sm" onClick={refresh}>
-              I’ve pressed Start
-            </Button>
-          </div>
-        </div>
+        <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground md:ps-12">
+          Or send
+          <button
+            type="button"
+            title="Copy"
+            onClick={() =>
+              void navigator.clipboard.writeText(`/start ${link.code}`).then(() => toast.success('Copied'))
+            }
+            className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground hover:bg-accent"
+          >
+            /start {link.code}
+          </button>
+          to @{username} · works for {link.minutes} minutes
+        </p>
       )}
     </SettingsBox>
   )
@@ -253,16 +285,40 @@ function BotSettings({
           </div>
         ))}
       </div>
-      <div className="flex items-center gap-3 px-4 py-3">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium text-foreground">@{username}</span>
-          <span className="text-xs text-muted-foreground">
-            Disconnecting unlinks everyone. Your chats and orders are not affected.
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium text-foreground">@{username}</span>
+            <span className="text-xs text-muted-foreground">Your team’s bot</span>
           </span>
-        </span>
-        <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
-          Disconnect bot
-        </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm" disabled={disconnect.isPending} className="text-destructive">
+                <Unplug data-icon="inline-start" />
+                Disconnect
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Disconnect @{username}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Alerts and summaries stop, and everyone is unlinked. Chats and orders stay. You can connect a bot
+                  again any time.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep it</AlertDialogCancel>
+                <AlertDialogAction
+                  className={buttonVariants({ variant: 'destructive' })}
+                  onClick={() => disconnect.mutate()}
+                >
+                  Disconnect
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+        <SecretValue secret={{ name: 'telegram.token' }} label="bot token" />
       </div>
     </SettingsBox>
   )

@@ -1768,7 +1768,8 @@ export const connectEmailBody = z.object({
   address: z.email().max(200),
   /** Login name, when it differs from the address. */
   username: z.string().trim().max(200).optional(),
-  password: z.string().min(1).max(400),
+  /** Left out when changing a connected mailbox: the saved password is used. */
+  password: z.string().max(400).optional(),
   fromName: z.string().trim().max(80).optional(),
   imap: mailServer,
   smtp: mailServer,
@@ -1806,7 +1807,8 @@ export const connectMetaBody = z.object({
     .string()
     .trim()
     .regex(/^\d{5,30}$/, 'Numbers only, as shown in Meta'),
-  accessToken: z.string().trim().min(20, 'Paste the whole access token').max(1000),
+  /** Left empty when reconnecting an account: its saved token is used. */
+  accessToken: z.string().trim().min(20, 'Paste the whole access token').max(1000).or(z.literal('')),
   /** WhatsApp only: the WhatsApp Business Account ID, for templates. */
   businessAccountId: z
     .string()
@@ -2176,21 +2178,49 @@ export const sheetLinkBody = z.object({
 })
 export type SheetLinkBody = z.infer<typeof sheetLinkBody>
 
-/** Showing a store's saved keys asks for the owner's password again. */
-export const revealKeysBody = z.object({ password: z.string().min(1, 'Your password').max(200) })
-export type RevealedKeys = { key: string; secret: string }
+/** Every saved key the app can show again. `id` picks the row (inbox, connector, tool, payment provider). */
+export const SECRET_NAMES = [
+  'ai.writing',
+  'ai.photos',
+  'ai.search',
+  'ai.voice',
+  'ai.decisions',
+  'inbox.token',
+  'inbox.password',
+  'payment.key',
+  'connector.key',
+  'connector.address',
+  'tool.key',
+  'telegram.token',
+  'store.key',
+  'store.secret',
+] as const
+export type SecretName = (typeof SECRET_NAMES)[number]
+export const revealSecretBody = z.object({
+  name: z.enum(SECRET_NAMES),
+  id: z.string().max(100).optional(),
+  /** A payment provider's credential field ("secretKey"). */
+  field: z.string().max(60).optional(),
+})
+export type RevealSecretBody = z.infer<typeof revealSecretBody>
+export const confirmPasswordBody = z.object({ password: z.string().min(1, 'Your password').max(200) })
+/** Minutes a confirmed password keeps saved keys showable on that sign-in. */
+export const CONFIRM_MINUTES = 15
 
 /** A WooCommerce store: its address and REST keys (WooCommerce → Settings → Advanced → REST API, Read/Write). */
 export const wooConnectBody = z.object({
   url: z.string().trim().min(4, 'Your store’s address').max(300),
+  // Left empty when editing a connected store: the saved keys are kept.
   key: z
     .string()
     .trim()
-    .regex(/^ck_[\w]{20,}$/, 'Starts with ck_'),
+    .regex(/^ck_[\w]{20,}$/, 'Starts with ck_')
+    .or(z.literal('')),
   secret: z
     .string()
     .trim()
-    .regex(/^cs_[\w]{20,}$/, 'Starts with cs_'),
+    .regex(/^cs_[\w]{20,}$/, 'Starts with cs_')
+    .or(z.literal('')),
 })
 export type WooConnectBody = z.infer<typeof wooConnectBody>
 

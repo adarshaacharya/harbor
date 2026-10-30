@@ -1,4 +1,4 @@
-import type { AiSettings } from '@omni/shared'
+import type { AiSettings, SecretName } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FieldGroup } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
 import { aiSettingsQuery } from '@/lib/api'
 
 type Provider = {
@@ -38,6 +40,8 @@ export type ModelSlot = {
   /** Voice providers come with their one model, so there is nothing to pick. */
   fixedModel?: boolean
   saved: { provider: string | null; model: string | null; baseUrl: string | null; keyHint: string | null }
+  /** Which saved key this job uses, so it can be shown again. */
+  secret: SecretName
   /** Saved keys of other models this one can reuse, by provider, with whose key it is ("writing model"). */
   sharedKeys: { provider: string; from: string }[]
   /** Search and voice notes can be turned off; replies can't. */
@@ -129,6 +133,9 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
   })
 
   const provider = useStore(form.store, (s) => s.values.provider)
+  // The saved key shows in one masked field; Replace swaps it for an empty one.
+  const hasSaved = provider === slot.saved.provider && Boolean(slot.saved.keyHint)
+  const [replacing, setReplacing] = useState(false)
   const choice = useStore(form.store, (s) => s.values.choice)
   const meta = slot.providers.find((p) => p.id === provider)
 
@@ -205,7 +212,21 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
             </form.AppField>
           )}
 
-          {provider && provider !== 'custom' && (
+          {provider && provider !== 'custom' && hasSaved && !replacing && (
+            <div className="flex flex-col gap-1.5">
+              <Label>API key</Label>
+              <SecretValue
+                secret={{ name: slot.secret }}
+                hint={slot.saved.keyHint}
+                label="API key"
+                onEdit={(current) => {
+                  form.setFieldValue('apiKey', current)
+                  setReplacing(true)
+                }}
+              />
+            </div>
+          )}
+          {provider && provider !== 'custom' && (!hasSaved || replacing) && (
             <form.AppField name="apiKey">
               {(field) => (
                 <field.PasswordField
@@ -227,8 +248,8 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
                   }
                   autoComplete="off"
                   placeholder={
-                    provider === slot.saved.provider && slot.saved.keyHint
-                      ? `Saved key ····${slot.saved.keyHint}`
+                    hasSaved
+                      ? 'Paste your key'
                       : slot.sharedKeys.find((k) => k.provider === provider)
                         ? `Uses your ${slot.sharedKeys.find((k) => k.provider === provider)?.from} key`
                         : 'Paste your key'
@@ -236,6 +257,18 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
                 />
               )}
             </form.AppField>
+          )}
+          {hasSaved && replacing && (
+            <button
+              type="button"
+              className="-mt-2 w-fit text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                form.setFieldValue('apiKey', '')
+                setReplacing(false)
+              }}
+            >
+              Keep the saved key
+            </button>
           )}
         </FieldGroup>
         <form.FormError error={error} />

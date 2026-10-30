@@ -71,6 +71,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
         description: 'Writes everything customers and your team read. It costs the most, so pick by quality and price.',
         providers: AI_PROVIDERS,
         saved: { provider: s.provider, model: s.model, baseUrl: s.baseUrl, keyHint: s.apiKeyHint },
+        secret: 'ai.writing',
         sharedKeys: [],
         canTurnOff: false,
         test: (c) =>
@@ -97,6 +98,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
         description: 'Required. Already have an OpenAI or Gemini key? Pick it and nothing new is needed.',
         providers: PHOTO_PROVIDERS,
         saved: { provider: s.photoProvider, model: s.photoModel, baseUrl: null, keyHint: s.photoKeyHint },
+        secret: 'ai.photos',
         sharedKeys: photoShared,
         canTurnOff: false,
         test: (c) => testAiPhotos({ provider: c.provider as PhotoProviderId, model: c.model, ...keyOf(c) }),
@@ -147,6 +149,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
           : s.checksKeyHint
             ? { provider: 'typesafe', model: null, baseUrl: null, keyHint: s.checksKeyHint }
             : { provider: s.provider, model: s.model, baseUrl: null, keyHint: null },
+        secret: 'ai.decisions',
         sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
         canTurnOff: false,
         test: (c) =>
@@ -179,6 +182,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
           baseUrl: s.embeddingBaseUrl,
           keyHint: s.embeddingKeyHint,
         },
+        secret: 'ai.search',
         sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
         canTurnOff: true,
         test: (c) =>
@@ -207,6 +211,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
         description: 'Understands Nepali, Hindi and English.',
         providers: VOICE_PROVIDERS,
         saved: { provider: s.voiceProvider, model: s.voiceModel, baseUrl: null, keyHint: s.voiceKeyHint },
+        secret: 'ai.voice',
         sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
         canTurnOff: true,
         test: (c) => testAiVoice({ provider: c.provider as VoiceProviderId, model: c.model, ...keyOf(c) }),

@@ -3,10 +3,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ExternalLink, Globe, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -173,6 +174,7 @@ function AppRow({ setting, canEdit }: { setting: PaymentProviderSetting; canEdit
   const meta = META[setting.provider]
   const [open, setOpen] = useState(false)
   const [keys, setKeys] = useState<Record<string, string>>({})
+  const [editing, setEditing] = useState<Record<string, boolean>>({})
   const [testMode, setTestMode] = useState(setting.testMode)
   const typed = meta.keys.every((k) => keys[k.name]?.trim())
   const anyTyped = meta.keys.some((k) => keys[k.name]?.trim())
@@ -191,10 +193,11 @@ function AppRow({ setting, canEdit }: { setting: PaymentProviderSetting; canEdit
       savePaymentProvider(setting.provider, {
         enabled: fresh || setting.enabled,
         testMode,
-        ...(typed ? { credentials: keys } : {}),
+        ...(typed || (setting.hasKeys && anyTyped) ? { credentials: keys } : {}),
       }),
     onSuccess: () => {
       setKeys({})
+      setEditing({})
       setOpen(false)
       toast.success(fresh ? `${meta.label} is on` : `${meta.label} saved`)
       void refresh()
@@ -261,15 +264,25 @@ function AppRow({ setting, canEdit }: { setting: PaymentProviderSetting; canEdit
               {meta.keys.map((k) => (
                 <Field key={k.name} className={meta.keys.length === 1 ? 'sm:col-span-2' : undefined}>
                   <FieldLabel htmlFor={`${setting.provider}-${k.name}`}>{k.label}</FieldLabel>
-                  <Input
-                    id={`${setting.provider}-${k.name}`}
-                    type={k.name === 'secretKey' ? 'password' : 'text'}
-                    autoComplete="off"
-                    className="bg-background"
-                    placeholder={setting.hasKeys ? 'Saved · type to replace' : ''}
-                    value={keys[k.name] ?? ''}
-                    onChange={(e) => setKeys((v) => ({ ...v, [k.name]: e.target.value }))}
-                  />
+                  {setting.hasKeys && !editing[k.name] ? (
+                    <SecretValue
+                      secret={{ name: 'payment.key', id: setting.provider, field: k.name }}
+                      label={k.label}
+                      className="bg-background"
+                      onEdit={(v) => {
+                        setKeys((all) => ({ ...all, [k.name]: v }))
+                        setEditing((all) => ({ ...all, [k.name]: true }))
+                      }}
+                    />
+                  ) : (
+                    <PasswordInput
+                      id={`${setting.provider}-${k.name}`}
+                      autoComplete="off"
+                      className="bg-background"
+                      value={keys[k.name] ?? ''}
+                      onChange={(e) => setKeys((v) => ({ ...v, [k.name]: e.target.value }))}
+                    />
+                  )}
                 </Field>
               ))}
             </div>

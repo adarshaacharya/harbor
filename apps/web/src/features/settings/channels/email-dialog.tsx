@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { connectEmail } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -40,16 +42,18 @@ export function EmailDialog({
   open,
   onOpenChange,
   existing,
+  inboxId,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Reconnecting or changing an existing mailbox. */
   existing?: EmailInboxPublic
+  inboxId?: string
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-        {open && <EmailForm existing={existing} onDone={() => onOpenChange(false)} />}
+        {open && <EmailForm existing={existing} inboxId={inboxId} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
@@ -70,9 +74,21 @@ const emailForm = z.object({
   ...connectEmailBody.shape,
   username: connectEmailBody.shape.username.unwrap(),
   fromName: connectEmailBody.shape.fromName.unwrap(),
+  password: z.string().max(400),
 })
+// A new mailbox needs its password; a connected one keeps the saved password unless it's edited.
+const newEmailForm = emailForm.extend({ password: z.string().min(1, 'Your password').max(400) })
 
-function EmailForm({ existing, onDone }: { existing?: EmailInboxPublic; onDone: () => void }) {
+function EmailForm({
+  existing,
+  inboxId,
+  onDone,
+}: {
+  existing?: EmailInboxPublic
+  inboxId?: string
+  onDone: () => void
+}) {
+  const [editingPassword, setEditingPassword] = useState(!existing)
   const queryClient = useQueryClient()
   const [preset, setPreset] = useState<PresetId>(existing ? 'custom' : 'gmail')
   const [touchedPreset, setTouchedPreset] = useState(Boolean(existing))
@@ -96,12 +112,12 @@ function EmailForm({ existing, onDone }: { existing?: EmailInboxPublic; onDone: 
       imap: existing?.imap ?? { ...EMAIL_PRESETS[0].imap },
       smtp: existing?.smtp ?? { ...EMAIL_PRESETS[0].smtp },
     } as { address: string; username: string; password: string; fromName: string; imap: MailServer; smtp: MailServer },
-    validators: { onChange: emailForm },
+    validators: { onChange: existing ? emailForm : newEmailForm },
     onSubmit: ({ value }) =>
       connect.mutateAsync({
         address: value.address.trim(),
         username: value.username.trim() || undefined,
-        password: value.password,
+        password: value.password || undefined,
         fromName: value.fromName.trim() || undefined,
         imap: value.imap,
         smtp: value.smtp,
@@ -243,16 +259,29 @@ function EmailForm({ existing, onDone }: { existing?: EmailInboxPublic; onDone: 
           </Select>
         </Field>
 
-        <form.AppField name="password">
-          {(field) => (
-            <field.PasswordField
-              label={preset === 'custom' ? 'Password' : 'App password'}
-              autoComplete="off"
-              placeholder={existing ? 'Enter it again to save changes' : undefined}
-              description={current.help}
+        {existing && inboxId && !editingPassword ? (
+          <div className="flex flex-col gap-1.5">
+            <Label>{preset === 'custom' ? 'Password' : 'App password'}</Label>
+            <SecretValue
+              secret={{ name: 'inbox.password', id: inboxId }}
+              label="password"
+              onEdit={(current) => {
+                form.setFieldValue('password', current)
+                setEditingPassword(true)
+              }}
             />
-          )}
-        </form.AppField>
+          </div>
+        ) : (
+          <form.AppField name="password">
+            {(field) => (
+              <field.PasswordField
+                label={preset === 'custom' ? 'Password' : 'App password'}
+                autoComplete="off"
+                description={current.help}
+              />
+            )}
+          </form.AppField>
+        )}
 
         <form.AppField name="fromName">
           {(field) => (
