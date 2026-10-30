@@ -1,5 +1,5 @@
 import type { RoutineItem, RoutineRunItem, ShopEventData, ShopEventType } from '@omni/shared'
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
 import { aiSettings, goals, routineRuns, routines, shopEvents } from './schema.ts'
@@ -26,7 +26,12 @@ export function toRoutineRunItem(r: RoutineRun, cost: number | null = null): Rou
   }
 }
 
-export function toRoutineItem(r: Routine, lastRun?: RoutineRun, running = 0): RoutineItem {
+/** Runs shown as status dots on each routine in the list. */
+const RECENT_RUNS = 7
+
+/** `runs` are the routine's latest runs, newest first. */
+export function toRoutineItem(r: Routine, runs: RoutineRun[] = [], running = 0): RoutineItem {
+  const [lastRun] = runs
   return {
     id: r.id,
     templateKey: r.templateKey,
@@ -40,17 +45,26 @@ export function toRoutineItem(r: Routine, lastRun?: RoutineRun, running = 0): Ro
     enabled: r.enabled,
     pausedReason: r.pausedReason,
     lastRun: lastRun ? toRoutineRunItem(lastRun) : null,
+    recentRuns: runs
+      .slice(0, RECENT_RUNS)
+      .reverse()
+      .map((run) => ({ id: run.id, status: run.status, startedAt: run.startedAt.toISOString() })),
     running,
     createdAt: r.createdAt.toISOString(),
   }
 }
 
-/** The shop's routines, oldest first, each with its latest run and how many follow-ups it has running. */
+/** The shop's routines, oldest first, each with its latest runs and how many follow-ups it has running. */
 export async function listRoutines(db: Db): Promise<RoutineItem[]> {
   const rows = await db.select().from(routines).orderBy(routines.createdAt)
   if (rows.length === 0) return []
-  const latest = await db
-    .selectDistinctOn([routineRuns.routineId])
+  const ranked = db
+    .select({
+      ...getTableColumns(routineRuns),
+      rank: sql<number>`row_number() over (partition by ${routineRuns.routineId} order by ${routineRuns.startedAt} desc)`.as(
+        'rank',
+      ),
+    })
     .from(routineRuns)
     .where(
       inArray(
@@ -58,8 +72,10 @@ export async function listRoutines(db: Db): Promise<RoutineItem[]> {
         rows.map((r) => r.id),
       ),
     )
-    .orderBy(routineRuns.routineId, desc(routineRuns.startedAt))
-  const byRoutine = new Map(latest.map((r) => [r.routineId, r]))
+    .as('ranked')
+  const recent = await db.select().from(ranked).where(lte(ranked.rank, RECENT_RUNS)).orderBy(ranked.rank)
+  const byRoutine = new Map<string, RoutineRun[]>()
+  for (const { rank: _, ...run } of recent) byRoutine.set(run.routineId, [...(byRoutine.get(run.routineId) ?? []), run])
   const active = await db
     .select({ routineId: goals.routineId, count: sql<number>`count(*)::int` })
     .from(goals)

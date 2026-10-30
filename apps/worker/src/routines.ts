@@ -45,7 +45,12 @@ async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineR
   const text = paused ? (routine.pausedReason ?? 'It kept failing and switched itself off.') : run.report
   const recipients = await owners(db)
   if (routine.channels.includes('inbox') || paused) {
-    await notifyUsers(db, recipients, { kind: 'routine', actorType: 'ai', body: `${routine.name}\n${text}` })
+    await notifyUsers(db, recipients, {
+      kind: 'routine',
+      actorType: 'ai',
+      routineId: routine.id,
+      body: `${routine.name}\n${text}`,
+    })
   }
   if (!routine.channels.includes('telegram')) return
   const [bot] = await db.select().from(telegramBots)

@@ -173,6 +173,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       const userId = c.get('user').id
       const [row] = await db
         .select({
+          needsYou: sql<number>`(count(*) filter (where not ${conversations.aiEnabled}))::int`,
           mine: sql<number>`(count(*) filter (where ${conversations.assigneeUserId} = ${userId}))::int`,
           unassigned: sql<number>`(count(*) filter (where ${conversations.assigneeUserId} is null))::int`,
           all: sql<number>`count(*)::int`,
@@ -191,7 +192,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         .from(conversations)
         .where(sql`exists (${openReview(sql`1`)})`)
       return c.json({
-        ...(row ?? { mine: 0, unassigned: 0, all: 0, unread: 0 }),
+        ...(row ?? { needsYou: 0, mine: 0, unassigned: 0, all: 0, unread: 0 }),
         needsLook: flagged?.needsLook ?? 0,
       } satisfies ConversationCounts)
     },

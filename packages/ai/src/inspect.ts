@@ -12,7 +12,7 @@ const TOOL_LABELS: Record<string, string> = {
   sendPaymentLinkTool: 'Got a payment link',
   scheduleFollowUpTool: 'Planned a follow-up',
   addLabelTool: 'Added a label',
-  skill: 'Followed a playbook',
+  skill: 'Followed a skill',
   assignChatTool: 'Assigned the chat',
   addNoteTool: 'Left a team note',
   handoverTool: 'Handed over to a teammate',

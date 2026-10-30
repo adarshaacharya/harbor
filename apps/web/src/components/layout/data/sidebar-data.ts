@@ -12,7 +12,7 @@ export const sidebarData: SidebarData = {
         { title: 'Customers', url: '/customers', icon: Users },
         { title: 'Broadcasts', url: '/broadcasts', icon: Megaphone },
         { title: 'Autopilot', url: '/autopilot', icon: Bot },
-        { title: 'Skills', url: '/skills', icon: GraduationCap },
+        { title: 'Train', url: '/train', icon: GraduationCap },
         { title: 'Reports', url: '/reports', icon: ChartColumn },
       ],
     },

@@ -11,6 +11,8 @@ import {
   Info,
   Lock,
   Mail,
+  MoreHorizontal,
+  NotebookPen,
   PanelRight,
   Plus,
   RotateCcw,
@@ -21,6 +23,7 @@ import {
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -198,37 +201,6 @@ export function ConversationView() {
                 </AssigneePicker>
               )}
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label="Summarise this chat"
-                    disabled={summarize.isPending}
-                    onClick={() => summarize.mutate()}
-                    className="text-ai"
-                  >
-                    {summarize.isPending ? <Spinner /> : <Sparkles />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Summarise this chat (added as a note for your team)</TooltipContent>
-              </Tooltip>
-              {canUpdate && !resolved && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label="Give the AI a goal"
-                      onClick={() => setGivingGoal(true)}
-                      className="text-ai"
-                    >
-                      <Target />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Give the AI a goal for this chat</TooltipContent>
-                </Tooltip>
-              )}
               {canUpdate && !resolved && (
                 <Button
                   size="sm"
@@ -238,7 +210,7 @@ export function ConversationView() {
                   className={cn(aiOn ? 'text-foreground' : 'text-ai')}
                 >
                   {aiOn ? <UserRound /> : <Bot />}
-                  <span className="hidden sm:inline">{aiOn ? 'Take over' : 'Hand to AI'}</span>
+                  <span className="hidden sm:inline">{aiOn ? 'Take over' : 'Let AI reply'}</span>
                 </Button>
               )}
               {canUpdate && (
@@ -252,6 +224,25 @@ export function ConversationView() {
                   {resolved ? 'Reopen' : 'Resolve'}
                 </Button>
               )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon-sm" variant="ghost" aria-label="More actions">
+                    {summarize.isPending ? <Spinner /> : <MoreHorizontal />}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={summarize.isPending} onClick={() => summarize.mutate()}>
+                    <NotebookPen />
+                    Summarise for the team
+                  </DropdownMenuItem>
+                  {canUpdate && !resolved && (
+                    <DropdownMenuItem onClick={() => setGivingGoal(true)}>
+                      <Target />
+                      Give the AI a goal
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -376,6 +367,12 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 }
 
 const statusText = { open: 'Open', pending: 'Waiting on team', resolved: 'Resolved' } as const
+const deliveryText: Partial<Record<MessageItem['status'], string>> = {
+  pending: 'Sending…',
+  delivered: 'Delivered',
+  read: 'Read',
+  failed: 'Not sent',
+}
 
 function DetailsPanel({ conversation }: { conversation: ConversationListItem }) {
   const ability = useAbility()
@@ -588,7 +585,7 @@ function MessageRow({
           {who} · {format(new Date(m.createdAt), 'h:mm a')}
           {m.template && <span>· Template</span>}
           {!inbound && m.status !== 'sent' && m.status !== 'received' && (
-            <span className={cn(failed && 'font-medium text-destructive')}>· {failed ? 'Not sent' : m.status}</span>
+            <span className={cn(failed && 'font-medium text-destructive')}>· {deliveryText[m.status] ?? m.status}</span>
           )}
         </span>
       )}

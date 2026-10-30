@@ -123,6 +123,8 @@ export const conversationFilters = z.object({
 export type ConversationFilters = z.input<typeof conversationFilters>
 
 export type ConversationCounts = {
+  /** Chats the AI handed over (or where it's off), waiting for a person. */
+  needsYou: number
   mine: number
   unassigned: number
   all: number
@@ -342,6 +344,8 @@ export type NotificationItem = {
   actor: { type: 'contact' | 'user' | 'ai' | 'system'; name: string | null }
   conversation: { id: string; contactName: string | null; channel: Channel } | null
   order: { id: string; number: number } | null
+  /** The automation a routine item is about. */
+  routineId: string | null
   body: string
   read: boolean
   createdAt: string
@@ -806,6 +810,8 @@ export type InboxItem = {
   name: string
   externalAccountId: string
   aiEnabled: boolean
+  /** The AI drafts replies here and a teammate sends them. */
+  aiDrafts: boolean
   config: Record<string, unknown>
   createdAt: string
   /** Conversations with a message in the last 30 days. */
@@ -813,7 +819,9 @@ export type InboxItem = {
   lastMessageAt: string | null
 }
 
-export const updateInboxBody = z.object({ aiEnabled: z.boolean(), name: z.string().trim().min(1).max(80) }).partial()
+export const updateInboxBody = z
+  .object({ aiEnabled: z.boolean(), aiDrafts: z.boolean(), name: z.string().trim().min(1).max(80) })
+  .partial()
 export type UpdateInboxBody = z.infer<typeof updateInboxBody>
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
@@ -831,6 +839,8 @@ export type WorkspaceSettings = {
   /** The shop's logo, an /uploads path. */
   logo: string | null
   currency: string
+  /** ISO 3166 code of the country the shop sells in, e.g. "NP"; picks which local payment apps are offered. */
+  country: string | null
   deliveryFee: number
   /** IANA zone the shop works in, e.g. "Asia/Kathmandu". Opening hours use it. */
   timezone: string
@@ -897,6 +907,10 @@ export const workspaceSettingsBody = z
       .string()
       .trim()
       .regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. NPR'),
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/, 'ISO 3166 code, e.g. NP')
+      .nullable(),
     deliveryFee: z.number().min(0).max(1_000_000),
     timezone: z
       .string()
@@ -1083,7 +1097,8 @@ export type OrderEvent = {
   createdAt: string
 }
 
-export type PaymentStatus = 'unpaid' | 'paid'
+/** `partial`: some of it is paid, usually an advance before cash on delivery; the rest is due. */
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
 
 export type OrderView = {
   id: string
@@ -1099,6 +1114,8 @@ export type OrderView = {
   city: string | null
   paymentMethod: string | null
   paymentStatus: PaymentStatus
+  /** Paid so far; the rest due is total minus this. */
+  amountPaid: number
   paidAt: string | null
   notes: string | null
   createdBy: 'contact' | 'user' | 'ai' | 'system'
@@ -1870,6 +1887,8 @@ export type SocialPost = {
 
 export type PaymentProviderSetting = {
   provider: 'khalti' | 'esewa' | 'stripe'
+  /** Countries shops can use it in; null = most of the world. */
+  countries: string[] | null
   enabled: boolean
   testMode: boolean
   /** Keys are saved (never sent back). */
@@ -1877,9 +1896,88 @@ export type PaymentProviderSetting = {
 }
 export type PaymentSettings = {
   providers: PaymentProviderSetting[]
+  methods: PaymentMethodItem[]
+  /** The shop's country, for showing its local payment apps first. */
+  country: string | null
   /** Where payment pages are served; must be public for customers to open them. */
   publicUrl: string
 }
+/**
+ * The shop's own ways to get paid, which work in any country: cash on delivery, a QR code (UPI, Pix, Fonepay,
+ * PromptPay…), a bank account, a wallet. The AI shares them with the order total; a teammate confirms the money
+ * arrived. A shop can have several of each kind (two bank accounts, a QR code per wallet).
+ */
+export const PAYMENT_METHOD_KINDS = ['cash', 'qr', 'bank', 'other'] as const
+export type PaymentMethodKind = (typeof PAYMENT_METHOD_KINDS)[number]
+export const paymentMethodBody = z
+  .object({
+    kind: z.enum(PAYMENT_METHOD_KINDS),
+    /** Bank name, wallet name, or what the QR code is for ("Fonepay"). */
+    name: z.string().trim().min(1, 'Add a name').max(60),
+    /** Name on the account. */
+    holder: z.string().trim().max(80).nullable(),
+    /** Account number, IBAN, wallet ID or phone number. */
+    account: z.string().trim().max(80).nullable(),
+    qrImage: z.string().regex(UPLOAD_PATH, 'Upload the QR code first').nullable(),
+    /** Cash on delivery only: an advance paid first, the rest on delivery. */
+    advance: z
+      .object({
+        type: z.enum(['fixed', 'percent']),
+        value: z.number().positive('Enter the advance'),
+        /** Only orders of this total or more ask for it; null = every order. */
+        minTotal: z.number().positive().nullable(),
+      })
+      .refine((a) => a.type === 'fixed' || a.value <= 100, { message: 'Up to 100%', path: ['value'] })
+      .nullable(),
+    /** Anything else the customer should know, e.g. "Send us the screenshot". */
+    instructions: z.string().trim().max(400),
+    enabled: z.boolean(),
+  })
+  .superRefine((m, ctx) => {
+    if ((m.kind === 'bank' || m.kind === 'other') && !m.account) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['account'],
+        message: m.kind === 'bank' ? 'Add the account number' : 'Add the ID or number',
+      })
+    }
+    if (m.kind === 'qr' && !m.qrImage)
+      ctx.addIssue({ code: 'custom', path: ['qrImage'], message: 'Upload the QR code' })
+  })
+export type PaymentMethodInput = z.infer<typeof paymentMethodBody>
+export type AdvanceRule = NonNullable<PaymentMethodInput['advance']>
+
+/**
+ * The advance an order of this total asks for, rounded up to a whole amount, or null when none: no rule, an
+ * order under the rule's minimum, or an advance that would be the whole order anyway.
+ */
+export function advanceFor(total: number, rule: AdvanceRule | null | undefined) {
+  if (!rule || (rule.minTotal !== null && total < rule.minTotal)) return null
+  const amount = Math.ceil(rule.type === 'fixed' ? rule.value : (total * rule.value) / 100)
+  return amount > 0 && amount < total ? amount : null
+}
+
+/** The advance rule in plain words, e.g. "20% advance on orders of NPR 5,000 or more". */
+export const describeAdvance = (rule: AdvanceRule, currency: string) =>
+  `${rule.type === 'fixed' ? formatMoney(rule.value, currency) : `${rule.value}%`} advance${
+    rule.minTotal !== null ? ` on orders of ${formatMoney(rule.minTotal, currency)} or more` : ''
+  }`
+export type PaymentMethodItem = PaymentMethodInput & { id: string }
+
+/** A payment method in one line, as the customer is told it. */
+export function describePaymentMethod(m: PaymentMethodInput) {
+  const details =
+    m.kind === 'bank'
+      ? [m.holder && `account name ${m.holder}`, m.account && `account number ${m.account}`]
+      : m.kind === 'other'
+        ? [m.account, m.holder && `name ${m.holder}`]
+        : m.kind === 'qr'
+          ? ['scan the QR code']
+          : []
+  const line = [m.name, details.filter(Boolean).join(', ')].filter(Boolean).join(': ')
+  return m.instructions ? `${line}. ${m.instructions}` : line
+}
+
 export const paymentProviderBody = z.object({
   enabled: z.boolean(),
   testMode: z.boolean(),
@@ -2208,9 +2306,10 @@ export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 
 export const ROUTINE_EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12] as const
 
+/** Daily and weekly times are in `timezone` (an IANA zone like "Asia/Kathmandu"), or the shop's when left out. */
 export type RoutineTrigger =
-  | { type: 'daily'; time: string }
-  | { type: 'weekly'; time: string; days: number[] }
+  | { type: 'daily'; time: string; timezone?: string }
+  | { type: 'weekly'; time: string; days: number[]; timezone?: string }
   | { type: 'hourly'; hours: (typeof ROUTINE_EVERY_HOURS)[number] }
   | { type: 'event'; event: RoutineEvent }
 
@@ -2247,6 +2346,8 @@ export type RoutineItem = {
   enabled: boolean
   pausedReason: string | null
   lastRun: RoutineRunItem | null
+  /** The last few runs, oldest first, for the row of status dots in the list. */
+  recentRuns: { id: string; status: RoutineRunStatus; startedAt: string }[]
   /** Follow-ups with customers it has running now. */
   running: number
   createdAt: string
@@ -2268,11 +2369,17 @@ export type RoutineTemplate = {
 }
 
 const routineClock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')
+const routineZone = z
+  .string()
+  .max(64)
+  .refine((zone) => Intl.supportedValuesOf('timeZone').includes(zone) || zone === 'UTC', 'Pick a time zone')
+  .optional()
 export const routineTriggerSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('daily'), time: routineClock }),
+  z.object({ type: z.literal('daily'), time: routineClock, timezone: routineZone }),
   z.object({
     type: z.literal('weekly'),
     time: routineClock,
+    timezone: routineZone,
     days: z.array(z.number().int().min(0).max(6)).min(1, 'Pick at least one day').max(7),
   }),
   z.object({ type: z.literal('hourly'), hours: z.literal(ROUTINE_EVERY_HOURS) }),
@@ -2331,14 +2438,17 @@ export function routineCron(trigger: RoutineTrigger): string | null {
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /** "Every day at 07:30", "Fri at 18:00", "Every 3 hours", "When an order is cancelled". */
+/** " (London time)" for a schedule in its own time zone; nothing for the shop's. */
+const zoneSuffix = (zone?: string) => (zone ? ` (${zone.split('/').pop()?.replaceAll('_', ' ')} time)` : '')
+
 export function describeTrigger(trigger: RoutineTrigger): string {
   switch (trigger.type) {
     case 'daily':
-      return `Every day at ${trigger.time}`
+      return `Every day at ${trigger.time}${zoneSuffix(trigger.timezone)}`
     case 'weekly': {
       const days = [...new Set(trigger.days)].sort()
       const label = days.length === 7 ? 'Every day' : days.map((d) => SHORT_DAYS[d]).join(', ')
-      return `${label} at ${trigger.time}`
+      return `${label} at ${trigger.time}${zoneSuffix(trigger.timezone)}`
     }
     case 'hourly':
       return trigger.hours === 1 ? 'Every hour' : `Every ${trigger.hours} hours`
@@ -2370,6 +2480,9 @@ export type Learning = {
   conversationIds: string[]
   /** How many times customers asked (gaps). */
   count: number
+  /** Once approved: the playbook (skill) or knowledge it became; null if that was deleted. */
+  playbookId: string | null
+  knowledgeSourceId: string | null
   createdAt: string
 }
 
@@ -2377,6 +2490,8 @@ export const approveLearningBody = z.object({
   title: z.string().trim().min(1).max(120),
   trigger: z.string().trim().max(500).optional(),
   content: z.string().trim().min(3, 'Fill this in').max(4000),
+  /** An unanswered question can be answered with one fixed answer (knowledge) or with steps (a skill). */
+  saveAs: z.enum(['knowledge', 'skill']).optional(),
 })
 export type ApproveLearningBody = z.infer<typeof approveLearningBody>
 
@@ -2399,8 +2514,6 @@ export type PermissionMode = 'auto' | 'ask' | 'never'
 
 /** What the AI may do on its own, what needs a teammate's OK, and what it never does. */
 export type AiPermissions = {
-  /** Replies to customers' messages. "ask" = the AI drafts, a teammate sends. */
-  replies: 'auto' | 'ask'
   /** Follow-ups and autopilot goal messages. */
   nudges: PermissionMode
   paymentLinks: PermissionMode
@@ -2408,8 +2521,6 @@ export type AiPermissions = {
   customActions: PermissionMode
   orders: 'auto' | 'never'
   photos: 'auto' | 'never'
-  /** Channels where AI replies wait as drafts for a teammate even when replies are on "auto". */
-  draftChannels: Channel[]
   guardrails: Guardrails
 }
 
@@ -2439,25 +2550,21 @@ export const DEFAULT_GUARDRAILS: Guardrails = {
 }
 
 export const DEFAULT_PERMISSIONS: AiPermissions = {
-  replies: 'auto',
   nudges: 'auto',
   paymentLinks: 'auto',
   customActions: 'ask',
   orders: 'auto',
   photos: 'auto',
-  draftChannels: [],
   guardrails: DEFAULT_GUARDRAILS,
 }
 
 const mode = z.enum(['auto', 'ask', 'never'])
 export const aiPermissionsBody = z.object({
-  replies: z.enum(['auto', 'ask']),
   nudges: mode,
   paymentLinks: mode,
   customActions: mode,
   orders: z.enum(['auto', 'never']),
   photos: z.enum(['auto', 'never']),
-  draftChannels: z.array(z.enum(CHANNELS)).max(CHANNELS.length),
   guardrails: z.object({
     prices: z.boolean(),
     promises: z.boolean(),
@@ -2468,7 +2575,8 @@ export const aiPermissionsBody = z.object({
   }),
 })
 
-export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'custom_action'] as const
+/** `payment_check`: a customer sent a payment screenshot; a teammate checks the money arrived before it counts. */
+export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'payment_check', 'custom_action'] as const
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number]
 
 /** Something the AI wants to do that waits for a teammate: a draft reply, a payment link, a custom action. */

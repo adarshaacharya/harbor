@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsAi } from '@/features/settings/ai'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// The AI's personality, rules and shop basics live on the Train page; its on/off switch is on Channels.
 export const Route = createFileRoute('/_authenticated/settings/ai')({
-  component: SettingsAi,
+  beforeLoad: () => {
+    throw redirect({ to: '/train', search: { tab: 'personality' } })
+  },
 })

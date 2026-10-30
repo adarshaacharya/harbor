@@ -1,12 +1,16 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Autopilot } from '@/features/autopilot'
 
 export const Route = createFileRoute('/_authenticated/autopilot/')({
   validateSearch: z.object({
     tab: z.enum(['routines', 'templates']).optional(),
+    /** Older links opened an automation in a side panel; it has its own page now. */
     routine: z.string().optional(),
     goal: z.string().optional(),
   }),
+  beforeLoad: ({ search }) => {
+    if (search.routine) throw redirect({ to: '/autopilot/$routineId', params: { routineId: search.routine } })
+  },
   component: Autopilot,
 })

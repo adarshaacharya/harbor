@@ -1,5 +1,6 @@
 import {
   CUSTOMER_EVENTS,
+  describeTrigger,
   FOLLOW_UP_CONDITIONS,
   FOLLOW_UP_STOPS,
   isOrderEvent,
@@ -16,17 +17,18 @@ import {
   routineFollowUpSchema,
 } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Bell, Bot, CalendarClock, ChevronDown, Flag, Hourglass, MessageCircle, Repeat, Zap } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { ViewTabs } from '@/components/data/view-tabs'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { DialogFooter } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { createRoutine, updateRoutine } from '@/lib/api'
+import { TimezonePicker } from '@/features/settings/shop/timezone-picker'
+import { createRoutine, updateRoutine, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -48,6 +50,8 @@ const formSchema = z
     kind: z.enum(['report', 'follow_up']),
     when: z.enum(['daily', 'weekly', 'hourly', 'event']),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a time'),
+    /** Empty means the shop's time zone. */
+    timezone: z.string(),
     days: z.array(z.number()),
     hours: z.string(),
     event: z.string(),
@@ -83,7 +87,7 @@ const DEFAULT_FOLLOW_UP: RoutineFollowUp = {
   cooldownDays: 0,
 }
 
-function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
+export function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
   const t = source?.trigger
   const f = source?.followUp ?? DEFAULT_FOLLOW_UP
   const inDays = f.firstAfterHours >= 24 && f.firstAfterHours % 24 === 0
@@ -93,6 +97,7 @@ function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
     kind: source?.followUp ? 'follow_up' : 'report',
     when: t?.type ?? 'daily',
     time: t && 'time' in t ? t.time : '09:00',
+    timezone: (t && 'timezone' in t && t.timezone) || '',
     days: t?.type === 'weekly' ? t.days : [1, 2, 3, 4, 5],
     hours: t?.type === 'hourly' ? String(t.hours) : '3',
     event: t?.type === 'event' ? t.event : 'order.placed',
@@ -112,9 +117,10 @@ function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
 
 function triggerOf(v: FormValues): RoutineTrigger {
   if (v.kind === 'follow_up' || v.when === 'event') return { type: 'event', event: v.event as RoutineEvent }
-  if (v.when === 'weekly') return { type: 'weekly', time: v.time, days: v.days }
+  const zone = v.timezone ? { timezone: v.timezone } : {}
+  if (v.when === 'weekly') return { type: 'weekly', time: v.time, days: v.days, ...zone }
   if (v.when === 'hourly') return { type: 'hourly', hours: Number(v.hours) as (typeof ROUTINE_EVERY_HOURS)[number] }
-  return { type: 'daily', time: v.time }
+  return { type: 'daily', time: v.time, ...zone }
 }
 
 /** Checks and stops that make sense for the event (order ones only for order events). */
@@ -136,47 +142,186 @@ function followUpOf(v: FormValues): RoutineFollowUp {
   }
 }
 
-/** Checkboxes over a list of keys. */
-function CheckList({
-  id,
-  legend,
+/** A toggle pill, for picking any number of options. */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+        on ? 'border-ai/30 bg-ai-soft text-ai' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Toggle pills over a list of keys. */
+function Chips({
   options,
   value,
   onChange,
-  inline,
 }: {
-  id: string
-  legend: string
   options: [string, string][]
   value: string[]
   onChange: (value: string[]) => void
-  inline?: boolean
 }) {
   return (
-    <FieldSet className="gap-2">
-      <FieldLegend variant="label">{legend}</FieldLegend>
-      <div className={cn('flex', inline ? 'h-9 items-center gap-4' : 'flex-col gap-2')}>
-        {options.map(([key, label]) => (
-          <Field key={key} orientation="horizontal" className={cn('gap-2.5', inline && 'w-auto gap-2')}>
-            <Checkbox
-              id={`${id}-${key}`}
-              checked={value.includes(key)}
-              onCheckedChange={(checked) => onChange(checked ? [...value, key] : value.filter((k) => k !== key))}
-            />
-            <FieldLabel htmlFor={`${id}-${key}`} className="font-normal">
-              {label}
-            </FieldLabel>
-          </Field>
-        ))}
+    <div className="flex flex-wrap gap-1.5">
+      {options.map(([key, label]) => (
+        <Chip
+          key={key}
+          on={value.includes(key)}
+          onClick={() => onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key])}
+        >
+          {label}
+        </Chip>
+      ))}
+    </div>
+  )
+}
+
+/** One numbered part of the form. */
+function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="flex gap-3">
+      <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground tabular-nums">
+        {n}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="font-medium text-foreground">{title}</h3>
+          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+        {children}
       </div>
-    </FieldSet>
+    </section>
+  )
+}
+
+/** How hard a follow-up tries. The AI picks when to message within these limits. */
+const PACES = {
+  gentle: { label: 'Gentle', firstAfter: '6', gapHours: '24', maxMessages: '1', giveUpAfterDays: '2' },
+  standard: { label: 'Standard', firstAfter: '3', gapHours: '20', maxMessages: '2', giveUpAfterDays: '3' },
+  persistent: { label: 'Persistent', firstAfter: '2', gapHours: '12', maxMessages: '4', giveUpAfterDays: '7' },
+} as const
+type Pace = keyof typeof PACES | 'custom'
+
+const paceOf = (v: FormValues): Pace =>
+  (Object.keys(PACES) as (keyof typeof PACES)[]).find((key) => {
+    const p = PACES[key]
+    return (
+      v.firstUnit === 'hours' &&
+      v.firstAfter === p.firstAfter &&
+      v.gapHours === p.gapHours &&
+      v.maxMessages === p.maxMessages &&
+      v.giveUpAfterDays === p.giveUpAfterDays
+    )
+  }) ?? 'custom'
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const after = (v: FormValues) => plural(Number(v.firstAfter) || 0, v.firstUnit === 'days' ? 'day' : 'hour')
+
+/** The automation as a timeline that follows the form as you fill it in: what starts it, what the AI does, what ends it. */
+export function Preview({ v, zone }: { v: FormValues; zone: string }) {
+  const followUp = v.kind === 'follow_up'
+  const event = ROUTINE_EVENTS[v.event as RoutineEvent] ?? ''
+  const fitting = <T extends { label: string; order: boolean }>(all: Record<string, T>, keys: string[]) =>
+    keys.flatMap((k) => (all[k] && fits(v.event, all[k]) ? [all[k].label.toLowerCase()] : []))
+  const only = fitting(FOLLOW_UP_CONDITIONS, v.onlyIf)
+  const stops = fitting(FOLLOW_UP_STOPS, v.stopWhen)
+  const steps: { icon: typeof Bot; title: string; detail?: string; ai?: boolean }[] = followUp
+    ? [
+        { icon: Zap, title: event, detail: only.length ? `Only if ${only.join(' and ')}` : undefined },
+        {
+          icon: Hourglass,
+          title: v.event === 'restock.requested' ? 'Waits until it’s back in stock' : `Waits ${after(v)}`,
+        },
+        {
+          icon: Bot,
+          ai: true,
+          title: 'The AI reads the chat and decides',
+          detail: `Message now, wait, or call it done. Up to ${plural(Number(v.maxMessages) || 0, 'message')}, at least ${plural(Number(v.gapHours) || 0, 'hour')} apart.`,
+        },
+        {
+          icon: Flag,
+          title: stops.length ? `Stops when ${stops.join(', ')}` : 'Stops when the AI sees it’s done',
+          detail: stops.length ? 'Or as soon as the AI sees it’s done.' : undefined,
+        },
+        {
+          icon: Bell,
+          title: `Gives up after ${plural(Number(v.giveUpAfterDays) || 0, 'day')}`,
+          detail: v.notify === 'never' ? 'And just ends.' : 'And tells you, so a teammate can step in.',
+        },
+      ]
+    : [
+        {
+          icon: v.when === 'event' ? Zap : v.when === 'hourly' ? Repeat : CalendarClock,
+          title:
+            v.when === 'event'
+              ? event
+              : describeTrigger(triggerOf(v)) +
+                (v.when !== 'hourly' && !v.timezone ? ` (${zone.split('/').pop()?.replaceAll('_', ' ')} time)` : ''),
+        },
+        {
+          icon: Bot,
+          ai: true,
+          title: 'The AI does the job',
+          detail: v.toolsets.length
+            ? v.toolsets.map((t) => ROUTINE_TOOLSETS[t as keyof typeof ROUTINE_TOOLSETS]).join(' · ')
+            : 'Without any tools, from what it already knows.',
+        },
+        {
+          icon: Bell,
+          title:
+            v.notify === 'never'
+              ? 'Keeps the report in its history'
+              : `Tells you ${v.notify === 'always' ? 'every time' : 'only when something needs you'}`,
+          detail:
+            v.notify === 'never'
+              ? undefined
+              : `In ${v.channels.map((c) => (c === 'telegram' ? 'Telegram' : 'the bell')).join(' and ') || 'nowhere yet'}.`,
+        },
+      ]
+
+  return (
+    <aside className="flex h-fit flex-col gap-4 rounded-[12px] bg-muted/40 p-4 md:sticky md:top-0">
+      <span className="text-xs font-medium text-muted-foreground">How it runs</span>
+      <ol className="flex flex-col">
+        {steps.map((step, i) => (
+          <li key={step.title} className="relative flex gap-3 pb-4 last:pb-0">
+            {i < steps.length - 1 && <span className="absolute start-3 top-7 bottom-1 w-px bg-border" aria-hidden />}
+            <span
+              className={cn(
+                'relative flex size-6 shrink-0 items-center justify-center rounded-full border bg-background',
+                step.ai && 'border-ai/30 bg-ai-soft text-ai',
+              )}
+            >
+              <step.icon className="size-3.5" />
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5 pt-0.5">
+              <span className="text-[13px] font-medium text-pretty text-foreground">{step.title || '…'}</span>
+              {step.detail && <span className="text-xs text-pretty text-muted-foreground">{step.detail}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="border-t pt-3 text-xs text-pretty text-muted-foreground">
+        {followUp
+          ? 'Skips quiet hours and customers who opted out. A teammate who takes over the chat pauses it.'
+          : 'Owners and admins hear about it. Telegram needs the shop’s bot in Settings → Telegram.'}
+      </p>
+    </aside>
   )
 }
 
 /**
- * The routine editor: when it runs, what the AI should do (in plain words), and either what it may use and when to
- * tell you (a report), or how to follow up with the customer (a follow-up). Used to write a new routine, to adjust a
- * template before adding it, and to edit one.
+ * The automation editor: a report for you (when it runs, what it does, what it may use, when it tells you) or a
+ * follow-up with customers (what starts it, the goal, what ends it, how hard to try), with a live timeline of how
+ * it will run. The type is chosen once: editing, or starting from a template, keeps it.
  */
 export function RoutineForm({
   routine,
@@ -186,17 +331,22 @@ export function RoutineForm({
 }: {
   routine?: RoutineItem
   template?: RoutineTemplate
-  onDone: () => void
-  onCancel: () => void
+  /** After saving, with what was saved. */
+  onDone: (saved: RoutineItem) => void
+  /** Leaves a new one without saving; an existing one discards its changes in place instead. */
+  onCancel?: () => void
 }) {
   const queryClient = useQueryClient()
+  const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
+  const [more, setMore] = useState(false)
   const save = useMutation({
     mutationFn: (body: RoutineBody) =>
       routine ? updateRoutine(routine.id, body) : createRoutine({ ...body, templateKey: template?.key }),
     onSuccess: (saved) => {
-      toast.success(routine ? 'Routine saved' : `“${saved.name}” ${template ? 'installed' : 'created'}`)
+      toast.success(routine ? 'Saved' : `“${saved.name}” is on`)
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
-      onDone()
+      if (routine) form.reset(toForm(saved))
+      onDone(saved)
     },
   })
   const form = useAppForm({
@@ -218,20 +368,22 @@ export function RoutineForm({
       )
     },
   })
-  const kind = useStore(form.store, (s) => s.values.kind)
-  const when = useStore(form.store, (s) => s.values.when)
-  const event = useStore(form.store, (s) => s.values.event)
+  const values = useStore(form.store, (s) => s.values)
+  const dirty = useStore(form.store, (s) => s.isDirty)
+  const { kind, when, event } = values
   const followUp = kind === 'follow_up'
+  // A new blank automation picks its type; an existing one or a template keeps it.
+  const kindLocked = Boolean(routine || template)
+  const pace = paceOf(values)
 
   const numberField = (
     name: 'firstAfter' | 'gapHours' | 'maxMessages' | 'giveUpAfterDays' | 'cooldownDays',
     label: string,
-    suffix: string,
-    input?: React.ReactNode,
+    suffix: ReactNode,
   ) => (
     <form.Field name={name}>
       {(field) => (
-        <Field data-invalid={!field.state.meta.isValid}>
+        <Field data-invalid={!field.state.meta.isValid} className="gap-1">
           <FieldLabel htmlFor={`routine-${name}`} className="text-xs font-normal text-muted-foreground">
             {label}
           </FieldLabel>
@@ -245,7 +397,7 @@ export function RoutineForm({
               aria-invalid={!field.state.meta.isValid}
               className="h-8 w-14"
             />
-            {input ?? <span className="text-xs text-muted-foreground">{suffix}</span>}
+            {typeof suffix === 'string' ? <span className="text-xs text-muted-foreground">{suffix}</span> : suffix}
           </div>
           {!field.state.meta.isValid && (
             <span className="text-xs text-destructive">
@@ -257,279 +409,422 @@ export function RoutineForm({
     </form.Field>
   )
 
+  const kinds = [
+    {
+      value: 'report' as const,
+      icon: Bell,
+      title: 'Report to me',
+      hint: 'A summary or alert, in the bell or Telegram',
+    },
+    {
+      value: 'follow_up' as const,
+      icon: MessageCircle,
+      title: 'Message customers',
+      hint: 'The AI works toward a goal in each customer’s chat',
+    },
+  ]
+
   return (
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
-        <FieldGroup className="gap-4">
-          <form.AppField name="name">
-            {(field) => <field.TextField label="Name" placeholder="Slow sellers" maxLength={80} />}
-          </form.AppField>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <form.AppField name="name">
+              {(field) => (
+                <field.TextField
+                  label="Name"
+                  placeholder={followUp ? 'Chase unpaid orders' : 'Slow sellers'}
+                  maxLength={80}
+                />
+              )}
+            </form.AppField>
 
-          <form.Field name="kind">
-            {(field) => (
-              <ViewTabs
-                label="What it does"
-                value={field.state.value}
-                onChange={(next) => {
-                  field.handleChange(next)
-                  // A follow-up starts on something a customer did.
-                  if (next === 'follow_up' && !(CUSTOMER_EVENTS as readonly string[]).includes(event)) {
-                    form.setFieldValue('event', 'order.placed')
-                  }
-                }}
-                tabs={[
-                  { value: 'report', label: 'Report to me' },
-                  { value: 'follow_up', label: 'Message the customer' },
-                ]}
-                className="self-start"
-              />
-            )}
-          </form.Field>
-
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            {!followUp && (
-              <form.AppField name="when">
+            {kindLocked ? (
+              <p className="-mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                {followUp ? <MessageCircle className="size-3.5" /> : <Bell className="size-3.5" />}
+                {followUp ? 'Messages customers' : 'Reports to you'}
+              </p>
+            ) : (
+              <form.Field name="kind">
                 {(field) => (
-                  <field.SelectField
-                    label="When"
-                    options={[
-                      { value: 'daily', label: 'Every day' },
-                      { value: 'weekly', label: 'On certain days' },
-                      { value: 'hourly', label: 'Every few hours' },
-                      { value: 'event', label: 'When something happens' },
-                    ]}
-                  />
-                )}
-              </form.AppField>
-            )}
-            {!followUp && (when === 'daily' || when === 'weekly') && (
-              <form.Field name="time">
-                {(field) => (
-                  <Field>
-                    <FieldLabel htmlFor="routine-time">At</FieldLabel>
-                    <Input
-                      id="routine-time"
-                      type="time"
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                    />
-                  </Field>
+                  <div role="radiogroup" aria-label="What it does" className="grid gap-2 sm:grid-cols-2">
+                    {kinds.map((k) => {
+                      const on = field.state.value === k.value
+                      return (
+                        // biome-ignore lint/a11y/useSemanticElements: a card-style choice
+                        <button
+                          key={k.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => {
+                            field.handleChange(k.value)
+                            // A follow-up starts on something a customer did.
+                            if (k.value === 'follow_up' && !(CUSTOMER_EVENTS as readonly string[]).includes(event)) {
+                              form.setFieldValue('event', 'order.placed')
+                            }
+                          }}
+                          className={cn(
+                            'flex items-start gap-3 rounded-[10px] border p-3 text-start transition-colors',
+                            on ? 'border-ai/40 bg-ai-soft/60' : 'hover:bg-accent/60',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'flex size-8 shrink-0 items-center justify-center rounded-[8px]',
+                              on ? 'bg-ai text-white' : 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            <k.icon className="size-4" />
+                          </span>
+                          <span className="flex flex-col gap-0.5">
+                            <span className="font-medium text-foreground">{k.title}</span>
+                            <span className="text-xs text-muted-foreground">{k.hint}</span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
               </form.Field>
             )}
-            {!followUp && when === 'hourly' && (
-              <form.AppField name="hours">
-                {(field) => (
-                  <field.SelectField
-                    label="Every"
-                    options={ROUTINE_EVERY_HOURS.map((h) => ({
-                      value: String(h),
-                      label: h === 1 ? 'Hour' : `${h} hours`,
-                    }))}
-                  />
-                )}
-              </form.AppField>
-            )}
-            {(followUp || when === 'event') && (
-              <form.AppField name="event">
-                {(field) => (
-                  <field.SelectField
-                    label={followUp ? 'When' : 'Event'}
-                    options={(followUp ? CUSTOMER_EVENTS : (Object.keys(ROUTINE_EVENTS) as RoutineEvent[])).map(
-                      (value) => ({ value, label: ROUTINE_EVENTS[value] }),
+
+            {followUp ? (
+              <>
+                <Step n={1} title="Starts when">
+                  <form.AppField name="event">
+                    {(field) => (
+                      <field.SelectField
+                        label="Event"
+                        className="[&>label]:sr-only"
+                        options={CUSTOMER_EVENTS.map((value) => ({ value, label: ROUTINE_EVENTS[value] }))}
+                      />
                     )}
-                  />
-                )}
-              </form.AppField>
+                  </form.AppField>
+                  {Object.values(FOLLOW_UP_CONDITIONS).some((c) => fits(event, c)) && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs text-muted-foreground">Only if</span>
+                      <form.Field name="onlyIf">
+                        {(field) => (
+                          <Chips
+                            options={Object.entries(FOLLOW_UP_CONDITIONS)
+                              .filter(([, c]) => fits(event, c))
+                              .map(([key, c]) => [key, c.label])}
+                            value={field.state.value}
+                            onChange={field.handleChange}
+                          />
+                        )}
+                      </form.Field>
+                    </div>
+                  )}
+                </Step>
+
+                <Step n={2} title="The goal" hint="The AI messages them in their chat until this is done.">
+                  <form.AppField name="instructions">
+                    {(field) => (
+                      <>
+                        <field.MarkdownField
+                          label="Goal"
+                          className="[&>label]:sr-only"
+                          minRows={4}
+                          placeholder="Get {order} paid. Remind {customer} kindly and send the payment details."
+                        />
+                        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          Insert
+                          {['{customer}', '{order}', '{product}'].map((token) => (
+                            <button
+                              key={token}
+                              type="button"
+                              onClick={() => field.handleChange(`${field.state.value.trimEnd()} ${token}`.trimStart())}
+                              className="rounded-md border bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground hover:bg-accent"
+                            >
+                              {token}
+                            </button>
+                          ))}
+                        </span>
+                      </>
+                    )}
+                  </form.AppField>
+                </Step>
+
+                <Step n={3} title="Done when" hint="It also stops as soon as the AI sees the goal is done.">
+                  <form.Field name="stopWhen">
+                    {(field) => (
+                      <Chips
+                        options={Object.entries(FOLLOW_UP_STOPS)
+                          .filter(([, c]) => fits(event, c))
+                          .map(([key, c]) => [key, c.label])}
+                        value={field.state.value}
+                        onChange={field.handleChange}
+                      />
+                    )}
+                  </form.Field>
+                </Step>
+
+                <Step n={4} title="How hard to try" hint="The AI picks the moment; these are its limits.">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(PACES) as (keyof typeof PACES)[]).map((key) => (
+                      <Chip
+                        key={key}
+                        on={pace === key}
+                        onClick={() => {
+                          const p = PACES[key]
+                          form.setFieldValue('firstUnit', 'hours')
+                          form.setFieldValue('firstAfter', p.firstAfter)
+                          form.setFieldValue('gapHours', p.gapHours)
+                          form.setFieldValue('maxMessages', p.maxMessages)
+                          form.setFieldValue('giveUpAfterDays', p.giveUpAfterDays)
+                        }}
+                      >
+                        {PACES[key].label}
+                      </Chip>
+                    ))}
+                    <Chip on={pace === 'custom'} onClick={() => setMore(true)}>
+                      Custom
+                    </Chip>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 rounded-[10px] border p-3 sm:grid-cols-4">
+                    {event === 'restock.requested' ? (
+                      <Field className="gap-1">
+                        <span className="text-xs text-muted-foreground">First message</span>
+                        <span className="flex h-8 items-center text-xs">When it’s back</span>
+                      </Field>
+                    ) : (
+                      numberField(
+                        'firstAfter',
+                        'First after',
+                        <form.Field name="firstUnit">
+                          {(field) => (
+                            <select
+                              aria-label="Hours or days"
+                              value={field.state.value}
+                              onChange={(e) => field.handleChange(e.target.value as 'hours' | 'days')}
+                              className="h-8 rounded-md border bg-transparent px-1.5 text-xs text-muted-foreground"
+                            >
+                              <option value="hours">hours</option>
+                              <option value="days">days</option>
+                            </select>
+                          )}
+                        </form.Field>,
+                      )
+                    )}
+                    {numberField('maxMessages', 'Up to', 'messages')}
+                    {numberField('gapHours', 'At least', 'h apart')}
+                    {numberField('giveUpAfterDays', 'Give up after', 'days')}
+                  </div>
+                </Step>
+
+                <Collapsible open={more} onOpenChange={setMore} className="group/more">
+                  <CollapsibleTrigger className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+                    <ChevronDown className="size-3.5 transition-transform group-data-[state=open]/more:rotate-180" />
+                    More options
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="CollapsibleContent">
+                    <div className="grid gap-3 pt-3 sm:grid-cols-2">
+                      {numberField('cooldownDays', 'Not again for the same customer for', 'days (0: no limit)')}
+                      <form.AppField name="notify">
+                        {(field) => (
+                          <field.SelectField
+                            label="When it gives up"
+                            options={[
+                              { value: 'needed', label: 'Tell me' },
+                              { value: 'never', label: 'Just end it' },
+                            ]}
+                          />
+                        )}
+                      </form.AppField>
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              </>
+            ) : (
+              <>
+                <Step n={1} title="When it runs">
+                  <form.Field name="when">
+                    {(field) => (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            ['daily', 'Every day'],
+                            ['weekly', 'Some days'],
+                            ['hourly', 'Every few hours'],
+                            ['event', 'When something happens'],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <Chip key={value} on={field.state.value === value} onClick={() => field.handleChange(value)}>
+                            {label}
+                          </Chip>
+                        ))}
+                      </div>
+                    )}
+                  </form.Field>
+                  {when === 'weekly' && (
+                    <form.Field
+                      name="days"
+                      validators={{ onChange: ({ value }) => (value.length ? undefined : 'Pick a day') }}
+                    >
+                      {(field) => (
+                        <fieldset className="flex gap-1.5" aria-label="Days">
+                          {DAYS.map((d, i) => {
+                            const on = field.state.value.includes(i)
+                            return (
+                              <button
+                                // biome-ignore lint/suspicious/noArrayIndexKey: the seven weekdays
+                                key={i}
+                                type="button"
+                                aria-pressed={on}
+                                aria-label={DAY_LABELS[i]}
+                                onClick={() =>
+                                  field.handleChange(
+                                    on ? field.state.value.filter((x) => x !== i) : [...field.state.value, i],
+                                  )
+                                }
+                                className={cn(
+                                  'flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors',
+                                  on ? 'border-ai/30 bg-ai-soft text-ai' : 'text-muted-foreground hover:bg-accent',
+                                )}
+                              >
+                                {d}
+                              </button>
+                            )
+                          })}
+                        </fieldset>
+                      )}
+                    </form.Field>
+                  )}
+                  {(when === 'daily' || when === 'weekly') && (
+                    <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                      <form.Field name="time">
+                        {(field) => (
+                          <Field className="gap-1">
+                            <FieldLabel htmlFor="routine-time" className="text-xs font-normal text-muted-foreground">
+                              At
+                            </FieldLabel>
+                            <Input
+                              id="routine-time"
+                              type="time"
+                              value={field.state.value}
+                              onChange={(e) => field.handleChange(e.target.value)}
+                            />
+                          </Field>
+                        )}
+                      </form.Field>
+                      <form.Field name="timezone">
+                        {(field) => (
+                          <Field className="gap-1">
+                            <FieldLabel htmlFor="routine-zone" className="text-xs font-normal text-muted-foreground">
+                              Time zone
+                            </FieldLabel>
+                            <TimezonePicker
+                              id="routine-zone"
+                              value={field.state.value || shopZone}
+                              // The shop's own zone is stored as "none", so it follows a later change in Shop settings.
+                              onChange={(zone) => field.handleChange(zone === shopZone ? '' : zone)}
+                            />
+                          </Field>
+                        )}
+                      </form.Field>
+                    </div>
+                  )}
+                  {when === 'hourly' && (
+                    <form.AppField name="hours">
+                      {(field) => (
+                        <field.SelectField
+                          label="Every"
+                          options={ROUTINE_EVERY_HOURS.map((h) => ({
+                            value: String(h),
+                            label: h === 1 ? 'Hour' : `${h} hours`,
+                          }))}
+                        />
+                      )}
+                    </form.AppField>
+                  )}
+                  {when === 'event' && (
+                    <form.AppField name="event">
+                      {(field) => (
+                        <field.SelectField
+                          label="When"
+                          options={(Object.keys(ROUTINE_EVENTS) as RoutineEvent[]).map((value) => ({
+                            value,
+                            label: ROUTINE_EVENTS[value],
+                          }))}
+                        />
+                      )}
+                    </form.AppField>
+                  )}
+                </Step>
+
+                <Step n={2} title="What it does" hint="Plain words, like you’d brief a teammate.">
+                  <form.AppField name="instructions">
+                    {(field) => (
+                      <field.MarkdownField
+                        label="Instructions"
+                        className="[&>label]:sr-only"
+                        minRows={9}
+                        placeholder="List products that sold little this week and suggest one idea for each."
+                      />
+                    )}
+                  </form.AppField>
+                </Step>
+
+                <Step n={3} title="It may">
+                  <form.Field name="toolsets">
+                    {(field) => (
+                      <Chips
+                        options={Object.entries(ROUTINE_TOOLSETS)}
+                        value={field.state.value}
+                        onChange={field.handleChange}
+                      />
+                    )}
+                  </form.Field>
+                </Step>
+
+                <Step n={4} title="Tell me">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <form.AppField name="notify">
+                      {(field) => (
+                        <field.SelectField
+                          label="When"
+                          className="min-w-56 flex-1"
+                          options={[
+                            { value: 'needed', label: 'Only when something needs me' },
+                            { value: 'always', label: 'Every time' },
+                            { value: 'never', label: 'Never, just keep a history' },
+                          ]}
+                        />
+                      )}
+                    </form.AppField>
+                    {values.notify !== 'never' && (
+                      <form.Field name="channels">
+                        {(field) => (
+                          <Chips
+                            options={[
+                              ['inbox', 'In the bell'],
+                              ['telegram', 'On Telegram'],
+                            ]}
+                            value={field.state.value}
+                            onChange={field.handleChange}
+                          />
+                        )}
+                      </form.Field>
+                    )}
+                  </div>
+                </Step>
+              </>
             )}
           </div>
-          {!followUp && when === 'weekly' && (
-            <form.Field name="days" validators={{ onChange: ({ value }) => (value.length ? undefined : 'Pick a day') }}>
-              {(field) => (
-                <fieldset className="-mt-1 flex gap-1.5" aria-label="Days">
-                  {DAYS.map((d, i) => {
-                    const on = field.state.value.includes(i)
-                    return (
-                      <button
-                        // biome-ignore lint/suspicious/noArrayIndexKey: the seven weekdays
-                        key={i}
-                        type="button"
-                        aria-pressed={on}
-                        aria-label={DAY_LABELS[i]}
-                        onClick={() =>
-                          field.handleChange(on ? field.state.value.filter((x) => x !== i) : [...field.state.value, i])
-                        }
-                        className={cn(
-                          'flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors',
-                          on
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-accent',
-                        )}
-                      >
-                        {d}
-                      </button>
-                    )
-                  })}
-                </fieldset>
-              )}
-            </form.Field>
-          )}
-
-          <form.AppField name="instructions">
-            {(field) =>
-              followUp ? (
-                <field.TextareaField
-                  label="What should the AI get done?"
-                  rows={3}
-                  placeholder="Get {order} paid online. Remind the customer kindly with the payment link."
-                  description="The AI messages the customer in their chat. {order}, {customer} and {product} are filled in."
-                />
-              ) : (
-                <field.TextareaField
-                  label="What should the AI do?"
-                  rows={5}
-                  placeholder="List products that sold little this week and suggest one idea for each."
-                  description="Plain words, like you would brief a teammate."
-                />
-              )
-            }
-          </form.AppField>
-
-          {followUp ? (
-            <>
-              <form.Field name="onlyIf">
-                {(field) => (
-                  <CheckList
-                    id="only-if"
-                    legend="Only if"
-                    options={Object.entries(FOLLOW_UP_CONDITIONS)
-                      .filter(([, c]) => fits(event, c))
-                      .map(([key, c]) => [key, c.label])}
-                    value={field.state.value}
-                    onChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-              <FieldSet className="gap-2">
-                <FieldLegend variant="label">Messages</FieldLegend>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {event === 'restock.requested' ? (
-                    <Field>
-                      <span className="text-xs text-muted-foreground">First</span>
-                      <span className="flex h-8 items-center">When it is back</span>
-                    </Field>
-                  ) : (
-                    numberField(
-                      'firstAfter',
-                      'First after',
-                      '',
-                      <form.Field name="firstUnit">
-                        {(field) => (
-                          <select
-                            aria-label="Hours or days"
-                            value={field.state.value}
-                            onChange={(e) => field.handleChange(e.target.value as 'hours' | 'days')}
-                            className="h-8 rounded-md border bg-transparent px-1.5 text-xs text-muted-foreground"
-                          >
-                            <option value="hours">hours</option>
-                            <option value="days">days</option>
-                          </select>
-                        )}
-                      </form.Field>,
-                    )
-                  )}
-                  {numberField('gapHours', 'Then every', 'hours')}
-                  {numberField('maxMessages', 'At most', 'times')}
-                  {numberField('giveUpAfterDays', 'Give up after', 'days')}
-                </div>
-              </FieldSet>
-              <form.Field name="stopWhen">
-                {(field) => (
-                  <CheckList
-                    id="stop-when"
-                    legend="Stop when"
-                    options={Object.entries(FOLLOW_UP_STOPS)
-                      .filter(([, c]) => fits(event, c))
-                      .map(([key, c]) => [key, c.label])}
-                    value={field.state.value}
-                    onChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {numberField('cooldownDays', 'Not again for the same customer for', 'days (0: no limit)')}
-                <form.AppField name="notify">
-                  {(field) => (
-                    <field.SelectField
-                      label="Tell me"
-                      options={[
-                        { value: 'needed', label: 'When it needs a teammate' },
-                        { value: 'never', label: 'Never, just end it' },
-                      ]}
-                    />
-                  )}
-                </form.AppField>
-              </div>
-              <FieldDescription className="-mt-2">
-                No messages in quiet hours (Settings → Shop) or to customers who opted out. A teammate who takes over
-                the chat pauses it.
-              </FieldDescription>
-            </>
-          ) : (
-            <>
-              <form.Field name="toolsets">
-                {(field) => (
-                  <CheckList
-                    id="toolset"
-                    legend="It may"
-                    options={Object.entries(ROUTINE_TOOLSETS)}
-                    value={field.state.value}
-                    onChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <form.AppField name="notify">
-                  {(field) => (
-                    <field.SelectField
-                      label="Tell me"
-                      options={[
-                        { value: 'needed', label: 'Only when something needs me' },
-                        { value: 'always', label: 'Every time' },
-                        { value: 'never', label: 'Never, just keep a history' },
-                      ]}
-                    />
-                  )}
-                </form.AppField>
-                <form.Field name="channels">
-                  {(field) => (
-                    <CheckList
-                      id="channel"
-                      legend="By"
-                      inline
-                      options={[
-                        ['inbox', 'Notifications'],
-                        ['telegram', 'Telegram'],
-                      ]}
-                      value={field.state.value}
-                      onChange={field.handleChange}
-                    />
-                  )}
-                </form.Field>
-              </div>
-              <FieldDescription className="-mt-2">
-                Owners and admins hear about it. Telegram needs the shop’s bot in Settings → Telegram.
-              </FieldDescription>
-            </>
-          )}
-        </FieldGroup>
+          <Preview v={values} zone={shopZone} />
+        </div>
         <form.FormError error={save.error} />
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-          <form.SubmitButton>{routine ? 'Save' : template ? 'Install' : 'Create routine'}</form.SubmitButton>
-        </DialogFooter>
+        {(!routine || dirty) && (
+          <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-7 md:px-7">
+            {routine && <span className="me-auto text-muted-foreground">You have unsaved changes</span>}
+            <Button type="button" variant="ghost" onClick={() => (routine ? form.reset() : onCancel?.())}>
+              {routine ? 'Discard' : 'Cancel'}
+            </Button>
+            <form.SubmitButton>{routine ? 'Save changes' : template ? 'Turn on' : 'Create'}</form.SubmitButton>
+          </div>
+        )}
       </form>
     </form.AppForm>
   )

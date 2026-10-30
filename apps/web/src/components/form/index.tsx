@@ -1,6 +1,7 @@
 import { createFormHook, createFormHookContexts, useStore } from '@tanstack/react-form'
 import type { ComponentProps, ReactNode } from 'react'
 import { z } from 'zod'
+import { MarkdownEditor } from '@/components/markdown-editor'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -132,6 +133,33 @@ function TextareaField({
   )
 }
 
+/** A Markdown box (bold, italic, lists) for instructions the AI reads. */
+function MarkdownField({
+  label,
+  description,
+  className,
+  placeholder,
+  minRows,
+}: Common & { placeholder?: string; minRows?: number }) {
+  const { field, invalid, errors } = useFieldError()
+  return (
+    <Field data-invalid={invalid} className={className}>
+      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+      <MarkdownEditor
+        id={field.name}
+        value={(field.state.value as string | undefined) ?? ''}
+        onChange={(markdown) => field.handleChange(markdown)}
+        onBlur={field.handleBlur}
+        placeholder={placeholder}
+        minRows={minRows}
+        invalid={invalid}
+      />
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {invalid && <FieldError errors={errors} />}
+    </Field>
+  )
+}
+
 function SelectField({
   label,
   description,
@@ -218,7 +246,7 @@ function FormError({ error }: { error: Error | null | undefined }) {
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField, PasswordField, TextareaField, SelectField, SwitchField },
+  fieldComponents: { TextField, PasswordField, TextareaField, MarkdownField, SelectField, SwitchField },
   formComponents: { SubmitButton, FormError },
 })
 

@@ -19,7 +19,16 @@ const ENDED_TONE: Record<Exclude<GoalItem['status'], 'active'>, string> = {
  * Who a follow-up routine is working on now and who it finished, with its last 30 days in one line. `routine` is
  * a routine id, or "none" for goals a teammate or the AI started in a chat.
  */
-export function FollowUps({ routine, onOpen }: { routine: string | 'none'; onOpen: (goalId: string) => void }) {
+export function FollowUps({
+  routine,
+  onOpen,
+  hideStats = false,
+}: {
+  routine: string | 'none'
+  onOpen: (goalId: string) => void
+  /** The page shows the numbers itself. */
+  hideStats?: boolean
+}) {
   const queryClient = useQueryClient()
   const canStop = useAbility().can('update', 'Conversation')
   const { data: running, isPending } = useQuery(goalsQuery({ status: 'active', routine }))
@@ -84,7 +93,7 @@ export function FollowUps({ routine, onOpen }: { routine: string | 'none'; onOpe
           <ul className="flex flex-col divide-y rounded-[10px] border">{ended.slice(0, 20).map(row)}</ul>
         </section>
       )}
-      {stats && stats.done + stats.failed > 0 && (
+      {!hideStats && stats && stats.done + stats.failed > 0 && (
         <p className="text-xs text-muted-foreground tabular-nums">
           Last 30 days: {stats.done} reached · {stats.failed} needed a teammate
           {stats.paid > 0 && ` · ${formatMoney(stats.paid, workspace?.currency ?? 'USD')} paid after reminders`}

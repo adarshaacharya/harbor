@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsPlaybooks } from '@/features/settings/playbooks'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Skills live on the Train page now.
 export const Route = createFileRoute('/_authenticated/settings/playbooks')({
-  component: SettingsPlaybooks,
+  beforeLoad: () => {
+    throw redirect({ to: '/train', search: { tab: 'skills' } })
+  },
 })

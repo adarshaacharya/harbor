@@ -67,6 +67,7 @@ export async function loadNotifications(db: Db, where: SQL | undefined, limit: n
     actor: { type: n.actorType, name: actorName },
     conversation: n.conversationId && channel ? { id: n.conversationId, contactName, channel } : null,
     order: n.orderId && orderNumber !== null ? { id: n.orderId, number: orderNumber } : null,
+    routineId: n.routineId,
     body: n.body,
     read: n.readAt !== null,
     createdAt: n.createdAt.toISOString(),

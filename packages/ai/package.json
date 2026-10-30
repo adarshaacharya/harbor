@@ -16,7 +16,9 @@
     "eval:sandbox": "tsx --env-file-if-exists=../../.env evals/sandbox/run.ts",
     "eval:policies": "tsx --env-file-if-exists=../../.env evals/policies/run.ts",
     "eval:quality": "tsx --env-file-if-exists=../../.env evals/quality/run.ts",
-    "eval:orders": "tsx --env-file-if-exists=../../.env evals/orders/run.ts"
+    "eval:orders": "tsx --env-file-if-exists=../../.env evals/orders/run.ts",
+    "eval:payments": "tsx --env-file-if-exists=../../.env evals/payments/run.ts",
+    "eval:learning": "tsx --env-file-if-exists=../../.env evals/learning/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

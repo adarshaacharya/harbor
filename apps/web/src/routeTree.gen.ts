@@ -27,6 +27,8 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedInboxRouteRouteImport } from './routes/_authenticated/inbox/route'
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedAutopilotIndexRouteImport } from './routes/_authenticated/autopilot/index'
+import { Route as AuthenticatedAutopilotRoutineIdRouteImport } from './routes/_authenticated/autopilot/$routineId'
+import { Route as AuthenticatedAutopilotNewRouteImport } from './routes/_authenticated/autopilot/new'
 import { Route as AuthenticatedBroadcastsIndexRouteImport } from './routes/_authenticated/broadcasts/index'
 import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authenticated/customers/index'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
@@ -59,6 +61,7 @@ import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authent
 import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_authenticated/settings/telegram'
 import { Route as AuthenticatedSettingsTemplatesRouteImport } from './routes/_authenticated/settings/templates'
 import { Route as AuthenticatedSkillsIndexRouteImport } from './routes/_authenticated/skills/index'
+import { Route as AuthenticatedTrainIndexRouteImport } from './routes/_authenticated/train/index'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -149,6 +152,18 @@ const AuthenticatedAutopilotIndexRoute =
   AuthenticatedAutopilotIndexRouteImport.update({
     id: '/autopilot/',
     path: '/autopilot/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAutopilotRoutineIdRoute =
+  AuthenticatedAutopilotRoutineIdRouteImport.update({
+    id: '/autopilot/$routineId',
+    path: '/autopilot/$routineId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAutopilotNewRoute =
+  AuthenticatedAutopilotNewRouteImport.update({
+    id: '/autopilot/new',
+    path: '/autopilot/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedBroadcastsIndexRoute =
@@ -341,6 +356,11 @@ const AuthenticatedSkillsIndexRoute =
     path: '/skills/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTrainIndexRoute = AuthenticatedTrainIndexRouteImport.update({
+  id: '/train/',
+  path: '/train/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -359,6 +379,8 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
+  '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -392,6 +414,7 @@ export interface FileRoutesByFullPath {
   '/reports/': typeof AuthenticatedReportsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/skills/': typeof AuthenticatedSkillsIndexRoute
+  '/train/': typeof AuthenticatedTrainIndexRoute
 }
 export interface FileRoutesByTo {
   '/connect': typeof authConnectRoute
@@ -408,6 +431,8 @@ export interface FileRoutesByTo {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
+  '/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
+  '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -441,6 +466,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/skills': typeof AuthenticatedSkillsIndexRoute
+  '/train': typeof AuthenticatedTrainIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -461,6 +487,8 @@ export interface FileRoutesById {
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
+  '/_authenticated/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -494,6 +522,7 @@ export interface FileRoutesById {
   '/_authenticated/reports/': typeof AuthenticatedReportsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/skills/': typeof AuthenticatedSkillsIndexRoute
+  '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -514,6 +543,8 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/autopilot/$routineId'
+    | '/autopilot/new'
     | '/errors/$error'
     | '/inbox/$conversationId'
     | '/settings/agents'
@@ -547,6 +578,7 @@ export interface FileRouteTypes {
     | '/reports/'
     | '/settings/'
     | '/skills/'
+    | '/train/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
@@ -563,6 +595,8 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/'
+    | '/autopilot/$routineId'
+    | '/autopilot/new'
     | '/errors/$error'
     | '/inbox/$conversationId'
     | '/settings/agents'
@@ -596,6 +630,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/skills'
+    | '/train'
   id:
     | '__root__'
     | '/_authenticated'
@@ -615,6 +650,8 @@ export interface FileRouteTypes {
     | '/(errors)/500'
     | '/(errors)/503'
     | '/_authenticated/'
+    | '/_authenticated/autopilot/$routineId'
+    | '/_authenticated/autopilot/new'
     | '/_authenticated/errors/$error'
     | '/_authenticated/inbox/$conversationId'
     | '/_authenticated/settings/agents'
@@ -648,6 +685,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports/'
     | '/_authenticated/settings/'
     | '/_authenticated/skills/'
+    | '/_authenticated/train/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -793,6 +831,20 @@ declare module '@tanstack/react-router' {
       path: '/autopilot'
       fullPath: '/autopilot/'
       preLoaderRoute: typeof AuthenticatedAutopilotIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/autopilot/$routineId': {
+      id: '/_authenticated/autopilot/$routineId'
+      path: '/autopilot/$routineId'
+      fullPath: '/autopilot/$routineId'
+      preLoaderRoute: typeof AuthenticatedAutopilotRoutineIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/autopilot/new': {
+      id: '/_authenticated/autopilot/new'
+      path: '/autopilot/new'
+      fullPath: '/autopilot/new'
+      preLoaderRoute: typeof AuthenticatedAutopilotNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/broadcasts/': {
@@ -1019,6 +1071,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSkillsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/train/': {
+      id: '/_authenticated/train/'
+      path: '/train'
+      fullPath: '/train/'
+      preLoaderRoute: typeof AuthenticatedTrainIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -1104,6 +1163,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInboxRouteRoute: typeof AuthenticatedInboxRouteRouteWithChildren
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedAutopilotRoutineIdRoute: typeof AuthenticatedAutopilotRoutineIdRoute
+  AuthenticatedAutopilotNewRoute: typeof AuthenticatedAutopilotNewRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedAutopilotIndexRoute: typeof AuthenticatedAutopilotIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
@@ -1112,12 +1173,15 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProductsIndexRoute: typeof AuthenticatedProductsIndexRoute
   AuthenticatedReportsIndexRoute: typeof AuthenticatedReportsIndexRoute
   AuthenticatedSkillsIndexRoute: typeof AuthenticatedSkillsIndexRoute
+  AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInboxRouteRoute: AuthenticatedInboxRouteRouteWithChildren,
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedAutopilotRoutineIdRoute: AuthenticatedAutopilotRoutineIdRoute,
+  AuthenticatedAutopilotNewRoute: AuthenticatedAutopilotNewRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedAutopilotIndexRoute: AuthenticatedAutopilotIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,
@@ -1126,6 +1190,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProductsIndexRoute: AuthenticatedProductsIndexRoute,
   AuthenticatedReportsIndexRoute: AuthenticatedReportsIndexRoute,
   AuthenticatedSkillsIndexRoute: AuthenticatedSkillsIndexRoute,
+  AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

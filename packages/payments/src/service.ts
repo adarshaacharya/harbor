@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import {
   and,
+  asc,
   conversations,
   type Db,
   decryptSecret,
@@ -9,17 +10,27 @@ import {
   getOrder,
   gt,
   inShop,
+  isNotNull,
   markOrderPaid,
   messages,
   notifyTeam,
   OrderError,
   orders,
   paymentAttempts,
+  paymentMethods,
   paymentProviders,
   payments,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
-import { formatMoney, QUEUES, type SendMessageJob } from '@omni/shared'
+import {
+  advanceFor,
+  describeAdvance,
+  describePaymentMethod,
+  formatMoney,
+  type PaymentMethodItem,
+  QUEUES,
+  type SendMessageJob,
+} from '@omni/shared'
 import {
   ESEWA_TEST,
   esewa,
@@ -65,31 +76,132 @@ export async function enabledProviders(db: Db) {
 export const supports = (provider: PaymentProvider, currency: string) =>
   provider.currencies === null || provider.currencies.includes(currency.toUpperCase())
 
+/** A payment_methods row as the app and the AI see it. */
+export const methodItem = (row: typeof paymentMethods.$inferSelect): PaymentMethodItem => ({
+  id: row.id,
+  kind: row.kind,
+  name: row.name,
+  holder: row.holder,
+  account: row.account,
+  qrImage: row.qrImage,
+  advance: row.advance,
+  instructions: row.instructions,
+  enabled: row.enabled,
+})
+
 /**
- * The payment page link for an order, reusing its open link. Refuses orders that are paid, cancelled or
- * have no provider that takes their currency.
+ * How customers can pay, in one line for the AI's instructions: the shop's methods (with any advance) and the
+ * online payment apps that are on. No account numbers: those go out with an order's payment details. Null when
+ * nothing is set up.
  */
-export async function paymentLink(db: Db, orderId: string) {
+export async function paymentSummary(db: Db, currency: string) {
+  const [methods, providers] = await Promise.all([enabledMethods(db), enabledProviders(db)])
+  const kind = { cash: '', qr: ' (QR code)', bank: ' (bank transfer)', other: '' } as const
+  const parts = methods.map((m) =>
+    m.kind === 'cash' && m.advance
+      ? `${m.name} (${describeAdvance(m.advance, currency)} first, the rest on delivery)`
+      : `${m.name}${kind[m.kind]}`,
+  )
+  if (providers.length) parts.push(`paying online with ${providers.map((p) => p.label).join(' or ')}`)
+  return parts.length ? `${parts.join('; ')}. The details for an order come from send-payment-link.` : null
+}
+
+/** The shop's own payment methods (cash, QR code, bank, wallet) that are on, oldest first. */
+export async function enabledMethods(db: Db): Promise<PaymentMethodItem[]> {
+  const rows = await db
+    .select()
+    .from(paymentMethods)
+    .where(eq(paymentMethods.enabled, true))
+    .orderBy(asc(paymentMethods.createdAt))
+  return rows.map(methodItem)
+}
+
+async function payableOrder(db: Db, orderId: string) {
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
   if (!order) throw new PaymentError('Order not found')
   if (order.status === 'cancelled') throw new PaymentError(`Order #${order.number} is cancelled`)
   if (order.paymentStatus === 'paid') throw new PaymentError(`Order #${order.number} is already paid`)
-  const providers = (await enabledProviders(db)).filter((p) => supports(p, order.currency))
-  if (providers.length === 0) throw new PaymentError(`No online payment method is set up for ${order.currency}`)
+  return order
+}
 
+type OrderRow = typeof orders.$inferSelect
+
+/**
+ * What an order asks for now, worked out here so the AI only quotes it: with nothing paid yet and cash on
+ * delivery set to ask for an advance, the advance now and the rest on delivery; otherwise what's still due.
+ */
+export async function amountsDue(db: Db, order: { total: number; amountPaid: number }) {
+  const due = order.total - order.amountPaid
+  if (order.amountPaid > 0) return { due, advance: null }
+  const [cash] = await db
+    .select({ advance: paymentMethods.advance })
+    .from(paymentMethods)
+    .where(and(eq(paymentMethods.kind, 'cash'), eq(paymentMethods.enabled, true), isNotNull(paymentMethods.advance)))
+    .orderBy(asc(paymentMethods.createdAt))
+    .limit(1)
+  return { due, advance: advanceFor(order.total, cash?.advance) }
+}
+
+/** The order's payment page, reusing its open link, when an online provider takes its currency. */
+async function onlineLink(db: Db, order: OrderRow) {
+  const providers = (await enabledProviders(db)).filter((p) => supports(p, order.currency))
+  if (providers.length === 0) return null
   const [open] = await db
     .select({ token: payments.token })
     .from(payments)
-    .where(and(eq(payments.orderId, orderId), eq(payments.status, 'open')))
+    .where(and(eq(payments.orderId, order.id), eq(payments.status, 'open')))
     .orderBy(desc(payments.createdAt))
     .limit(1)
   const token = open?.token ?? randomBytes(12).toString('base64url')
-  if (!open) await db.insert(payments).values({ token, orderId })
+  if (!open) await db.insert(payments).values({ token, orderId: order.id })
+  return { url: `${publicBase()}/pay/${token}`, providers: providers.map((p) => p.label) }
+}
+
+/**
+ * The payment page link for an order. Refuses orders that are paid, cancelled or have no provider that takes
+ * their currency.
+ */
+export async function paymentLink(db: Db, orderId: string) {
+  const order = await payableOrder(db, orderId)
+  const link = await onlineLink(db, order)
+  if (!link) throw new PaymentError(`No online payment method is set up for ${order.currency}`)
+  return { ...link, order: { number: order.number, total: order.total, currency: order.currency } }
+}
+
+/**
+ * Every way a customer can pay an order: the online payment page (when a provider takes its currency) and the
+ * shop's own methods. The total always comes from the order. Refuses when the shop has set up neither.
+ */
+export async function paymentOptions(db: Db, orderId: string) {
+  const order = await payableOrder(db, orderId)
+  const [link, methods, { due, advance }] = await Promise.all([
+    onlineLink(db, order),
+    enabledMethods(db),
+    amountsDue(db, order),
+  ])
+  if (!link && methods.length === 0) throw new PaymentError('No payment method is set up yet')
   return {
-    url: `${publicBase()}/pay/${token}`,
-    order: { number: order.number, total: order.total, currency: order.currency },
-    providers: providers.map((p) => p.label),
+    order: { number: order.number, total: order.total, currency: order.currency, paid: order.amountPaid, due },
+    /** Pay this now, the rest on delivery. */
+    advance,
+    link,
+    methods,
   }
+}
+
+/** The payment details as one message, for a teammate-approved send (the AI writes its own). */
+export function paymentDetailsText(options: Awaited<ReturnType<typeof paymentOptions>>) {
+  const money = (n: number) => formatMoney(n, options.order.currency)
+  const { number, total, paid, due } = options.order
+  return [
+    options.advance
+      ? `Order #${number}: ${money(total)}. Please pay ${money(options.advance)} now as an advance and ${money(total - options.advance)} on delivery.`
+      : paid > 0
+        ? `Order #${number}: ${money(due)} left to pay (${money(paid)} paid).`
+        : `Order #${number}: ${money(total)}`,
+    ...(options.link ? [`Pay online: ${options.link.url}`] : []),
+    ...options.methods.map(describePaymentMethod),
+  ].join('\n')
 }
 
 export async function paymentByToken(db: Db, token: string) {
@@ -99,8 +211,8 @@ export async function paymentByToken(db: Db, token: string) {
   return order ? { payment, order } : undefined
 }
 
-/** Starts a try with one provider, always for the order's current total. */
-export async function startAttempt(db: Db, token: string, providerId: string) {
+/** Starts a try with one provider: the whole amount due, or just the advance when the order asks for one. */
+export async function startAttempt(db: Db, token: string, providerId: string, part: 'full' | 'advance' = 'full') {
   const found = await paymentByToken(db, token)
   if (!found) throw new PaymentError('This payment link does not exist')
   const { payment, order } = found
@@ -108,6 +220,8 @@ export async function startAttempt(db: Db, token: string, providerId: string) {
   if (order.status === 'cancelled') throw new PaymentError('This order was cancelled')
   const provider = (await enabledProviders(db)).find((p) => p.id === providerId && supports(p, order.currency))
   if (!provider) throw new PaymentError('That payment method is not available')
+  const { due, advance } = await amountsDue(db, order)
+  const amount = part === 'advance' && advance ? advance : due
 
   const [attempt] = await db
     .insert(paymentAttempts)
@@ -115,7 +229,7 @@ export async function startAttempt(db: Db, token: string, providerId: string) {
       paymentId: payment.id,
       provider: provider.id,
       providerRef: 'pending',
-      amount: order.total,
+      amount,
       currency: order.currency,
     })
     .returning({ id: paymentAttempts.id })
@@ -123,7 +237,7 @@ export async function startAttempt(db: Db, token: string, providerId: string) {
   const base = `${publicBase()}/pay/${token}`
   const started = await provider.start({
     reference: `order-${order.number}-${attempt.id.slice(0, 8)}`,
-    amount: order.total,
+    amount,
     currency: order.currency,
     description: `Order #${order.number}`,
     customer: { name: order.customerName ?? order.contact.name, phone: order.phone ?? order.contact.phone },
@@ -185,25 +299,7 @@ export async function confirmAttempt(db: Db, queue: Queue, attemptId: string, qu
       actorType: 'system',
       body: `${amount} via ${provider.label}`,
     })
-    if (order.conversationId) {
-      const [thanks] = await db
-        .insert(messages)
-        .values({
-          conversationId: order.conversationId,
-          direction: 'outbound',
-          senderType: 'user',
-          content: `Payment of ${amount} received for order #${order.number}. Thank you!`,
-          status: 'pending',
-        })
-        .returning({ id: messages.id })
-      if (thanks) {
-        await db
-          .update(conversations)
-          .set({ lastMessageAt: new Date() })
-          .where(eq(conversations.id, order.conversationId))
-        await queue.send(QUEUES.sendMessage, { messageId: thanks.id } satisfies SendMessageJob, { retryLimit: 3 })
-      }
-    }
+    await thankCustomer(db, queue, order, amount)
   }
   return { paid: true, newly: true, payment }
 }
@@ -212,6 +308,30 @@ export async function confirmAttempt(db: Db, queue: Queue, attemptId: string, qu
  * Buyers sometimes pay and close the tab before coming back. Checks attempts from the last day that are
  * still open, so those payments are still recorded.
  */
+/** Tells the customer in their chat that the payment for their order arrived. */
+export async function thankCustomer(
+  db: Db,
+  queue: Queue,
+  order: { number: number; conversationId: string | null; total: number; amountPaid: number; currency: string },
+  amount: string,
+) {
+  const rest = order.total - order.amountPaid
+  if (!order.conversationId) return
+  const [thanks] = await db
+    .insert(messages)
+    .values({
+      conversationId: order.conversationId,
+      direction: 'outbound',
+      senderType: 'user',
+      content: `Payment of ${amount} received for order #${order.number}. Thank you!${rest > 0.005 ? ` ${formatMoney(rest, order.currency)} is left to pay on delivery.` : ''}`,
+      status: 'pending',
+    })
+    .returning({ id: messages.id })
+  if (!thanks) return
+  await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, order.conversationId))
+  await queue.send(QUEUES.sendMessage, { messageId: thanks.id } satisfies SendMessageJob, { retryLimit: 3 })
+}
+
 export async function checkOpenAttempts(db: Db, queue: Queue) {
   const open = await db
     .select({ id: paymentAttempts.id, shopId: paymentAttempts.shopId })

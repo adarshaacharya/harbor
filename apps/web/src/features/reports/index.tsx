@@ -121,7 +121,7 @@ function summaryStats(r: ReportData): Stat[] {
       label: 'First reply',
       value: formatDuration(c.firstReply),
       aside: <Delta now={c.firstReply} before={p.firstReply} days={days} lowerIsBetter />,
-      hint: `AI ${formatDuration(c.aiFirstReply)} · Team ${formatDuration(c.teamFirstReply)} (median)`,
+      hint: `Usually: AI ${formatDuration(c.aiFirstReply)} · team ${formatDuration(c.teamFirstReply)}`,
       phoneHint: 'Median wait',
     },
     {

@@ -1,4 +1,5 @@
 import type {
+  AdvanceRule,
   AiLimitAction,
   AiLimitReplies,
   AiPermissions,
@@ -28,6 +29,7 @@ import type {
   MessageChecks,
   ModelPrice,
   OnboardingState,
+  PaymentMethodKind,
   PhotoProviderId,
   QuietHours,
   RoutineChannel,
@@ -118,6 +120,8 @@ export const inboxes = pgTable(
     /** Channel-side account id, e.g. the WhatsApp phone_number_id. */
     externalAccountId: text('external_account_id').notNull(),
     aiEnabled: boolean('ai_enabled').notNull().default(true),
+    /** With the AI on: its replies wait as drafts for a teammate to send (the channel's "Drafts" mode). */
+    aiDrafts: boolean('ai_drafts').notNull().default(false),
     config: jsonb('config').$type<Record<string, unknown>>().notNull().default({}),
     ...timestamps,
   },
@@ -376,7 +380,7 @@ export const productVariants = pgTable(
 )
 
 export const orderStatusEnum = pgEnum('order_status', ['pending', 'confirmed', 'fulfilled', 'cancelled'])
-export const paymentStatusEnum = pgEnum('payment_status', ['unpaid', 'paid'])
+export const paymentStatusEnum = pgEnum('payment_status', ['unpaid', 'partial', 'paid'])
 export const orderEventKindEnum = pgEnum('order_event_kind', [
   'placed',
   'updated',
@@ -414,6 +418,8 @@ export const orders = pgTable(
     city: text('city'),
     paymentMethod: text('payment_method'),
     paymentStatus: paymentStatusEnum('payment_status').notNull().default('unpaid'),
+    /** Paid so far (an advance, then the rest); paid once it reaches the total. */
+    amountPaid: numeric('amount_paid', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     notes: text('notes'),
     createdBy: senderTypeEnum('created_by').notNull(),
@@ -559,6 +565,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   name: text('name').notNull().default('My shop'),
   /** ISO 4217 code new products start with. */
   currency: text('currency').notNull().default('USD'),
+  /** ISO 3166 country code; picks which local payment apps Settings → Payments offers. */
+  country: text('country'),
   /** Suggested delivery charge when confirming an order. */
   deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
   timezone: text('timezone').notNull().default('UTC'),
@@ -793,6 +801,29 @@ export const paymentProviders = pgTable(
   (t) => [primaryKey({ columns: [t.shopId, t.provider] })],
 )
 
+/** The shop's own ways to get paid (QR code, bank or wallet account, cash), shared by the AI with the total. */
+export const paymentMethods = pgTable(
+  'payment_methods',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    kind: text('kind').$type<PaymentMethodKind>().notNull(),
+    name: text('name').notNull(),
+    /** Name on the account. */
+    holder: text('holder'),
+    /** Account number, IBAN, wallet ID or phone number. */
+    account: text('account'),
+    instructions: text('instructions').notNull().default(''),
+    /** An /uploads path, sent with the instructions. */
+    qrImage: text('qr_image'),
+    /** Cash on delivery: an advance first (see advanceFor). */
+    advance: jsonb('advance').$type<AdvanceRule>(),
+    enabled: boolean('enabled').notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [index('payment_methods_shop_idx').on(t.shopId, t.createdAt)],
+)
+
 /** A payment link for an order: one public token, any number of attempts across providers. */
 export const payments = pgTable(
   'payments',
@@ -943,6 +974,8 @@ export const notifications = pgTable(
     kind: notificationKindEnum('kind').notNull(),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+    /** The automation whose run this is about, so the bell opens its page. */
+    routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
     actorType: senderTypeEnum('actor_type').notNull(),
     actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
     /** The note text, handover reason or order summary. */

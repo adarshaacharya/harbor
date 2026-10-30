@@ -1,6 +1,6 @@
 import { ONBOARDING_STEPS, type OnboardingStatus, type OnboardingStep, type WorkspaceSettings } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, LogOut } from 'lucide-react'
+import { ArrowLeft, Check, LogOut } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,21 +10,23 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LANGUAGES } from '@/features/settings/ai'
-import { PlaygroundChat } from '@/features/settings/ai/playground'
 import { ChannelList } from '@/features/settings/channels'
+import { LANGUAGES } from '@/features/train/ai-profile'
+import { PlaygroundChat } from '@/features/train/playground'
 import {
   aiSettingsQuery,
   completeOnboarding,
   inboxesQuery,
   onboardingQuery,
   productsQuery,
+  shopsQuery,
   teamQuery,
   updateAiSettings,
   workspaceQuery,
 } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
+import { useSwitchShop } from '../shops/use-switch-shop'
 import { Finish } from './finish'
 import { ChannelPreview } from './preview'
 import { StepLayout, type StepProps } from './step-layout'
@@ -80,6 +82,8 @@ export function Onboarding({
   const { data: status = fresh ? FRESH : undefined } = useQuery({ ...onboardingQuery, enabled: !fresh })
   const { data: ai } = useQuery({ ...aiSettingsQuery, enabled: !fresh })
   const { data: workspace } = useQuery({ ...workspaceQuery, enabled: !fresh })
+  const { data: shopList } = useQuery({ ...shopsQuery, enabled: !fresh })
+  const switchShop = useSwitchShop()
   const [signingOut, setSigningOut] = useState(false)
   // The welcome screen opens setup, unless a link or reload already points at a step.
   const [intro, setIntro] = useState(!asked)
@@ -94,17 +98,20 @@ export function Onboarding({
 
   if (!status || (!fresh && (!ai || !workspace))) return <Skeleton className="m-8 h-96 rounded-xl" />
 
+  // Another shop of theirs: the account exists already, so "You" isn't a step, and they can go back to it.
+  const other = shopList?.shops.find((s) => s.id !== shopList.current)
+  const steps: readonly OnboardingStep[] = other ? ONBOARDING_STEPS.filter((s) => s !== 'you') : ONBOARDING_STEPS
   // The furthest step open: the first one not done yet. Steps after it wait.
-  const firstOpen = ONBOARDING_STEPS.find((s) => !status.done[s]) ?? 'live'
-  const reachable = (s: OnboardingStep) => ONBOARDING_STEPS.indexOf(s) <= ONBOARDING_STEPS.indexOf(firstOpen)
-  const step = asked && reachable(asked) ? asked : firstOpen
-  const index = ONBOARDING_STEPS.indexOf(step)
+  const firstOpen = steps.find((s) => !status.done[s]) ?? 'live'
+  const reachable = (s: OnboardingStep) => steps.indexOf(s) <= steps.indexOf(firstOpen)
+  const step = asked && steps.includes(asked) && reachable(asked) ? asked : firstOpen
+  const index = steps.indexOf(step)
   const go = (s: OnboardingStep | undefined) => s && onStep(s)
   const props: StepProps = {
-    onNext: () => go(ONBOARDING_STEPS[index + 1]),
-    onBack: index > 0 ? () => go(ONBOARDING_STEPS[index - 1]) : undefined,
+    onNext: () => go(steps[index + 1]),
+    onBack: index > 0 ? () => go(steps[index - 1]) : undefined,
   }
-  const doneCount = ONBOARDING_STEPS.filter((s) => status.done[s]).length
+  const doneCount = steps.filter((s) => status.done[s]).length
   // Forward slides in from the right, back from the left.
   const direction = previous.current === null || index >= previous.current ? 1 : -1
   previous.current = index
@@ -114,7 +121,7 @@ export function Onboarding({
     return (
       <Welcome
         name={fresh ? undefined : session?.user.name.split(' ')[0]}
-        stepsLeft={ONBOARDING_STEPS.length - doneCount}
+        stepsLeft={steps.length - doneCount}
         onStart={() => setIntro(false)}
       />
     )
@@ -127,13 +134,13 @@ export function Onboarding({
         <div className="flex items-center gap-2">
           <ShopBadge workspace={workspace} />
           <span className="ms-auto text-sm text-muted-foreground tabular-nums">
-            {index + 1} of {ONBOARDING_STEPS.length}
+            {index + 1} of {steps.length}
           </span>
         </div>
         <div className="-mx-4 h-0.5 bg-border">
           <div
             className="h-full bg-primary transition-[width] duration-500 ease-out"
-            style={{ width: `${((index + 1) / ONBOARDING_STEPS.length) * 100}%` }}
+            style={{ width: `${((index + 1) / steps.length) * 100}%` }}
           />
         </div>
       </header>
@@ -146,13 +153,13 @@ export function Onboarding({
           <ShopBadge workspace={workspace} />
         </div>
         <ol className="flex flex-col">
-          {ONBOARDING_STEPS.map((s, i) => {
+          {steps.map((s, i) => {
             const done = status.done[s]
             const current = s === step
             const open = reachable(s)
             return (
               <li key={s} className="relative">
-                {i < ONBOARDING_STEPS.length - 1 && (
+                {i < steps.length - 1 && (
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -195,16 +202,26 @@ export function Onboarding({
         <div className="mt-auto flex flex-col gap-3 px-2">
           <div className="flex flex-col gap-1.5">
             <span className="text-xs text-muted-foreground tabular-nums">
-              {doneCount} of {ONBOARDING_STEPS.length} done
+              {doneCount} of {steps.length} done
             </span>
             <div className="h-1 overflow-hidden rounded-full bg-border">
               <div
                 className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-                style={{ width: `${(doneCount / ONBOARDING_STEPS.length) * 100}%` }}
+                style={{ width: `${(doneCount / steps.length) * 100}%` }}
               />
             </div>
           </div>
-          {!fresh && (
+          {other && (
+            <button
+              type="button"
+              onClick={() => void switchShop(other.id)}
+              className="inline-flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              Back to {other.name}
+            </button>
+          )}
+          {!fresh && !other && (
             <button
               type="button"
               onClick={() => setSigningOut(true)}
@@ -244,7 +261,7 @@ export function Onboarding({
               <LiveStep
                 {...props}
                 onDone={() => setFinished(true)}
-                ready={ONBOARDING_STEPS.every((s) => s === 'live' || status.done[s])}
+                ready={steps.every((s) => s === 'live' || status.done[s])}
               />
             )}
           </motion.div>

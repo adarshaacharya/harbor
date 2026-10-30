@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Search, Sparkles, Zap } from 'lucide-react'
+import { MessageCircleQuestion, Search, Sparkles, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { useSearch } from '@/context/search-provider'
 import { AssistantSheet } from '@/features/assistant/assistant-sheet'
@@ -38,7 +38,8 @@ export function TopBar() {
       </div>
       {inboxes.length > 0 && (
         <Link
-          to="/settings/ai"
+          to="/settings/channels"
+          title="Where the AI replies"
           className={
             aiChannels
               ? 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-ai-soft px-2.5 text-xs font-medium text-ai transition-opacity hover:opacity-80 md:inline-flex'
@@ -54,11 +55,11 @@ export function TopBar() {
       <button
         type="button"
         onClick={() => setAsking(true)}
-        aria-label="Ask your shop"
-        title="Ask your shop"
-        className="hidden size-8 items-center justify-center rounded-lg text-ai transition-colors hover:bg-ai-soft md:flex"
+        title="Ask anything about your shop"
+        className="hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent md:flex"
       >
-        <Sparkles className="size-4" />
+        <MessageCircleQuestion className="size-3.5 text-ai" />
+        Ask
       </button>
       <NotificationBell className="hidden md:flex" />
       <div className="ms-auto flex items-center gap-1 md:hidden">

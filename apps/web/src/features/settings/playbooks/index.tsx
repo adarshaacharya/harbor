@@ -21,6 +21,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { deletePlaybook, playbooksQuery, savePlaybook } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { LearnedTag, useLearned } from '../components/learned-tag'
 
 /** Starting points; the owner edits names to match their own team. */
 const EXAMPLES: Omit<PlaybookBody, 'enabled'>[] = [
@@ -52,19 +53,19 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled'>[] = [
 
 export function SettingsPlaybooks() {
   const { data: items = [], isPending } = useQuery(playbooksQuery)
+  const learned = useLearned('playbookId')
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<Playbook | Omit<PlaybookBody, 'enabled'> | 'new' | null>(null)
   const unused = EXAMPLES.filter((e) => !items.some((p) => p.name.toLowerCase() === e.name.toLowerCase()))
 
   return (
     <ContentSection
-      title="Playbooks"
-      desc="Tell the AI how your shop handles common situations, in plain words. It follows the one that fits each chat, using its tools to label, assign, note and follow up."
+      desc="How to handle a situation, step by step. The AI follows the one that fits the chat."
       action={
         canEdit && (
           <Button onClick={() => setEditing('new')} className="max-md:h-10">
             <Plus data-icon="inline-start" />
-            New playbook
+            New skill
           </Button>
         )
       }
@@ -73,7 +74,13 @@ export function SettingsPlaybooks() {
       {items.length > 0 && (
         <SettingsBox>
           {items.map((p) => (
-            <PlaybookRow key={p.id} playbook={p} canEdit={canEdit} onEdit={() => setEditing(p)} />
+            <PlaybookRow
+              key={p.id}
+              playbook={p}
+              canEdit={canEdit}
+              onEdit={() => setEditing(p)}
+              learned={learned.get(p.id)}
+            />
           ))}
         </SettingsBox>
       )}
@@ -101,15 +108,25 @@ export function SettingsPlaybooks() {
         </section>
       )}
       <p className="text-xs text-muted-foreground">
-        Playbooks apply where the AI is answering. Try them in AI assistant → Try it: the steps it would take show
-        there.
+        Skills apply where the AI is answering. Test them with “Try it” at the top of this page.
       </p>
       <PlaybookDialog value={editing} onClose={() => setEditing(null)} />
     </ContentSection>
   )
 }
 
-function PlaybookRow({ playbook, canEdit, onEdit }: { playbook: Playbook; canEdit: boolean; onEdit: () => void }) {
+export function PlaybookRow({
+  playbook,
+  canEdit,
+  onEdit,
+  learned,
+}: {
+  playbook: Playbook
+  canEdit: boolean
+  onEdit: () => void
+  /** Set when the AI learned it: the chat it came from, if any. */
+  learned?: string | null
+}) {
   const queryClient = useQueryClient()
   const refetch = () => void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
   const toggle = useMutation({
@@ -147,6 +164,7 @@ function PlaybookRow({ playbook, canEdit, onEdit }: { playbook: Playbook; canEdi
             : 'Not used yet'}
         </span>
       </button>
+      {learned !== undefined && <LearnedTag chat={learned} />}
       <Switch
         aria-label={`Use ${playbook.name}`}
         checked={enabled}
@@ -181,7 +199,7 @@ function PlaybookRow({ playbook, canEdit, onEdit }: { playbook: Playbook; canEdi
   )
 }
 
-function PlaybookDialog({
+export function PlaybookDialog({
   value,
   onClose,
 }: {
@@ -219,7 +237,7 @@ function PlaybookForm({
   const save = useMutation({
     mutationFn: (body: PlaybookBody) => savePlaybook(body, existing?.id),
     onSuccess: () => {
-      toast.success(existing ? 'Playbook saved' : 'Playbook added. The AI uses it from the next message.')
+      toast.success(existing ? 'Skill saved' : 'Skill added. The AI uses it from the next message.')
       void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
       onDone()
     },
@@ -240,7 +258,7 @@ function PlaybookForm({
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
         <DialogHeader>
-          <DialogTitle>{existing ? 'Edit playbook' : 'New playbook'}</DialogTitle>
+          <DialogTitle>{existing ? 'Edit skill' : 'New skill'}</DialogTitle>
           <DialogDescription>Write it like you would brief a new shop assistant.</DialogDescription>
         </DialogHeader>
         <form.AppField name="name">
@@ -272,7 +290,7 @@ function PlaybookForm({
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel
           </Button>
-          <form.SubmitButton>{existing ? 'Save' : 'Add playbook'}</form.SubmitButton>
+          <form.SubmitButton>{existing ? 'Save' : 'Add skill'}</form.SubmitButton>
         </DialogFooter>
       </form>
     </form.AppForm>

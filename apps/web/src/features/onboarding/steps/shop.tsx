@@ -7,9 +7,10 @@ import { submitWith, useAppForm } from '@/components/form'
 import { ImagePick } from '@/components/image-pick'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { BUSINESS } from '@/features/settings/ai'
+import { guessCountry } from '@/features/settings/shop/country-picker'
 import { CurrencyPicker, guessCurrency } from '@/features/settings/shop/currency-picker'
 import { browserZone, TimezonePicker } from '@/features/settings/shop/timezone-picker'
+import { BUSINESS } from '@/features/train/ai-profile'
 import {
   aiSettingsQuery,
   onboardingQuery,
@@ -78,6 +79,8 @@ export function ShopStep({
             logo: value.logo,
             currency: value.currency,
             timezone: value.timezone,
+            // Most shops sell where they are; changeable in Settings → Shop.
+            ...(workspace.country ? {} : { country: guessCountry(value.timezone) }),
           }),
           updateAiSettings({ business }),
         ])

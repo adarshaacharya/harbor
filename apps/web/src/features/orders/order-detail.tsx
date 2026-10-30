@@ -1,17 +1,16 @@
 import { formatMoney, type OrderEvent, type OrderView } from '@omni/shared'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
 import { Banknote, Check, MapPin, MessageSquare, Sparkles, StickyNote, Truck, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
-import { invalidateConversations, markOrderPaid, type OrderAction, sendPaymentLink } from '@/lib/api'
+import type { OrderAction } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { itemsText, orderCustomer, paymentInfo } from './order-utils'
+import { itemsText, orderCustomer } from './order-utils'
+import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
 
 const LOW_AFTER = 2
@@ -32,7 +31,7 @@ function historySteps(order: OrderView): Step[] {
     switch (e.kind) {
       case 'placed':
         return e.actorType === 'ai'
-          ? [...quote, { key: e.id, ai: true, time, text: 'Placed the order as awaiting approval' }]
+          ? [...quote, { key: e.id, ai: true, time, text: 'Placed the order for you to confirm' }]
           : [{ key: e.id, time, text: `Created by ${who(e)}${e.detail ? ` · ${e.detail}` : ''}` }]
       case 'updated':
         return [
@@ -49,14 +48,14 @@ function historySteps(order: OrderView): Step[] {
       case 'paid':
         return [{ key: e.id, time, text: `Marked paid by ${who(e)}` }]
       case 'fulfilled':
-        return [{ key: e.id, time, text: `Marked fulfilled by ${who(e)}` }]
+        return [{ key: e.id, time, text: `Marked shipped by ${who(e)}` }]
       case 'cancelled':
         return [{ key: e.id, time, text: `Cancelled by ${who(e)}${e.detail ? ` · ${e.detail}` : ''}` }]
       default:
         return []
     }
   })
-  if (order.status === 'pending') steps.push({ key: 'now', now: true, text: 'Waiting for a teammate to confirm' })
+  if (order.status === 'pending') steps.push({ key: 'now', now: true, text: 'Waiting for you to confirm' })
   return steps
 }
 
@@ -81,32 +80,9 @@ export function OrderDetail({
   onAction: (action: OrderAction) => void
   phone?: boolean
 }) {
-  const queryClient = useQueryClient()
   const canUpdate = useAbility().can('update', 'Order')
-  const pay = paymentInfo(order)
   const name = orderCustomer(order)
   const cancelled = order.status === 'cancelled'
-  const markPaid = useMutation({
-    mutationFn: () => markOrderPaid(order.id),
-    onSuccess: () => {
-      toast.success(`#${order.number} marked paid`)
-      void queryClient.invalidateQueries({ queryKey: ['orders'] })
-      invalidateConversations(queryClient)
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  const payLink = useMutation({
-    mutationFn: () => sendPaymentLink(order.id),
-    onSuccess: (r) => {
-      if (r.sent) toast.success(`Payment link sent to ${name.split(' ')[0]}`)
-      else {
-        void navigator.clipboard.writeText(r.url)
-        toast.success('No chat for this order, so the link was copied')
-      }
-      invalidateConversations(queryClient)
-    },
-    onError: (err) => toast.error(err.message),
-  })
 
   return (
     <div className="flex h-full min-h-0 flex-col text-[13px]">
@@ -127,9 +103,6 @@ export function OrderDetail({
             <X />
           </Button>
         </div>
-        <p className="text-muted-foreground">
-          {name} · {itemsText(order)} · {pay.label}
-        </p>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-5 pt-4.5 pb-6">
@@ -209,35 +182,7 @@ export function OrderDetail({
               {order.city && order.address && !order.address.includes(order.city) && `, ${order.city}`}
             </span>
             <Banknote className="mt-0.5 size-3.5 text-muted-foreground" />
-            <span className="flex flex-wrap items-center gap-x-1.5">
-              {pay.label} ·
-              <span className={pay.paid ? 'font-medium text-success-foreground' : 'text-muted-foreground'}>
-                {pay.paid && <Check className="me-0.5 inline size-3" />}
-                {pay.note}
-              </span>
-              {!pay.paid && !cancelled && canUpdate && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  className="h-6 text-xs"
-                  disabled={markPaid.isPending}
-                  onClick={() => markPaid.mutate()}
-                >
-                  Mark paid
-                </Button>
-              )}
-              {!pay.paid && !cancelled && canUpdate && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  className="h-6 text-xs"
-                  disabled={payLink.isPending}
-                  onClick={() => payLink.mutate()}
-                >
-                  Send payment link
-                </Button>
-              )}
-            </span>
+            <PaymentLine order={order} />
             {order.notes && (
               <>
                 <StickyNote className="mt-0.5 size-3.5 text-muted-foreground" />
@@ -314,7 +259,7 @@ export function OrderDetail({
           ) : (
             <Button className={cn(phone && 'h-11.5 flex-1')} onClick={() => onAction('fulfill')}>
               <Truck data-icon="inline-start" />
-              Mark fulfilled
+              Mark shipped
             </Button>
           )}
         </footer>

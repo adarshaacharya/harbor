@@ -169,7 +169,7 @@ export function ExplainSheet({
                 <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Reply</h3>
                 <p className="rounded-xl bg-ai-soft px-3 py-2 text-[13px] whitespace-pre-wrap">{data.reply || '—'}</p>
               </section>
-              <Disclosure summary="What it was told (shop settings, playbooks, knowledge, customer profile)">
+              <Disclosure summary="What it was told (shop settings, skills, knowledge, customer profile)">
                 <pre className="max-h-96 overflow-auto rounded-md bg-muted p-2.5 font-mono text-[11px] whitespace-pre-wrap">
                   {data.instructions}
                 </pre>

@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
+import { CountryPicker } from './country-picker'
 import { CurrencyPicker } from './currency-picker'
 import { browserZone, TimezonePicker } from './timezone-picker'
 
@@ -21,6 +22,7 @@ const shopForm = z.object({
   logo: rules.logo.unwrap(),
   name: rules.name.unwrap(),
   currency: rules.currency.unwrap(),
+  country: rules.country.unwrap(),
   deliveryFee: z
     .string()
     .transform((v) => Number(v) || 0)
@@ -56,6 +58,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
       logo: settings.logo,
       name: settings.name,
       currency: settings.currency,
+      country: settings.country,
       deliveryFee: String(settings.deliveryFee),
       timezone: settings.timezone,
       quietHours: settings.quietHours,
@@ -66,6 +69,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
         logo: value.logo,
         name: value.name.trim(),
         currency: value.currency,
+        country: value.country,
         deliveryFee: Number(value.deliveryFee) || 0,
         timezone: value.timezone,
         quietHours: value.quietHours,
@@ -104,6 +108,20 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
             )}
           </form.AppField>
           <div className="grid gap-4 sm:grid-cols-2">
+            <form.AppField name="country">
+              {(field) => (
+                <Field>
+                  <FieldLabel htmlFor="country">Country</FieldLabel>
+                  <CountryPicker
+                    id="country"
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    disabled={!canEdit}
+                  />
+                  <FieldDescription>Where you sell. Picks the local payment apps.</FieldDescription>
+                </Field>
+              )}
+            </form.AppField>
             <form.AppField name="currency">
               {(field) => (
                 <Field>

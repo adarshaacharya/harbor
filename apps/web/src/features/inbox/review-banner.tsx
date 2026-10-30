@@ -25,14 +25,12 @@ export function ReviewBanner({ conversationId, canUpdate }: { conversationId: st
       <div className="flex items-start gap-2">
         <Flag className="mt-0.5 size-3.5 shrink-0 text-warning" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="font-medium text-foreground">
-            The AI may have got this chat wrong{review.score ? ` · ${review.score}/5` : ''}
-          </p>
+          <p className="font-medium text-foreground">The AI may have got this chat wrong</p>
           {review.issues.length > 0 ? (
             <ul className="flex flex-col gap-0.5 text-muted-foreground">
               {review.issues.map((i) => (
                 <li key={`${i.reply}-${i.problem}`}>
-                  <span className="text-foreground">{chatIssueLabel[i.kind]}</span> (reply {i.reply}): {i.problem}
+                  <span className="text-foreground">{chatIssueLabel[i.kind]}:</span> {i.problem}
                 </li>
               ))}
             </ul>
@@ -44,10 +42,10 @@ export function ReviewBanner({ conversationId, canUpdate }: { conversationId: st
       {canUpdate && (
         <div className="flex gap-2 ps-5.5">
           <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate('done')}>
-            Done
+            Fixed it
           </Button>
           <Button size="sm" variant="ghost" disabled={answer.isPending} onClick={() => answer.mutate('wrong')}>
-            Not a problem
+            AI was fine
           </Button>
         </div>
       )}

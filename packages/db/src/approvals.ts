@@ -1,7 +1,6 @@
 import {
   type AiPermissions,
   type ApprovalKind,
-  type Channel,
   DEFAULT_GUARDRAILS,
   DEFAULT_PERMISSIONS,
   QUEUES,
@@ -118,13 +117,13 @@ export async function requestApproval(
  * The AI's message to a customer: sent now, or held as a draft when the shop wants to approve that kind of
  * message first ("reply" for answers, "nudge" for follow-ups and goals). Returns what happened.
  */
-async function channelOf(db: Db, conversationId: string) {
+async function draftsOn(db: Db, conversationId: string) {
   const [row] = await db
-    .select({ channel: inboxes.channel })
+    .select({ drafts: inboxes.aiDrafts })
     .from(conversations)
     .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
     .where(eq(conversations.id, conversationId))
-  return row?.channel
+  return Boolean(row?.drafts)
 }
 
 export async function deliverAiMessage(
@@ -141,14 +140,10 @@ export async function deliverAiMessage(
     memoryMessageId?: string
   },
 ) {
-  const permissions = await getPermissions(db)
-  const mode = input.kind === 'reply' ? permissions.replies : permissions.nudges
-  // Replies on a drafts-only channel wait for a teammate even when replies are on auto.
-  const draftsHere =
-    input.kind === 'reply' &&
-    permissions.draftChannels.length > 0 &&
-    permissions.draftChannels.includes((await channelOf(db, input.conversationId)) as Channel)
-  if (mode === 'ask' || draftsHere) {
+  // Replies wait as drafts on channels set to "Drafts"; follow-ups follow the shop's permission for them.
+  const held =
+    input.kind === 'reply' ? await draftsOn(db, input.conversationId) : (await getPermissions(db)).nudges === 'ask'
+  if (held) {
     const approval = await requestApproval(db, {
       kind: input.kind,
       conversationId: input.conversationId,

@@ -135,7 +135,7 @@ function NewOrderForm({
     mutationFn: createOrder,
     onSuccess: (order, body) => {
       toast.success(
-        `Order #${order.number} ${body.confirm ? 'confirmed' : 'created, awaiting approval'} · ${formatMoney(order.total, order.currency)}`,
+        `Order #${order.number} ${body.confirm ? 'confirmed' : 'created, to confirm'} · ${formatMoney(order.total, order.currency)}`,
       )
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
       void queryClient.invalidateQueries({ queryKey: ['products'] })
@@ -224,8 +224,8 @@ function NewOrderForm({
         </DialogHeader>
         {pendingNumber !== undefined && (
           <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-[13px] text-warning-foreground">
-            This chat already has order #{pendingNumber} awaiting approval. Confirm or cancel it first, or change it by
-            asking the AI in the chat.
+            This chat already has order #{pendingNumber} to confirm. Confirm or cancel it first, or change it by asking
+            the AI in the chat.
           </p>
         )}
 
@@ -393,7 +393,7 @@ function NewOrderForm({
                 description={
                   field.state.value
                     ? 'Takes the items off stock straight away.'
-                    : 'Leaves it awaiting approval, like an AI order.'
+                    : 'Leaves it for you to confirm later, like an AI order.'
                 }
               />
             )}

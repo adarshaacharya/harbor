@@ -99,8 +99,11 @@ const suggest = createTool({
   description:
     'Suggest one thing for the owner to approve. kind "knowledge": a fact the AI should know (content = the fact, ' +
     'written as shop knowledge). kind "skill": a procedure the AI should follow (trigger = when it applies, content = ' +
-    'the steps, written as instructions to the AI). kind "gap": a question customers ask that nobody has answered ' +
-    '(content = the question as customers ask it, count = how many asked).',
+    'numbered steps in plain words a shop owner can read, e.g. "Look up their order", not tool names). kind "gap": a ' +
+    'general question customers ask that nobody has answered, where one answer fits every customer, like a policy ' +
+    'or a fact (content = the question as customers ask it, count = how many asked). When the right reply depends ' +
+    'on the customer\'s own order, payment or delivery ("can you confirm my order?", "where is my parcel?"), ' +
+    'it is not a gap: suggest a skill with the steps to handle it.',
   inputSchema: z.object({
     kind: z.enum(['knowledge', 'skill', 'gap']),
     title: z.string().min(3).max(120),

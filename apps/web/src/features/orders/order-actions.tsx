@@ -43,12 +43,12 @@ export function OrderActions({ order, size = 'sm' }: { order: OrderView; size?: 
       ) : (
         <Button size={size} onClick={() => setAction('fulfill')}>
           <Truck data-icon="inline-start" />
-          Mark fulfilled
+          Mark shipped
         </Button>
       )}
       <Button size={size} variant="ghost" onClick={() => setAction('cancel')}>
         <Ban data-icon="inline-start" />
-        Cancel
+        Cancel order
       </Button>
       <OrderActionDialog order={order} action={action} onClose={() => setAction(null)} />
     </div>
@@ -78,8 +78,8 @@ const copy = {
   confirm: { title: (n: number) => `Confirm order #${n}?`, button: 'Confirm order', done: 'confirmed' },
   fulfill: {
     title: (n: number) => `Mark order #${n} as fulfilled?`,
-    button: 'Mark fulfilled',
-    done: 'marked fulfilled',
+    button: 'Mark shipped',
+    done: 'marked shipped',
   },
   cancel: { title: (n: number) => `Cancel order #${n}?`, button: 'Cancel order', done: 'cancelled' },
 } as const

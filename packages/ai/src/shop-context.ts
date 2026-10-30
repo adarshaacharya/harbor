@@ -1,11 +1,13 @@
 import { type Db, eq, getAiSettingsCached, getPermissions, getWorkspace, products, productVariants } from '@omni/db'
-import type { BusinessProfile, Guardrails } from '@omni/shared'
+import { paymentSummary } from '@omni/payments/service'
+import { type BusinessProfile, formatMoney, type Guardrails } from '@omni/shared'
 import { findPrices } from './guardrails/prices.ts'
 
 /**
  * What the shop sells and says, read one way for every part of the AI: the sales agent's instructions, the
- * reply guard, the judge behind practice chats and quality checks. Prices come from the catalogue, policies
- * from the owner's business details, limits from their guardrails; nothing here is made up or hardcoded.
+ * reply guard, the judge behind practice chats and quality checks. Prices come from the catalogue, payment
+ * methods from Payments, the delivery charge from the shop's settings, the rest from the owner's shop basics,
+ * limits from their guardrails; nothing here is made up or hardcoded, and nothing is typed twice.
  */
 
 /** The owner's business details, in the order and words the AI is shown them. */
@@ -49,9 +51,18 @@ export async function getShopContext(db: Db): Promise<ShopContext> {
     getAiSettingsCached(db),
     getPermissions(db),
   ])
+  const payments = await paymentSummary(db, shop.currency)
+  const fee = shop.deliveryFee > 0 ? `Usual delivery charge ${formatMoney(shop.deliveryFee, shop.currency)}.` : ''
+  // Set up once in Payments and Shop settings; older free-text payment details apply only until Payments is set up.
+  const value = (key: keyof BusinessProfile) => {
+    const typed = settings.business[key]?.trim() ?? ''
+    if (key === 'payments') return payments ?? typed
+    if (key === 'delivery') return [typed, fee].filter(Boolean).join(' ')
+    return typed
+  }
   const details = BUSINESS_FIELDS.flatMap(([key, label]) => {
-    const value = settings.business[key]?.trim()
-    return value ? [{ key, label, value }] : []
+    const v = value(key)
+    return v ? [{ key, label, value: v }] : []
   })
   return {
     name: shop.name,

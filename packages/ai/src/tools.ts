@@ -34,8 +34,8 @@ import {
   users,
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
-import { paymentLink } from '@omni/payments/service'
-import { formatMoney, type HandoverKind, MAX_MESSAGE_IMAGES } from '@omni/shared'
+import { paymentOptions } from '@omni/payments/service'
+import { describePaymentMethod, formatMoney, type HandoverKind, MAX_MESSAGE_IMAGES } from '@omni/shared'
 import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
 import { searchPastChats } from './memory.ts'
@@ -357,7 +357,12 @@ const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer
     (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
   ),
   total: formatMoney(o.total, o.currency),
-  payment: o.paymentStatus === 'paid' ? 'paid' : 'not paid yet',
+  payment:
+    o.paymentStatus === 'paid'
+      ? 'paid'
+      : o.paymentStatus === 'partial'
+        ? `${formatMoney(o.amountPaid, o.currency)} paid, ${formatMoney(o.total - o.amountPaid, o.currency)} still due`
+        : 'not paid yet',
   deliveryTown: o.city,
   placedAt: o.createdAt.slice(0, 10),
   cancelReason: o.cancelReason,
@@ -444,46 +449,71 @@ export const searchKnowledgeTool = createTool({
 export const sendPaymentLinkTool = createTool({
   id: 'send-payment-link',
   description:
-    "Get the online payment link (eSewa, Khalti or card, whichever the shop set up) for one of this customer's " +
-    'orders, to include in your reply when they want to pay now. The order is marked paid automatically once ' +
-    'they pay. Use orderNumber from place-order, check-orders or find-order.',
+    "Get the ways to pay one of this customer's orders, to share in your reply when they want to pay: an online " +
+    "payment link (marked paid automatically) and the shop's own methods (QR code, bank or wallet details, cash). " +
+    'QR codes are attached to your reply. Use orderNumber from place-order, check-orders or find-order.',
   inputSchema: z.object({ orderNumber: z.number().int().describe('e.g. 1004') }),
   outputSchema: z.object({
     ok: z.boolean(),
-    url: z.string().optional(),
     total: z.string().optional(),
-    methods: z.array(z.string()).optional(),
+    payNow: z.string().optional().describe('What to ask for now: an advance, or what is still due'),
+    onDelivery: z.string().optional().describe('The rest, paid in cash on delivery'),
+    url: z.string().optional().describe('Online payment page; put it in the reply as is'),
+    onlineMethods: z.array(z.string()).optional(),
+    shopMethods: z
+      .array(z.object({ details: z.string(), qrAttached: z.boolean() }))
+      .optional()
+      .describe('Share the details word for word; the team confirms these payments by hand'),
     note: z.string().optional(),
     error: z.string().optional(),
   }),
   execute: async ({ orderNumber }, context) => {
-    if (isTest(context)) return { ok: true, url: 'https://example.com/pay/test', total: '(test)', methods: ['eSewa'] }
+    if (isTest(context)) {
+      return {
+        ok: true,
+        url: 'https://example.com/pay/test',
+        total: '(test)',
+        onlineMethods: ['eSewa'],
+        shopMethods: [{ details: 'Bank transfer: account number (test)', qrAttached: false }],
+      }
+    }
     const contactId = fromContext(context, 'contactId')
     const [order] = await getDb()
       .select({ id: orders.id })
       .from(orders)
       .where(and(eq(orders.number, orderNumber), eq(orders.contactId, contactId)))
     if (!order) return { ok: false, error: `Order #${orderNumber} is not this customer's` }
-    // "Ask me": a teammate approves before the link goes out.
+    // "Ask me": a teammate approves before the payment details go out.
     if ((await getPermissions(getDb())).paymentLinks === 'ask') {
       await requestApproval(getDb(), {
         kind: 'payment_link',
         conversationId: conversationIdFrom(context),
-        summary: `Send the payment link for order #${orderNumber}`,
+        summary: `Send the payment details for order #${orderNumber}`,
         payload: { orderId: order.id, orderNumber },
       })
       return {
         ok: true,
-        note: 'Sent to the team to approve; they will send the link in a moment. Tell the customer it is on its way (do not say anything failed).',
+        note: 'Sent to the team to approve; they will send the payment details in a moment. Tell the customer it is on its way (do not say anything failed).',
       }
     }
     try {
-      const link = await paymentLink(getDb(), order.id)
+      const options = await paymentOptions(getDb(), order.id)
+      const outbox = context.requestContext?.get('photos') as ReplyPhotos | undefined
+      const qrs = options.methods.flatMap((m) => (m.qrImage ? [m.qrImage] : []))
+      const room = outbox ? MAX_MESSAGE_IMAGES - outbox.length : 0
+      const attached = qrs.filter((q) => !outbox?.includes(q)).slice(0, room)
+      outbox?.push(...attached)
+      const money = (n: number) => formatMoney(n, options.order.currency)
       return {
         ok: true,
-        url: link.url,
-        total: formatMoney(link.order.total, link.order.currency),
-        methods: link.providers,
+        total: money(options.order.total),
+        payNow: money(options.advance ?? options.order.due),
+        ...(options.advance ? { onDelivery: money(options.order.total - options.advance) } : {}),
+        ...(options.link ? { url: options.link.url, onlineMethods: options.link.providers } : {}),
+        shopMethods: options.methods.map((m) => ({
+          details: describePaymentMethod(m),
+          qrAttached: Boolean(m.qrImage && (attached.includes(m.qrImage) || outbox?.includes(m.qrImage))),
+        })),
       }
     } catch (err) {
       if (err instanceof PaymentError) return { ok: false, error: err.message }

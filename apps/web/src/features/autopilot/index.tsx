@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { GoalSheet } from '@/features/goals/goal-sheet'
-import { RoutineDialog, type RoutineDraft, RoutineList, TemplateGallery } from '@/features/routines'
+import { RoutineList, TemplateGallery } from '@/features/routines'
 import { useAbility } from '@/hooks/use-ability'
 import { routinesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -22,12 +21,11 @@ export function Autopilot() {
   const tab = search.tab ?? 'routines'
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: routines } = useQuery(routinesQuery)
-  const [draft, setDraft] = useState<RoutineDraft | null>(null)
 
-  const show = (next: Tab, routine?: string) =>
-    navigate({ to: '/autopilot', search: { tab: next === 'routines' ? undefined : next, routine }, replace: true })
+  const show = (next: Tab) =>
+    navigate({ to: '/autopilot', search: { tab: next === 'routines' ? undefined : next }, replace: true })
   const tabs: { value: Tab; label: string; count?: number }[] = [
-    { value: 'routines', label: 'Routines', count: routines?.length },
+    { value: 'routines', label: 'Automations', count: routines?.length },
     { value: 'templates', label: 'Templates' },
   ]
 
@@ -35,12 +33,12 @@ export function Autopilot() {
     <div className="@container/autopilot flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Autopilot"
-        description="Jobs the AI does by itself: checks on the shop for you, and messages to customers."
+        description="Jobs the AI runs by itself, on a schedule or when something happens."
         actions={
           canEdit && (
-            <Button size="sm" onClick={() => setDraft({})}>
+            <Button size="sm" onClick={() => navigate({ to: '/autopilot/new' })}>
               <Plus data-icon="inline-start" />
-              New routine
+              New automation
             </Button>
           )
         }
@@ -75,21 +73,22 @@ export function Autopilot() {
       <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-7">
         {tab === 'routines' && (
           <RoutineList
-            openId={search.routine ?? null}
-            onOpen={(id) => show('routines', id ?? undefined)}
-            onEdit={(routine) => setDraft({ routine })}
+            onOpen={(routineId) => navigate({ to: '/autopilot/$routineId', params: { routineId } })}
             onBrowse={() => show('templates')}
             onOpenGoal={(goal) => navigate({ to: '/autopilot', search: (prev) => ({ ...prev, goal }) })}
           />
         )}
         {tab === 'templates' && (
           <TemplateGallery
-            onCustomize={(template) => setDraft({ template })}
-            onOpenAdded={(key) => show('routines', routines?.find((r) => r.templateKey === key)?.id)}
+            onCustomize={(template) => navigate({ to: '/autopilot/new', search: { template: template.key } })}
+            onOpenAdded={(key) => {
+              const added = routines?.find((r) => r.templateKey === key)
+              if (added) void navigate({ to: '/autopilot/$routineId', params: { routineId: added.id } })
+              else show('routines')
+            }}
           />
         )}
       </div>
-      <RoutineDialog draft={draft} onClose={() => setDraft(null)} />
       <GoalSheet
         goalId={search.goal ?? null}
         onClose={() => navigate({ to: '/autopilot', search: (prev) => ({ ...prev, goal: undefined }) })}

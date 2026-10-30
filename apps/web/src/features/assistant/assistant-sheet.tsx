@@ -31,7 +31,7 @@ const STARTERS = [
   'Which chats are waiting for a reply?',
   'What is running low on stock?',
   'Chart my sales by category this month',
-  'Show orders awaiting approval',
+  'Show orders to confirm',
   'Every Friday, tell me what sold slowly',
 ]
 

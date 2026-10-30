@@ -31,6 +31,8 @@ const toItem = (r: typeof learnings.$inferSelect): Learning => ({
   reason: r.reason,
   conversationIds: r.conversationIds,
   count: r.count,
+  playbookId: r.playbookId,
+  knowledgeSourceId: r.knowledgeSourceId,
   createdAt: r.createdAt.toISOString(),
 })
 
@@ -117,20 +119,21 @@ export function learningRoutes({ db }: { db: Db }) {
     return c.json({ suggested: result.run.actions.filter((a) => a.kind === 'suggested').length })
   })
 
-  // Approving turns a skill into a playbook the AI follows, and knowledge (or an answered gap) into knowledge.
+  // Approving turns a skill into a playbook the AI follows, and knowledge into knowledge. An answered gap becomes
+  // either: one fixed answer (knowledge) or steps (a skill), as the owner chose.
   app.post('/:id/approve', can('update', 'Workspace'), zValidator('json', approveLearningBody), async (c) => {
     const [item] = await db
       .select()
       .from(learnings)
       .where(and(eq(learnings.id, c.req.param('id')), eq(learnings.status, 'proposed')))
     if (!item) return c.json({ error: 'Already decided' }, 409)
-    const { title, trigger, content } = c.req.valid('json')
+    const { title, trigger, content, saveAs } = c.req.valid('json')
     const decided = { status: 'approved' as const, decidedByUserId: c.get('user').id, decidedAt: new Date() }
-    if (item.kind === 'skill') {
+    if (item.kind === 'skill' || (item.kind === 'gap' && saveAs === 'skill')) {
       if (!trigger) return c.json({ error: 'Say when the skill applies' }, 400)
       const [playbook] = await db
         .insert(playbooks)
-        .values({ name: title, trigger, instructions: content, source: 'ai', enabled: true })
+        .values({ name: title.slice(0, 80), trigger, instructions: content, source: 'ai', enabled: true })
         .returning({ id: playbooks.id })
       await db
         .update(learnings)

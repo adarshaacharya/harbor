@@ -111,8 +111,8 @@ export function SettingsAgents() {
 
   return (
     <ContentSection
-      title="MCP"
-      desc="Use Claude, ChatGPT or any app that supports MCP to look up and manage this shop. It signs in as you and asks before every change."
+      title="Claude & ChatGPT"
+      desc="Look up and manage this shop from Claude, ChatGPT and similar apps. They sign in as you and ask before every change."
     >
       <div className="flex flex-col gap-2">
         <SettingsBox>

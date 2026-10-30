@@ -30,7 +30,7 @@ const describeStep = (name: string, a: Record<string, unknown>): string | undefi
     checkOrdersTool: 'Checked the customer’s orders',
     addLabelTool: `Would add the label “${a.label ?? ''}”`,
     handoverTool: `Would hand over to a teammate: ${a.reason ?? ''}`,
-    skill: `Followed playbook “${a.name ?? ''}”`,
+    skill: `Followed skill “${a.name ?? ''}”`,
     assignChatTool: 'Would assign the chat',
     addNoteTool: 'Would leave a team note',
     scheduleFollowUpTool: `Would follow up in ${a.inHours ?? '?'}h`,
@@ -40,7 +40,7 @@ const describeStep = (name: string, a: Record<string, unknown>): string | undefi
     goalDoneTool: 'Would mark a goal done',
   })[name]
 
-/** The test chat in a side sheet, from Settings → AI assistant. */
+/** The test chat in a side sheet, from the Train page. */
 export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

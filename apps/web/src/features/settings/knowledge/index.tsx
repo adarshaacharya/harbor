@@ -62,6 +62,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
+import { LearnedTag, useLearned } from '../components/learned-tag'
 
 /** Matches the server: up to this much, every reply reads all of it; past it the assistant searches. */
 const INLINE_CHARS = 8_000
@@ -85,6 +86,7 @@ type AddMode = 'text' | 'url' | 'file'
 
 export function SettingsKnowledge() {
   const { data: sources = [], isPending } = useQuery(knowledgeQuery)
+  const learned = useLearned('knowledgeSourceId')
   const canEdit = useAbility().can('update', 'Workspace')
   const [adding, setAdding] = useState<{ mode: AddMode; title?: string; hint?: string } | null>(null)
   const [editing, setEditing] = useState<KnowledgeSource | null>(null)
@@ -92,8 +94,7 @@ export function SettingsKnowledge() {
 
   return (
     <ContentSection
-      title="Knowledge"
-      desc="FAQs, policies and pages your assistant answers from. One topic per entry works best."
+      desc="Facts the AI answers from: FAQs, policies, prices, pages. One topic per entry works best."
       action={
         canEdit && (
           <Button onClick={() => setAdding({ mode: 'text' })} className="max-md:h-10">
@@ -133,7 +134,13 @@ export function SettingsKnowledge() {
         <>
           <ul className="divide-y overflow-hidden rounded-xl border">
             {sources.map((source) => (
-              <SourceRow key={source.id} source={source} canEdit={canEdit} onEdit={() => setEditing(source)} />
+              <SourceRow
+                key={source.id}
+                source={source}
+                canEdit={canEdit}
+                onEdit={() => setEditing(source)}
+                learned={learned.get(source.id)}
+              />
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
@@ -169,7 +176,17 @@ function describe(source: KnowledgeSource) {
   return `${where} · ${source.chars.toLocaleString()} characters · updated ${formatDistanceToNow(new Date(source.updatedAt), { addSuffix: true })}`
 }
 
-function SourceRow({ source, canEdit, onEdit }: { source: KnowledgeSource; canEdit: boolean; onEdit: () => void }) {
+function SourceRow({
+  source,
+  canEdit,
+  onEdit,
+  learned,
+}: {
+  source: KnowledgeSource
+  canEdit: boolean
+  onEdit: () => void
+  learned?: string | null
+}) {
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const Icon = kindIcon[source.kind]
@@ -211,6 +228,7 @@ function SourceRow({ source, canEdit, onEdit }: { source: KnowledgeSource; canEd
         <span className="truncate text-xs text-muted-foreground">{describe(source)}</span>
         {source.error && <span className="truncate text-xs text-destructive">{source.error}</span>}
       </button>
+      {learned !== undefined && <LearnedTag chat={learned} />}
       <Switch
         aria-label={`Use ${source.title}`}
         checked={enabled}

@@ -84,9 +84,7 @@ export function NotificationBell({ className }: { className?: string }) {
               <Bell className="size-4.5" />
             </span>
             <p className="font-medium">You're all caught up</p>
-            <p className="text-xs text-muted-foreground">
-              Mentions, chats assigned to you, AI handovers and new orders show up here.
-            </p>
+            <p className="text-xs text-muted-foreground">Anything that needs you shows up here.</p>
           </div>
         ) : (
           <ul className="max-h-[min(480px,70vh)] overflow-y-auto py-1">

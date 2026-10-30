@@ -51,6 +51,7 @@ const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => (
   name: row.name,
   externalAccountId: row.externalAccountId,
   aiEnabled: row.aiEnabled,
+  aiDrafts: row.aiDrafts,
   config: publicConfig(row),
   createdAt: row.createdAt.toISOString(),
   chats30d: stats?.chats30d ?? 0,

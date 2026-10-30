@@ -21,6 +21,7 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
   const {
     name,
     currency,
+    country,
     deliveryFee,
     timezone,
     businessHours,
@@ -34,6 +35,7 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
     name,
     logo: shop?.logo ?? null,
     currency,
+    country,
     deliveryFee,
     timezone,
     businessHours,

@@ -47,9 +47,9 @@ import { StatusPill } from './status-pill'
 export type OrdersTab = OrderStatus | 'all'
 
 const tabs: { value: OrdersTab; label: string }[] = [
-  { value: 'pending', label: 'Awaiting approval' },
+  { value: 'pending', label: 'To confirm' },
   { value: 'confirmed', label: 'To ship' },
-  { value: 'fulfilled', label: 'Fulfilled' },
+  { value: 'fulfilled', label: 'Shipped' },
   { value: 'cancelled', label: 'Cancelled' },
   { value: 'all', label: 'All' },
 ]
@@ -103,10 +103,10 @@ function orderStats(orders: OrderView[], openTab: (tab: OrdersTab) => void): Sta
 
   return [
     {
-      label: 'Awaiting approval',
+      label: 'To confirm',
       value: pending.length,
       aside: pending.length ? money(sum(pending)) : undefined,
-      hint: oldest ? `Waiting on you · oldest placed ${ago(oldest.createdAt)}` : 'All caught up',
+      hint: oldest ? `Oldest placed ${ago(oldest.createdAt)}` : 'All caught up',
       tone: pending.length ? 'attention' : 'default',
       onClick: () => openTab('pending'),
     },
@@ -254,7 +254,7 @@ export function Orders() {
       <div className="@container/orders flex min-w-0 flex-1 flex-col overflow-y-auto text-[13px]">
         <PageHeader
           title="Orders"
-          description="The AI places orders as awaiting approval. Confirming takes the items off stock."
+          description="The AI places orders for you to confirm. Confirming takes the items off stock."
         />
 
         {isPending && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" />}
@@ -619,7 +619,7 @@ function OrderRow({
         {canUpdate && order.status === 'pending' && (
           <>
             <Button size="xs" variant="outline" className="h-7 px-2.25" onClick={onAction('cancel')}>
-              Cancel
+              Cancel order
             </Button>
             <Button size="xs" className="h-7 px-2.5" onClick={onAction('confirm')}>
               <Check data-icon="inline-start" />
@@ -630,7 +630,7 @@ function OrderRow({
         {canUpdate && order.status === 'confirmed' && (
           <Button size="xs" variant="outline" className="h-7 px-2.25" onClick={onAction('fulfill')}>
             <Truck data-icon="inline-start" />
-            Mark fulfilled
+            Mark shipped
           </Button>
         )}
       </span>
@@ -688,8 +688,12 @@ function OrderCardMobile({
       </button>
       {canUpdate && order.status === 'pending' && (
         <div className="grid grid-cols-2 border-t">
-          <button type="button" onClick={onAction('cancel')} className="h-11.5 text-sm font-medium text-foreground">
-            Cancel
+          <button
+            type="button"
+            onClick={onAction('cancel')}
+            className="h-11.5 text-sm font-medium text-muted-foreground"
+          >
+            Cancel order
           </button>
           <button
             type="button"
@@ -700,6 +704,16 @@ function OrderCardMobile({
             Confirm
           </button>
         </div>
+      )}
+      {canUpdate && order.status === 'confirmed' && (
+        <button
+          type="button"
+          onClick={onAction('fulfill')}
+          className="flex h-11.5 items-center justify-center gap-1.5 border-t text-sm font-semibold text-primary"
+        >
+          <Truck className="size-4" />
+          Mark shipped
+        </button>
       )}
     </li>
   )

@@ -69,7 +69,7 @@ export function SettingsAiTools() {
       )}
       <p className="text-xs text-muted-foreground">
         Only public https addresses are called, keys stay on your server, and “action” tools need the customer’s clear
-        yes first. Try a tool in AI assistant → Try it: lookups run for real, actions are only described.
+        yes first. Test a tool with “Try it” on the Train page: lookups run for real, actions are only described.
       </p>
       <ToolDialog value={editing} onClose={() => setEditing(null)} />
     </ContentSection>

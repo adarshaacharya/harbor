@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { Skills } from '@/features/skills'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Old address of the Train page.
 export const Route = createFileRoute('/_authenticated/skills/')({
-  component: Skills,
+  beforeLoad: () => {
+    throw redirect({ to: '/train' })
+  },
 })

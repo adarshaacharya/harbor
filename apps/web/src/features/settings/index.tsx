@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Outlet } from '@tanstack/react-router'
+import { Link, Outlet, useLocation } from '@tanstack/react-router'
 import {
   Activity,
   Bell,
-  BookOpen,
   Bot,
   ChartColumn,
   CircleUser,
@@ -17,70 +16,66 @@ import {
   Radio,
   Send,
   ShieldCheck,
-  Sparkles,
   Store,
   Tag,
   Users,
-  Workflow,
   Zap,
 } from 'lucide-react'
 import { useAbility } from '@/hooks/use-ability'
-import {
-  cannedResponsesQuery,
-  inboxesQuery,
-  knowledgeQuery,
-  labelsQuery,
-  systemQuery,
-  templatesQuery,
-  usersQuery,
-} from '@/lib/api'
+import { cannedResponsesQuery, inboxesQuery, labelsQuery, systemQuery, templatesQuery, usersQuery } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { SidebarNav } from './components/sidebar-nav'
 
+/** Pages with a live preview beside the form get more room. */
+const WIDE = ['/settings/payments']
+
 export function Settings() {
+  const wide = WIDE.includes(useLocation({ select: (l) => l.pathname }))
   const { data: inboxes } = useQuery(inboxesQuery)
   const { data: users } = useQuery(usersQuery)
   const { data: labels } = useQuery(labelsQuery)
   const { data: replies } = useQuery(cannedResponsesQuery)
   const { data: templates } = useQuery(templatesQuery)
-  const { data: knowledge } = useQuery(knowledgeQuery)
   const canManage = useAbility().can('update', 'Workspace')
   const { data: system } = useQuery({ ...systemQuery, enabled: canManage })
   const sections = [
     {
-      title: 'Workspace',
+      title: 'Shop',
       items: [
         { title: 'Shop', href: '/settings/shop', icon: Store },
         { title: 'Payments', href: '/settings/payments', icon: CreditCard },
         { title: 'Channels', href: '/settings/channels', icon: Radio, count: inboxes?.length },
         { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
         { title: 'Assignment & hours', href: '/settings/routing', icon: Clock },
-        { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
+      ],
+    },
+    {
+      title: 'Replies',
+      items: [
         { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length },
-        { title: 'Templates', href: '/settings/templates', icon: FileText, count: templates?.items.length },
+        {
+          title: 'WhatsApp templates',
+          href: '/settings/templates',
+          icon: FileText,
+          count: templates?.items.length,
+        },
         { title: 'Comment replies', href: '/settings/comments', icon: MessageSquareReply },
-        ...(canManage
-          ? [
-              {
-                title: 'System',
-                href: '/settings/system',
-                icon: Activity,
-                alert: system?.checks.some((c) => c.status === 'error'),
-              },
-            ]
-          : []),
+        { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
       ],
     },
     {
       title: 'AI',
       items: [
-        { title: 'AI assistant', href: '/settings/ai', icon: Sparkles },
-        { title: 'Playbooks', href: '/settings/playbooks', icon: Workflow },
-        { title: 'AI tools', href: '/settings/ai-tools', icon: Plug },
-        { title: 'Knowledge', href: '/settings/knowledge', icon: BookOpen, count: knowledge?.length },
-        { title: 'AI permissions', href: '/settings/ai-permissions', icon: ShieldCheck },
         { title: 'Models, keys & usage', href: '/settings/ai-model', icon: Cpu },
-        { title: 'Telegram assistant', href: '/settings/telegram', icon: Send },
-        { title: 'MCP', href: '/settings/agents', icon: Bot },
+        { title: 'AI permissions', href: '/settings/ai-permissions', icon: ShieldCheck },
+        { title: 'AI tools', href: '/settings/ai-tools', icon: Plug },
+      ],
+    },
+    {
+      title: 'Connect',
+      items: [
+        { title: 'Telegram', href: '/settings/telegram', icon: Send },
+        { title: 'Claude & ChatGPT', href: '/settings/agents', icon: Bot },
       ],
     },
     {
@@ -91,6 +86,22 @@ export function Settings() {
         { title: 'Appearance', href: '/settings/appearance', icon: Palette },
       ],
     },
+    // Install health, for whoever runs the shop; it flags itself when something is wrong.
+    ...(canManage
+      ? [
+          {
+            title: 'Advanced',
+            items: [
+              {
+                title: 'System',
+                href: '/settings/system',
+                icon: Activity,
+                alert: system?.checks.some((c) => c.status === 'error'),
+              },
+            ],
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -106,12 +117,17 @@ export function Settings() {
           Reports
         </Link>
       </div>
-      <aside className="sticky top-0 z-10 shrink-0 bg-background md:static md:flex md:w-58 md:flex-col md:gap-4.5 md:border-e md:px-3 md:py-5.5">
+      <aside className="sticky top-0 z-10 shrink-0 bg-background md:static md:flex md:w-58 md:flex-col md:overflow-y-auto md:gap-4.5 md:border-e md:px-3 md:py-5.5">
         <h1 className="hidden px-2.5 text-xl font-semibold tracking-[-0.015em] text-foreground md:block">Settings</h1>
         <SidebarNav sections={sections} />
       </aside>
       <main className="min-w-0 flex-1 md:overflow-y-auto">
-        <div className="flex max-w-215 flex-col gap-5.5 px-4 pt-2 pb-6 md:px-10 md:pt-6.5 md:pb-16">
+        <div
+          className={cn(
+            'flex flex-col gap-5.5 px-4 pt-2 pb-6 md:px-10 md:pt-6.5 md:pb-16',
+            wide ? 'max-w-300' : 'max-w-215',
+          )}
+        >
           <Outlet />
         </div>
       </main>

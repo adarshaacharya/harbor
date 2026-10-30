@@ -28,9 +28,10 @@ export { contactLabel } from './channel'
 
 const route = getRouteApi('/_authenticated/inbox')
 
+// "Needs you" is chats the AI handed over: every view, handled by a person. Unassigned is in Filter.
 const views = [
+  { value: 'needsYou', label: 'Needs you' },
   { value: 'mine', label: 'Mine' },
-  { value: 'unassigned', label: 'Unassigned' },
   { value: 'all', label: 'All' },
 ] as const
 
@@ -61,7 +62,15 @@ export function InboxLayout() {
     return () => clearTimeout(timer)
   })
 
-  const activeFilters = [search.channel, search.label, search.handler, search.review].filter(Boolean).length
+  // The Needs you tab is a handler filter; it isn't counted or shown again as a chip.
+  const needsYouTab = search.handler === 'human' && search.view === 'all'
+  const activeFilters = [
+    search.channel,
+    search.label,
+    needsYouTab ? undefined : search.handler,
+    search.review,
+    search.view === 'unassigned' ? 'unassigned' : undefined,
+  ].filter(Boolean).length
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -72,20 +81,37 @@ export function InboxLayout() {
       >
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <h1 className="text-sm font-semibold">Inbox</h1>
-          <span
-            className="flex items-center gap-1.5 text-xs text-muted-foreground"
-            title={connected ? 'Live updates are on' : 'Reconnecting to live updates'}
-          >
-            <span className={cn('size-1.5 rounded-full', connected ? 'bg-success' : 'animate-pulse bg-warning')} />
-            {connected ? 'Live' : 'Reconnecting'}
-          </span>
+          {/* Live updates are the normal state; only a dropped connection is worth showing. */}
+          {!connected && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="size-1.5 animate-pulse rounded-full bg-warning" />
+              Reconnecting
+            </span>
+          )}
+          <span className="flex-1" />
+          {/* Chats a quality check flagged; checked chats are usually resolved, so this looks at every status. */}
+          {(counts?.needsLook ?? 0) > 0 && !search.review && (
+            <button
+              type="button"
+              onClick={() => setSearch({ review: 'needs-look', status: 'all' })}
+              className="flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] whitespace-nowrap text-warning-foreground transition-colors hover:bg-warning/10"
+            >
+              <Flag className="size-3.5 text-warning" />
+              {counts?.needsLook} to check
+            </button>
+          )}
           <FilterMenu search={search} onChange={setSearch} activeCount={activeFilters} />
         </header>
 
         <div className="flex shrink-0 flex-col gap-2 border-b p-2">
           <div role="tablist" aria-label="Views" className="flex gap-1">
             {views.map((v) => {
-              const selected = search.view === v.value
+              const needsYou = v.value === 'needsYou'
+              const selected = needsYou
+                ? needsYouTab
+                : v.value === 'mine'
+                  ? search.view === 'mine'
+                  : search.view !== 'mine' && !needsYouTab
               const count = counts?.[v.value]
               return (
                 <button
@@ -93,28 +119,34 @@ export function InboxLayout() {
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  onClick={() => setSearch({ view: v.value })}
+                  onClick={() =>
+                    setSearch(
+                      needsYou
+                        ? { view: 'all', handler: 'human' }
+                        : { view: v.value, handler: search.handler === 'human' ? undefined : search.handler },
+                    )
+                  }
                   className={cn(
-                    'flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
+                    'flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
                     selected && 'bg-accent font-medium text-accent-foreground',
                   )}
                 >
                   {v.label}
-                  {count !== undefined && <span className="text-faint-foreground tabular-nums">{count}</span>}
+                  {count !== undefined && (needsYou ? count > 0 : true) && (
+                    <span
+                      className={cn(
+                        'tabular-nums',
+                        needsYou
+                          ? 'rounded-full bg-warning/15 px-1.5 text-warning-foreground'
+                          : 'text-faint-foreground',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  )}
                 </button>
               )
             })}
-            {/* Chats a quality check flagged; checked chats are usually resolved, so this looks at every status. */}
-            {(counts?.needsLook ?? 0) > 0 && !search.review && (
-              <button
-                type="button"
-                onClick={() => setSearch({ review: 'needs-look', status: 'all' })}
-                className="ms-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-warning-foreground transition-colors hover:bg-warning/10"
-              >
-                <Flag className="size-3.5 text-warning" />
-                {counts?.needsLook} to check
-              </button>
-            )}
           </div>
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint-foreground" />
@@ -192,7 +224,7 @@ function FilterMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost" className="ms-auto h-7 gap-1.5 px-2 text-muted-foreground">
+        <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-muted-foreground">
           <ListFilter className="size-3.5" />
           Filter
           {activeCount > 0 && (
@@ -242,6 +274,12 @@ function FilterMenu({
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        <DropdownMenuItem
+          onClick={() => onChange({ view: search.view === 'unassigned' ? 'all' : 'unassigned', handler: undefined })}
+        >
+          Unassigned only
+          {tick(search.view === 'unassigned')}
+        </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>Handled by</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
@@ -255,7 +293,8 @@ function FilterMenu({
               {tick(search.handler === 'ai')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onChange({ handler: 'human' })}>
-              <UserRound className="text-warning" />A person (needs you)
+              <UserRound className="text-warning" />
+              Needs you
               {tick(search.handler === 'human')}
             </DropdownMenuItem>
           </DropdownMenuSubContent>
@@ -292,8 +331,10 @@ function ActiveFilters({ search, onChange }: { search: Filters; onChange: (patch
         </button>
       )}
       {search.handler &&
-        chip(search.handler === 'ai' ? 'AI handling' : 'Needs a person', () => onChange({ handler: undefined }))}
+        !(search.handler === 'human' && search.view === 'all') &&
+        chip(search.handler === 'ai' ? 'AI replying' : 'Needs you', () => onChange({ handler: undefined }))}
       {search.review && chip('Needs a look', () => onChange({ review: undefined, status: 'active' }))}
+      {search.view === 'unassigned' && chip('Unassigned', () => onChange({ view: 'all' }))}
     </div>
   )
 }
@@ -344,9 +385,11 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
               <span className="sr-only"> unread</span>
             </span>
           ) : c.aiEnabled ? (
-            <Bot className="size-3.5 shrink-0 text-ai" aria-label="AI is replying" />
+            <Bot className="size-3.5 shrink-0 text-ai" aria-label="AI replying" />
           ) : (
-            <UserRound className="size-3.5 shrink-0 text-warning" aria-label="Needs a person" />
+            <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning/15 px-1.5 text-[11px] font-medium text-warning-foreground">
+              Needs you
+            </span>
           )}
         </div>
         {(c.labels.length > 0 || c.assignee || c.status === 'resolved' || c.review) && (
@@ -391,9 +434,7 @@ export function InboxEmptyState() {
             <MessagesSquare />
           </EmptyMedia>
           <EmptyTitle>Pick a conversation</EmptyTitle>
-          <EmptyDescription>
-            Bold rows have new messages. A person icon means the AI handed over and a teammate should reply.
-          </EmptyDescription>
+          <EmptyDescription>Chats marked “Needs you” are waiting for a person.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     </div>

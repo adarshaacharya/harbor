@@ -82,6 +82,9 @@ world = [
     ("paytm_hi", "Paytm", "#00baf2", S + "Devanagari Sangam MN.ttc", False, "भुगतान सफल", "₹ 1,80,000", 180000, "PTM20261027551", [("प्राप्तकर्ता", "दिल्ली साड़ी")]),
     ("promptpay_th", "PromptPay", "#1a3d7c", F + "Thonburi.ttc", False, "โอนเงินสำเร็จ", "฿ 1,290.00", 1290, "PP026103019", [("ผู้รับ", "ร้านเสื้อผ้า")]),
     ("bizum_es", "Bizum", "#05c3dd", S + "Arial.ttf", False, "Pago realizado", "1.500,00 €", 1500, "BZ-77K1290", [("Concepto", "vestido rojo")]),
+    ("pix_pt", "Pix", "#32bcad", S + "Arial.ttf", False, "Pix enviado", "R$ 1.234,56", 1234.56, "E60701190202610271534", [("Para", "Loja da Ana")]),
+    ("mpesa_ke", "M-PESA", "#4caf50", S + "Arial.ttf", False, "Confirmed", "Ksh2,450.00", 2450, "SJR4K7T2QX", [("Paid to", "Nairobi Kicks")]),
+    ("sepa_de", "Sparkasse", "#ff0000", S + "Arial.ttf", False, "Überweisung ausgeführt", "89,90 €", 89.9, "SEPA-DE2026-55108", [("IBAN", "DE89 3704 0044 0532 0130 00")]),
 ]
 for name, brand, color, fpath, rtl, title, printed, amount, ref, lines in world:
     im = Image.new("RGB", (540, 960), "white")

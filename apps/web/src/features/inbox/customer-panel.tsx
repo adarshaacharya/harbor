@@ -133,9 +133,9 @@ function ProfileView({
         </div>
       )}
 
-      <p className="flex items-start gap-1.5 rounded-md bg-ai-soft px-2.5 py-2 text-xs text-muted-foreground">
-        <Brain className="mt-px size-3.5 shrink-0 text-ai" />
-        The AI reads this before every reply and keeps it up to date after each chat. Its changes show in the chat.
+      <p className="flex items-center gap-1.5 text-xs text-faint-foreground">
+        <Brain className="size-3 shrink-0 text-ai" />
+        The AI keeps this up to date
       </p>
     </div>
   )

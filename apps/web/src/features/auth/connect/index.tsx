@@ -152,7 +152,7 @@ export function ConnectApp() {
         </div>
       </div>
       <p className="max-w-md text-center text-xs text-muted-foreground">
-        You can disconnect it any time in Settings → MCP. Only connect apps you trust.
+        You can disconnect it any time in Settings → Claude & ChatGPT. Only connect apps you trust.
       </p>
     </div>
   )

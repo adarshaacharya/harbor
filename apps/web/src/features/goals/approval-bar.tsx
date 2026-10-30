@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
 import { approvalsQuery, decideApproval } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 const TITLE: Record<ApprovalItem['kind'], string> = {
   reply: 'AI draft reply',
   nudge: 'AI draft follow-up',
-  payment_link: 'The AI wants to send a payment link',
+  payment_link: 'The AI wants to send payment details',
+  payment_check: 'Customer says they paid',
   custom_action: 'The AI wants to run an action',
 }
 
@@ -40,6 +42,7 @@ function ApprovalCard({
 }) {
   const queryClient = useQueryClient()
   const draft = item.kind === 'reply' || item.kind === 'nudge'
+  const paid = item.kind === 'payment_check'
   const [text, setText] = useState(item.text ?? '')
   const decide = useMutation({
     mutationFn: (approve: boolean) => decideApproval(item.id, approve, draft && text !== item.text ? text : undefined),
@@ -66,20 +69,23 @@ function ApprovalCard({
           className="min-h-16 resize-y bg-background text-[13px]"
         />
       )}
+      {paid && item.text && <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>}
       {item.photos.length > 0 && (
         <div className="flex gap-1.5">
           {item.photos.map((src) => (
-            <img key={src} src={src} alt="" className="size-12 rounded-md border object-cover" />
+            <a key={src} href={src} target="_blank" rel="noreferrer" aria-label="Open photo">
+              <img src={src} alt="" className={cn('rounded-md border object-cover', paid ? 'h-28 w-20' : 'size-12')} />
+            </a>
           ))}
         </div>
       )}
       {canDecide && (
         <div className="flex gap-2">
           <Button size="sm" disabled={decide.isPending || (draft && !text.trim())} onClick={() => decide.mutate(true)}>
-            {draft ? 'Send' : 'Approve'}
+            {draft ? 'Send' : paid ? 'Mark paid' : 'Approve'}
           </Button>
           <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
-            {draft ? 'Discard' : 'Decline'}
+            {draft ? 'Discard' : paid ? 'Not received' : 'Decline'}
           </Button>
         </div>
       )}

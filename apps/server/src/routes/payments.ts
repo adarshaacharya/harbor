@@ -1,23 +1,35 @@
 import { zValidator } from '@hono/zod-validator'
-import { type Db, encryptSecret, paymentProviders } from '@omni/db'
-import { PAYMENT_PROVIDERS } from '@omni/payments'
-import { publicBase } from '@omni/payments/service'
-import { type PaymentSettings, paymentProviderBody } from '@omni/shared'
+import { asc, type Db, encryptSecret, eq, getWorkspace, paymentMethods, paymentProviders } from '@omni/db'
+import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES } from '@omni/payments'
+import { methodItem, publicBase } from '@omni/payments/service'
+import { type PaymentMethodItem, type PaymentSettings, paymentMethodBody, paymentProviderBody } from '@omni/shared'
+import { deleteUpload } from '@omni/storage'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
-/** Which payment providers are on, their test mode and (write-only) keys. */
+const dropUpload = (path: string | null | undefined) =>
+  path ? deleteUpload(path).catch((err) => console.error('[uploads]', err.message)) : undefined
+
+/** Online payment providers (on/off, test mode, write-only keys) and the shop's own payment methods. */
 export function paymentRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/settings', can('read', 'Workspace'), async (c) => {
-    const rows = await db.select().from(paymentProviders)
+    const [rows, methods, { country }] = await Promise.all([
+      db.select().from(paymentProviders),
+      db.select().from(paymentMethods).orderBy(asc(paymentMethods.createdAt)),
+      getWorkspace(db),
+    ])
     return c.json({
+      country,
+      methods: methods.map(methodItem),
       providers: PAYMENT_PROVIDERS.map((provider) => {
         const row = rows.find((r) => r.provider === provider)
+        const countries = PROVIDER_COUNTRIES[provider]
         return {
           provider,
+          countries: countries ? [...countries] : null,
           enabled: row?.enabled ?? false,
           testMode: row?.testMode ?? true,
           hasKeys: Boolean(row?.credentialsEncrypted),
@@ -39,6 +51,39 @@ export function paymentRoutes({ db }: { db: Db }) {
         target: [paymentProviders.shopId, paymentProviders.provider],
         set: { enabled, testMode, ...keys, updatedAt: new Date() },
       })
+    return c.json({ ok: true })
+  })
+
+  // Forgetting a provider turns it off and drops its keys.
+  app.delete('/settings/:provider', can('update', 'Workspace'), async (c) => {
+    await db.delete(paymentProviders).where(eq(paymentProviders.provider, c.req.param('provider')))
+    return c.json({ ok: true })
+  })
+
+  app.post('/methods', can('update', 'Workspace'), zValidator('json', paymentMethodBody), async (c) => {
+    const [row] = await db.insert(paymentMethods).values(c.req.valid('json')).returning()
+    return c.json({ id: row?.id } satisfies Partial<PaymentMethodItem>, 201)
+  })
+
+  app.put('/methods/:id', can('update', 'Workspace'), zValidator('json', paymentMethodBody), async (c) => {
+    const body = c.req.valid('json')
+    const [before] = await db
+      .select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.id, c.req.param('id')))
+    if (!before) return c.json({ error: 'Not found' }, 404)
+    await db.update(paymentMethods).set(body).where(eq(paymentMethods.id, before.id))
+    if (before.qrImage !== body.qrImage) await dropUpload(before.qrImage)
+    return c.json({ ok: true })
+  })
+
+  app.delete('/methods/:id', can('update', 'Workspace'), async (c) => {
+    const [gone] = await db
+      .delete(paymentMethods)
+      .where(eq(paymentMethods.id, c.req.param('id')))
+      .returning()
+    if (!gone) return c.json({ error: 'Not found' }, 404)
+    await dropUpload(gone.qrImage)
     return c.json({ ok: true })
   })
 

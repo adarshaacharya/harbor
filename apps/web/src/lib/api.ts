@@ -67,6 +67,7 @@ import type {
   OrderStatus,
   OrderView,
   OwnerQuestion,
+  PaymentMethodInput,
   PaymentSettings,
   Playbook,
   PlaybookBody,
@@ -550,8 +551,20 @@ export const savePaymentProvider = (
   body: { enabled: boolean; testMode: boolean; credentials?: Record<string, string> },
 ) => request<{ ok: true }>(`/payments/settings/${provider}`, { method: 'PUT', body: JSON.stringify(body) })
 
+export const removePaymentProvider = (provider: string) =>
+  request<{ ok: true }>(`/payments/settings/${provider}`, { method: 'DELETE' })
+
+export const createPaymentMethod = (body: PaymentMethodInput) =>
+  request<{ id: string }>('/payments/methods', { method: 'POST', body: JSON.stringify(body) })
+
+export const updatePaymentMethod = (id: string, body: PaymentMethodInput) =>
+  request<{ ok: true }>(`/payments/methods/${id}`, { method: 'PUT', body: JSON.stringify(body) })
+
+export const deletePaymentMethod = (id: string) =>
+  request<{ ok: true }>(`/payments/methods/${id}`, { method: 'DELETE' })
+
 export const sendPaymentLink = (orderId: string) =>
-  request<{ url: string; sent: boolean }>(`/orders/${orderId}/payment-link`, { method: 'POST' })
+  request<{ url: string | null; sent: boolean }>(`/orders/${orderId}/payment-link`, { method: 'POST' })
 
 export const followUpQuery = (conversationId: string) =>
   queryOptions({

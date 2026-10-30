@@ -259,6 +259,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       city: o.city,
       paymentMethod: o.paymentMethod,
       paymentStatus: o.paymentStatus,
+      amountPaid: o.amountPaid,
       paidAt: o.paidAt?.toISOString() ?? null,
       notes: o.notes,
       createdBy: o.createdBy,
@@ -441,19 +442,35 @@ export async function cancelOrder(db: Db, id: string, actor: Actor, reason?: str
   })
 }
 
-/** Records that the customer paid (cash collected, or an eSewa/Khalti/bank transfer checked). */
-/** A teammate marking payment received, or an online payment confirmed by its provider. */
-export async function markOrderPaid(db: Db, id: string, actor: Actor | { via: string; amount: number }) {
+/**
+ * Records money received for an order: a teammate marking it (the whole rest by default, or `amount`, e.g. an
+ * advance), or an online payment its provider confirmed. Paid once the total is reached, partial before.
+ */
+export async function markOrderPaid(
+  db: Db,
+  id: string,
+  actor: Actor | { via: string; amount: number },
+  options: { amount?: number } = {},
+) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending', 'confirmed', 'fulfilled'], 'marked paid')
     if (!order) return undefined
     if (order.paymentStatus === 'paid') throw new OrderError(`Order #${order.number} is already paid`)
     const online = 'via' in actor
+    const due = order.total - order.amountPaid
+    const received = online ? actor.amount : Math.min(options.amount ?? due, due)
+    if (!(received > 0)) throw new OrderError('Enter the amount received')
+    const amountPaid = order.amountPaid + received
+    // Cents of rounding never leave an order looking part-paid.
+    const full = amountPaid >= order.total - 0.005
+    const money = (n: number) => formatMoney(n, order.currency)
+    const rest = full ? '' : `, ${money(order.total - amountPaid)} still due`
     await tx
       .update(orders)
       .set({
-        paymentStatus: 'paid',
-        paidAt: new Date(),
+        paymentStatus: full ? 'paid' : 'partial',
+        amountPaid,
+        ...(full ? { paidAt: new Date() } : {}),
         ...(online && !order.paymentMethod ? { paymentMethod: actor.via } : {}),
       })
       .where(eq(orders.id, id))
@@ -462,16 +479,14 @@ export async function markOrderPaid(db: Db, id: string, actor: Actor | { via: st
       kind: 'paid',
       actorType: online ? 'system' : 'user',
       actorUserId: online ? null : actor.id,
-      detail: online
-        ? `${formatMoney(actor.amount, order.currency)} via ${actor.via}`
-        : formatMoney(order.total, order.currency),
+      detail: `${money(received)}${online ? ` via ${actor.via}` : ''}${rest}`,
     })
     await addNote(
       tx,
       order.conversationId,
       online
-        ? `Order #${order.number} paid online: ${formatMoney(actor.amount, order.currency)} via ${actor.via}`
-        : `Order #${order.number} marked paid by ${actor.name}`,
+        ? `Order #${order.number}: ${money(received)} paid online via ${actor.via}${rest}`
+        : `Order #${order.number}: ${money(received)} marked received by ${actor.name}${rest}`,
     )
     return order.id
   })

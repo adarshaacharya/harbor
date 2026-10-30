@@ -1,6 +1,13 @@
 import { type Db, eq, getWorkspace, inShop, payments } from '@omni/db'
 import { PaymentError } from '@omni/payments'
-import { confirmAttempt, enabledProviders, paymentByToken, startAttempt, supports } from '@omni/payments/service'
+import {
+  amountsDue,
+  confirmAttempt,
+  enabledProviders,
+  paymentByToken,
+  startAttempt,
+  supports,
+} from '@omni/payments/service'
 import { formatMoney, type OrderView } from '@omni/shared'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
@@ -42,6 +49,11 @@ function page(title: string, body: ReturnType<typeof html>) {
           .notice { border-radius:10px; padding:12px 14px; font-size:14px; margin:0 0 16px; }
           .ok { background:#e8f6ec; color:#17602f; } .warn { background:#fdf3e1; color:#7a4b00; } .err { background:#fdecec; color:#a12a2a; }
           .big { font-size:40px; text-align:center; margin:4px 0 8px; }
+          .choice { border:0; padding:0; margin:0 0 4px; display:grid; gap:8px; }
+          .choice label { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; font-size:14px; }
+          .choice label:has(input:checked) { border-color:var(--fg); }
+          .choice input { margin-top:3px; accent-color:var(--fg); }
+          .choice span { display:grid; font-weight:600; } .choice small { font-weight:400; color:var(--muted); font-size:13px; }
         </style>
       </head>
       <body><main class="card">${body}</main></body>
@@ -74,6 +86,8 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const paid = payment.status === 'paid' || order.paymentStatus === 'paid'
     const providers = paid ? [] : (await enabledProviders(db)).filter((p) => supports(p, order.currency))
     const canceled = c.req.query('canceled') === '1'
+    const { due, advance } = await amountsDue(db, order)
+    const money = (n: number) => formatMoney(n, order.currency)
     return c.html(
       page(
         `Order #${order.number}`,
@@ -93,15 +107,30 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           }
           <div class="row total"><span>Total</span><span>${formatMoney(order.total, order.currency)}</span></div>
           ${
+            !paid && order.amountPaid > 0
+              ? html`<div class="row"><span>Paid</span><span>${money(order.amountPaid)}</span></div>
+                <div class="row total"><span>Left to pay</span><span>${money(due)}</span></div>`
+              : ''
+          }
+          ${
             !paid && order.status !== 'cancelled'
               ? providers.length
-                ? html`<div class="pay">
+                ? html`<form method="post" class="pay">
+                  ${
+                    advance
+                      ? html`<fieldset class="choice">
+                          <label><input type="radio" name="part" value="advance" checked />
+                            <span>Pay ${money(advance)} now<small>The rest, ${money(order.total - advance)}, on delivery</small></span></label>
+                          <label><input type="radio" name="part" value="full" />
+                            <span>Pay the full ${money(due)}</span></label>
+                        </fieldset>`
+                      : ''
+                  }
                   ${providers.map(
-                    (p) => html`<form method="post" action="/pay/${payment.token}/start/${p.id}">
-                      <button style="background:${brand[p.id]?.bg};color:${brand[p.id]?.fg}">Pay with ${p.label}</button>
-                    </form>`,
+                    (p) =>
+                      html`<button formaction="/pay/${payment.token}/start/${p.id}" style="background:${brand[p.id]?.bg};color:${brand[p.id]?.fg}">Pay with ${p.label}</button>`,
                   )}
-                </div>
+                </form>
                 <p class="muted" style="margin-top:14px">You will return here after paying.</p>`
                 : html`<p class="notice warn" style="margin-top:16px">Online payment is not available right now. Please reply in your chat.</p>`
               : ''
@@ -115,7 +144,9 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!startLimit(c.req.header('x-forwarded-for') ?? token))
       return c.text('Too many attempts, please wait a minute', 429)
     try {
-      const started = await startAttempt(db, token, c.req.param('provider'))
+      const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)
+      const part = form.part === 'advance' ? 'advance' : 'full'
+      const started = await startAttempt(db, token, c.req.param('provider'), part)
       if (started.kind === 'redirect') return c.redirect(started.url, 303)
       // eSewa takes a posted form, so the browser submits it straight away.
       return c.html(

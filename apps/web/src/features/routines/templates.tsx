@@ -46,7 +46,7 @@ export function TemplateGallery({
   const add = useMutation({
     mutationFn: (template: Template) => createRoutine({ templateKey: template.key }),
     onSuccess: (saved) => {
-      toast.success(`“${saved.name}” installed and on`)
+      toast.success(`“${saved.name}” is on`)
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
       setPreview(null)
     },
@@ -75,7 +75,7 @@ export function TemplateGallery({
         {t.added ? (
           <span className="flex h-7 items-center gap-1 text-xs text-muted-foreground">
             <Check className="size-3.5" />
-            Installed
+            On
           </span>
         ) : (
           canEdit && (
@@ -85,14 +85,14 @@ export function TemplateGallery({
               className="relative z-10 h-7"
               disabled={add.isPending}
               onClick={() => add.mutate(t)}
-              aria-label={`Install ${t.name}`}
+              aria-label={`Turn on ${t.name}`}
             >
               {add.isPending && add.variables?.key === t.key ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <Download data-icon="inline-start" />
               )}
-              Install
+              Turn on
             </Button>
           )
         )}
@@ -205,11 +205,11 @@ export function TemplateGallery({
                           onCustomize(preview)
                         }}
                       >
-                        Adjust, then install
+                        Adjust first
                       </Button>
                       <Button disabled={add.isPending} onClick={() => add.mutate(preview)}>
                         {add.isPending ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-                        Install
+                        Turn on
                       </Button>
                     </>
                   )

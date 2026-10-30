@@ -8,13 +8,16 @@ import {
   decryptSecret,
   eq,
   getCustomerProfile,
+  getOrder,
+  markOrderPaid,
   messages,
+  OrderError,
   ownerQuestions,
   type Queue,
   sendAiMessage,
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
-import { paymentLink } from '@omni/payments/service'
+import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
 import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { callTool } from './custom-tools.ts'
 
@@ -50,7 +53,14 @@ export async function decideApproval(
     .returning()
   if (!item) throw new ApprovalError('Someone already decided this one')
   if (!decision.approve) {
-    if (item.kind === 'custom_action' || item.kind === 'payment_link') {
+    if (item.kind === 'payment_check') {
+      await note(
+        db,
+        item.conversationId,
+        teammate.id,
+        `${teammate.name} said the money did not arrive: ${item.summary}`,
+      )
+    } else if (item.kind === 'custom_action' || item.kind === 'payment_link') {
       await note(db, item.conversationId, teammate.id, `${teammate.name} declined: ${item.summary}`)
     }
     return 'Discarded'
@@ -69,18 +79,37 @@ export async function decideApproval(
   }
 
   if (item.kind === 'payment_link') {
-    const orderId = String(item.payload.orderId)
     try {
-      const link = await paymentLink(db, orderId)
+      const options = await paymentOptions(db, String(item.payload.orderId))
       await sendAiMessage(db, queue, {
         conversationId: item.conversationId,
-        text: `Here is your payment link for order #${link.order.number} (${formatMoney(link.order.total, link.order.currency)}): ${link.url}`,
+        text: paymentDetailsText(options),
+        photos: options.methods.flatMap((m) => (m.qrImage ? [m.qrImage] : [])),
       })
-      return 'Payment link sent'
+      return 'Payment details sent'
     } catch (err) {
       if (err instanceof PaymentError) throw new ApprovalError(err.message)
       throw err
     }
+  }
+
+  // A payment screenshot a teammate checked against their account: the order counts as paid from now.
+  if (item.kind === 'payment_check') {
+    const orderId = String(item.payload.orderId)
+    // The amount the card asked about (an advance, or what was due), never what the screenshot was read as.
+    const expected = typeof item.payload.expected === 'number' ? item.payload.expected : undefined
+    const before = await getOrder(db, orderId)
+    try {
+      await markOrderPaid(db, orderId, teammate, { amount: expected })
+    } catch (err) {
+      if (err instanceof OrderError) throw new ApprovalError(err.message)
+      throw err
+    }
+    const order = await getOrder(db, orderId)
+    if (order && before) {
+      await thankCustomer(db, queue, order, formatMoney(order.amountPaid - before.amountPaid, order.currency))
+    }
+    return order?.paymentStatus === 'partial' ? 'Advance received' : 'Marked paid'
   }
 
   // A custom action: run it now, then the AI tells the customer the outcome in its own words.

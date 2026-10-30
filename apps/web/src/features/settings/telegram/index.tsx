@@ -41,8 +41,8 @@ export function SettingsTelegram() {
 
   return (
     <ContentSection
-      title="Telegram assistant"
-      desc="Talk to your shop from Telegram. It is a private bot for your team, separate from your customers’ chats."
+      title="Telegram"
+      desc="Ask about your shop and get alerts in Telegram. A private bot for your team, not for customers."
     >
       <div className="grid gap-2.5 md:grid-cols-3">
         {WHAT_IT_DOES.map(({ icon: Icon, text }) => (

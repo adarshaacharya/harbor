@@ -7,7 +7,7 @@ import {
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Copy, ExternalLink, type LucideIcon, Mail, MessageCircle, Sparkles } from 'lucide-react'
+import { Copy, ExternalLink, type LucideIcon, Mail, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -27,7 +27,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { channelMeta } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
-import { connectMeta, createWidgetInbox, disconnectInbox, inboxesQuery, updateInbox } from '@/lib/api'
+import {
+  aiSettingsQuery,
+  connectMeta,
+  createWidgetInbox,
+  disconnectInbox,
+  inboxesQuery,
+  updateAiSettings,
+  updateInbox,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { EmailDialog } from './email-dialog'
@@ -48,23 +56,61 @@ const embedSnippet = (key: string) => `<script src="${serverOrigin()}/widget.js"
 const copy = (text: string, label: string) =>
   navigator.clipboard.writeText(text).then(() => toast.success(`${label} copied`))
 
-const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_120px_130px]'
+const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_100px_auto]'
 
 export function SettingsChannels() {
   return (
     <ContentSection
       title="Channels"
-      desc="Where customers reach you. Every channel lands in the same inbox, and you choose where the AI replies on its own."
+      desc="Where customers reach you. All of them land in one inbox; choose how the AI replies on each."
     >
+      <AiPause />
       <ChannelList />
-      <div className="flex gap-2.5 rounded-[10px] border border-ai-border bg-ai-soft p-3 text-foreground">
-        <Sparkles className="mt-0.5 size-3.5 shrink-0 text-ai" />
-        <span className="text-pretty">
-          With AI replies off, a teammate answers every message on that channel. Meta’s 24-hour window applies on
-          WhatsApp, Instagram and Messenger.
-        </span>
-      </div>
     </ContentSection>
+  )
+}
+
+/**
+ * The one switch that stops the AI on every channel at once, e.g. during a sale the team handles by hand. Each
+ * channel's Off / Drafts / Auto stays as it was for when it's back on.
+ */
+function AiPause() {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const { data: settings } = useQuery(aiSettingsQuery)
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) => updateAiSettings({ enabled }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(aiSettingsQuery.queryKey, next)
+      toast.success(next.enabled ? 'AI is back on' : 'AI paused on every channel')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!settings) return null
+  const on = toggle.isPending ? Boolean(toggle.variables) : settings.enabled
+  return (
+    <SettingsBox className={cn(!on && 'border-warning/40 bg-warning/6')}>
+      <div className="flex items-center gap-4 px-4 py-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <span className={cn('size-2 rounded-full', on ? 'bg-success' : 'bg-warning')} />
+            {on ? 'AI is on' : 'AI is paused everywhere'}
+          </span>
+          <span className="text-muted-foreground">
+            {on
+              ? 'It follows each channel’s setting below.'
+              : 'Your team answers every chat until you turn it back on.'}
+          </span>
+        </div>
+        <Switch
+          aria-label="AI on"
+          checked={on}
+          disabled={!canEdit || toggle.isPending}
+          onCheckedChange={(value) => toggle.mutate(value)}
+          className="data-[state=checked]:bg-ai"
+        />
+      </div>
+    </SettingsBox>
   )
 }
 
@@ -75,6 +121,8 @@ export function ChannelList() {
   const [connecting, setConnecting] = useState<{ channel: MetaChannel; accountId?: string } | null>(null)
   const [connectingEmail, setConnectingEmail] = useState(false)
   const ability = useAbility()
+  const { data: settings } = useQuery(aiSettingsQuery)
+  const paused = settings ? !settings.enabled : false
 
   if (isPending) return <Skeleton className="h-48 w-full rounded-xl" />
   return (
@@ -83,12 +131,13 @@ export function ChannelList() {
         <div className={cn(COLS, 'h-8.5 bg-sidebar px-4 text-xs text-muted-foreground')}>
           <span>Channel</span>
           <span className="hidden text-end md:block">Chats, 30 days</span>
-          <span className="text-end">AI replies</span>
+          <span className="text-end">AI</span>
         </div>
         {inboxes.map((inbox) => (
           <ChannelRow
             key={inbox.id}
             inbox={inbox}
+            paused={paused}
             onConnect={(channel) => setConnecting({ channel, accountId: inbox.externalAccountId })}
           />
         ))}
@@ -338,22 +387,41 @@ function ConnectForm({
   )
 }
 
-function ChannelRow({ inbox, onConnect }: { inbox: InboxItem; onConnect: (channel: MetaChannel) => void }) {
+type AiMode = 'off' | 'drafts' | 'auto'
+
+const AI_MODES: Record<AiMode, { label: string; hint: string; done: string }> = {
+  off: { label: 'Off', hint: 'Your team answers every message here', done: 'AI off' },
+  drafts: { label: 'Drafts', hint: 'The AI writes each reply; a teammate sends it', done: 'AI drafts replies' },
+  auto: { label: 'Auto', hint: 'The AI replies on its own', done: 'AI replies on its own' },
+}
+
+const modeOf = (inbox: InboxItem): AiMode => (!inbox.aiEnabled ? 'off' : inbox.aiDrafts ? 'drafts' : 'auto')
+
+function ChannelRow({
+  inbox,
+  onConnect,
+  paused,
+}: {
+  inbox: InboxItem
+  onConnect: (channel: MetaChannel) => void
+  /** The AI is paused everywhere, so the channel's mode doesn't apply for now. */
+  paused: boolean
+}) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Inbox')
   const meta = channelMeta[inbox.channel]
   const isWidget = inbox.channel === 'widget'
   const color = typeof inbox.config.color === 'string' ? inbox.config.color : '#D4441F'
   const greeting = typeof inbox.config.greeting === 'string' ? inbox.config.greeting : null
-  const toggle = useMutation({
-    mutationFn: (aiEnabled: boolean) => updateInbox(inbox.id, { aiEnabled }),
-    onSuccess: (saved) => {
-      toast.success(`AI replies ${saved.aiEnabled ? 'on' : 'off'} for ${saved.name}`)
+  const setMode = useMutation({
+    mutationFn: (mode: AiMode) => updateInbox(inbox.id, { aiEnabled: mode !== 'off', aiDrafts: mode === 'drafts' }),
+    onSuccess: (_saved, mode) => {
+      toast.success(`${inbox.name}: ${AI_MODES[mode].done}`)
       void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
     },
     onError: (err) => toast.error(err.message),
   })
-  const on = toggle.isPending ? Boolean(toggle.variables) : inbox.aiEnabled
+  const mode: AiMode = setMode.isPending && setMode.variables ? setMode.variables : modeOf(inbox)
   const email = inbox.channel === 'email' ? (inbox.config as EmailInboxPublic & { connected?: boolean }) : null
   const metaAccount = (META_CHANNELS as readonly string[]).includes(inbox.channel)
     ? (inbox.config as MetaInboxPublic)
@@ -419,18 +487,29 @@ function ChannelRow({ inbox, onConnect }: { inbox: InboxItem; onConnect: (channe
           </div>
         </div>
         <span className="hidden text-end text-foreground tabular-nums md:block">{inbox.chats30d}</span>
-        <div className="flex items-center justify-end gap-2">
-          <span aria-hidden="true" className={cn('text-xs font-medium', on ? 'text-ai' : 'text-muted-foreground')}>
-            {on ? 'On' : 'Off'}
-          </span>
-          <Switch
-            checked={on}
-            disabled={!canEdit || toggle.isPending}
-            onCheckedChange={(value) => toggle.mutate(value)}
-            aria-label={`AI replies on ${channelName[inbox.channel]} ${inbox.name}`}
-            className="data-[state=checked]:bg-ai"
-          />
-        </div>
+        <fieldset
+          aria-label={`AI on ${channelName[inbox.channel]} ${inbox.name}`}
+          className={cn('flex justify-self-end rounded-lg bg-muted p-0.5', paused && 'opacity-50')}
+        >
+          {(Object.keys(AI_MODES) as AiMode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              title={AI_MODES[m].hint}
+              disabled={!canEdit || setMode.isPending}
+              onClick={() => mode !== m && setMode.mutate(m)}
+              className={cn(
+                'h-6.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+                mode === m
+                  ? cn('bg-background shadow-xs', m === 'off' ? 'text-foreground' : 'text-ai')
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {AI_MODES[m].label}
+            </button>
+          ))}
+        </fieldset>
       </div>
       {email && canEdit && (
         <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">

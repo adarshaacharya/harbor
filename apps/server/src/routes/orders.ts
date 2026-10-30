@@ -15,15 +15,8 @@ import {
   placeOrder,
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
-import { paymentLink } from '@omni/payments/service'
-import {
-  cancelOrderBody,
-  confirmOrderBody,
-  createOrderBody,
-  formatMoney,
-  ORDER_STATUSES,
-  orderActionBody,
-} from '@omni/shared'
+import { paymentDetailsText, paymentOptions } from '@omni/payments/service'
+import { cancelOrderBody, confirmOrderBody, createOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -80,20 +73,18 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   })
 
   // A teammate sends the customer the payment link in their chat.
+  // Sends every way to pay the order (online link, QR codes, bank and wallet details) in the chat.
   app.post('/:id/payment-link', can('update', 'Order'), async (c) => {
     const user = c.get('user')
     try {
-      const link = await paymentLink(db, c.req.param('id'))
+      const options = await paymentOptions(db, c.req.param('id'))
       const order = await getOrder(db, c.req.param('id'))
       if (order?.conversationId) {
-        await queueTeammateMessage(
-          { db, boss },
-          order.conversationId,
-          `You can pay for order #${link.order.number} (${formatMoney(link.order.total, link.order.currency)}) here: ${link.url}`,
-          user.id,
-        )
+        await queueTeammateMessage({ db, boss }, order.conversationId, paymentDetailsText(options), user.id, {
+          images: options.methods.flatMap((m) => (m.qrImage ? [m.qrImage] : [])),
+        })
       }
-      return c.json({ url: link.url, sent: Boolean(order?.conversationId) })
+      return c.json({ url: options.link?.url ?? null, sent: Boolean(order?.conversationId) })
     } catch (err) {
       if (err instanceof PaymentError) return c.json({ error: err.message }, 409)
       throw err

@@ -7,6 +7,16 @@ import { createHmac, randomUUID } from 'node:crypto'
 export const PAYMENT_PROVIDERS = ['khalti', 'esewa', 'stripe'] as const
 export type PaymentProviderId = (typeof PAYMENT_PROVIDERS)[number]
 
+/**
+ * Where shops can open an account with each provider; null = most of the world. Settings shows a shop the
+ * ones for its country first. Shops anywhere can also use their own QR code or bank details (payment methods).
+ */
+export const PROVIDER_COUNTRIES: Record<PaymentProviderId, readonly string[] | null> = {
+  khalti: ['NP'],
+  esewa: ['NP'],
+  stripe: null,
+}
+
 export type ProviderCredentials = {
   khalti: { secretKey: string }
   esewa: { productCode: string; secretKey: string }

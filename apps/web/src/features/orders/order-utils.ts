@@ -3,9 +3,9 @@ import { differenceInCalendarDays, format } from 'date-fns'
 import type { OrderAction } from '@/lib/api'
 
 export const statusMeta: Record<OrderStatus, { label: string; variant: 'soft' | 'success' | 'outline' | 'muted' }> = {
-  pending: { label: 'Awaiting approval', variant: 'soft' },
+  pending: { label: 'To confirm', variant: 'soft' },
   confirmed: { label: 'To ship', variant: 'success' },
-  fulfilled: { label: 'Fulfilled', variant: 'outline' },
+  fulfilled: { label: 'Shipped', variant: 'outline' },
   cancelled: { label: 'Cancelled', variant: 'muted' },
 }
 
@@ -32,17 +32,26 @@ export function paymentInfo(order: OrderView) {
     : isCash(method)
       ? 'Cash on delivery'
       : method.replace(/^\w/, (c) => c.toUpperCase())
+  const due = formatMoney(order.total - order.amountPaid, order.currency)
   const note =
     order.paymentStatus === 'paid'
       ? 'Paid'
-      : order.status === 'cancelled'
-        ? 'Not paid'
-        : !method
-          ? 'Ask the customer'
-          : isCash(method)
-            ? 'Collect on delivery'
-            : 'Check the payment'
-  return { label, note, paid: order.paymentStatus === 'paid', cash: Boolean(method && isCash(method)) }
+      : order.paymentStatus === 'partial'
+        ? `${formatMoney(order.amountPaid, order.currency)} paid · ${due} to collect`
+        : order.status === 'cancelled'
+          ? 'Not paid'
+          : !method
+            ? 'Ask the customer'
+            : isCash(method)
+              ? 'Collect on delivery'
+              : 'Not paid yet'
+  return {
+    label,
+    note,
+    paid: order.paymentStatus === 'paid',
+    partial: order.paymentStatus === 'partial',
+    cash: Boolean(method && isCash(method)),
+  }
 }
 
 /** "Jhamsikhel" over "Lalitpur": the first part of the address, and the city. */

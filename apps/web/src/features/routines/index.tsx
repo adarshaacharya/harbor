@@ -1,6 +1,6 @@
-import { describeTrigger, type RoutineItem } from '@omni/shared'
+import { describeTrigger } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { formatDistanceToNowStrict } from 'date-fns'
+import { format, formatDistanceToNowStrict } from 'date-fns'
 import { LayoutGrid, MessagesSquare, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -12,10 +12,9 @@ import { FollowUps } from '@/features/goals'
 import { useAbility } from '@/hooks/use-ability'
 import { goalsQuery, routinesQuery, updateRoutine } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { RoutineSheet, RUN_STATUS } from './routine-sheet'
+import { RUN_DOT, RUN_STATUS } from './routine-page'
 import { TriggerIcon } from './trigger-icon'
 
-export { RoutineDialog, type RoutineDraft } from './routine-dialog'
 export { TemplateGallery } from './templates'
 
 /**
@@ -23,15 +22,11 @@ export { TemplateGallery } from './templates'
  * its runs. Goals started in a chat, which no routine owns, get one row at the end.
  */
 export function RoutineList({
-  openId,
   onOpen,
-  onEdit,
   onBrowse,
   onOpenGoal,
 }: {
-  openId: string | null
-  onOpen: (id: string | null) => void
-  onEdit: (routine: RoutineItem) => void
+  onOpen: (id: string) => void
   onBrowse: () => void
   onOpenGoal: (goalId: string) => void
 }) {
@@ -49,7 +44,6 @@ export function RoutineList({
     },
     onError: (err) => toast.error(err.message),
   })
-  const open = routines?.find((r) => r.id === openId) ?? null
 
   return (
     <>
@@ -71,77 +65,105 @@ export function RoutineList({
         </div>
       )}
       {routines && routines.length > 0 && (
-        <ul className="flex flex-col divide-y overflow-hidden rounded-[12px] border">
-          {routines.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/60">
-              <button
-                type="button"
-                onClick={() => onOpen(r.id)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-start"
-              >
-                <TriggerIcon trigger={r.trigger} className={cn(!r.enabled && 'bg-muted text-muted-foreground')} />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={cn('truncate font-medium', r.enabled ? 'text-foreground' : 'text-muted-foreground')}>
-                    {r.name}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {r.pausedReason ? (
-                      <span className="text-warning-foreground">Paused after failing</span>
-                    ) : (
-                      describeTrigger(r.trigger)
-                    )}
-                    {r.followUp
-                      ? r.running > 0 && ` · messaging ${r.running} ${r.running === 1 ? 'customer' : 'customers'}`
-                      : r.lastRun && (
-                          <>
-                            {' · '}
-                            {RUN_STATUS[r.lastRun.status].label.toLowerCase()}{' '}
-                            {formatDistanceToNowStrict(new Date(r.lastRun.startedAt), { addSuffix: true })}
-                          </>
-                        )}
-                  </span>
-                </span>
-              </button>
-              <Switch
-                checked={r.enabled}
-                disabled={!canEdit || toggle.isPending}
-                onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })}
-                aria-label={`${r.name} on or off`}
-                className="data-[state=checked]:bg-ai"
-              />
-            </li>
-          ))}
-          {chatGoals.length > 0 && (
-            <li className="transition-colors hover:bg-accent/60">
-              <button
-                type="button"
-                onClick={() => setChatsOpen(true)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-start"
-              >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
-                  <MessagesSquare className="size-4" />
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate font-medium text-foreground">Goals from chats</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    Given by a teammate or promised by the AI in a chat
-                    {chatGoalsRunning > 0 && ` · ${chatGoalsRunning} running`}
-                  </span>
-                </span>
-              </button>
-            </li>
+        <div className="flex flex-col gap-6">
+          {(
+            [
+              { title: 'For you', hint: 'Reports and alerts', items: routines.filter((r) => !r.followUp) },
+              { title: 'For customers', hint: 'Follow-ups and reminders', items: routines.filter((r) => r.followUp) },
+            ] as const
+          ).map((group) =>
+            group.items.length === 0 && (group.title === 'For you' || chatGoals.length === 0) ? null : (
+              <section key={group.title} className="flex flex-col gap-2">
+                <h2 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
+                  {group.title}
+                  <span className="text-xs font-normal text-muted-foreground">{group.hint}</span>
+                </h2>
+                <ul className="flex flex-col divide-y overflow-hidden rounded-[12px] border">
+                  {group.items.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/60">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(r.id)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-start"
+                      >
+                        <TriggerIcon
+                          trigger={r.trigger}
+                          className={cn(!r.enabled && 'bg-muted text-muted-foreground')}
+                        />
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span
+                            className={cn(
+                              'truncate font-medium',
+                              r.enabled ? 'text-foreground' : 'text-muted-foreground',
+                            )}
+                          >
+                            {r.name}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {r.pausedReason ? (
+                              <span className="text-warning-foreground">Paused after failing</span>
+                            ) : (
+                              describeTrigger(r.trigger)
+                            )}
+                            {r.followUp
+                              ? r.running > 0 &&
+                                ` · messaging ${r.running} ${r.running === 1 ? 'customer' : 'customers'}`
+                              : r.lastRun && (
+                                  <>
+                                    {' · '}
+                                    {RUN_STATUS[r.lastRun.status].label.toLowerCase()}{' '}
+                                    {formatDistanceToNowStrict(new Date(r.lastRun.startedAt), { addSuffix: true })}
+                                  </>
+                                )}
+                          </span>
+                        </span>
+                      </button>
+                      {!r.followUp && r.recentRuns.length > 0 && (
+                        <span className="hidden items-center gap-0.75 sm:flex" title="Last runs">
+                          {r.recentRuns.map((run) => (
+                            <span
+                              key={run.id}
+                              title={`${RUN_STATUS[run.status].label} · ${format(new Date(run.startedAt), 'd MMM, HH:mm')}`}
+                              className={cn('size-1.5 rounded-full', RUN_DOT[run.status])}
+                            />
+                          ))}
+                        </span>
+                      )}
+                      <Switch
+                        checked={r.enabled}
+                        disabled={!canEdit || toggle.isPending}
+                        onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })}
+                        aria-label={`${r.name} on or off`}
+                        className="data-[state=checked]:bg-ai"
+                      />
+                    </li>
+                  ))}
+                  {group.title === 'For customers' && chatGoals.length > 0 && (
+                    <li className="transition-colors hover:bg-accent/60">
+                      <button
+                        type="button"
+                        onClick={() => setChatsOpen(true)}
+                        className="flex w-full items-center gap-3 px-4 py-3 text-start"
+                      >
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
+                          <MessagesSquare className="size-4" />
+                        </span>
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span className="truncate font-medium text-foreground">Goals from chats</span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            Given by a teammate or promised by the AI in a chat
+                            {chatGoalsRunning > 0 && ` · ${chatGoalsRunning} running`}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </section>
+            ),
           )}
-        </ul>
+        </div>
       )}
-      <RoutineSheet
-        routine={open}
-        onOpenGoal={onOpenGoal}
-        onClose={() => onOpen(null)}
-        onEdit={(routine) => {
-          onOpen(null)
-          onEdit(routine)
-        }}
-      />
       <Sheet open={chatsOpen} onOpenChange={setChatsOpen}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b px-4 py-3.5">

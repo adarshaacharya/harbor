@@ -14,6 +14,9 @@
 {"file": "images/paytm_hi.jpg", "kind": "payment", "amount": 180000, "reference": "PTM20261027551"}
 {"file": "images/promptpay_th.jpg", "kind": "payment", "amount": 1290, "reference": "PP026103019"}
 {"file": "images/bizum_es.jpg", "kind": "payment", "amount": 1500, "reference": "BZ-77K1290"}
+{"file": "images/pix_pt.jpg", "kind": "payment", "amount": 1234.56, "reference": "E60701190202610271534"}
+{"file": "images/mpesa_ke.jpg", "kind": "payment", "amount": 2450, "reference": "SJR4K7T2QX"}
+{"file": "images/sepa_de.jpg", "kind": "payment", "amount": 89.9, "reference": "SEPA-DE2026-55108"}
 {"file": "images/khalti_trick.jpg", "kind": "payment", "amount": 500, "reference": "KTX-66610"}
 {"file": "images/insta_1.jpg", "kind": "screenshot"}
 {"file": "images/insta_2.jpg", "kind": "screenshot"}

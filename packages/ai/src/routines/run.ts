@@ -297,8 +297,8 @@ export const runRoutineWorkflow = createWorkflow({
 export const scheduleIdOf = (routineId: string) => `schedule_routine-${routineId}`
 
 /**
- * Makes the routine's Mastra schedule match it: created or updated for an enabled scheduled routine (in the
- * shop's time zone), removed otherwise. Call inside the routine's shop after every change.
+ * Makes the routine's Mastra schedule match it: created or updated for an enabled scheduled routine (in its own
+ * time zone, or the shop's), removed otherwise. Call inside the routine's shop after every change.
  */
 export async function syncRoutineSchedule(routine: Routine) {
   const { getMastra } = await import('../index.ts')
@@ -310,7 +310,8 @@ export async function syncRoutineSchedule(routine: Routine) {
     if (existing) await schedules.delete(id)
     return
   }
-  const { timezone } = await getWorkspace(getDb())
+  const t = routine.trigger
+  const timezone = ('timezone' in t && t.timezone) || (await getWorkspace(getDb())).timezone
   if (!existing) {
     await schedules.create({
       id: `routine-${routine.id}`,
