@@ -8,7 +8,8 @@ import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { createProduct, updateProduct, workspaceQuery } from '@/lib/api'
+import { catalogSourceQuery, createProduct, updateProduct, workspaceQuery } from '@/lib/api'
+import { sourceWord } from '../settings/connectors/sheet-page'
 import { PhotoPicker } from './photo-picker'
 
 type Row = { label: string; sku: string; price: string; stock: string }
@@ -81,6 +82,7 @@ export function ProductForm({
 }) {
   const queryClient = useQueryClient()
   const { data: workspace } = useQuery(workspaceQuery)
+  const { data: catalog } = useQuery(catalogSourceQuery)
   const currency = product?.currency ?? workspace?.currency ?? 'USD'
   const editing = Boolean(product)
 
@@ -155,7 +157,8 @@ export function ProductForm({
             {product?.synced ? (
               <div className="flex min-w-0 flex-col gap-3.5">
                 <p className="rounded-[10px] bg-muted px-3 py-2.5 text-muted-foreground">
-                  From your sheet. Change the name, price and stock there; photos can be added here.
+                  From your {sourceWord(catalog?.source)}. Change the name, price and stock there; photos can be added
+                  here.
                 </p>
                 <ReadOnly label="Name" value={product.name} />
                 <ReadOnly label="Category" value={product.category} />

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 /**
  * Google Sheets connector eval: a sheet mirrored into the dev shop's products (made-up products, removed afterwards).
  *   - pasted links: turned into the address the sync reads; a real public sheet reads; a private or missing one says
@@ -13,7 +14,17 @@
  *   pnpm --filter @omni/ai eval:catalog
  */
 import { RequestContext } from '@mastra/core/request-context'
-import { ConnectorProblem, fetchSheetLink, orderRow, stockUpdates, syncCatalog } from '@omni/connectors'
+import {
+  ConnectorProblem,
+  fetchSheetLink,
+  orderRow,
+  readWooCatalog,
+  refreshStoreStock,
+  stockUpdates,
+  syncCatalog,
+  syncWooProduct,
+  verifyWooSignature,
+} from '@omni/connectors'
 import {
   catalogSources,
   catalogSyncRuns,
@@ -89,6 +100,141 @@ const missing404 = await linkProblem(
 check('a missing or private sheet says what to fix', /shared|No sheet/.test(missing404), missing404)
 const local = await linkProblem('https://127.0.0.1/products.csv')
 check('a private address is refused', !local.startsWith('unexpected') && local !== 'no error', local)
+
+// WooCommerce: the store's answers are faked, so this checks how products and variations become catalogue items.
+{
+  const realFetch = globalThis.fetch
+  const json = (body: unknown, headers: Record<string, string> = {}) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json', ...headers } })
+  const store = [
+    {
+      id: 11,
+      name: 'Cotton Kurta',
+      type: 'variable',
+      status: 'publish',
+      description: '<p>Hand-block <b>printed</b></p>',
+      short_description: '',
+      sku: '',
+      price: '2400',
+      regular_price: '2400',
+      manage_stock: false,
+      stock_quantity: null,
+      stock_status: 'instock',
+      categories: [{ name: 'Kurta' }],
+      images: [{ src: 'https://example.com/k.jpg' }],
+    },
+    {
+      id: 12,
+      name: 'Pashmina Shawl',
+      type: 'simple',
+      status: 'publish',
+      description: '',
+      short_description: 'Pure',
+      sku: 'PSH-1',
+      price: '6500',
+      regular_price: '6500',
+      manage_stock: true,
+      stock_quantity: 4,
+      stock_status: 'instock',
+      categories: [],
+      images: [],
+    },
+    {
+      id: 13,
+      name: 'Gift wrap',
+      type: 'simple',
+      status: 'publish',
+      description: '',
+      short_description: '',
+      sku: '',
+      price: '',
+      regular_price: '',
+      manage_stock: false,
+      stock_quantity: null,
+      stock_status: 'instock',
+      categories: [],
+      images: [],
+    },
+  ]
+  const variations = [
+    {
+      id: 101,
+      sku: 'K-RM',
+      price: '2400',
+      regular_price: '2400',
+      manage_stock: true,
+      stock_quantity: 3,
+      stock_status: 'instock',
+      attributes: [
+        { name: 'Colour', option: 'Red' },
+        { name: 'Size', option: 'M' },
+      ],
+    },
+    {
+      id: 102,
+      sku: '',
+      price: '2600',
+      regular_price: '2600',
+      manage_stock: 'parent',
+      stock_quantity: null,
+      stock_status: 'outofstock',
+      attributes: [
+        { name: 'Colour', option: 'Blue' },
+        { name: 'Size', option: 'XL' },
+      ],
+    },
+  ]
+  let auth = ''
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    auth = String((init?.headers as Record<string, string>)?.authorization ?? '')
+    if (url.includes('/products/11/variations')) return json(variations, { 'x-wp-totalpages': '1' })
+    if (url.includes('/wc/v3/products')) return json(store, { 'x-wp-totalpages': '1', 'x-wp-total': '3' })
+    return new Response('not found', { status: 404 })
+  }) as typeof fetch
+  try {
+    const read = await readWooCatalog({ url: 'example.com', key: 'ck_x', secret: 'cs_y' }, 100)
+    const kurta = read.products.find((p) => p.name === 'Cotton Kurta')
+    const shawl = read.products.find((p) => p.name === 'Pashmina Shawl')
+    check(
+      'WooCommerce: a variable product becomes one product with a size per variation, keyed by the store’s ids',
+      kurta?.externalId === '11' &&
+        kurta.variants.map((v) => `${v.externalId}:${v.label}:${v.price}:${v.stock}`).join() ===
+          '101:Red / M:2400:3,102:Blue / XL:2600:0' &&
+        kurta.description === 'Hand-block printed' &&
+        kurta.category === 'Kurta' &&
+        kurta.imageUrls[0] === 'https://example.com/k.jpg',
+      JSON.stringify(kurta),
+    )
+    check(
+      'WooCommerce: a simple product is one "Default" size with its counted stock and SKU',
+      shawl?.variants.length === 1 &&
+        shawl.variants[0]?.label === 'Default' &&
+        shawl.variants[0]?.stock === 4 &&
+        shawl.variants[0]?.sku === 'PSH-1',
+      JSON.stringify(shawl),
+    )
+    check(
+      'WooCommerce: a product without a price is left out with a note',
+      !read.products.some((p) => p.name === 'Gift wrap') && read.problems.some((p) => p.includes('Gift wrap')),
+      JSON.stringify(read.problems),
+    )
+    check(
+      'WooCommerce: calls sign in with the store’s keys (Basic auth)',
+      auth === `Basic ${Buffer.from('ck_x:cs_y').toString('base64')}`,
+      auth,
+    )
+    globalThis.fetch = (async () => new Response('{}', { status: 401 })) as typeof fetch
+    const refused = await readWooCatalog({ url: 'example.com', key: 'ck_x', secret: 'cs_y' }, 100).catch((err) => err)
+    check(
+      'WooCommerce: wrong keys say what to fix',
+      refused instanceof ConnectorProblem && /refused the keys/.test(refused.message),
+      String(refused),
+    )
+  } finally {
+    globalThis.fetch = realFetch
+  }
+}
 
 const table = parseCsv(sheet([TEE_M, TEE_L, MUG, CAP]))
 const { cells, missing } = stockUpdates(table, [
@@ -256,6 +402,144 @@ await inShop(shop.id, async () => {
         reply.text,
       )
     }
+
+    // Switching the same source from the sheet to a WooCommerce store takes products and sizes over by name,
+    // keeping their ids (orders point at them), instead of hiding them and adding them again.
+    const before = await named('Tee')
+    await db
+      .update(catalogSources)
+      .set({
+        kind: 'woocommerce',
+        externalId: 'https://example.com',
+        credentialsEncrypted: encryptSecret(JSON.stringify({ url: 'example.com', key: 'ck_x', secret: 'cs_y' })),
+      })
+      .where(eq(catalogSources.id, source.id))
+    const realFetch = globalThis.fetch
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), { status: 200, headers: { 'x-wp-totalpages': '1' } })
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.includes('/products/501/variations')) {
+        return json(
+          ['M', 'L'].map((size, i) => ({
+            id: 600 + i,
+            sku: '',
+            price: size === 'M' ? '1400' : '1300',
+            regular_price: '',
+            manage_stock: true,
+            stock_quantity: 5,
+            stock_status: 'instock',
+            attributes: [{ name: 'Size', option: size }],
+          })),
+        )
+      }
+      if (url.includes('/wc/v3/products')) {
+        return json([
+          {
+            id: 501,
+            name: `${P} Tee`,
+            type: 'variable',
+            status: 'publish',
+            description: '',
+            short_description: '',
+            sku: '',
+            price: '1300',
+            regular_price: '1300',
+            manage_stock: false,
+            stock_quantity: null,
+            stock_status: 'instock',
+            categories: [],
+            images: [],
+          },
+        ])
+      }
+      return new Response('not found', { status: 404 })
+    }) as typeof fetch
+    try {
+      r = await syncCatalog(db, source.id, 'manual')
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    const switched = await named('Tee')
+    const m = switched?.variants.find((v) => v.label === 'M')
+    check(
+      'switching to a store keeps the product and its sizes, now keyed by the store’s ids',
+      r?.status === 'ok' &&
+        switched?.id === before?.id &&
+        switched?.externalId === '501' &&
+        m?.id === before?.variants.find((v) => v.label === 'M')?.id &&
+        m?.externalId === '600' &&
+        m?.price === 1400,
+      JSON.stringify(r),
+    )
+    check('products not in the store are hidden', (await named('Cap'))?.active === false)
+
+    // One product changed in the store (its webhook, or the stock check before an order): only it syncs.
+    let mStock = 1
+    let teeState: 'live' | 'gone' = 'live'
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.includes('/products/501/variations')) {
+        return json(
+          ['M', 'L'].map((size, i) => ({
+            id: 600 + i,
+            sku: '',
+            price: size === 'M' ? '1400' : '1300',
+            regular_price: '',
+            manage_stock: true,
+            stock_quantity: size === 'M' ? mStock : 5,
+            stock_status: 'instock',
+            attributes: [{ name: 'Size', option: size }],
+          })),
+        )
+      }
+      if (url.includes('/products/501')) {
+        if (teeState === 'gone') return new Response('{}', { status: 404 })
+        return json({
+          id: 501,
+          name: `${P} Tee`,
+          type: 'variable',
+          status: 'publish',
+          description: '',
+          short_description: '',
+          sku: '',
+          price: '1300',
+          regular_price: '1300',
+          manage_stock: false,
+          stock_quantity: null,
+          stock_status: 'instock',
+          categories: [],
+          images: [],
+        })
+      }
+      return new Response('not found', { status: 404 })
+    }) as typeof fetch
+    try {
+      await syncWooProduct(db, source.id, '501')
+      const one = (await named('Tee'))?.variants.find((v) => v.label === 'M')
+      check(
+        'a product’s webhook updates just that product’s stock',
+        one?.stock === 1 && one.id === m?.id,
+        JSON.stringify(one),
+      )
+      mStock = 0
+      await refreshStoreStock(db, one ? [one.id] : [])
+      const fresh = (await named('Tee'))?.variants.find((v) => v.label === 'M')
+      check('before an order, stock is asked fresh from the store', fresh?.stock === 0, JSON.stringify(fresh))
+      teeState = 'gone'
+      await syncWooProduct(db, source.id, '501')
+      check('a product deleted in the store is hidden here', (await named('Tee'))?.active === false)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    const raw = '{"id":501}'
+    const signed = createHmac('sha256', 'shh').update(raw).digest('base64')
+    check(
+      'store webhooks are accepted only with the right signature',
+      verifyWooSignature(raw, signed, 'shh') &&
+        !verifyWooSignature(raw, signed, 'other') &&
+        !verifyWooSignature('{"id":502}', signed, 'shh'),
+    )
   } finally {
     if (made.conversation) await db.delete(conversations).where(eq(conversations.id, made.conversation))
     if (made.contact) await db.delete(contacts).where(eq(contacts.id, made.contact))

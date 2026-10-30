@@ -20,7 +20,16 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
-import { createVariant, deleteProduct, deleteVariant, productsQuery, updateProduct, updateVariant } from '@/lib/api'
+import {
+  catalogSourceQuery,
+  createVariant,
+  deleteProduct,
+  deleteVariant,
+  productsQuery,
+  updateProduct,
+  updateVariant,
+} from '@/lib/api'
+import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
 import { ProductForm } from './product-form'
 
@@ -159,6 +168,7 @@ const GRID =
 function VariantsEditor({ product }: { product: ProductItem }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Product') && !product.synced
+  const { data: catalog } = useQuery(catalogSourceQuery)
   const [label, setLabel] = useState('')
   const [sku, setSku] = useState('')
   const [price, setPrice] = useState('')
@@ -188,7 +198,7 @@ function VariantsEditor({ product }: { product: ProductItem }) {
         <span className="font-medium text-foreground">Variants</span>
         <span className="text-xs text-muted-foreground">
           {product.synced
-            ? `Prices in ${product.currency} · from your sheet`
+            ? `Prices in ${product.currency} · from your ${sourceWord(catalog?.source)}`
             : `Prices in ${product.currency} · changes save as you go`}
         </span>
       </span>

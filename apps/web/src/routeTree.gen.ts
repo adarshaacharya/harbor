@@ -68,6 +68,7 @@ import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './rout
 import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
 import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes/_authenticated/settings/connectors/new'
 import { Route as AuthenticatedSettingsConnectorsSheetRouteImport } from './routes/_authenticated/settings/connectors/sheet'
+import { Route as AuthenticatedSettingsConnectorsWoocommerceRouteImport } from './routes/_authenticated/settings/connectors/woocommerce'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -403,6 +404,12 @@ const AuthenticatedSettingsConnectorsSheetRoute =
     path: '/connectors/sheet',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsConnectorsWoocommerceRoute =
+  AuthenticatedSettingsConnectorsWoocommerceRouteImport.update({
+    id: '/connectors/woocommerce',
+    path: '/connectors/woocommerce',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -462,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
+  '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -520,6 +528,7 @@ export interface FileRoutesByTo {
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
+  '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 export interface FileRoutesById {
@@ -582,6 +591,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/_authenticated/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
+  '/_authenticated/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/_authenticated/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 export interface FileRouteTypes {
@@ -644,6 +654,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
+    | '/settings/connectors/woocommerce'
     | '/settings/connectors/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -702,6 +713,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
+    | '/settings/connectors/woocommerce'
     | '/settings/connectors'
   id:
     | '__root__'
@@ -763,6 +775,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/connectors/$connectorId'
     | '/_authenticated/settings/connectors/new'
     | '/_authenticated/settings/connectors/sheet'
+    | '/_authenticated/settings/connectors/woocommerce'
     | '/_authenticated/settings/connectors/'
   fileRoutesById: FileRoutesById
 }
@@ -1198,6 +1211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsConnectorsSheetRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/connectors/woocommerce': {
+      id: '/_authenticated/settings/connectors/woocommerce'
+      path: '/connectors/woocommerce'
+      fullPath: '/settings/connectors/woocommerce'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsWoocommerceRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
   }
 }
 
@@ -1245,6 +1265,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsConnectorsConnectorIdRoute: typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   AuthenticatedSettingsConnectorsNewRoute: typeof AuthenticatedSettingsConnectorsNewRoute
   AuthenticatedSettingsConnectorsSheetRoute: typeof AuthenticatedSettingsConnectorsSheetRoute
+  AuthenticatedSettingsConnectorsWoocommerceRoute: typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   AuthenticatedSettingsConnectorsIndexRoute: typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 
@@ -1282,6 +1303,8 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
       AuthenticatedSettingsConnectorsNewRoute,
     AuthenticatedSettingsConnectorsSheetRoute:
       AuthenticatedSettingsConnectorsSheetRoute,
+    AuthenticatedSettingsConnectorsWoocommerceRoute:
+      AuthenticatedSettingsConnectorsWoocommerceRoute,
     AuthenticatedSettingsConnectorsIndexRoute:
       AuthenticatedSettingsConnectorsIndexRoute,
   }

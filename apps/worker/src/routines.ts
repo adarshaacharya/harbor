@@ -113,7 +113,7 @@ async function routeEvents(db: Db, boss: PgBoss) {
           conversationId: event.subjectId,
         } satisfies ChatEventJob)
       }
-      // A shop with a Google Sheet gets each order change written back to it.
+      // A shop with a Google Sheet or WooCommerce store gets each order change sent to it.
       if (event.type.startsWith('order.') && (await inShop(event.shopId, () => hasPickedSheet(db)))) {
         await boss.send(
           QUEUES.catalogPush,
@@ -176,7 +176,7 @@ async function hasPickedSheet(db: Db) {
     .from(catalogSources)
     .where(
       and(
-        eq(catalogSources.kind, 'google_sheets'),
+        inArray(catalogSources.kind, ['google_sheets', 'woocommerce']),
         isNotNull(catalogSources.externalId),
         eq(catalogSources.enabled, true),
       ),

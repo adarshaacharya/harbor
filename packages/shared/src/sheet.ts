@@ -58,11 +58,13 @@ const toNumber = (raw: string) => {
 }
 
 export type SheetProduct = {
+  /** A store's own id for it (WooCommerce, Shopify); sheets match by name instead. */
+  externalId?: string
   name: string
   description?: string
   category?: string
   imageUrls: string[]
-  variants: { label: string; price: number; stock: number; sku?: string }[]
+  variants: { externalId?: string; label: string; price: number; stock: number; sku?: string }[]
 }
 
 export type SheetResult = {

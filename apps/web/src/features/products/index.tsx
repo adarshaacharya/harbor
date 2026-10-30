@@ -56,7 +56,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { sheetStatus } from '@/features/settings/connectors/sheet-page'
+import { sheetStatus, sourceWord } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
 import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
@@ -214,7 +214,7 @@ export function Products() {
         title="Products"
         description={
           sheet
-            ? `From your Google Sheet · ${sheetStatus(sheet)}. Change products there.`
+            ? `From your ${sheet.kind === 'woocommerce' ? 'WooCommerce store' : 'Google Sheet'} · ${sheetStatus(sheet)}. Change products there.`
             : 'The catalogue the AI quotes from. It only offers prices and stock you keep here.'
         }
         actions={
@@ -506,7 +506,9 @@ function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
   }
   return (
     <span className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground max-lg:hidden">From your sheet · {sheetStatus(sheet)}</span>
+      <span className="text-xs text-muted-foreground max-lg:hidden">
+        From your {sourceWord(sheet)} · {sheetStatus(sheet)}
+      </span>
       {canSync && (
         <Button
           variant="outline"
@@ -521,7 +523,7 @@ function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
       {sheet.editUrl && (
         <Button asChild className="max-md:h-10">
           <a href={sheet.editUrl} target="_blank" rel="noreferrer">
-            Open sheet
+            Open {sourceWord(sheet)}
             <ExternalLink data-icon="inline-end" />
           </a>
         </Button>

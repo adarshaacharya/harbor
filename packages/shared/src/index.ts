@@ -20,6 +20,7 @@ export const QUEUES = {
   chatEvent: 'chat.event',
   catalogSync: 'catalog.sync',
   catalogPush: 'catalog.push',
+  catalogProduct: 'catalog.product',
 } as const
 
 /** Queues that need more than pg-boss's standard policy: one sync per sheet queued or running at a time. */
@@ -31,6 +32,8 @@ export type InboundWebhookJob = { eventId: string }
 /** Read the shop's catalogue source (a sheet) and mirror its products. */
 export type CatalogSyncJob = { sourceId: string; trigger: 'schedule' | 'manual' }
 /** An order changed: update its row in the sheet, and the sheet's stock when it was confirmed or cancelled. */
+/** A store told us one product changed (webhook): sync just that product. */
+export type CatalogProductJob = { shopId: string; sourceId: string; productId: string }
 export type CatalogPushJob = { shopId: string; orderId: string; event: string; eventId: string }
 export type AiReplyJob = { conversationId: string; messageId: string }
 export type SendMessageJob = { messageId: string }
@@ -2173,6 +2176,20 @@ export const sheetLinkBody = z.object({
 })
 export type SheetLinkBody = z.infer<typeof sheetLinkBody>
 
+/** A WooCommerce store: its address and REST keys (WooCommerce → Settings → Advanced → REST API, Read/Write). */
+export const wooConnectBody = z.object({
+  url: z.string().trim().min(4, 'Your store’s address').max(300),
+  key: z
+    .string()
+    .trim()
+    .regex(/^ck_[\w]{20,}$/, 'Starts with ck_'),
+  secret: z
+    .string()
+    .trim()
+    .regex(/^cs_[\w]{20,}$/, 'Starts with cs_'),
+})
+export type WooConnectBody = z.infer<typeof wooConnectBody>
+
 /** The spreadsheet the owner picked in Google's picker, and optionally which tab holds the products. */
 export const pickSheetBody = z.object({
   spreadsheetId: z.string().regex(/^[\w-]{20,100}$/, 'Pick a sheet'),
@@ -2212,8 +2229,8 @@ export type CatalogSyncRun = {
 
 export type CatalogSourceItem = {
   id: string
-  /** Signed in with Google (reads and writes back), or a pasted link (reads only). */
-  kind: 'google_sheets' | 'sheet_link'
+  /** Signed in with Google (reads and writes back), a pasted sheet link (reads only), or a WooCommerce store. */
+  kind: 'google_sheets' | 'sheet_link' | 'woocommerce'
   /** The Google account that connected it. */
   account: string | null
   /** Unset until a sheet is picked. */
@@ -2222,6 +2239,8 @@ export type CatalogSourceItem = {
   tab: string | null
   editUrl: string | null
   writeOrders: boolean
+  /** A store whose changes arrive within seconds (its webhooks reach this app), not only every 15 minutes. */
+  instantUpdates: boolean
   lastSyncAt: string | null
   lastError: string | null
   /** Products it currently shows to the AI. */

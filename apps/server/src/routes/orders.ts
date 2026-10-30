@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import { refreshStoreStock } from '@omni/connectors'
 import {
   and,
   cancelOrder,
@@ -12,6 +13,7 @@ import {
   listOrders,
   markOrderPaid,
   OrderError,
+  orderItems,
   ordersSummary,
   placeOrder,
   queryOrders,
@@ -143,6 +145,15 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const id = c.req.param('id')
     const user = c.get('user')
     const { notify, deliveryFee } = c.req.valid('json')
+    // Stock from the shop's store as it is now, so confirming can't oversell.
+    const items = await db
+      .select({ variantId: orderItems.variantId })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, id))
+    await refreshStoreStock(
+      db,
+      items.flatMap((i) => (i.variantId ? [i.variantId] : [])),
+    )
     const result = await act(id, () => confirmOrder(db, id, user, { deliveryFee }), notify, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })

@@ -61,6 +61,10 @@ import { SettingsBox } from '../components/content-section'
 import { pickSpreadsheet } from './google-picker'
 
 /** "142 products · synced 3 min ago", or what it's doing now. */
+/** Where synced products come from, as the owner calls it. */
+export const sourceWord = (s?: Pick<CatalogSourceItem, 'kind'> | null) =>
+  s?.kind === 'woocommerce' ? 'store' : 'sheet'
+
 export function sheetStatus(s: CatalogSourceItem) {
   if (!s.spreadsheetId) return 'Pick a sheet to finish'
   if (s.syncing) return 'Syncing…'
@@ -81,7 +85,9 @@ function Title() {
 /** Settings → Connectors → Google Sheets: the sheet the shop's products come from, and where orders go. */
 export function SheetPage() {
   const { data, isPending } = useQuery(catalogSourceQuery)
-  const source = data?.source
+  // A connected store has its own page; here it only means connecting a sheet replaces it.
+  const store = data?.source?.kind === 'woocommerce'
+  const source = store ? null : data?.source
   // Google sends the owner back with ?error= when connecting didn't work.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -117,7 +123,15 @@ export function SheetPage() {
       </div>
       {!isPending &&
         (!source ? (
-          <Connect ready={Boolean(data?.googleReady)} />
+          <>
+            {store && (
+              <p className="flex gap-1.5 text-warning-foreground">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                Connecting a sheet replaces your WooCommerce store: products then come from the sheet.
+              </p>
+            )}
+            <Connect ready={Boolean(data?.googleReady)} />
+          </>
         ) : source.spreadsheetId ? (
           <Connected source={source} googleReady={Boolean(data?.googleReady)} />
         ) : (
@@ -546,7 +560,7 @@ const COLUMN_NAMES: Record<SheetPreview['found'][number], string> = {
   photo: 'photos',
 }
 
-function Preview({
+export function Preview({
   data,
   action,
   onTab,
@@ -646,7 +660,7 @@ function runSummary(r: CatalogSyncRun) {
   return parts.length ? parts.join(' · ') : 'No changes'
 }
 
-function Runs({ syncing }: { syncing: boolean }) {
+export function Runs({ syncing }: { syncing: boolean }) {
   const { data: runs = [] } = useQuery({ ...catalogRunsQuery, refetchInterval: syncing ? 2000 : false })
   return (
     <section className="flex flex-col gap-2.5">

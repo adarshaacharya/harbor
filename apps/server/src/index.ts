@@ -47,6 +47,7 @@ import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { routineRoutes } from './routes/routines.ts'
 import { shopRoutes } from './routes/shops.ts'
+import { storeWebhookRoutes } from './routes/store-webhooks.ts'
 import { systemRoutes } from './routes/system.ts'
 import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
@@ -103,6 +104,7 @@ app.use(
       }
     : serveStatic({ root: uploadDir(), rewriteRequestPath: (path) => path.replace(/^\/uploads/, '') }),
 )
+app.route('/webhooks/store', storeWebhookRoutes({ db, boss }))
 app.route(
   '/webhooks',
   webhookRoutes({

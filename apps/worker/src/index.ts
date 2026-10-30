@@ -5,13 +5,14 @@ import {
   createWhatsAppAdapter,
   createWidgetAdapter,
 } from '@omni/channels'
-import { pushOrder, syncCatalog } from '@omni/connectors'
+import { pushOrder, syncCatalog, syncWooProduct } from '@omni/connectors'
 import { broadcasts, catalogSources, conversations, getDb, inShop, messages, ownerQuestions, shopOf } from '@omni/db'
 import { env } from '@omni/env'
 import { checkOpenAttempts } from '@omni/payments/service'
 import {
   type AiReplyJob,
   type BroadcastJob,
+  type CatalogProductJob,
   type CatalogPushJob,
   type CatalogSyncJob,
   type ChatEventJob,
@@ -100,6 +101,10 @@ await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
 await boss.work<CatalogSyncJob>(QUEUES.catalogSync, async ([job]) => {
   const shop = job && (await shopOf(db, catalogSources, job.data.sourceId))
   if (job && shop) await inShop(shop, () => syncCatalog(db, job.data.sourceId, job.data.trigger))
+})
+// A store said one product changed (webhook): sync just that one.
+await boss.work<CatalogProductJob>(QUEUES.catalogProduct, async ([job]) => {
+  if (job) await inShop(job.data.shopId, () => syncWooProduct(db, job.data.sourceId, job.data.productId))
 })
 // Order changes written back to the sheet: stock on confirm or cancel, and the Orders tab.
 await boss.work<CatalogPushJob>(QUEUES.catalogPush, async ([job]) => {

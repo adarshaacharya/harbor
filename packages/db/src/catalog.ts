@@ -80,7 +80,7 @@ export async function searchProducts(db: Db, query: string, limit = 5) {
   return withVariants(db, rows)
 }
 
-/** Synced products and their variants change in the sheet, not here; these say which ones are synced. */
+/** Synced products and their variants change in the store or sheet, not here; these say which ones are synced. */
 export async function isSyncedProduct(db: Db, productId: string) {
   const [row] = await db.select({ sourceId: products.sourceId }).from(products).where(eq(products.id, productId))
   return Boolean(row?.sourceId)
@@ -96,7 +96,8 @@ export async function syncedVariantIds(db: Db, variantIds: string[]) {
   return new Set(rows.map((r) => r.id))
 }
 
-export const SYNCED_PRODUCT_ERROR = 'This product comes from your sheet. Change it there; it syncs every 15 minutes.'
+export const SYNCED_PRODUCT_ERROR =
+  'This product comes from your store or sheet. Change it there; it syncs every 15 minutes.'
 
 export async function getProduct(db: Db, id: string) {
   const rows = await db.select().from(products).where(eq(products.id, id))

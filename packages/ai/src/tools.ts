@@ -1,4 +1,5 @@
 import { createTool } from '@mastra/core/tools'
+import { refreshStoreStock } from '@omni/connectors'
 import {
   addChatLabels,
   addShopEvent,
@@ -298,6 +299,11 @@ export const placeOrderTool = createTool({
     const contactId = fromContext(context, 'contactId')
     const db = getDb()
     try {
+      // Stock from the shop's store as it is now, not as last synced.
+      await refreshStoreStock(
+        db,
+        input.items.map((i) => i.variantId),
+      )
       const order = await placeOrder(db, { ...input, contactId, conversationId, createdBy: 'ai' })
       await addLabel(conversationId, 'order')
       if (!order.updated) {

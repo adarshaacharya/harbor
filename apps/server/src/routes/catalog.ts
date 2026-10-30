@@ -1,5 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  addWooWebhooks,
+  assertPublicUrl,
   ConnectorProblem,
   exchangeGoogleCode,
   fetchSheetLink,
@@ -8,8 +10,14 @@ import {
   googleReady,
   previewGoogleSheet,
   previewSheetLink,
+  previewWooStore,
   readSourceRows,
+  removeWooWebhooks,
   revokeGoogle,
+  type WooCredentials,
+  type WooStore,
+  wooBaseUrl,
+  wooFetch,
 } from '@omni/connectors'
 import { catalogSources, catalogSyncRuns, type Db, decryptSecret, desc, encryptSecret, eq, sql } from '@omni/db'
 import { publicUrl } from '@omni/env'
@@ -25,6 +33,7 @@ import {
   QUEUES,
   readProductRows,
   sheetLinkBody,
+  wooConnectBody,
 } from '@omni/shared'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
@@ -33,6 +42,28 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 type Source = typeof catalogSources.$inferSelect
+
+const wooCredentials = (row: Source) => JSON.parse(decryptSecret(row.credentialsEncrypted)) as WooCredentials
+
+/**
+ * Adds our webhooks to the store so changes arrive within seconds. Skipped when this app can't be reached from the
+ * internet (local development), or the store won't take them: syncs every 15 minutes then still cover it.
+ */
+async function addInstantUpdates(store: WooStore, sourceId: string) {
+  const deliveryUrl = `${publicUrl}/webhooks/store/woocommerce/${sourceId}`
+  if (
+    !(await assertPublicUrl(deliveryUrl).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    return undefined
+  }
+  return addWooWebhooks(store, deliveryUrl).catch((err) => {
+    console.warn('[woocommerce] webhooks not added:', err instanceof Error ? err.message : err)
+    return undefined
+  })
+}
 
 /** Signing in with Google must come back within this long. */
 const STATE_TTL_MS = 10 * 60_000
@@ -69,10 +100,13 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       title: row.title,
       tab: row.tab,
       editUrl:
-        row.externalId && row.externalId !== 'link'
-          ? `https://docs.google.com/spreadsheets/d/${row.externalId}/edit`
-          : null,
+        row.kind === 'woocommerce' && row.externalId
+          ? `${row.externalId}/wp-admin/edit.php?post_type=product`
+          : row.externalId && row.externalId !== 'link'
+            ? `https://docs.google.com/spreadsheets/d/${row.externalId}/edit`
+            : null,
       writeOrders: row.writeOrders,
+      instantUpdates: row.kind === 'woocommerce' && Boolean(wooCredentials(row).webhooks),
       lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
       lastError: row.lastError,
       products: rows[0]?.products ?? 0,
@@ -80,6 +114,12 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
   }
   const current = async () => (await db.select().from(catalogSources).limit(1))[0]
+  // Before a source is replaced or removed: give Google's access back, or take our webhooks out of the store.
+  const release = async (row: Source) => {
+    if (row.kind === 'google_sheets') await revokeGoogle(row)
+    const creds = row.kind === 'woocommerce' ? wooCredentials(row) : null
+    if (creds?.webhooks) await removeWooWebhooks(creds, creds.webhooks.ids)
+  }
   const state = async (): Promise<CatalogState> => {
     const row = await current()
     return { googleReady: googleReady(), source: row ? await toItem(row) : null }
@@ -91,6 +131,44 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     })
 
   app.get('/', can('read', 'Workspace'), async (c) => c.json(await state()))
+
+  app.post('/woo/preview', can('update', 'Workspace'), zValidator('json', wooConnectBody), async (c) =>
+    guarded(c, async () => c.json(await previewWooStore(c.req.valid('json')))),
+  )
+
+  // Connects a WooCommerce store (replacing any sheet), then syncs. The keys are stored encrypted.
+  app.put('/woo', can('update', 'Workspace'), zValidator('json', wooConnectBody), async (c) => {
+    const body = c.req.valid('json')
+    return guarded(c, async () => {
+      const base = wooBaseUrl(body.url)
+      const store = { url: base, key: body.key, secret: body.secret }
+      await wooFetch(store, 'products?per_page=1')
+      const values = {
+        kind: 'woocommerce' as const,
+        credentialsEncrypted: encryptSecret(JSON.stringify(store)),
+        account: null,
+        externalId: base,
+        title: new URL(base).hostname,
+        tab: null,
+        lastError: null,
+      }
+      const existing = await current()
+      if (existing) await release(existing)
+      const [row] = existing
+        ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
+        : await db.insert(catalogSources).values(values).returning()
+      if (!row) return c.json({ error: 'Could not save' }, 500)
+      const webhooks = await addInstantUpdates(store, row.id)
+      if (webhooks) {
+        await db
+          .update(catalogSources)
+          .set({ credentialsEncrypted: encryptSecret(JSON.stringify({ ...store, webhooks } satisfies WooCredentials)) })
+          .where(eq(catalogSources.id, row.id))
+      }
+      await queue(row.id)
+      return c.json(await state())
+    })
+  })
 
   app.post('/link/preview', can('update', 'Workspace'), zValidator('json', sheetLinkBody), async (c) =>
     guarded(c, async () => c.json(await previewSheetLink(c.req.valid('json').url))),
@@ -113,7 +191,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         lastError: null,
       }
       const existing = await current()
-      if (existing?.kind === 'google_sheets') await revokeGoogle(existing)
+      if (existing) await release(existing)
       const [row] = existing
         ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
         : await db.insert(catalogSources).values(values).returning()
@@ -149,7 +227,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       const { refreshToken, email } = await exchangeGoogleCode(code)
       const existing = await current()
       if (existing) {
-        if (existing.kind === 'google_sheets') await revokeGoogle(existing)
+        await release(existing)
         // Switching from a pasted link keeps the sheet picked only if it's a Google one we can open; else pick again.
         await db
           .update(catalogSources)
@@ -224,7 +302,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.delete('/', can('update', 'Workspace'), async (c) => {
     const row = await current()
     if (row) {
-      if (row.kind === 'google_sheets') await revokeGoogle(row)
+      await release(row)
       await db.delete(catalogSources).where(eq(catalogSources.id, row.id))
     }
     return c.body(null, 204)

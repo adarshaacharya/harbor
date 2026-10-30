@@ -16,4 +16,7 @@ export { ORDER_COLUMNS, orderRow, pushOrder, stockUpdates } from './google-sheet
 export { fetchImage, fetchImages } from './images.ts'
 export { assertPublicUrl, fetchPublic, isPrivateAddress, UnsafeUrlError } from './net.ts'
 export { fetchSheetLink } from './sheet-link.ts'
-export { syncCatalog } from './sync.ts'
+export { refreshStoreStock, syncCatalog, syncWooProduct } from './sync.ts'
+export { type WooCredentials, type WooStore, wooBaseUrl, wooFetch } from './woocommerce/api.ts'
+export { previewWooStore, readWooCatalog } from './woocommerce/catalog.ts'
+export { addWooWebhooks, removeWooWebhooks, verifyWooSignature } from './woocommerce/webhooks.ts'

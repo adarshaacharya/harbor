@@ -115,6 +115,7 @@ import type {
   UpdateVariantBody,
   UsageRange,
   VariantInput,
+  WooConnectBody,
   WorkspaceSettings,
 } from '@omni/shared'
 import { keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
@@ -345,6 +346,10 @@ export const catalogRunsQuery = queryOptions({
   queryKey: ['catalog-source', 'runs'],
   queryFn: () => request<CatalogSyncRun[]>('/catalog-source/runs'),
 })
+export const previewWooStore = (body: WooConnectBody) =>
+  request<SheetPreview>('/catalog-source/woo/preview', { method: 'POST', body: JSON.stringify(body) })
+export const connectWooStore = (body: WooConnectBody) =>
+  request<CatalogState>('/catalog-source/woo', { method: 'PUT', body: JSON.stringify(body) })
 export const previewSheetLink = (url: string) =>
   request<SheetPreview>('/catalog-source/link/preview', { method: 'POST', body: JSON.stringify({ url }) })
 export const connectSheetLink = (url: string) =>

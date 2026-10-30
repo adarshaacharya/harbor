@@ -446,6 +446,8 @@ export const orders = pgTable(
     courier: text('courier'),
     trackingNumber: text('tracking_number'),
     /** The courier's tracking page for this parcel, for the customer to open. */
+    /** The order's id in the shop's store (WooCommerce), once a confirmed chat order was sent there. */
+    externalOrderId: text('external_order_id'),
     trackingUrl: text('tracking_url'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelReason: text('cancel_reason'),
@@ -993,7 +995,7 @@ export const catalogSources = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     shopId: shopId(),
     /** Signed in with Google (reads and writes back), or a pasted sheet link (reads only). */
-    kind: text('kind').$type<'google_sheets' | 'sheet_link'>().notNull().default('google_sheets'),
+    kind: text('kind').$type<'google_sheets' | 'sheet_link' | 'woocommerce'>().notNull().default('google_sheets'),
     /** Who connected it, e.g. the Google account's email. */
     account: text('account'),
     /** Encrypted: Google's refresh token, or the pasted link (anyone holding a shared sheet's link can read it). */

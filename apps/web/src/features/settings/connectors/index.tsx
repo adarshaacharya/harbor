@@ -5,6 +5,7 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import { Bot, ChevronRight, Code, Plug, Plus, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import sheetsLogo from '@/assets/brands/google-sheets.svg'
+import wooLogo from '@/assets/brands/woocommerce.svg'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
@@ -34,7 +35,9 @@ export function SettingsConnectors() {
   const { data: connectors, isPending } = useQuery(connectorsQuery)
   const { data: apis = [] } = useQuery(aiToolsQuery)
   const { data: catalog } = useQuery(catalogSourceQuery)
-  const sheet = catalog?.source
+  const source = catalog?.source
+  const sheet = source?.kind === 'woocommerce' ? null : source
+  const store = source?.kind === 'woocommerce' ? source : null
 
   return (
     <ContentSection
@@ -60,6 +63,13 @@ export function SettingsConnectors() {
             title="Google Sheets"
             hint={sheet ? sheetStatus(sheet) : 'Sell from the sheet you already keep.'}
             status={sheet ? (sheet.lastError ? 'broken' : 'on') : undefined}
+          />
+          <LinkRow
+            to="/settings/connectors/woocommerce"
+            icon={<img src={wooLogo} alt="" className="h-4.5" />}
+            title="WooCommerce"
+            hint={store ? sheetStatus(store) : 'Sell what’s in your WordPress shop.'}
+            status={store ? (store.lastError ? 'broken' : 'on') : undefined}
           />
         </SettingsBox>
       </section>
