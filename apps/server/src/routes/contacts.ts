@@ -10,21 +10,24 @@ import {
   desc,
   dueSoon,
   eq,
+  type FilterFields,
   getCustomerInsights,
   getCustomerProfile,
   getSegmentRules,
   ilike,
   inArray,
-  labelFilter,
   labels as labelsTable,
+  likePattern,
   or,
   orders,
   pastChats,
   recomputeInsights,
   requireShopId,
-  type SQL,
   segmentFilter,
   sql,
+  tableOffset,
+  tableOrderBy,
+  tableWhere,
   workspaceSettings,
 } from '@omni/db'
 import {
@@ -35,14 +38,13 @@ import {
   createContactBody,
   importContactsBody,
   normalizePhone,
+  parseTableQuery,
   segmentRulesSchema,
   updateContactBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
-
-const PAGE_SIZE = 50
 
 // Select-list subqueries name the outer table explicitly; drizzle leaves columns unqualified there.
 const channelsOf = sql<ContactListItem['channels']>`coalesce((select array_agg(distinct ci.channel::text)
@@ -54,6 +56,28 @@ const spentOf = sql<number>`(select coalesce(sum(o.total), 0)::float from orders
 const lastConversationOf = sql<string | null>`(select cv.id from conversations cv where cv.contact_id = "contacts"."id"
   order by cv.last_message_at desc nulls last limit 1)`
 const lastMessageOf = sql<Date | null>`(select max(cv.last_message_at) from conversations cv where cv.contact_id = "contacts"."id")`
+
+/** What the customers table can filter on, by column id. */
+const CUSTOMER_FIELDS: FilterFields = {
+  name: { variant: 'text', sql: contacts.name },
+  phone: { variant: 'text', sql: contacts.phone },
+  email: { variant: 'text', sql: contacts.email },
+  channels: { variant: 'tags', sql: channelsOf },
+  labels: { variant: 'tags', sql: contacts.labels },
+  orders: { variant: 'number', sql: ordersOf },
+  spent: { variant: 'number', sql: spentOf },
+  lastMessage: { variant: 'date', sql: lastMessageOf },
+  created: { variant: 'date', sql: contacts.createdAt },
+  stage: { variant: 'select', sql: customerInsights.stage },
+}
+const CUSTOMER_SORT = {
+  name: sql`lower(${contacts.name})`,
+  stage: customerInsights.nextDueAt,
+  orders: ordersOf,
+  spent: spentOf,
+  lastMessage: lastMessageOf,
+  created: contacts.createdAt,
+}
 
 /** Labels used anywhere become known labels, so they show in label settings and pickers. */
 async function rememberLabels(db: Db, names: string[]) {
@@ -98,20 +122,20 @@ export function contactRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', can('read', 'Contact'), zValidator('query', contactListQuery), async (c) => {
-    const { q, segment, sort, label, page } = c.req.valid('query')
-    const filters: (SQL | undefined)[] = [segmentFilter(segment), label ? labelFilter(label) : undefined]
-    if (q) {
-      const pattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`
-      filters.push(or(ilike(contacts.name, pattern), ilike(contacts.phone, pattern), ilike(contacts.email, pattern)))
-    }
-    const where = and(...filters)
-
-    const order = {
-      recent: [sql`${lastMessageOf} desc nulls last`, desc(contacts.createdAt)],
-      spent: [sql`${spentOf} desc`, sql`${lastMessageOf} desc nulls last`],
-      // Soonest due first; overdue ones (at risk) come before upcoming ones, customers without a rhythm last.
-      due: [sql`${customerInsights.nextDueAt} asc nulls last`, desc(contacts.createdAt)],
-    }[sort]
+    const { segment, t } = c.req.valid('query')
+    const q = parseTableQuery(t)
+    const term = q.search ? likePattern(q.search) : null
+    const where = and(
+      segmentFilter(segment),
+      term ? or(ilike(contacts.name, term), ilike(contacts.phone, term), ilike(contacts.email, term)) : undefined,
+      tableWhere(CUSTOMER_FIELDS, q.filters),
+    )
+    // "Due this week" reads soonest-due first unless the owner sorts by something else.
+    const fallback =
+      segment === 'due_soon'
+        ? [sql`${customerInsights.nextDueAt} asc nulls last`, desc(contacts.createdAt), desc(contacts.id)]
+        : [sql`${lastMessageOf} desc nulls last`, desc(contacts.createdAt), desc(contacts.id)]
+    const order = tableOrderBy(CUSTOMER_SORT, q.sort, fallback)
     const rows = await db
       .select({
         contact: contacts,
@@ -132,10 +156,14 @@ export function contactRoutes({ db }: { db: Db }) {
       .leftJoin(customerInsights, eq(customerInsights.contactId, contacts.id))
       .where(where)
       .orderBy(...order)
-      .limit(PAGE_SIZE)
-      .offset((page - 1) * PAGE_SIZE)
+      .limit(q.perPage)
+      .offset(tableOffset(q))
 
-    const [counted] = await db.select({ total: sql<number>`count(*)::int` }).from(contacts).where(where)
+    const [counted] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(contacts)
+      .leftJoin(customerInsights, eq(customerInsights.contactId, contacts.id))
+      .where(where)
     const [stats] = await db
       .select({
         all: sql<number>`count(*)::int`,
@@ -183,7 +211,7 @@ export function contactRoutes({ db }: { db: Db }) {
     return c.json({
       items,
       total: counted?.total ?? 0,
-      pageSize: PAGE_SIZE,
+      pageSize: q.perPage,
       stats: {
         all,
         buyers,

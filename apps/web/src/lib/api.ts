@@ -407,11 +407,13 @@ export const segmentRulesQuery = queryOptions({
 export const saveSegmentRules = (body: SegmentRules) =>
   request<SegmentRules>('/contacts/segment-rules', { method: 'PUT', body: JSON.stringify(body) })
 
-export const contactsQuery = (filters: ContactListQuery) =>
+/** One page of the customers table: the group tab plus the table's search, sort, filters and page. */
+export const contactsQuery = ({ segment, table }: ContactListQuery) =>
   queryOptions({
-    queryKey: ['contacts', 'list', filters],
-    queryFn: () => request<ContactList>(`/contacts${toQuery(filters)}`),
-    placeholderData: (previous) => previous,
+    queryKey: ['contacts', 'list', segment ?? 'all', table],
+    queryFn: () =>
+      request<ContactList>(`/contacts?${new URLSearchParams({ segment: segment ?? 'all', t: JSON.stringify(table) })}`),
+    placeholderData: keepPreviousData,
   })
 
 export const createContact = (body: CreateContactBody) =>

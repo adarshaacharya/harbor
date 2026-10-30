@@ -1,30 +1,25 @@
-import { type ContactListItem, type ContactSort, CUSTOMER_STAGE_LABELS, formatMoney } from '@omni/shared'
+import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoney } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
+import type { Column, ColumnDef } from '@tanstack/react-table'
 import { differenceInCalendarDays, format } from 'date-fns'
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Megaphone,
-  MoreHorizontal,
-  Plus,
-  SlidersHorizontal,
-  Star,
-  Upload,
-  Users,
-} from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Download, Megaphone, MoreHorizontal, Plus, SlidersHorizontal, Star, Upload } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { DataTable } from '@/components/data-table/data-table'
+import { DataTableColumnHeader, DataTableFilterChips } from '@/components/data-table/data-table-column-header'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
+import { useDataTable } from '@/hooks/use-data-table'
+import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import { contactsQuery, labelsQuery, workspaceQuery } from '@/lib/api'
+import type { DataTableFeatures } from '@/lib/data-table-features'
+import { toTableQuery } from '@/lib/data-table-query'
 import { cn } from '@/lib/utils'
 import { ContactAvatar, contactLabel, shortTime } from '../inbox/channel'
 import { LabelChip, useLabelColors } from '../inbox/pickers'
@@ -47,31 +42,49 @@ const EXTRA_TABS = {
   buyers: 'Buyers',
 } as const
 
-// Columns: customer, stage, labels, orders, spent, last message.
-const ROW_GRID =
-  'grid items-center gap-x-4 grid-cols-[minmax(220px,1.4fr)_150px_minmax(140px,1fr)_64px_120px_110px] @min-[1400px]/customers:grid-cols-[minmax(280px,1.4fr)_180px_minmax(200px,1.2fr)_80px_140px_130px]'
+const PAGE_SIZE = 50
 
 export function Customers() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const ability = useAbility()
-  const [text, setText] = useState(search.q ?? '')
+  const [text, setText] = useState('')
+  const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<'add' | 'import' | 'rules' | null>(null)
-  const filters = { segment: search.segment, sort: search.sort, label: search.label, q: search.q, page: search.page }
-  const { data, isPending, error } = useQuery(contactsQuery(filters))
   const { data: labels = [] } = useQuery(labelsQuery)
   const { data: workspace } = useQuery(workspaceQuery)
   const currency = workspace?.currency ?? 'USD'
   const set = (next: Partial<typeof search>) =>
-    void navigate({ search: (prev) => ({ ...prev, page: undefined, ...next }), replace: true })
+    void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })
 
-  // Typing searches after a short pause instead of on every key.
-  useEffect(() => {
-    const id = setTimeout(() => {
-      if ((search.q ?? '') !== text.trim()) set({ q: text.trim() || undefined })
-    }, 250)
-    return () => clearTimeout(id)
+  const [rows, setRows] = useState<ContactListItem[]>([])
+  const [rowCount, setRowCount] = useState(0)
+  const columns = useMemo(() => customerColumns({ currency, labels: labels.map((l) => l.name) }), [currency, labels])
+  const { table, state } = useDataTable({
+    mode: 'server',
+    pageCount: Math.max(1, Math.ceil(rowCount / PAGE_SIZE)),
+    rowCount,
+    data: rows,
+    columns,
+    getRowId: (c) => c.id,
+    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
   })
+  const debounceSearch = useDebouncedCallback((value: string) => {
+    setQuery(value)
+    table.setPageIndex(0)
+  }, 300)
+  const { data, isPending, isFetching, error } = useQuery(
+    contactsQuery({ segment: search.segment, table: toTableQuery(state, query) }),
+  )
+  useEffect(() => {
+    if (!data) return
+    setRows(data.items)
+    setRowCount(data.total)
+  }, [data])
+  const pickSegment = (segment: typeof search.segment) => {
+    table.setPageIndex(0)
+    set({ segment })
+  }
 
   const stats = data?.stats
   const compact = (amount: number) =>
@@ -83,7 +96,7 @@ export function Customers() {
           value: stats.all,
           hint: `${stats.newThisMonth} new this month · ${stats.buyers} have ordered`,
           phoneHint: `+${stats.newThisMonth} this month`,
-          onClick: () => set({ segment: 'all' }),
+          onClick: () => pickSegment('all'),
         },
         {
           label: 'VIP',
@@ -91,7 +104,7 @@ export function Customers() {
           aside: stats.vipSpent ? compact(stats.vipSpent) : undefined,
           hint: 'Your best customers, by spend and orders',
           phoneHint: 'Best customers',
-          onClick: () => set({ segment: 'vip' }),
+          onClick: () => pickSegment('vip'),
         },
         {
           label: 'At risk',
@@ -101,23 +114,30 @@ export function Customers() {
             : 'Late for their usual next order',
           phoneHint: 'Late to reorder',
           tone: stats.groups.at_risk ? 'warning' : 'default',
-          onClick: () => set({ segment: 'at_risk' }),
+          onClick: () => pickSegment('at_risk'),
         },
         {
           label: 'Due this week',
           value: stats.groups.due_soon,
           hint: 'Likely to order in the next 7 days',
           phoneHint: 'Ordering soon',
-          onClick: () => set({ segment: 'due_soon', sort: 'due' }),
+          onClick: () => pickSegment('due_soon'),
         },
       ]
     : []
 
-  const page = search.page ?? 1
-  const total = data?.total ?? 0
-  const pageSize = data?.pageSize ?? 50
-  const from = total ? (page - 1) * pageSize + 1 : 0
-  const to = Math.min(page * pageSize, total)
+  const narrowed = Boolean(query) || search.segment !== 'all' || state.columnFilters.length > 0
+  const emptyState = (
+    <span className="flex flex-col items-center gap-1 py-6">
+      <span className="font-medium text-foreground">{narrowed ? 'No customers match' : 'No customers yet'}</span>
+      <span className="max-w-100 text-pretty">
+        {narrowed
+          ? 'Try another search, group or filter.'
+          : 'Customers appear when they message you. You can also add them or import a CSV.'}
+      </span>
+    </span>
+  )
+  const shown = data?.items ?? []
 
   return (
     <div className="@container/customers flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
@@ -150,6 +170,12 @@ export function Customers() {
                     Import CSV
                   </DropdownMenuItem>
                 )}
+                {ability.can('update', 'Workspace') && (
+                  <DropdownMenuItem onClick={() => setDialog('rules')}>
+                    <SlidersHorizontal />
+                    Group rules
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
             {ability.can('create', 'Contact') && (
@@ -163,13 +189,13 @@ export function Customers() {
         }
       />
 
-      {isPending && !data ? <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" /> : <StatStrip stats={statCells} />}
+      {!stats ? <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" /> : <StatStrip stats={statCells} />}
 
-      <div className="sticky top-0 z-10 flex shrink-0 flex-col gap-2.5 bg-background px-4 pt-3 pb-2.5 md:flex-row md:items-center md:gap-3 md:px-7 md:pt-4 md:pb-3">
+      <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-2 md:flex-row md:items-center md:gap-3 md:px-6">
         <ViewTabs
           label="Customer group"
           value={search.segment}
-          onChange={(segment) => set({ segment })}
+          onChange={pickSegment}
           tabs={[
             { value: 'all', label: 'All', count: stats?.all },
             { value: 'vip', label: 'VIP', count: stats?.groups.vip },
@@ -182,122 +208,47 @@ export function Customers() {
           ]}
           className="-mx-4 px-4 md:mx-0 md:px-0.5"
         />
-        {ability.can('update', 'Workspace') && (
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Group rules"
-            title="Group rules"
-            onClick={() => setDialog('rules')}
-            className="text-muted-foreground max-md:hidden"
-          >
-            <SlidersHorizontal />
-          </Button>
-        )}
-        <Select value={search.label ?? 'any'} onValueChange={(v) => set({ label: v === 'any' ? undefined : v })}>
-          <SelectTrigger size="sm" aria-label="Filter by label" className="md:w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="any">Any label</SelectItem>
-            {labels.map((l) => (
-              <SelectItem key={l.id} value={l.name}>
-                {l.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={search.sort ?? 'recent'}
-          onValueChange={(v) => set({ sort: v === 'recent' ? undefined : (v as ContactSort) })}
-        >
-          <SelectTrigger size="sm" aria-label="Sort customers" className="md:w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="recent">Recent chats</SelectItem>
-            <SelectItem value="spent">Most spent</SelectItem>
-            <SelectItem value="due">Due to order</SelectItem>
-          </SelectContent>
-        </Select>
         <span className="hidden flex-1 md:block" />
         <SearchInput
           label="Search customers"
           placeholder="Name, phone or email"
           value={text}
-          onChange={setText}
+          onChange={(value) => {
+            setText(value)
+            debounceSearch(value)
+          }}
           className="md:w-70"
         />
       </div>
+      <DataTableFilterChips table={table} className="px-4 pb-2 md:px-6" />
 
-      {error && <p className="px-7 py-5 text-destructive">Could not load customers.</p>}
-      {data && data.items.length === 0 && (
-        <div className="mx-4 flex flex-col items-center gap-2 rounded-[14px] border border-dashed px-6 py-14 text-center md:mx-7">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-muted">
-            <Users className="size-5" />
-          </span>
-          <p className="font-medium text-foreground">
-            {search.q || search.label || search.segment !== 'all' ? 'No customers match' : 'No customers yet'}
-          </p>
-          <p className="max-w-100 text-muted-foreground">
-            {search.q || search.label || search.segment !== 'all'
-              ? 'Try another search or group.'
-              : 'Customers appear when they message you. You can also add them or import a CSV.'}
-          </p>
-        </div>
-      )}
+      {error && <p className="px-6 py-5 text-destructive">Could not load customers.</p>}
 
-      {data && data.items.length > 0 && (
-        <>
-          <div className="hidden @min-[960px]/customers:block">
-            <div className={cn(ROW_GRID, 'h-8.5 border-y px-7 text-xs text-muted-foreground')}>
-              <span>Customer</span>
-              <span>Stage</span>
-              <span>Labels</span>
-              <span className="text-end">Orders</span>
-              <span className="text-end">Spent</span>
-              <span className="text-end">Last message</span>
-            </div>
-            {data.items.map((c) => (
-              <CustomerRow key={c.id} customer={c} currency={currency} onOpen={() => set({ customer: c.id })} />
-            ))}
-          </div>
-          <ul className="flex flex-col divide-y border-y @min-[960px]/customers:hidden">
-            {data.items.map((c) => (
-              <CustomerCard key={c.id} customer={c} currency={currency} onOpen={() => set({ customer: c.id })} />
-            ))}
-          </ul>
-          <div className="flex items-center justify-between px-4 py-3 text-muted-foreground md:px-7">
-            <span className="tabular-nums">
-              {from}–{to} of {total}
-            </span>
-            <div className="flex gap-1">
-              <Button
-                size="icon-sm"
-                variant="outline"
-                aria-label="Previous page"
-                disabled={page <= 1}
-                onClick={() => void navigate({ search: (p) => ({ ...p, page: page - 1 }) })}
-              >
-                <ChevronLeft className="rtl:rotate-180" />
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="outline"
-                aria-label="Next page"
-                disabled={to >= total}
-                onClick={() => void navigate({ search: (p) => ({ ...p, page: page + 1 }) })}
-              >
-                <ChevronRight className="rtl:rotate-180" />
-              </Button>
-            </div>
-          </div>
-          <div className="h-12 shrink-0" />
-        </>
-      )}
+      {/* Desktop: the table. */}
+      <div className="hidden px-6 pb-6 @min-[960px]/customers:block">
+        <DataTable
+          table={table}
+          aria-label="Customers"
+          onRowClick={(c) => set({ customer: c.id })}
+          isRowActive={(c) => c.id === search.customer}
+          empty={emptyState}
+          noun={['customer', 'customers']}
+          loading={isPending}
+          pending={isFetching && !isPending}
+        />
+      </div>
+
+      {/* Phones: one card per customer, from the same page of results. */}
+      <ul className="flex flex-col divide-y border-y @min-[960px]/customers:hidden">
+        {shown.length === 0 && !isPending && <li className="py-10 text-center text-muted-foreground">{emptyState}</li>}
+        {shown.map((c) => (
+          <CustomerCard key={c.id} customer={c} currency={currency} onOpen={() => set({ customer: c.id })} />
+        ))}
+      </ul>
+      <div className="h-12 shrink-0" />
 
       <CustomerSheet
-        customer={data?.items.find((c) => c.id === search.customer)}
+        customer={shown.find((c) => c.id === search.customer)}
         contactId={search.customer}
         onClose={() => set({ customer: undefined })}
       />
@@ -306,6 +257,121 @@ export function Customers() {
       <GroupRulesDialog open={dialog === 'rules'} onOpenChange={(o) => setDialog(o ? 'rules' : null)} />
     </div>
   )
+}
+
+const STAGE_OPTIONS = (Object.keys(CUSTOMER_STAGE_LABELS) as (keyof typeof CUSTOMER_STAGE_LABELS)[]).map((s) => ({
+  label: CUSTOMER_STAGE_LABELS[s],
+  value: s,
+}))
+const CHANNEL_OPTIONS = [
+  { label: 'WhatsApp', value: 'whatsapp' },
+  { label: 'Instagram', value: 'instagram' },
+  { label: 'Messenger', value: 'messenger' },
+  { label: 'Email', value: 'email' },
+  { label: 'Website chat', value: 'widget' },
+]
+
+/** The customers table: what each column shows, sorts by and filters on (filtered on the server). */
+function customerColumns({
+  currency,
+  labels,
+}: {
+  currency: string
+  labels: string[]
+}): ColumnDef<DataTableFeatures, ContactListItem>[] {
+  const head =
+    (label: string, align: 'start' | 'end' = 'start') =>
+    ({ column }: { column: Column<DataTableFeatures, ContactListItem> }) => (
+      <DataTableColumnHeader column={column} label={label} align={align} />
+    )
+  return [
+    {
+      id: 'name',
+      accessorKey: 'name',
+      header: head('Customer'),
+      size: 300,
+      meta: { label: 'Name', variant: 'text' },
+      enableColumnFilter: true,
+      cell: ({ row }) => <Who customer={row.original} />,
+    },
+    {
+      id: 'channels',
+      accessorKey: 'channels',
+      header: head('Channels'),
+      size: 120,
+      enableSorting: false,
+      meta: { label: 'Channels', variant: 'multiSelect', options: CHANNEL_OPTIONS },
+      enableColumnFilter: true,
+      cell: ({ row }) => (
+        <span className="truncate text-muted-foreground">
+          {row.original.channels.map((ch) => CHANNEL_OPTIONS.find((o) => o.value === ch)?.label ?? ch).join(', ') ||
+            '—'}
+        </span>
+      ),
+    },
+    {
+      id: 'stage',
+      accessorKey: 'stage',
+      header: head('Stage'),
+      size: 170,
+      meta: { label: 'Stage', variant: 'multiSelect', options: STAGE_OPTIONS },
+      enableColumnFilter: true,
+      cell: ({ row }) => <Stage customer={row.original} />,
+    },
+    {
+      id: 'labels',
+      accessorKey: 'labels',
+      header: head('Labels'),
+      size: 200,
+      enableSorting: false,
+      meta: { label: 'Labels', variant: 'multiSelect', options: labels.map((l) => ({ label: l, value: l })) },
+      enableColumnFilter: true,
+      cell: ({ row }) => <Labels labels={row.original.labels} max={3} />,
+    },
+    {
+      id: 'orders',
+      accessorKey: 'orders',
+      header: head('Orders', 'end'),
+      size: 90,
+      meta: { label: 'Orders', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => (
+        <span className="block text-end tabular-nums">
+          {row.original.orders || <span className="text-faint-foreground">0</span>}
+        </span>
+      ),
+    },
+    {
+      id: 'spent',
+      accessorKey: 'spent',
+      header: head('Spent', 'end'),
+      size: 130,
+      meta: { label: 'Spent', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => (
+        <span className="block text-end whitespace-nowrap tabular-nums">
+          {row.original.spent ? (
+            formatMoney(row.original.spent, currency)
+          ) : (
+            <span className="text-faint-foreground">—</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      id: 'lastMessage',
+      accessorKey: 'lastMessageAt',
+      header: head('Last message', 'end'),
+      size: 130,
+      meta: { label: 'Last message', variant: 'dateRange' },
+      enableColumnFilter: true,
+      cell: ({ row }) => (
+        <span className="block text-end text-muted-foreground tabular-nums">
+          {row.original.lastMessageAt ? shortTime(row.original.lastMessageAt) : '—'}
+        </span>
+      ),
+    },
+  ]
 }
 
 /** Stage with VIP, and when their next order is due (or how late it is). */
@@ -366,38 +432,6 @@ function Who({ customer: c }: { customer: ContactListItem }) {
         </span>
       </span>
     </span>
-  )
-}
-
-function CustomerRow({
-  customer: c,
-  currency,
-  onOpen,
-}: {
-  customer: ContactListItem
-  currency: string
-  onOpen: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn(
-        ROW_GRID,
-        'min-h-15 w-full border-b px-7 py-2.5 text-start transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
-      )}
-    >
-      <Who customer={c} />
-      <Stage customer={c} />
-      <Labels labels={c.labels} max={3} />
-      <span className="text-end tabular-nums">{c.orders || <span className="text-faint-foreground">0</span>}</span>
-      <span className="text-end whitespace-nowrap tabular-nums">
-        {c.spent ? formatMoney(c.spent, currency) : <span className="text-faint-foreground">—</span>}
-      </span>
-      <span className="text-end text-muted-foreground tabular-nums">
-        {c.lastMessageAt ? shortTime(c.lastMessageAt) : '—'}
-      </span>
-    </button>
   )
 }
 

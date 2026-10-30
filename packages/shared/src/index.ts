@@ -587,20 +587,12 @@ export type ContactSegment = (typeof CONTACT_SEGMENTS)[number]
 export const CONTACT_SORTS = ['recent', 'spent', 'due'] as const
 export type ContactSort = (typeof CONTACT_SORTS)[number]
 
+/** The customers list: the group tab, plus the table's page, search, sort and filters as JSON in `t`. */
 export const contactListQuery = z.object({
-  q: z.string().trim().max(100).optional(),
   segment: z.enum(CONTACT_SEGMENTS).catch('all').default('all'),
-  sort: z.enum(CONTACT_SORTS).catch('recent').default('recent'),
-  label: z.string().max(60).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
+  t: z.string().max(4000).optional(),
 })
-export type ContactListQuery = {
-  q?: string
-  segment?: ContactSegment
-  sort?: ContactSort
-  label?: string
-  page?: number
-}
+export type ContactListQuery = { segment?: ContactSegment; table: TableQueryInput }
 
 export type ContactListItem = {
   id: string

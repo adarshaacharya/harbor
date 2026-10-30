@@ -6,7 +6,8 @@ import { and, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
  * query becomes one WHERE and ORDER BY. Unknown columns, wrong operators and unreadable values are skipped, never
  * an error. Idea from the team's Venrex dashboard; written for our query shape (see `tableQuery` in @omni/shared).
  */
-export type FilterField = { variant: 'text' | 'number' | 'date' | 'select'; sql: SQLWrapper }
+/** `tags` is a text[] column (labels, channels): "any of" means it shares at least one value. */
+export type FilterField = { variant: 'text' | 'number' | 'date' | 'select' | 'tags'; sql: SQLWrapper }
 export type FilterFields = Record<string, FilterField>
 
 type Filter = TableQuery['filters'][number]
@@ -30,10 +31,10 @@ function toDate(raw: string) {
 function condition(field: FilterField, filter: Filter): SQL | undefined {
   const column = field.sql
   const { operator, value } = filter
-  if (operator === 'isEmpty') {
+  if (operator === 'isEmpty' && field.variant !== 'tags') {
     return field.variant === 'text' ? sql`coalesce(${column}, '') = ''` : sql`${column} is null`
   }
-  if (operator === 'isNotEmpty') {
+  if (operator === 'isNotEmpty' && field.variant !== 'tags') {
     return field.variant === 'text' ? sql`coalesce(${column}, '') <> ''` : sql`${column} is not null`
   }
 
@@ -44,6 +45,20 @@ function condition(field: FilterField, filter: Filter): SQL | undefined {
     if (operator === 'notILike') return sql`coalesce(${column}, '') not ilike ${likePattern(text)}`
     if (operator === 'eq') return sql`lower(${column}) = lower(${text})`
     if (operator === 'ne') return sql`lower(coalesce(${column}, '')) <> lower(${text})`
+    return undefined
+  }
+
+  if (field.variant === 'tags') {
+    const values = list(value).filter(Boolean)
+    if (operator === 'isEmpty') return sql`cardinality(coalesce(${column}, '{}')) = 0`
+    if (operator === 'isNotEmpty') return sql`cardinality(coalesce(${column}, '{}')) > 0`
+    if (values.length === 0) return undefined
+    const items = sql`array[${sql.join(
+      values.map((v) => sql`${v}`),
+      sql`, `,
+    )}]::text[]`
+    if (operator === 'inArray' || operator === 'eq') return sql`${column}::text[] && ${items}`
+    if (operator === 'notInArray' || operator === 'ne') return sql`not (coalesce(${column}::text[], '{}') && ${items})`
     return undefined
   }
 
