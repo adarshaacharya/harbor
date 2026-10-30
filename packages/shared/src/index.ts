@@ -3305,8 +3305,24 @@ export type AiDayItem = {
   /** Several replies or quiet messages in a row, shown as one line. */
   count?: number
 }
+/** One chat in the period: what the customer asked, and how it ended. */
+export type AiDayChat = {
+  conversationId: string
+  name: string
+  channel: Channel | null
+  /** The customer's latest message in the period. */
+  asked: string
+  outcome: 'sold' | 'done' | 'handed' | 'quiet' | 'team'
+  /** "Wanted a discount · you replied", "Sold · NPR 4,800". */
+  note: string
+  /** Handed over and nobody has replied yet. */
+  waiting: boolean
+  handover?: HandoverKind
+  at: string
+}
 export type AiDay = {
   days: number
+  chatList: AiDayChat[]
   chats: number
   handledAlone: number
   handedOver: number

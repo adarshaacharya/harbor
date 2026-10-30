@@ -4,6 +4,7 @@ import {
   type AiActivityData,
   type AiActivityKind,
   type AiDay,
+  type AiDayChat,
   type AiDayItem,
   type AiDayNeed,
   type AiDayStory,
@@ -125,7 +126,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
     const inDay = (column: ReturnType<typeof sql>) => sql`${column} >= ${from} and ${column} < ${to}`
     const { currency } = await getWorkspace(db)
 
-    const [counts, sales, cost, rows, waiting, gaps, runs, flagged] = await Promise.all([
+    const [counts, sales, cost, rows, waiting, gaps, runs, flagged, chatRows] = await Promise.all([
       db.execute<{ chats: number; handled_alone: number; handed_over: number }>(sql`
         with chats as (
           select distinct m.conversation_id as id from messages m
@@ -190,6 +191,32 @@ export function aiDayRoutes({ db }: { db: Db }) {
         left join contacts ct on ct.id = c.contact_id left join inboxes i on i.id = c.inbox_id
         where cr.flagged and cr.verdict is null and ${inDay(sql`cr.created_at`)}
         order by cr.created_at desc limit 10`),
+      db.execute<{
+        id: string
+        name: string | null
+        channel: Channel | null
+        at: string
+        team: boolean
+        ai: boolean
+        asked: string | null
+      }>(sql`
+        with seen as (
+          select conversation_id, created_at from messages
+          where ${inDay(sql`created_at`)} and not is_private and sender_type <> 'system'
+          union all
+          select conversation_id, created_at from ai_activity
+          where ${inDay(sql`created_at`)} and conversation_id is not null
+        ), day as (select conversation_id, max(created_at) as at from seen group by 1)
+        select c.id, ct.name, i.channel, day.at,
+          exists (select 1 from messages r where r.conversation_id = c.id and r.sender_type = 'user'
+            and r.direction = 'outbound' and not r.is_private and ${inDay(sql`r.created_at`)}) as team,
+          exists (select 1 from messages r where r.conversation_id = c.id and r.sender_type = 'ai'
+            and r.direction = 'outbound' and ${inDay(sql`r.created_at`)}) as ai,
+          (select m.content from messages m where m.conversation_id = c.id and m.direction = 'inbound'
+            and ${inDay(sql`m.created_at`)} order by m.created_at desc limit 1) as asked
+        from day join conversations c on c.id = day.conversation_id
+        left join contacts ct on ct.id = c.contact_id left join inboxes i on i.id = c.inbox_id
+        order by day.at desc limit 300`),
     ])
 
     // Raw queries return times as text.
@@ -256,6 +283,45 @@ export function aiDayRoutes({ db }: { db: Db }) {
       ),
     ]
 
+    // Each chat: what the customer asked and how it ended. A sale beats a handover beats a reply.
+    const waitingIds = new Set(waiting.rows.map((w) => w.conversation_id))
+    const chatList: AiDayChat[] = chatRows.rows.map((ch) => {
+      const mine = all.filter((r) => r.conversation_id === ch.id)
+      const order = mine.find((r) => r.kind === 'order_placed')
+      const handed = mine.find((r) => r.kind === 'handed_over')
+      const replied = mine.some((r) => r.kind === 'replied' || r.kind === 'drafted' || r.kind === 'reply_stopped')
+      const quiet = mine.some((r) => r.kind === 'quiet')
+      const isWaiting = waitingIds.has(ch.id)
+      const base = {
+        conversationId: ch.id,
+        name: person(ch.name),
+        channel: ch.channel,
+        asked: ch.asked ?? '',
+        waiting: isWaiting,
+        at: new Date(ch.at).toISOString(),
+      }
+      if (order) {
+        const d = order.data
+        const total = d.total != null && d.currency ? ` · ${money(d.total, d.currency)}` : ''
+        return { ...base, outcome: 'sold' as const, note: `Sold${total}` }
+      }
+      if (handed) {
+        const kind = handed.data.handover ?? 'ai-chose'
+        const why = kind === 'ai-chose' ? (handed.data.reason ?? handed.summary) : HANDOVER_LABELS[kind]
+        const short = why.length > 40 ? `${why.slice(0, 39).trimEnd()}…` : why
+        return {
+          ...base,
+          outcome: 'handed' as const,
+          handover: kind,
+          note: `${short} · ${isWaiting ? 'waiting on you' : ch.team ? 'you replied' : 'handed to you'}`,
+        }
+      }
+      // Messages back up the log, for chats from before it started.
+      if (replied || (ch.ai && !ch.team)) return { ...base, outcome: 'done' as const, note: 'Done by AI' }
+      if (quiet) return { ...base, outcome: 'quiet' as const, note: 'Nothing to answer' }
+      return { ...base, outcome: 'team' as const, note: ch.team ? 'Your team replied' : 'No reply yet' }
+    })
+
     const reasonCounts = new Map<HandoverKind, number>()
     for (const r of all) {
       if (r.kind !== 'handed_over') continue
@@ -266,6 +332,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
     const s = sales.rows[0]
     return c.json({
       days,
+      chatList,
       chats: n?.chats ?? 0,
       handledAlone: n?.handled_alone ?? 0,
       handedOver: n?.handed_over ?? 0,
