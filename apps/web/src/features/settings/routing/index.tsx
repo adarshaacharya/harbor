@@ -355,13 +355,15 @@ function RoutingForm({ settings }: { settings: WorkspaceSettings }) {
           )}
         </Section>
 
-        {canEdit && dirty && (
+        {canEdit && (
           <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-10 md:px-10">
-            <span className="flex-1 text-muted-foreground">You have unsaved changes</span>
-            <Button type="button" variant="ghost" onClick={() => form.reset()}>
+            <span className="flex-1 text-muted-foreground">
+              {dirty ? 'You have unsaved changes' : 'All changes saved'}
+            </span>
+            <Button type="button" variant="ghost" disabled={!dirty} onClick={() => form.reset()}>
               Discard
             </Button>
-            <form.SubmitButton disabled={Boolean(badDay)}>Save changes</form.SubmitButton>
+            <form.SubmitButton disabled={!dirty || Boolean(badDay)}>Save changes</form.SubmitButton>
           </div>
         )}
       </form>

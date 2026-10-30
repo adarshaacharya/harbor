@@ -1,9 +1,19 @@
 import { describeTrigger, ROUTINE_TOOLSETS, type RoutineTemplate } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Download } from 'lucide-react'
+import { Check, Download, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -15,7 +25,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
-import { createRoutine, routineTemplatesQuery } from '@/lib/api'
+import { createRoutine, deleteRoutine, routinesQuery, routineTemplatesQuery } from '@/lib/api'
 import { describeFollowUp } from './describe'
 import { TriggerIcon } from './trigger-icon'
 
@@ -42,11 +52,26 @@ export function TemplateGallery({
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: templates, isPending } = useQuery(routineTemplatesQuery)
+  const { data: routines = [] } = useQuery(routinesQuery)
+  const installed = (t: Template) => routines.find((r) => r.templateKey === t.key)
+  const [uninstalling, setUninstalling] = useState<Template | null>(null)
+  const remove = useMutation({
+    mutationFn: async (template: Template) => {
+      const routine = installed(template)
+      if (routine) await deleteRoutine(routine.id)
+    },
+    onSuccess: (_, template) => {
+      toast.success(`“${template.name}” uninstalled`)
+      void queryClient.invalidateQueries({ queryKey: ['routines'] })
+      setUninstalling(null)
+    },
+    onError: (err) => toast.error(err.message),
+  })
   const [preview, setPreview] = useState<Template | null>(null)
   const add = useMutation({
     mutationFn: (template: Template) => createRoutine({ templateKey: template.key }),
     onSuccess: (saved) => {
-      toast.success(`“${saved.name}” is on`)
+      toast.success(`“${saved.name}” installed`)
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
       setPreview(null)
     },
@@ -72,29 +97,16 @@ export function TemplateGallery({
     >
       <div className="flex items-start justify-between gap-3">
         <TriggerIcon trigger={t.trigger} />
-        {t.added ? (
-          <span className="flex h-7 items-center gap-1 text-xs text-muted-foreground">
-            <Check className="size-3.5" />
-            On
-          </span>
-        ) : (
-          canEdit && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="relative z-10 h-7"
-              disabled={add.isPending}
-              onClick={() => add.mutate(t)}
-              aria-label={`Turn on ${t.name}`}
-            >
-              {add.isPending && add.variables?.key === t.key ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Download data-icon="inline-start" />
-              )}
-              Turn on
-            </Button>
-          )
+        {canEdit && (
+          <InstallButton
+            name={t.name}
+            installed={Boolean(installed(t))}
+            busy={
+              (add.isPending && add.variables?.key === t.key) || (remove.isPending && remove.variables?.key === t.key)
+            }
+            onInstall={() => setPreview(t)}
+            onUninstall={() => setUninstalling(t)}
+          />
         )}
       </div>
       <div className="flex flex-col gap-1">
@@ -209,7 +221,7 @@ export function TemplateGallery({
                       </Button>
                       <Button disabled={add.isPending} onClick={() => add.mutate(preview)}>
                         {add.isPending ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-                        Turn on
+                        Install
                       </Button>
                     </>
                   )
@@ -219,6 +231,79 @@ export function TemplateGallery({
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={uninstalling !== null} onOpenChange={(open) => !open && setUninstalling(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Uninstall “{uninstalling?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It stops running and its history and any changes you made to it are removed. You can install it again any
+              time. To stop it for a while instead, switch it off on the Automations tab.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: 'destructive' })}
+              onClick={() => uninstalling && remove.mutate(uninstalling)}
+            >
+              Uninstall
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
+  )
+}
+
+/** Install a template as an automation, or uninstall it again. Pausing lives on the Automations tab. */
+function InstallButton({
+  name,
+  installed,
+  busy,
+  onInstall,
+  onUninstall,
+}: {
+  name: string
+  installed: boolean
+  busy: boolean
+  onInstall: () => void
+  onUninstall: () => void
+}) {
+  if (!installed) {
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        className="relative z-10 h-7"
+        disabled={busy}
+        onClick={onInstall}
+        aria-label={`Install ${name}`}
+      >
+        {busy ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
+        Install
+      </Button>
+    )
+  }
+  // Installed reads "✓ Installed"; on hover (or focus) the same button offers Uninstall.
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="group/install relative z-10 h-7 border-success/40 text-success-foreground hover:border-destructive/40 hover:bg-destructive/8 hover:text-destructive focus-visible:border-destructive/40 focus-visible:text-destructive"
+      disabled={busy}
+      onClick={onUninstall}
+      aria-label={`Uninstall ${name}`}
+    >
+      {busy ? (
+        <Spinner data-icon="inline-start" />
+      ) : (
+        <>
+          <Check data-icon="inline-start" className="group-hover/install:hidden group-focus-visible/install:hidden" />
+          <X data-icon="inline-start" className="hidden group-hover/install:block group-focus-visible/install:block" />
+        </>
+      )}
+      <span className="group-hover/install:hidden group-focus-visible/install:hidden">Installed</span>
+      <span className="hidden group-hover/install:inline group-focus-visible/install:inline">Uninstall</span>
+    </Button>
   )
 }
