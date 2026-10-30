@@ -9,6 +9,7 @@ import {
   eq,
   getCustomerProfile,
   getOrder,
+  logAiActivity,
   markOrderPaid,
   messages,
   OrderError,
@@ -52,6 +53,15 @@ export async function decideApproval(
     .where(and(eq(approvals.id, approvalId), eq(approvals.status, 'pending')))
     .returning()
   if (!item) throw new ApprovalError('Someone already decided this one')
+  if (item.kind === 'reply' || item.kind === 'nudge') {
+    const edited = decision.approve && decision.text?.trim() && decision.text.trim() !== (item.text ?? '').trim()
+    await logAiActivity(db, {
+      conversationId: item.conversationId,
+      kind: !decision.approve ? 'draft_rejected' : edited ? 'draft_edited' : 'draft_approved',
+      summary: item.text ?? item.summary,
+      data: edited ? { sentText: decision.text?.trim() } : {},
+    })
+  }
   if (!decision.approve) {
     if (item.kind === 'payment_check') {
       await note(

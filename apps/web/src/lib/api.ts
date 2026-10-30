@@ -1,6 +1,8 @@
 import type {
   AddTeammateBody,
   AiChecksBody,
+  AiDay,
+  AiDayStory,
   AiDecisionsBody,
   AiEmbeddingBody,
   AiLimitBody,
@@ -355,6 +357,18 @@ export const catalogActivityQuery = (kind: string) =>
     queryKey: ['catalog-source', 'activity', kind],
     queryFn: () => request<CatalogActivity>(`/catalog-source/activity${kind === 'all' ? '' : `?kind=${kind}`}`),
   })
+export const aiDayQuery = (days: number, tz: string) =>
+  queryOptions({
+    queryKey: ['ai-day', days, tz],
+    queryFn: () => request<AiDay>(`/ai-day?days=${days}&tz=${encodeURIComponent(tz)}`),
+    refetchInterval: 60_000,
+  })
+export const aiDayStoryQuery = (conversationId: string, days: number, tz: string) =>
+  queryOptions({
+    queryKey: ['ai-day', 'story', conversationId, days, tz],
+    queryFn: () => request<AiDayStory>(`/ai-day/chat/${conversationId}?days=${days}&tz=${encodeURIComponent(tz)}`),
+  })
+export const markAiDayReviewed = (id: string) => request<{ ok: true }>(`/ai-day/${id}/reviewed`, { method: 'POST' })
 export const confirmPassword = (password: string) =>
   request<{ ok: true }>('/secrets/confirm', { method: 'POST', body: JSON.stringify({ password }) })
 export const revealSecret = (body: RevealSecretBody) =>

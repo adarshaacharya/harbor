@@ -19,6 +19,7 @@ import {
   isShopMember,
   labels,
   listOrders,
+  logAiActivity,
   mergeCustomerProfile,
   messages,
   notifyTeam,
@@ -122,6 +123,7 @@ export async function handOver(db: Db, conversationId: string, kind: HandoverKin
     summary: reason,
     data: { handover: kind },
   })
+  await logAiActivity(db, { conversationId, kind: 'handed_over', summary: reason, data: { handover: kind, reason } })
   console.info(`[ai] handover (${kind}) on ${conversationId}: ${reason}`)
 }
 
@@ -306,6 +308,14 @@ export const placeOrderTool = createTool({
       )
       const order = await placeOrder(db, { ...input, contactId, conversationId, createdBy: 'ai' })
       await addLabel(conversationId, 'order')
+      await logAiActivity(db, {
+        conversationId,
+        kind: 'order_placed',
+        summary: order.lines
+          .map((l) => `${l.quantity}× ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`)
+          .join(', '),
+        data: { orderId: order.id, orderNumber: order.number, total: order.total, currency: order.currency },
+      })
       if (!order.updated) {
         await notifyTeam(db, {
           kind: 'order',
@@ -517,6 +527,12 @@ export const sendPaymentLinkTool = createTool({
       const attached = qrs.filter((q) => !outbox?.includes(q)).slice(0, room)
       outbox?.push(...attached)
       const money = (n: number) => formatMoney(n, options.order.currency)
+      await logAiActivity(getDb(), {
+        conversationId: conversationIdFrom(context),
+        kind: 'payment_link',
+        summary: `Payment details for order #${orderNumber}`,
+        data: { orderId: order.id, orderNumber, total: options.order.total, currency: options.order.currency },
+      })
       return {
         ok: true,
         total: money(options.order.total),
@@ -580,6 +596,12 @@ export const scheduleFollowUpTool = createTool({
       .set({ status: 'canceled', note: 'Replaced by a newer follow-up' })
       .where(and(eq(followUps.conversationId, conversationId), eq(followUps.status, 'scheduled')))
     await db.insert(followUps).values({ conversationId, dueAt, reason })
+    await logAiActivity(db, {
+      conversationId,
+      kind: 'follow_up',
+      summary: reason,
+      data: { dueAt: dueAt.toISOString() },
+    })
     return { ok: true, dueAt: dueAt.toISOString() }
   },
 })

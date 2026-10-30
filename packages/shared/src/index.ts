@@ -3212,3 +3212,132 @@ export type QualitySummary = {
   open: number
   topIssues: { kind: ChatIssueKind; count: number }[]
 }
+
+/** Everything the AI's day page records about the AI's work. */
+export const AI_ACTIVITY_KINDS = [
+  'replied',
+  'drafted',
+  'nudged',
+  'quiet',
+  'handed_over',
+  'reply_stopped',
+  'order_placed',
+  'payment_link',
+  'follow_up',
+  'draft_approved',
+  'draft_edited',
+  'draft_rejected',
+] as const
+export type AiActivityKind = (typeof AI_ACTIVITY_KINDS)[number]
+export type AiActivityData = {
+  /** handed_over: why, and the kind of handover. */
+  handover?: HandoverKind
+  reason?: string
+  /** reply_stopped: which checks failed, what the AI first wrote, and the note it got. */
+  rules?: ('price' | 'promise' | 'leak')[]
+  original?: string
+  problems?: string
+  /** quiet: what the customer said. */
+  customerText?: string
+  /** order_placed / payment_link. */
+  orderId?: string
+  orderNumber?: number
+  total?: number
+  currency?: string
+  /** follow_up: when it's due. */
+  dueAt?: string
+  /** draft_edited: what the team changed it to. */
+  sentText?: string
+}
+
+/** Today, the last 7 days or the last 30, in the owner's time zone. */
+export const AI_DAY_RANGES = [1, 7, 30] as const
+export const aiDayQuery = z.object({
+  days: z.coerce
+    .number()
+    .refine((n) => (AI_DAY_RANGES as readonly number[]).includes(n))
+    .default(1),
+  tz: z.string().min(1).max(64),
+})
+/** Something on the AI's day the owner should act on. */
+export type AiDayNeed =
+  | {
+      kind: 'waiting'
+      id: string
+      conversationId: string
+      name: string
+      channel: Channel | null
+      reason: string
+      waitingMinutes: number
+      at: string
+    }
+  | {
+      kind: 'stopped'
+      id: string
+      conversationId: string | null
+      name: string
+      channel: Channel | null
+      summary: string
+      original: string
+      sent: string | null
+      at: string
+    }
+  | { kind: 'gap'; id: string; title: string; question: string; count: number; at: string }
+  | {
+      /** The chat quality review thinks this chat went wrong. `id` is the review's. */
+      kind: 'flagged'
+      id: string
+      conversationId: string
+      name: string
+      channel: Channel | null
+      summary: string
+      at: string
+    }
+export type AiDayItem = {
+  id: string
+  /** `routine`: an Autopilot routine ran (its id in routineId). */
+  kind: AiActivityKind | 'routine'
+  routineId?: string
+  at: string
+  title: string
+  detail: string | null
+  conversationId: string | null
+  /** Several replies or quiet messages in a row, shown as one line. */
+  count?: number
+}
+export type AiDay = {
+  days: number
+  chats: number
+  handledAlone: number
+  handedOver: number
+  sales: { total: number; currency: string; orders: number; confirmed: number }
+  costUsd: number
+  needs: AiDayNeed[]
+  reasons: { kind: HandoverKind; label: string; count: number }[]
+  timeline: AiDayItem[]
+}
+/** One chat's story on a day: what the customer said, what the AI did and why, what the team did. */
+export type AiDayStory = {
+  conversationId: string
+  name: string
+  channel: Channel | null
+  items: {
+    id: string
+    at: string
+    who: 'customer' | 'ai' | 'team' | 'event'
+    text: string
+    kind?: AiActivityKind
+    data?: AiActivityData
+  }[]
+}
+/** The owner's words for each kind of handover. */
+export const HANDOVER_LABELS: Record<HandoverKind, string> = {
+  'ai-chose': 'The AI couldn’t help',
+  'needs-person': 'Upset or asked for a person',
+  'damaged-item': 'Damaged item',
+  trick: 'Tried to trick the AI',
+  guardrail: 'A reply failed a check',
+  'ai-limit': 'Monthly AI limit reached',
+  'approval-expired': 'Draft not approved in time',
+  'order-check': 'Order lookup failed',
+}

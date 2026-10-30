@@ -540,6 +540,13 @@
       "when": 1793388957475,
       "tag": "0076_mysterious_bushwacker",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1793392001778,
+      "tag": "0077_lumpy_hitman",
+      "breakpoints": true
     }
   ]
 }

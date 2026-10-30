@@ -18,6 +18,7 @@ import { emailNotificationLater } from './email-alerts.ts'
 import { pushNotification } from './push.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { aiRoutes } from './routes/ai.ts'
+import { aiDayRoutes } from './routes/ai-day.ts'
 import { aiToolRoutes } from './routes/ai-tools.ts'
 import { apiRoutes } from './routes/api.ts'
 import { approvalRoutes } from './routes/approvals.ts'
@@ -190,6 +191,7 @@ app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
 app.route('/api/me', meRoutes({ db }))
 app.route('/api/secrets', secretRoutes({ db }))
+app.route('/api/ai-day', aiDayRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))

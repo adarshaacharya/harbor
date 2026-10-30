@@ -1,4 +1,15 @@
-import { Bot, ChartColumn, GraduationCap, Inbox, Megaphone, Package, Settings, ShoppingBag, Users } from 'lucide-react'
+import {
+  Activity,
+  Bot,
+  ChartColumn,
+  GraduationCap,
+  Inbox,
+  Megaphone,
+  Package,
+  Settings,
+  ShoppingBag,
+  Users,
+} from 'lucide-react'
 import type { SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
@@ -7,6 +18,7 @@ export const sidebarData: SidebarData = {
       title: '',
       items: [
         { title: 'Inbox', url: '/inbox', icon: Inbox },
+        { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },
         { title: 'Products', url: '/products', icon: Package },
         { title: 'Customers', url: '/customers', icon: Users },

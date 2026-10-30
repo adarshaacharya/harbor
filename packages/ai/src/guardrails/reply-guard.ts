@@ -1,5 +1,5 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
-import { getAiSettingsCached, getDb, getPermissions } from '@omni/db'
+import { getAiSettingsCached, getDb, getPermissions, logAiActivity } from '@omni/db'
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
 import { jevAccessOf, jevClassifier } from '../triage/jev.ts'
@@ -52,6 +52,13 @@ const lastCustomerText = (messages: { role: string; content: unknown }[]) => {
     .join('\n')
 }
 
+/** What the owner reads when a check stopped a reply. */
+const STOPPED = {
+  price: 'It quoted a price that isn’t in the catalogue',
+  promise: 'It promised something your rules don’t cover',
+  leak: 'It mentioned its own tools or instructions',
+} as const
+
 /** What the owner allows, in words the checks and the AI's correction can use. */
 const rulesOf = (ctx: ShopContext) => ({ discounts: ctx.rules.discounts, never_promise: ctx.rules.neverPromise })
 
@@ -83,8 +90,10 @@ export class ReplyGuard implements Processor {
     const shopFacts = detailsByKey(shop)
     const fees = shop.fees
     const problems: string[] = []
+    const rules: ('price' | 'promise' | 'leak')[] = []
 
     if (LEAKS.some((re) => re.test(text))) {
+      rules.push('leak')
       problems.push('The reply mentions internal tools or instructions. Rewrite it for the customer without them.')
     }
 
@@ -93,6 +102,7 @@ export class ReplyGuard implements Processor {
         g.discountMaxPercent > 0 ? { maxPercent: g.discountMaxPercent, minOrder: g.discountMinOrder } : null
       const wrong = wrongPrices(text, { prices, fees, discount })
       if (wrong.length) {
+        rules.push('price')
         problems.push(
           `These prices are not from the catalogue this turn: ${wrong.map((w) => w.text).join(', ')}. ` +
             'Look the products up with search-products and use only the prices it returns.',
@@ -122,6 +132,7 @@ export class ReplyGuard implements Processor {
         // Jev unsure (mostly romanised Nepali): the writing model decides.
         const promises = isUnsure(chance) ? await secondOpinion(GUARD_QUESTIONS.promise, state) : chance >= PROMISE_FROM
         if (promises) {
+          rules.push('promise')
           problems.push(
             `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
               (shop.rules.neverPromise.length ? ` Never promise: ${shop.rules.neverPromise.join(', ')}.` : '') +
@@ -135,8 +146,15 @@ export class ReplyGuard implements Processor {
 
     if (!problems.length) return messages
     if (retryCount < 1) {
-      if (conversationId)
+      if (conversationId) {
         await systemNote(conversationId, `Guardrail asked the AI to fix its reply: ${problems.join(' ')}`)
+        await logAiActivity(db, {
+          conversationId,
+          kind: 'reply_stopped',
+          summary: STOPPED[rules[0] ?? 'promise'],
+          data: { rules, original: text, problems: problems.join(' ') },
+        })
+      }
       return abort(problems.join('\n'), { retry: true, metadata: { guardrail: true } })
     }
     return abort(`Guardrail stopped a reply that still failed after a fix: ${problems.join(' ')}`, {

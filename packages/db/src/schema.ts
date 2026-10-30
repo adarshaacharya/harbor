@@ -1,5 +1,7 @@
 import type {
   AdvanceRule,
+  AiActivityData,
+  AiActivityKind,
   AiLimitAction,
   AiLimitReplies,
   AiPermissions,
@@ -1037,6 +1039,31 @@ export const catalogSyncRuns = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [index('catalog_sync_runs_source_idx').on(t.sourceId, t.startedAt)],
+)
+
+/**
+ * What the AI did, one row per action, for the owner's "AI's day" page: replies (sent or held as drafts), staying
+ * quiet, handovers and why, replies stopped by a check, orders, payment links, follow-ups, and what the team did
+ * with its drafts. `reviewedAt` is set when the owner marks a flagged one as fine.
+ */
+export const aiActivity = pgTable(
+  'ai_activity',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<AiActivityKind>().notNull(),
+    /** One line for the owner: "Sold 2× Cotton Kurta · NPR 4,800". */
+    summary: text('summary').notNull(),
+    data: jsonb('data').$type<AiActivityData>().notNull().default({}),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewedByUserId: text('reviewed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('ai_activity_shop_idx').on(t.shopId, t.createdAt),
+    index('ai_activity_conversation_idx').on(t.conversationId, t.createdAt),
+  ],
 )
 
 /** Security-sensitive actions in a shop, for owners: who looked at which saved key, and when. */

@@ -22,6 +22,7 @@ import {
   gt,
   inboxes,
   isNotNull,
+  logAiActivity,
   messages,
   ne,
   sql,
@@ -98,7 +99,15 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   }
   // Only thanks, ok or an emoji: nothing to answer. A photo always gets an answer, even without words.
   const hasPhoto = inbound.attachments.some((a) => a.type === 'image')
-  if (checks && checks.needsReply < SKIP_REPLY_BELOW && !hasPhoto) return
+  if (checks && checks.needsReply < SKIP_REPLY_BELOW && !hasPhoto) {
+    await logAiActivity(db, {
+      conversationId,
+      kind: 'quiet',
+      summary: 'Nothing to answer',
+      data: { customerText: inbound.content ?? '' },
+    })
+    return
+  }
   const [inbox] = await db
     .select({ channel: inboxes.channel })
     .from(inboxes)

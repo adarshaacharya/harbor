@@ -8,6 +8,7 @@ import {
 } from '@omni/shared'
 import { and, eq } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
+import { logAiActivity } from './ai-activity.ts'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
 import { approvals, conversations, inboxes, messages } from './schema.ts'
@@ -154,8 +155,18 @@ export async function deliverAiMessage(
       traceId: input.traceId,
       payload: input.memoryMessageId ? { memoryMessageId: input.memoryMessageId } : undefined,
     })
+    await logAiActivity(db, {
+      conversationId: input.conversationId,
+      kind: 'drafted',
+      summary: input.text,
+    })
     return { held: true as const, approvalId: approval?.id }
   }
   const messageId = await sendAiMessage(db, queue, { ...input, id: input.memoryMessageId })
+  await logAiActivity(db, {
+    conversationId: input.conversationId,
+    kind: input.kind === 'nudge' ? 'nudged' : 'replied',
+    summary: input.text,
+  })
   return { held: false as const, messageId }
 }
