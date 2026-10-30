@@ -31,6 +31,9 @@ import type {
   ConnectEmailBody,
   ConnectedAppItem,
   ConnectMetaBody,
+  ConnectorBody,
+  ConnectorCall,
+  ConnectorItem,
   ContactChat,
   ContactList,
   ContactListQuery,
@@ -47,7 +50,9 @@ import type {
   CreateWidgetInboxBody,
   CustomerInsights,
   CustomerProfile,
+  connectorSettingsBody,
   FollowUpItem,
+  FulfillOrderBody,
   GoalItem,
   ImportContactsBody,
   ImportProductsBody,
@@ -92,6 +97,7 @@ import type {
   SystemCheck,
   TeamMember,
   TelegramStatus,
+  TrackingBody,
   UpdateAiSettingsBody,
   UpdateContactBody,
   UpdateConversationBody,
@@ -104,6 +110,7 @@ import type {
 } from '@omni/shared'
 import { type QueryClient, queryOptions } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
+import type { z } from 'zod'
 import { getShopId } from './shop'
 
 export class ApiError extends Error {
@@ -283,6 +290,25 @@ export const deleteVariant = (productId: string, variantId: string) =>
   request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'DELETE' })
 
 /** A file for the assistant (Excel, CSV, PDF or an image); its sandbox gets a copy when the message is sent. */
+/** The shop's connectors (MCP servers) with their tools and how they're used. */
+export const connectorsQuery = queryOptions({
+  queryKey: ['connectors'],
+  queryFn: () => request<ConnectorItem[]>('/connectors'),
+})
+export const connectorCallsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['connectors', id, 'calls'],
+    queryFn: () => request<ConnectorCall[]>(`/connectors/${id}/calls`),
+  })
+export const createConnector = (body: ConnectorBody) =>
+  request<ConnectorItem>('/connectors', { method: 'POST', body: JSON.stringify(body) })
+export const updateConnector = (id: string, body: ConnectorBody) =>
+  request<ConnectorItem>(`/connectors/${id}`, { method: 'PUT', body: JSON.stringify(body) })
+export const changeConnector = (id: string, body: z.input<typeof connectorSettingsBody>) =>
+  request<ConnectorItem>(`/connectors/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+export const refreshConnector = (id: string) => request<ConnectorItem>(`/connectors/${id}/refresh`, { method: 'POST' })
+export const deleteConnector = (id: string) => request<void>(`/connectors/${id}`, { method: 'DELETE' })
+
 /** The teammate's own chats with the shop assistant, newest first. */
 export const assistantChatsQuery = queryOptions({
   queryKey: ['assistant-chats'],
@@ -439,8 +465,10 @@ export type OrderAction = 'confirm' | 'fulfill' | 'cancel'
 export const updateOrderStatus = (
   orderId: string,
   action: OrderAction,
-  body: OrderActionBody | CancelOrderBody | ConfirmOrderBody,
+  body: OrderActionBody | CancelOrderBody | ConfirmOrderBody | FulfillOrderBody,
 ) => request<OrderView>(`/orders/${orderId}/${action}`, { method: 'POST', body: JSON.stringify(body) })
+export const setOrderTracking = (orderId: string, body: TrackingBody) =>
+  request<OrderView>(`/orders/${orderId}/tracking`, { method: 'PUT', body: JSON.stringify(body) })
 
 export const markOrderPaid = (orderId: string) => request<OrderView>(`/orders/${orderId}/paid`, { method: 'POST' })
 

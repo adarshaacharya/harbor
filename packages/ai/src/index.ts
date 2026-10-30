@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { handleChatStream } from '@mastra/ai-sdk'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
@@ -10,6 +11,7 @@ import { env } from '@omni/env'
 import type { Channel } from '@omni/shared'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
+import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { photoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
@@ -19,6 +21,14 @@ import { AiUsageExporter } from './usage.ts'
 // Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
 export { toAISdkStream } from '@mastra/ai-sdk'
 export { ApprovalError, decideApproval } from './approvals.ts'
+export {
+  ConnectorError,
+  type ConnectorMode,
+  connectorToolsets,
+  discoverConnector,
+  maskUrl,
+  realUrl,
+} from './connectors.ts'
 export {
   REWRITE_MODES,
   type RewriteMode,
@@ -317,6 +327,36 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('turnId', randomUUID())
   // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
   return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 16 })
+}
+
+/**
+ * The assistant chat in the app, through Mastra's chat handler: it streams AI SDK UI messages and, when a
+ * connector tool on "Ask me" paused for approval, resumes the run from the owner's Approve or Decline.
+ */
+export async function streamShopAssistantChat(
+  messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
+  who: AssistantContext,
+  trigger?: 'submit-message' | 'regenerate-message',
+) {
+  const requestContext = new RequestContext<AssistantContext>()
+  requestContext.set('userId', who.userId)
+  requestContext.set('userName', who.userName)
+  requestContext.set('role', who.role)
+  requestContext.set('queue', who.queue)
+  requestContext.set('turnId', randomUUID())
+  return handleChatStream({
+    mastra: getMastra(),
+    agentId: 'shop-assistant',
+    version: 'v7',
+    sendReasoning: true,
+    params: {
+      messages,
+      trigger,
+      requestContext,
+      maxSteps: 16,
+      toolsets: (await connectorToolsets('assistant')) as never,
+    },
+  })
 }
 
 /**

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { itemsText, orderCustomer } from './order-utils'
 import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
+import { TrackingLine } from './tracking'
 
 const LOW_AFTER = 2
 
@@ -183,6 +184,12 @@ export function OrderDetail({
             </span>
             <Banknote className="mt-0.5 size-3.5 text-muted-foreground" />
             <PaymentLine order={order} />
+            {(order.status === 'fulfilled' || order.trackingNumber || order.trackingUrl || order.courier) && (
+              <>
+                <Truck className="mt-0.5 size-3.5 text-muted-foreground" />
+                <TrackingLine order={order} />
+              </>
+            )}
             {order.notes && (
               <>
                 <StickyNote className="mt-0.5 size-3.5 text-muted-foreground" />

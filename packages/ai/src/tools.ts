@@ -347,6 +347,10 @@ const orderView = z.object({
   deliveryTown: z.string().nullable(),
   placedAt: z.string(),
   cancelReason: z.string().nullable(),
+  /** Set once shipped, when the shop added it: share it word for word. */
+  tracking: z
+    .object({ courier: z.string().nullable(), number: z.string().nullable(), link: z.string().nullable() })
+    .nullable(),
 })
 
 const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer<typeof orderView> => ({
@@ -364,6 +368,10 @@ const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer
         : 'not paid yet',
   deliveryTown: o.city,
   placedAt: o.createdAt.slice(0, 10),
+  tracking:
+    o.courier || o.trackingNumber || o.trackingUrl
+      ? { courier: o.courier, number: o.trackingNumber, link: o.trackingUrl }
+      : null,
   cancelReason: o.cancelReason,
 })
 

@@ -1,0 +1,235 @@
+import { MCPClient, type SerializableMCPToolCatalog, type SerializableMCPToolDefinition } from '@mastra/mcp'
+import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } from '@omni/db'
+import { assertPublicUrl } from './net.ts'
+
+/**
+ * Connectors: MCP servers a shop connects, through Mastra's MCPClient. Their tools go to the owner's assistant
+ * and automations (never the customer-facing AI, whose tools are only the shop's own). The tool list is saved
+ * when connecting (Mastra tool definitions), so each run rebuilds the tools without connecting; a server is only
+ * reached when one of its tools is called.
+ */
+
+type ConnectorRow = typeof connectors.$inferSelect
+export type ConnectorMode = 'auto' | 'ask' | 'never'
+export type ConnectorScope = 'assistant' | 'automations'
+
+/** Each client holds one server under this name. */
+const SERVER = 'server'
+const TIMEOUT_MS = 45_000
+/** What the AI gets back from one call; longer results are cut. */
+const MAX_FOR_AI = 6_000
+/** Invisible characters that can smuggle instructions to the model (Unicode tags, zero-width, bidi overrides). */
+const HIDDEN = /[\u{E0000}-\u{E007F}​-‏‪-‮⁠-⁤﻿]/gu
+
+/**
+ * Every request a connector makes: public https only, no redirects. Mastra blocks redirects on its own fetch
+ * path, but a custom fetch must enforce its own policy (per the MCPClient security reference).
+ */
+async function publicFetch(input: string | URL | Request, init?: RequestInit) {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  await assertPublicUrl(url, { httpsOnly: true })
+  try {
+    return await fetch(input, { ...init, redirect: 'error' })
+  } catch (err) {
+    // A far-away server can miss the first connect (Node gives up after 10 s across all its addresses). Nothing
+    // was sent yet, so one more try is safe; the second connect is usually quick.
+    const code = (err as { cause?: { code?: string } }).cause?.code
+    if (code !== 'UND_ERR_CONNECT_TIMEOUT' && code !== 'ECONNRESET') throw err
+    return fetch(input, { ...init, redirect: 'error' })
+  }
+}
+
+/** What the owner reads when connecting fails, instead of "fetch failed". */
+function connectProblem(raw: string) {
+  if (/fetch failed|timed out|timeout|ECONN|ENOTFOUND|EAI_AGAIN/i.test(raw))
+    return 'The server didn’t answer in time. Check the address, or try again in a moment.'
+  if (/401|403|unauthori[sz]ed|forbidden/i.test(raw)) return 'The server refused the key. Check it and try again.'
+  if (/<!doctype|<html|Error POSTing/i.test(raw))
+    return 'That address isn’t an MCP server. Use the MCP address the service gives you (it often ends in /mcp).'
+  if (/404/.test(raw)) return 'Nothing was found at that address. Check it’s the MCP address the service gives you.'
+  return `Could not connect: ${raw.split('\n')[0]?.slice(0, 160)}`
+}
+
+const SECRET_KEY = /key|token|secret|auth|sig|signature|password|pass|session|credential|code/i
+/** A path part or query value that looks like a key: long, or a long mix of letters and digits. */
+const looksSecret = (part: string) => part.length >= 32 || (part.length >= 16 && /[a-z]/i.test(part) && /\d/.test(part))
+
+/**
+ * The address as the app shows it, with anything that looks like a key hidden: user:pass@, key-like path parts
+ * and query values. Only for display: the real address is always stored encrypted, so a miss here leaks nothing.
+ */
+export function maskUrl(raw: string) {
+  const url = new URL(raw)
+  const hidden = '••••••'
+  const path = url.pathname
+    .split('/')
+    .map((part) => (looksSecret(decodeURIComponent(part)) ? hidden : part))
+    .join('/')
+  const query = [...url.searchParams]
+    .map(([k, v]) => `${k}=${SECRET_KEY.test(k) || looksSecret(v) ? hidden : v}`)
+    .join('&')
+  const login = url.username || url.password ? `${hidden}@` : ''
+  return `${url.protocol}//${login}${url.host}${path}${query ? `?${query}` : ''}`
+}
+
+/** The connector's real address (decrypted). */
+export const realUrl = (row: Pick<ConnectorRow, 'url' | 'urlEncrypted'>) =>
+  row.urlEncrypted ? decryptSecret(row.urlEncrypted) : row.url
+
+function headersOf(row: Pick<ConnectorRow, 'auth' | 'authHeader' | 'secretEncrypted'>): Record<string, string> {
+  const secret = row.secretEncrypted ? decryptSecret(row.secretEncrypted) : null
+  if (!secret || row.auth === 'none') return {}
+  if (row.auth === 'bearer') return { Authorization: `Bearer ${secret}` }
+  return { [row.authHeader || 'X-Api-Key']: secret }
+}
+
+function makeClient(
+  row: Pick<ConnectorRow, 'id' | 'url' | 'auth' | 'authHeader' | 'secretEncrypted' | 'modes' | 'protocol'>,
+  key: string,
+) {
+  // `row.url` here is the real address (callers decrypt it first).
+  return new MCPClient({
+    id: `connector-${key}`,
+    timeout: TIMEOUT_MS,
+    servers: {
+      [SERVER]: {
+        url: new URL(row.url),
+        // Mastra's default is 3 s; hosted servers on the far side of the world often need longer to answer.
+        connectTimeout: 15_000,
+        ...(row.protocol ? { protocolVersion: row.protocol } : {}),
+        requestInit: { headers: headersOf(row) },
+        fetch: publicFetch,
+        allowedHosts: [new URL(row.url).host],
+        // "Ask me" tools pause for the owner's OK (Mastra's tool approval, resumed by the chat stream).
+        requireToolApproval: ({ toolName }) => row.modes[toolName] !== 'auto',
+      },
+    },
+  })
+}
+
+/** Clients per connector version, so a saved change (keys, modes) gets a fresh one. */
+const clients = new Map<string, MCPClient>()
+
+function clientFor(row: ConnectorRow) {
+  const key = `${row.id}-${row.updatedAt.getTime()}`
+  let client = clients.get(key)
+  if (!client) {
+    for (const [k, old] of clients) {
+      if (k.startsWith(`${row.id}-`)) {
+        clients.delete(k)
+        void old.disconnect().catch(() => undefined)
+      }
+    }
+    client = makeClient({ ...row, url: realUrl(row) }, key)
+    clients.set(key, client)
+  }
+  return client
+}
+
+export class ConnectorError extends Error {}
+
+/**
+ * Connects once and lists the server's tools, with a starting mode for each: tools the server marks read-only
+ * run on their own, everything else asks first. Annotations are only hints (the MCP spec says to treat them as
+ * untrusted), so this is a default the owner reviews, never a safety boundary.
+ */
+export async function discoverConnector(
+  row: Pick<ConnectorRow, 'url' | 'auth' | 'authHeader' | 'secretEncrypted'> & { modes?: ConnectorRow['modes'] },
+) {
+  await assertPublicUrl(row.url, { httpsOnly: true }).catch((err: Error) => {
+    throw new ConnectorError(err.message)
+  })
+  // Probe for the current revision first; servers that are slow to answer it or still on the older handshake
+  // get a second try with "legacy" (Mastra's protocolVersion option), and the one that worked is saved.
+  let failure = ''
+  for (const protocol of [null, 'legacy'] as const) {
+    const client = makeClient({ id: 'discover', modes: {}, protocol, ...row }, `discover-${crypto.randomUUID()}`)
+    try {
+      const { definitions, errors } = await client.listToolDefinitionsWithErrors({ perServerTimeoutMs: 45_000 })
+      if (errors[SERVER]) {
+        failure = errors[SERVER]
+        continue
+      }
+      const tools = definitions[SERVER] ?? {}
+      const modes = Object.fromEntries(
+        Object.entries(tools).map(([name, def]) => [
+          name,
+          row.modes?.[name] ?? ((def.annotations?.readOnlyHint ? 'auto' : 'ask') as ConnectorMode),
+        ]),
+      )
+      return { definitions: tools, modes, protocol }
+    } finally {
+      await client.disconnect().catch(() => undefined)
+    }
+  }
+  throw new ConnectorError(connectProblem(failure))
+}
+
+/** "Google Sheets" → "google_sheets", for tool names the model sees. */
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 24) || 'connector'
+
+/** Strips hidden characters and caps size: tool results are untrusted model input. */
+function clean(value: unknown): unknown {
+  const text = typeof value === 'string' ? value : JSON.stringify(value ?? null)
+  const safe = (text ?? '').replace(HIDDEN, '')
+  if (safe.length <= MAX_FOR_AI) return typeof value === 'string' ? safe : JSON.parse(safe)
+  return { result: safe.slice(0, MAX_FOR_AI), cut: true, note: 'The result was long and was cut.' }
+}
+
+async function logCall(db: Db, connectorId: string, tool: string, started: number, error?: string) {
+  await db
+    .insert(connectorCalls)
+    .values({ connectorId, tool, ok: !error, durationMs: Date.now() - started, error: error?.slice(0, 500) ?? null })
+    .catch(() => undefined)
+}
+
+/**
+ * The connectors' tools for one run, as Mastra toolsets (one set per connector). Automations get only tools on
+ * "Auto": nobody is there to approve. Every call is logged; results are cleaned before the model reads them.
+ */
+export async function connectorToolsets(scope: ConnectorScope, db: Db = getDb()) {
+  const rows = await db
+    .select()
+    .from(connectors)
+    .where(and(eq(connectors.enabled, true)))
+  const sets: Record<string, Record<string, unknown>> = {}
+  for (const row of rows) {
+    if (!row.usedBy[scope]) continue
+    const allowed = Object.entries(row.definitions as Record<string, SerializableMCPToolDefinition>).filter(
+      ([name]) => {
+        const mode = row.modes[name] ?? 'ask'
+        return mode === 'auto' || (mode === 'ask' && scope === 'assistant')
+      },
+    )
+    if (allowed.length === 0) continue
+    const catalog: SerializableMCPToolCatalog = { [SERVER]: Object.fromEntries(allowed) }
+    const tools = await clientFor(row).toolsFromDefinitions({ definitions: catalog })
+    const prefix = slug(row.name)
+    const set: Record<string, unknown> = {}
+    for (const [key, tool] of Object.entries(tools)) {
+      const name = key.replace(new RegExp(`^${SERVER}_`), '')
+      const run = tool.execute?.bind(tool)
+      if (!run) continue
+      tool.execute = (async (input: unknown, context: unknown) => {
+        const started = Date.now()
+        try {
+          const out = await (run as (i: unknown, c: unknown) => Promise<unknown>)(input, context)
+          await logCall(db, row.id, name, started)
+          return clean(out)
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          await logCall(db, row.id, name, started, message)
+          return { ok: false, error: `${row.name} failed: ${message.slice(0, 200)}` }
+        }
+      }) as typeof tool.execute
+      set[`${prefix}_${name}`] = tool
+    }
+    sets[prefix] = set
+  }
+  return sets
+}

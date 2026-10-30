@@ -1129,6 +1129,9 @@ export type OrderView = {
   createdAt: string
   confirmedAt: string | null
   fulfilledAt: string | null
+  courier: string | null
+  trackingNumber: string | null
+  trackingUrl: string | null
   cancelledAt: string | null
 }
 
@@ -1158,6 +1161,20 @@ export const createOrderBody = z.object({
 export type CreateOrderBody = z.infer<typeof createOrderBody>
 
 export const confirmOrderBody = orderActionBody.extend({ deliveryFee: z.number().min(0).max(1_000_000).optional() })
+/** How a shipped order is tracked: any courier, by name, number and the courier's own tracking page. */
+export const trackingBody = z.object({
+  courier: z.string().trim().max(80).optional(),
+  trackingNumber: z.string().trim().max(120).optional(),
+  trackingUrl: z
+    .url('Paste the courier’s tracking link')
+    .max(1000)
+    .refine((u) => /^https?:\/\//.test(u), 'Use a web link (https://…)')
+    .optional()
+    .or(z.literal('')),
+})
+export type TrackingBody = z.infer<typeof trackingBody>
+export const fulfillOrderBody = orderActionBody.extend(trackingBody.shape)
+export type FulfillOrderBody = z.infer<typeof fulfillOrderBody>
 export type ConfirmOrderBody = z.infer<typeof confirmOrderBody>
 export type OrderActionBody = z.infer<typeof orderActionBody>
 export type CancelOrderBody = z.infer<typeof cancelOrderBody>
@@ -2004,6 +2021,53 @@ export const playbookBody = z.object({
   enabled: z.boolean(),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
+
+/** A connector tool's mode: runs on its own, waits for the owner's OK in the assistant chat, or never offered. */
+export const CONNECTOR_MODES = ['auto', 'ask', 'never'] as const
+export type ConnectorMode = (typeof CONNECTOR_MODES)[number]
+
+/** An MCP server the shop connected, as Settings shows it. Secrets never leave the server. */
+export type ConnectorItem = {
+  id: string
+  name: string
+  url: string
+  auth: 'none' | 'bearer' | 'header'
+  authHeader: string | null
+  hasSecret: boolean
+  enabled: boolean
+  usedBy: { assistant: boolean; automations: boolean }
+  tools: { name: string; title: string | null; description: string; mode: ConnectorMode; readOnly: boolean }[]
+  lastError: string | null
+  checkedAt: string | null
+  stats: { calls7d: number; failed7d: number; lastAt: string | null }
+}
+
+export const connectorBody = z.object({
+  name: z.string().trim().min(1, 'Give it a name').max(60),
+  url: z.url('Paste the server’s https address').max(500).startsWith('https://', 'Use an https address'),
+  auth: z.enum(['none', 'bearer', 'header']),
+  authHeader: z.string().trim().max(80).nullable().optional(),
+  /** Only sent when set or changed; kept encrypted on the server. */
+  secret: z.string().trim().max(4000).optional(),
+})
+export type ConnectorBody = z.infer<typeof connectorBody>
+
+export const connectorSettingsBody = z
+  .object({
+    enabled: z.boolean(),
+    usedBy: z.object({ assistant: z.boolean(), automations: z.boolean() }),
+    modes: z.record(z.string(), z.enum(CONNECTOR_MODES)),
+  })
+  .partial()
+
+export type ConnectorCall = {
+  id: string
+  tool: string
+  ok: boolean
+  durationMs: number
+  error: string | null
+  createdAt: string
+}
 
 /** An input the AI fills in when it calls a custom tool. */
 export const aiToolParam = z.object({

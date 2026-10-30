@@ -15,6 +15,7 @@ const EVALS = [
   'orders',
   'payments',
   'learning',
+  'connectors',
   'policies',
   'shop-data',
   'sandbox',

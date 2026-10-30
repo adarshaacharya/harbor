@@ -74,7 +74,12 @@ export function dayLabel(iso: string) {
 }
 
 /** Prefilled customer message for each action. Staff can edit it, e.g. to write in the customer's language. */
-export function defaultMessage(action: OrderAction, order: OrderView, deliveryFee = order.deliveryFee) {
+export function defaultMessage(
+  action: OrderAction,
+  order: OrderView,
+  deliveryFee = order.deliveryFee,
+  tracking: { courier?: string; trackingNumber?: string; trackingUrl?: string } = {},
+) {
   const firstName = orderCustomer(order).split(' ')[0]
   const greeting = firstName && firstName !== 'Unknown' ? `Hi ${firstName}, ` : ''
   if (action === 'confirm') {
@@ -90,7 +95,14 @@ export function defaultMessage(action: OrderAction, order: OrderView, deliveryFe
       ...(order.address ? ['', `Delivering to: ${order.address}`] : []),
     ].join('\n')
   }
-  if (action === 'fulfill')
-    return `${greeting}your order #${order.number} is on its way. Thank you for shopping with us!`
+  if (action === 'fulfill') {
+    const by = tracking.courier?.trim() ? ` with ${tracking.courier.trim()}` : ''
+    return [
+      `${greeting}your order #${order.number} is on its way${by}.`,
+      ...(tracking.trackingNumber?.trim() ? [`Tracking number: ${tracking.trackingNumber.trim()}`] : []),
+      ...(tracking.trackingUrl?.trim() ? [`Track it here: ${tracking.trackingUrl.trim()}`] : []),
+      'Thank you for shopping with us!',
+    ].join('\n')
+  }
   return `${greeting}sorry, your order #${order.number} has been cancelled.`
 }

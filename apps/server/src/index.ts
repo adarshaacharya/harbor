@@ -24,6 +24,7 @@ import { approvalRoutes } from './routes/approvals.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { commentRoutes } from './routes/comments.ts'
+import { connectorRoutes } from './routes/connectors.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { goalRoutes } from './routes/goals.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
@@ -205,6 +206,7 @@ app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db, boss }))
 app.route('/api/ai-tools', aiToolRoutes({ db }))
+app.route('/api/connectors', connectorRoutes({ db }))
 app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/quality', qualityRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))

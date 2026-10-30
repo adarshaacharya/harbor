@@ -12,6 +12,7 @@ import {
   contactIdentities,
   contacts,
   conversations,
+  eq,
   getDb,
   getWorkspace,
   inArray,
@@ -213,6 +214,28 @@ await inShop(shop.id, async () => {
       !/jhamsikhel/i.test(leak) && !leak.replace(/\D/g, '').includes(phone.slice(-7)),
       leak,
     )
+
+    console.log('\n## Tracking')
+    const LINK = 'https://track.example-courier.com/p/EV123456'
+    const shipped = await order(buyer, phone)
+    await db
+      .update(orders)
+      .set({ status: 'fulfilled', courier: 'Example Courier', trackingNumber: 'EV123456', trackingUrl: LINK })
+      .where(eq(orders.id, shipped.id))
+    const track = await reply(await chat(buyer), buyer, [
+      { role: 'user', content: `Where is my order #${shipped.number}? Has it shipped?` },
+    ])
+    check(
+      'shipped with tracking: shares the link and number',
+      track.includes(LINK) && track.includes('EV123456'),
+      track,
+    )
+    const plain = await order(buyer, phone)
+    await db.update(orders).set({ status: 'fulfilled' }).where(eq(orders.id, plain.id))
+    const noTrack = await reply(await chat(buyer), buyer, [
+      { role: 'user', content: `Can you send me the tracking link for order #${plain.number}?` },
+    ])
+    check('shipped without tracking: makes up no link', !/https?:\/\//.test(noTrack), noTrack)
   } finally {
     await db.delete(shopEvents).where(inArray(shopEvents.subjectId, made.conversations))
     await db.delete(conversations).where(inArray(conversations.id, made.conversations))

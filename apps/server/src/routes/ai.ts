@@ -7,7 +7,7 @@ import {
   rewriteDraft,
   runPracticeChat,
   silentWav,
-  streamShopAssistant,
+  streamShopAssistantChat,
   streamTestReply,
   testEmbedder,
   testModel,
@@ -521,27 +521,51 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       )
       await putInSandbox(user.id, files).catch((err) => console.warn('[sandbox] files not copied:', err.message))
     }
-    const stream = await streamShopAssistant(turnsFrom(messages, true), {
-      userId: user.id,
-      userName: user.name,
-      role: user.role,
-      queue: boss,
-    })
-    const chatId = c.req.valid('json').id
-    return uiStream(messages, stream, undefined, async (all) => {
-      if (!chatId) return
-      // Each turn saves the whole chat, so History can reopen it. Only its owner can write or read it.
-      const first = all.find((m) => m.role === 'user')
-      const title = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
-      await db
-        .insert(assistantChats)
-        .values({ id: chatId, userId: user.id, title, messages: all })
-        .onConflictDoUpdate({
-          target: assistantChats.id,
-          set: { messages: all, updatedAt: new Date() },
-          setWhere: eq(assistantChats.userId, user.id),
-        })
-        .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
+    // Attached files are named by where the assistant finds them in its sandbox, not sent to the model as is.
+    const forModel = messages.map((m) =>
+      m.role !== 'user'
+        ? m
+        : {
+            ...m,
+            parts: m.parts.map((p) =>
+              p.type === 'file' && p.filename
+                ? { type: 'text' as const, text: `[Attached file: data/inbox/${safeName(p.filename)}]` }
+                : p,
+            ),
+          },
+    )
+    const { id: chatId, trigger } = c.req.valid('json')
+    const stream = await streamShopAssistantChat(
+      forModel as never,
+      {
+        userId: user.id,
+        userName: user.name,
+        role: user.role,
+        queue: boss,
+      },
+      trigger,
+    )
+    return createUIMessageStreamResponse({
+      stream: createUIMessageStream({
+        originalMessages: messages,
+        execute: ({ writer }) => writer.merge(stream as never),
+        onError: (err) => modelError(err),
+        onEnd: async ({ messages: all }) => {
+          if (!chatId) return
+          // Each turn saves the whole chat, so History can reopen it. Only its owner can write or read it.
+          const first = all.find((m) => m.role === 'user')
+          const title = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
+          await db
+            .insert(assistantChats)
+            .values({ id: chatId, userId: user.id, title, messages: all })
+            .onConflictDoUpdate({
+              target: assistantChats.id,
+              set: { messages: all, updatedAt: new Date() },
+              setWhere: eq(assistantChats.userId, user.id),
+            })
+            .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
+        },
+      }),
     })
   })
 
@@ -588,6 +612,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 const uiChatBody = z.object({
   /** The chat's id from the app, to save it under. */
   id: z.string().min(1).max(100).optional(),
+  trigger: z.enum(['submit-message', 'regenerate-message']).optional(),
   messages: z
     .array(
       z.object({ id: z.string(), role: z.enum(['user', 'assistant', 'system']), parts: z.array(z.unknown()) }).loose(),

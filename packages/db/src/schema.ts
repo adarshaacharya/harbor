@@ -431,6 +431,11 @@ export const orders = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     confirmedByUserId: text('confirmed_by_user_id'),
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
+    /** Who delivers it, in the shop's words (any courier, any country). */
+    courier: text('courier'),
+    trackingNumber: text('tracking_number'),
+    /** The courier's tracking page for this parcel, for the customer to open. */
+    trackingUrl: text('tracking_url'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelReason: text('cancel_reason'),
     ...timestamps,
@@ -933,6 +938,57 @@ export const aiTools = pgTable('ai_tools', {
   enabled: boolean('enabled').notNull().default(true),
   ...timestamps,
 })
+
+/**
+ * An MCP server the shop connected, whose tools the owner's assistant and automations may use (never the
+ * customer-facing AI). The tool list is saved at connect time (Mastra's tool definitions), with a mode per tool.
+ */
+export const connectors = pgTable('connectors', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
+  name: text('name').notNull(),
+  /** The address as shown in the app, with anything that looks like a key masked. */
+  url: text('url').notNull(),
+  /** The real address, encrypted: some services put the key in it (a path segment, ?token=, user:pass@). */
+  urlEncrypted: text('url_encrypted'),
+  auth: text('auth').$type<'none' | 'bearer' | 'header'>().notNull().default('none'),
+  /** Header name for auth "header", e.g. X-Api-Key. */
+  authHeader: text('auth_header'),
+  secretEncrypted: text('secret_encrypted'),
+  enabled: boolean('enabled').notNull().default(true),
+  /** Who may use its tools. */
+  usedBy: jsonb('used_by')
+    .$type<{ assistant: boolean; automations: boolean }>()
+    .notNull()
+    .default({ assistant: true, automations: true }),
+  /** The server's tools as discovered (serialisable MCP definitions, keyed by tool name). */
+  definitions: jsonb('definitions').$type<Record<string, unknown>>().notNull().default({}),
+  /** Per tool: run on its own, ask first, or never offered. */
+  modes: jsonb('modes').$type<Record<string, 'auto' | 'ask' | 'never'>>().notNull().default({}),
+  /** The MCP revision that worked when connecting: unset probes, "legacy" for servers not yet on 2026-07-28. */
+  protocol: text('protocol').$type<'2026-07-28' | 'legacy'>(),
+  lastError: text('last_error'),
+  checkedAt: timestamp('checked_at', { withTimezone: true }),
+  ...timestamps,
+})
+
+/** Every call the AI made to a connector's tool. */
+export const connectorCalls = pgTable(
+  'connector_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    connectorId: uuid('connector_id')
+      .notNull()
+      .references(() => connectors.id, { onDelete: 'cascade' }),
+    tool: text('tool').notNull(),
+    ok: boolean('ok').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('connector_calls_connector_idx').on(t.connectorId, t.createdAt)],
+)
 
 /** Every call the AI (or a test) made to a custom tool. */
 export const aiToolCalls = pgTable(

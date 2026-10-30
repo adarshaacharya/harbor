@@ -29,6 +29,7 @@ import {
 import { z } from 'zod'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
+import { connectorToolsets } from '../connectors.ts'
 import { resolveModel } from '../model.ts'
 import { copyToSandbox, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
@@ -108,7 +109,9 @@ export const routineAgent = new Agent({
   workspace: shopWorkspace((get) => ((get('toolsets') as RoutineToolset[] | undefined) ?? []).includes('files')),
   tools: async ({ requestContext }) => {
     const sets = (requestContext.get('toolsets') as RoutineToolset[] | undefined) ?? []
-    return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}))
+    // Connectors the owner opened to automations, "Auto" tools only: nobody is there to approve.
+    const connected = Object.values(await connectorToolsets('automations'))
+    return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}), ...connected)
   },
 })
 

@@ -10,6 +10,7 @@ import { OrderActions } from './order-actions'
 import { itemsText, lineName, orderCustomer, paymentInfo } from './order-utils'
 import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
+import { TrackingLine } from './tracking'
 
 const createdByLabel = { ai: 'AI', user: 'a teammate', contact: 'the customer', system: 'the system' } as const
 
@@ -82,6 +83,11 @@ export function OrderCard({
             <Detail label="Payment">
               <PaymentLine order={order} />
             </Detail>
+            {(order.status === 'fulfilled' || order.trackingNumber || order.trackingUrl || order.courier) && (
+              <Detail label="Tracking">
+                <TrackingLine order={order} />
+              </Detail>
+            )}
             {order.notes && <Detail label="Notes">{order.notes}</Detail>}
             {order.cancelReason && <Detail label="Reason">{order.cancelReason}</Detail>}
           </dl>

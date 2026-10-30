@@ -20,7 +20,8 @@ export function SettingsAiTools() {
 
   return (
     <ContentSection
-      title="AI tools"
+      back={{ to: '/settings/connectors', label: 'Connectors' }}
+      title="Your own APIs"
       desc="Connect your own systems, like courier tracking, stock or bookings. The AI calls them when a customer’s question fits, and answers from what they return."
       action={
         canEdit && (

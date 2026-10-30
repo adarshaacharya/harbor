@@ -296,6 +296,9 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
       fulfilledAt: o.fulfilledAt?.toISOString() ?? null,
+      courier: o.courier,
+      trackingNumber: o.trackingNumber,
+      trackingUrl: o.trackingUrl,
       cancelledAt: o.cancelledAt?.toISOString() ?? null,
     }),
   )
@@ -394,12 +397,47 @@ export async function confirmOrder(db: Db, id: string, actor: Actor, options: { 
   })
 }
 
-export async function fulfillOrder(db: Db, id: string, actor: Actor) {
+type Tracking = { courier?: string; trackingNumber?: string; trackingUrl?: string }
+const trackingOf = (t: Tracking = {}) => ({
+  courier: t.courier?.trim() || null,
+  trackingNumber: t.trackingNumber?.trim() || null,
+  trackingUrl: t.trackingUrl?.trim() || null,
+})
+const trackingText = (t: ReturnType<typeof trackingOf>) =>
+  [t.courier, t.trackingNumber && `tracking ${t.trackingNumber}`].filter(Boolean).join(' · ')
+
+/** Adds or changes how a shipped order is tracked. */
+export async function setOrderTracking(db: Db, id: string, actor: Actor, tracking: Tracking) {
+  const t = trackingOf(tracking)
+  await db.transaction(async (tx) => {
+    const [order] = await tx.update(orders).set(t).where(eq(orders.id, id)).returning({ number: orders.number })
+    if (!order) throw new OrderError('Order not found')
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'updated',
+      actorType: 'user',
+      actorUserId: actor.id,
+      detail: trackingText(t) ? `Tracking: ${trackingText(t)}` : 'Tracking removed',
+    })
+  })
+}
+
+export async function fulfillOrder(db: Db, id: string, actor: Actor, tracking?: Tracking) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['confirmed'], 'marked fulfilled')
     if (!order) return undefined
-    await tx.update(orders).set({ status: 'fulfilled', fulfilledAt: new Date() }).where(eq(orders.id, id))
-    await addEvent(tx, { orderId: id, kind: 'fulfilled', actorType: 'user', actorUserId: actor.id })
+    const t = trackingOf(tracking)
+    await tx
+      .update(orders)
+      .set({ status: 'fulfilled', fulfilledAt: new Date(), ...t })
+      .where(eq(orders.id, id))
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'fulfilled',
+      actorType: 'user',
+      actorUserId: actor.id,
+      detail: trackingText(t) || undefined,
+    })
     await addNote(tx, order.conversationId, `Order #${order.number} marked fulfilled by ${actor.name}`)
     return order.id
   })

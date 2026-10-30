@@ -4,7 +4,15 @@ import { cn } from '@/lib/utils'
 
 type Section = {
   title: string
-  items: { title: string; href: string; icon: LucideIcon; count?: number; alert?: boolean }[]
+  items: {
+    title: string
+    href: string
+    icon: LucideIcon
+    count?: number
+    alert?: boolean
+    /** Other pages that belong under this item, e.g. ones it links to. */
+    also?: string[]
+  }[]
 }
 
 /** Settings sections: a list with counts on desktop, a scrolling row of chips on phones. */
@@ -20,7 +28,8 @@ export function SidebarNav({ sections }: { sections: Section[] }) {
         <div key={section.title} className="flex gap-1.5 md:flex-col md:gap-0.5">
           <span className="hidden px-2.5 pb-1 text-xs font-medium text-faint-foreground md:block">{section.title}</span>
           {section.items.map((item) => {
-            const active = pathname === item.href
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`) || Boolean(item.also?.includes(pathname))
             return (
               <Link
                 key={item.href}

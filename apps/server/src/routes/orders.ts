@@ -13,10 +13,18 @@ import {
   markOrderPaid,
   OrderError,
   placeOrder,
+  setOrderTracking,
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions } from '@omni/payments/service'
-import { cancelOrderBody, confirmOrderBody, createOrderBody, ORDER_STATUSES, orderActionBody } from '@omni/shared'
+import {
+  cancelOrderBody,
+  confirmOrderBody,
+  createOrderBody,
+  fulfillOrderBody,
+  ORDER_STATUSES,
+  trackingBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -117,11 +125,25 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 
-  app.post('/:id/fulfill', can('update', 'Order'), zValidator('json', orderActionBody), async (c) => {
+  app.post('/:id/fulfill', can('update', 'Order'), zValidator('json', fulfillOrderBody), async (c) => {
     const id = c.req.param('id')
     const user = c.get('user')
-    const result = await act(id, () => fulfillOrder(db, id, user), c.req.valid('json').notify, user.id)
+    const { notify, ...tracking } = c.req.valid('json')
+    const result = await act(id, () => fulfillOrder(db, id, user, tracking), notify, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
+  })
+
+  // Adds or changes the courier, tracking number and link, e.g. once the courier gives them.
+  app.put('/:id/tracking', can('update', 'Order'), zValidator('json', trackingBody), async (c) => {
+    const id = c.req.param('id')
+    try {
+      await setOrderTracking(db, id, c.get('user'), c.req.valid('json'))
+    } catch (err) {
+      if (err instanceof OrderError) return c.json({ error: err.message }, 404)
+      throw err
+    }
+    const [order] = await listOrders(db, { ids: [id] })
+    return order ? c.json(order) : c.json({ error: 'Order not found' }, 404)
   })
 
   app.post('/:id/cancel', can('update', 'Order'), zValidator('json', cancelOrderBody), async (c) => {

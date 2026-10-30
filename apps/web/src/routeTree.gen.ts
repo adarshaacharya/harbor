@@ -64,6 +64,9 @@ import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_aut
 import { Route as AuthenticatedSettingsTemplatesRouteImport } from './routes/_authenticated/settings/templates'
 import { Route as AuthenticatedSkillsIndexRouteImport } from './routes/_authenticated/skills/index'
 import { Route as AuthenticatedTrainIndexRouteImport } from './routes/_authenticated/train/index'
+import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './routes/_authenticated/settings/connectors/index'
+import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
+import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes/_authenticated/settings/connectors/new'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -375,6 +378,24 @@ const AuthenticatedTrainIndexRoute = AuthenticatedTrainIndexRouteImport.update({
   path: '/train/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSettingsConnectorsIndexRoute =
+  AuthenticatedSettingsConnectorsIndexRouteImport.update({
+    id: '/connectors/',
+    path: '/connectors/',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
+const AuthenticatedSettingsConnectorsConnectorIdRoute =
+  AuthenticatedSettingsConnectorsConnectorIdRouteImport.update({
+    id: '/connectors/$connectorId',
+    path: '/connectors/$connectorId',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
+const AuthenticatedSettingsConnectorsNewRoute =
+  AuthenticatedSettingsConnectorsNewRouteImport.update({
+    id: '/connectors/new',
+    path: '/connectors/new',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -431,6 +452,9 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/skills/': typeof AuthenticatedSkillsIndexRoute
   '/train/': typeof AuthenticatedTrainIndexRoute
+  '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
+  '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
+  '/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 export interface FileRoutesByTo {
   '/connect': typeof authConnectRoute
@@ -485,6 +509,9 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/skills': typeof AuthenticatedSkillsIndexRoute
   '/train': typeof AuthenticatedTrainIndexRoute
+  '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
+  '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
+  '/settings/connectors': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -543,6 +570,9 @@ export interface FileRoutesById {
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/skills/': typeof AuthenticatedSkillsIndexRoute
   '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
+  '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
+  '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
+  '/_authenticated/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -601,6 +631,9 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/skills/'
     | '/train/'
+    | '/settings/connectors/$connectorId'
+    | '/settings/connectors/new'
+    | '/settings/connectors/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
@@ -655,6 +688,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/train'
+    | '/settings/connectors/$connectorId'
+    | '/settings/connectors/new'
+    | '/settings/connectors'
   id:
     | '__root__'
     | '/_authenticated'
@@ -712,6 +748,9 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/'
     | '/_authenticated/skills/'
     | '/_authenticated/train/'
+    | '/_authenticated/settings/connectors/$connectorId'
+    | '/_authenticated/settings/connectors/new'
+    | '/_authenticated/settings/connectors/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1118,6 +1157,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrainIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/settings/connectors/': {
+      id: '/_authenticated/settings/connectors/'
+      path: '/connectors'
+      fullPath: '/settings/connectors/'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsIndexRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
+    '/_authenticated/settings/connectors/$connectorId': {
+      id: '/_authenticated/settings/connectors/$connectorId'
+      path: '/connectors/$connectorId'
+      fullPath: '/settings/connectors/$connectorId'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsConnectorIdRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
+    '/_authenticated/settings/connectors/new': {
+      id: '/_authenticated/settings/connectors/new'
+      path: '/connectors/new'
+      fullPath: '/settings/connectors/new'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsNewRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
   }
 }
 
@@ -1162,6 +1222,9 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsTelegramRoute: typeof AuthenticatedSettingsTelegramRoute
   AuthenticatedSettingsTemplatesRoute: typeof AuthenticatedSettingsTemplatesRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+  AuthenticatedSettingsConnectorsConnectorIdRoute: typeof AuthenticatedSettingsConnectorsConnectorIdRoute
+  AuthenticatedSettingsConnectorsNewRoute: typeof AuthenticatedSettingsConnectorsNewRoute
+  AuthenticatedSettingsConnectorsIndexRoute: typeof AuthenticatedSettingsConnectorsIndexRoute
 }
 
 const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteChildren =
@@ -1192,6 +1255,12 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsTelegramRoute: AuthenticatedSettingsTelegramRoute,
     AuthenticatedSettingsTemplatesRoute: AuthenticatedSettingsTemplatesRoute,
     AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+    AuthenticatedSettingsConnectorsConnectorIdRoute:
+      AuthenticatedSettingsConnectorsConnectorIdRoute,
+    AuthenticatedSettingsConnectorsNewRoute:
+      AuthenticatedSettingsConnectorsNewRoute,
+    AuthenticatedSettingsConnectorsIndexRoute:
+      AuthenticatedSettingsConnectorsIndexRoute,
   }
 
 const AuthenticatedSettingsRouteRouteWithChildren =

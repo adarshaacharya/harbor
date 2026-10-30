@@ -3,6 +3,7 @@ import {
   type ConfirmOrderBody,
   cancelOrderBody,
   confirmOrderBody,
+  type FulfillOrderBody,
   formatMoney,
   type OrderView,
   orderActionBody,
@@ -99,6 +100,12 @@ const actionForm = z.object({
     .pipe(confirmOrderBody.shape.deliveryFee.unwrap()),
   message: orderActionBody.shape.notify.unwrap().nullable(),
   reason: cancelOrderBody.shape.reason.unwrap(),
+  courier: z.string().max(80),
+  trackingNumber: z.string().max(120),
+  trackingUrl: z
+    .string()
+    .max(1000)
+    .refine((v) => !v.trim() || /^https?:\/\/\S+$/.test(v.trim()), 'Paste the courier’s tracking link (https://…)'),
 })
 
 function ActionForm({ order, action, onDone }: { order: OrderView; action: OrderAction; onDone: () => void }) {
@@ -107,7 +114,8 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
   const canMessage = Boolean(order.conversationId)
 
   const run = useMutation({
-    mutationFn: (body: CancelOrderBody | ConfirmOrderBody) => updateOrderStatus(order.id, action, body),
+    mutationFn: (body: CancelOrderBody | ConfirmOrderBody | FulfillOrderBody) =>
+      updateOrderStatus(order.id, action, body),
     onSuccess: (_, body) => {
       const first = orderCustomer(order).split(' ')[0]
       toast.success(
@@ -128,20 +136,34 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
       fee: String(order.deliveryFee || workspace?.deliveryFee || 0),
       message: null as string | null,
       reason: '',
+      courier: order.courier ?? '',
+      trackingNumber: order.trackingNumber ?? '',
+      trackingUrl: order.trackingUrl ?? '',
     },
     validators: { onChange: actionForm },
     onSubmit: ({ value }) => {
       const deliveryFee = Number(value.fee) || 0
-      const message = (value.message ?? defaultMessage(action, order, deliveryFee)).trim()
+      const tracking = {
+        courier: value.courier.trim() || undefined,
+        trackingNumber: value.trackingNumber.trim() || undefined,
+        trackingUrl: value.trackingUrl.trim() || undefined,
+      }
+      const message = (value.message ?? defaultMessage(action, order, deliveryFee, tracking)).trim()
       return run.mutateAsync({
         notify: value.notify && message ? message : undefined,
         ...(action === 'cancel' && { reason: value.reason.trim() || undefined }),
         ...(action === 'confirm' && { deliveryFee }),
+        ...(action === 'fulfill' && tracking),
       })
     },
   })
   const deliveryFee = Number(useStore(form.store, (s) => s.values.fee)) || 0
   const notify = useStore(form.store, (s) => s.values.notify)
+  const tracking = useStore(form.store, (s) => ({
+    courier: s.values.courier,
+    trackingNumber: s.values.trackingNumber,
+    trackingUrl: s.values.trackingUrl,
+  }))
   const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
 
   return (
@@ -185,6 +207,26 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
               }}
             </form.Field>
           )}
+          {action === 'fulfill' && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <form.AppField name="courier">
+                {(field) => <field.TextField label="Courier" placeholder="Optional, e.g. DHL, Pathao" maxLength={80} />}
+              </form.AppField>
+              <form.AppField name="trackingNumber">
+                {(field) => <field.TextField label="Tracking number" placeholder="Optional" maxLength={120} />}
+              </form.AppField>
+              <form.AppField name="trackingUrl">
+                {(field) => (
+                  <field.TextField
+                    label="Tracking link"
+                    className="sm:col-span-2"
+                    placeholder="Optional · the courier’s tracking page"
+                    description="The AI shares it when the customer asks where their order is."
+                  />
+                )}
+              </form.AppField>
+            </div>
+          )}
           {action === 'cancel' && (
             <form.AppField name="reason">
               {(field) => (
@@ -218,8 +260,8 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
                   <Field data-invalid={invalid}>
                     <Textarea
                       aria-label="Message to the customer"
-                      rows={action === 'confirm' ? 8 : 3}
-                      value={field.state.value ?? defaultMessage(action, order, deliveryFee)}
+                      rows={action === 'confirm' ? 8 : action === 'fulfill' ? 5 : 3}
+                      value={field.state.value ?? defaultMessage(action, order, deliveryFee, tracking)}
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
                       aria-invalid={invalid}
