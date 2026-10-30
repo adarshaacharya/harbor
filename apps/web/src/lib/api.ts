@@ -24,6 +24,7 @@ import type {
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
+  CatalogActivity,
   CatalogState,
   CatalogSyncRun,
   ChatReview,
@@ -89,6 +90,7 @@ import type {
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
+  RevealedKeys,
   RoutineBody,
   RoutineItem,
   RoutineRunItem,
@@ -346,6 +348,13 @@ export const catalogRunsQuery = queryOptions({
   queryKey: ['catalog-source', 'runs'],
   queryFn: () => request<CatalogSyncRun[]>('/catalog-source/runs'),
 })
+export const catalogActivityQuery = (kind: string) =>
+  queryOptions({
+    queryKey: ['catalog-source', 'activity', kind],
+    queryFn: () => request<CatalogActivity>(`/catalog-source/activity${kind === 'all' ? '' : `?kind=${kind}`}`),
+  })
+export const revealStoreKeys = (password: string) =>
+  request<RevealedKeys>('/catalog-source/reveal', { method: 'POST', body: JSON.stringify({ password }) })
 export const previewWooStore = (body: WooConnectBody) =>
   request<SheetPreview>('/catalog-source/woo/preview', { method: 'POST', body: JSON.stringify(body) })
 export const connectWooStore = (body: WooConnectBody) =>

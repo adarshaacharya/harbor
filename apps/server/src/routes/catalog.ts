@@ -8,6 +8,7 @@ import {
   googleAuthUrl,
   googlePickerConfig,
   googleReady,
+  logCatalogEvent,
   previewGoogleSheet,
   previewSheetLink,
   previewWooStore,
@@ -19,9 +20,22 @@ import {
   wooBaseUrl,
   wooFetch,
 } from '@omni/connectors'
-import { catalogSources, catalogSyncRuns, type Db, decryptSecret, desc, encryptSecret, eq, sql } from '@omni/db'
+import {
+  and,
+  catalogEvents,
+  catalogSources,
+  catalogSyncRuns,
+  type Db,
+  decryptSecret,
+  desc,
+  encryptSecret,
+  eq,
+  getWorkspace,
+  sql,
+} from '@omni/db'
 import { publicUrl } from '@omni/env'
 import {
+  type CatalogActivity,
   type CatalogState,
   type CatalogSyncJob,
   type CatalogSyncRun,
@@ -31,18 +45,24 @@ import {
   parseCsv,
   pickSheetBody,
   QUEUES,
+  type RevealedKeys,
   readProductRows,
+  revealKeysBody,
   sheetLinkBody,
   wooConnectBody,
 } from '@omni/shared'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
-import type { AuthEnv } from '../auth.ts'
+import { type AuthEnv, auth } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { rateLimit } from '../rate-limit.ts'
 
 type Source = typeof catalogSources.$inferSelect
 
+const revealLimit = rateLimit({ windowMs: 10 * 60_000, max: 5 })
+
+const keyHint = (key: string) => `${key.slice(0, 3)}…${key.slice(-4)}`
 const wooCredentials = (row: Source) => JSON.parse(decryptSecret(row.credentialsEncrypted)) as WooCredentials
 
 /**
@@ -107,6 +127,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
             : null,
       writeOrders: row.writeOrders,
       instantUpdates: row.kind === 'woocommerce' && Boolean(wooCredentials(row).webhooks),
+      keyHint: row.kind === 'woocommerce' ? keyHint(wooCredentials(row).key) : null,
       lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
       lastError: row.lastError,
       products: rows[0]?.products ?? 0,
@@ -133,7 +154,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.get('/', can('read', 'Workspace'), async (c) => c.json(await state()))
 
   app.post('/woo/preview', can('update', 'Workspace'), zValidator('json', wooConnectBody), async (c) =>
-    guarded(c, async () => c.json(await previewWooStore(c.req.valid('json')))),
+    guarded(c, async () => c.json(await previewWooStore(c.req.valid('json'), (await getWorkspace(db)).currency))),
   )
 
   // Connects a WooCommerce store (replacing any sheet), then syncs. The keys are stored encrypted.
@@ -165,9 +186,75 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           .set({ credentialsEncrypted: encryptSecret(JSON.stringify({ ...store, webhooks } satisfies WooCredentials)) })
           .where(eq(catalogSources.id, row.id))
       }
+      await logCatalogEvent(db, {
+        sourceId: row.id,
+        kind: 'connection',
+        title: existing?.kind === 'woocommerce' ? 'Keys changed' : 'Store connected',
+        detail: webhooks
+          ? `${values.title} · changes arrive within seconds`
+          : `${values.title} · changes arrive every 15 minutes`,
+      })
       await queue(row.id)
       return c.json(await state())
     })
+  })
+
+  // The store's saved keys, shown once the owner types their password again (like GitHub's sudo mode). Never part
+  // of the page; not cached; tried at most 5 times in 10 minutes; each look is written to Activity.
+  app.post('/reveal', can('update', 'Workspace'), zValidator('json', revealKeysBody), async (c) => {
+    const user = c.get('user')
+    if (!revealLimit(user.id)) return c.json({ error: 'Too many tries. Wait a few minutes.' }, 429)
+    const row = await current()
+    if (row?.kind !== 'woocommerce') return c.json({ error: 'No store connected' }, 404)
+    const checked = await auth.api
+      .verifyPassword({ body: { password: c.req.valid('json').password }, headers: c.req.raw.headers })
+      .then(
+        () => true,
+        () => false,
+      )
+    if (!checked) return c.json({ error: 'Wrong password' }, 403)
+    const creds = wooCredentials(row)
+    await logCatalogEvent(db, { sourceId: row.id, kind: 'connection', title: 'Keys viewed', detail: `By ${user.name}` })
+    c.header('Cache-Control', 'no-store')
+    return c.json({ key: creds.key, secret: creds.secret } satisfies RevealedKeys)
+  })
+
+  // The source's activity feed: newest first, optionally one kind.
+  app.get('/activity', can('read', 'Workspace'), async (c) => {
+    const row = await current()
+    if (!row) return c.json({ events: [], orders: 0, currency: null } satisfies CatalogActivity)
+    const kind = c.req.query('kind')
+    const kinds = ['sync', 'product', 'order', 'connection'] as const
+    const filter =
+      kind === 'problems'
+        ? eq(catalogEvents.level, 'error')
+        : kinds.find((k) => k === kind)
+          ? eq(catalogEvents.kind, kind as (typeof kinds)[number])
+          : undefined
+    const events = await db
+      .select()
+      .from(catalogEvents)
+      .where(and(eq(catalogEvents.sourceId, row.id), filter))
+      .orderBy(desc(catalogEvents.createdAt))
+      .limit(100)
+    const { rows } = await db.execute<{ orders: number; currency: string | null }>(sql`select
+      (select count(distinct order_id)::int from catalog_events where source_id = ${row.id} and order_id is not null) as orders,
+      (select currency from products where source_id = ${row.id} and active limit 1) as currency`)
+    return c.json({
+      events: events.map((e) => ({
+        id: e.id,
+        kind: e.kind,
+        level: e.level,
+        title: e.title,
+        detail: e.detail,
+        changes: e.changes,
+        runId: e.runId,
+        orderId: e.orderId,
+        createdAt: e.createdAt.toISOString(),
+      })),
+      orders: rows[0]?.orders ?? 0,
+      currency: rows[0]?.currency ?? null,
+    } satisfies CatalogActivity)
   })
 
   app.post('/link/preview', can('update', 'Workspace'), zValidator('json', sheetLinkBody), async (c) =>

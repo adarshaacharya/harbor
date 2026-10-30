@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils'
 import { SidebarNav } from './components/sidebar-nav'
 
 /** Pages with a live preview beside the form get more room. */
-const WIDE = ['/settings/payments']
+const WIDE = ['/settings/payments', '/settings/connectors/woocommerce', '/settings/connectors/sheet']
 
 export function Settings() {
   const wide = WIDE.includes(useLocation({ select: (l) => l.pathname }))

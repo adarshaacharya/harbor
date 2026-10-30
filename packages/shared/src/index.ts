@@ -2176,6 +2176,10 @@ export const sheetLinkBody = z.object({
 })
 export type SheetLinkBody = z.infer<typeof sheetLinkBody>
 
+/** Showing a store's saved keys asks for the owner's password again. */
+export const revealKeysBody = z.object({ password: z.string().min(1, 'Your password').max(200) })
+export type RevealedKeys = { key: string; secret: string }
+
 /** A WooCommerce store: its address and REST keys (WooCommerce → Settings → Advanced → REST API, Read/Write). */
 export const wooConnectBody = z.object({
   url: z.string().trim().min(4, 'Your store’s address').max(300),
@@ -2227,6 +2231,26 @@ export type CatalogSyncRun = {
   finishedAt: string | null
 }
 
+/** One line in a products source's activity feed. */
+export type CatalogEvent = {
+  id: string
+  kind: 'sync' | 'product' | 'order' | 'connection'
+  level: 'info' | 'error'
+  title: string
+  detail: string | null
+  changes: string[]
+  runId: string | null
+  orderId: string | null
+  createdAt: string
+}
+export type CatalogActivity = {
+  events: CatalogEvent[]
+  /** Orders this source has handled (sent to the store, or written to the sheet). */
+  orders: number
+  /** The currency its products are priced in. */
+  currency: string | null
+}
+
 export type CatalogSourceItem = {
   id: string
   /** Signed in with Google (reads and writes back), a pasted sheet link (reads only), or a WooCommerce store. */
@@ -2241,6 +2265,8 @@ export type CatalogSourceItem = {
   writeOrders: boolean
   /** A store whose changes arrive within seconds (its webhooks reach this app), not only every 15 minutes. */
   instantUpdates: boolean
+  /** A connected store's consumer key by its ends ("ck_…6217"), so the owner can tell which key it is. */
+  keyHint: string | null
   lastSyncAt: string | null
   lastError: string | null
   /** Products it currently shows to the AI. */

@@ -15,19 +15,21 @@ import {
   sql,
 } from '@omni/db'
 import { MAX_SYNC_PRODUCTS, productKey, readProductRows, type SheetProduct, variantKey } from '@omni/shared'
+import { logCatalogEvent } from './activity.ts'
 import { ConnectorProblem } from './errors.ts'
 import { readSourceRows } from './google-sheets/read.ts'
 import { fetchImages } from './images.ts'
 import type { WooStore } from './woocommerce/api.ts'
-import { readWooCatalog, readWooProduct, UNTRACKED_IN_STOCK } from './woocommerce/catalog.ts'
+import { readWooCatalog, readWooProduct, UNTRACKED_IN_STOCK, wooCurrency } from './woocommerce/catalog.ts'
 
 type Source = typeof catalogSources.$inferSelect
 
 /** The source's products, whatever it is: a sheet's rows, or a store's catalogue. `rows` stands in for a sheet. */
-async function readCatalog(source: Source, rows?: string[][]) {
+async function readCatalog(source: Source, shopCurrency: string, rows?: string[][]) {
   if (source.kind === 'woocommerce' && !rows) {
     const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
     const read = await readWooCatalog(store, MAX_SYNC_PRODUCTS)
+    const currency = await wooCurrency(store)
     const untracked = read.products.some((p) => p.variants.some((v) => v.stock === UNTRACKED_IN_STOCK))
     return {
       products: read.products,
@@ -36,7 +38,9 @@ async function readCatalog(source: Source, rows?: string[][]) {
         ...(untracked
           ? [`Stock the store doesn’t count shows as ${UNTRACKED_IN_STOCK} while it’s marked in stock`]
           : []),
+        ...(currency !== shopCurrency ? [`The store prices in ${currency}, so its products do too`] : []),
       ],
+      currency,
       error: read.products.length === 0 ? 'The store has no published products with a price.' : undefined,
       hasPhotos: true,
       where: 'store',
@@ -48,6 +52,7 @@ async function readCatalog(source: Source, rows?: string[][]) {
     problems: read.skipped.map((s) => `Row ${s.row}: ${s.reason.toLowerCase()}`),
     error: read.error,
     hasPhotos: read.found.includes('photo'),
+    currency: shopCurrency,
     where: 'sheet',
   }
 }
@@ -64,7 +69,15 @@ async function applyItems(
   sourceId: string,
   items: SheetProduct[],
   mine: Product[],
-  options: { hasPhotos: boolean; counts: Counts; problems: string[]; hideRest: boolean },
+  options: {
+    hasPhotos: boolean
+    counts: Counts
+    problems: string[]
+    hideRest: boolean
+    currency: string
+    /** Filled with what changed, one line each, for the activity feed. */
+    changes: string[]
+  },
 ) {
   // Stores match products by their own id; sheets by name.
   const keyOf = (item: SheetProduct) => item.externalId ?? productKey(item.name)
@@ -92,7 +105,12 @@ async function applyItems(
     }
     if (current) claimed.add(current.id)
     const hash = hashOf(item)
-    if (current?.sourceId === sourceId && current.syncState?.hash === hash && !current.syncState.removed) {
+    if (
+      current?.sourceId === sourceId &&
+      current.syncState?.hash === hash &&
+      current.currency === options.currency &&
+      !current.syncState.removed
+    ) {
       options.counts.unchanged++
       return []
     }
@@ -110,7 +128,7 @@ async function applyItems(
       options.problems.push(`${w.item.name}: ${missed} photo link${missed > 1 ? 's' : ''} couldn’t be opened`)
   }
 
-  const { currency } = await getWorkspace(db)
+  const { currency } = options
   await db.transaction(async (tx) => {
     for (const w of work) {
       const values = {
@@ -124,8 +142,12 @@ async function applyItems(
         ...(w.refetch ? { images: photos.get(w.key) ?? [] } : {}),
       }
       let productId: string
+      const { changes } = options
+      const size = (label: string) => (label === 'Default' ? w.item.name : `${w.item.name} · ${label}`)
       if (w.current) {
         productId = w.current.id
+        if (w.current.syncState?.removed) changes.push(`${w.item.name}: shown again`)
+        else if (w.current.name !== w.item.name) changes.push(`${w.current.name}: renamed to ${w.item.name}`)
         await tx
           .update(products)
           .set({ ...values, ...(w.current.syncState?.removed ? { active: true } : {}) })
@@ -136,6 +158,7 @@ async function applyItems(
         if (!created) throw new Error('product insert failed')
         productId = created.id
         options.counts.added++
+        changes.push(`${w.item.name}: added`)
       }
 
       const existing = await tx.select().from(productVariants).where(eq(productVariants.productId, productId))
@@ -159,15 +182,22 @@ async function applyItems(
         const known = byVariant.get(key) ?? (loose && !kept.has(loose.id) ? loose : undefined)
         if (known) {
           kept.add(known.id)
+          if (known.price !== v.price) changes.push(`${size(v.label)}: price ${known.price} → ${v.price}`)
+          if (known.stock !== v.stock) changes.push(`${size(v.label)}: stock ${known.stock} → ${v.stock}`)
           await tx.update(productVariants).set(row).where(eq(productVariants.id, known.id))
-        } else await tx.insert(productVariants).values({ ...row, productId })
+        } else {
+          if (w.current) changes.push(`${size(v.label)}: new size`)
+          await tx.insert(productVariants).values({ ...row, productId })
+        }
       }
+      for (const v of existing) if (!kept.has(v.id)) changes.push(`${size(v.label)}: removed`)
       const gone = existing.filter((v) => !kept.has(v.id)).map((v) => v.id)
       if (gone.length) await tx.delete(productVariants).where(inArray(productVariants.id, gone))
     }
 
     const hide = options.hideRest ? mine.filter((p) => !claimed.has(p.id) && !p.syncState?.removed) : []
     for (const p of hide) {
+      options.changes.push(`${p.name}: hidden, no longer there`)
       await tx
         .update(products)
         .set({ active: false, syncState: { hash: '', imageUrls: [], ...p.syncState, removed: true } })
@@ -182,6 +212,16 @@ const STALE_RUN_MS = 15 * 60_000
 
 const hashOf = (p: SheetProduct) => createHash('sha256').update(JSON.stringify(p)).digest('hex').slice(0, 32)
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+/** "16 added · 2 updated", or "No changes". */
+function syncTitle(c: Counts) {
+  const parts = [
+    c.added && `${c.added} added`,
+    c.updated && `${c.updated} updated`,
+    c.hidden && `${c.hidden} hidden`,
+  ].filter(Boolean)
+  return parts.length ? `Synced · ${parts.join(' · ')}` : 'Synced · no changes'
+}
 
 type Counts = { added: number; updated: number; unchanged: number; hidden: number; photos: number }
 
@@ -222,9 +262,19 @@ export async function syncCatalog(
   if (!run) throw new Error('sync run insert failed')
   const counts: Counts = { added: 0, updated: 0, unchanged: 0, hidden: 0, photos: 0 }
   const problems: string[] = []
+  const changes: string[] = []
 
   const finish = async (error: string | null) => {
     const finishedAt = new Date()
+    await logCatalogEvent(db, {
+      sourceId,
+      kind: 'sync',
+      level: error ? 'error' : 'info',
+      title: error ? 'Sync failed' : syncTitle(counts),
+      detail: error ?? (problems.length ? problems.slice(0, 3).join(' · ') : null),
+      changes,
+      runId: run.id,
+    })
     await db
       .update(catalogSyncRuns)
       .set({ status: error ? 'failed' : 'ok', counts, problems: problems.slice(0, 50), error, finishedAt })
@@ -238,7 +288,8 @@ export async function syncCatalog(
 
   try {
     if (!options.rows && !source.externalId) return await finish('Pick a sheet first.')
-    const read = await readCatalog(source, options.rows)
+    const { currency } = await getWorkspace(db)
+    const read = await readCatalog(source, currency, options.rows)
     problems.push(...read.problems)
     if (read.products.length === 0) return await finish(read.error ?? `No products found in this ${read.where}.`)
     if (read.error) problems.unshift(read.error)
@@ -252,7 +303,14 @@ export async function syncCatalog(
         `The ${read.where} now has ${read.products.length} products, down from ${shown}. If that’s right, press Sync now.`,
       )
     }
-    await applyItems(db, sourceId, read.products, mine, { hasPhotos, counts, problems, hideRest: true })
+    await applyItems(db, sourceId, read.products, mine, {
+      hasPhotos,
+      counts,
+      problems,
+      hideRest: true,
+      currency: read.currency,
+      changes,
+    })
     return await finish(null)
   } catch (err) {
     if (!(err instanceof ConnectorProblem)) console.error('[catalog-sync]', sourceId, err)
@@ -264,7 +322,12 @@ export async function syncCatalog(
  * Brings one WooCommerce product up to date, from its webhook or right before an order. A product gone from the
  * store (deleted, unpublished, no price) is hidden. Run inside the shop.
  */
-export async function syncWooProduct(db: Db, sourceId: string, wooProductId: string) {
+export async function syncWooProduct(
+  db: Db,
+  sourceId: string,
+  wooProductId: string,
+  via: 'webhook' | 'order' = 'webhook',
+) {
   const [source] = await db.select().from(catalogSources).where(eq(catalogSources.id, sourceId))
   if (source?.kind !== 'woocommerce' || !source.enabled) return
   const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
@@ -275,6 +338,12 @@ export async function syncWooProduct(db: Db, sourceId: string, wooProductId: str
       .from(products)
       .where(and(eq(products.sourceId, sourceId), eq(products.externalId, wooProductId)))
     if (gone && !gone.syncState?.removed) {
+      await logCatalogEvent(db, {
+        sourceId,
+        kind: 'product',
+        title: `${gone.name} hidden`,
+        detail: 'Deleted or unpublished in the store',
+      })
       await db
         .update(products)
         .set({ active: false, syncState: { hash: '', imageUrls: [], ...gone.syncState, removed: true } })
@@ -292,7 +361,24 @@ export async function syncWooProduct(db: Db, sourceId: string, wooProductId: str
       ),
     )
   const counts: Counts = { added: 0, updated: 0, unchanged: 0, hidden: 0, photos: 0 }
-  await applyItems(db, sourceId, [item], mine, { hasPhotos: true, counts, problems, hideRest: false })
+  const changes: string[] = []
+  await applyItems(db, sourceId, [item], mine, {
+    hasPhotos: true,
+    counts,
+    problems,
+    hideRest: false,
+    currency: await wooCurrency(store),
+    changes,
+  })
+  if (changes.length) {
+    await logCatalogEvent(db, {
+      sourceId,
+      kind: 'product',
+      title: `${item.name} ${counts.added ? 'added' : 'updated'}`,
+      detail: via === 'order' ? 'Checked before an order' : 'From the store, just now',
+      changes,
+    })
+  }
   await db.update(catalogSources).set({ lastSyncAt: new Date() }).where(eq(catalogSources.id, sourceId))
 }
 
@@ -313,7 +399,7 @@ export async function refreshStoreStock(db: Db, variantIds: string[]) {
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(and(inArray(productVariants.id, variantIds), eq(products.sourceId, source.id)))
   const ids = rows.flatMap((r) => (r.externalId ? [r.externalId] : [])).slice(0, 10)
-  const refresh = Promise.all(ids.map((id) => syncWooProduct(db, source.id, id)))
+  const refresh = Promise.all(ids.map((id) => syncWooProduct(db, source.id, id, 'order')))
   await Promise.race([refresh, new Promise((resolve) => setTimeout(resolve, LIVE_STOCK_MS))]).catch((err) => {
     if (!(err instanceof ConnectorProblem)) console.error('[live-stock]', err)
   })

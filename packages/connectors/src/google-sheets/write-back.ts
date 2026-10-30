@@ -1,5 +1,6 @@
 import { catalogSources, type Db, eq, inArray, orderItems, orders, products, productVariants } from '@omni/db'
 import { type CatalogPushJob, productKey, sheetColumns, variantKey } from '@omni/shared'
+import { logCatalogEvent } from '../activity.ts'
 import { ConnectorProblem } from '../errors.ts'
 import { pushWooOrder } from '../woocommerce/orders.ts'
 import { addTab, appendRows, columnLetter, getSpreadsheet, readTab, writeCells } from './api.ts'
@@ -118,6 +119,13 @@ export async function pushOrder(db: Db, job: CatalogPushJob) {
       if (changes.length) {
         const { cells } = stockUpdates(await readTab(token, source.externalId, tab), changes)
         await writeCells(token, source.externalId, tab, cells)
+        await logCatalogEvent(db, {
+          sourceId: source.id,
+          kind: 'order',
+          orderId: order.id,
+          title: `Order #${order.number}: stock ${sign < 0 ? 'taken off' : 'put back'} in the sheet`,
+          detail: items.map((i) => `${i.quantity}× ${i.productName}`).join(', '),
+        })
       }
     }
     if (source.writeOrders) {
@@ -136,9 +144,24 @@ export async function pushOrder(db: Db, job: CatalogPushJob) {
       } else {
         await appendRows(token, source.externalId, ORDERS_TAB, [row])
       }
+      await logCatalogEvent(db, {
+        sourceId: source.id,
+        kind: 'order',
+        orderId: order.id,
+        title: `Order #${order.number} ${at > 0 ? 'updated' : 'added'} in the Orders tab`,
+        detail: order.status,
+      })
     }
   } catch (err) {
     if (err instanceof ConnectorProblem) {
+      await logCatalogEvent(db, {
+        sourceId: source.id,
+        kind: 'order',
+        level: 'error',
+        orderId: order.id,
+        title: `Order #${order.number} didn’t reach the sheet`,
+        detail: `${err.message} It will try again.`,
+      })
       await db
         .update(catalogSources)
         .set({ lastError: `Order #${order.number} didn’t reach the sheet: ${err.message}` })

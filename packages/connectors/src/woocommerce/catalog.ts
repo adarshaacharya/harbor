@@ -44,6 +44,16 @@ const plain = (html: string) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
+/** "Red", but "Logo: Yes" where the option alone says nothing. */
+const optionLabel = (a: { name: string; option: string }) =>
+  /^(yes|no|true|false|on|off)$/i.test(a.option.trim()) ? `${a.name}: ${a.option}` : a.option
+
+/** The currency the store prices in (WooCommerce → Settings → General). */
+export async function wooCurrency(store: WooStore) {
+  const { data } = await wooFetch<{ code: string }>(store, 'data/currencies/current')
+  return data.code.toUpperCase()
+}
+
 const priceOf = (p: { price: string; regular_price: string }) => Number(p.price || p.regular_price)
 function stockOf(p: { manage_stock: boolean | 'parent'; stock_quantity: number | null; stock_status: string }) {
   if (p.manage_stock === true && p.stock_quantity != null) return Math.max(0, p.stock_quantity)
@@ -79,7 +89,7 @@ async function toItem(store: WooStore, p: WooProduct, problems: string[]): Promi
       return [
         {
           externalId: String(v.id),
-          label: (v.attributes.map((a) => a.option).join(' / ') || 'Default').slice(0, 80),
+          label: (v.attributes.map(optionLabel).join(' / ') || 'Default').slice(0, 80),
           price,
           stock: stockOf(
             v.manage_stock === 'parent' ? { ...v, manage_stock: p.manage_stock, stock_quantity: p.stock_quantity } : v,
@@ -133,9 +143,10 @@ export async function readWooCatalog(store: WooStore, max: number) {
 }
 
 /** What a store holds, before connecting it: the product count and the first few as they will be added. */
-export async function previewWooStore(store: WooStore) {
+export async function previewWooStore(store: WooStore, shopCurrency: string) {
   const { total } = await wooFetch<unknown[]>(store, 'products?status=publish&per_page=1')
   const first = await readWooCatalog(store, 20)
+  const currency = await wooCurrency(store)
   return {
     title: new URL(store.url.startsWith('http') ? store.url : `https://${store.url}`).hostname,
     tabs: [],
@@ -145,7 +156,12 @@ export async function previewWooStore(store: WooStore) {
     found: [],
     sample: first.products.slice(0, 5),
     skipped: first.problems.slice(0, 20).map((reason, i) => ({ row: i + 1, reason })),
-    error: total === 0 ? 'The store has no published products.' : null,
+    error:
+      total === 0
+        ? 'The store has no published products.'
+        : currency !== shopCurrency
+          ? `The store prices in ${currency} and this shop in ${shopCurrency}. Its products keep ${currency} prices.`
+          : null,
   }
 }
 

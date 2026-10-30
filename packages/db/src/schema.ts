@@ -1039,6 +1039,31 @@ export const catalogSyncRuns = pgTable(
   (t) => [index('catalog_sync_runs_source_idx').on(t.sourceId, t.startedAt)],
 )
 
+/**
+ * What a products source did, for the owner's activity feed: syncs (with what changed), single products updated by
+ * the store's webhooks or the stock check before an order, orders sent to the store, connection changes, failures.
+ */
+export const catalogEvents = pgTable(
+  'catalog_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => catalogSources.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'sync' | 'product' | 'order' | 'connection'>().notNull(),
+    level: text('level').$type<'info' | 'error'>().notNull().default('info'),
+    title: text('title').notNull(),
+    detail: text('detail'),
+    /** What changed, one line each ("Hoodie · Blue: stock 99 → 3"), at most 200. */
+    changes: jsonb('changes').$type<string[]>().notNull().default([]),
+    runId: uuid('run_id').references(() => catalogSyncRuns.id, { onDelete: 'set null' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('catalog_events_source_idx').on(t.sourceId, t.createdAt)],
+)
+
 /** Every call the AI made to a connector's tool. */
 export const connectorCalls = pgTable(
   'connector_calls',

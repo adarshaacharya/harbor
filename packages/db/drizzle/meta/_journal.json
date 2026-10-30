@@ -526,6 +526,13 @@
       "when": 1793375415340,
       "tag": "0074_many_mister_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1793387580778,
+      "tag": "0075_legal_silvermane",
+      "breakpoints": true
     }
   ]
 }

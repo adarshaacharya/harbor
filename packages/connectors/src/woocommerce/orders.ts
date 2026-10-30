@@ -10,6 +10,7 @@ import {
   productVariants,
 } from '@omni/db'
 import type { CatalogPushJob } from '@omni/shared'
+import { logCatalogEvent } from '../activity.ts'
 import { ConnectorProblem } from '../errors.ts'
 import { type WooStore, wooFetch } from './api.ts'
 
@@ -82,17 +83,37 @@ export async function pushWooOrder(db: Db, source: Source, job: CatalogPushJob) 
         .update(orders)
         .set({ externalOrderId: String(data.id) })
         .where(eq(orders.id, order.id))
+      await logCatalogEvent(db, {
+        sourceId: source.id,
+        kind: 'order',
+        orderId: order.id,
+        title: `Order #${order.number} sent to the store`,
+        detail: `Store order #${data.number} · ${items.map((i) => `${i.quantity}× ${i.productName}`).join(', ')}`,
+      })
       return
     }
     if (!order.externalOrderId) return
     const status = job.event === 'order.fulfilled' ? 'completed' : job.event === 'order.cancelled' ? 'cancelled' : null
-    if (status) {
-      await wooFetch(store, `orders/${order.externalOrderId}`, { method: 'PUT', body: { status } })
-    } else if (job.event === 'order.paid') {
-      await wooFetch(store, `orders/${order.externalOrderId}`, { method: 'PUT', body: { set_paid: true } })
+    const body = status ? { status } : job.event === 'order.paid' ? { set_paid: true } : null
+    if (body) {
+      await wooFetch(store, `orders/${order.externalOrderId}`, { method: 'PUT', body })
+      await logCatalogEvent(db, {
+        sourceId: source.id,
+        kind: 'order',
+        orderId: order.id,
+        title: `Order #${order.number} marked ${status ?? 'paid'} in the store`,
+      })
     }
   } catch (err) {
     if (err instanceof ConnectorProblem) {
+      await logCatalogEvent(db, {
+        sourceId: source.id,
+        kind: 'order',
+        level: 'error',
+        orderId: order.id,
+        title: `Order #${order.number} didn’t reach the store`,
+        detail: `${err.message} It will try again.`,
+      })
       await db
         .update(catalogSources)
         .set({ lastError: `Order #${order.number} didn’t reach the store: ${err.message}` })

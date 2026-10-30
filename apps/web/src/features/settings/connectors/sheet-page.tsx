@@ -1,21 +1,16 @@
-import {
-  type CatalogSourceItem,
-  type CatalogSyncRun,
-  formatMoney,
-  parseCsv,
-  type SheetPreview,
-  sheetLinkBody,
-} from '@omni/shared'
+import { type CatalogSourceItem, formatMoney, parseCsv, type SheetPreview, sheetLinkBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { format, formatDistanceToNowStrict } from 'date-fns'
+import { formatDistanceToNowStrict } from 'date-fns'
 import {
   ArrowLeft,
-  ChevronRight,
+  CircleHelp,
   Download,
   ExternalLink,
+  Link2,
   MoreHorizontal,
   RefreshCw,
+  Table2,
   Trash2,
   TriangleAlert,
 } from 'lucide-react'
@@ -33,9 +28,17 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -59,6 +62,7 @@ import {
 import { cn } from '@/lib/utils'
 import { SettingsBox } from '../components/content-section'
 import { pickSpreadsheet } from './google-picker'
+import { Runs } from './sync-history'
 
 /** "142 products · synced 3 min ago", or what it's doing now. */
 /** Where synced products come from, as the owner calls it. */
@@ -115,9 +119,7 @@ export function SheetPage() {
         ) : (
           <>
             <Title />
-            <p className="text-pretty text-muted-foreground">
-              Sell from the sheet you already keep. Products sync in every 15 minutes.
-            </p>
+            <p className="text-pretty text-muted-foreground">Sell from the sheet you already keep.</p>
           </>
         )}
       </div>
@@ -127,7 +129,7 @@ export function SheetPage() {
             {store && (
               <p className="flex gap-1.5 text-warning-foreground">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                Connecting a sheet replaces your WooCommerce store: products then come from the sheet.
+                Connecting a sheet replaces your WooCommerce store.
               </p>
             )}
             <Connect ready={Boolean(data?.googleReady)} />
@@ -144,52 +146,132 @@ export function SheetPage() {
   )
 }
 
+/** Two ways in, side by side; only the chosen one's form shows. */
 function Connect({ ready }: { ready: boolean }) {
+  const [way, setWay] = useState<'link' | 'google'>('link')
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <section className="flex flex-col gap-2.5">
-        <h3 className="text-[13px] font-semibold text-foreground">Paste your sheet’s link</h3>
-        <LinkForm />
-      </section>
-      <section className="flex flex-col gap-2.5">
-        <h3 className="text-[13px] font-semibold text-foreground">Or connect with Google</h3>
-        <GoogleOffer ready={ready} />
-      </section>
+    <div className="flex max-w-2xl flex-col gap-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <WayCard
+          active={way === 'link'}
+          onPick={() => setWay('link')}
+          icon={<Link2 />}
+          title="Paste a link"
+          hint="Reads your products"
+        />
+        <WayCard
+          active={way === 'google'}
+          onPick={() => setWay('google')}
+          icon={<img src={sheetsLogo} alt="" className="h-4" />}
+          title="Sign in with Google"
+          hint="Also updates stock and adds orders"
+          badge={ready ? undefined : 'Not set up'}
+        />
+      </div>
+      {way === 'link' ? <LinkForm /> : <GoogleOffer ready={ready} />}
     </div>
   )
 }
 
-/** Connect with Google: what it adds over a pasted link, or why it can't be used yet on this install. */
-function GoogleOffer({ ready }: { ready: boolean }) {
+function WayCard(props: {
+  active: boolean
+  onPick: () => void
+  icon: React.ReactNode
+  title: string
+  hint: string
+  badge?: string
+}) {
   return (
-    <SettingsBox className="flex flex-col gap-3 px-4 py-3.5">
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-          <span className="font-medium text-foreground">Everything a link does, plus:</span>
-          <ul className="flex flex-col gap-0.5 text-muted-foreground">
-            <li>· Stock in the sheet goes down when you confirm an order</li>
-            <li>· Every order is added to an “Orders” tab</li>
-            <li>· The sheet stays private: you pick it, the app can’t see your other files</li>
-          </ul>
-        </span>
-        {ready ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={GOOGLE_CONNECT_URL}>Connect with Google</a>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" disabled>
-            Connect with Google
-          </Button>
-        )}
-      </div>
-      {!ready && (
-        <p className="flex gap-1.5 text-xs text-muted-foreground">
-          <TriangleAlert className="mt-px size-3.5 shrink-0" />
-          Not turned on for this app yet. Ask whoever set up the app to turn on Google; they’ll see it under Settings →
-          System.
-        </p>
+    <button
+      type="button"
+      aria-pressed={props.active}
+      onClick={props.onPick}
+      className={cn(
+        'flex items-start gap-3 rounded-[12px] border px-4 py-3 text-start transition-colors hover:bg-accent/40',
+        props.active && 'border-primary/50 bg-primary/4 ring-1 ring-primary/20',
       )}
-    </SettingsBox>
+    >
+      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground [&_svg]:size-4">
+        {props.icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-center gap-2 font-medium text-foreground">
+          {props.title}
+          {props.badge && (
+            <span className="rounded-full bg-muted px-1.5 py-px text-[11px] font-normal text-muted-foreground">
+              {props.badge}
+            </span>
+          )}
+        </span>
+        <span className="text-xs text-muted-foreground">{props.hint}</span>
+      </span>
+    </button>
+  )
+}
+
+/** Sign in with Google, or what to ask for when this install hasn't turned it on. */
+function GoogleOffer({ ready }: { ready: boolean }) {
+  if (!ready) {
+    return (
+      <p className="text-muted-foreground">
+        Ask whoever runs this app to turn on Google in <span className="text-foreground">Settings → System</span>.
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button asChild>
+        <a href={GOOGLE_CONNECT_URL}>
+          <img src={sheetsLogo} alt="" data-icon="inline-start" className="h-4" />
+          Connect with Google
+        </a>
+      </Button>
+      <p className="text-xs text-muted-foreground">You pick the sheet; the app can’t see your other files.</p>
+    </div>
+  )
+}
+
+/** Small help links under the link field: how to share the sheet, and what it should look like. */
+function SheetHelp() {
+  return (
+    <div className="flex flex-wrap items-center gap-4 text-xs">
+      <Popover>
+        <PopoverTrigger asChild>
+          <button type="button" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <CircleHelp className="size-3.5" />
+            How to share
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-72 text-[13px]">
+          <ol className="flex list-decimal flex-col gap-1.5 ps-4 text-muted-foreground marker:text-faint-foreground">
+            <li>
+              In Google Sheets, press <span className="text-foreground">Share</span>
+            </li>
+            <li>
+              Set it to <span className="text-foreground">Anyone with the link · Viewer</span>
+            </li>
+            <li>
+              <span className="text-foreground">Copy link</span> and paste it here
+            </li>
+          </ol>
+        </PopoverContent>
+      </Popover>
+      <Dialog>
+        <DialogTrigger asChild>
+          <button type="button" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Table2 className="size-3.5" />
+            Sheet format
+          </button>
+        </DialogTrigger>
+        <DialogContent className="text-[13px] sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>How your sheet should look</DialogTitle>
+            <DialogDescription>Only name and price are needed. Columns can be in any order.</DialogDescription>
+          </DialogHeader>
+          <SheetFormat />
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }
 
@@ -199,8 +281,7 @@ const TEMPLATE = parseCsv(TEMPLATE_CSV)
 export function SheetFormat() {
   const [header = [], ...rows] = TEMPLATE
   return (
-    <div className="flex flex-col gap-2.5 rounded-[10px] bg-sidebar p-3">
-      <span className="font-medium text-foreground">How your sheet should look</span>
+    <div className="flex flex-col gap-3">
       <div className="overflow-x-auto rounded-lg border bg-background">
         <table className="w-full text-xs">
           <thead>
@@ -231,7 +312,6 @@ export function SheetFormat() {
         </table>
       </div>
       <ul className="flex list-disc flex-col gap-0.5 ps-4 text-xs text-muted-foreground">
-        <li>Only name and price are needed. Columns can be in any order.</li>
         <li>The same name on several rows becomes one product with sizes.</li>
         <li>Other names work too: qty, rate, colour, image link.</li>
       </ul>
@@ -270,9 +350,6 @@ function LinkForm({ onDone }: { onDone?: () => void }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground">
-        In Google Sheets, choose Share → Anyone with the link → Viewer, then copy the link.
-      </p>
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
@@ -300,7 +377,7 @@ function LinkForm({ onDone }: { onDone?: () => void }) {
       </form>
       {url.trim() && !parsed.success && <p className="text-xs text-destructive">{parsed.error.issues[0]?.message}</p>}
       {error && <p className="text-destructive">{error.message}</p>}
-      {!shown && <SheetFormat />}
+      {!shown && <SheetHelp />}
       {shown && (
         <Preview
           data={shown}
@@ -643,79 +720,5 @@ export function Preview({
       </p>
       <div>{action}</div>
     </div>
-  )
-}
-
-/** What a sync changed, in a few words. */
-function runSummary(r: CatalogSyncRun) {
-  if (r.status === 'running') return 'Syncing…'
-  if (r.status === 'failed') return r.error ?? 'Failed'
-  const c = r.counts
-  const parts = [
-    c.added && `${c.added} added`,
-    c.updated && `${c.updated} updated`,
-    c.hidden && `${c.hidden} hidden`,
-    c.photos && `${c.photos} ${c.photos === 1 ? 'photo' : 'photos'}`,
-  ].filter(Boolean)
-  return parts.length ? parts.join(' · ') : 'No changes'
-}
-
-export function Runs({ syncing }: { syncing: boolean }) {
-  const { data: runs = [] } = useQuery({ ...catalogRunsQuery, refetchInterval: syncing ? 2000 : false })
-  return (
-    <section className="flex flex-col gap-2.5">
-      <h3 className="text-[13px] font-semibold text-foreground">Recent syncs</h3>
-      {runs.length === 0 ? (
-        <p className="text-muted-foreground">The first sync starts in a moment.</p>
-      ) : (
-        <SettingsBox className="divide-y">
-          {runs.map((r) => (
-            <RunRow key={r.id} run={r} />
-          ))}
-        </SettingsBox>
-      )}
-    </section>
-  )
-}
-
-function RunRow({ run: r }: { run: CatalogSyncRun }) {
-  const line = (
-    <>
-      <span
-        className={cn(
-          'size-1.5 shrink-0 rounded-full',
-          r.status === 'ok' ? 'bg-success' : r.status === 'failed' ? 'bg-destructive' : 'bg-faint-foreground',
-        )}
-      />
-      <span className={cn('min-w-0 flex-1 truncate text-foreground', r.status === 'failed' && 'text-destructive')}>
-        {runSummary(r)}
-        {r.problems.length > 0 && (
-          <span className="text-muted-foreground">
-            {' '}
-            · {r.problems.length} {r.problems.length === 1 ? 'note' : 'notes'}
-          </span>
-        )}
-      </span>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {r.trigger === 'manual' ? 'Sync now · ' : ''}
-        {format(new Date(r.startedAt), 'd MMM, HH:mm')}
-      </span>
-    </>
-  )
-  if (r.problems.length === 0) return <div className="flex items-center gap-3 px-4 py-2.5">{line}</div>
-  return (
-    <Collapsible>
-      <CollapsibleTrigger className="group flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-accent/60">
-        {line}
-        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <ul className="flex flex-col gap-1 px-4 pb-3 ps-[34px] text-xs text-muted-foreground">
-          {r.problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible>
   )
 }
