@@ -9,11 +9,21 @@ import {
   isSyncedProduct,
   listProducts,
   products,
+  productsSummary,
   productVariants,
+  queryProducts,
   SYNCED_PRODUCT_ERROR,
 } from '@omni/db'
-import { createProductBody, importProductsBody, updateProductBody, updateVariantBody, variantInput } from '@omni/shared'
+import {
+  createProductBody,
+  importProductsBody,
+  parseTableQuery,
+  updateProductBody,
+  updateVariantBody,
+  variantInput,
+} from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -21,6 +31,18 @@ export function productRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', async (c) => c.json(await listProducts(db)))
+
+  // The Products table: one page, filtered, searched and sorted in the database. `q` is the table query as JSON.
+  app.get(
+    '/table',
+    zValidator('query', z.object({ q: z.string().max(4000).optional(), stock: z.enum(['low', 'out']).optional() })),
+    async (c) => {
+      const { q, stock } = c.req.valid('query')
+      return c.json(await queryProducts(db, parseTableQuery(q), { stock }))
+    },
+  )
+
+  app.get('/summary', async (c) => c.json(await productsSummary(db)))
 
   app.post('/', can('create', 'Product'), zValidator('json', createProductBody), async (c) => {
     const { variants, ...product } = c.req.valid('json')

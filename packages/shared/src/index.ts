@@ -2134,6 +2134,23 @@ export function parseTableQuery(raw: string | undefined): TableQuery {
 
 export type TablePage<TRow, TTotals = undefined> = { rows: TRow[]; rowCount: number; totals?: TTotals }
 
+/** A size counts as low stock at this many or fewer left. */
+export const LOW_STOCK = 2
+
+/** The Products page's headline numbers and tab counts, over the whole catalogue. */
+export type ProductsSummary = {
+  products: number
+  hidden: number
+  variants: number
+  units: number
+  /** Sizes (not products) running low and sold out. */
+  lowVariants: number
+  outVariants: number
+  /** Products with at least one size low / sold out, for the tabs. */
+  lowProducts: number
+  outProducts: number
+}
+
 /** The Orders page's headline numbers, worked out over every order (not just the page shown). */
 export type OrdersSummary = {
   currency: string

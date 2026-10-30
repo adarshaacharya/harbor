@@ -30,6 +30,12 @@ const kindOf = (variant: FilterVariant | undefined): Kind | null =>
           : null
 
 type Condition = { value: FilterOperator; label: string; two?: boolean; none?: boolean }
+const LIST_CONDITIONS: Condition[] = [
+  { value: 'inArray', label: 'Is any of' },
+  { value: 'notInArray', label: 'Is none of' },
+  { value: 'isEmpty', label: 'Is empty', none: true },
+  { value: 'isNotEmpty', label: 'Isn’t empty', none: true },
+]
 const CONDITIONS: Record<Exclude<Kind, 'list'>, Condition[]> = {
   text: [
     { value: 'iLike', label: 'Contains' },
@@ -272,14 +278,13 @@ function FilterEditor<TData extends RowData>({
   const options = meta?.options ?? []
   const currentValues = current ? (Array.isArray(current.value) ? current.value : [current.value]) : []
 
-  // List columns: a checklist. Everything ticked (or nothing) means no filter.
-  const [ticked, setTicked] = React.useState<string[]>(
-    current?.operator === 'inArray' ? currentValues : options.map((o) => o.value),
-  )
+  // List columns: a checklist with "any of" / "none of". Everything ticked (or nothing) for "any of" is no filter.
+  const listed = current?.operator === 'inArray' || current?.operator === 'notInArray'
+  const [ticked, setTicked] = React.useState<string[]>(listed ? currentValues : options.map((o) => o.value))
   const [find, setFind] = React.useState('')
   const idBase = React.useId()
   // Other columns: one condition.
-  const conditions = kind === 'list' ? [] : CONDITIONS[kind]
+  const conditions = kind === 'list' ? LIST_CONDITIONS : CONDITIONS[kind]
   const [operator, setOperator] = React.useState<FilterOperator>(
     current && conditions.some((c) => c.value === current.operator) ? current.operator : (conditions[0]?.value ?? 'eq'),
   )
@@ -296,9 +301,11 @@ function FilterEditor<TData extends RowData>({
   })
 
   function apply() {
-    if (kind === 'list') {
+    if (kind === 'list' && !condition?.none) {
       const all = ticked.length === 0 || ticked.length === options.length
-      setColumnFilter(column, all ? null : item('inArray', ticked))
+      const none = operator === 'notInArray'
+      // "None of" everything would hide every row; "any of" everything filters nothing.
+      setColumnFilter(column, ticked.length === 0 || (!none && all) ? null : item(operator, ticked))
     } else if (condition?.none) {
       setColumnFilter(column, item(operator, ''))
     } else if (condition?.two) {
@@ -334,6 +341,20 @@ function FilterEditor<TData extends RowData>({
   return (
     <div className={cn('flex flex-col gap-2 p-2.5', bordered && 'border-t')}>
       {kind === 'list' && (
+        <Select value={operator} onValueChange={(v) => setOperator(v as FilterOperator)}>
+          <SelectTrigger size="sm" className="h-8 w-full text-[13px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {conditions.map((c) => (
+              <SelectItem key={c.value} value={c.value} className="text-[13px]">
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {kind === 'list' && !condition?.none && (
         <>
           {options.length > 6 && (
             <div className="relative">
@@ -461,6 +482,7 @@ function describe<TData extends RowData>(table: Table<DataTableFeatures, TData>,
         ? Number(v).toLocaleString('en')
         : (meta?.options?.find((o) => o.value === v)?.label ?? v)
   if (f.operator === 'inArray') return `${label}: ${values.map(show).join(', ')}`
+  if (f.operator === 'notInArray') return `${label} not ${values.map(show).join(', ')}`
   if (f.operator === 'isBetween') return `${label} ${show(values[0] ?? '')} – ${show(values[1] ?? '')}`
   if (f.operator === 'isEmpty' || f.operator === 'isNotEmpty') return `${label} ${CHIP_OPERATOR[f.operator]}`
   if (kind === 'date') {

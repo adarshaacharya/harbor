@@ -1,7 +1,16 @@
-import { type CatalogSourceItem, formatMoney, type ProductItem, type VariantInput, variantInput } from '@omni/shared'
+import {
+  type CatalogSourceItem,
+  formatMoney,
+  LOW_STOCK,
+  type ProductItem,
+  type ProductsSummary,
+  type VariantInput,
+  variantInput,
+} from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import type { Column, ColumnDef } from '@tanstack/react-table'
 import {
   ChevronDown,
   ChevronRight,
@@ -16,12 +25,14 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
+import { DataTable } from '@/components/data-table/data-table'
+import { DataTableColumnHeader, DataTableFilterChips } from '@/components/data-table/data-table-column-header'
 import { submitWith, useAppForm } from '@/components/form'
 import { PageHeader } from '@/components/layout/page-header'
 import {
@@ -47,26 +58,31 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { sheetStatus } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
+import { useDataTable } from '@/hooks/use-data-table'
+import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import {
   catalogSourceQuery,
   createVariant,
   deleteProduct,
-  productsQuery,
+  productsSummaryQuery,
+  productsTableQuery,
   syncSheet,
   updateProduct,
   updateVariant,
 } from '@/lib/api'
+import type { DataTableFeatures } from '@/lib/data-table-features'
+import { toTableQuery } from '@/lib/data-table-query'
 import { cn } from '@/lib/utils'
 import { ProductThumb } from './product-thumb'
 
-const LOW_STOCK = 2
+const PAGE_SIZE = 50
 
 // List columns: chevron, product, variant chips (from 1100px), price, inventory, menu.
 const ROW_GRID =
   'grid gap-x-3.5 grid-cols-[16px_minmax(240px,1.5fr)_190px_210px_24px] @min-[1100px]/products:grid-cols-[16px_minmax(260px,1.5fr)_minmax(200px,1fr)_210px_220px_24px] @min-[1700px]/products:grid-cols-[16px_minmax(320px,1.4fr)_minmax(320px,1.6fr)_230px_240px_24px]'
 const CHIPS_COL = 'hidden @min-[1100px]/products:flex'
 // Price ends right where Inventory starts, so it keeps clear space before it.
-const PRICE_COL = 'pe-10 text-end'
+const _PRICE_COL = 'pe-10 text-end'
 
 type StockFilter = 'all' | 'low' | 'out'
 type Variant = ProductItem['variants'][number]
@@ -74,7 +90,7 @@ type Variant = ProductItem['variants'][number]
 const isOut = (v: Variant) => v.stock === 0
 const isLow = (v: Variant) => v.stock > 0 && v.stock <= LOW_STOCK
 const totalStock = (p: ProductItem) => p.variants.reduce((n, v) => n + v.stock, 0)
-const matches = (f: StockFilter) => (p: ProductItem) => f === 'all' || p.variants.some(f === 'low' ? isLow : isOut)
+const _matches = (f: StockFilter) => (p: ProductItem) => f === 'all' || p.variants.some(f === 'low' ? isLow : isOut)
 
 function priceRange(p: ProductItem) {
   const prices = p.variants.map((v) => v.price)
@@ -84,18 +100,16 @@ function priceRange(p: ProductItem) {
   return min === max ? formatMoney(min, p.currency) : `${formatMoney(min, p.currency)} – ${max.toLocaleString('en')}`
 }
 
-function productStats(products: ProductItem[], setFilter: (f: StockFilter) => void): Stat[] {
-  const variants = products.flatMap((p) => p.variants)
-  const units = variants.reduce((n, v) => n + v.stock, 0)
-  const low = variants.filter(isLow).length
-  const out = variants.filter(isOut).length
-  const ok = variants.length - low - out
-  const hidden = products.filter((p) => !p.active).length
+function productStats(sum: ProductsSummary, setFilter: (f: StockFilter) => void): Stat[] {
+  const { units, variants, hidden } = sum
+  const low = sum.lowVariants
+  const out = sum.outVariants
+  const ok = variants - low - out
   return [
     {
       label: 'Products',
-      value: products.length,
-      hint: `${variants.length} variants the AI can sell${hidden ? ` · ${hidden} hidden` : ''}`,
+      value: sum.products,
+      hint: `${variants} variants the AI can sell${hidden ? ` · ${hidden} hidden` : ''}`,
     },
     {
       label: 'Units in stock',
@@ -135,34 +149,64 @@ function productStats(products: ProductItem[], setFilter: (f: StockFilter) => vo
 }
 
 export function Products() {
-  const { data: products = [], isPending, error } = useQuery(productsQuery)
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StockFilter>('all')
-  const [openIds, setOpenIds] = useState<string[] | null>(null)
+  // Which products show their sizes. Untouched ones open while searching or on a stock tab, so the size shows.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const ability = useAbility()
   const canCreate = ability.can('create', 'Product')
-
-  const query = search.trim().toLowerCase()
-  const filtered = products.filter(
-    (p) =>
-      matches(filter)(p) &&
-      (!query ||
-        p.name.toLowerCase().includes(query) ||
-        p.description?.toLowerCase().includes(query) ||
-        p.variants.some((v) => v.label.toLowerCase().includes(query) || v.sku?.toLowerCase().includes(query))),
-  )
-  // Searching or filtering opens the matching products so the variant shows; otherwise the first is open.
-  const isOpen = (p: ProductItem, i: number) =>
-    openIds ? openIds.includes(p.id) : Boolean(query) || filter !== 'all' || i === 0
-  const toggle = (id: string) =>
-    setOpenIds((ids) => {
-      const current = ids ?? filtered.filter(isOpen).map((p) => p.id)
-      return current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
-    })
+  const { data: summary } = useQuery(productsSummaryQuery)
   const { data: catalog } = useQuery({ ...catalogSourceQuery, retry: false })
   const sheet = catalog?.source?.spreadsheetId ? catalog.source : null
-  const brandNew = !isPending && products.length === 0 && !sheet
+
+  const [rows, setRows] = useState<ProductItem[]>([])
+  const [rowCount, setRowCount] = useState(0)
+  const isOpen = (p: ProductItem) => toggled[p.id] ?? (Boolean(query) || filter !== 'all')
+  const toggle = (p: ProductItem) => setToggled((t) => ({ ...t, [p.id]: !isOpen(p) }))
+  const onEdit = (p: ProductItem) => navigate({ to: '/products/$productId', params: { productId: p.id } })
+  const columns = useMemo(
+    () => productColumns((p) => navigate({ to: '/products/$productId', params: { productId: p.id } })),
+    [navigate],
+  )
+  const { table, state } = useDataTable({
+    mode: 'server',
+    pageCount: Math.max(1, Math.ceil(rowCount / PAGE_SIZE)),
+    rowCount,
+    data: rows,
+    columns,
+    getRowId: (p) => p.id,
+    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+  })
+  const debounceSearch = useDebouncedCallback((value: string) => {
+    setQuery(value)
+    setToggled({})
+    table.setPageIndex(0)
+  }, 300)
+  const { data, isPending, isFetching, error } = useQuery(
+    productsTableQuery(toTableQuery(state, query), filter === 'all' ? undefined : filter),
+  )
+  useEffect(() => {
+    if (!data) return
+    setRows(data.rows)
+    setRowCount(data.rowCount)
+  }, [data])
+  const pickFilter = (f: StockFilter) => {
+    setFilter(f)
+    setToggled({})
+    table.setPageIndex(0)
+  }
+  const shown = data?.rows ?? []
+  const total = summary?.products ?? 0
+  const brandNew = summary !== undefined && total === 0 && !sheet
+  const narrowed = Boolean(query) || filter !== 'all' || state.columnFilters.length > 0
+  const emptyState = (
+    <span className="flex flex-col items-center gap-1 py-6">
+      <span className="font-medium text-foreground">{narrowed ? 'No products match' : 'No products yet'}</span>
+      <span>{narrowed ? 'Try another search, tab or filter.' : 'Add a product to start selling.'}</span>
+    </span>
+  )
 
   return (
     <div className="@container/products flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
@@ -189,29 +233,19 @@ export function Products() {
         }
       />
 
-      {isPending && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" />}
-      {!isPending && products.length > 0 && (
-        <StatStrip
-          stats={productStats(products, (f) => {
-            setFilter(f)
-            setOpenIds(null)
-          })}
-        />
-      )}
+      {!summary && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" />}
+      {summary && total > 0 && <StatStrip stats={productStats(summary, pickFilter)} />}
 
-      {products.length > 0 && (
-        <div className="sticky top-0 z-10 flex shrink-0 flex-col gap-2.5 bg-background px-4 pt-3 pb-2.5 md:flex-row md:items-center md:gap-3 md:px-7 md:pt-4 md:pb-3">
+      {total > 0 && (
+        <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-2 md:flex-row md:items-center md:gap-3 md:px-6">
           <ViewTabs
             label="Stock"
             value={filter}
-            onChange={(f) => {
-              setFilter(f)
-              setOpenIds(null)
-            }}
+            onChange={pickFilter}
             tabs={[
-              { value: 'all', label: 'All products', count: products.length },
-              { value: 'low', label: 'Low stock', count: products.filter(matches('low')).length },
-              { value: 'out', label: 'Out of stock', count: products.filter(matches('out')).length },
+              { value: 'all', label: 'All products', count: total },
+              { value: 'low', label: 'Low stock', count: summary?.lowProducts },
+              { value: 'out', label: 'Out of stock', count: summary?.outProducts },
             ]}
             className="-mx-4 px-4 md:mx-0 md:px-0.5"
           />
@@ -222,89 +256,234 @@ export function Products() {
             value={search}
             onChange={(value) => {
               setSearch(value)
-              setOpenIds(null)
+              debounceSearch(value)
             }}
             className="md:w-70"
           />
         </div>
       )}
+      {total > 0 && <DataTableFilterChips table={table} className="px-4 pb-2 md:px-6" />}
 
-      {error && <p className="px-7 py-5 text-destructive">Could not load products.</p>}
+      {error && <p className="px-6 py-5 text-destructive">Could not load products.</p>}
 
-      {brandNew && (
-        <div className="mx-4 my-1 flex flex-col items-center gap-5.5 rounded-[14px] border border-dashed border-input px-5 pt-14 pb-10 text-center md:mx-7 md:mb-7 md:pt-18 md:pb-14">
-          <span className="flex size-12 items-center justify-center rounded-xl bg-muted text-foreground">
-            <Package className="size-6" />
-          </span>
-          <div className="flex max-w-110 flex-col gap-1.5">
-            <span className="text-base font-semibold text-foreground">Add your first product</span>
-            <span className="text-pretty text-muted-foreground">
-              Add what you sell, with a price and stock for each size or colour. The AI answers customers from this list
-              and never quotes anything that isn’t here.
-            </span>
-          </div>
-          {canCreate && (
-            <Button onClick={() => navigate({ to: '/products/new' })}>
-              <Plus data-icon="inline-start" />
-              Add product
-            </Button>
-          )}
-          <div className="mt-4 grid w-full max-w-170 gap-3 text-start sm:grid-cols-3">
-            {[
-              { k: 'Name and description', t: 'What it is', d: 'The AI matches “silk saree for a wedding” to it.' },
-              { k: 'Variants', t: 'Size, colour, price', d: 'One row per option, each with its own price.' },
-              { k: 'Stock', t: 'How many you have', d: 'Confirming an order takes it off automatically.' },
-            ].map((n) => (
-              <div key={n.k} className="flex flex-col gap-1 rounded-[10px] bg-sidebar px-3.5 py-3">
-                <span className="text-xs font-semibold text-muted-foreground">{n.k}</span>
-                <span className="font-medium text-foreground">{n.t}</span>
-                <span className="text-xs text-muted-foreground">{n.d}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {brandNew && <BrandNew canCreate={canCreate} onAdd={() => navigate({ to: '/products/new' })} />}
 
-      {!isPending && products.length > 0 && filtered.length === 0 && (
-        <p className="py-16 text-center text-muted-foreground">
-          {query ? `No products match “${search}”.` : 'No products in this view.'}
-        </p>
-      )}
-
-      {filtered.length > 0 && (
+      {!brandNew && (
         <>
-          <div className="hidden @min-[860px]/products:block">
-            <div className={cn(ROW_GRID, 'h-8.5 items-center border-y px-7 text-xs text-muted-foreground')}>
-              <span />
-              <span>Product</span>
-              <span className={CHIPS_COL}>Variants</span>
-              <span className={PRICE_COL}>Price</span>
-              <span>Inventory</span>
-              <span />
-            </div>
-            {filtered.map((p, i) => (
-              <ProductRow
-                key={p.id}
-                product={p}
-                open={isOpen(p, i)}
-                onToggle={() => toggle(p.id)}
-                onEdit={() => navigate({ to: '/products/$productId', params: { productId: p.id } })}
-              />
-            ))}
+          {/* Desktop: the table; a product opens to show its sizes. */}
+          <div className="hidden px-6 pb-6 @min-[860px]/products:block">
+            <DataTable
+              table={table}
+              aria-label="Products"
+              onRowClick={toggle}
+              isExpanded={isOpen}
+              renderExpanded={(p) => <VariantsPanel product={p} onEdit={() => onEdit(p)} />}
+              empty={emptyState}
+              noun={['product', 'products']}
+              loading={isPending}
+              pending={isFetching && !isPending}
+            />
           </div>
-          <ul className="flex flex-col gap-2.5 px-4 pb-4 md:px-7 @min-[860px]/products:hidden">
-            {filtered.map((p, i) => (
+          {/* Phones: one card per product, from the same page of results. */}
+          <ul className="flex flex-col gap-2.5 px-4 pb-4 md:px-6 @min-[860px]/products:hidden">
+            {shown.length === 0 && !isPending && (
+              <li className="py-10 text-center text-muted-foreground">{emptyState}</li>
+            )}
+            {shown.map((p) => (
               <ProductCardMobile
                 key={p.id}
                 product={p}
-                open={isOpen(p, i)}
-                onToggle={() => toggle(p.id)}
-                onEdit={() => navigate({ to: '/products/$productId', params: { productId: p.id } })}
+                open={isOpen(p)}
+                onToggle={() => toggle(p)}
+                onEdit={() => onEdit(p)}
               />
             ))}
           </ul>
           <div className="h-18 shrink-0" />
         </>
+      )}
+    </div>
+  )
+}
+
+/** The products table: what each column shows, sorts by and filters on (filtered on the server). */
+function productColumns(onEdit: (p: ProductItem) => void): ColumnDef<DataTableFeatures, ProductItem>[] {
+  const head =
+    (label: string, align: 'start' | 'end' = 'start') =>
+    ({ column }: { column: Column<DataTableFeatures, ProductItem> }) => (
+      <DataTableColumnHeader column={column} label={label} align={align} />
+    )
+  return [
+    {
+      id: 'expand',
+      size: 32,
+      enableSorting: false,
+      header: () => <span className="sr-only">Sizes</span>,
+      cell: () => (
+        <ChevronRight className="size-4 text-faint-foreground transition-transform group-data-[expanded=true]/row:rotate-90" />
+      ),
+    },
+    {
+      id: 'name',
+      accessorKey: 'name',
+      header: head('Product'),
+      size: 320,
+      meta: { label: 'Name', variant: 'text' },
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const p = row.original
+        return (
+          <span className="flex min-w-0 items-center gap-3">
+            <ProductThumb name={p.name} src={p.images[0]} className="size-9 rounded-lg" />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <ProductName product={p} />
+              <span className="truncate text-xs text-muted-foreground">{p.category || p.description || ''}</span>
+            </span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'variants',
+      accessorFn: (p) => p.variants.length,
+      header: head('Variants'),
+      size: 240,
+      meta: { label: 'Variants', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => <VariantChips product={row.original} max={5} />,
+    },
+    {
+      id: 'category',
+      accessorKey: 'category',
+      header: head('Category'),
+      size: 130,
+      meta: { label: 'Category', variant: 'text' },
+      enableColumnFilter: true,
+      cell: ({ row }) => <span className="block truncate text-muted-foreground">{row.original.category || '—'}</span>,
+    },
+    {
+      id: 'price',
+      accessorFn: (p) => Math.min(...p.variants.map((v) => v.price)),
+      header: head('Price', 'end'),
+      size: 170,
+      meta: { label: 'Price', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => (
+        <span className="block text-end whitespace-nowrap tabular-nums">{priceRange(row.original)}</span>
+      ),
+    },
+    {
+      id: 'stock',
+      accessorFn: (p) => totalStock(p),
+      header: head('Inventory'),
+      size: 220,
+      meta: { label: 'Stock', variant: 'number' },
+      enableColumnFilter: true,
+      cell: ({ row }) => <InventorySummary product={row.original} />,
+    },
+    {
+      id: 'actions',
+      size: 44,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <span className="flex justify-end">
+          <ProductMenu product={row.original} onEdit={() => onEdit(row.original)} />
+        </span>
+      ),
+    },
+  ]
+}
+
+/** A product's sizes, opened under its row: price and stock change in place (unless it comes from a sheet). */
+function VariantsPanel({ product, onEdit }: { product: ProductItem; onEdit: () => void }) {
+  return (
+    <div className="max-w-215 py-1.5 ps-12 pe-4">
+      <div className="grid grid-cols-[minmax(160px,1fr)_140px_140px_220px] items-center gap-x-4 px-2 text-xs text-muted-foreground">
+        <span className="h-7 leading-7">Variant</span>
+        <span>SKU</span>
+        <span className="text-end">Price</span>
+        <span>Stock</span>
+      </div>
+      {product.variants.map((v) => (
+        <div
+          key={v.id}
+          className="grid min-h-10 grid-cols-[minmax(160px,1fr)_140px_140px_220px] items-center gap-x-4 rounded-md px-2 hover:bg-background/70"
+        >
+          <span className="truncate text-foreground">{v.label}</span>
+          <span className="truncate font-mono text-xs text-muted-foreground">{v.sku || '—'}</span>
+          <PriceCell product={product} variant={v} />
+          <StockStepper product={product} variant={v} />
+        </div>
+      ))}
+      <div className="flex items-center gap-3 px-2 pt-1">
+        {!product.synced && <AddVariant product={product} />}
+        <button type="button" onClick={onEdit} className="h-7 text-muted-foreground hover:text-foreground">
+          {product.synced ? 'Photos' : 'Details and photos'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** A size's price, changed in place: type and press Enter (or leave the box). Read-only for sheet products. */
+function PriceCell({ product, variant }: { product: ProductItem; variant: Variant }) {
+  const queryClient = useQueryClient()
+  const canUpdate = useAbility().can('update', 'Product') && !product.synced
+  const [draft, setDraft] = useState<string | null>(null)
+  const save = useMutation({
+    mutationFn: (price: number) => updateVariant(product.id, variant.id, { price }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['products'] }),
+    onError: (err) => toast.error(err.message),
+    onSettled: () => setDraft(null),
+  })
+  if (!canUpdate) {
+    return (
+      <span className="text-end whitespace-nowrap tabular-nums">{formatMoney(variant.price, product.currency)}</span>
+    )
+  }
+  const commit = () => {
+    const n = Number(draft)
+    if (draft !== null && Number.isFinite(n) && n >= 0 && n !== variant.price) save.mutate(n)
+    else setDraft(null)
+  }
+  return (
+    <span className="flex items-center justify-end gap-1">
+      <span className="text-xs text-muted-foreground">{product.currency}</span>
+      <input
+        aria-label={`Price for ${variant.label}`}
+        inputMode="decimal"
+        value={draft ?? String(variant.price)}
+        onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, ''))}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') setDraft(null)
+        }}
+        className="h-7 w-20 rounded-md border border-transparent bg-transparent px-1.5 text-end tabular-nums outline-none hover:border-input focus:border-ring focus:bg-background"
+      />
+    </span>
+  )
+}
+
+/** The empty catalogue: what to add, and why. */
+function BrandNew({ canCreate, onAdd }: { canCreate: boolean; onAdd: () => void }) {
+  return (
+    <div className="mx-4 my-1 flex flex-col items-center gap-5.5 rounded-[14px] border border-dashed border-input px-5 pt-14 pb-10 text-center md:mx-6 md:mb-7 md:pt-18 md:pb-14">
+      <span className="flex size-12 items-center justify-center rounded-xl bg-muted text-foreground">
+        <Package className="size-6" />
+      </span>
+      <div className="flex max-w-110 flex-col gap-1.5">
+        <span className="text-base font-semibold text-foreground">Add your first product</span>
+        <span className="text-pretty text-muted-foreground">
+          Add what you sell, with a price and stock for each size or colour. The AI answers customers from this list and
+          never quotes anything that isn’t here.
+        </span>
+      </div>
+      {canCreate && (
+        <Button onClick={onAdd}>
+          <Plus data-icon="inline-start" />
+          Add product
+        </Button>
       )}
     </div>
   )
@@ -323,7 +502,7 @@ function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
   const [wasSyncing, setWasSyncing] = useState(sheet.syncing)
   if (wasSyncing !== sheet.syncing) {
     setWasSyncing(sheet.syncing)
-    if (!sheet.syncing) void queryClient.invalidateQueries({ queryKey: productsQuery.queryKey })
+    if (!sheet.syncing) void queryClient.invalidateQueries({ queryKey: ['products'] })
   }
   return (
     <span className="flex items-center gap-2">
@@ -497,97 +676,6 @@ function ProductName({ product }: { product: ProductItem }) {
         </span>
       )}
     </span>
-  )
-}
-
-function ProductRow({
-  product,
-  open,
-  onToggle,
-  onEdit,
-}: {
-  product: ProductItem
-  open: boolean
-  onToggle: () => void
-  onEdit: () => void
-}) {
-  const panelId = `variants-${product.id}`
-  return (
-    <div className="border-b">
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the chevron button inside is the keyboard control */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: a click anywhere on the row is a shortcut */}
-      <div
-        onClick={onToggle}
-        className={cn(
-          ROW_GRID,
-          'min-h-16 cursor-pointer items-center px-7 py-2.5 transition-colors hover:bg-accent',
-          open && 'bg-accent',
-        )}
-      >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={`${open ? 'Hide' : 'Show'} variants of ${product.name}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggle()
-          }}
-          className="flex text-faint-foreground outline-none focus-visible:text-foreground"
-        >
-          <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} />
-        </button>
-        <span className="flex min-w-0 items-center gap-3.5">
-          <ProductThumb name={product.name} src={product.images[0]} className="size-11 rounded-lg" />
-          <span className="flex min-w-0 flex-col">
-            <ProductName product={product} />
-            <span className="truncate text-muted-foreground">
-              {product.description || <span className="text-faint-foreground">No description</span>}
-            </span>
-          </span>
-        </span>
-        <span className={cn(CHIPS_COL, 'min-w-0')}>
-          <VariantChips product={product} max={6} />
-        </span>
-        <span className={cn(PRICE_COL, 'whitespace-nowrap text-foreground tabular-nums')}>{priceRange(product)}</span>
-        <InventorySummary product={product} />
-        <span className="flex justify-end">
-          <ProductMenu product={product} onEdit={onEdit} />
-        </span>
-      </div>
-
-      {open && (
-        <div id={panelId} className="border-t bg-sidebar/60 pb-2">
-          <div className={cn(ROW_GRID, 'h-8 items-center px-7 text-xs text-muted-foreground')}>
-            <span />
-            <span className="ps-14.5">Variant</span>
-            <span className={CHIPS_COL}>SKU</span>
-            <span className={PRICE_COL}>Price</span>
-            <span>Stock</span>
-            <span />
-          </div>
-          {product.variants.map((v) => (
-            <VariantRow key={v.id} product={product} variant={v} />
-          ))}
-          {!product.synced && <AddVariant product={product} inline />}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function VariantRow({ product, variant }: { product: ProductItem; variant: Variant }) {
-  return (
-    <div className={cn(ROW_GRID, 'min-h-10 items-center px-7')}>
-      <span />
-      <span className="truncate ps-14.5 text-foreground">{variant.label}</span>
-      <span className={cn(CHIPS_COL, 'truncate font-mono text-xs text-muted-foreground')}>{variant.sku || '—'}</span>
-      <span className={cn(PRICE_COL, 'whitespace-nowrap tabular-nums')}>
-        {formatMoney(variant.price, product.currency)}
-      </span>
-      <StockStepper product={product} variant={variant} />
-      <span />
-    </div>
   )
 }
 

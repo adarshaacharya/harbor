@@ -1,6 +1,8 @@
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { LOW_STOCK, type ProductsSummary, type TablePage, type TableQuery } from '@omni/shared'
+import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { products, productVariants } from './schema.ts'
+import { type FilterFields, likePattern, tableOffset, tableOrderBy, tableWhere } from './table-query.ts'
 
 export type CatalogProduct = {
   id: string
@@ -99,4 +101,92 @@ export const SYNCED_PRODUCT_ERROR = 'This product comes from your sheet. Change 
 export async function getProduct(db: Db, id: string) {
   const rows = await db.select().from(products).where(eq(products.id, id))
   return (await withVariants(db, rows))[0]
+}
+
+const minPrice = sql`(select min(v.price) from product_variants v where v.product_id = ${products.id})`
+const totalStock = sql`(select coalesce(sum(v.stock), 0)::int from product_variants v where v.product_id = ${products.id})`
+const variantCount = sql`(select count(*)::int from product_variants v where v.product_id = ${products.id})`
+
+/** What the Products table can filter on, by column id. */
+const PRODUCT_FIELDS: FilterFields = {
+  name: { variant: 'text', sql: products.name },
+  category: { variant: 'text', sql: products.category },
+  price: { variant: 'number', sql: minPrice },
+  stock: { variant: 'number', sql: totalStock },
+  variants: { variant: 'number', sql: variantCount },
+  active: { variant: 'select', sql: products.active },
+}
+const PRODUCT_SORT = {
+  name: sql`lower(${products.name})`,
+  category: sql`lower(${products.category})`,
+  price: minPrice,
+  stock: totalStock,
+  variants: variantCount,
+}
+
+/**
+ * One page of the Products table: search (name, description, size, SKU), column filters and sort in the database.
+ * `stock` limits it to products with a size running low or sold out (the page's tabs).
+ */
+export async function queryProducts(
+  db: Db,
+  q: TableQuery,
+  scope: { stock?: 'low' | 'out' } = {},
+): Promise<TablePage<CatalogProduct>> {
+  const term = q.search ? likePattern(q.search) : null
+  const where = and(
+    term
+      ? or(
+          sql`${products.name} ilike ${term}`,
+          sql`${products.description} ilike ${term}`,
+          sql`exists (select 1 from product_variants v where v.product_id = ${products.id}
+            and (v.label ilike ${term} or v.sku ilike ${term}))`,
+        )
+      : undefined,
+    scope.stock === 'low'
+      ? sql`exists (select 1 from product_variants v where v.product_id = ${products.id}
+          and v.stock > 0 and v.stock <= ${LOW_STOCK})`
+      : scope.stock === 'out'
+        ? sql`exists (select 1 from product_variants v where v.product_id = ${products.id} and v.stock = 0)`
+        : undefined,
+    tableWhere(PRODUCT_FIELDS, q.filters),
+  )
+  const [rows, counted] = await Promise.all([
+    db
+      .select()
+      .from(products)
+      .where(where)
+      .orderBy(...tableOrderBy(PRODUCT_SORT, q.sort, [desc(products.createdAt), desc(products.id)]))
+      .limit(q.perPage)
+      .offset(tableOffset(q)),
+    db.select({ count: sql<number>`count(*)::int` }).from(products).where(where),
+  ])
+  return { rows: await withVariants(db, rows), rowCount: counted[0]?.count ?? 0 }
+}
+
+/** The Products page's headline numbers and tab counts, over the whole catalogue. */
+export async function productsSummary(db: Db): Promise<ProductsSummary> {
+  const { rows } = await db.execute<ProductsSummary>(sql`
+    select
+      (select count(*)::int from products) as products,
+      (select count(*)::int from products where not active) as hidden,
+      count(*)::int as variants,
+      coalesce(sum(v.stock), 0)::int as units,
+      (count(*) filter (where v.stock > 0 and v.stock <= ${LOW_STOCK}))::int as "lowVariants",
+      (count(*) filter (where v.stock = 0))::int as "outVariants",
+      (count(distinct v.product_id) filter (where v.stock > 0 and v.stock <= ${LOW_STOCK}))::int as "lowProducts",
+      (count(distinct v.product_id) filter (where v.stock = 0))::int as "outProducts"
+    from product_variants v`)
+  return (
+    rows[0] ?? {
+      products: 0,
+      hidden: 0,
+      variants: 0,
+      units: 0,
+      lowVariants: 0,
+      outVariants: 0,
+      lowProducts: 0,
+      outProducts: 0,
+    }
+  )
 }

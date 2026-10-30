@@ -34,6 +34,9 @@ interface RowOptions<TData> {
   renderGroup?: (key: string, rows: TData[]) => React.ReactNode
   /** Shown instead of rows when there are none. */
   empty?: React.ReactNode
+  /** Rows that open to show more underneath (a product's sizes): what to show, and which rows are open. */
+  renderExpanded?: (row: TData) => React.ReactNode
+  isExpanded?: (row: TData) => boolean
 }
 
 interface DataTableProps<TData extends RowData>
@@ -63,13 +66,15 @@ export function DataTable<TData extends RowData>({
   groupBy,
   renderGroup,
   empty,
+  renderExpanded,
+  isExpanded,
   children,
   className,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   ...props
 }: DataTableProps<TData>) {
-  const rowOptions = { onRowClick, isRowActive, groupBy, renderGroup, empty }
+  const rowOptions = { onRowClick, isRowActive, groupBy, renderGroup, empty, renderExpanded, isExpanded }
   const dir = useDirection()
 
   return (
@@ -186,10 +191,24 @@ function DataTableBody<TData extends RowData>({
   groupBy,
   renderGroup,
   empty,
+  renderExpanded,
+  isExpanded,
   ...rowOptions
 }: DataTableBodyProps<TData>) {
   const rows = table.getRowModel().rows
   const span = table.getVisibleLeafColumns().length || 1
+  const withExpanded = (row: (typeof rows)[number]) => (
+    <React.Fragment key={row.id}>
+      <DataTableRow row={row} expanded={isExpanded?.(row.original)} {...rowOptions} />
+      {renderExpanded && isExpanded?.(row.original) && (
+        <TableRow className="bg-sidebar/60 hover:bg-sidebar/60">
+          <TableCell colSpan={span} className="p-0">
+            {renderExpanded(row.original)}
+          </TableCell>
+        </TableRow>
+      )}
+    </React.Fragment>
+  )
 
   if (!rows.length) {
     return (
@@ -208,13 +227,7 @@ function DataTableBody<TData extends RowData>({
   }
 
   if (!groupBy) {
-    return (
-      <TableBody>
-        {rows.map((row) => (
-          <DataTableRow key={row.id} row={row} {...rowOptions} />
-        ))}
-      </TableBody>
-    )
+    return <TableBody>{rows.map(withExpanded)}</TableBody>
   }
 
   // Consecutive rows with the same key form a group, headed by a summary row.
@@ -239,9 +252,7 @@ function DataTableBody<TData extends RowData>({
                 : group.key}
             </TableCell>
           </TableRow>
-          {group.rows.map((row) => (
-            <DataTableRow key={row.id} row={row} {...rowOptions} />
-          ))}
+          {group.rows.map(withExpanded)}
         </React.Fragment>
       ))}
     </TableBody>
@@ -250,6 +261,7 @@ function DataTableBody<TData extends RowData>({
 
 interface DataTableRowProps<TData extends RowData> extends Pick<RowOptions<TData>, 'onRowClick' | 'isRowActive'> {
   row: Row<DataTableFeatures, TData>
+  expanded?: boolean
 }
 
 const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl
@@ -258,7 +270,7 @@ const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl
 const fromControl = (target: EventTarget) =>
   target instanceof Element && Boolean(target.closest('button, a, input, label, [role="checkbox"], [role="menuitem"]'))
 
-function DataTableRowImpl<TData extends RowData>({ row, onRowClick, isRowActive }: DataTableRowProps<TData>) {
+function DataTableRowImpl<TData extends RowData>({ row, onRowClick, isRowActive, expanded }: DataTableRowProps<TData>) {
   const active = isRowActive?.(row.original) ?? false
   return (
     <Subscribe
@@ -274,6 +286,7 @@ function DataTableRowImpl<TData extends RowData>({ row, onRowClick, isRowActive 
         <TableRow
           data-state={isSelected ? 'selected' : undefined}
           data-active={active || undefined}
+          data-expanded={expanded || undefined}
           onClick={onRowClick ? (e) => !fromControl(e.target) && onRowClick(row.original) : undefined}
           className={cn(
             'group/row data-[state=selected]:bg-primary/10',

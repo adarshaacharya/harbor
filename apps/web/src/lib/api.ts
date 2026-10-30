@@ -84,6 +84,7 @@ import type {
   PracticePersonaId,
   PracticeResult,
   ProductItem,
+  ProductsSummary,
   QualitySummary,
   REWRITE_MODE_IDS,
   ReportData,
@@ -278,6 +279,23 @@ export function invalidateConversations(queryClient: QueryClient) {
 export const productsQuery = queryOptions({
   queryKey: ['products'],
   queryFn: () => request<ProductItem[]>('/products'),
+})
+
+/** One page of the Products table, filtered, searched and sorted on the server. */
+export const productsTableQuery = (q: TableQueryInput, stock?: 'low' | 'out') =>
+  queryOptions({
+    queryKey: ['products', 'table', stock ?? 'all', q],
+    queryFn: () =>
+      request<TablePage<ProductItem>>(
+        `/products/table?${new URLSearchParams({ q: JSON.stringify(q), ...(stock ? { stock } : {}) })}`,
+      ),
+    placeholderData: keepPreviousData,
+  })
+
+/** The Products page's headline numbers and tab counts, over the whole catalogue. */
+export const productsSummaryQuery = queryOptions({
+  queryKey: ['products', 'summary'],
+  queryFn: () => request<ProductsSummary>('/products/summary'),
 })
 
 export const createProduct = (body: CreateProductBody) =>
