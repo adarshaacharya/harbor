@@ -390,7 +390,7 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
               </p>
             </>
           ) : (
-            <p className="rounded-lg bg-ai-soft px-3 py-2.5 text-[13px] text-foreground">
+            <p className="rounded-lg bg-muted px-3 py-2.5 text-[13px] text-foreground">
               The assistant reads the comment and answers it in a short DM, using the product above, your catalogue,
               knowledge and AI settings, in the customer’s language.
             </p>

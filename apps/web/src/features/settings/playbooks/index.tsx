@@ -145,7 +145,7 @@ export function PlaybookRow({
 
   return (
     <div className={cn('flex items-start gap-3 border-b px-4 py-3.5 last:border-b-0', !enabled && 'bg-muted/40')}>
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-ai-soft text-ai">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
         <Workflow className="size-4" />
       </span>
       <button

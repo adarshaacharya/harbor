@@ -25,8 +25,8 @@ export function GoalBar({ conversationId }: { conversationId: string }) {
   return (
     <div className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-1.5 px-4">
       {goals.map((goal) => (
-        <div key={goal.id} className="flex items-center gap-2 rounded-lg bg-ai-soft px-3 py-2 text-xs text-foreground">
-          <Target className="size-3.5 shrink-0 text-ai" />
+        <div key={goal.id} className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
+          <Target className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">
             <span className="font-medium">{goal.objective}</span>
             <span className="text-muted-foreground">

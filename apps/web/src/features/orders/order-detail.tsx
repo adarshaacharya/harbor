@@ -1,7 +1,7 @@
 import { formatMoney, type OrderEvent, type OrderView } from '@omni/shared'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
-import { Banknote, Check, MapPin, MessageSquare, Sparkles, StickyNote, Truck, X } from 'lucide-react'
+import { Banknote, Check, MapPin, MessageSquare, StickyNote, Truck, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
@@ -213,23 +213,14 @@ export function OrderDetail({
                 <span
                   className={cn(
                     'relative z-1 flex size-4.5 shrink-0 items-center justify-center rounded-full',
-                    s.ai
-                      ? 'bg-ai-soft text-ai ring-1 ring-ai-border ring-inset'
-                      : s.now
-                        ? 'bg-primary/10 text-primary'
-                        : 'bg-muted text-muted-foreground',
+                    s.now ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
                   )}
                 >
-                  {s.ai ? <Sparkles className="size-2.5" /> : <span className="size-1.5 rounded-full bg-current" />}
+                  <span className="size-1.5 rounded-full bg-current" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex gap-2">
-                    <span
-                      className={cn(
-                        'flex-1',
-                        s.ai ? 'text-ai' : s.now ? 'font-medium text-primary' : 'text-foreground',
-                      )}
-                    >
+                    <span className={cn('flex-1', s.now ? 'font-medium text-primary' : 'text-foreground')}>
                       {s.ai ? `AI · ${s.text}` : s.text}
                     </span>
                     {s.time && <span className="text-xs whitespace-nowrap text-muted-foreground">{s.time}</span>}

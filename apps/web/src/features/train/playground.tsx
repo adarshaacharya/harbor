@@ -1,5 +1,5 @@
 import { useChat } from '@ai-sdk/react'
-import { ArrowUp, LoaderCircle, RotateCcw, Sparkles, Square } from 'lucide-react'
+import { ArrowUp, LoaderCircle, MessagesSquare, RotateCcw, Square } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -111,7 +111,7 @@ export function PlaygroundChat({ onReply }: { onReply?: () => void }) {
                 {messages.length === 0 && (
                   <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
                     <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      <Sparkles className="size-5" />
+                      <MessagesSquare className="size-5" />
                     </span>
                     <p className="text-muted-foreground">Ask what your customers usually ask.</p>
                   </div>

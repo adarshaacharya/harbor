@@ -47,7 +47,7 @@ export function SettingsTelegram() {
       <div className="grid gap-2.5 md:grid-cols-3">
         {WHAT_IT_DOES.map(({ icon: Icon, text }) => (
           <div key={text} className="flex gap-2.5 rounded-[10px] bg-sidebar px-3.5 py-3">
-            <Icon className="mt-0.5 size-4 shrink-0 text-ai" />
+            <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <span className="text-pretty text-muted-foreground">{text}</span>
           </div>
         ))}
@@ -179,7 +179,7 @@ function YourLink({
         )}
       </div>
       {!linked && link && (
-        <div className="flex flex-col gap-2 rounded-[10px] bg-ai-soft p-3 md:ps-15">
+        <div className="flex flex-col gap-2 rounded-[10px] bg-muted p-3 md:ps-15">
           <span className="text-foreground">
             Open the link and press <b>Start</b>. It works for {link.minutes} minutes.
           </span>

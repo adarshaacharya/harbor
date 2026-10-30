@@ -7,9 +7,9 @@ import {
   ArrowUp,
   History,
   LoaderCircle,
+  MessageSquareText,
   Paperclip,
   ShieldQuestion,
-  Sparkles,
   Square,
   SquarePen,
   Trash2,
@@ -220,7 +220,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         <SheetHeader className="border-b px-4 py-3.5">
           <div className="flex items-center gap-2 pe-8">
             <SheetTitle className="flex flex-1 items-center gap-2">
-              <Sparkles className="size-4 text-ai" />
+              <MessageSquareText className="size-4 text-muted-foreground" />
               Ask your shop
             </SheetTitle>
             <ChatHistory current={chat.id} onOpen={openChat} onNew={newChat} />
@@ -243,8 +243,8 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 <MessageScrollerContent aria-busy={busy} className="gap-5 px-4 py-4">
                   {messages.length === 0 && (
                     <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
-                      <span className="flex size-10 items-center justify-center rounded-xl bg-ai-soft text-ai">
-                        <Sparkles className="size-5" />
+                      <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <MessageSquareText className="size-5" />
                       </span>
                       <p className="text-[13px] text-muted-foreground">
                         Ask about your shop, or tell it what to change. Try one of these:

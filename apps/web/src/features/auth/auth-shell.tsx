@@ -77,10 +77,10 @@ function Scene() {
             Do you have the blue kurta in XL?
           </p>
           <div className="flex max-w-[78%] flex-col items-end gap-1 self-end">
-            <p className="rounded-2xl rounded-br-md bg-ai-soft px-3 py-2 ring-1 ring-ai/15 ring-inset">
+            <p className="rounded-2xl rounded-br-md bg-muted px-3 py-2">
               Yes! XL is NPR 2,600 and 3 are left. Shall I keep one for you?
             </p>
-            <span className="text-[11px] font-medium text-ai">AI</span>
+            <span className="text-[11px] font-medium text-muted-foreground">AI</span>
           </div>
           <p className="max-w-[78%] self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2">Yes please 🙏</p>
         </div>
@@ -157,8 +157,8 @@ function Task({
         <Check className="size-3.5 text-muted-foreground" />
       ) : (
         <span className="relative flex size-2">
-          <span className="absolute inset-0 animate-ping rounded-full bg-ai/50 motion-reduce:hidden" />
-          <span className="relative size-2 rounded-full bg-ai" />
+          <span className="absolute inset-0 animate-ping rounded-full bg-success/50 motion-reduce:hidden" />
+          <span className="relative size-2 rounded-full bg-success" />
         </span>
       )}
     </div>

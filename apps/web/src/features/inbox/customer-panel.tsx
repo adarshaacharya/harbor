@@ -134,7 +134,7 @@ function ProfileView({
       )}
 
       <p className="flex items-center gap-1.5 text-xs text-faint-foreground">
-        <Brain className="size-3 shrink-0 text-ai" />
+        <Brain className="size-3 shrink-0" />
         The AI keeps this up to date
       </p>
     </div>

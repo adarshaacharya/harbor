@@ -50,7 +50,7 @@ export function RoutineList({
       {isPending && <Skeleton className="h-40 rounded-[12px]" />}
       {routines?.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed px-6 py-12 text-center">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-ai-soft text-ai">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <Repeat className="size-5" />
           </span>
           <span className="font-medium text-foreground">No routines yet</span>
@@ -134,7 +134,6 @@ export function RoutineList({
                         disabled={!canEdit || toggle.isPending}
                         onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })}
                         aria-label={`${r.name} on or off`}
-                        className="data-[state=checked]:bg-ai"
                       />
                     </li>
                   ))}

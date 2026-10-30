@@ -25,13 +25,13 @@ import { describeNotification, notificationTarget } from './describe'
 const kindStyle = {
   mention: { icon: AtSign, tone: 'bg-warning/15 text-warning-foreground' },
   assigned: { icon: UserPlus, tone: 'bg-primary/12 text-primary' },
-  handover: { icon: Hand, tone: 'bg-ai-soft text-ai' },
+  handover: { icon: Hand, tone: 'bg-muted text-muted-foreground' },
   order: { icon: ShoppingBag, tone: 'bg-success/15 text-success-foreground' },
   payment: { icon: BadgeCheck, tone: 'bg-success/15 text-success-foreground' },
-  goal: { icon: Target, tone: 'bg-ai-soft text-ai' },
+  goal: { icon: Target, tone: 'bg-muted text-muted-foreground' },
   question: { icon: MessageCircleQuestion, tone: 'bg-ai-soft text-ai' },
   approval: { icon: ShieldCheck, tone: 'bg-ai-soft text-ai' },
-  routine: { icon: Repeat, tone: 'bg-ai-soft text-ai' },
+  routine: { icon: Repeat, tone: 'bg-muted text-muted-foreground' },
   usage: { icon: Gauge, tone: 'bg-warning/15 text-warning-foreground' },
 } as const
 

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Sparkles } from 'lucide-react'
 import { learningsQuery } from '@/lib/api'
 
 /** Skills or knowledge the AI learned from chats and you approved, with the chat it came from. */
@@ -10,14 +9,9 @@ export function useLearned(key: 'playbookId' | 'knowledgeSourceId') {
 }
 
 export function LearnedTag({ chat }: { chat: string | null }) {
-  const tag = (
-    <>
-      <Sparkles className="size-3" />
-      Learned
-    </>
-  )
+  const tag = 'Learned'
   const className =
-    'flex shrink-0 items-center gap-1 rounded-full bg-ai-soft px-2 py-0.5 text-[11px] font-medium text-ai'
+    'flex shrink-0 items-center rounded-[5px] bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground'
   return chat ? (
     <Link
       to="/inbox/$conversationId"

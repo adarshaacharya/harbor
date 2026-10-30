@@ -151,7 +151,9 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       onClick={onClick}
       className={cn(
         'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
-        on ? 'border-ai/30 bg-ai-soft text-ai' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+        on
+          ? 'border-foreground/20 bg-muted text-foreground'
+          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
       )}
     >
       {children}
@@ -297,7 +299,7 @@ export function Preview({ v, zone }: { v: FormValues; zone: string }) {
             <span
               className={cn(
                 'relative flex size-6 shrink-0 items-center justify-center rounded-full border bg-background',
-                step.ai && 'border-ai/30 bg-ai-soft text-ai',
+                step.ai && 'bg-muted text-foreground',
               )}
             >
               <step.icon className="size-3.5" />
@@ -466,13 +468,13 @@ export function RoutineForm({
                           }}
                           className={cn(
                             'flex items-start gap-3 rounded-[10px] border p-3 text-start transition-colors',
-                            on ? 'border-ai/40 bg-ai-soft/60' : 'hover:bg-accent/60',
+                            on ? 'border-foreground/25 bg-muted/60' : 'hover:bg-accent/60',
                           )}
                         >
                           <span
                             className={cn(
                               'flex size-8 shrink-0 items-center justify-center rounded-[8px]',
-                              on ? 'bg-ai text-white' : 'bg-muted text-muted-foreground',
+                              on ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground',
                             )}
                           >
                             <k.icon className="size-4" />
@@ -681,7 +683,9 @@ export function RoutineForm({
                                 }
                                 className={cn(
                                   'flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors',
-                                  on ? 'border-ai/30 bg-ai-soft text-ai' : 'text-muted-foreground hover:bg-accent',
+                                  on
+                                    ? 'border-foreground/20 bg-muted text-foreground'
+                                    : 'text-muted-foreground hover:bg-accent',
                                 )}
                               >
                                 {d}

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Boxes, MessageCircle, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bot, Boxes, MessageCircle } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Logo } from '@/assets/logo'
@@ -21,7 +21,7 @@ const rise = {
 const FRESH_START = [
   { icon: MessageCircle, text: 'Its own channels and customers' },
   { icon: Boxes, text: 'Its own products, orders and payments' },
-  { icon: Sparkles, text: 'Its own AI, set up from scratch' },
+  { icon: Bot, text: 'Its own AI, set up from scratch' },
 ]
 
 /**

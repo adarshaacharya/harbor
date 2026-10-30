@@ -25,8 +25,8 @@ import { goalQuery, stopGoal } from '@/lib/api'
 import { GOAL_STATUS_LABEL, goalLabel, nextStep } from './labels'
 
 const EVENT: Record<GoalEventItem['kind'], { icon: typeof CircleDot; label: string; tone: string }> = {
-  created: { icon: CircleDot, label: 'Started', tone: 'text-ai' },
-  messaged: { icon: MessageSquare, label: 'Messaged the customer', tone: 'text-ai' },
+  created: { icon: CircleDot, label: 'Started', tone: 'text-muted-foreground' },
+  messaged: { icon: MessageSquare, label: 'Messaged the customer', tone: 'text-muted-foreground' },
   waiting: { icon: Clock, label: 'Decided to wait', tone: 'text-muted-foreground' },
   note: { icon: StickyNote, label: 'Note', tone: 'text-muted-foreground' },
   done: { icon: CircleCheck, label: 'Reached', tone: 'text-success' },
@@ -113,7 +113,7 @@ export function GoalSheet({ goalId, onClose }: { goalId: string | null; onClose:
                           onClick={() =>
                             setWhy({ messageId: e.traceMessageId, eventId: e.traceMessageId ? null : e.id })
                           }
-                          className="mt-0.5 shrink-0 text-xs font-medium text-ai hover:underline"
+                          className="mt-0.5 shrink-0 text-xs font-medium text-foreground underline-offset-2 hover:underline"
                         >
                           Why?
                         </button>

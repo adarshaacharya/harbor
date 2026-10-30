@@ -1,6 +1,6 @@
 import { type LabelBody, type LabelItem, labelBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MoreHorizontal, Pencil, Plus, Sparkles, Tag, Trash2, Zap } from 'lucide-react'
+import { MoreHorizontal, Pencil, Plus, Tag, Trash2, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -132,8 +132,7 @@ function LabelRow({ label, canManage, onEdit }: { label: LabelItem; canManage: b
             </span>
           )}
           {label.createdBy === 'ai' && (
-            <span className="inline-flex h-4.5 shrink-0 items-center gap-1 rounded-[5px] bg-ai-soft px-1.5 text-[11px] font-medium text-ai">
-              <Sparkles className="size-2.5" />
+            <span className="inline-flex h-4.5 shrink-0 items-center rounded-[5px] bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
               Created by the AI
             </span>
           )}

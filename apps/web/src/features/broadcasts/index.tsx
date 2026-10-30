@@ -142,7 +142,7 @@ export function Broadcasts() {
 function StatusPill({ broadcast: b }: { broadcast: BroadcastItem }) {
   const when = (iso: string) => format(new Date(iso), 'd MMM, h:mm a')
   const styles = {
-    scheduled: 'bg-ai-soft text-ai',
+    scheduled: 'bg-muted text-foreground',
     sending: 'bg-warning/15 text-warning-foreground',
     sent: 'bg-success/12 text-success-foreground',
     cancelled: 'bg-muted text-muted-foreground',

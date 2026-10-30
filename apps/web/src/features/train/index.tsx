@@ -2,16 +2,7 @@ import { approveLearningBody, type Learning } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter, useSearch } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import {
-  BookOpen,
-  ChevronDown,
-  CircleHelp,
-  GraduationCap,
-  MessageSquareText,
-  Sparkles,
-  Users,
-  Workflow,
-} from 'lucide-react'
+import { BookOpen, ChevronDown, CircleHelp, GraduationCap, MessageSquareText, Users, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -213,7 +204,9 @@ function SuggestionsTab() {
                 onClick={() => setKind(k)}
                 className={cn(
                   'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
-                  kind === k ? 'bg-ai-soft text-ai' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                  kind === k
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                 )}
               >
                 {k === 'all' ? 'All' : KIND[k].plural}
@@ -298,7 +291,7 @@ function SuggestionsTab() {
 function Empty({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed px-6 py-12 text-center">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-ai-soft text-ai">
+      <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
         <GraduationCap className="size-5" />
       </span>
       <span className="font-medium text-foreground">{title}</span>
@@ -326,7 +319,6 @@ function LearningRound() {
   return (
     <Collapsible className="rounded-[12px] border bg-muted/30">
       <div className="flex items-center gap-2.5 px-4 py-3">
-        <Sparkles className="size-4 shrink-0 text-ai" />
         <span className="min-w-0 flex-1 text-muted-foreground">
           The AI reads your chats every evening
           {round && ` · last ${formatDistanceToNowStrict(new Date(round.createdAt), { addSuffix: true })}`}
@@ -418,7 +410,7 @@ function Suggestion({ item }: { item: Learning }) {
       className="group/card rounded-[12px] border transition-shadow data-[state=open]:shadow-[0_1px_3px_oklch(0_0_0/0.06)]"
     >
       <CollapsibleTrigger className="flex w-full items-start gap-3 rounded-[12px] p-3.5 text-start hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-ai-soft text-ai">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
           <meta.icon className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

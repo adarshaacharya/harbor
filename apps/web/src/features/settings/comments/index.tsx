@@ -2,7 +2,7 @@ import type { CommentRule } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { MessageSquareReply, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { MessageSquareReply, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -128,8 +128,7 @@ function RuleRow({ rule, canEdit, onEdit }: { rule: CommentRule; canEdit: boolea
             {rule.name}
           </span>
           {rule.replyMode === 'ai' && (
-            <span className="inline-flex h-4.5 shrink-0 items-center gap-1 rounded-[5px] bg-ai-soft px-1.5 text-[11px] font-medium text-ai">
-              <Sparkles className="size-2.5" />
+            <span className="inline-flex h-4.5 shrink-0 items-center rounded-[5px] bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
               AI writes it
             </span>
           )}

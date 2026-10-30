@@ -75,13 +75,15 @@ function Thread({ lines }: { lines: Line[] }) {
             <p
               className={cn(
                 'rounded-2xl px-3 py-2 break-words whitespace-pre-line',
-                line.from === 'ai' ? 'rounded-br-md bg-ai-soft ring-1 ring-ai/15 ring-inset' : 'rounded-bl-md bg-muted',
+                line.from === 'ai' ? 'rounded-br-md bg-muted ring-1 ring-border ring-inset' : 'rounded-bl-md bg-muted',
                 !line.text && 'text-faint-foreground italic',
               )}
             >
               {line.text || line.empty}
             </p>
-            {line.from === 'ai' && line.text && <span className="text-[11px] font-medium text-ai">AI</span>}
+            {line.from === 'ai' && line.text && (
+              <span className="text-[11px] font-medium text-muted-foreground">AI</span>
+            )}
           </motion.div>
         ))}
       </AnimatePresence>
@@ -341,7 +343,9 @@ export function TeamPreview({ team }: { team: ShopTeammate[] }) {
                 {row.who.name.split(' ')[0]}
               </span>
             ) : (
-              <span className="rounded-full bg-ai-soft px-2 py-0.5 text-[11px] font-medium text-ai">AI</span>
+              <span className="rounded-[5px] bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                AI
+              </span>
             )}
           </div>
         ))}

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { AlarmClock, ChevronDown, Sparkles } from 'lucide-react'
+import { AlarmClock, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { approvalsQuery, cancelFollowUp, followUpQuery, goalsQuery, questionsQuery } from '@/lib/api'
@@ -44,7 +44,6 @@ export function ChatBars({ conversationId }: { conversationId: string }) {
         ) : (
           <Collapsible open={open} onOpenChange={setOpen} className="group/work mx-auto mb-2 w-full max-w-3xl px-4">
             <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-start text-xs text-muted-foreground hover:bg-accent/60">
-              <Sparkles className="size-3.5 shrink-0 text-ai" />
               <span className="min-w-0 flex-1 truncate">
                 AI is working on {working === 1 ? 'one thing' : `${working} things`}: {summary.join(' · ')}
               </span>
@@ -71,8 +70,8 @@ function FollowUpBar({ conversationId }: { conversationId: string }) {
   const due = new Date(followUp.dueAt)
   return (
     <div className="mx-auto mb-2 w-full max-w-3xl px-4">
-      <div className="flex items-center gap-2 rounded-lg bg-ai-soft px-3 py-2 text-xs text-foreground">
-        <AlarmClock className="size-3.5 shrink-0 text-ai" />
+      <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
+        <AlarmClock className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">
           AI will follow up {formatDistanceToNowStrict(due, { addSuffix: true })} if they don’t reply ·{' '}
           <span className="text-muted-foreground">{followUp.reason}</span>

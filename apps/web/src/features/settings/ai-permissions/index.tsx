@@ -51,7 +51,7 @@ const ROWS: Row[] = [
 
 const MODE = {
   auto: { label: 'Auto', icon: CheckCircle2, active: 'bg-background text-foreground shadow-xs' },
-  ask: { label: 'Ask me', icon: Hand, active: 'bg-background text-ai shadow-xs' },
+  ask: { label: 'Ask me', icon: Hand, active: 'bg-background text-foreground shadow-xs' },
   never: { label: 'Never', icon: Ban, active: 'bg-background text-destructive shadow-xs' },
 } as const
 

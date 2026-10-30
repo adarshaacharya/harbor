@@ -1,6 +1,6 @@
 import { fillTemplate, MAX_MESSAGE_IMAGES, MAX_UPLOAD_BYTES, type REWRITE_MODE_IDS, UPLOAD_TYPES } from '@omni/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowUp, Clock, FileText, ImagePlus, Lock, MessageSquare, Sparkles, X, Zap } from 'lucide-react'
+import { ArrowUp, Clock, FileText, ImagePlus, Lock, MessageSquare, PenLine, X, Zap } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -487,9 +487,9 @@ function CopilotMenu({
               variant="ghost"
               aria-label="AI help"
               disabled={busy}
-              className="shrink-0 text-ai"
+              className="shrink-0 text-muted-foreground"
             >
-              {busy ? <Spinner /> : <Sparkles />}
+              {busy ? <Spinner /> : <PenLine />}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -499,7 +499,7 @@ function CopilotMenu({
         {conversationId && (
           <>
             <DropdownMenuItem onClick={() => suggest.mutate()}>
-              <Sparkles />
+              <PenLine />
               Suggest a reply
             </DropdownMenuItem>
             <DropdownMenuSeparator />

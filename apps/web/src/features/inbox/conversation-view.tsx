@@ -15,7 +15,6 @@ import {
   PanelRight,
   Plus,
   RotateCcw,
-  Sparkles,
   Target,
   UserRound,
 } from 'lucide-react'
@@ -202,7 +201,6 @@ export function ConversationView() {
                   variant="outline"
                   disabled={toggleAi.isPending}
                   onClick={() => toggleAi.mutate(!aiOn)}
-                  className={cn(aiOn ? 'text-foreground' : 'text-ai')}
                 >
                   {aiOn ? <UserRound /> : <Bot />}
                   <span className="hidden sm:inline">{aiOn ? 'Take over' : 'Let AI reply'}</span>
@@ -386,7 +384,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
                   ? 'bg-success'
                   : conversation.status === 'pending'
                     ? 'bg-warning'
-                    : 'bg-ai',
+                    : 'bg-faint-foreground',
               )}
             />
             {statusText[conversation.status]}
@@ -551,7 +549,7 @@ function MessageRow({
             className={cn(
               'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:max-w-[75%]',
               inbound && 'bg-muted text-foreground',
-              m.senderType === 'ai' && 'bg-ai-soft text-foreground ring-1 ring-ai/15 ring-inset',
+              m.senderType === 'ai' && 'bg-sidebar text-foreground ring-1 ring-border ring-inset',
               m.senderType === 'user' && 'bg-primary text-primary-foreground',
               last && (inbound ? 'rounded-bl-md' : 'rounded-br-md'),
             )}
@@ -564,7 +562,7 @@ function MessageRow({
         <button
           type="button"
           onClick={onExplain}
-          className="px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 hover:text-ai focus-visible:opacity-100"
+          className="px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100"
         >
           Why?
         </button>
@@ -572,11 +570,17 @@ function MessageRow({
       {last && (
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
           {onExplain && (
-            <button type="button" onClick={onExplain} className="me-1 font-medium text-ai hover:underline">
+            <button
+              type="button"
+              onClick={onExplain}
+              className="me-1 font-medium text-muted-foreground hover:text-foreground hover:underline"
+            >
               Why?
             </button>
           )}
-          {m.senderType === 'ai' && <Sparkles className="size-3 text-ai" />}
+          {m.senderType === 'ai' && (
+            <span className="rounded-sm bg-muted px-1 text-[10px] font-medium text-muted-foreground">AI</span>
+          )}
           {who} · {format(new Date(m.createdAt), 'h:mm a')}
           {m.template && <span>· Template</span>}
           {!inbound && m.status !== 'sent' && m.status !== 'received' && (

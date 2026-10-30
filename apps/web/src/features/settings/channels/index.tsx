@@ -107,7 +107,6 @@ function AiPause() {
           checked={on}
           disabled={!canEdit || toggle.isPending}
           onCheckedChange={(value) => toggle.mutate(value)}
-          className="data-[state=checked]:bg-ai"
         />
       </div>
     </SettingsBox>
@@ -502,7 +501,7 @@ function ChannelRow({
               className={cn(
                 'h-6.5 rounded-md px-2.5 text-xs font-medium transition-colors',
                 mode === m
-                  ? cn('bg-background shadow-xs', m === 'off' ? 'text-foreground' : 'text-ai')
+                  ? cn('bg-background shadow-xs', 'text-foreground')
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >

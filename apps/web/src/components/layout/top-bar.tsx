@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { MessageCircleQuestion, Search, Sparkles, Zap } from 'lucide-react'
+import { MessageSquareText, Search, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { useSearch } from '@/context/search-provider'
 import { AssistantSheet } from '@/features/assistant/assistant-sheet'
 import { NotificationBell } from '@/features/notifications/bell'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { aiSettingsQuery, inboxesQuery } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { UserMenu } from './user-menu'
 
 /** Shop switcher, search and whether the AI is answering, above every page. */
@@ -39,17 +40,15 @@ export function TopBar() {
       {inboxes.length > 0 && (
         <Link
           to="/settings/channels"
-          title="Where the AI replies"
-          className={
+          title={
             aiChannels
-              ? 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-ai-soft px-2.5 text-xs font-medium text-ai transition-opacity hover:opacity-80 md:inline-flex'
-              : 'hidden h-6.5 shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground transition-opacity hover:opacity-80 md:inline-flex'
+              ? `The AI replies on ${aiChannels} ${aiChannels === 1 ? 'channel' : 'channels'}`
+              : 'The AI isn’t replying anywhere'
           }
+          className="hidden h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
         >
-          <Sparkles className="size-3" />
-          {aiChannels
-            ? `AI assistant on · ${aiChannels} ${aiChannels === 1 ? 'channel' : 'channels'}`
-            : 'AI assistant off'}
+          <span className={cn('size-1.5 rounded-full', aiChannels ? 'bg-success' : 'bg-faint-foreground')} />
+          {aiChannels ? 'AI on' : 'AI off'}
         </Link>
       )}
       <button
@@ -58,7 +57,7 @@ export function TopBar() {
         title="Ask anything about your shop"
         className="hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent md:flex"
       >
-        <MessageCircleQuestion className="size-3.5 text-ai" />
+        <MessageSquareText className="size-3.5 text-muted-foreground" />
         Ask
       </button>
       <NotificationBell className="hidden md:flex" />
@@ -67,9 +66,9 @@ export function TopBar() {
           type="button"
           onClick={() => setAsking(true)}
           aria-label="Ask your shop"
-          className="flex size-11 items-center justify-center text-ai"
+          className="flex size-11 items-center justify-center text-muted-foreground"
         >
-          <Sparkles className="size-4.5" />
+          <MessageSquareText className="size-4.5" />
         </button>
         <NotificationBell className="size-11" />
         <button

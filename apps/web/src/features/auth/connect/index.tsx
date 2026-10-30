@@ -61,7 +61,7 @@ export function ConnectApp() {
       <div className="flex w-full max-w-md flex-col gap-6 rounded-2xl border bg-background p-6 shadow-sm sm:p-8">
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center overflow-hidden rounded-xl border bg-ai-soft text-ai">
+            <span className="flex size-11 items-center justify-center overflow-hidden rounded-xl border bg-muted text-foreground">
               {client?.logo_uri ? (
                 <img src={client.logo_uri} alt="" className="size-full object-cover" />
               ) : (

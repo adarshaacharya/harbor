@@ -288,7 +288,7 @@ function FilterMenu({
               {tick(!search.handler)}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onChange({ handler: 'ai' })}>
-              <Bot className="text-ai" />
+              <Bot />
               AI
               {tick(search.handler === 'ai')}
             </DropdownMenuItem>
@@ -385,7 +385,7 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
               <span className="sr-only"> unread</span>
             </span>
           ) : c.aiEnabled ? (
-            <Bot className="size-3.5 shrink-0 text-ai" aria-label="AI replying" />
+            <Bot className="size-3.5 shrink-0 text-faint-foreground" aria-label="AI replying" />
           ) : (
             <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning/15 px-1.5 text-[11px] font-medium text-warning-foreground">
               Needs you

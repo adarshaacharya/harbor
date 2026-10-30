@@ -192,7 +192,6 @@ export function RoutinePage({
                 disabled={!canEdit || toggle.isPending}
                 onCheckedChange={(v) => toggle.mutate(v)}
                 aria-label={`${routine.name} on or off`}
-                className="data-[state=checked]:bg-ai"
               />
             </span>
             {canEdit && !routine.followUp && (
@@ -459,7 +458,7 @@ function RunReport({ run }: { run: RoutineRunItem }) {
           <button
             type="button"
             onClick={() => setWhy(true)}
-            className="ms-auto text-xs font-medium text-ai hover:underline"
+            className="ms-auto text-xs font-medium text-foreground underline-offset-2 hover:underline"
           >
             Why?
           </button>
@@ -486,7 +485,7 @@ function RunReport({ run }: { run: RoutineRunItem }) {
             {run.actions.map((a) => (
               <TraceLine key={`${a.kind}-${a.detail}`}>
                 <TraceIcon>
-                  <ClipboardCheck className="text-ai" />
+                  <ClipboardCheck className="text-muted-foreground" />
                 </TraceIcon>
                 <TraceTitle className="whitespace-normal">
                   <span className="font-medium text-foreground">{ACTION_LABEL[a.kind] ?? a.kind}</span> · {a.detail}

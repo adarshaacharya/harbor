@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Sparkles } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openAssistant } from '@/features/assistant/open'
 import { routineTemplatesQuery } from '@/lib/api'
@@ -38,9 +38,8 @@ export function NewRoutinePage({ templateKey }: { templateKey?: string }) {
               <button
                 type="button"
                 onClick={() => openAssistant('Every ')}
-                className="flex items-center gap-1.5 text-xs font-medium text-ai hover:underline"
+                className="flex items-center gap-1.5 text-xs font-medium text-foreground underline-offset-2 hover:underline"
               >
-                <Sparkles className="size-3.5" />
                 Or just tell the assistant, e.g. “every Friday at 6pm, tell me what sold slowly”
               </button>
             )}

@@ -2,7 +2,7 @@ import { formatMoney, type OrderStatus, type OrderView } from '@omni/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Check, ShoppingBag, Sparkles, Truck, X } from 'lucide-react'
+import { Check, ShoppingBag, Truck, X } from 'lucide-react'
 import { type MouseEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { SearchInput } from '@/components/data/search-input'
@@ -142,17 +142,18 @@ function orderStats(orders: OrderView[], openTab: (tab: OrdersTab) => void): Sta
       hint: (
         <span className="flex items-center gap-2">
           <span className="flex h-1 max-w-30 flex-1 overflow-hidden rounded-full bg-muted">
-            <span className="bg-ai" style={{ width: `${week.length ? (byAi / week.length) * 100 : 0}%` }} />
+            <span
+              className="bg-muted-foreground/60"
+              style={{ width: `${week.length ? (byAi / week.length) * 100 : 0}%` }}
+            />
           </span>
-          <span className="inline-flex items-center gap-1 text-ai">
-            <Sparkles className="size-3" />
+          <span>
             {byAi} of {week.length} placed by the AI
           </span>
         </span>
       ),
       phoneHint: (
-        <span className="inline-flex items-center gap-1 text-ai">
-          <Sparkles className="size-3" />
+        <span>
           {byAi} of {week.length} by the AI
         </span>
       ),
@@ -477,13 +478,7 @@ export function Orders() {
 }
 
 function PlacedBy({ order }: { order: OrderView }) {
-  if (order.createdBy === 'ai')
-    return (
-      <span className="inline-flex items-center gap-0.75 text-xs text-ai">
-        <Sparkles className="size-2.75" />
-        AI
-      </span>
-    )
+  if (order.createdBy === 'ai') return <span className="text-xs font-medium text-muted-foreground">AI</span>
   return <span className="text-xs text-muted-foreground">{order.createdBy === 'user' ? 'Staff' : 'Customer'}</span>
 }
 

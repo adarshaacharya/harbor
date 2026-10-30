@@ -20,7 +20,7 @@ const badgeVariants = cva(
         soft: 'border-transparent bg-primary/12 text-primary dark:bg-primary/18',
         success: 'border-transparent bg-success/14 text-success',
         warning: 'border-transparent bg-warning/16 text-warning',
-        ai: 'border-transparent bg-ai-soft text-ai',
+        ai: 'border-transparent bg-muted text-muted-foreground',
         muted: 'border-transparent bg-muted text-muted-foreground',
         danger: 'border-transparent bg-destructive/12 text-destructive',
       },

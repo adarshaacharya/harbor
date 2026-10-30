@@ -7,7 +7,10 @@ export function TriggerIcon({ trigger, className }: { trigger: RoutineTrigger; c
   const Icon = trigger.type === 'event' ? Zap : trigger.type === 'hourly' ? Repeat : CalendarClock
   return (
     <span
-      className={cn('flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-ai-soft text-ai', className)}
+      className={cn(
+        'flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground',
+        className,
+      )}
     >
       <Icon className="size-4" />
     </span>

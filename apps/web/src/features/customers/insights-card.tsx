@@ -7,7 +7,7 @@ import { contactInsightsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 export const STAGE_DOT: Record<CustomerStage, string> = {
-  new: 'bg-ai',
+  new: 'bg-foreground/60',
   regular: 'bg-success',
   one_time: 'bg-muted-foreground/50',
   at_risk: 'bg-warning',
