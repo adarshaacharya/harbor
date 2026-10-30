@@ -23,7 +23,7 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
   return (
     <div
       className={cn(
-        'mx-4 mt-3 grid shrink-0 grid-cols-2 overflow-hidden rounded-[10px] border md:mx-7 md:mt-0 lg:grid-cols-4',
+        'mx-4 mt-1 grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border md:mx-6 lg:grid-cols-4',
         className,
       )}
     >
@@ -35,14 +35,14 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
             type={stat.onClick ? 'button' : undefined}
             onClick={stat.onClick}
             className={cn(
-              'flex min-w-0 items-end gap-3 px-3.5 py-3 text-start md:px-4.5 md:py-3.5',
+              'flex min-w-0 items-end gap-3 px-3.5 py-2.5 text-start md:px-4 md:py-3',
               i % 2 === 1 && 'border-s',
               i >= 2 && 'border-t lg:border-t-0',
               i === 2 && 'lg:border-s',
               stat.onClick && 'transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
             )}
           >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:gap-1.5">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:gap-1">
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {stat.tone && stat.tone !== 'default' && (
                   <span className={cn('size-1.5 rounded-full', dot[stat.tone])} />
@@ -50,7 +50,7 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
                 {stat.label}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-xl leading-tight font-semibold tracking-[-0.02em] whitespace-nowrap text-foreground tabular-nums md:text-2xl">
+                <span className="text-lg leading-tight font-medium tracking-[-0.01em] whitespace-nowrap text-foreground tabular-nums">
                   {stat.value}
                 </span>
                 {stat.aside && (

@@ -22,9 +22,10 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
       <SearchProvider>
         <SkipToMain />
         <LiveAlerts />
-        <div className="flex h-svh overflow-hidden bg-background">
+        {/* On desktop the work area is one framed panel on the grey app background, like Twenty. */}
+        <div className="flex h-svh overflow-hidden bg-background md:bg-sidebar">
           <AppRail />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col md:my-2 md:me-2 md:overflow-hidden md:rounded-lg md:border md:bg-background">
             <div className={cn(inThread && 'max-md:hidden')}>
               <TopBar />
             </div>

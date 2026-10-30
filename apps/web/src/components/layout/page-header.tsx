@@ -3,23 +3,23 @@ import { cn } from '@/lib/utils'
 
 type PageHeaderProps = {
   title: ReactNode
-  /** One line under the title saying what the page is for. Hidden on phones. */
-  description?: ReactNode
+  /** What the page is for; shown as the title's tooltip, not as a line of text. */
+  description?: string
   /** Right-aligned actions, e.g. "Add product". */
   actions?: ReactNode
   className?: string
 }
 
-/** Page title block at the top of a scrolling page, like Linear and Stripe. */
+/** A slim title bar at the top of a page: the title on the left, actions on the right. */
 export function PageHeader({ title, description, actions, className }: PageHeaderProps) {
   return (
-    <div className={cn('flex shrink-0 items-end gap-4 px-4 pt-4 pb-1 md:px-7 md:pt-5.5 md:pb-4.5', className)}>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground md:text-xl md:tracking-[-0.015em]">
-          {title}
-        </h1>
-        {description && <p className="hidden text-muted-foreground md:block">{description}</p>}
-      </div>
+    <div className={cn('flex h-14 shrink-0 items-center gap-3 px-4 md:px-6', className)}>
+      <h1
+        title={description}
+        className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em] text-foreground"
+      >
+        {title}
+      </h1>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
   )

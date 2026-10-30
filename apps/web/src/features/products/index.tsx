@@ -326,7 +326,8 @@ function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
     if (!sheet.syncing) void queryClient.invalidateQueries({ queryKey: productsQuery.queryKey })
   }
   return (
-    <span className="flex gap-2">
+    <span className="flex items-center gap-2">
+      <span className="text-xs text-muted-foreground max-lg:hidden">From your sheet · {sheetStatus(sheet)}</span>
       {canSync && (
         <Button
           variant="outline"

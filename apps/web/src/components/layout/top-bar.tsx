@@ -24,13 +24,15 @@ export function TopBar() {
       <span className="flex size-6.5 items-center justify-center rounded-md bg-primary text-primary-foreground md:hidden">
         <Zap className="size-3.25" fill="currentColor" />
       </span>
-      <ShopSwitcher />
-      <div className="hidden flex-1 justify-center md:flex">
+      <div className="min-w-0 md:hidden">
+        <ShopSwitcher />
+      </div>
+      <div className="hidden flex-1 md:block">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-keyshortcuts="Meta+K Control+K"
-          className="flex h-8 w-full max-w-105 items-center gap-2 rounded-lg bg-muted px-2.5 text-faint-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex h-8 w-full max-w-80 items-center gap-2 rounded-md bg-muted px-2.5 text-faint-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <Search className="size-3.5" />
           <span className="flex-1 text-start">Search chats, orders, products</span>

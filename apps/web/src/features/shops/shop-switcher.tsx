@@ -17,8 +17,11 @@ import { useSwitchShop } from './use-switch-shop'
 
 const ROLE_LABEL = { owner: 'Owner', admin: 'Admin', agent: 'Agent' } as const
 
-/** The current shop's name at the top of every page; opens the list of shops to switch between or start one. */
-export function ShopSwitcher() {
+/**
+ * The current shop; opens the list of shops to switch between or start one. In the desktop rail it's just the
+ * shop's tile (like Twenty's workspace switcher); on phones, its name in the top bar.
+ */
+export function ShopSwitcher({ variant = 'bar' }: { variant?: 'bar' | 'rail' }) {
   const { data } = useQuery(shopsQuery)
   const shopId = useShopId()
   const switchShop = useSwitchShop()
@@ -27,12 +30,32 @@ export function ShopSwitcher() {
 
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger className="-ms-1.5 flex h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-start transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent">
-        {current && <ShopMark name={current.name} logo={current.logo} className="max-md:hidden" />}
-        <span className="truncate font-semibold text-foreground md:font-medium">{current?.name ?? ''}</span>
-        <ChevronsUpDown className="size-3.5 shrink-0 text-faint-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
+      {variant === 'rail' ? (
+        <DropdownMenuTrigger
+          title={current?.name}
+          aria-label={`Shop: ${current?.name ?? ''}`}
+          className="mb-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {current && <ShopMark name={current.name} logo={current.logo} className="size-8 rounded-lg text-sm" />}
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger className="-ms-1.5 flex h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-start transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent">
+          <span className="truncate font-semibold text-foreground">{current?.name ?? ''}</span>
+          <ChevronsUpDown className="size-3.5 shrink-0 text-faint-foreground" />
+        </DropdownMenuTrigger>
+      )}
+      <DropdownMenuContent
+        align="start"
+        side={variant === 'rail' ? 'right' : 'bottom'}
+        sideOffset={variant === 'rail' ? 8 : 4}
+        className="w-64"
+      >
+        {current && (
+          <>
+            <DropdownMenuLabel className="truncate font-semibold text-foreground">{current.name}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Your shops</DropdownMenuLabel>
         <DropdownMenuGroup>
           {shops.map((shop) => (

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { Zap } from 'lucide-react'
+import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { cn } from '@/lib/utils'
 import { sidebarData } from './data/sidebar-data'
 import type { NavLink } from './types'
@@ -45,17 +45,8 @@ export function AppRail() {
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
-    <nav
-      aria-label="Main"
-      className="hidden w-16 shrink-0 flex-col items-center gap-1 border-e bg-sidebar py-2.5 md:flex"
-    >
-      <Link
-        to="/inbox"
-        aria-label="Home"
-        className="mb-3 flex size-7.5 items-center justify-center rounded-lg bg-primary text-primary-foreground"
-      >
-        <Zap className="size-3.75" fill="currentColor" />
-      </Link>
+    <nav aria-label="Main" className="hidden w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-2.5 md:flex">
+      <ShopSwitcher variant="rail" />
       {mainItems.map((item) => (
         <RailItem key={item.title} item={item} active={isActive(String(item.url))} badge={badges[String(item.url)]} />
       ))}
