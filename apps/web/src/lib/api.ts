@@ -103,6 +103,7 @@ import type {
   WorkspaceSettings,
 } from '@omni/shared'
 import { type QueryClient, queryOptions } from '@tanstack/react-query'
+import type { UIMessage } from 'ai'
 import { getShopId } from './shop'
 
 export class ApiError extends Error {
@@ -282,6 +283,15 @@ export const deleteVariant = (productId: string, variantId: string) =>
   request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'DELETE' })
 
 /** A file for the assistant (Excel, CSV, PDF or an image); its sandbox gets a copy when the message is sent. */
+/** The teammate's own chats with the shop assistant, newest first. */
+export const assistantChatsQuery = queryOptions({
+  queryKey: ['assistant-chats'],
+  queryFn: () => request<{ id: string; title: string; updatedAt: string }[]>('/ai/assistant/chats'),
+})
+export const fetchAssistantChat = (id: string) =>
+  request<{ id: string; messages: UIMessage[] }>(`/ai/assistant/chats/${id}`)
+export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}`, { method: 'DELETE' })
+
 export function uploadAssistantFile(file: File) {
   const body = new FormData()
   body.append('file', file)

@@ -128,7 +128,9 @@ export function SettingsNotifications() {
           </RadioGroup>
         </div>
       </SettingsBox>
-      <p className="text-xs text-muted-foreground">These settings apply to this browser only.</p>
+      <p className="text-xs text-muted-foreground">
+        Pop-ups and sounds are for this browser; email is for all your devices.
+      </p>
       <InstallRow />
     </ContentSection>
   )

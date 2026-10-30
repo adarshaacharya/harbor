@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { templateLabel } from '@/features/templates/names'
 import { useAbility } from '@/hooks/use-ability'
 import { broadcastsQuery, cancelBroadcast, inboxesQuery, templatesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -84,15 +85,20 @@ export function Broadcasts() {
             </span>
             <span className="text-pretty text-muted-foreground">
               {whatsapp.length === 0
-                ? 'Broadcasts go out from your WhatsApp Business number. Once it is connected, it shows under Settings → Channels.'
+                ? 'Broadcasts go out from your WhatsApp Business number.'
                 : approved.length === 0
-                  ? 'WhatsApp only allows approved templates in broadcasts, such as a new-arrival or festival offer. Review usually takes minutes.'
+                  ? 'WhatsApp only sends approved templates in broadcasts. Review usually takes minutes.'
                   : 'Tell buyers about new arrivals, remind leads about what they asked for, or announce a festival sale.'}
             </span>
           </div>
+          {whatsapp.length === 0 && (
+            <Button asChild>
+              <Link to="/settings/channels">Connect WhatsApp</Link>
+            </Button>
+          )}
           {whatsapp.length > 0 && approved.length === 0 && (
             <Button asChild variant="outline">
-              <Link to="/settings/templates">Go to templates</Link>
+              <Link to="/settings/templates">Make a template</Link>
             </Button>
           )}
           {ready && canCreate && (
@@ -211,8 +217,8 @@ function BroadcastRow({ broadcast: b }: { broadcast: BroadcastItem }) {
     <div className={cn(ROW_GRID, 'min-h-15 border-b px-7 py-2.5')}>
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium text-foreground">{b.name}</span>
-        <span className="truncate font-mono text-xs text-muted-foreground">
-          {b.templateName} · {b.inbox.name}
+        <span className="truncate text-xs text-muted-foreground">
+          {templateLabel(b.templateName)} · {b.inbox.name}
         </span>
       </span>
       <span className="truncate text-muted-foreground">{audienceText(b.audience)}</span>

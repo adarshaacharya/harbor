@@ -77,36 +77,29 @@ function SheetBody({
   })
   const name = profile ? contactLabel(profile) : (customer?.name ?? 'Customer')
   const canUpdate = ability.can('update', 'Contact')
-  const chatLabels = (customer?.labels ?? []).filter((l) => !profile?.labels.includes(l))
 
   return (
     <>
       <SheetHeader className="flex-row items-center gap-3 border-b p-4 pe-12">
         <ContactAvatar name={name} size="lg" />
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <SheetTitle className="truncate text-base">{profile?.name ?? customer?.name ?? 'Unknown'}</SheetTitle>
           <SheetDescription className="truncate">
             {[displayPhone(profile?.phone ?? null), profile?.email].filter(Boolean).join(' · ') || 'No phone or email'}
           </SheetDescription>
           <StageBadges contactId={contactId} />
         </div>
+        {customer?.lastConversationId && (
+          <Button asChild size="sm" className="ms-auto shrink-0">
+            <Link to="/inbox/$conversationId" params={{ conversationId: customer.lastConversationId }}>
+              <MessageSquare data-icon="inline-start" />
+              Open chat
+            </Link>
+          </Button>
+        )}
       </SheetHeader>
 
       <div className="flex flex-col divide-y">
-        {customer?.lastConversationId && (
-          <div className="p-4">
-            <Button asChild variant="outline" className="w-full">
-              <Link to="/inbox/$conversationId" params={{ conversationId: customer.lastConversationId }}>
-                <MessageSquare data-icon="inline-start" />
-                Open chat
-              </Link>
-            </Button>
-          </div>
-        )}
-
-        <CustomerPanel contactId={contactId} withHeader={false} />
-        <CustomerOrders contactId={contactId} />
-        <PastChats contactId={contactId} />
         <section className="flex flex-col gap-2 p-4" aria-label="Labels">
           <h3 className="text-[13px] font-semibold">Labels</h3>
           <div className="flex flex-wrap items-center gap-1">
@@ -119,9 +112,6 @@ function SheetBody({
                   canUpdate ? () => update.mutate({ labels: profile.labels.filter((x) => x !== l) }) : undefined
                 }
               />
-            ))}
-            {chatLabels.map((l) => (
-              <LabelChip key={l} name={l} color={colorFor(l)} className="opacity-70" />
             ))}
             {canUpdate && profile && (
               <LabelPicker value={profile.labels} onChange={(labels) => update.mutate({ labels })}>
@@ -136,11 +126,11 @@ function SheetBody({
               </LabelPicker>
             )}
           </div>
-          {chatLabels.length > 0 && (
-            <p className="text-xs text-muted-foreground">Faded labels come from their chats.</p>
-          )}
         </section>
 
+        <CustomerPanel contactId={contactId} withHeader={false} />
+        <CustomerOrders contactId={contactId} />
+        <PastChats contactId={contactId} />
         <section className="flex items-center gap-4 p-4" aria-label="Broadcasts">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-[13px] font-semibold">Gets broadcasts</span>

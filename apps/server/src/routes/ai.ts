@@ -22,11 +22,15 @@ import {
   aiPhotoReady,
   aiSettings,
   aiUsageReport,
+  and,
+  assistantChats,
   clearAiLimitCache,
   clearAiSettingsCache,
   type Db,
   decryptSecret,
+  desc,
   encryptSecret,
+  eq,
   getAiSettings,
   photoKeyOf,
   saveAiLimit,
@@ -523,7 +527,48 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       role: user.role,
       queue: boss,
     })
-    return uiStream(messages, stream)
+    const chatId = c.req.valid('json').id
+    return uiStream(messages, stream, undefined, async (all) => {
+      if (!chatId) return
+      // Each turn saves the whole chat, so History can reopen it. Only its owner can write or read it.
+      const first = all.find((m) => m.role === 'user')
+      const title = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
+      await db
+        .insert(assistantChats)
+        .values({ id: chatId, userId: user.id, title, messages: all })
+        .onConflictDoUpdate({
+          target: assistantChats.id,
+          set: { messages: all, updatedAt: new Date() },
+          setWhere: eq(assistantChats.userId, user.id),
+        })
+        .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
+    })
+  })
+
+  // The teammate's own assistant chats, newest first, for History.
+  app.get('/assistant/chats', async (c) => {
+    const rows = await db
+      .select({ id: assistantChats.id, title: assistantChats.title, updatedAt: assistantChats.updatedAt })
+      .from(assistantChats)
+      .where(eq(assistantChats.userId, c.get('user').id))
+      .orderBy(desc(assistantChats.updatedAt))
+      .limit(50)
+    return c.json(rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() })))
+  })
+
+  app.get('/assistant/chats/:id', async (c) => {
+    const [row] = await db
+      .select({ id: assistantChats.id, messages: assistantChats.messages })
+      .from(assistantChats)
+      .where(and(eq(assistantChats.id, c.req.param('id')), eq(assistantChats.userId, c.get('user').id)))
+    return row ? c.json(row) : c.json({ error: 'Chat not found' }, 404)
+  })
+
+  app.delete('/assistant/chats/:id', async (c) => {
+    await db
+      .delete(assistantChats)
+      .where(and(eq(assistantChats.id, c.req.param('id')), eq(assistantChats.userId, c.get('user').id)))
+    return c.body(null, 204)
   })
 
   app.post('/playground/stream', can('update', 'Workspace'), zValidator('json', uiChatBody), async (c) => {
@@ -541,6 +586,8 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
 /** The chat as useChat sends it: messages with parts. Only text parts matter to the agents. */
 const uiChatBody = z.object({
+  /** The chat's id from the app, to save it under. */
+  id: z.string().min(1).max(100).optional(),
   messages: z
     .array(
       z.object({ id: z.string(), role: z.enum(['user', 'assistant', 'system']), parts: z.array(z.unknown()) }).loose(),
@@ -614,6 +661,8 @@ function uiStream(
   messages: UIMessage[],
   stream: Parameters<typeof toAISdkStream>[0],
   after?: (writer: Writer) => void,
+  /** With the whole chat once the reply has finished, e.g. to save it. */
+  onEnd?: (messages: UIMessage[]) => Promise<void>,
 ) {
   return createUIMessageStreamResponse({
     stream: createUIMessageStream({
@@ -625,6 +674,7 @@ function uiStream(
         after?.(writer)
       },
       onError: (err) => modelError(err),
+      onEnd: onEnd ? ({ messages: all }) => onEnd(all) : undefined,
     }),
   })
 }

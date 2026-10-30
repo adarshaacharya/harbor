@@ -90,7 +90,7 @@ export function SettingsTeam() {
   return (
     <ContentSection
       title="Team"
-      desc="People who work in this shop and what they can do. Each shop has its own team; one person can be in several."
+      desc="People who work in this shop and what they can do."
       action={
         <Button onClick={() => setAdding(true)} className="max-md:h-10">
           <UserPlus data-icon="inline-start" />

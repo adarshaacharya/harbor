@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { templateLabel } from '@/features/templates/names'
 import { TemplatePreview, templateStatus } from '@/features/templates/template-preview'
 import { useAbility } from '@/hooks/use-ability'
 import { createTemplate, deleteTemplate, syncTemplates, templatesQuery } from '@/lib/api'
@@ -142,7 +143,7 @@ function TemplateRow({ template: t, canManage }: { template: MessageTemplate; ca
           <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} />
         </button>
         <button type="button" onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-col text-start">
-          <span className="truncate font-mono text-xs font-medium text-foreground">{t.name}</span>
+          <span className="truncate font-medium text-foreground">{templateLabel(t.name)}</span>
           <span className="truncate text-muted-foreground">{body}</span>
         </button>
         <span className="text-muted-foreground max-md:hidden">

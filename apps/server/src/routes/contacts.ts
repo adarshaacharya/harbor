@@ -47,8 +47,7 @@ const PAGE_SIZE = 50
 // Select-list subqueries name the outer table explicitly; drizzle leaves columns unqualified there.
 const channelsOf = sql<ContactListItem['channels']>`coalesce((select array_agg(distinct ci.channel::text)
   from contact_identities ci where ci.contact_id = "contacts"."id"), '{}')`
-const labelsOf = sql<string[]>`array(select distinct l from unnest("contacts"."labels" || coalesce((select array_agg(x)
-  from conversations cv, unnest(cv.labels) x where cv.contact_id = "contacts"."id"), '{}')) l order by l)`
+const labelsOf = sql<string[]>`array(select l from unnest("contacts"."labels") l order by l)`
 const ordersOf = sql<number>`(select count(*)::int from orders o where o.contact_id = "contacts"."id" and o.status <> 'cancelled')`
 const spentOf = sql<number>`(select coalesce(sum(o.total), 0)::float from orders o
   where o.contact_id = "contacts"."id" and o.status <> 'cancelled')`

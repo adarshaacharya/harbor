@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { createProduct, updateProduct, workspaceQuery } from '@/lib/api'
@@ -41,25 +40,6 @@ function aiPreview(name: string, rows: Row[], currency: string) {
   return `“${intro}${out}”`
 }
 
-/** Add a product with its variants, or edit an existing product's name, description and photos. */
-export function ProductDialog({
-  product,
-  open,
-  onOpenChange,
-}: {
-  product?: ProductItem
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100svh-3rem)] flex-col gap-0 overflow-hidden p-0 max-sm:top-6 max-sm:max-h-[calc(100svh-1.5rem)] max-sm:translate-y-0 sm:max-w-190">
-        {open && <ProductForm key={product?.id ?? 'new'} product={product} onDone={() => onOpenChange(false)} />}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 // The server's rules. Prices and stock are typed as text; rows without a label and price are skipped.
 const variantRow = z.object({
   label: z.string().trim().max(80),
@@ -86,7 +66,19 @@ const newProductForm = productForm.extend({
     .refine((rows) => rows.some((r) => r.label.trim() && r.price), 'Add at least one variant with a price'),
 })
 
-function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () => void }) {
+/**
+ * Add a product with its variants, or edit an existing product's name, description and photos, on its own page.
+ * Stock and variants of an existing product are changed from the product list.
+ */
+export function ProductForm({
+  product,
+  onDone,
+  onCancel,
+}: {
+  product?: ProductItem
+  onDone: (saved: ProductItem) => void
+  onCancel: () => void
+}) {
   const queryClient = useQueryClient()
   const { data: workspace } = useQuery(workspaceQuery)
   const currency = product?.currency ?? workspace?.currency ?? 'USD'
@@ -105,7 +97,7 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
     onSuccess: (saved) => {
       toast.success(editing ? `Saved ${saved.name}` : `Added ${saved.name} · the AI can offer it now`)
       void queryClient.invalidateQueries({ queryKey: ['products'] })
-      onDone()
+      onDone(saved)
     },
   })
   const form = useAppForm({
@@ -150,18 +142,9 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
 
   return (
     <form.AppForm>
-      <form onSubmit={submitWith(form)} noValidate className="flex min-h-0 flex-1 flex-col text-[13px]">
-        <DialogHeader className="border-b px-5.5 pt-4.5 pb-3.5 text-start">
-          <DialogTitle className="text-base">{editing ? `Edit ${product?.name}` : 'Add product'}</DialogTitle>
-          <DialogDescription>
-            {editing
-              ? 'Change stock and add variants from the product list.'
-              : 'Each variant has its own price and stock, e.g. “Rust / M”.'}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5.5 py-4.5">
-          <div className="grid gap-5 sm:grid-cols-[220px_minmax(0,1fr)]">
+      <form onSubmit={submitWith(form)} noValidate className="flex flex-col text-[13px]">
+        <div className="flex flex-col gap-6 pb-6">
+          <div className="grid gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
             <form.Field name="images">
               {(field) => (
                 <PhotoPicker name={name || 'New product'} value={field.state.value} onChange={field.handleChange} />
@@ -184,10 +167,9 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
               </form.AppField>
               <form.AppField name="description">
                 {(field) => (
-                  <field.TextareaField
+                  <field.MarkdownField
                     label="Description"
-                    rows={3}
-                    maxLength={2000}
+                    minRows={5}
                     className="gap-1.5"
                     description="Fabric, fit and care. The AI uses it to match questions like “cotton kurta for summer”."
                   />
@@ -314,16 +296,16 @@ function ProductForm({ product, onDone }: { product?: ProductItem; onDone: () =>
           <form.FormError error={save.error} />
         </div>
 
-        <div className="flex items-center gap-2 border-t px-5.5 py-3">
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-7 md:px-7">
           <span className="flex-1 text-xs text-muted-foreground">
             {editing
               ? `${product?.variants.length} variants`
               : `${valid.length} ${valid.length === 1 ? 'variant' : 'variants'} · ${units} units`}
           </span>
-          <Button type="button" variant="outline" onClick={onDone} className="max-sm:h-11">
+          <Button type="button" variant="ghost" onClick={onCancel} className="max-sm:h-11">
             Cancel
           </Button>
-          <form.SubmitButton className="max-sm:h-11">{editing ? 'Save' : 'Save product'}</form.SubmitButton>
+          <form.SubmitButton className="max-sm:h-11">{editing ? 'Save changes' : 'Save product'}</form.SubmitButton>
         </div>
       </form>
     </form.AppForm>

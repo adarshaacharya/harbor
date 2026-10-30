@@ -1,13 +1,32 @@
 import { useChat } from '@ai-sdk/react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import type { UIMessage } from 'ai'
-import { ArrowUp, LoaderCircle, Paperclip, RotateCcw, ShieldQuestion, Sparkles, Square } from 'lucide-react'
+import { formatDistanceToNowStrict } from 'date-fns'
+import {
+  ArrowUp,
+  History,
+  LoaderCircle,
+  Paperclip,
+  ShieldQuestion,
+  Sparkles,
+  Square,
+  SquarePen,
+  Trash2,
+} from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Message, MessageContent } from '@/components/ui/message'
@@ -21,7 +40,7 @@ import {
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
-import { uploadAssistantFile } from '@/lib/api'
+import { assistantChatsQuery, deleteAssistantChat, fetchAssistantChat, uploadAssistantFile } from '@/lib/api'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { onOpenAssistant } from './open'
@@ -122,7 +141,14 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       }),
     [onOpenChange],
   )
-  const { messages, sendMessage, status, setMessages, error, stop } = useChat({
+  // One chat at a time; a new id starts a fresh one, and History reopens a saved one with its messages.
+  const [chat, setChat] = useState<{ id: string; messages: UIMessage[] }>(() => ({
+    id: crypto.randomUUID(),
+    messages: [],
+  }))
+  const { messages, sendMessage, status, error, stop } = useChat({
+    id: chat.id,
+    messages: chat.messages,
     transport: agentTransport('/api/ai/assistant/stream'),
     onFinish: ({ message }) => {
       // A confirmed change may have touched orders, stock or chats on screen.
@@ -130,8 +156,23 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         (p) => isToolPart(p) && CHANGE_TOOLS.has(toolName(p)) && (p.input as { confirmed?: boolean })?.confirmed,
       )
       if (changed) void queryClient.invalidateQueries()
+      void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
     },
   })
+  const newChat = () => {
+    stop()
+    setChat({ id: crypto.randomUUID(), messages: [] })
+  }
+  const openChat = async (id: string) => {
+    if (id === chat.id) return
+    stop()
+    try {
+      const saved = await fetchAssistantChat(id)
+      setChat({ id: saved.id, messages: saved.messages })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open that chat')
+    }
+  }
   const busy = status === 'submitted' || status === 'streaming'
 
   function send(message = text) {
@@ -180,17 +221,11 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               <Sparkles className="size-4 text-ai" />
               Ask your shop
             </SheetTitle>
+            <ChatHistory current={chat.id} onOpen={openChat} onNew={newChat} />
             {messages.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  stop()
-                  setMessages([])
-                }}
-              >
-                <RotateCcw />
-                New
+              <Button variant="outline" size="sm" className="h-7" onClick={newChat}>
+                <SquarePen data-icon="inline-start" />
+                New chat
               </Button>
             )}
           </div>
@@ -423,5 +458,61 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Past chats with the assistant, newest first: open one to carry on, or delete it. Saved for you only. */
+function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id: string) => void; onNew: () => void }) {
+  const queryClient = useQueryClient()
+  const { data: chats = [] } = useQuery(assistantChatsQuery)
+  const remove = useMutation({
+    mutationFn: deleteAssistantChat,
+    onSuccess: (_, id) => {
+      void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
+      if (id === current) onNew()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (chats.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-7 text-muted-foreground">
+          <History data-icon="inline-start" />
+          History
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Your chats</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <div className="max-h-80 overflow-y-auto">
+          {chats.map((c) => (
+            <DropdownMenuItem
+              key={c.id}
+              onClick={() => onOpen(c.id)}
+              className={c.id === current ? 'bg-accent' : undefined}
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[13px]">{c.title || 'Untitled chat'}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatDistanceToNowStrict(new Date(c.updatedAt), { addSuffix: true })}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label="Delete chat"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  remove.mutate(c.id)
+                }}
+                className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </DropdownMenuItem>
+          ))}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

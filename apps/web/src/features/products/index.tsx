@@ -1,6 +1,7 @@
 import { formatMoney, type ProductItem, type VariantInput, variantInput } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import {
   ChevronDown,
   ChevronRight,
@@ -46,7 +47,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { createVariant, deleteProduct, productsQuery, updateProduct, updateVariant } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ProductDialog } from './product-dialog'
 import { ProductThumb } from './product-thumb'
 
 const LOW_STOCK = 2
@@ -133,7 +133,7 @@ function productStats(products: ProductItem[], setFilter: (f: StockFilter) => vo
 
 export function Products() {
   const { data: products = [], isPending, error } = useQuery(productsQuery)
-  const [dialog, setDialog] = useState<{ product?: ProductItem } | null>(null)
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<StockFilter>('all')
   const [openIds, setOpenIds] = useState<string[] | null>(null)
@@ -167,7 +167,7 @@ export function Products() {
         actions={
           canCreate &&
           !brandNew && (
-            <Button onClick={() => setDialog({})} className="max-md:h-10">
+            <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
               <Plus data-icon="inline-start" />
               <span className="md:hidden">Add</span>
               <span className="max-md:hidden">Add product</span>
@@ -231,7 +231,7 @@ export function Products() {
             </span>
           </div>
           {canCreate && (
-            <Button onClick={() => setDialog({})}>
+            <Button onClick={() => navigate({ to: '/products/new' })}>
               <Plus data-icon="inline-start" />
               Add product
             </Button>
@@ -275,7 +275,7 @@ export function Products() {
                 product={p}
                 open={isOpen(p, i)}
                 onToggle={() => toggle(p.id)}
-                onEdit={() => setDialog({ product: p })}
+                onEdit={() => navigate({ to: '/products/$productId', params: { productId: p.id } })}
               />
             ))}
           </div>
@@ -286,19 +286,13 @@ export function Products() {
                 product={p}
                 open={isOpen(p, i)}
                 onToggle={() => toggle(p.id)}
-                onEdit={() => setDialog({ product: p })}
+                onEdit={() => navigate({ to: '/products/$productId', params: { productId: p.id } })}
               />
             ))}
           </ul>
           <div className="h-18 shrink-0" />
         </>
       )}
-
-      <ProductDialog
-        product={dialog?.product}
-        open={dialog !== null}
-        onOpenChange={(value) => !value && setDialog(null)}
-      />
     </div>
   )
 }
@@ -544,7 +538,7 @@ function VariantRow({ product, variant }: { product: ProductItem; variant: Varia
 }
 
 /** − count + for one variant. Saves on each step, or on Enter/blur after typing a number. */
-function StockStepper({
+export function StockStepper({
   product,
   variant,
   large = false,

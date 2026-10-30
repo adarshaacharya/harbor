@@ -1,7 +1,7 @@
 import {
+  addChatLabels,
   aiModelReady,
   and,
-  conversations,
   type Db,
   eq,
   getAiSettingsCached,
@@ -9,7 +9,6 @@ import {
   isNotNull,
   labels,
   messages,
-  sql,
 } from '@omni/db'
 import type { MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
@@ -75,16 +74,9 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       .map(([name]) => name)
     // A failed label update must not cost the reply and handover decisions above.
     if (sure.length) {
-      await db
-        .update(conversations)
-        .set({
-          labels: sql`array(select distinct unnest(${conversations.labels} || array[${sql.join(
-            sure.map((name) => sql`${name}`),
-            sql`, `,
-          )}]::text[]))`,
-        })
-        .where(eq(conversations.id, conversationId))
-        .catch((err) => console.warn('[decisions] labels not added:', err instanceof Error ? err.message : err))
+      await addChatLabels(db, conversationId, sure).catch((err) =>
+        console.warn('[decisions] labels not added:', err instanceof Error ? err.message : err),
+      )
     }
     // The chat model's call is recorded by the agent exporter; Jev's is a direct call.
     if ('inputTokens' in result && typeof result.inputTokens === 'number') {

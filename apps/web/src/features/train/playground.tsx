@@ -87,18 +87,21 @@ export function PlaygroundChat({ onReply }: { onReply?: () => void }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {messages.length > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="absolute end-2 top-2 z-10"
-          onClick={() => {
-            stop()
-            setMessages([])
-          }}
-        >
-          <RotateCcw />
-          Start over
-        </Button>
+        <div className="flex shrink-0 items-center justify-between border-b px-4 py-1.5">
+          <span className="text-xs text-muted-foreground">Test chat · nothing is sent or saved</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-muted-foreground"
+            onClick={() => {
+              stop()
+              setMessages([])
+            }}
+          >
+            <RotateCcw data-icon="inline-start" />
+            Start over
+          </Button>
+        </div>
       )}
       <div className="min-h-0 flex-1">
         <MessageScrollerProvider autoScroll>

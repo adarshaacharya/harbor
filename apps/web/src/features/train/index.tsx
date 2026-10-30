@@ -491,9 +491,9 @@ function Suggestion({ item }: { item: Learning }) {
                   )}
                   <form.AppField name="content">
                     {(field) => (
-                      <field.TextareaField
+                      <field.MarkdownField
                         label={asSkill ? 'Steps' : item.kind === 'gap' ? 'Your answer' : 'What the AI should know'}
-                        rows={asSkill ? 5 : 3}
+                        minRows={asSkill ? 5 : 3}
                         disabled={!canDecide}
                         placeholder={
                           item.kind !== 'gap'

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { conversations, type Db, eq, labels, sql } from '@omni/db'
+import { contacts, type Db, eq, labels, sql } from '@omni/db'
 import { type LabelItem, labelBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -20,7 +20,7 @@ export function labelRoutes({ db }: { db: Db }) {
         description: labels.description,
         autoApply: labels.autoApply,
         createdBy: sql<'user' | 'ai'>`case when ${labels.createdBy} = 'ai' then 'ai' else 'user' end`,
-        count: sql<number>`(select count(*)::int from ${conversations} where ${labels.name} = any(${conversations.labels}))`,
+        count: sql<number>`(select count(*)::int from ${contacts} where ${labels.name} = any(${contacts.labels}))`,
       })
       .from(labels)
       .orderBy(labels.name)
@@ -53,9 +53,9 @@ export function labelRoutes({ db }: { db: Db }) {
         const [clash] = await tx.select({ id: labels.id }).from(labels).where(eq(labels.name, body.name))
         if (clash) return null
         await tx
-          .update(conversations)
-          .set({ labels: sql`array_replace(${conversations.labels}, ${current.name}, ${body.name})` })
-          .where(sql`${current.name} = any(${conversations.labels})`)
+          .update(contacts)
+          .set({ labels: sql`array_replace(${contacts.labels}, ${current.name}, ${body.name})` })
+          .where(sql`${current.name} = any(${contacts.labels})`)
       }
       const [updated] = await tx.update(labels).set(body).where(eq(labels.id, id)).returning()
       return updated
@@ -71,9 +71,9 @@ export function labelRoutes({ db }: { db: Db }) {
       .returning()
     if (!deleted) return c.json({ error: 'Label not found' }, 404)
     await db
-      .update(conversations)
-      .set({ labels: sql`array_remove(${conversations.labels}, ${deleted.name})` })
-      .where(sql`${deleted.name} = any(${conversations.labels})`)
+      .update(contacts)
+      .set({ labels: sql`array_remove(${contacts.labels}, ${deleted.name})` })
+      .where(sql`${deleted.name} = any(${contacts.labels})`)
     return c.body(null, 204)
   })
 

@@ -140,7 +140,8 @@ function MarkdownField({
   className,
   placeholder,
   minRows,
-}: Common & { placeholder?: string; minRows?: number }) {
+  disabled,
+}: Common & { placeholder?: string; minRows?: number; disabled?: boolean }) {
   const { field, invalid, errors } = useFieldError()
   return (
     <Field data-invalid={invalid} className={className}>
@@ -153,6 +154,7 @@ function MarkdownField({
         placeholder={placeholder}
         minRows={minRows}
         invalid={invalid}
+        disabled={disabled}
       />
       {description && <FieldDescription>{description}</FieldDescription>}
       {invalid && <FieldError errors={errors} />}

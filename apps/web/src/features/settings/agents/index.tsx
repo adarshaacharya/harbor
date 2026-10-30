@@ -218,8 +218,8 @@ export function SettingsAgents() {
         {info && !info.public && (
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <TriangleAlert className="mt-px size-3.5 shrink-0 text-warning" />
-            Claude, ChatGPT and Gemini need this server on a public https address (set PUBLIC_URL). Apps on this
-            computer work now.
+            Claude, ChatGPT and Gemini need the app on a public web address; whoever installed it can set one
+            (PUBLIC_URL). Apps on this computer work now.
           </p>
         )}
       </div>

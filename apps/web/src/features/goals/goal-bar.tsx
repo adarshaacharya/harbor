@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { Target } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { useAbility } from '@/hooks/use-ability'
 import { goalsQuery, stopGoal } from '@/lib/api'
+import { GoalSheet } from './goal-sheet'
 import { nextStep } from './labels'
 
 /** What the AI is working on in this chat, above the composer, with a way to stop it. */
@@ -19,6 +20,7 @@ export function GoalBar({ conversationId }: { conversationId: string }) {
     },
     onError: (err) => toast.error(err.message),
   })
+  const [open, setOpen] = useState<string | null>(null)
   if (goals.length === 0) return null
   return (
     <div className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-1.5 px-4">
@@ -33,13 +35,13 @@ export function GoalBar({ conversationId }: { conversationId: string }) {
               {goal.maxAttempts > 1 && ` · ${goal.attempts}/${goal.maxAttempts} messages`}
             </span>
           </span>
-          <Link
-            to="/autopilot"
-            search={{ goal: goal.id }}
+          <button
+            type="button"
+            onClick={() => setOpen(goal.id)}
             className="shrink-0 font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           >
             Details
-          </Link>
+          </button>
           {canStop && (
             <button
               type="button"
@@ -52,6 +54,8 @@ export function GoalBar({ conversationId }: { conversationId: string }) {
           )}
         </div>
       ))}
+      {/* Opens over the chat, so the team never loses their place. */}
+      <GoalSheet goalId={open} onClose={() => setOpen(null)} />
     </div>
   )
 }

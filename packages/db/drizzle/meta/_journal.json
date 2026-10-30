@@ -470,6 +470,20 @@
       "when": 1793346589984,
       "tag": "0066_certain_wolverine",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1793348402336,
+      "tag": "0067_outstanding_whizzer",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1793349089734,
+      "tag": "0068_overrated_vapor",
+      "breakpoints": true
     }
   ]
 }

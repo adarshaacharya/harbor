@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools'
 import {
+  addChatLabels,
   addShopEvent,
   and,
   autoAssign,
@@ -62,15 +63,13 @@ const isTest = (context: ToolContext) => context.requestContext?.get('test') ===
 async function addLabel(conversationId: string, label: string) {
   // New labels the AI invents show up in label settings, where the team can recolour or merge them.
   await getDb().insert(labels).values({ name: label, createdBy: 'ai' }).onConflictDoNothing()
-  await getDb()
-    .update(conversations)
-    .set({ labels: sql`array(select distinct unnest(${conversations.labels} || array[${label}]::text[]))` })
-    .where(eq(conversations.id, conversationId))
+  await addChatLabels(getDb(), conversationId, [label])
 }
 
 export const addLabelTool = createTool({
   id: 'add-label',
-  description: 'Add a short label to the current conversation, e.g. "lead", "order", "complaint", "price-question".',
+  description:
+    'Add a short label to the customer in this chat, e.g. "lead", "wholesale", "complaint", "price-question".',
   inputSchema: z.object({
     label: z.string().min(1).max(40).describe('Lowercase label, words joined by hyphens'),
   }),

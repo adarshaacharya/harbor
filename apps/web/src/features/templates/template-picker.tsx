@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { invalidateConversations, sendTemplate, templatesQuery } from '@/lib/api'
+import { blankLabel, templateLabel } from './names'
 import { TemplatePreview } from './template-preview'
 
 /** Choose an approved WhatsApp template, fill in its variables and send it. */
@@ -106,8 +107,8 @@ function ChooseTemplate({ onChoose, onClose }: { onChoose: (t: MessageTemplate) 
                 onClick={() => onChoose(t)}
                 className="flex w-full flex-col gap-0.5 px-5 py-3 text-start transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
               >
-                <span className="font-mono text-xs font-medium">
-                  {t.name} <span className="font-sans font-normal text-faint-foreground">· {t.language}</span>
+                <span className="text-[13px] font-medium">
+                  {templateLabel(t.name)} <span className="font-normal text-faint-foreground">· {t.language}</span>
                 </span>
                 <span className="line-clamp-2 text-[13px] text-muted-foreground">
                   {t.components.find((c) => c.type === 'BODY')?.text}
@@ -199,7 +200,7 @@ function FillTemplate({
             <ArrowLeft className="rtl:rotate-180" />
           </Button>
           <div className="flex flex-col gap-0.5">
-            <DialogTitle className="font-mono text-sm">{template.name}</DialogTitle>
+            <DialogTitle className="text-sm">{templateLabel(template.name)}</DialogTitle>
             <DialogDescription>
               {headerVars + bodyVars > 0 ? 'Fill in the blanks, then send.' : 'Nothing to fill in. Check it and send.'}
             </DialogDescription>
@@ -207,8 +208,8 @@ function FillTemplate({
         </DialogHeader>
         <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-3">
-            {params.header.map((_, i) => input(`header[${i}]`, `Header {{${i + 1}}}`, `tpl-h-${i}`))}
-            {params.body.map((_, i) => input(`body[${i}]`, `{{${i + 1}}}`, `tpl-b-${i}`))}
+            {params.header.map((_, i) => input(`header[${i}]`, blankLabel('header', i), `tpl-h-${i}`))}
+            {params.body.map((_, i) => input(`body[${i}]`, blankLabel('body', i), `tpl-b-${i}`))}
           </div>
           <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
             <TemplatePreview components={template.components} params={params} />

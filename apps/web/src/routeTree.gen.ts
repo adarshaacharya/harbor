@@ -36,6 +36,8 @@ import { Route as AuthenticatedInboxIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedInboxConversationIdRouteImport } from './routes/_authenticated/inbox/$conversationId'
 import { Route as AuthenticatedOrdersIndexRouteImport } from './routes/_authenticated/orders/index'
 import { Route as AuthenticatedProductsIndexRouteImport } from './routes/_authenticated/products/index'
+import { Route as AuthenticatedProductsProductIdRouteImport } from './routes/_authenticated/products/$productId'
+import { Route as AuthenticatedProductsNewRouteImport } from './routes/_authenticated/products/new'
 import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authenticated/reports/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedSettingsAgentsRouteImport } from './routes/_authenticated/settings/agents'
@@ -205,6 +207,18 @@ const AuthenticatedProductsIndexRoute =
   AuthenticatedProductsIndexRouteImport.update({
     id: '/products/',
     path: '/products/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProductsProductIdRoute =
+  AuthenticatedProductsProductIdRouteImport.update({
+    id: '/products/$productId',
+    path: '/products/$productId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProductsNewRoute =
+  AuthenticatedProductsNewRouteImport.update({
+    id: '/products/new',
+    path: '/products/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedReportsIndexRoute =
@@ -383,6 +397,8 @@ export interface FileRoutesByFullPath {
   '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
+  '/products/$productId': typeof AuthenticatedProductsProductIdRoute
+  '/products/new': typeof AuthenticatedProductsNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
@@ -435,6 +451,8 @@ export interface FileRoutesByTo {
   '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
+  '/products/$productId': typeof AuthenticatedProductsProductIdRoute
+  '/products/new': typeof AuthenticatedProductsNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
@@ -491,6 +509,8 @@ export interface FileRoutesById {
   '/_authenticated/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
+  '/_authenticated/products/$productId': typeof AuthenticatedProductsProductIdRoute
+  '/_authenticated/products/new': typeof AuthenticatedProductsNewRoute
   '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/_authenticated/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/_authenticated/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
@@ -547,6 +567,8 @@ export interface FileRouteTypes {
     | '/autopilot/new'
     | '/errors/$error'
     | '/inbox/$conversationId'
+    | '/products/$productId'
+    | '/products/new'
     | '/settings/agents'
     | '/settings/ai'
     | '/settings/ai-model'
@@ -599,6 +621,8 @@ export interface FileRouteTypes {
     | '/autopilot/new'
     | '/errors/$error'
     | '/inbox/$conversationId'
+    | '/products/$productId'
+    | '/products/new'
     | '/settings/agents'
     | '/settings/ai'
     | '/settings/ai-model'
@@ -654,6 +678,8 @@ export interface FileRouteTypes {
     | '/_authenticated/autopilot/new'
     | '/_authenticated/errors/$error'
     | '/_authenticated/inbox/$conversationId'
+    | '/_authenticated/products/$productId'
+    | '/_authenticated/products/new'
     | '/_authenticated/settings/agents'
     | '/_authenticated/settings/ai'
     | '/_authenticated/settings/ai-model'
@@ -894,6 +920,20 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/products/'
       preLoaderRoute: typeof AuthenticatedProductsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/products/$productId': {
+      id: '/_authenticated/products/$productId'
+      path: '/products/$productId'
+      fullPath: '/products/$productId'
+      preLoaderRoute: typeof AuthenticatedProductsProductIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/products/new': {
+      id: '/_authenticated/products/new'
+      path: '/products/new'
+      fullPath: '/products/new'
+      preLoaderRoute: typeof AuthenticatedProductsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/reports/': {
@@ -1166,6 +1206,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutopilotRoutineIdRoute: typeof AuthenticatedAutopilotRoutineIdRoute
   AuthenticatedAutopilotNewRoute: typeof AuthenticatedAutopilotNewRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
+  AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
+  AuthenticatedProductsNewRoute: typeof AuthenticatedProductsNewRoute
   AuthenticatedAutopilotIndexRoute: typeof AuthenticatedAutopilotIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
@@ -1183,6 +1225,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutopilotRoutineIdRoute: AuthenticatedAutopilotRoutineIdRoute,
   AuthenticatedAutopilotNewRoute: AuthenticatedAutopilotNewRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
+  AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
+  AuthenticatedProductsNewRoute: AuthenticatedProductsNewRoute,
   AuthenticatedAutopilotIndexRoute: AuthenticatedAutopilotIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,

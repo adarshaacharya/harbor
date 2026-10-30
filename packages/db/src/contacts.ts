@@ -1,7 +1,35 @@
 import type { CustomerAttributes, CustomerProfile } from '@omni/shared'
-import { and, desc, eq, ne } from 'drizzle-orm'
+import { and, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { contactIdentities, contacts, conversations, inboxes } from './schema.ts'
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+const textArray = (names: string[]) =>
+  sql`array[${sql.join(
+    names.map((n) => sql`${n}`),
+    sql`, `,
+  )}]::text[]`
+/** The customer a chat belongs to. Labels live on the customer, so every chat of theirs shows them. */
+const customerOf = (conversationId: string): SQL =>
+  sql`${contacts.id} = (select contact_id from ${conversations} where id = ${conversationId})`
+
+/** Adds labels to the customer of a chat (from the inbox, the AI or an automation). */
+export async function addChatLabels(db: Db | Tx, conversationId: string, names: string[]) {
+  if (names.length === 0) return
+  await db
+    .update(contacts)
+    .set({ labels: sql`array(select distinct unnest(${contacts.labels} || ${textArray(names)}))` })
+    .where(customerOf(conversationId))
+}
+
+/** Replaces the labels of a chat's customer. */
+export async function setChatLabels(db: Db | Tx, conversationId: string, names: string[]) {
+  await db
+    .update(contacts)
+    .set({ labels: [...new Set(names)] })
+    .where(customerOf(conversationId))
+}
 
 /** The AI keeps its notes short, like a person's memory: the oldest drop off as new ones come in. */
 const MAX_LIST = 12

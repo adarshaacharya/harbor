@@ -69,7 +69,7 @@ export function SettingsLabels() {
   return (
     <ContentSection
       title="Labels"
-      desc="Tag conversations to sort and filter them. The AI adds labels too, and new ones it creates appear here."
+      desc="Tag customers to sort, filter and pick who gets a broadcast. The AI adds labels too."
       action={
         canManage && (
           <Button onClick={() => setEditing('new')} className="max-md:h-10">
@@ -143,7 +143,7 @@ function LabelRow({ label, canManage, onEdit }: { label: LabelItem; canManage: b
         </span>
       </div>
       <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-        {label.count} {label.count === 1 ? 'chat' : 'chats'}
+        {label.count} {label.count === 1 ? 'customer' : 'customers'}
       </span>
       {canManage && (
         <>
@@ -175,8 +175,8 @@ function LabelRow({ label, canManage, onEdit }: { label: LabelItem; canManage: b
                 <AlertDialogTitle>Delete “{label.name}”?</AlertDialogTitle>
                 <AlertDialogDescription>
                   {label.count > 0
-                    ? `It is removed from ${label.count} ${label.count === 1 ? 'conversation' : 'conversations'}.`
-                    : 'No conversations use it.'}
+                    ? `It is removed from ${label.count} ${label.count === 1 ? 'customer' : 'customers'}.`
+                    : 'No customers have it.'}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -250,7 +250,7 @@ function LabelForm({ label, onDone }: { label: LabelItem | null; onDone: () => v
           <DialogTitle>{label ? 'Edit label' : 'New label'}</DialogTitle>
           <DialogDescription>
             {label && label.count > 0
-              ? `Renaming updates ${label.count} ${label.count === 1 ? 'conversation' : 'conversations'}.`
+              ? `Renaming updates ${label.count} ${label.count === 1 ? 'customer' : 'customers'}.`
               : 'Short and lowercase works best, e.g. “vip” or “wholesale”.'}
           </DialogDescription>
         </DialogHeader>

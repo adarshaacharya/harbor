@@ -1,9 +1,8 @@
 import type { ConversationListItem, MessageItem, UpdateConversationBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
+import { format, isToday, isYesterday } from 'date-fns'
 import {
-  AlarmClock,
   ArrowLeft,
   Bot,
   Check,
@@ -37,9 +36,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAbility } from '@/hooks/use-ability'
 import {
-  cancelFollowUp,
   conversationQuery,
-  followUpQuery,
   invalidateConversations,
   markConversationRead,
   messagesQuery,
@@ -50,14 +47,12 @@ import {
   usersQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ApprovalBar } from '../goals/approval-bar'
 import { GiveGoalDialog } from '../goals/give-goal-dialog'
-import { GoalBar } from '../goals/goal-bar'
-import { QuestionBar } from '../goals/question-bar'
 import { CustomerOrders } from '../orders/customer-orders'
 import { TemplatePicker } from '../templates/template-picker'
 import { MessageAttachments } from './attachments'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
+import { ChatBars } from './chat-bars'
 import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
 import { ExplainSheet } from './explain-sheet'
@@ -318,10 +313,7 @@ export function ConversationView() {
           </MessageScroller>
         </MessageScrollerProvider>
 
-        <FollowUpBar conversationId={conversationId} />
-        <GoalBar conversationId={conversationId} />
-        <QuestionBar conversationId={conversationId} />
-        <ApprovalBar conversationId={conversationId} />
+        <ChatBars conversationId={conversationId} />
         <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
         <GiveGoalDialog conversationId={conversationId} open={givingGoal} onOpenChange={setGivingGoal} />
         {ability.can('create', 'Message') && (
@@ -398,35 +390,38 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
               )}
             />
             {statusText[conversation.status]}
-            <span className="text-faint-foreground">· {conversation.aiEnabled ? 'AI replying' : 'Team replying'}</span>
+            <span className="text-faint-foreground">· {conversation.aiEnabled ? 'AI replying' : 'Needs you'}</span>
           </span>
         </DetailRow>
-        <DetailRow label="Assignee">
-          {ability.can('assign', 'Conversation') ? (
-            <AssigneePicker
-              align="start"
-              value={conversation.assignee?.id ?? null}
-              onChange={(assigneeUserId) => update.mutate({ assigneeUserId })}
-            >
-              <button
-                type="button"
-                className="-ms-1.5 flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-accent"
+        {/* The chat header has the picker from small screens up; this one is for phones. */}
+        <div className="sm:hidden">
+          <DetailRow label="Assignee">
+            {ability.can('assign', 'Conversation') ? (
+              <AssigneePicker
+                align="start"
+                value={conversation.assignee?.id ?? null}
+                onChange={(assigneeUserId) => update.mutate({ assigneeUserId })}
               >
-                {conversation.assignee ? (
-                  <>
-                    <ContactAvatar name={conversation.assignee.name} size="sm" className="[&>span]:size-5" />
-                    <span className="truncate">{conversation.assignee.name}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">Unassigned</span>
-                )}
-                <ChevronDown className="size-3 text-muted-foreground" />
-              </button>
-            </AssigneePicker>
-          ) : (
-            <span className="text-[13px]">{conversation.assignee?.name ?? 'Unassigned'}</span>
-          )}
-        </DetailRow>
+                <button
+                  type="button"
+                  className="-ms-1.5 flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-accent"
+                >
+                  {conversation.assignee ? (
+                    <>
+                      <ContactAvatar name={conversation.assignee.name} size="sm" className="[&>span]:size-5" />
+                      <span className="truncate">{conversation.assignee.name}</span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">Unassigned</span>
+                  )}
+                  <ChevronDown className="size-3 text-muted-foreground" />
+                </button>
+              </AssigneePicker>
+            ) : (
+              <span className="text-[13px]">{conversation.assignee?.name ?? 'Unassigned'}</span>
+            )}
+          </DetailRow>
+        </div>
         <DetailRow label="Labels">
           <div className="flex flex-wrap items-center gap-1 py-1">
             {conversation.labels.map((l) => (
@@ -589,37 +584,6 @@ function MessageRow({
           )}
         </span>
       )}
-    </div>
-  )
-}
-
-/** The nudge the AI planned for this chat, with a way to call it off. */
-function FollowUpBar({ conversationId }: { conversationId: string }) {
-  const queryClient = useQueryClient()
-  const { data: followUp } = useQuery(followUpQuery(conversationId))
-  const cancel = useMutation({
-    mutationFn: () => cancelFollowUp(conversationId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['follow-up', conversationId] }),
-  })
-  if (!followUp) return null
-  const due = new Date(followUp.dueAt)
-  return (
-    <div className="mx-auto mb-2 w-full max-w-3xl px-4">
-      <div className="flex items-center gap-2 rounded-lg bg-ai-soft px-3 py-2 text-xs text-foreground">
-        <AlarmClock className="size-3.5 shrink-0 text-ai" />
-        <span className="min-w-0 flex-1 truncate">
-          AI will follow up {formatDistanceToNowStrict(due, { addSuffix: true })} if they don’t reply ·{' '}
-          <span className="text-muted-foreground">{followUp.reason}</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => cancel.mutate()}
-          disabled={cancel.isPending}
-          className="shrink-0 font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-        >
-          Cancel
-        </button>
-      </div>
     </div>
   )
 }

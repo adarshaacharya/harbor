@@ -5,8 +5,9 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ProductDialog } from '@/features/products/product-dialog'
+import { ProductForm } from '@/features/products/product-form'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { importProducts, onboardingQuery, productsQuery } from '@/lib/api'
 import { ProductsPreview } from '../preview'
@@ -27,6 +28,10 @@ function downloadTemplate() {
 
 export function ProductsStep({ currency, onNext, onBack }: StepProps & { currency: string }) {
   const queryClient = useQueryClient()
+  const closeAdd = () => {
+    setAdding(false)
+    void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
+  }
   const { data: products = [], isPending } = useQuery(productsQuery)
   const [adding, setAdding] = useState(false)
   const [sheet, setSheet] = useState<(SheetResult & { file: string }) | null>(null)
@@ -210,13 +215,13 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
         )
       )}
 
-      <ProductDialog
-        open={adding}
-        onOpenChange={(open) => {
-          setAdding(open)
-          if (!open) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
-        }}
-      />
+      {/* Setup keeps its place, so adding one product stays in a dialog here. */}
+      <Dialog open={adding} onOpenChange={(open) => !open && closeAdd()}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto px-4 pt-5 pb-0 sm:max-w-3xl md:px-7">
+          <DialogTitle>Add product</DialogTitle>
+          {adding && <ProductForm onDone={closeAdd} onCancel={closeAdd} />}
+        </DialogContent>
+      </Dialog>
     </StepLayout>
   )
 }

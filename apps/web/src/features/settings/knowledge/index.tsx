@@ -376,11 +376,9 @@ function AddForm({
             </form.AppField>
             <form.AppField name="content">
               {(field) => (
-                <field.TextareaField
+                <field.MarkdownField
                   label="Answer"
-                  rows={9}
-                  className="[&_textarea]:max-h-[50vh] [&_textarea]:min-h-40"
-                  maxLength={50_000}
+                  minRows={7}
                   placeholder={
                     initial.hint ??
                     'Exchanges within 7 days if unworn with tags. Sale items cannot be returned. Refunds are given as store credit.'

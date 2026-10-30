@@ -123,7 +123,7 @@ export function MarkdownEditor({
         {tool('Bullet list', List, active?.bullets, () => editor?.chain().focus().toggleBulletList().run())}
         {tool('Numbered list', ListOrdered, active?.numbers, () => editor?.chain().focus().toggleOrderedList().run())}
       </div>
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} className="max-h-[60vh] overflow-y-auto" />
     </div>
   )
 }

@@ -40,6 +40,7 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
+import { blankLabel, templateLabel } from '@/features/templates/names'
 import { TemplatePreview } from '@/features/templates/template-preview'
 import { audienceCountQuery, createBroadcast, inboxesQuery, labelsQuery, templatesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -247,7 +248,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                         value: t.id,
                         label: (
                           <>
-                            <span className="font-mono text-xs">{t.name}</span>
+                            <span>{templateLabel(t.name)}</span>
                             <span className="text-muted-foreground">· {t.language}</span>
                           </>
                         ),
@@ -263,7 +264,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                         {(field) => (
                           <VariableInput
                             id={`bc-h${i}`}
-                            label={`Header {{${i + 1}}}`}
+                            label={blankLabel('header', i)}
                             value={field.state.value}
                             onChange={field.handleChange}
                             invalid={submitted && !field.state.meta.isValid}
@@ -277,7 +278,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                         {(field) => (
                           <VariableInput
                             id={`bc-b${i}`}
-                            label={`{{${i + 1}}}`}
+                            label={blankLabel('body', i)}
                             value={field.state.value}
                             onChange={field.handleChange}
                             invalid={submitted && !field.state.meta.isValid}

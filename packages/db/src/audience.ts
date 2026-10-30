@@ -32,10 +32,8 @@ export function segmentFilter(segment: ContactSegment): SQL | undefined {
   }
 }
 
-/** The customer carries the label, or one of their chats does. */
-export const labelFilter = (label: string) =>
-  sql`(${label} = any("contacts"."labels") or exists (select 1 from conversations cv
-    where cv.contact_id = "contacts"."id" and ${label} = any(cv.labels)))`
+/** The customer carries the label. */
+export const labelFilter = (label: string) => sql`${label} = any("contacts"."labels")`
 
 /** Who a broadcast reaches: customers with a WhatsApp number who have not opted out. */
 export async function audienceContacts(db: Db, audience: BroadcastAudience) {

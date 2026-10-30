@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   Megaphone,
+  MoreHorizontal,
   Plus,
   SlidersHorizontal,
   Star,
@@ -19,6 +20,7 @@ import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
@@ -121,7 +123,7 @@ export function Customers() {
     <div className="@container/customers flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Customers"
-        description="Everyone who has chatted with you or been added. Their labels and orders decide who gets a broadcast."
+        description="Everyone who has chatted with you or been added."
         actions={
           <div className="flex gap-2">
             <Button asChild variant="outline" className="md:hidden">
@@ -129,24 +131,33 @@ export function Customers() {
                 <Megaphone />
               </Link>
             </Button>
-            <Button asChild variant="outline" className="max-md:hidden">
-              <a href="/api/contacts/export.csv" download>
-                <Download data-icon="inline-start" />
-                Export
-              </a>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="More" className="max-md:hidden">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <a href="/api/contacts/export.csv" download>
+                    <Download />
+                    Export CSV
+                  </a>
+                </DropdownMenuItem>
+                {ability.can('create', 'Contact') && (
+                  <DropdownMenuItem onClick={() => setDialog('import')}>
+                    <Upload />
+                    Import CSV
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {ability.can('create', 'Contact') && (
-              <>
-                <Button variant="outline" onClick={() => setDialog('import')} className="max-md:hidden">
-                  <Upload data-icon="inline-start" />
-                  Import CSV
-                </Button>
-                <Button onClick={() => setDialog('add')} className="max-md:h-10">
-                  <Plus data-icon="inline-start" />
-                  <span className="md:hidden">Add</span>
-                  <span className="max-md:hidden">Add customer</span>
-                </Button>
-              </>
+              <Button onClick={() => setDialog('add')} className="max-md:h-10">
+                <Plus data-icon="inline-start" />
+                <span className="md:hidden">Add</span>
+                <span className="max-md:hidden">Add customer</span>
+              </Button>
             )}
           </div>
         }

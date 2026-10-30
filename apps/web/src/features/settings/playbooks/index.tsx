@@ -276,10 +276,9 @@ function PlaybookForm({
         </form.AppField>
         <form.AppField name="instructions">
           {(field) => (
-            <field.TextareaField
+            <field.MarkdownField
               label="Do"
-              className="[&_textarea]:min-h-28"
-              maxLength={1500}
+              minRows={4}
               placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
               description="The AI can label the chat, assign it to a teammate by name, leave a team note or @mention someone, plan a follow-up, send a payment link, or hand over to a person."
             />

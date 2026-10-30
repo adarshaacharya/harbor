@@ -128,19 +128,23 @@ export const inboxes = pgTable(
   (t) => [uniqueIndex('inboxes_channel_account_uq').on(t.channel, t.externalAccountId)],
 )
 
-export const contacts = pgTable('contacts', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  shopId: shopId(),
-  name: text('name'),
-  phone: text('phone'),
-  email: text('email'),
-  attributes: jsonb('attributes').$type<CustomerAttributes>().notNull().default({}),
-  /** Labels on the customer themselves (e.g. from an import); their chats' labels count too. */
-  labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
-  /** Set when the customer asked to stop broadcasts (replied STOP). Chats still work. */
-  optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
-  ...timestamps,
-})
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    name: text('name'),
+    phone: text('phone'),
+    email: text('email'),
+    attributes: jsonb('attributes').$type<CustomerAttributes>().notNull().default({}),
+    /** The customer's labels, one set for the person: tagging any of their chats tags them. */
+    labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
+    /** Set when the customer asked to stop broadcasts (replied STOP). Chats still work. */
+    optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index('contacts_labels_idx').using('gin', t.labels)],
+)
 
 /** Links a channel user (wa_id, IGSID, PSID, email) to one contact, so one person = one profile. */
 export const contactIdentities = pgTable(
@@ -175,6 +179,7 @@ export const conversations = pgTable(
     status: conversationStatusEnum('status').notNull().default('open'),
     assigneeUserId: text('assignee_user_id'),
     aiEnabled: boolean('ai_enabled').notNull().default(true),
+    /** Old: labels moved to the customer (contacts.labels) in migration 0067. Kept, not used. */
     labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
     /** End of the 24-hour customer service window (WhatsApp, Instagram, Messenger). */
@@ -292,7 +297,7 @@ export const conversationReads = pgTable(
   (t) => [primaryKey({ columns: [t.conversationId, t.userId] })],
 )
 
-/** Named, coloured tags. Conversations store label names in conversations.labels. */
+/** Named, coloured tags. Customers carry label names in contacts.labels. */
 export const labels = pgTable(
   'labels',
   {
@@ -984,6 +989,25 @@ export const notifications = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
+)
+
+/** A teammate's chats with the shop assistant ("Ask your shop"), kept so they can pick one up again. Private. */
+export const assistantChats = pgTable(
+  'assistant_chats',
+  {
+    /** The chat id the app made (AI SDK useChat), so saving a turn is an upsert. */
+    id: text('id').primaryKey(),
+    shopId: shopId(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The first question, shortened. */
+    title: text('title').notNull().default(''),
+    /** The chat as the app shows it (UI messages with their parts). */
+    messages: jsonb('messages').$type<unknown[]>().notNull().default([]),
+    ...timestamps,
+  },
+  (t) => [index('assistant_chats_user_idx').on(t.userId, t.updatedAt)],
 )
 
 /** WhatsApp templates, mirrored from Meta (the WhatsApp Business Account) by sync and status webhooks. */

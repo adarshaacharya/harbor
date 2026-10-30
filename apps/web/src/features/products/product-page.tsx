@@ -1,0 +1,320 @@
+import { formatMoney, type ProductItem } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { useAbility } from '@/hooks/use-ability'
+import { createVariant, deleteProduct, deleteVariant, productsQuery, updateProduct, updateVariant } from '@/lib/api'
+import { StockStepper } from '.'
+import { ProductForm } from './product-form'
+
+type Variant = ProductItem['variants'][number]
+
+/**
+ * A product on its own page. Adding one sets its variants up front; an existing one is edited in place: details
+ * and photos, every variant's name, SKU, price and stock, whether the AI offers it, and deleting it.
+ */
+export function ProductPage({ productId }: { productId?: string }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const ability = useAbility()
+  const { data, isPending } = useQuery({ ...productsQuery, enabled: Boolean(productId) })
+  const product = productId ? data?.find((p) => p.id === productId) : undefined
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const back = () => navigate({ to: '/products' })
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['products'] })
+  const toggle = useMutation({
+    mutationFn: (active: boolean) => updateProduct(productId ?? '', { active }),
+    onSuccess: (saved) => {
+      toast.success(saved.active ? 'The AI offers it again' : 'Hidden from the AI')
+      refresh()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const remove = useMutation({
+    mutationFn: () => deleteProduct(productId ?? ''),
+    onSuccess: () => {
+      toast.success('Product deleted')
+      refresh()
+      back()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const active = toggle.isPending ? Boolean(toggle.variables) : product?.active
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <div className="flex w-full max-w-5xl flex-col gap-6 px-4 pt-4 md:px-7 md:pt-5">
+        <div className="flex flex-col gap-3">
+          <Link
+            to="/products"
+            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Products
+          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
+              <h1 className="text-xl font-semibold tracking-[-0.015em] text-foreground">
+                {productId ? (product?.name ?? 'Product') : 'Add product'}
+              </h1>
+              <p className="text-muted-foreground">
+                {productId ? product && summary(product) : 'Each variant has its own price and stock, e.g. “Rust / M”.'}
+              </p>
+            </div>
+            {product && ability.can('update', 'Product') && (
+              <span className="flex items-center gap-2 text-muted-foreground">
+                {active ? 'Shown to the AI' : 'Hidden from the AI'}
+                <Switch
+                  checked={Boolean(active)}
+                  disabled={toggle.isPending}
+                  onCheckedChange={(on) => toggle.mutate(on)}
+                  aria-label="Shown to the AI"
+                />
+              </span>
+            )}
+            {product && ability.can('delete', 'Product') && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon-sm" variant="ghost" aria-label="More">
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
+                    <Trash2 />
+                    Delete product
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </div>
+        {productId && isPending ? (
+          <Skeleton className="h-96 rounded-[12px]" />
+        ) : productId && !product ? (
+          <div className="flex flex-col items-start gap-3 text-muted-foreground">
+            This product was deleted.
+            <Button asChild variant="outline" size="sm">
+              <Link to="/products">Back to products</Link>
+            </Button>
+          </div>
+        ) : (
+          <>
+            {product && <VariantsEditor product={product} />}
+            <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />
+          </>
+        )}
+      </div>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {product?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The AI stops offering it. Past orders keep their lines. To pause it instead, hide it from the AI.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => remove.mutate()}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+function summary(p: ProductItem) {
+  const units = p.variants.reduce((n, v) => n + v.stock, 0)
+  const prices = p.variants.map((v) => v.price)
+  const min = Math.min(...prices)
+  const max = Math.max(...prices)
+  const price =
+    min === max ? formatMoney(min, p.currency) : `${formatMoney(min, p.currency)}–${formatMoney(max, p.currency)}`
+  return `${p.variants.length} ${p.variants.length === 1 ? 'variant' : 'variants'} · ${units} in stock · ${price}`
+}
+
+const GRID =
+  'grid grid-cols-[minmax(0,1fr)_90px_auto_28px] items-center gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_auto_28px]'
+
+/** Every variant, edited in place: changes save when you leave a field. */
+function VariantsEditor({ product }: { product: ProductItem }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Product')
+  const [label, setLabel] = useState('')
+  const [sku, setSku] = useState('')
+  const [price, setPrice] = useState('')
+  const [stock, setStock] = useState('')
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['products'] })
+  const add = useMutation({
+    mutationFn: () =>
+      createVariant(product.id, {
+        label: label.trim(),
+        sku: sku.trim() || undefined,
+        price: Number(price),
+        stock: Number(stock) || 0,
+      }),
+    onSuccess: () => {
+      setLabel('')
+      setSku('')
+      setPrice('')
+      setStock('')
+      refresh()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+
+  return (
+    <section className="flex flex-col gap-2">
+      <span className="flex items-baseline gap-2">
+        <span className="font-medium text-foreground">Variants</span>
+        <span className="text-xs text-muted-foreground">Prices in {product.currency} · changes save as you go</span>
+      </span>
+      <div className="overflow-hidden rounded-[10px] border">
+        <div className={`${GRID} h-8 border-b bg-sidebar px-2.5 text-xs text-muted-foreground`}>
+          <span>Name</span>
+          <span className="max-sm:hidden">SKU</span>
+          <span>Price</span>
+          <span>Stock</span>
+          <span />
+        </div>
+        {product.variants.map((v) => (
+          <VariantEditRow key={v.id} product={product} variant={v} canEdit={canEdit} />
+        ))}
+        {canEdit && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (label.trim() && price) add.mutate()
+            }}
+            className={`${GRID} px-2.5 py-1.5`}
+          >
+            <Input
+              aria-label="New variant name"
+              placeholder="New variant, e.g. Blue / L"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              className="h-8"
+            />
+            <Input
+              aria-label="New variant SKU"
+              placeholder="Optional"
+              value={sku}
+              onChange={(e) => setSku(e.target.value.toUpperCase())}
+              className="h-8 font-mono text-xs max-sm:hidden"
+            />
+            <Input
+              aria-label="New variant price"
+              inputMode="decimal"
+              placeholder="Price"
+              value={price}
+              onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))}
+              className="h-8 text-end tabular-nums"
+            />
+            <Input
+              aria-label="New variant stock"
+              inputMode="numeric"
+              placeholder="0"
+              value={stock}
+              onChange={(e) => setStock(e.target.value.replace(/\D/g, ''))}
+              className="h-8 w-24 text-center tabular-nums"
+            />
+            <Button
+              type="submit"
+              size="icon-sm"
+              variant="outline"
+              className="size-7"
+              aria-label="Add variant"
+              title="Add variant"
+              disabled={!label.trim() || !price || add.isPending}
+            >
+              <Plus />
+            </Button>
+          </form>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; variant: Variant; canEdit: boolean }) {
+  const queryClient = useQueryClient()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['products'] })
+  const save = useMutation({
+    mutationFn: (body: { label?: string; sku?: string; price?: number }) => updateVariant(product.id, variant.id, body),
+    onSuccess: refresh,
+    onError: (err) => toast.error(err.message),
+  })
+  const remove = useMutation({
+    mutationFn: () => deleteVariant(product.id, variant.id),
+    onSuccess: refresh,
+    onError: (err) => toast.error(err.message),
+  })
+
+  const field = (key: 'label' | 'sku' | 'price', initial: string, extra: { className?: string; numeric?: boolean }) => (
+    <Input
+      aria-label={`${variant.label} ${key}`}
+      defaultValue={initial}
+      disabled={!canEdit}
+      inputMode={extra.numeric ? 'decimal' : undefined}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      onBlur={(e) => {
+        const value = e.target.value.trim()
+        if (value === initial) return
+        if (key === 'price') {
+          const n = Number(value)
+          if (!Number.isFinite(n) || n < 0) {
+            e.target.value = initial
+            return
+          }
+          save.mutate({ price: n })
+        } else if (key === 'label') {
+          if (!value) {
+            e.target.value = initial
+            return
+          }
+          save.mutate({ label: value })
+        } else save.mutate({ sku: value })
+      }}
+      className={`h-8 ${extra.className ?? ''}`}
+    />
+  )
+
+  return (
+    <div className={`${GRID} border-b px-2.5 py-1.5`}>
+      {field('label', variant.label, {})}
+      <span className="max-sm:hidden">{field('sku', variant.sku ?? '', { className: 'font-mono text-xs' })}</span>
+      {field('price', String(variant.price), { className: 'text-end tabular-nums', numeric: true })}
+      <StockStepper product={product} variant={variant} />
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        className="size-7"
+        aria-label={`Remove ${variant.label}`}
+        disabled={!canEdit || product.variants.length === 1 || remove.isPending}
+        onClick={() => remove.mutate()}
+      >
+        <X />
+      </Button>
+    </div>
+  )
+}

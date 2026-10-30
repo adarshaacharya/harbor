@@ -1,6 +1,7 @@
 import { type CommentContext, commentReply } from '@omni/ai'
 import { ChannelError, type InboundComment } from '@omni/channels'
 import {
+  addChatLabels,
   and,
   asc,
   commentRules,
@@ -143,11 +144,11 @@ async function recordDm(
       .update(conversations)
       .set({
         lastMessageAt: now,
-        labels: sql`array(select distinct unnest(${conversations.labels} || array[${LABEL}]::text[]))`,
         // A private reply does not open a messaging window; the customer's answer does.
         windowExpiresAt: sql`greatest(${conversations.windowExpiresAt}, ${now})`,
       })
       .where(eq(conversations.id, conversation.id))
+    await addChatLabels(tx, conversation.id, [LABEL])
     return conversation.id
   })
 }

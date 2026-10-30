@@ -21,6 +21,7 @@ import {
   notifyUsers,
   or,
   type SQL,
+  setChatLabels,
   shopRole,
   sql,
   users,
@@ -91,7 +92,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       f.view === 'mine' ? eq(conversations.assigneeUserId, userId) : undefined,
       f.view === 'unassigned' ? isNull(conversations.assigneeUserId) : undefined,
       f.channel ? eq(inboxes.channel, f.channel) : undefined,
-      f.label ? sql`${f.label} = any(${conversations.labels})` : undefined,
+      f.label ? sql`${f.label} = any(${contacts.labels})` : undefined,
       f.handler ? eq(conversations.aiEnabled, f.handler === 'ai') : undefined,
       f.review ? sql`exists (${openReview(sql`1`)})` : undefined,
     ]
@@ -119,7 +120,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         aiEnabled: conversations.aiEnabled,
         lastMessageAt: conversations.lastMessageAt,
         windowExpiresAt: conversations.windowExpiresAt,
-        labels: conversations.labels,
+        labels: contacts.labels,
         contactId: contacts.id,
         contactName: contacts.name,
         contactPhone: contacts.phone,
@@ -373,7 +374,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           .insert(labels)
           .values(names.map((name) => ({ name })))
           .onConflictDoNothing()
-      set.labels = names
+      await setChatLabels(db, id, names)
     }
 
     if (Object.keys(set).length) await db.update(conversations).set(set).where(eq(conversations.id, id))

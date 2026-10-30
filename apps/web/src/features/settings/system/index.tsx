@@ -23,7 +23,7 @@ export function SettingsSystem() {
   return (
     <ContentSection
       title="System"
-      desc="Whether each part of this install is working."
+      desc="Checks that each part of the app works, and what to do when one doesn’t."
       action={
         <Button
           variant="outline"
