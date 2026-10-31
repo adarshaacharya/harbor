@@ -13,6 +13,8 @@ const toItem = (row: typeof playbooks.$inferSelect, s?: Stats): Playbook => ({
   trigger: row.trigger,
   instructions: row.instructions,
   enabled: row.enabled,
+  agents: row.agents,
+  source: row.source,
   runs: { total: s?.total ?? 0, last7d: s?.last7d ?? 0, lastAt: s?.last_at ? new Date(s.last_at).toISOString() : null },
 })
 

@@ -1,11 +1,12 @@
-import { type Playbook, type PlaybookBody, playbookBody } from '@omni/shared'
+import { type AgentId, type Playbook, type PlaybookBody, playbookBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { MoreHorizontal, Pencil, Plus, Trash2, Workflow } from 'lucide-react'
+import { Link2, MoreHorizontal, Pencil, Plus, Trash2, Unlink, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -17,6 +18,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
 import { deletePlaybook, playbooksQuery, savePlaybook } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -24,7 +26,7 @@ import { ContentSection, SettingsBox } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 
 /** Starting points; the owner edits names to match their own team. */
-const EXAMPLES: Omit<PlaybookBody, 'enabled'>[] = [
+const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
   {
     name: 'Bargaining',
     trigger: 'The customer asks for a lower price, a discount, or a better deal on an item.',
@@ -57,23 +59,41 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled'>[] = [
   },
 ]
 
-export function SettingsPlaybooks() {
-  const { data: items = [], isPending } = useQuery(playbooksQuery)
+/**
+ * Skills: with `agent`, the ones that agent uses (attach more from the library, or remove); without, the whole
+ * library, each showing which agents use it.
+ */
+export function SettingsPlaybooks({ agent }: { agent?: AgentId } = {}) {
+  const { data: all = [], isPending } = useQuery(playbooksQuery)
+  const items = agent ? all.filter((p) => p.agents.includes(agent)) : all
   const learned = useLearned('playbookId')
   const canEdit = useAbility().can('update', 'Workspace')
-  const [editing, setEditing] = useState<Playbook | Omit<PlaybookBody, 'enabled'> | 'new' | null>(null)
-  const unused = EXAMPLES.filter((e) => !items.some((p) => p.name.toLowerCase() === e.name.toLowerCase()))
+  const [editing, setEditing] = useState<Editing>(null)
+  const [attaching, setAttaching] = useState(false)
+  const unused = EXAMPLES.filter((e) => !all.some((p) => p.name.toLowerCase() === e.name.toLowerCase()))
+  const others = agent ? all.filter((p) => !p.agents.includes(agent)) : []
 
   return (
     <ContentSection
-      desc="How to handle a situation, step by step. The AI follows the one that fits the chat."
+      desc={
+        agent
+          ? 'The skills this agent uses. It follows the one that fits.'
+          : 'Know-how any agent can use, step by step. Attach a skill to the agents that need it.'
+      }
       action={
-        canEdit && (
+        canEdit &&
+        // An agent attaches skills; the library is where they are written.
+        (agent ? (
+          <Button onClick={() => setAttaching(true)} className="max-md:h-10">
+            <Link2 data-icon="inline-start" />
+            Attach skill
+          </Button>
+        ) : (
           <Button onClick={() => setEditing('new')} className="max-md:h-10">
             <Plus data-icon="inline-start" />
             New skill
           </Button>
-        )
+        ))
       }
     >
       {isPending && <Skeleton className="h-40" />}
@@ -86,11 +106,18 @@ export function SettingsPlaybooks() {
               canEdit={canEdit}
               onEdit={() => setEditing(p)}
               learned={learned.get(p.id)}
+              agent={agent}
             />
           ))}
         </SettingsBox>
       )}
-      {!isPending && canEdit && unused.length > 0 && (
+      {!isPending && agent && items.length === 0 && (
+        <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
+          No skills yet. Attach one from the library.
+        </p>
+      )}
+      {/* Ideas to start from live in the library, where skills are written. */}
+      {!isPending && canEdit && unused.length > 0 && !agent && (
         <section className="flex flex-col gap-2.5">
           <h3 className="text-[13px] font-semibold text-foreground">
             {items.length ? 'More ideas' : 'Start from an example'}
@@ -113,10 +140,19 @@ export function SettingsPlaybooks() {
           </div>
         </section>
       )}
-      <p className="text-xs text-muted-foreground">
-        Skills apply where the AI is answering. Test them with “Try it” at the top of this page.
-      </p>
-      <PlaybookDialog value={editing} onClose={() => setEditing(null)} />
+      <PlaybookDialog value={editing} agent={agent} onClose={() => setEditing(null)} />
+      {agent && (
+        <AttachDialog
+          open={attaching}
+          onOpenChange={setAttaching}
+          agent={agent}
+          skills={others}
+          onNew={() => {
+            setAttaching(false)
+            setEditing('new')
+          }}
+        />
+      )}
     </ContentSection>
   )
 }
@@ -126,14 +162,18 @@ export function PlaybookRow({
   canEdit,
   onEdit,
   learned,
+  agent,
 }: {
   playbook: Playbook
   canEdit: boolean
   onEdit: () => void
   /** Set when the AI learned it: the chat it came from, if any. */
   learned?: string | null
+  /** Shown on this agent's page: offers "Remove from this agent". */
+  agent?: AgentId
 }) {
   const queryClient = useQueryClient()
+  const { nameOf } = useAgents()
   const refetch = () => void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => savePlaybook({ ...playbook, enabled }, playbook.id),
@@ -147,6 +187,14 @@ export function PlaybookRow({
       refetch()
     },
   })
+  const detach = useMutation({
+    mutationFn: () => savePlaybook({ ...playbook, agents: playbook.agents.filter((a) => a !== agent) }, playbook.id),
+    onSuccess: () => {
+      toast.success(`Removed ${playbook.name} from this agent; it stays in the library`)
+      refetch()
+    },
+    onError: (err) => toast.error(err.message),
+  })
   const enabled = toggle.isPending ? Boolean(toggle.variables) : playbook.enabled
 
   return (
@@ -157,8 +205,9 @@ export function PlaybookRow({
       <button
         type="button"
         onClick={onEdit}
-        disabled={!canEdit}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 text-start"
+        // On an agent's page skills are only attached or removed; they're edited in the library.
+        disabled={!canEdit || Boolean(agent)}
+        className="flex min-w-0 flex-1 flex-col gap-0.5 text-start disabled:cursor-default"
       >
         <span className={cn('font-medium', enabled ? 'text-foreground' : 'text-muted-foreground')}>
           {playbook.name}
@@ -168,16 +217,32 @@ export function PlaybookRow({
           {playbook.runs.total
             ? `Followed ${playbook.runs.last7d} times this week · last ${formatDistanceToNowStrict(new Date(playbook.runs.lastAt ?? Date.now()), { addSuffix: true })}`
             : 'Not used yet'}
+          {!agent && (
+            <>
+              {' · '}
+              {playbook.agents.length ? playbook.agents.map(nameOf).join(', ') : 'No agent uses it'}
+            </>
+          )}
         </span>
       </button>
       {learned !== undefined && <LearnedTag chat={learned} />}
-      <Switch
-        aria-label={`Use ${playbook.name}`}
-        checked={enabled}
-        disabled={!canEdit || toggle.isPending}
-        onCheckedChange={(on) => toggle.mutate(on)}
-      />
-      {canEdit && (
+      {/* On/off is for every agent, so it lives in the library; an agent page removes it from that agent. */}
+      {!agent && (
+        <Switch
+          aria-label={`Use ${playbook.name}`}
+          checked={enabled}
+          disabled={!canEdit || toggle.isPending}
+          onCheckedChange={(on) => toggle.mutate(on)}
+        />
+      )}
+      {agent && !enabled && <span className="text-xs text-muted-foreground">Off for all agents</span>}
+      {canEdit && agent && (
+        <Button size="sm" variant="ghost" disabled={detach.isPending} onClick={() => detach.mutate()}>
+          <Unlink data-icon="inline-start" />
+          Remove
+        </Button>
+      )}
+      {canEdit && !agent && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -205,11 +270,16 @@ export function PlaybookRow({
   )
 }
 
+type Editing = Playbook | Omit<PlaybookBody, 'enabled' | 'agents'> | 'new' | null
+
 export function PlaybookDialog({
   value,
+  agent,
   onClose,
 }: {
-  value: Playbook | Omit<PlaybookBody, 'enabled'> | 'new' | null
+  value: Editing
+  /** Opened from this agent's page: a new skill is attached to it. */
+  agent?: AgentId
   onClose: () => void
 }) {
   return (
@@ -219,6 +289,7 @@ export function PlaybookDialog({
           <PlaybookForm
             key={typeof value === 'string' ? 'new' : 'id' in value ? value.id : value.name}
             value={value}
+            agent={agent}
             onDone={onClose}
           />
         )}
@@ -232,13 +303,19 @@ const playbookForm = playbookBody.pick({ name: true, trigger: true, instructions
 
 function PlaybookForm({
   value,
+  agent,
   onDone,
 }: {
-  value: Playbook | Omit<PlaybookBody, 'enabled'> | 'new'
+  value: Exclude<Editing, null>
+  agent?: AgentId
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
+  const { agents: allAgents, nameOf } = useAgents()
   const existing = typeof value === 'object' && 'id' in value ? value : undefined
+  const [agents, setAgents] = useState<AgentId[]>(existing?.agents ?? [agent ?? 'sales'])
+  // Opened from one agent's page: the other agents this skill reaches.
+  const shared = agent && existing ? existing.agents.filter((a) => a !== agent) : []
   const start = typeof value === 'object' ? value : { name: '', trigger: '', instructions: '' }
   const save = useMutation({
     mutationFn: (body: PlaybookBody) => savePlaybook(body, existing?.id),
@@ -257,6 +334,7 @@ function PlaybookForm({
         trigger: value.trigger.trim(),
         instructions: value.instructions.trim(),
         enabled: existing?.enabled ?? true,
+        agents,
       }),
   })
 
@@ -265,7 +343,11 @@ function PlaybookForm({
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
         <DialogHeader>
           <DialogTitle>{existing ? 'Edit skill' : 'New skill'}</DialogTitle>
-          <DialogDescription>Write it like you would brief a new shop assistant.</DialogDescription>
+          <DialogDescription>
+            {shared.length
+              ? `Also used by ${shared.map(nameOf).join(' and ')}. Changes apply there too.`
+              : 'Write it like you would brief a new shop assistant.'}
+          </DialogDescription>
         </DialogHeader>
         <form.AppField name="name">
           {(field) => <field.TextField label="Name" maxLength={80} placeholder="e.g. Wholesale enquiry" />}
@@ -290,6 +372,19 @@ function PlaybookForm({
             />
           )}
         </form.AppField>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-1.5 text-sm font-medium text-foreground">Used by</legend>
+          {allAgents.map(({ id: a }) => (
+            <div key={a} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                id={`skill-agent-${a}`}
+                checked={agents.includes(a)}
+                onCheckedChange={(on) => setAgents((list) => (on ? [...list, a] : list.filter((x) => x !== a)))}
+              />
+              <label htmlFor={`skill-agent-${a}`}>{nameOf(a)}</label>
+            </div>
+          ))}
+        </fieldset>
         <form.FormError error={save.error} />
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onDone}>
@@ -299,5 +394,72 @@ function PlaybookForm({
         </DialogFooter>
       </form>
     </form.AppForm>
+  )
+}
+
+/** Pick skills from the library to attach to this agent. */
+export function AttachDialog({
+  open,
+  onOpenChange,
+  agent,
+  skills,
+  onNew,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  agent: AgentId
+  skills: Playbook[]
+  /** The skill they need isn't there: write it in the library, attached to this agent. */
+  onNew: () => void
+}) {
+  const queryClient = useQueryClient()
+  const attach = useMutation({
+    mutationFn: (p: Playbook) => savePlaybook({ ...p, agents: [...p.agents, agent] }, p.id),
+    onSuccess: (_, p) => {
+      toast.success(`${p.name} attached`)
+      void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Attach a skill</DialogTitle>
+          <DialogDescription>
+            From your library. It’s the same skill everywhere; an edit applies to every agent.
+          </DialogDescription>
+        </DialogHeader>
+        {skills.length === 0 && (
+          <p className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
+            Every skill in the library is already attached.
+          </p>
+        )}
+        <div
+          className={cn(
+            'flex max-h-96 flex-col divide-y overflow-y-auto rounded-xl border',
+            !skills.length && 'hidden',
+          )}
+        >
+          {skills.map((p) => (
+            <div key={p.id} className="flex items-center gap-3 px-3.5 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium text-foreground">{p.name}</span>
+                <span className="line-clamp-1 text-xs text-muted-foreground">When: {p.trigger}</span>
+              </span>
+              <Button size="sm" variant="outline" disabled={attach.isPending} onClick={() => attach.mutate(p)}>
+                Attach
+              </Button>
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onNew}>
+            <Plus data-icon="inline-start" />
+            New skill in library
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

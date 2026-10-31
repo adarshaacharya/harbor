@@ -6,6 +6,7 @@ import {
   activeGoals,
   describeProfile,
   eq,
+  getAgentCached,
   getAiSettingsCached,
   getCustomerInsights,
   getCustomerProfile,
@@ -139,7 +140,8 @@ async function shopInstructions(settings: AiSettingsRow) {
       `The shop is closed right now${hours.opensAt ? ` and the team is back ${hours.opensAt}` : ''}. You can still help. If you hand over, say a teammate will reply${back}.`,
     )
   }
-  if (settings.instructions.trim()) parts.push(`Instructions from the shop owner:\n${settings.instructions.trim()}`)
+  const { instructions } = await getAgentCached(db, 'sales')
+  if (instructions.trim()) parts.push(`Instructions from the shop owner:\n${instructions.trim()}`)
   if (settings.avoid.trim()) {
     parts.push(
       `Never do or discuss the following. If the customer asks about it, say a teammate will help and call handover-to-human:\n${settings.avoid.trim()}`,
@@ -307,9 +309,9 @@ const salesConfig = {
       .filter(Boolean)
       .join('\n\n')
   },
-  model: async () => resolveModel(await getAiSettingsCached(getDb())),
+  model: async () => resolveModel(await getAiSettingsCached(getDb()), (await getAgentCached(getDb(), 'sales')).model),
   // The shop's playbooks as agent skills: names and when to use them up front, steps loaded on demand.
-  skills: playbookSkills,
+  skills: () => playbookSkills('sales'),
   // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text
   // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
   // Checks each finished reply's prices and promises before it is sent; one retry, then the chat is handed over.

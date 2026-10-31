@@ -302,6 +302,7 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
   requestContext.set('turnId', randomUUID())
+  requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const result = await getMastra().getAgentById('shop-assistant').generate(history, { requestContext, maxSteps: 8 })
   const text = result.steps
     .map((s) => s.text?.trim())
@@ -324,6 +325,7 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
   requestContext.set('turnId', randomUUID())
+  requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
   return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 16 })
 }
@@ -343,6 +345,7 @@ export async function streamShopAssistantChat(
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
   requestContext.set('turnId', randomUUID())
+  requestContext.set('agentKey', who.agentKey ?? 'assistant')
   return handleChatStream({
     mastra: getMastra(),
     agentId: 'shop-assistant',

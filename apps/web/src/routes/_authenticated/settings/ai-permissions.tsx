@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Lives on the sales agent's page now.
 export const Route = createFileRoute('/_authenticated/settings/ai-permissions')({
-  component: SettingsAiPermissions,
+  beforeLoad: () => {
+    throw redirect({ to: '/agents/$agentId', params: { agentId: 'sales' }, search: { tab: 'limits' } })
+  },
 })

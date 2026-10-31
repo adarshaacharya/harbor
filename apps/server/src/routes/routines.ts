@@ -9,26 +9,48 @@ import {
   syncRoutineSchedule,
 } from '@omni/ai'
 import {
+  aiSettings,
+  canRunJobs,
+  clearAiSettingsCache,
   costByTrace,
   type Db,
   desc,
   eq,
+  getAiSettings,
   listRoutines,
   routineRuns,
   routines,
   toRoutineItem,
   toRoutineRunItem,
 } from '@omni/db'
-import { createRoutineBody, isCustomerEvent, type RoutineTemplate, routinePatchBody } from '@omni/shared'
+import {
+  type AutopilotState,
+  createRoutineBody,
+  isCustomerEvent,
+  pauseAgentBody,
+  type RoutineTemplate,
+  routinePatchBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { modelError } from './ai.ts'
 
+const NO_SUCH_AGENT = 'Pick an agent that works for you'
+
 export function routineRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', async (c) => c.json(await listRoutines(db)))
+
+  // Autopilot paused as a whole: no scheduled or event runs until resumed; a manual run still works.
+  app.get('/state', async (c) => c.json({ paused: (await getAiSettings(db)).autopilotPaused } satisfies AutopilotState))
+  app.put('/state', can('update', 'Workspace'), zValidator('json', pauseAgentBody), async (c) => {
+    await getAiSettings(db)
+    await db.update(aiSettings).set({ autopilotPaused: c.req.valid('json').paused })
+    clearAiSettingsCache()
+    return c.json({ paused: c.req.valid('json').paused } satisfies AutopilotState)
+  })
 
   // The gallery, with whether each template is already in this shop.
   app.get('/templates', async (c) => {
@@ -47,6 +69,7 @@ export function routineRoutes({ db }: { db: Db }) {
       const created = await addRoutineFromTemplate(template, { createdByUserId })
       return c.json(toRoutineItem(created), 201)
     }
+    if (body.agentKey && !(await canRunJobs(db, body.agentKey))) return c.json({ error: NO_SUCH_AGENT }, 400)
     const [created] = await db
       .insert(routines)
       .values({ ...body, templateKey: body.templateKey ?? null, createdByUserId })
@@ -63,6 +86,7 @@ export function routineRoutes({ db }: { db: Db }) {
       .from(routines)
       .where(eq(routines.id, c.req.param('id')))
     if (!current) return c.json({ error: 'Routine not found' }, 404)
+    if (changes.agentKey && !(await canRunJobs(db, changes.agentKey))) return c.json({ error: NO_SUCH_AGENT }, 400)
     const trigger = changes.trigger ?? current.trigger
     const followUp = changes.followUp === undefined ? current.followUp : changes.followUp
     if (followUp && !(trigger.type === 'event' && isCustomerEvent(trigger.event))) {

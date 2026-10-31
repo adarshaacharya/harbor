@@ -1,14 +1,13 @@
 import { approveLearningBody, type Learning } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useRouter, useSearch } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { BookOpen, ChevronDown, CircleHelp, GraduationCap, MessageSquareText, Users, Workflow } from 'lucide-react'
+import { BookOpen, ChevronDown, CircleHelp, GraduationCap, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { submitWith, useAppForm } from '@/components/form'
-import { PageHeader } from '@/components/layout/page-header'
 import { Rich } from '@/components/rich-text'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,8 +15,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { SettingsKnowledge } from '@/features/settings/knowledge'
-import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useAbility } from '@/hooks/use-ability'
 import {
   approveLearning,
@@ -30,9 +27,6 @@ import {
   runLearning,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { Personality, ShopBasics } from './ai-profile'
-import { Playground } from './playground'
-import { Practice } from './practice'
 import { QualityCard } from './quality-card'
 
 const KIND = {
@@ -63,104 +57,13 @@ const KIND = {
 } as const
 type Kind = keyof typeof KIND
 
-export const TRAIN_TABS = ['suggestions', 'skills', 'knowledge', 'personality'] as const
-export type TrainTab = (typeof TRAIN_TABS)[number]
-
-/**
- * Everything that shapes the AI, in one place: what it suggests from your chats, the skills it follows and
- * the knowledge it answers from. Learned items sit with the rest, marked as learned.
- */
-export function Train() {
-  const { tab = 'suggestions' } = useSearch({ from: '/_authenticated/train/' })
-  const canEdit = useAbility().can('update', 'Workspace')
-  const [trying, setTrying] = useState(false)
-  const [practising, setPractising] = useState(false)
-  const { data: pending = [] } = useQuery(learningsQuery('proposed'))
-  const { data: playbooks = [] } = useQuery(playbooksQuery)
-  const { data: knowledge = [] } = useQuery(knowledgeQuery)
-  const tabs: { id: TrainTab; label: string; count: number }[] = [
-    { id: 'suggestions', label: 'Suggestions', count: pending.length },
-    { id: 'skills', label: 'Skills', count: playbooks.length },
-    { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
-    { id: 'personality', label: 'Personality', count: 0 },
-  ]
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
-      <PageHeader
-        title="Train"
-        description="What your AI knows, how it handles things, and what it picked up from your chats."
-        className="md:pb-2"
-        actions={
-          canEdit && (
-            <>
-              <Button variant="outline" size="sm" onClick={() => setPractising(true)}>
-                <Users data-icon="inline-start" />
-                Practice chats
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
-                <MessageSquareText data-icon="inline-start" />
-                Try it
-              </Button>
-            </>
-          )
-        }
-      />
-      {canEdit && <Playground open={trying} onOpenChange={setTrying} />}
-      {canEdit && <Practice open={practising} onOpenChange={setPractising} />}
-      <nav className="flex shrink-0 gap-5 border-b px-4 md:px-7">
-        {tabs.map((t) => (
-          <Link
-            key={t.id}
-            to="/train"
-            search={{ tab: t.id }}
-            className={cn(
-              '-mb-px flex items-center gap-1.5 border-b-2 py-2.5 font-medium transition-colors',
-              tab === t.id
-                ? 'border-foreground text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t.label}
-            {t.count > 0 && (
-              <span
-                className={cn(
-                  'rounded-full px-1.5 text-[11px] tabular-nums',
-                  t.id === 'suggestions' ? 'bg-ai-soft text-ai' : 'bg-muted text-muted-foreground',
-                )}
-              >
-                {t.count}
-              </span>
-            )}
-          </Link>
-        ))}
-      </nav>
-      <div className="px-4 pt-6 pb-12 md:px-7">
-        {tab === 'suggestions' && <SuggestionsTab />}
-        {tab === 'skills' && (
-          <div className="max-w-5xl">
-            <SettingsPlaybooks />
-          </div>
-        )}
-        {tab === 'knowledge' && (
-          <div className="flex max-w-5xl flex-col gap-6">
-            <ShopBasics />
-            <SettingsKnowledge />
-          </div>
-        )}
-        {tab === 'personality' && <Personality />}
-      </div>
-    </div>
-  )
-}
-
 type SuggestionView = 'proposed' | 'approved' | 'rejected'
 
 /**
  * Skills, knowledge and unanswered questions the AI suggests from your chats: the ones to review, and the ones
  * already approved (with where they went) or rejected.
  */
-function SuggestionsTab() {
+export function SuggestionsTab() {
   const [view, setView] = useState<SuggestionView>('proposed')
   const [kind, setKind] = useState<Kind | 'all'>('all')
   const { data: pending = [], isPending } = useQuery(learningsQuery('proposed'))
@@ -264,7 +167,7 @@ function SuggestionsTab() {
                   {view === 'approved' &&
                     (goesTo ? (
                       <Link
-                        to="/train"
+                        to="/agents"
                         search={{ tab: goesTo }}
                         className="shrink-0 text-xs font-medium text-primary hover:underline"
                       >

@@ -24,6 +24,7 @@ import {
   aiUsageReport,
   and,
   assistantChats,
+  canRunJobs,
   clearAiLimitCache,
   clearAiSettingsCache,
   type Db,
@@ -31,8 +32,10 @@ import {
   desc,
   encryptSecret,
   eq,
+  getAgent,
   getAiSettings,
   photoKeyOf,
+  saveAgent,
   saveAiLimit,
   sql,
 } from '@omni/db'
@@ -66,12 +69,13 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { markTried } from './onboarding.ts'
 
-const toSettings = (row: AiSettingsRow): AiSettings => ({
+/** The settings page's view; the sales agent's instructions live on its agent row. */
+const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
   enabled: row.enabled,
   assistantName: row.assistantName,
   tone: row.tone,
   language: row.language,
-  instructions: row.instructions,
+  instructions,
   avoid: row.avoid,
   business: row.business,
   provider: row.provider,
@@ -109,15 +113,21 @@ export function modelError(err: unknown) {
 
 export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<AuthEnv>()
+  const view = async (row: AiSettingsRow) => toSettings(row, (await getAgent(db, 'sales')).instructions)
 
-  app.get('/settings', can('read', 'Workspace'), async (c) => c.json(toSettings(await getAiSettings(db))))
+  app.get('/settings', can('read', 'Workspace'), async (c) => c.json(await view(await getAiSettings(db))))
 
   app.patch('/settings', can('update', 'Workspace'), zValidator('json', updateAiSettingsBody), async (c) => {
-    await getAiSettings(db)
-    const [row] = await db.update(aiSettings).set(c.req.valid('json')).returning()
-    if (!row) throw new Error('ai_settings update failed')
+    const { instructions, ...rest } = c.req.valid('json')
+    if (instructions !== undefined) await saveAgent(db, 'sales', { instructions })
+    let row = await getAiSettings(db)
+    if (Object.keys(rest).length) {
+      const [updated] = await db.update(aiSettings).set(rest).returning()
+      if (!updated) throw new Error('ai_settings update failed')
+      row = updated
+    }
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // What the AI costs: owners and admins only, like the billing pages of AI providers.
@@ -166,7 +176,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // Checks a provider, model and key before saving. A blank key tests the saved one.
@@ -206,7 +216,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // Checks a voice provider, key and model by transcribing a second of silence; a typed key is tried, else the
@@ -250,7 +260,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // Embeds a test sentence before saving. A blank key tests the saved one, then the chat key.
@@ -349,7 +359,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     // A voice model that didn't transcribe is reported, not fatal: the other jobs are saved.
     const warning =
       chosen.voice && !voiceWorks ? 'Voice notes didn’t work with this key, so they weren’t changed.' : undefined
-    return c.json({ ok: true, settings: toSettings(row), ...(warning ? { warning } : {}) })
+    return c.json({ ok: true, settings: await view(row), ...(warning ? { warning } : {}) })
   })
 
   // Photos: the vision model. A key typed here is saved; otherwise a saved key of the same provider is reused.
@@ -369,7 +379,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // Shows the model a tiny picture to check the provider, model and key can read images.
@@ -403,7 +413,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // Tries a Decisions model on the writing provider's key: Jev on a gateway answers a yes/no question, a chat
@@ -448,7 +458,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()
-    return c.json(toSettings(row))
+    return c.json(await view(row))
   })
 
   // Checks a TypeSafe key by listing its models; a typed key is tried, else the saved one.
@@ -534,7 +544,16 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
             ),
           },
     )
-    const { id: chatId, trigger } = c.req.valid('json')
+    const { id: chatId, trigger, agent } = c.req.valid('json')
+    // Which agent: the one picked for a new chat, else the one this chat was started with.
+    const [saved] = chatId
+      ? await db
+          .select({ agentKey: assistantChats.agentKey })
+          .from(assistantChats)
+          .where(and(eq(assistantChats.id, chatId), eq(assistantChats.userId, user.id)))
+      : []
+    const agentKey = saved?.agentKey ?? agent ?? 'assistant'
+    if (!(await canRunJobs(db, agentKey))) return c.json({ error: 'That agent isn’t available' }, 400)
     const stream = await streamShopAssistantChat(
       forModel as never,
       {
@@ -542,6 +561,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         userName: user.name,
         role: user.role,
         queue: boss,
+        agentKey,
       },
       trigger,
     )
@@ -557,7 +577,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           const title = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
           await db
             .insert(assistantChats)
-            .values({ id: chatId, userId: user.id, title, messages: all })
+            .values({ id: chatId, userId: user.id, title, messages: all, agentKey })
             .onConflictDoUpdate({
               target: assistantChats.id,
               set: { messages: all, updatedAt: new Date() },
@@ -572,7 +592,12 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // The teammate's own assistant chats, newest first, for History.
   app.get('/assistant/chats', async (c) => {
     const rows = await db
-      .select({ id: assistantChats.id, title: assistantChats.title, updatedAt: assistantChats.updatedAt })
+      .select({
+        id: assistantChats.id,
+        title: assistantChats.title,
+        agentKey: assistantChats.agentKey,
+        updatedAt: assistantChats.updatedAt,
+      })
       .from(assistantChats)
       .where(eq(assistantChats.userId, c.get('user').id))
       .orderBy(desc(assistantChats.updatedAt))
@@ -582,7 +607,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   app.get('/assistant/chats/:id', async (c) => {
     const [row] = await db
-      .select({ id: assistantChats.id, messages: assistantChats.messages })
+      .select({ id: assistantChats.id, messages: assistantChats.messages, agentKey: assistantChats.agentKey })
       .from(assistantChats)
       .where(and(eq(assistantChats.id, c.req.param('id')), eq(assistantChats.userId, c.get('user').id)))
     return row ? c.json(row) : c.json({ error: 'Chat not found' }, 404)
@@ -612,6 +637,8 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 const uiChatBody = z.object({
   /** The chat's id from the app, to save it under. */
   id: z.string().min(1).max(100).optional(),
+  /** Which agent to talk to (assistant chat only); a saved chat keeps the one it started with. */
+  agent: z.string().min(1).max(60).optional(),
   trigger: z.enum(['submit-message', 'regenerate-message']).optional(),
   messages: z
     .array(

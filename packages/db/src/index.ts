@@ -24,6 +24,7 @@ export {
   type SQL,
   sql,
 } from 'drizzle-orm'
+export * from './agents.ts'
 export * from './ai.ts'
 export * from './ai-activity.ts'
 export * from './analyst.ts'

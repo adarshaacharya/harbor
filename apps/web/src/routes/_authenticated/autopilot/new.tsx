@@ -4,9 +4,9 @@ import { NewRoutinePage } from '@/features/routines/new-routine-page'
 
 export const Route = createFileRoute('/_authenticated/autopilot/new')({
   // A template to start from, by key; blank when left out.
-  validateSearch: z.object({ template: z.string().optional() }),
+  validateSearch: z.object({ template: z.string().optional(), agent: z.string().max(60).optional() }),
   component: function NewRoutineRoute() {
-    const { template } = Route.useSearch()
-    return <NewRoutinePage templateKey={template} />
+    const { template, agent } = Route.useSearch()
+    return <NewRoutinePage templateKey={template} agent={agent} />
   },
 })

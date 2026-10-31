@@ -43,6 +43,7 @@ export function toRoutineItem(r: Routine, runs: RoutineRun[] = [], running = 0):
     notify: r.notify,
     channels: r.channels,
     enabled: r.enabled,
+    agentKey: r.agentKey,
     pausedReason: r.pausedReason,
     lastRun: lastRun ? toRoutineRunItem(lastRun) : null,
     recentRuns: runs

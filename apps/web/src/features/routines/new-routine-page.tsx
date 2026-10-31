@@ -7,7 +7,7 @@ import { routineTemplatesQuery } from '@/lib/api'
 import { RoutineForm } from './routine-form'
 
 /** A new automation on its own page, blank or started from a template. Saving opens its page. */
-export function NewRoutinePage({ templateKey }: { templateKey?: string }) {
+export function NewRoutinePage({ templateKey, agent }: { templateKey?: string; agent?: string }) {
   const navigate = useNavigate()
   const { data: templates, isPending } = useQuery({ ...routineTemplatesQuery, enabled: Boolean(templateKey) })
   const template = templateKey ? templates?.find((t) => t.key === templateKey) : undefined
@@ -51,6 +51,7 @@ export function NewRoutinePage({ templateKey }: { templateKey?: string }) {
           <RoutineForm
             key={template?.key ?? 'blank'}
             template={template}
+            agent={agent}
             onDone={(saved) => navigate({ to: '/autopilot/$routineId', params: { routineId: saved.id } })}
             onCancel={back}
           />

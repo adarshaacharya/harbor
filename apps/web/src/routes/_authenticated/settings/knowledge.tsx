@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// Knowledge lives on the Train page now.
+// Knowledge is shared by all agents: it lives on the Agents page.
 export const Route = createFileRoute('/_authenticated/settings/knowledge')({
   beforeLoad: () => {
-    throw redirect({ to: '/train', search: { tab: 'knowledge' } })
+    throw redirect({ to: '/agents', search: { tab: 'knowledge' } })
   },
 })

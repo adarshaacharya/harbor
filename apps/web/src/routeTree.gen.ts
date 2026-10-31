@@ -26,6 +26,8 @@ import { Route as errors503RouteImport } from './routes/(errors)/503'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedInboxRouteRouteImport } from './routes/_authenticated/inbox/route'
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
+import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenticated/agents/index'
+import { Route as AuthenticatedAgentsAgentIdRouteImport } from './routes/_authenticated/agents/$agentId'
 import { Route as AuthenticatedAiDayIndexRouteImport } from './routes/_authenticated/ai-day/index'
 import { Route as AuthenticatedAutopilotIndexRouteImport } from './routes/_authenticated/autopilot/index'
 import { Route as AuthenticatedAutopilotRoutineIdRouteImport } from './routes/_authenticated/autopilot/$routineId'
@@ -43,6 +45,7 @@ import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedSettingsAgentsRouteImport } from './routes/_authenticated/settings/agents'
 import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authenticated/settings/ai'
+import { Route as AuthenticatedSettingsAiAppsRouteImport } from './routes/_authenticated/settings/ai-apps'
 import { Route as AuthenticatedSettingsAiModelRouteImport } from './routes/_authenticated/settings/ai-model'
 import { Route as AuthenticatedSettingsAiPermissionsRouteImport } from './routes/_authenticated/settings/ai-permissions'
 import { Route as AuthenticatedSettingsAiToolsRouteImport } from './routes/_authenticated/settings/ai-tools'
@@ -158,6 +161,18 @@ const AuthenticatedSettingsRouteRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAgentsIndexRoute =
+  AuthenticatedAgentsIndexRouteImport.update({
+    id: '/agents/',
+    path: '/agents/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAgentsAgentIdRoute =
+  AuthenticatedAgentsAgentIdRouteImport.update({
+    id: '/agents/$agentId',
+    path: '/agents/$agentId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAiDayIndexRoute = AuthenticatedAiDayIndexRouteImport.update({
   id: '/ai-day/',
   path: '/ai-day/',
@@ -257,6 +272,12 @@ const AuthenticatedSettingsAiRoute = AuthenticatedSettingsAiRouteImport.update({
   path: '/ai',
   getParentRoute: () => AuthenticatedSettingsRouteRoute,
 } as any)
+const AuthenticatedSettingsAiAppsRoute =
+  AuthenticatedSettingsAiAppsRouteImport.update({
+    id: '/ai-apps',
+    path: '/ai-apps',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsAiModelRoute =
   AuthenticatedSettingsAiModelRouteImport.update({
     id: '/ai-model',
@@ -448,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
   '/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
   '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
@@ -456,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/products/new': typeof AuthenticatedProductsNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
+  '/settings/ai-apps': typeof AuthenticatedSettingsAiAppsRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
   '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
@@ -477,6 +500,7 @@ export interface FileRoutesByFullPath {
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/telegram': typeof AuthenticatedSettingsTelegramRoute
   '/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
+  '/agents/': typeof AuthenticatedAgentsIndexRoute
   '/ai-day/': typeof AuthenticatedAiDayIndexRoute
   '/autopilot/': typeof AuthenticatedAutopilotIndexRoute
   '/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
@@ -510,6 +534,7 @@ export interface FileRoutesByTo {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
+  '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
   '/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
   '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
@@ -518,6 +543,7 @@ export interface FileRoutesByTo {
   '/products/new': typeof AuthenticatedProductsNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
+  '/settings/ai-apps': typeof AuthenticatedSettingsAiAppsRoute
   '/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
   '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
@@ -539,6 +565,7 @@ export interface FileRoutesByTo {
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/telegram': typeof AuthenticatedSettingsTelegramRoute
   '/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
+  '/agents': typeof AuthenticatedAgentsIndexRoute
   '/ai-day': typeof AuthenticatedAiDayIndexRoute
   '/autopilot': typeof AuthenticatedAutopilotIndexRoute
   '/broadcasts': typeof AuthenticatedBroadcastsIndexRoute
@@ -576,6 +603,7 @@ export interface FileRoutesById {
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
   '/_authenticated/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
   '/_authenticated/autopilot/new': typeof AuthenticatedAutopilotNewRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
@@ -584,6 +612,7 @@ export interface FileRoutesById {
   '/_authenticated/products/new': typeof AuthenticatedProductsNewRoute
   '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/_authenticated/settings/ai': typeof AuthenticatedSettingsAiRoute
+  '/_authenticated/settings/ai-apps': typeof AuthenticatedSettingsAiAppsRoute
   '/_authenticated/settings/ai-model': typeof AuthenticatedSettingsAiModelRoute
   '/_authenticated/settings/ai-permissions': typeof AuthenticatedSettingsAiPermissionsRoute
   '/_authenticated/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
@@ -605,6 +634,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/_authenticated/settings/telegram': typeof AuthenticatedSettingsTelegramRoute
   '/_authenticated/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
+  '/_authenticated/agents/': typeof AuthenticatedAgentsIndexRoute
   '/_authenticated/ai-day/': typeof AuthenticatedAiDayIndexRoute
   '/_authenticated/autopilot/': typeof AuthenticatedAutopilotIndexRoute
   '/_authenticated/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
@@ -642,6 +672,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/agents/$agentId'
     | '/autopilot/$routineId'
     | '/autopilot/new'
     | '/errors/$error'
@@ -650,6 +681,7 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/settings/agents'
     | '/settings/ai'
+    | '/settings/ai-apps'
     | '/settings/ai-model'
     | '/settings/ai-permissions'
     | '/settings/ai-tools'
@@ -671,6 +703,7 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/settings/telegram'
     | '/settings/templates'
+    | '/agents/'
     | '/ai-day/'
     | '/autopilot/'
     | '/broadcasts/'
@@ -704,6 +737,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/'
+    | '/agents/$agentId'
     | '/autopilot/$routineId'
     | '/autopilot/new'
     | '/errors/$error'
@@ -712,6 +746,7 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/settings/agents'
     | '/settings/ai'
+    | '/settings/ai-apps'
     | '/settings/ai-model'
     | '/settings/ai-permissions'
     | '/settings/ai-tools'
@@ -733,6 +768,7 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/settings/telegram'
     | '/settings/templates'
+    | '/agents'
     | '/ai-day'
     | '/autopilot'
     | '/broadcasts'
@@ -769,6 +805,7 @@ export interface FileRouteTypes {
     | '/(errors)/500'
     | '/(errors)/503'
     | '/_authenticated/'
+    | '/_authenticated/agents/$agentId'
     | '/_authenticated/autopilot/$routineId'
     | '/_authenticated/autopilot/new'
     | '/_authenticated/errors/$error'
@@ -777,6 +814,7 @@ export interface FileRouteTypes {
     | '/_authenticated/products/new'
     | '/_authenticated/settings/agents'
     | '/_authenticated/settings/ai'
+    | '/_authenticated/settings/ai-apps'
     | '/_authenticated/settings/ai-model'
     | '/_authenticated/settings/ai-permissions'
     | '/_authenticated/settings/ai-tools'
@@ -798,6 +836,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/team'
     | '/_authenticated/settings/telegram'
     | '/_authenticated/settings/templates'
+    | '/_authenticated/agents/'
     | '/_authenticated/ai-day/'
     | '/_authenticated/autopilot/'
     | '/_authenticated/broadcasts/'
@@ -955,6 +994,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/agents/': {
+      id: '/_authenticated/agents/'
+      path: '/agents'
+      fullPath: '/agents/'
+      preLoaderRoute: typeof AuthenticatedAgentsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agents/$agentId': {
+      id: '/_authenticated/agents/$agentId'
+      path: '/agents/$agentId'
+      fullPath: '/agents/$agentId'
+      preLoaderRoute: typeof AuthenticatedAgentsAgentIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ai-day/': {
       id: '/_authenticated/ai-day/'
       path: '/ai-day'
@@ -1072,6 +1125,13 @@ declare module '@tanstack/react-router' {
       path: '/ai'
       fullPath: '/settings/ai'
       preLoaderRoute: typeof AuthenticatedSettingsAiRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
+    '/_authenticated/settings/ai-apps': {
+      id: '/_authenticated/settings/ai-apps'
+      path: '/ai-apps'
+      fullPath: '/settings/ai-apps'
+      preLoaderRoute: typeof AuthenticatedSettingsAiAppsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
     '/_authenticated/settings/ai-model': {
@@ -1300,6 +1360,7 @@ const AuthenticatedInboxRouteRouteWithChildren =
 interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAgentsRoute: typeof AuthenticatedSettingsAgentsRoute
   AuthenticatedSettingsAiRoute: typeof AuthenticatedSettingsAiRoute
+  AuthenticatedSettingsAiAppsRoute: typeof AuthenticatedSettingsAiAppsRoute
   AuthenticatedSettingsAiModelRoute: typeof AuthenticatedSettingsAiModelRoute
   AuthenticatedSettingsAiPermissionsRoute: typeof AuthenticatedSettingsAiPermissionsRoute
   AuthenticatedSettingsAiToolsRoute: typeof AuthenticatedSettingsAiToolsRoute
@@ -1334,6 +1395,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
   {
     AuthenticatedSettingsAgentsRoute: AuthenticatedSettingsAgentsRoute,
     AuthenticatedSettingsAiRoute: AuthenticatedSettingsAiRoute,
+    AuthenticatedSettingsAiAppsRoute: AuthenticatedSettingsAiAppsRoute,
     AuthenticatedSettingsAiModelRoute: AuthenticatedSettingsAiModelRoute,
     AuthenticatedSettingsAiPermissionsRoute:
       AuthenticatedSettingsAiPermissionsRoute,
@@ -1382,11 +1444,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInboxRouteRoute: typeof AuthenticatedInboxRouteRouteWithChildren
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedAgentsAgentIdRoute: typeof AuthenticatedAgentsAgentIdRoute
   AuthenticatedAutopilotRoutineIdRoute: typeof AuthenticatedAutopilotRoutineIdRoute
   AuthenticatedAutopilotNewRoute: typeof AuthenticatedAutopilotNewRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
   AuthenticatedProductsNewRoute: typeof AuthenticatedProductsNewRoute
+  AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
   AuthenticatedAiDayIndexRoute: typeof AuthenticatedAiDayIndexRoute
   AuthenticatedAutopilotIndexRoute: typeof AuthenticatedAutopilotIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
@@ -1402,11 +1466,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInboxRouteRoute: AuthenticatedInboxRouteRouteWithChildren,
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedAgentsAgentIdRoute: AuthenticatedAgentsAgentIdRoute,
   AuthenticatedAutopilotRoutineIdRoute: AuthenticatedAutopilotRoutineIdRoute,
   AuthenticatedAutopilotNewRoute: AuthenticatedAutopilotNewRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
   AuthenticatedProductsNewRoute: AuthenticatedProductsNewRoute,
+  AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,
   AuthenticatedAiDayIndexRoute: AuthenticatedAiDayIndexRoute,
   AuthenticatedAutopilotIndexRoute: AuthenticatedAutopilotIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,

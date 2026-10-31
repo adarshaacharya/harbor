@@ -15,7 +15,6 @@ import {
   Radio,
   ScrollText,
   Send,
-  ShieldCheck,
   Store,
   Tag,
   Users,
@@ -71,10 +70,7 @@ export function Settings() {
     },
     {
       title: 'AI',
-      items: [
-        { title: 'Models, keys & usage', href: '/settings/ai-model', icon: Cpu },
-        { title: 'AI permissions', href: '/settings/ai-permissions', icon: ShieldCheck },
-      ],
+      items: [{ title: 'Models, keys & usage', href: '/settings/ai-model', icon: Cpu }],
     },
     {
       title: 'Connect',
@@ -83,7 +79,7 @@ export function Settings() {
           title: 'Connectors',
           href: '/settings/connectors',
           icon: Plug,
-          also: ['/settings/ai-tools', '/settings/agents'],
+          also: ['/settings/ai-tools', '/settings/ai-apps'],
         },
         { title: 'Telegram', href: '/settings/telegram', icon: Send },
       ],

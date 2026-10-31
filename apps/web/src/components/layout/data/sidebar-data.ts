@@ -1,8 +1,8 @@
 import {
   Activity,
   Bot,
+  BrainCircuit,
   ChartColumn,
-  GraduationCap,
   Inbox,
   Megaphone,
   Package,
@@ -19,12 +19,12 @@ export const sidebarData: SidebarData = {
       items: [
         { title: 'Inbox', url: '/inbox', icon: Inbox },
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
+        { title: 'Agents', url: '/agents', icon: BrainCircuit },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },
         { title: 'Products', url: '/products', icon: Package },
         { title: 'Customers', url: '/customers', icon: Users },
         { title: 'Broadcasts', url: '/broadcasts', icon: Megaphone },
         { title: 'Autopilot', url: '/autopilot', icon: Bot },
-        { title: 'Train', url: '/train', icon: GraduationCap },
         { title: 'Reports', url: '/reports', icon: ChartColumn },
       ],
     },

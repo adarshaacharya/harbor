@@ -9,6 +9,7 @@ import {
 } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
+  agentOverLimit,
   aiLimitCached,
   aiOn,
   and,
@@ -74,6 +75,15 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       conversationId,
       'ai-limit',
       'The shop reached its monthly AI limit, so a person needs to reply.',
+    )
+  }
+  // The owner capped the sales agent's own spend: past it, chats go to the team.
+  if (await agentOverLimit(db, 'sales')) {
+    return handOver(
+      db,
+      conversationId,
+      'ai-limit',
+      'The sales agent reached its monthly limit, so a person needs to reply.',
     )
   }
 

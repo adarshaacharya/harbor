@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "autopilot_paused" boolean DEFAULT false NOT NULL;

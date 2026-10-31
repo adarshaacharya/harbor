@@ -1,5 +1,6 @@
 import { createSkill } from '@mastra/core/skills'
 import { asc, type Db, eq, getDb, playbookRuns, playbooks } from '@omni/db'
+import type { AgentId } from '@omni/shared'
 import { systemNote } from './tools.ts'
 
 /** Skill names must be slugs: "Late delivery complaint" becomes "late-delivery-complaint". */
@@ -22,6 +23,7 @@ async function playbookList(db: Db) {
       name: playbooks.name,
       trigger: playbooks.trigger,
       instructions: playbooks.instructions,
+      agents: playbooks.agents,
     })
     .from(playbooks)
     .where(eq(playbooks.enabled, true))
@@ -40,15 +42,17 @@ async function playbookList(db: Db) {
  * The shop's playbooks as Mastra agent skills: the model sees each name and when to use it, and loads the steps
  * with the skill tool when a chat matches. Read per run, so edits apply to the next reply.
  */
-export async function playbookSkills() {
-  return (await playbookList(getDb())).map((p) =>
-    createSkill({
-      name: p.skill,
-      description: `${p.name}. Use when: ${p.trigger}`,
-      instructions: p.instructions,
-      metadata: { playbookId: p.id },
-    }),
-  )
+export async function playbookSkills(agent: AgentId = 'sales') {
+  return (await playbookList(getDb()))
+    .filter((p) => p.agents.includes(agent))
+    .map((p) =>
+      createSkill({
+        name: p.skill,
+        description: `${p.name}. Use when: ${p.trigger}`,
+        instructions: p.instructions,
+        metadata: { playbookId: p.id },
+      }),
+    )
 }
 
 type StepWithCalls = { toolCalls: { payload?: { toolName?: string; args?: unknown } }[] }

@@ -9,7 +9,7 @@ The AI can bargain when a customer asks for a lower price. You tell it how in yo
 
 ## Turn it on
 
-In **Settings → AI permissions → Guardrails**:
+In **Agents → Sales agent → Tools & limits**:
 
 | Setting | What it does |
 | --- | --- |
@@ -32,7 +32,7 @@ Your lowest for one item is the higher of: the price less your largest discount,
 
 ## Tell it how to bargain
 
-In **Train → Skills**, start from the **Bargaining** example and change it to how you sell, for example: "Come down 5% at a time. Offer 2 for a better price before cutting again. After two steps, say it's my best price. Never go lower for rude customers." The AI follows it; the app still guards your lowest.
+In **Agents → Sales agent → Skills**, start from the **Bargaining** example and change it to how you sell, for example: "Come down 5% at a time. Offer 2 for a better price before cutting again. After two steps, say it's my best price. Never go lower for rude customers." The AI follows it; the app still guards your lowest.
 
 ## What you see
 

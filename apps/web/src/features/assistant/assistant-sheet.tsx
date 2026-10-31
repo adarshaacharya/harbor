@@ -5,6 +5,7 @@ import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } f
 import { formatDistanceToNowStrict } from 'date-fns'
 import {
   ArrowUp,
+  ChevronDown,
   History,
   LoaderCircle,
   MessageSquareText,
@@ -40,6 +41,7 @@ import {
 } from '@/components/ui/message-scroller'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { useAgents } from '@/features/agents/use-agents'
 import { assistantChatsQuery, deleteAssistantChat, fetchAssistantChat, uploadAssistantFile } from '@/lib/api'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
@@ -135,17 +137,26 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   // Opened from elsewhere in the app (e.g. the routine dialog), with a draft to finish.
   useEffect(
     () =>
-      onOpenAssistant((draft) => {
+      onOpenAssistant((draft, agent) => {
         if (draft) setText(draft)
+        // Asked to talk to a given agent: a fresh chat with it.
+        if (agent) {
+          stopRef.current?.()
+          setChat({ id: crypto.randomUUID(), messages: [], agent })
+        }
         onOpenChange(true)
       }),
     [onOpenChange],
   )
   // One chat at a time; a new id starts a fresh one, and History reopens a saved one with its messages.
-  const [chat, setChat] = useState<{ id: string; messages: UIMessage[] }>(() => ({
+  const [chat, setChat] = useState<{ id: string; messages: UIMessage[]; agent: string }>(() => ({
     id: crypto.randomUUID(),
     messages: [],
+    agent: 'assistant',
   }))
+  const stopRef = useRef<() => void>(undefined)
+  const { agents, nameOf } = useAgents()
+  const teamAgents = agents.filter((a) => a.kind === 'owner')
   const { messages, sendMessage, status, error, stop, addToolApprovalResponse } = useChat({
     id: chat.id,
     messages: chat.messages,
@@ -161,16 +172,17 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
     },
   })
-  const newChat = () => {
+  stopRef.current = stop
+  const newChat = (agent = chat.agent) => {
     stop()
-    setChat({ id: crypto.randomUUID(), messages: [] })
+    setChat({ id: crypto.randomUUID(), messages: [], agent })
   }
   const openChat = async (id: string) => {
     if (id === chat.id) return
     stop()
     try {
       const saved = await fetchAssistantChat(id)
-      setChat({ id: saved.id, messages: saved.messages })
+      setChat({ id: saved.id, messages: saved.messages, agent: saved.agentKey })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not open that chat')
     }
@@ -183,10 +195,13 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     setText('')
     const attached = files
     setFiles([])
-    void sendMessage({
-      text: content || 'Here is a file.',
-      files: attached.map((f) => ({ type: 'file' as const, mediaType: f.mediaType, filename: f.name, url: f.path })),
-    })
+    void sendMessage(
+      {
+        text: content || 'Here is a file.',
+        files: attached.map((f) => ({ type: 'file' as const, mediaType: f.mediaType, filename: f.name, url: f.path })),
+      },
+      { body: { agent: chat.agent } },
+    )
   }
 
   async function attach(list: FileList | null) {
@@ -221,11 +236,28 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <div className="flex items-center gap-2 pe-8">
             <SheetTitle className="flex flex-1 items-center gap-2">
               <MessageSquareText className="size-4 text-muted-foreground" />
-              Ask your shop
+              {chat.agent === 'assistant' ? 'Ask your shop' : nameOf(chat.agent)}
             </SheetTitle>
             <ChatHistory current={chat.id} onOpen={openChat} onNew={newChat} />
+            {messages.length === 0 && teamAgents.length > 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-7">
+                    {nameOf(chat.agent)}
+                    <ChevronDown data-icon="inline-end" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {teamAgents.map((a) => (
+                    <DropdownMenuItem key={a.id} onClick={() => newChat(a.id)}>
+                      {a.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {messages.length > 0 && (
-              <Button variant="outline" size="sm" className="h-7" onClick={newChat}>
+              <Button variant="outline" size="sm" className="h-7" onClick={() => newChat()}>
                 <SquarePen data-icon="inline-start" />
                 New chat
               </Button>

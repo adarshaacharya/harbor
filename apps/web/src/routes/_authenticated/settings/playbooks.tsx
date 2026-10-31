@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// Skills live on the Train page now.
+// Skills are a library on the Agents page now.
 export const Route = createFileRoute('/_authenticated/settings/playbooks')({
   beforeLoad: () => {
-    throw redirect({ to: '/train', search: { tab: 'skills' } })
+    throw redirect({ to: '/agents', search: { tab: 'skills' } })
   },
 })

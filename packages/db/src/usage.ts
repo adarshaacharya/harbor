@@ -9,7 +9,7 @@ import {
   formatUsd,
   type UsageRange,
 } from '@omni/shared'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { type AiSettingsRow, clearAiSettingsCache, getAiSettings } from './ai.ts'
 import { members } from './auth-schema.ts'
 import type { Db } from './index.ts'
@@ -60,6 +60,16 @@ export async function aiMonthStatus(db: Db, settings?: AiSettingsRow): Promise<A
     paused: limit !== null && s.atLimit === 'pause' && row.spent >= limit,
     month: row.month,
   }
+}
+
+/** What the calls matching `where` (an ai_usage condition on `u`) cost this month, in the shop's time zone. */
+export async function aiSpendThisMonth(db: Db, where: SQL) {
+  const { timezone: tz } = await getWorkspace(db)
+  const { rows } = await db.execute<{ spent: number }>(sql`
+    ${withPrices}
+    select coalesce(sum(${cost}), 0)::float8 as spent from ai_usage u, p
+    where u.created_at >= ${monthStart(tz)} and ${where}`)
+  return rows[0]?.spent ?? 0
 }
 
 const limitCache = new Map<string, { status: AiMonthStatus; at: number }>()

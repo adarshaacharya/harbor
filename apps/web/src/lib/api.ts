@@ -1,5 +1,8 @@
 import type {
   AddTeammateBody,
+  AgentActivityItem,
+  AgentId,
+  AgentSummary,
   AiChecksBody,
   AiDay,
   AiDayStory,
@@ -22,6 +25,7 @@ import type {
   ApiTokenItem,
   ApprovalItem,
   ApproveLearningBody,
+  AutopilotState,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -45,6 +49,7 @@ import type {
   ConversationCounts,
   ConversationFilters,
   ConversationListItem,
+  CreateAgentBody,
   CreateBroadcastBody,
   CreateContactBody,
   CreateGoalBody,
@@ -121,6 +126,7 @@ import type {
   UpdateProductBody,
   UpdateVariantBody,
   UsageRange,
+  updateAgentBody,
   VariantInput,
   WooConnectBody,
   WorkspaceSettings,
@@ -445,7 +451,7 @@ export const assistantChatsQuery = queryOptions({
   queryFn: () => request<{ id: string; title: string; updatedAt: string }[]>('/ai/assistant/chats'),
 })
 export const fetchAssistantChat = (id: string) =>
-  request<{ id: string; messages: UIMessage[] }>(`/ai/assistant/chats/${id}`)
+  request<{ id: string; messages: UIMessage[]; agentKey: string }>(`/ai/assistant/chats/${id}`)
 export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}`, { method: 'DELETE' })
 
 export function uploadAssistantFile(file: File) {
@@ -1101,3 +1107,31 @@ export const importProducts = (body: ImportProductsBody) =>
     method: 'POST',
     body: JSON.stringify(body),
   })
+
+/** The Agents page: each agent's status, last 7 days and cost this month. */
+export const agentsQuery = queryOptions({
+  queryKey: ['agents'],
+  queryFn: () => request<AgentSummary[]>('/agents'),
+})
+/** What one agent did lately. */
+export const agentActivityQuery = (id: AgentId) =>
+  queryOptions({
+    queryKey: ['agents', id, 'activity'],
+    queryFn: () => request<AgentActivityItem[]>(`/agents/${id}/activity`),
+  })
+/** A new agent that works for the team; returns its key. */
+export const createAgent = (body: CreateAgentBody) =>
+  request<{ id: string }>('/agents', { method: 'POST', body: JSON.stringify(body) })
+export const deleteAgent = (id: AgentId) => request<void>(`/agents/${id}`, { method: 'DELETE' })
+/** The owner's words, models and monthly cap for one agent. */
+export const updateAgent = (id: AgentId, body: z.input<typeof updateAgentBody>) =>
+  request<void>(`/agents/${id}`, { method: 'PUT', body: JSON.stringify(body) })
+export const pauseAgent = (id: AgentId, paused: boolean) =>
+  request<void>(`/agents/${id}/pause`, { method: 'POST', body: JSON.stringify({ paused }) })
+/** Autopilot paused as a whole (no scheduled or event runs). */
+export const autopilotStateQuery = queryOptions({
+  queryKey: ['routines', 'state'],
+  queryFn: () => request<AutopilotState>('/routines/state'),
+})
+export const setAutopilotPaused = (paused: boolean) =>
+  request<AutopilotState>('/routines/state', { method: 'PUT', body: JSON.stringify({ paused }) })

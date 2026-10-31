@@ -116,7 +116,7 @@ export function SettingsConnectors() {
                 />
               )}
               <AddCard
-                to="/settings/agents"
+                to="/settings/ai-apps"
                 icon={<Bot className="size-4.5" />}
                 title="Claude & ChatGPT"
                 hint="Look up and manage this shop from their apps"

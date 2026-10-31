@@ -45,10 +45,17 @@ function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' | 'provi
     return { ...base, source: 'helpers', agent: 'observer' }
   }
   const goal = c.goal as { id?: string } | undefined
+  // Jobs and chats done by an agent the owner made count as its own, for its cost and monthly limit.
+  const ownAgent = () =>
+    typeof c.agentKey === 'string' && c.agentKey !== 'assistant' ? { agent: `agent.${c.agentKey}` } : {}
   const sources: Record<string, () => { source: AiUsageSource; agent?: string } & Partial<AiUsageInsert>> = {
     'sales-agent': () => (goal?.id ? { source: 'follow_up', goalId: uuid(goal.id) } : { source: 'chat' }),
-    'shop-assistant': () => ({ source: 'assistant', userId: typeof c.userId === 'string' ? c.userId : null }),
-    'routine-agent': () => ({ source: 'routine', routineId: uuid(c.routineId) }),
+    'shop-assistant': () => ({
+      source: 'assistant',
+      userId: typeof c.userId === 'string' ? c.userId : null,
+      ...ownAgent(),
+    }),
+    'routine-agent': () => ({ source: 'routine', routineId: uuid(c.routineId), ...ownAgent() }),
     copilot: () => ({ source: 'helpers', agent: `copilot.${typeof c.task === 'string' ? c.task : 'other'}` }),
     'sales-draft': () => ({ source: 'helpers', agent: c.comment ? 'comment-reply' : 'sales-draft' }),
   }

@@ -1,12 +1,24 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Pause, Play, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { GoalSheet } from '@/features/goals/goal-sheet'
 import { RoutineList, TemplateGallery } from '@/features/routines'
 import { useAbility } from '@/hooks/use-ability'
-import { routinesQuery } from '@/lib/api'
+import { autopilotStateQuery, routinesQuery, setAutopilotPaused } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 type Tab = 'routines' | 'templates'
@@ -36,10 +48,13 @@ export function Autopilot() {
         description="Jobs the AI runs by itself, on a schedule or when something happens."
         actions={
           canEdit && (
-            <Button size="sm" onClick={() => navigate({ to: '/autopilot/new' })}>
-              <Plus data-icon="inline-start" />
-              New automation
-            </Button>
+            <>
+              <PauseAll />
+              <Button size="sm" onClick={() => navigate({ to: '/autopilot/new' })}>
+                <Plus data-icon="inline-start" />
+                New automation
+              </Button>
+            </>
           )
         }
       />
@@ -94,5 +109,48 @@ export function Autopilot() {
         onClose={() => navigate({ to: '/autopilot', search: (prev) => ({ ...prev, goal: undefined }) })}
       />
     </div>
+  )
+}
+
+/** Pause every job at once (and resume): nothing scheduled or event-started runs meanwhile; a manual run still does. */
+function PauseAll() {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(autopilotStateQuery)
+  const [asking, setAsking] = useState(false)
+  const toggle = useMutation({
+    mutationFn: setAutopilotPaused,
+    onSuccess: (next) => {
+      queryClient.setQueryData(autopilotStateQuery.queryKey, next)
+      toast.success(next.paused ? 'All jobs paused' : 'Jobs running again')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return null
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={toggle.isPending}
+        onClick={() => (data.paused ? toggle.mutate(false) : setAsking(true))}
+      >
+        {data.paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}
+        {data.paused ? 'Resume all' : 'Pause all'}
+      </Button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pause all jobs?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Scheduled and event jobs stop until you resume. You can still run a job by hand.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep them on</AlertDialogCancel>
+            <AlertDialogAction onClick={() => toggle.mutate(true)}>Pause all</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

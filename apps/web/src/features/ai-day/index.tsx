@@ -222,7 +222,7 @@ function Needs({ needs, onStory }: { needs: AiDayNeed[]; onStory: (id: string) =
                   </p>
                   <div className="flex gap-2">
                     <Button asChild size="sm" variant="outline">
-                      <Link to="/train" search={{ tab: 'personality' }}>
+                      <Link to="/agents/$agentId" params={{ agentId: 'sales' }} search={{ tab: 'instructions' }}>
                         Add a rule
                       </Link>
                     </Button>
@@ -257,7 +257,7 @@ function Needs({ needs, onStory }: { needs: AiDayNeed[]; onStory: (id: string) =
                   <p className="line-clamp-2 text-pretty text-foreground/85">“{n.title}”</p>
                   <div className="flex gap-2">
                     <Button asChild size="sm">
-                      <Link to="/train" search={{ tab: 'suggestions' }}>
+                      <Link to="/agents/$agentId" params={{ agentId: 'sales' }} search={{ tab: 'learned' }}>
                         Teach the answer
                       </Link>
                     </Button>

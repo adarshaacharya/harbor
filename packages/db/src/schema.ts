@@ -1,5 +1,6 @@
 import type {
   AdvanceRule,
+  AgentId,
   AiActivityData,
   AiActivityKind,
   AiLimitAction,
@@ -680,15 +681,45 @@ export const agentStatus = pgTable(
   (t) => [primaryKey({ columns: [t.shopId, t.userId] })],
 )
 
+/**
+ * The shop's agents, one row each: who they are and what the owner set for them. Sales and the shop assistant are
+ * made on first read; their safety rules stay in code, this only adds the owner's own words and choices.
+ */
+export const agents = pgTable(
+  'agents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** sales, assistant, or a slug for one the owner made. */
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    /** One line on what it does, shown under its name. */
+    job: text('job').notNull().default(''),
+    /** customer: talks to customers, only safe tools. owner: works for the shop's team. */
+    kind: text('kind').$type<'customer' | 'owner'>().notNull(),
+    /** The owner's own words, added to the agent's built-in prompt. */
+    instructions: text('instructions').notNull().default(''),
+    /** Models from the shop's provider; empty uses the shop's model. The cheap one runs Autopilot jobs. */
+    model: text('model'),
+    cheapModel: text('cheap_model'),
+    /** USD a month for this agent's AI calls; empty means only the shop's limit applies. */
+    monthlyLimit: doublePrecision('monthly_limit'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('agents_shop_key_uq').on(t.shopId, t.key)],
+)
+
 /** How the AI assistant talks, what it knows about the shop and which model it runs on. One row per shop. */
 export const aiSettings = pgTable('ai_settings', {
   shopId: shopId().primaryKey(),
-  /** Master switch: off means no AI replies on any channel. */
+  /** Master switch: off means no AI replies on any channel (the sales agent paused). */
   enabled: boolean('enabled').notNull().default(true),
+  /** The Autopilot agent paused: no scheduled or event runs; a manual run still works. */
+  autopilotPaused: boolean('autopilot_paused').notNull().default(false),
   assistantName: text('assistant_name').notNull().default(''),
   tone: text('tone').$type<AiTone>().notNull().default('friendly'),
   language: text('language').notNull().default('auto'),
-  instructions: text('instructions').notNull().default(''),
   avoid: text('avoid').notNull().default(''),
   business: jsonb('business').$type<BusinessProfile>().notNull().default({}),
   /** Null until a model is chosen; the AI doesn't answer without one. */
@@ -956,6 +987,8 @@ export const playbooks = pgTable('playbooks', {
   trigger: text('trigger').notNull(),
   instructions: text('instructions').notNull(),
   enabled: boolean('enabled').notNull().default(true),
+  /** Which agents use it ('sales', 'assistant'): one library, attached per agent. */
+  agents: text('agents').array().$type<AgentId[]>().notNull().default(sql`'{sales}'::text[]`),
   /** 'ai' for skills the AI learned (approved by a teammate on the Skills page). */
   source: text('source').$type<'user' | 'ai'>().notNull().default('user'),
   ...timestamps,
@@ -1240,6 +1273,8 @@ export const assistantChats = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** Which agent the teammate is talking to: assistant, or one the owner made. */
+    agentKey: text('agent_key').notNull().default('assistant'),
     /** The first question, shortened. */
     title: text('title').notNull().default(''),
     /** The chat as the app shows it (UI messages with their parts). */
@@ -1462,6 +1497,8 @@ export const routines = pgTable(
     templateKey: text('template_key'),
     name: text('name').notNull(),
     instructions: text('instructions').notNull(),
+    /** Done by: the agent that runs it (assistant, or one the owner made). */
+    agentKey: text('agent_key').notNull().default('assistant'),
     trigger: jsonb('trigger').$type<RoutineTrigger>().notNull(),
     /** Set for a routine that follows up with the customer its event is about. */
     followUp: jsonb('follow_up').$type<RoutineFollowUp>(),

@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useAgents } from '@/features/agents/use-agents'
 import { TimezonePicker } from '@/features/settings/shop/timezone-picker'
 import { createRoutine, updateRoutine, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -56,6 +57,7 @@ const formSchema = z
     hours: z.string(),
     event: z.string(),
     toolsets: z.array(z.string()),
+    agentKey: z.string(),
     notify: z.enum(['always', 'needed', 'never']),
     channels: z.array(z.string()),
     firstAfter: number,
@@ -102,6 +104,7 @@ export function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
     hours: t?.type === 'hourly' ? String(t.hours) : '3',
     event: t?.type === 'event' ? t.event : 'order.placed',
     toolsets: source?.toolsets ?? ['shop'],
+    agentKey: (source && 'agentKey' in source && source.agentKey) || 'assistant',
     notify: source?.notify ?? 'needed',
     channels: source?.channels ?? ['inbox'],
     firstAfter: String(inDays ? f.firstAfterHours / 24 : f.firstAfterHours),
@@ -229,6 +232,7 @@ const after = (v: FormValues) => plural(Number(v.firstAfter) || 0, v.firstUnit =
 
 /** The automation as a timeline that follows the form as you fill it in: what starts it, what the AI does, what ends it. */
 export function Preview({ v, zone }: { v: FormValues; zone: string }) {
+  const { nameOf } = useAgents()
   const followUp = v.kind === 'follow_up'
   const event = ROUTINE_EVENTS[v.event as RoutineEvent] ?? ''
   const fitting = <T extends { label: string; order: boolean }>(all: Record<string, T>, keys: string[]) =>
@@ -271,7 +275,7 @@ export function Preview({ v, zone }: { v: FormValues; zone: string }) {
         {
           icon: Bot,
           ai: true,
-          title: 'The AI does the job',
+          title: v.agentKey === 'assistant' ? 'The AI does the job' : `${nameOf(v.agentKey)} does the job`,
           detail: v.toolsets.length
             ? v.toolsets.map((t) => ROUTINE_TOOLSETS[t as keyof typeof ROUTINE_TOOLSETS]).join(' · ')
             : 'Without any tools, from what it already knows.',
@@ -328,11 +332,14 @@ export function Preview({ v, zone }: { v: FormValues; zone: string }) {
 export function RoutineForm({
   routine,
   template,
+  agent,
   onDone,
   onCancel,
 }: {
   routine?: RoutineItem
   template?: RoutineTemplate
+  /** A new job started from an agent's page: done by that agent. */
+  agent?: string
   /** After saving, with what was saved. */
   onDone: (saved: RoutineItem) => void
   /** Leaves a new one without saving; an existing one discards its changes in place instead. */
@@ -340,6 +347,8 @@ export function RoutineForm({
 }) {
   const queryClient = useQueryClient()
   const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
+  // Agents that can run jobs: the shop assistant and any the owner made.
+  const jobAgents = useAgents().agents.filter((a) => a.kind === 'owner')
   const [more, setMore] = useState(false)
   const save = useMutation({
     mutationFn: (body: RoutineBody) =>
@@ -352,7 +361,7 @@ export function RoutineForm({
     },
   })
   const form = useAppForm({
-    defaultValues: toForm(routine ?? template),
+    defaultValues: { ...toForm(routine ?? template), ...(!routine && agent ? { agentKey: agent } : {}) },
     validators: { onChange: formSchema },
     onSubmit: ({ value }) => {
       const followUp = value.kind === 'follow_up'
@@ -363,6 +372,7 @@ export function RoutineForm({
           trigger: triggerOf(value),
           followUp: followUp ? followUpOf(value) : null,
           toolsets: followUp ? [] : value.toolsets,
+          agentKey: value.agentKey,
           notify: followUp && value.notify === 'always' ? 'needed' : value.notify,
           channels: followUp ? ['inbox'] : value.channels,
           enabled: routine?.enabled ?? true,
@@ -772,6 +782,17 @@ export function RoutineForm({
                 </Step>
 
                 <Step n={3} title="It may">
+                  {jobAgents.length > 1 && (
+                    <form.AppField name="agentKey">
+                      {(field) => (
+                        <field.SelectField
+                          label="Done by"
+                          className="max-w-72"
+                          options={jobAgents.map((a) => ({ value: a.id, label: a.name }))}
+                        />
+                      )}
+                    </form.AppField>
+                  )}
                   <form.Field name="toolsets">
                     {(field) => (
                       <Chips

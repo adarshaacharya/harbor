@@ -17,6 +17,7 @@ import { type AuthEnv, auth, needsSetup } from './auth.ts'
 import { emailNotificationLater } from './email-alerts.ts'
 import { pushNotification } from './push.ts'
 import { createRealtimeHub } from './realtime.ts'
+import { agentRoutes } from './routes/agents.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { aiDayRoutes } from './routes/ai-day.ts'
 import { aiToolRoutes } from './routes/ai-tools.ts'
@@ -194,6 +195,7 @@ app.route('/api/me', meRoutes({ db }))
 app.route('/api/secrets', secretRoutes({ db }))
 app.route('/api/security', securityRoutes({ db }))
 app.route('/api/ai-day', aiDayRoutes({ db }))
+app.route('/api/agents', agentRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))

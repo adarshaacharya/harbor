@@ -3,9 +3,11 @@ import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import {
+  agentOverLimit,
   aiLimitCached,
   and,
   eq,
+  getAgentCached,
   getAiSettingsCached,
   getDb,
   getWorkspace,
@@ -27,10 +29,12 @@ import {
   routineCron,
 } from '@omni/shared'
 import { z } from 'zod'
+import { agentOf, ownerWords, whoYouAre } from '../agents/owner-words.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
 import { connectorToolsets } from '../connectors.ts'
 import { resolveModel } from '../model.ts'
+import { playbookSkills } from '../playbooks.ts'
 import { copyToSandbox, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
@@ -76,6 +80,8 @@ const reportTool = createTool({
 export const routineAgent = new Agent({
   id: 'routine-agent',
   name: 'Routine agent',
+  // The skills of the agent the job is done by (the shop assistant unless the owner picked another).
+  skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
   instructions: async ({ requestContext }) => {
     const shop = await getWorkspace(getDb())
     const now = new Intl.DateTimeFormat('en-GB', {
@@ -84,6 +90,7 @@ export const routineAgent = new Agent({
       timeZone: shop.timezone,
     }).format(new Date())
     return [
+      await whoYouAre(getDb(), agentOf(requestContext)),
       `You run "${String(requestContext.get('routineName'))}", a routine the owner of ${shop.name} set up. It is ${now} (${shop.timezone}).`,
       'Do what the routine says, using your tools; never guess numbers. Do nothing it does not ask for.',
       'Write for the owner: plain words, short. Bullet points start with "• ". Link to what you mention with the app paths tools return, e.g. [Order #1004](/orders?order=1004).',
@@ -99,12 +106,17 @@ export const routineAgent = new Agent({
             await shopDataGuide(getDb(), shop.timezone),
           ]
         : []),
+      await ownerWords(getDb(), agentOf(requestContext)),
       '',
       'The routine:',
       String(requestContext.get('instructions')),
     ].join('\n')
   },
-  model: async () => resolveModel(await getAiSettingsCached(getDb())),
+  // Jobs are the shop assistant's work, on its cheap model when it has one.
+  model: async ({ requestContext }) => {
+    const agent = await getAgentCached(getDb(), agentOf(requestContext))
+    return resolveModel(await getAiSettingsCached(getDb()), agent.cheapModel ?? agent.model)
+  },
   // Only routines with the files toolset get the sandbox's command tool.
   workspace: shopWorkspace((get) => ((get('toolsets') as RoutineToolset[] | undefined) ?? []).includes('files')),
   tools: async ({ requestContext }) => {
@@ -164,6 +176,8 @@ export async function runRoutine(input: {
   const db = getDb()
   const [routine] = await db.select().from(routines).where(eq(routines.id, input.routineId))
   if (!routine || (!routine.enabled && input.source !== 'manual')) return undefined
+  // The owner paused the Autopilot agent: nothing starts on its own until they resume it.
+  if (input.source !== 'manual' && (await getAiSettingsCached(db)).autopilotPaused) return undefined
   if (routine.followUp) return input.event ? runFollowUp(routine, input.key, input.event) : undefined
   // Follow-ups are no AI runs: they don't count towards the cap.
   const [{ recent = 0 } = {}] = await db
@@ -204,6 +218,11 @@ export async function runRoutine(input: {
     const skipped = await finish({ status: 'skipped', error: 'Paused: the shop reached its monthly AI limit' })
     return { routine, run: skipped, notify: false, paused: false }
   }
+  if (input.source !== 'manual' && (await agentOverLimit(db, routine.agentKey))) {
+    const { name } = await getAgentCached(db, routine.agentKey)
+    const skipped = await finish({ status: 'skipped', error: `Paused: ${name} reached its monthly limit` })
+    return { routine, run: skipped, notify: false, paused: false }
+  }
 
   try {
     const actions: Action[] = []
@@ -211,6 +230,7 @@ export async function runRoutine(input: {
     const requestContext = new RequestContext()
     requestContext.set('routineId', routine.id)
     requestContext.set('routineName', routine.name)
+    requestContext.set('agentKey', routine.agentKey)
     requestContext.set('instructions', routine.instructions)
     requestContext.set('toolsets', routine.toolsets)
     requestContext.set('actions', actions)

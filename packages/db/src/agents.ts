@@ -1,0 +1,144 @@
+import { AGENT_IDS, type AgentId, type BuiltInAgentId, isBuiltInAgent } from '@omni/shared'
+import { eq, type SQL, sql } from 'drizzle-orm'
+import type { Db } from './index.ts'
+import { agents, playbooks, routines } from './schema.ts'
+import { requireShopId } from './tenant.ts'
+import { aiSpendThisMonth } from './usage.ts'
+
+export type AgentRow = typeof agents.$inferSelect
+
+/** The built-in agents, made for a shop the first time its agents are read. */
+const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'job' | 'kind'>> = {
+  sales: { name: 'Sales agent', job: 'Talks to your customers, answers, bargains and takes orders.', kind: 'customer' },
+  assistant: {
+    name: 'Shop assistant',
+    job: 'Answers your questions, does tasks for you, and runs your Autopilot jobs.',
+    kind: 'owner',
+  },
+}
+
+/**
+ * Which recorded AI calls (`ai_usage u`) are whose: the sales agent's helpers (photos, checks, memory) count as its,
+ * and Autopilot jobs are the shop assistant's work.
+ */
+const BUILT_IN_COST: Record<BuiltInAgentId, SQL> = {
+  sales: sql`(u.agent in ('sales-agent', 'sales-draft', 'photo-reader', 'decisions', 'model-check') or u.agent like 'copilot.%' or u.agent like 'quality.%')`,
+  assistant: sql`u.agent in ('shop-assistant', 'routine-agent')`,
+}
+/** Calls made as an agent the owner made are recorded as "agent.<key>" (see the AI usage exporter). */
+export const agentCost = (key: AgentId) => (isBuiltInAgent(key) ? BUILT_IN_COST[key] : sql`u.agent = ${`agent.${key}`}`)
+
+/** The shop's agents, built-in ones first, making any that are missing. */
+export async function getAgents(db: Db): Promise<AgentRow[]> {
+  let rows = await db.select().from(agents)
+  const missing = AGENT_IDS.filter((key) => !rows.some((r) => r.key === key))
+  if (missing.length) {
+    await db
+      .insert(agents)
+      .values(missing.map((key) => ({ key, ...BUILT_IN[key] })))
+      .onConflictDoNothing()
+    rows = await db.select().from(agents)
+  }
+  const order = (key: string) => {
+    const i = (AGENT_IDS as readonly string[]).indexOf(key)
+    return i === -1 ? AGENT_IDS.length : i
+  }
+  return rows.sort((a, b) => order(a.key) - order(b.key) || a.createdAt.getTime() - b.createdAt.getTime())
+}
+
+export async function getAgent(db: Db, key: AgentId): Promise<AgentRow> {
+  const rows = await getAgents(db)
+  // An agent that was removed falls back to the shop assistant, so its jobs and chats keep working.
+  const row = rows.find((a) => a.key === key) ?? rows.find((a) => a.key === 'assistant')
+  if (!row) throw new Error(`agent ${key} missing`)
+  return row
+}
+
+/** Whether an agent may run Autopilot jobs and owner chats: one that works for the team. */
+export async function canRunJobs(db: Db, key: AgentId) {
+  return (await getAgents(db)).some((a) => a.key === key && a.kind === 'owner')
+}
+
+/** "Stock checker" becomes "stock-checker"; a number is added when the key is taken. */
+function agentKeyFor(name: string, taken: string[]) {
+  const base =
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'agent'
+  let key = base
+  for (let n = 2; taken.includes(key) || isBuiltInAgent(key); n++) key = `${base}-${n}`
+  return key
+}
+
+/** A new agent that works for the team. Never customer-facing: only the sales agent talks to customers. */
+export async function createAgent(db: Db, values: { name: string; job: string; instructions: string }) {
+  const key = agentKeyFor(
+    values.name,
+    (await getAgents(db)).map((a) => a.key),
+  )
+  const [row] = await db
+    .insert(agents)
+    .values({ ...values, key, kind: 'owner' })
+    .returning()
+  if (!row) throw new Error('agent insert failed')
+  cached.clear()
+  return row
+}
+
+/** Removes an agent the owner made: its jobs go back to the shop assistant, its skills stay in the library. */
+export async function deleteAgent(db: Db, key: AgentId) {
+  if (isBuiltInAgent(key)) throw new Error('Built-in agents can’t be removed')
+  await db.update(routines).set({ agentKey: 'assistant' }).where(eq(routines.agentKey, key))
+  await db
+    .update(playbooks)
+    .set({ agents: sql`array_remove(${playbooks.agents}, ${key})` })
+    .where(sql`${key} = any(${playbooks.agents})`)
+  await db.delete(agents).where(eq(agents.key, key))
+  cached.clear()
+}
+
+const cached = new Map<string, { row: AgentRow; at: number }>()
+const CACHE_MS = 10_000
+
+/** One agent for the AI's hot paths, per shop. Saved changes reach it within a few seconds. */
+export async function getAgentCached(db: Db, key: AgentId) {
+  const id = `${requireShopId()}:${key}`
+  const hit = cached.get(id)
+  if (hit && Date.now() - hit.at <= CACHE_MS) return hit.row
+  const row = await getAgent(db, key)
+  cached.set(id, { row, at: Date.now() })
+  return row
+}
+
+export async function saveAgent(
+  db: Db,
+  key: AgentId,
+  values: Partial<Pick<AgentRow, 'name' | 'job' | 'instructions' | 'model' | 'cheapModel' | 'monthlyLimit'>>,
+) {
+  await getAgents(db)
+  await db
+    .update(agents)
+    .set({ ...values, updatedAt: new Date() })
+    .where(eq(agents.key, key))
+  cached.clear()
+  overCache.clear()
+}
+
+/** What one agent's AI calls cost this month. */
+export const agentSpend = (db: Db, key: AgentId) => aiSpendThisMonth(db, agentCost(key))
+
+const overCache = new Map<string, { over: boolean; at: number }>()
+
+/** Whether an agent spent its own monthly limit; at most a minute old. No limit set: never. */
+export async function agentOverLimit(db: Db, key: AgentId) {
+  const id = `${requireShopId()}:${key}`
+  const hit = overCache.get(id)
+  if (hit && Date.now() - hit.at <= 60_000) return hit.over
+  const { monthlyLimit } = await getAgentCached(db, key)
+  const over = monthlyLimit !== null && (await agentSpend(db, key)) >= monthlyLimit
+  overCache.set(id, { over, at: Date.now() })
+  return over
+}

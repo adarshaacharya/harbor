@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsAgents } from '@/features/settings/agents'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// "Agents" now means the shop's own AI; Claude & ChatGPT moved here.
 export const Route = createFileRoute('/_authenticated/settings/agents')({
-  component: SettingsAgents,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/ai-apps' })
+  },
 })

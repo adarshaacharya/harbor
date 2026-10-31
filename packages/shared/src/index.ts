@@ -2041,6 +2041,10 @@ export type Playbook = {
   /** What the AI should do. */
   instructions: string
   enabled: boolean
+  /** The agents that use it. */
+  agents: AgentId[]
+  /** Written by the team, or learned by the AI and approved. */
+  source: 'user' | 'ai'
   runs: { total: number; last7d: number; lastAt: string | null }
 }
 export const playbookBody = z.object({
@@ -2048,6 +2052,7 @@ export const playbookBody = z.object({
   trigger: z.string().trim().min(3).max(500),
   instructions: z.string().trim().min(3).max(1500),
   enabled: z.boolean(),
+  agents: z.array(z.string().min(1).max(60)).max(20).default(['sales']),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
 
@@ -2687,6 +2692,8 @@ export type RoutineItem = {
   notify: RoutineNotify
   channels: RoutineChannel[]
   enabled: boolean
+  /** Done by: the agent that runs it. */
+  agentKey: string
   pausedReason: string | null
   lastRun: RoutineRunItem | null
   /** The last few runs, oldest first, for the row of status dots in the list. */
@@ -2751,6 +2758,8 @@ const routineFields = z.object({
   notify: z.enum(['always', 'needed', 'never']),
   channels: z.array(z.enum(['inbox', 'telegram'])).max(2),
   enabled: z.boolean(),
+  /** Done by: the agent that runs it; the shop assistant when left out. */
+  agentKey: z.string().min(1).max(60).optional(),
 })
 const followUpNeedsCustomer = (r: { trigger?: RoutineTrigger; followUp?: RoutineFollowUp | null }) =>
   !r.followUp || !r.trigger || (r.trigger.type === 'event' && isCustomerEvent(r.trigger.event))
@@ -3423,3 +3432,71 @@ export type SignIn = {
   activeAt: string
   current: boolean
 }
+
+// --- Agents ----------------------------------------------------------------------------------------------------
+
+/** The AI that works in the shop, as the owner sees it: one row per agent on the Agents page. */
+/** The agents every shop has; owners add their own, keyed by a slug of the name. */
+export const AGENT_IDS = ['sales', 'assistant'] as const
+export type BuiltInAgentId = (typeof AGENT_IDS)[number]
+/** An agent's key: a built-in one, or one the owner made. */
+export type AgentId = string
+export const isBuiltInAgent = (key: string): key is BuiltInAgentId => (AGENT_IDS as readonly string[]).includes(key)
+/** A new agent: works for the team (never talks to customers). */
+export const createAgentBody = z.object({
+  name: z.string().trim().min(2, 'Give it a name').max(40),
+  job: z.string().trim().max(160).default(''),
+  instructions: z.string().max(8000).default(''),
+})
+export type CreateAgentBody = z.input<typeof createAgentBody>
+
+export type AgentSummary = {
+  id: AgentId
+  name: string
+  /** One line on what it does. */
+  job: string
+  /** customer: talks to customers; owner: works for the shop's team. */
+  kind: 'customer' | 'owner'
+  /** The owner's own words for it. */
+  instructions: string
+  /** Model overrides from the shop's provider; null uses the shop's model. */
+  model: string | null
+  cheapModel: string | null
+  /** Its own monthly cap in US dollars; null when only the shop limit applies. */
+  monthlyLimitUsd: number | null
+  /** Doing its job now: AI replies on in at least one channel, or an Autopilot job switched on. */
+  on: boolean
+  /** Where it works, in words: channel names, "In the app and Telegram", "3 jobs". */
+  where: string
+  /** The last 7 days in one line, e.g. "312 replies · 28 orders". */
+  week: string
+  /** AI cost this calendar month, in US dollars, its helper calls included. */
+  costUsd: number
+  /** The owner paused it (only the sales agent can be; Autopilot pauses its jobs on its own page). */
+  paused: boolean
+  /** The shop's monthly AI limit in US dollars, shared by all agents; null when none. */
+  shopLimitUsd: number | null
+  /** Its last 7 days as a few big numbers. */
+  stats: { label: string; value: string }[]
+  /** What waits for the owner because of it, each a link. */
+  needs: { label: string; link: string }[]
+}
+
+export const pauseAgentBody = z.object({ paused: z.boolean() })
+/** What the owner can change on an agent. Empty model fields go back to the shop's model. */
+export const updateAgentBody = z
+  .object({
+    /** Only for agents the owner made. */
+    name: z.string().trim().min(2).max(40),
+    job: z.string().trim().max(160),
+    instructions: z.string().max(8000),
+    model: z.string().trim().max(200).nullable(),
+    cheapModel: z.string().trim().max(200).nullable(),
+    monthlyLimitUsd: z.number().positive().max(1_000_000).nullable(),
+  })
+  .partial()
+/** Autopilot: whether its jobs are paused, all at once. */
+export type AutopilotState = { paused: boolean }
+
+/** One line of what an agent did. */
+export type AgentActivityItem = { id: string; at: string; text: string; link: string | null }
