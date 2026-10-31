@@ -16,7 +16,7 @@ import {
   ne,
   type ProfileUpdate,
 } from '@omni/db'
-import type { Channel } from '@omni/shared'
+import { type Channel, ROUTINE_EVERY_HOURS, ROUTINE_TOOLSETS, type RoutineToolset } from '@omni/shared'
 import { z } from 'zod'
 import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'
@@ -47,7 +47,7 @@ export const decisionsAgent = new Agent({
 })
 
 /** What a helper call is for, kept with its cost in AI usage. */
-type HelperTask = 'summary' | 'rewrite' | 'memory'
+type HelperTask = 'summary' | 'rewrite' | 'memory' | 'job-draft'
 
 /** The registered copilot (so its calls are traced and counted), and the request context for one task. */
 function helper(task: HelperTask, instructions: string) {
@@ -299,4 +299,52 @@ export async function rememberChat(db: Db, conversationId: string) {
     .set({ summary: cut(update.summary, 800) || chat.summary, summarizedAt: covered })
     .where(eq(conversations.id, conversationId))
   return true
+}
+
+const jobDraft = z.object({
+  name: z.string().max(80),
+  instructions: z.string().max(4000),
+  when: z.enum(['daily', 'weekly', 'hourly']),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  days: z.array(z.number().int().min(0).max(6)).max(7),
+  hours: z.number().int(),
+  toolsets: z.array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [RoutineToolset, ...RoutineToolset[]])).max(5),
+  notify: z.enum(['needed', 'always', 'never']),
+  /** The owner described reacting to something that happens, which belongs on an agent's events. */
+  isEvent: z.boolean(),
+})
+export type JobDraft = z.infer<typeof jobDraft>
+
+const JOB_DRAFT_INSTRUCTIONS = [
+  'A shop owner describes a job an AI agent should do on its own at set times. Turn it into a job.',
+  'name: 2–5 plain words. instructions: the runbook in Markdown with three short parts: **Goal** (one line), **Check** (a short list of what to look at), **Report** (what to tell the owner, in a few bullet lines). Plain words, no tool names, written to the agent ("Check…").',
+  'when: daily for a time each day; weekly for some days (days: 0 = Sunday … 6 = Saturday); hourly for "every N hours", "regularly" or "keep an eye on" (hours: 1, 2, 3, 4, 6, 8 or 12). time: 24-hour HH:MM, 09:00 when none is given; for hourly use 09:00.',
+  'toolsets: always "shop"; add "files" for charts, Excel or PDF; "team" for assigning chats or reminding teammates; "learning" for studying chats. Never "outreach".',
+  'notify: "always" if they want to hear every time; "never" if they only want a history; otherwise "needed" (only when something needs them).',
+  'isEvent: true if they describe reacting when something happens (an order is placed, cancelled, paid, stock runs low, a customer stops replying) rather than a time; still fill the rest as a daily job.',
+].join('\n')
+
+/** A job drafted from the owner's own words, for the New Autopilot job form to fill in. */
+export async function draftJob(text: string): Promise<JobDraft> {
+  const { agent, requestContext } = helper('job-draft', JOB_DRAFT_INSTRUCTIONS)
+  let lastError: unknown
+  // Weaker models sometimes return broken JSON: try twice.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await agent.generate(text, {
+        requestContext,
+        structuredOutput: { schema: jobDraft, jsonPromptInjection: 'auto' },
+      })
+      const draft = jobDraft.parse(result.object)
+      const hours = ROUTINE_EVERY_HOURS.includes(draft.hours as never) ? draft.hours : 3
+      return {
+        ...draft,
+        hours,
+        toolsets: draft.toolsets.includes('shop') ? draft.toolsets : ['shop', ...draft.toolsets],
+      }
+    } catch (err) {
+      lastError = err
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Could not draft the job')
 }

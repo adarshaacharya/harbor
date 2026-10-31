@@ -3,7 +3,6 @@ import { useNavigate } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAgents } from '@/features/agents/use-agents'
-import { openAssistant } from '@/features/assistant/open'
 import { routineTemplatesQuery } from '@/lib/api'
 import { RoutineForm } from './routine-form'
 
@@ -53,15 +52,6 @@ export function NewRoutinePage({
                     : 'A job an agent does at set times, in plain words.'}
               </p>
             </div>
-            {!template && mode === 'timed' && (
-              <button
-                type="button"
-                onClick={() => openAssistant('Every ')}
-                className="flex items-center gap-1.5 text-xs font-medium text-foreground underline-offset-2 hover:underline"
-              >
-                Or just tell the assistant, e.g. “every Friday at 6pm, tell me what sold slowly”
-              </button>
-            )}
           </div>
         </div>
         {templateKey && isPending ? (

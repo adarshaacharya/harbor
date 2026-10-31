@@ -2667,6 +2667,11 @@ export type RoutineNotify = 'always' | 'needed' | 'never'
 export type RoutineChannel = 'inbox' | 'telegram'
 export type RoutineRunSource = 'schedule' | 'event' | 'manual'
 export type RoutineRunStatus = 'running' | 'done' | 'quiet' | 'failed' | 'skipped'
+/** A page of a job's runs, newest first; `before` is the start time of the last run already shown. */
+export const routineRunsParams = z.object({
+  before: z.iso.datetime({ offset: true }).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+})
 
 export type RoutineRunItem = {
   id: string
@@ -2767,6 +2772,20 @@ const followUpNeedsCustomer = (r: { trigger?: RoutineTrigger; followUp?: Routine
 const followUpIssue = {
   message: 'A routine that messages customers starts when something happens with a customer',
   path: ['trigger'],
+}
+/** "Describe it": the owner's words for a new Autopilot job. */
+export const draftJobBody = z.object({ text: z.string().trim().min(5, 'Say what the job should do').max(1000) })
+/** What "Describe it" fills in; the owner checks and saves it like any job. */
+export type JobDraftItem = {
+  name: string
+  instructions: string
+  when: 'daily' | 'weekly' | 'hourly'
+  time: string
+  days: number[]
+  hours: number
+  toolsets: RoutineToolset[]
+  notify: RoutineNotify
+  isEvent: boolean
 }
 export const routineBody = routineFields.refine(followUpNeedsCustomer, followUpIssue)
 /** A change to a routine; a follow-up's trigger is checked against the saved routine by the server. */

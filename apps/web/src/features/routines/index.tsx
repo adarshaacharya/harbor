@@ -1,6 +1,6 @@
 import { describeTrigger } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { format, formatDistanceToNowStrict } from 'date-fns'
+import { formatDistanceToNowStrict } from 'date-fns'
 import { LayoutGrid, MessagesSquare, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -14,7 +14,7 @@ import { FollowUps } from '@/features/goals'
 import { useAbility } from '@/hooks/use-ability'
 import { goalsQuery, routinesQuery, updateRoutine } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { RUN_DOT, RUN_STATUS } from './routine-page'
+import { RUN_STATUS } from './routine-page'
 import { TriggerIcon } from './trigger-icon'
 
 export { TemplateGallery } from './templates'
@@ -154,17 +154,6 @@ export function RoutineList({
                           {nameOf(agentOf(r))}
                         </span>
                       </button>
-                      {!r.followUp && r.recentRuns.length > 0 && (
-                        <span className="hidden items-center gap-0.75 sm:flex" title="Last runs">
-                          {r.recentRuns.map((run) => (
-                            <span
-                              key={run.id}
-                              title={`${RUN_STATUS[run.status].label} · ${format(new Date(run.startedAt), 'd MMM, HH:mm')}`}
-                              className={cn('size-1.5 rounded-full', RUN_DOT[run.status])}
-                            />
-                          ))}
-                        </span>
-                      )}
                       <Switch
                         checked={r.enabled}
                         disabled={!canEdit || toggle.isPending}

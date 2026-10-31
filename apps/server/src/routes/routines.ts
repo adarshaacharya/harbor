@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import {
   addRoutineFromTemplate,
+  draftJob,
   dropRoutineSchedule,
   explainTrace,
   findTemplate,
@@ -10,6 +11,7 @@ import {
 } from '@omni/ai'
 import {
   aiSettings,
+  and,
   canRunJobs,
   clearAiSettingsCache,
   costByTrace,
@@ -18,6 +20,7 @@ import {
   eq,
   getAiSettings,
   listRoutines,
+  lt,
   routineRuns,
   routines,
   toRoutineItem,
@@ -26,10 +29,12 @@ import {
 import {
   type AutopilotState,
   createRoutineBody,
+  draftJobBody,
   isCustomerEvent,
   pauseAgentBody,
   type RoutineTemplate,
   routinePatchBody,
+  routineRunsParams,
 } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -58,6 +63,15 @@ export function routineRoutes({ db }: { db: Db }) {
     return c.json(
       ROUTINE_TEMPLATES.map((t): RoutineTemplate & { added: boolean } => ({ ...t, added: keys.has(t.key) })),
     )
+  })
+
+  // "Describe it": a job drafted from the owner's own words, to fill in the New Autopilot job form.
+  app.post('/draft', can('update', 'Workspace'), zValidator('json', draftJobBody), async (c) => {
+    try {
+      return c.json(await draftJob(c.req.valid('json').text))
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
+    }
   })
 
   app.post('/', can('update', 'Workspace'), zValidator('json', createRoutineBody), async (c) => {
@@ -135,13 +149,20 @@ export function routineRoutes({ db }: { db: Db }) {
     }
   })
 
-  app.get('/:id/runs', async (c) => {
+  // Newest first, a page at a time: `before` is the start time of the last run already shown.
+  app.get('/:id/runs', zValidator('query', routineRunsParams), async (c) => {
+    const { before, limit } = c.req.valid('query')
     const rows = await db
       .select()
       .from(routineRuns)
-      .where(eq(routineRuns.routineId, c.req.param('id')))
+      .where(
+        and(
+          eq(routineRuns.routineId, c.req.param('id')),
+          before ? lt(routineRuns.startedAt, new Date(before)) : undefined,
+        ),
+      )
       .orderBy(desc(routineRuns.startedAt))
-      .limit(30)
+      .limit(limit)
     const costs = await costByTrace(
       db,
       rows.flatMap((r) => (r.aiTraceId ? [r.aiTraceId] : [])),

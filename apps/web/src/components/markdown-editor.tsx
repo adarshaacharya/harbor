@@ -3,7 +3,7 @@ import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Bold, Italic, List, ListOrdered } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 /** The editor's Markdown, minus escapes the AI would read literally, e.g. `customer\_name` inside a word. */
@@ -34,6 +34,8 @@ export function MarkdownEditor({
   invalid?: boolean
   disabled?: boolean
 }) {
+  // What the editor last showed, as Markdown, so loading or resetting the text isn't taken for an edit.
+  const shown = useRef('')
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -53,7 +55,16 @@ export function MarkdownEditor({
     contentType: 'markdown',
     editable: !disabled,
     shouldRerenderOnTransaction: false,
-    onUpdate: ({ editor }) => onChange(markdownOf(editor)),
+    // The editor's own rendering of the text it was given isn't an edit: only report real changes.
+    onCreate: ({ editor }) => {
+      shown.current = markdownOf(editor)
+    },
+    onUpdate: ({ editor }) => {
+      const markdown = markdownOf(editor)
+      if (markdown === shown.current) return
+      shown.current = markdown
+      onChange(markdown)
+    },
     onBlur: () => onBlur?.(),
     editorProps: {
       attributes: {
@@ -74,6 +85,7 @@ export function MarkdownEditor({
   useEffect(() => {
     if (editor && value !== markdownOf(editor)) {
       editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
+      shown.current = markdownOf(editor)
     }
   }, [editor, value])
   useEffect(() => {

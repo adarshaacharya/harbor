@@ -4,6 +4,7 @@ import {
   FOLLOW_UP_CONDITIONS,
   FOLLOW_UP_STOPS,
   isOrderEvent,
+  type JobDraftItem,
   ROUTINE_EVENTS,
   ROUTINE_EVERY_HOURS,
   ROUTINE_TOOLSETS,
@@ -27,9 +28,10 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { useAgents } from '@/features/agents/use-agents'
 import { TimezonePicker } from '@/features/settings/shop/timezone-picker'
-import { createRoutine, updateRoutine, workspaceQuery } from '@/lib/api'
+import { createRoutine, draftJob, updateRoutine, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -396,7 +398,8 @@ export function RoutineForm({
     },
   })
   const values = useStore(form.store, (s) => s.values)
-  const dirty = useStore(form.store, (s) => s.isDirty)
+  // Changed from what was saved (not just touched), so Save shows only when there is something to save.
+  const dirty = useStore(form.store, (s) => !s.isDefaultValue)
   const { kind, when, event } = values
   const followUp = kind === 'follow_up'
   // Kind and trigger are set by where it was made: Autopilot (timed) or an agent's events.
@@ -456,6 +459,20 @@ export function RoutineForm({
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-6">
+            {!routine && !template && mode === 'timed' && (
+              <DescribeIt
+                onDraft={(d) => {
+                  form.setFieldValue('name', d.name)
+                  form.setFieldValue('instructions', d.instructions)
+                  form.setFieldValue('when', d.when)
+                  form.setFieldValue('time', d.time)
+                  if (d.days.length) form.setFieldValue('days', d.days)
+                  form.setFieldValue('hours', String(d.hours))
+                  form.setFieldValue('toolsets', d.toolsets)
+                  form.setFieldValue('notify', d.notify)
+                }}
+              />
+            )}
             {/* The agent comes first: Autopilot wakes it, and it does the job. */}
             <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
               {mode === 'event' ? (
@@ -491,10 +508,12 @@ export function RoutineForm({
             </div>
 
             {kindLocked ? (
-              <p className="-mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-                {followUp ? <MessageCircle className="size-3.5" /> : <Bell className="size-3.5" />}
-                {followUp ? 'Messages customers' : 'Reports to you'}
-              </p>
+              followUp && (
+                <p className="-mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MessageCircle className="size-3.5" />
+                  Messages customers
+                </p>
+              )
             ) : (
               <form.Field name="kind">
                 {(field) => (
@@ -695,21 +714,24 @@ export function RoutineForm({
                     {(field) =>
                       mode === 'event' ? null : (
                         <div className="flex flex-wrap gap-1.5">
-                          {(
-                            [
-                              ['daily', 'Every day'],
-                              ['weekly', 'Some days'],
-                              ['hourly', 'Every few hours'],
-                            ] as const
-                          ).map(([value, label]) => (
-                            <Chip
-                              key={value}
-                              on={field.state.value === value}
-                              onClick={() => field.handleChange(value)}
-                            >
-                              {label}
-                            </Chip>
-                          ))}
+                          {
+                            // An exact time, or a regular check-in (like OpenClaw's heartbeat) that speaks up only if needed.
+                            (
+                              [
+                                ['daily', 'Every day'],
+                                ['weekly', 'Some days'],
+                                ['hourly', 'Check in regularly'],
+                              ] as const
+                            ).map(([value, label]) => (
+                              <Chip
+                                key={value}
+                                on={field.state.value === value}
+                                onClick={() => field.handleChange(value)}
+                              >
+                                {label}
+                              </Chip>
+                            ))
+                          }
                         </div>
                       )
                     }
@@ -812,14 +834,22 @@ export function RoutineForm({
                   )}
                 </Step>
 
-                <Step n={2} title="What it does" hint="Plain words, like you’d brief a teammate.">
+                <Step
+                  n={2}
+                  title="Runbook"
+                  hint="Read by the agent on every run. Plain words, like you’d brief a teammate."
+                >
                   <form.AppField name="instructions">
                     {(field) => (
                       <field.MarkdownField
-                        label="Instructions"
+                        label="Runbook"
                         className="[&>label]:sr-only"
                         minRows={9}
-                        placeholder="List products that sold little this week and suggest one idea for each."
+                        placeholder={
+                          when === 'hourly'
+                            ? 'Goal: keep an eye on waiting chats. Check: chats waiting over an hour. Report: only if one is stuck, and which.'
+                            : 'Goal: what this job is for. Check: what to look at. Report: what to tell you, in a few lines.'
+                        }
                       />
                     )}
                   </form.AppField>
@@ -871,19 +901,156 @@ export function RoutineForm({
               </>
             )}
           </div>
-          <Preview v={values} zone={shopZone} />
+          {followUp || when === 'event' ? (
+            <Preview v={values} zone={shopZone} />
+          ) : (
+            <JobSentence v={values} zone={shopZone} agent={nameOf(values.agentKey)} />
+          )}
         </div>
         <form.FormError error={save.error} />
-        {(!routine || dirty) && (
-          <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-7 md:px-7">
-            {routine && <span className="me-auto text-muted-foreground">You have unsaved changes</span>}
-            <Button type="button" variant="ghost" onClick={() => (routine ? form.reset() : onCancel?.())}>
-              {routine ? 'Discard' : 'Cancel'}
-            </Button>
-            <form.SubmitButton>{routine ? 'Save changes' : template ? 'Turn on' : 'Create'}</form.SubmitButton>
-          </div>
-        )}
+        {/* Always there; for a saved job they wait until something changed. */}
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-7 md:px-7">
+          <span className="me-auto text-muted-foreground">
+            {routine
+              ? dirty
+                ? 'You have unsaved changes'
+                : 'All saved'
+              : 'Once saved, it runs on its own until you pause it.'}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={Boolean(routine) && !dirty}
+            onClick={() => (routine ? form.reset() : onCancel?.())}
+          >
+            {routine ? 'Discard' : 'Cancel'}
+          </Button>
+          <form.SubmitButton disabled={Boolean(routine) && !dirty}>
+            {routine ? 'Save changes' : template ? 'Turn on' : 'Create'}
+          </form.SubmitButton>
+        </div>
       </form>
     </form.AppForm>
+  )
+}
+
+/**
+ * "Describe it" (as in Hermes, where you just ask): the owner says the job in their own words and the AI fills in
+ * the form below for them to check. Reacting to an event belongs on an agent's Triggers, so it says so.
+ */
+function DescribeIt({ onDraft }: { onDraft: (draft: JobDraftItem) => void }) {
+  const [text, setText] = useState('')
+  const [isEvent, setIsEvent] = useState(false)
+  const fill = useMutation({
+    mutationFn: () => draftJob(text),
+    onSuccess: (draft) => {
+      onDraft(draft)
+      setIsEvent(draft.isEvent)
+      toast.success('Filled in. Check it, then create.')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-3">
+      <label htmlFor="describe-job" className="text-xs font-medium text-muted-foreground">
+        Describe it
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id="describe-job"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && text.trim().length >= 5) {
+              e.preventDefault()
+              fill.mutate()
+            }
+          }}
+          placeholder="Every morning at 8, tell me what’s almost out of stock"
+          className="bg-background"
+        />
+        <Button type="button" disabled={text.trim().length < 5 || fill.isPending} onClick={() => fill.mutate()}>
+          {fill.isPending && <Spinner data-icon="inline-start" />}
+          {fill.isPending ? 'Filling in…' : 'Fill in'}
+        </Button>
+      </div>
+      {isEvent && (
+        <p className="text-xs text-warning-foreground">
+          This sounds like reacting when something happens. Add it on an agent’s Triggers instead, under “When something
+          happens”.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Hours and minutes of the shop's wall clock now, and today's weekday (0 = Sunday). */
+function zoneNow(zone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone,
+      hour12: false,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .formatToParts(new Date())
+      .map((p) => [p.type, p.value]),
+  )
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(String(parts.weekday))
+  return { minutes: (Number(parts.hour) % 24) * 60 + Number(parts.minute), weekday }
+}
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+/** When a timed job first runs, in words: "Tomorrow 09:00 · in 8h 40m". Computed here, no AI. */
+function firstRun(v: FormValues, zone: string) {
+  const now = zoneNow(v.timezone || zone)
+  const [h, m] = v.time.split(':').map(Number)
+  let inMinutes: number
+  let day = 0
+  if (v.when === 'hourly') {
+    const every = Number(v.hours) || 1
+    const nextHour = Math.floor(now.minutes / 60 / every) * every + every
+    inMinutes = nextHour * 60 - now.minutes
+    day = Math.floor((now.minutes + inMinutes) / 1440)
+  } else {
+    const at = (h ?? 9) * 60 + (m ?? 0)
+    for (day = 0; day < 8; day++) {
+      const weekday = (now.weekday + day) % 7
+      if (v.when === 'weekly' && !v.days.includes(weekday)) continue
+      if (day === 0 && at <= now.minutes) continue
+      break
+    }
+    inMinutes = day * 1440 + at - now.minutes
+  }
+  const clock = (total: number) =>
+    `${String(Math.floor((total % 1440) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+  const at = clock(now.minutes + inMinutes)
+  const label = day === 0 ? `Today ${at}` : day === 1 ? `Tomorrow ${at}` : `${DAY_NAMES[(now.weekday + day) % 7]} ${at}`
+  const days = Math.floor(inMinutes / 1440)
+  const hours = Math.floor((inMinutes % 1440) / 60)
+  const mins = inMinutes % 60
+  const left = days ? `${days}d ${hours}h` : hours ? `${hours}h ${mins}m` : `${mins}m`
+  return `${label} · in ${left}`
+}
+
+/** The whole job as one sentence that follows the form, and when it first runs. Ours, in plain shop words. */
+function JobSentence({ v, zone, agent }: { v: FormValues; zone: string; agent: string }) {
+  const trigger = triggerOf(v)
+  const when = describeTrigger(trigger)
+  const notify =
+    v.notify === 'never'
+      ? 'keeps a history without telling you'
+      : `tells you ${v.channels.includes('telegram') ? (v.channels.includes('inbox') ? 'in the bell and on Telegram' : 'on Telegram') : 'in the bell'} ${v.notify === 'always' ? 'every time' : 'only when something needs you'}`
+  const job = v.name.trim() ? `“${v.name.trim()}”` : 'the job'
+  return (
+    <aside className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-4">
+      <p className="text-[15px] leading-relaxed text-pretty text-foreground">
+        <span className="font-semibold">{when}</span>, <span className="font-semibold text-primary">{agent}</span> does{' '}
+        {job} and {notify}.
+      </p>
+      <p className="border-t pt-3 text-xs text-muted-foreground tabular-nums">First run: {firstRun(v, zone)}</p>
+    </aside>
   )
 }

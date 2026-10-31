@@ -68,6 +68,7 @@ import type {
   ImportContactsBody,
   ImportProductsBody,
   InboxItem,
+  JobDraftItem,
   KnowledgeSource,
   KnowledgeSourceDetail,
   LabelBody,
@@ -977,15 +978,25 @@ export const routinesQuery = queryOptions({
   refetchInterval: LIVE_INTERVAL_MS,
 })
 
+/** "Describe it": a job drafted from the owner's words, to fill in the New Autopilot job form. */
+export const draftJob = (text: string) =>
+  request<JobDraftItem>('/routines/draft', { method: 'POST', body: JSON.stringify({ text }) })
 export const routineTemplatesQuery = queryOptions({
   queryKey: ['routines', 'templates'],
   queryFn: () => request<(RoutineTemplate & { added: boolean })[]>('/routines/templates'),
 })
 
+const RUNS_PAGE = 10
+/** A job's runs, newest first, a page at a time (paged on the server). */
 export const routineRunsQuery = (routineId: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ['routines', routineId, 'runs'],
-    queryFn: () => request<RoutineRunItem[]>(`/routines/${routineId}/runs`),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      request<RoutineRunItem[]>(
+        `/routines/${routineId}/runs?${new URLSearchParams({ limit: String(RUNS_PAGE), ...(pageParam ? { before: pageParam } : {}) })}`,
+      ),
+    getNextPageParam: (last) => (last.length === RUNS_PAGE ? last.at(-1)?.startedAt : undefined),
   })
 
 export const createRoutine = (body: RoutineBody | { templateKey: string }) =>

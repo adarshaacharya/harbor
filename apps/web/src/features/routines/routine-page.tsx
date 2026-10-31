@@ -6,19 +6,10 @@ import {
   type RoutineRunItem,
   type RoutineRunStatus,
 } from '@omni/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { differenceInSeconds, format, isThisYear, isToday, isYesterday } from 'date-fns'
-import {
-  ArrowLeft,
-  ChevronDown,
-  ClipboardCheck,
-  History,
-  MoreHorizontal,
-  Play,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react'
+import { ArrowLeft, ClipboardCheck, History, Pencil, Play, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
@@ -34,11 +25,12 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { initialOf } from '@/features/agents/meta'
 import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { GoalSheet } from '@/features/goals/goal-sheet'
@@ -123,6 +115,8 @@ export function RoutinePage({
   const routine = routines?.find((r) => r.id === routineId) ?? null
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [goal, setGoal] = useState<string | null>(null)
+  // Older links opened setup in place; it's a dialog now.
+  const [editing, setEditing] = useState(view === 'setup')
 
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => updateRoutine(routineId, { enabled }),
@@ -165,139 +159,168 @@ export function RoutinePage({
 
   const enabled = toggle.isPending ? Boolean(toggle.variables) : routine.enabled
   const zone = workspace?.timezone ?? 'UTC'
+  const event = Boolean(routine.followUp) || routine.trigger.type === 'event'
+  const agentKey = routine.followUp ? 'sales' : routine.agentKey
   const reports = routine.channels.map((c) => CHANNEL[c]).join(' and ')
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
-      <div className="flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 md:px-7 md:pt-5">
-        {/* An event belongs to its agent; a timed job to Autopilot. */}
-        {routine.followUp || routine.trigger.type === 'event' ? (
-          <Link
-            to="/agents/$agentId"
-            params={{ agentId: routine.followUp ? 'sales' : routine.agentKey }}
-            search={{ tab: 'wakes' }}
-            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {nameOf(routine.followUp ? 'sales' : routine.agentKey)}
-          </Link>
-        ) : (
-          <Link
-            to="/autopilot"
-            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            Autopilot
-          </Link>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <TriggerIcon trigger={routine.trigger} className={cn(!enabled && 'bg-muted text-muted-foreground')} />
-          <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
-            <h1 className="text-xl font-semibold tracking-[-0.015em] text-foreground">{routine.name}</h1>
-            <p className="text-muted-foreground">
-              {describeTrigger(routine.trigger)}
-              {!routine.followUp && reports && ` · tells you in ${reports} ${NOTIFY[routine.notify]}`}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-2 pe-1 text-muted-foreground">
-              {enabled ? 'On' : 'Off'}
+      <div className="flex w-full max-w-3xl flex-col gap-8 px-4 pt-4 pb-16 md:px-7 md:pt-5">
+        <div className="flex flex-col gap-3">
+          {/* An event belongs to its agent; a timed job to Autopilot. */}
+          {event ? (
+            <Link
+              to="/agents/$agentId"
+              params={{ agentId: agentKey }}
+              search={{ tab: 'wakes' }}
+              className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              {nameOf(agentKey)}
+            </Link>
+          ) : (
+            <Link
+              to="/autopilot"
+              className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              Autopilot
+            </Link>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <TriggerIcon trigger={routine.trigger} className={cn(!enabled && 'bg-muted text-muted-foreground')} />
+            <h1 className="min-w-0 flex-[1_1_200px] text-xl font-semibold tracking-[-0.015em] text-foreground">
+              {routine.name}
+            </h1>
+            <span className="flex items-center gap-2 text-muted-foreground">
               <Switch
                 checked={enabled}
                 disabled={!canEdit || toggle.isPending}
                 onCheckedChange={(v) => toggle.mutate(v)}
                 aria-label={`${routine.name} on or off`}
               />
+              {enabled ? 'On' : 'Off'}
             </span>
+            {canEdit && (
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                <Pencil data-icon="inline-start" />
+                Edit
+              </Button>
+            )}
             {canEdit && !routine.followUp && (
               <Button size="sm" disabled={run.isPending} onClick={() => run.mutate()}>
                 {run.isPending ? <Spinner data-icon="inline-start" /> : <Play data-icon="inline-start" />}
                 {run.isPending ? 'Running…' : 'Run now'}
               </Button>
             )}
-            {canEdit && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="icon-sm" variant="ghost" aria-label="More">
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
-                    <Trash2 />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
           </div>
+          {routine.pausedReason && (
+            <div className="flex gap-2 rounded-[10px] bg-warning/10 px-3 py-2.5 text-warning-foreground">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <span className="text-pretty">{routine.pausedReason} Turn it back on once fixed.</span>
+            </div>
+          )}
         </div>
-        {routine.pausedReason && (
-          <div className="flex gap-2 rounded-[10px] bg-warning/10 px-3 py-2.5 text-warning-foreground">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            <span className="text-pretty">{routine.pausedReason} Turn it back on once fixed.</span>
+
+        <Section title="Properties">
+          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            <Property label="Agent">
+              <span className="flex items-center gap-2">
+                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-[10px] font-semibold">
+                  {initialOf(nameOf(agentKey))}
+                </span>
+                {nameOf(agentKey)}
+              </span>
+            </Property>
+            <Property label={routine.followUp ? 'Messages' : 'Tells you'}>
+              {routine.followUp
+                ? 'The customer, in their chat'
+                : routine.notify === 'never'
+                  ? 'Never, keeps a history'
+                  : `In ${reports}, ${NOTIFY[routine.notify]}`}
+            </Property>
+            {!routine.followUp && (
+              <Property label="Can use">
+                {routine.toolsets.length ? routine.toolsets.map((t) => TOOLSET_SHORT[t]).join(', ') : 'Nothing extra'}
+              </Property>
+            )}
+            <Property label="Made">{when(routine.createdAt)}</Property>
+          </dl>
+        </Section>
+
+        <Section
+          title={routine.followUp ? 'Goal' : 'Runbook'}
+          hint={routine.followUp ? undefined : 'Read by the agent on every run'}
+        >
+          <div className="rounded-xl border px-4 py-3.5 text-pretty text-foreground">
+            <Rich text={routine.instructions} onLink={() => undefined} />
           </div>
+        </Section>
+
+        <Section
+          title="Trigger"
+          action={
+            canEdit && (
+              <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditing(true)}>
+                Change
+              </Button>
+            )
+          }
+        >
+          <div className="flex items-start gap-3 rounded-xl border px-4 py-3">
+            <TriggerIcon trigger={routine.trigger} />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium text-foreground">{describeTrigger(routine.trigger)}</span>
+              <span className="text-xs text-muted-foreground">
+                {routine.trigger.type === 'event'
+                  ? 'Each time it happens'
+                  : `${zone.split('/').pop()?.replaceAll('_', ' ')} time`}
+              </span>
+            </div>
+          </div>
+          {routine.followUp && <Preview v={toForm(routine)} zone={zone} />}
+        </Section>
+
+        {routine.followUp ? (
+          <Section title="Customers">
+            <FollowUpNumbers routine={routine} />
+            <FollowUps routine={routine.id} onOpen={setGoal} hideStats />
+          </Section>
+        ) : (
+          <Runs routine={routine} runId={runId} />
+        )}
+
+        {canEdit && (
+          <Section title="Danger zone">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="w-fit text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 data-icon="inline-start" />
+              Delete {event ? 'event' : 'job'}
+            </Button>
+          </Section>
         )}
       </div>
 
-      <nav className="mt-4 flex w-full max-w-6xl gap-5 border-b px-4 md:px-7">
-        {(
-          [
-            ['activity', routine.followUp ? 'Customers' : 'Runs'],
-            ['setup', 'Setup'],
-          ] as const
-        ).map(([key, label]) => (
-          <Link
-            key={key}
-            to="/autopilot/$routineId"
-            params={{ routineId }}
-            search={key === 'setup' ? { view: 'setup' } : {}}
-            replace
-            className={cn(
-              '-mb-px border-b-2 py-2.5 font-medium transition-colors',
-              view === key
-                ? 'border-foreground text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {view === 'setup' ? (
-        <div className="flex w-full max-w-6xl flex-col px-4 pt-6 md:px-7">
-          {canEdit ? (
-            <RoutineForm key={routine.id} routine={routine} onDone={() => undefined} />
-          ) : (
-            <p className="text-muted-foreground">Only owners and admins can change automations.</p>
-          )}
-        </div>
-      ) : (
-        <div className="flex w-full max-w-6xl flex-col gap-6 px-4 pt-5 pb-10 md:px-7">
-          {routine.followUp ? <FollowUpNumbers routine={routine} /> : <RunNumbers routine={routine} />}
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-            {routine.followUp ? (
-              <section className="flex min-w-0 flex-col gap-3">
-                <h2 className="text-sm font-semibold text-foreground">Customers</h2>
-                <FollowUps routine={routine.id} onOpen={setGoal} hideStats />
-              </section>
-            ) : (
-              <Runs routine={routine} runId={runId} />
-            )}
-            <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-              <About routine={routine} />
-              <Preview v={toForm(routine)} zone={zone} />
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>Edit {event ? 'event' : 'job'}</DialogTitle>
+            <DialogDescription>Once saved, it runs on its own until you pause it.</DialogDescription>
+          </DialogHeader>
+          {editing && <RoutineForm key={routine.id} routine={routine} onDone={() => setEditing(false)} />}
+        </DialogContent>
+      </Dialog>
       <GoalSheet goalId={goal} onClose={() => setGoal(null)} />
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{routine.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              It stops running and its history goes. Ready-made ones can be added again from Templates.
+              It stops running and its history goes. Ready-made ones can be added again from the examples.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -315,81 +338,127 @@ export function RoutinePage({
   )
 }
 
-/** What the automation is told to do, folded to a few lines. */
-function About({ routine }: { routine: RoutineItem }) {
-  const [open, setOpen] = useState(false)
-  const long = routine.instructions.length > 220
+function Section({
+  title,
+  hint,
+  action,
+  children,
+}: {
+  title: string
+  hint?: string
+  action?: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <section className="flex h-fit flex-col gap-2 rounded-[12px] border p-4">
-      <h2 className="text-xs font-medium text-muted-foreground">{routine.followUp ? 'The goal' : 'What it does'}</h2>
-      <div className={cn('text-pretty text-foreground', long && !open && 'line-clamp-5')}>
-        <Rich text={routine.instructions} onLink={() => undefined} />
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-baseline gap-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          {title}
+          {hint && <span className="font-normal tracking-normal normal-case">{hint}</span>}
+        </h2>
+        {action}
       </div>
-      {long && (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          {open ? 'Show less' : 'Show all'}
-          <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
-        </button>
-      )}
+      {children}
     </section>
   )
 }
 
-/** Every run on the left; the chosen one (the latest by default) in full on the right. */
+function Property({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-foreground">{children}</dd>
+    </div>
+  )
+}
+
+const TOOLSET_SHORT: Record<string, string> = {
+  shop: 'shop data',
+  team: 'team and chats',
+  outreach: 'customer follow-ups',
+  learning: 'learning from chats',
+  files: 'files',
+}
+
+/** Run history, newest first and paged on the server; a run opens in place with its full report. */
 function Runs({ routine, runId }: { routine: RoutineItem; runId?: string }) {
   const navigate = useNavigate()
-  const { data: runs, isPending } = useQuery(routineRunsQuery(routine.id))
-  const selected = runs?.find((r) => r.id === runId) ?? runs?.[0]
+  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery(
+    routineRunsQuery(routine.id),
+  )
+  const runs = data?.pages.flat() ?? []
   const pick = (id: string) =>
-    navigate({ to: '/autopilot/$routineId', params: { routineId: routine.id }, search: { run: id }, replace: true })
+    navigate({
+      to: '/autopilot/$routineId',
+      params: { routineId: routine.id },
+      search: id === runId ? {} : { run: id },
+      replace: true,
+    })
 
-  if (isPending) return <Skeleton className="h-64 rounded-[12px]" />
-  if (!runs?.length)
-    return (
-      <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed px-6 py-14 text-center">
-        <History className="size-5 text-muted-foreground" />
-        <span className="font-medium text-foreground">No runs yet</span>
-        <span className="text-muted-foreground">
-          It runs {describeTrigger(routine.trigger).toLowerCase()}. Use Run now to try it.
-        </span>
-      </div>
-    )
   return (
-    <div className="grid min-w-0 items-start gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
-      <section className="flex flex-col gap-2">
-        <h2 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <History className="size-3.5" />
-          Runs · {runs.length}
-        </h2>
-        <ul className="flex max-h-[70vh] flex-col overflow-y-auto rounded-[12px] border">
+    <Section title="Run history">
+      {isPending ? (
+        <Skeleton className="h-40 rounded-xl" />
+      ) : runs.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center">
+          <History className="size-5 text-muted-foreground" />
+          <span className="font-medium text-foreground">No runs yet</span>
+          <span className="text-muted-foreground">
+            It runs {describeTrigger(routine.trigger).toLowerCase()}. Use Run now to try it.
+          </span>
+        </div>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-xl border">
           {runs.map((r) => (
-            <li key={r.id} className="border-b last:border-b-0">
+            <li key={r.id}>
               <button
                 type="button"
                 onClick={() => pick(r.id)}
-                aria-current={selected?.id === r.id}
-                className={cn(
-                  'flex w-full flex-col gap-0.5 px-3 py-2.5 text-start transition-colors hover:bg-accent/60',
-                  selected?.id === r.id && 'bg-accent',
-                )}
+                aria-expanded={runId === r.id}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
               >
-                <span className="flex items-center gap-2">
-                  <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[r.status])} />
-                  <span className="font-medium text-foreground">{when(r.startedAt)}</span>
-                  {r.status === 'failed' && <span className="ms-auto text-xs text-destructive">Failed</span>}
+                <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[r.status])} />
+                <span
+                  className={cn(
+                    'w-20 shrink-0 text-xs font-medium',
+                    r.status === 'failed' ? 'text-destructive' : 'text-foreground',
+                  )}
+                >
+                  {RUN_STATUS[r.status].label}
                 </span>
-                {preview(r) && <span className="truncate ps-3.5 text-xs text-muted-foreground">{preview(r)}</span>}
+                <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">{SOURCE[r.source]}</span>
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate text-xs',
+                    r.status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
+                  )}
+                >
+                  {preview(r)}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(r.startedAt)}</span>
               </button>
+              {runId === r.id && (
+                <div className="px-4 pb-4">
+                  <RunReport run={r} />
+                </div>
+              )}
             </li>
           ))}
+          {hasNextPage && (
+            <li>
+              <button
+                type="button"
+                disabled={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+                className="w-full px-4 py-2.5 text-start text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+              >
+                {isFetchingNextPage ? 'Loading…' : 'Show more'}
+              </button>
+            </li>
+          )}
         </ul>
-      </section>
-      <div className="min-w-0">{selected && <RunReport run={selected} />}</div>
-    </div>
+      )}
+    </Section>
   )
 }
 
@@ -402,31 +471,6 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
         {value}
       </span>
       {hint && <span className="truncate text-xs text-faint-foreground">{hint}</span>}
-    </div>
-  )
-}
-
-function RunNumbers({ routine }: { routine: RoutineItem }) {
-  const { data: runs = [] } = useQuery(routineRunsQuery(routine.id))
-  const failed = runs.filter((r) => r.status === 'failed').length
-  const reported = runs.filter((r) => r.status === 'done').length
-  const cost = runs.reduce((n, r) => n + (r.cost ?? 0), 0)
-  const last = runs[0]
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Stat
-        label="Last run"
-        value={last ? when(last.startedAt) : '—'}
-        hint={last ? RUN_STATUS[last.status].label : 'Not yet'}
-      />
-      <Stat label="Runs" value={String(runs.length)} hint={`${reported} with something to report`} />
-      <Stat
-        label="Failed"
-        value={String(failed)}
-        tone={failed ? 'bad' : undefined}
-        hint={failed ? 'Open one to see why' : 'None'}
-      />
-      <Stat label="AI cost" value={formatUsd(cost)} hint="All runs shown" />
     </div>
   )
 }

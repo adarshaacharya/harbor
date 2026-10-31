@@ -31,6 +31,8 @@ export {
   realUrl,
 } from './connectors.ts'
 export {
+  draftJob,
+  type JobDraft,
   REWRITE_MODES,
   type RewriteMode,
   rememberChat,
