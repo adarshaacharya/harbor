@@ -344,6 +344,8 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
   const name = contactLabel(c.contact)
   const prefix = c.lastMessageSender ? senderPrefix[c.lastMessageSender] : ''
   const unread = c.unreadCount > 0 && !active
+  // Worth a glance only while the chat is open and nobody has sold yet.
+  const ready = c.buying === 'ready' && c.status !== 'resolved'
 
   return (
     <Link
@@ -392,8 +394,13 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
             </span>
           )}
         </div>
-        {(c.labels.length > 0 || c.assignee || c.status === 'resolved' || c.review) && (
+        {(c.labels.length > 0 || c.assignee || c.status === 'resolved' || c.review || ready) && (
           <div className="mt-1 flex items-center gap-1 overflow-hidden">
+            {ready && (
+              <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-success/12 px-1.5 text-[11px] font-medium text-success-foreground">
+                Ready to buy
+              </span>
+            )}
             {c.review && (
               <span
                 title={c.review.summary}

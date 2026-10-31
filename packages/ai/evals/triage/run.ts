@@ -13,9 +13,10 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { createScorer } from '@mastra/core/evals'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
+import type { BuyingIntent } from '@omni/shared'
 import { getMastra } from '../../src/index.ts'
 import { decideWithChatModel } from '../../src/triage/chat-model.ts'
-import { checksKeyOf } from '../../src/triage/jev.ts'
+import { checksKeyOf, decideWithJev, type JevRoute, jevAccessOf } from '../../src/triage/jev.ts'
 import { labelWithJev } from '../../src/triage/labels.ts'
 import type { TriageInput, TriageIntent, TriageResult } from '../../src/triage/questions.ts'
 import { recordEval } from '../lib.ts'
@@ -326,6 +327,33 @@ async function decideEval(label: string) {
   for (const r of rows.filter((r) => r.error)) console.log(`  failed ${r.c.id}: ${r.error}`)
 }
 
+/** How close to buying: each labelled chat through the live decisions call; "ready" is what the alert uses. */
+async function buyingEval(key: string, route: JevRoute) {
+  type BuyingCase = { id: string; chat: string[]; level: BuyingIntent }
+  const list: BuyingCase[] = readFileSync(join(here, 'buying.jsonl'), 'utf8')
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l))
+  console.log(`\n## Buying intent · ${list.length} chats`)
+  let exact = 0
+  let readyRight = 0
+  for (const c of list) {
+    const input: TriageInput = {
+      messages: c.chat.map((line) => ({
+        from: line.startsWith('Shop:') ? ('shop' as const) : ('customer' as const),
+        text: line.replace(/^(Shop|Customer):\s*/, ''),
+      })),
+    }
+    const out = await decideWithJev(input, key, AbortSignal.timeout(15_000), [], false, route).catch(() => null)
+    const got = out?.buying
+    if (got === c.level) exact++
+    if ((got === 'ready') === (c.level === 'ready')) readyRight++
+    console.log(`${got === c.level ? 'PASS' : 'MISS'}  ${c.id} want ${c.level}, got ${got ?? 'none'}`)
+  }
+  recordEval('triage', 'buying level', exact, list.length)
+  recordEval('triage', 'buying ready', readyRight, list.length)
+}
+
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
   sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null order by checks_key_encrypted is null limit 1`,
@@ -345,6 +373,12 @@ await inShop(shop.id, async () => {
     const key = checksKeyOf(await getAiSettings(db))
     if (!key) throw new Error('Decisions are off: add a TypeSafe key in Settings → AI model')
     await labelsEval(key)
+  }
+  if (!only || only === 'buying') {
+    const settings = await getAiSettings(db)
+    const jev = jevAccessOf(settings)
+    if (!jev) console.log('Skipped buying: no Jev for Decisions')
+    else await buyingEval(jev.key, jev.route)
   }
   if (only === 'decide') {
     const settings = await getAiSettings(db)

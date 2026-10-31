@@ -547,6 +547,27 @@
       "when": 1793392001778,
       "tag": "0077_lumpy_hitman",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1793428264074,
+      "tag": "0078_nosy_devos",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1793428353542,
+      "tag": "0079_dry_lily_hollister",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1793429231393,
+      "tag": "0080_slippery_power_pack",
+      "breakpoints": true
     }
   ]
 }

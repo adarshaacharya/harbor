@@ -214,7 +214,7 @@ export function Products() {
         title="Products"
         description={
           sheet
-            ? `From your ${sheet.kind === 'woocommerce' ? 'WooCommerce store' : 'Google Sheet'} · ${sheetStatus(sheet)}. Change products there.`
+            ? `From your ${sheet.kind === 'woocommerce' ? 'WooCommerce store' : sheet.kind === 'shopify' ? 'Shopify store' : 'Google Sheet'} · ${sheetStatus(sheet)}. Change products there.`
             : 'The catalogue the AI quotes from. It only offers prices and stock you keep here.'
         }
         actions={

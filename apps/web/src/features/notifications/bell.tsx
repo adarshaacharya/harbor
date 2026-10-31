@@ -13,6 +13,7 @@ import {
   Settings2,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Target,
   UserPlus,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ const kindStyle = {
   mention: { icon: AtSign, tone: 'bg-warning/15 text-warning-foreground' },
   assigned: { icon: UserPlus, tone: 'bg-primary/12 text-primary' },
   handover: { icon: Hand, tone: 'bg-muted text-muted-foreground' },
+  buying: { icon: ShoppingCart, tone: 'bg-success/15 text-success-foreground' },
   order: { icon: ShoppingBag, tone: 'bg-success/15 text-success-foreground' },
   payment: { icon: BadgeCheck, tone: 'bg-success/15 text-success-foreground' },
   goal: { icon: Target, tone: 'bg-muted text-muted-foreground' },

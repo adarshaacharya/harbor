@@ -118,6 +118,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         channel: inboxes.channel,
         status: conversations.status,
         aiEnabled: conversations.aiEnabled,
+        buying: conversations.buying,
         lastMessageAt: conversations.lastMessageAt,
         windowExpiresAt: conversations.windowExpiresAt,
         labels: contacts.labels,
@@ -157,6 +158,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       labels: r.labels,
       unreadCount: r.unreadCount,
       review: r.review,
+      buying: r.buying,
     }))
     return items
   }

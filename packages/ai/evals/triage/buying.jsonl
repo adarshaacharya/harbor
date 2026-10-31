@@ -1,0 +1,18 @@
+{"id":"b1","chat":["Customer: Hi"],"level":"browsing"}
+{"id":"b2","chat":["Customer: what do you sell?"],"level":"browsing"}
+{"id":"b3","chat":["Customer: kurta ko price kati ho?"],"level":"browsing"}
+{"id":"b4","chat":["Customer: Do you have sarees?"],"level":"browsing"}
+{"id":"b5","chat":["Customer: just looking, thanks"],"level":"browsing"}
+{"id":"b6","chat":["Customer: How much is the pashmina shawl?","Shop: NPR 6,500.","Customer: How long does delivery to Pokhara take?"],"level":"interested"}
+{"id":"b7","chat":["Customer: The red kurta in M, is it cotton?","Shop: Yes, pure cotton.","Customer: can I pay on delivery?"],"level":"interested"}
+{"id":"b8","chat":["Customer: any discount if I buy two?"],"level":"interested"}
+{"id":"b9","chat":["Customer: Blue ra red ma kun ramro dekhincha?"],"level":"interested"}
+{"id":"b10","chat":["Customer: Does the hoodie come in green? I need it for a gift on Friday"],"level":"interested"}
+{"id":"b11","chat":["Customer: How much is the cotton kurta?","Shop: NPR 2,400.","Customer: Ok I'll take 2 in M"],"level":"ready"}
+{"id":"b12","chat":["Shop: Shall I place the order?","Customer: yes please"],"level":"ready"}
+{"id":"b13","chat":["Customer: Send me the payment details, I want to order the black belt"],"level":"ready"}
+{"id":"b14","chat":["Customer: malai yo shawl chahiyo, address Baneshwor, Kathmandu, 9841234567"],"level":"ready"}
+{"id":"b15","chat":["Customer: how do I order?"],"level":"ready"}
+{"id":"b16","chat":["Customer: यो कुर्ता M साइजमा २ वटा पठाइदिनुस्"],"level":"ready"}
+{"id":"b17","chat":["Customer: Price?","Shop: NPR 1,800.","Customer: hmm a bit expensive, let me think"],"level":"interested"}
+{"id":"b18","chat":["Customer: thik cha, confirm garnus"],"level":"ready"}

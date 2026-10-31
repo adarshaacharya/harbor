@@ -19,6 +19,8 @@ import { logCatalogEvent } from './activity.ts'
 import { ConnectorProblem } from './errors.ts'
 import { readSourceRows } from './google-sheets/read.ts'
 import { fetchImages } from './images.ts'
+import { type ShopifyStore, shopifyShop } from './shopify/api.ts'
+import { readShopifyCatalog, readShopifyProduct } from './shopify/catalog.ts'
 import type { WooStore } from './woocommerce/api.ts'
 import { readWooCatalog, readWooProduct, UNTRACKED_IN_STOCK, wooCurrency } from './woocommerce/catalog.ts'
 
@@ -26,10 +28,8 @@ type Source = typeof catalogSources.$inferSelect
 
 /** The source's products, whatever it is: a sheet's rows, or a store's catalogue. `rows` stands in for a sheet. */
 async function readCatalog(source: Source, shopCurrency: string, rows?: string[][]) {
-  if (source.kind === 'woocommerce' && !rows) {
-    const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
-    const read = await readWooCatalog(store, MAX_SYNC_PRODUCTS)
-    const currency = await wooCurrency(store)
+  if (isStore(source) && !rows) {
+    const { read, currency } = await readStore(source)
     const untracked = read.products.some((p) => p.variants.some((v) => v.stock === UNTRACKED_IN_STOCK))
     return {
       products: read.products,
@@ -55,6 +55,33 @@ async function readCatalog(source: Source, shopCurrency: string, rows?: string[]
     currency: shopCurrency,
     where: 'sheet',
   }
+}
+
+/** Online stores (WooCommerce, Shopify), as opposed to sheets. */
+export const STORE_KINDS = ['woocommerce', 'shopify'] as const
+const isStore = (source?: Source) => (STORE_KINDS as readonly string[]).includes(source?.kind ?? '')
+
+async function readStore(source: Source) {
+  const creds = JSON.parse(decryptSecret(source.credentialsEncrypted))
+  if (source.kind === 'shopify') {
+    const store = creds as ShopifyStore
+    const [read, shop] = await Promise.all([readShopifyCatalog(store, MAX_SYNC_PRODUCTS), shopifyShop(store)])
+    return { read, currency: shop.currencyCode }
+  }
+  const store = creds as WooStore
+  return { read: await readWooCatalog(store, MAX_SYNC_PRODUCTS), currency: await wooCurrency(store) }
+}
+
+/** One store product, fresh, with the store's currency. */
+async function readStoreProduct(source: Source, id: string) {
+  const creds = JSON.parse(decryptSecret(source.credentialsEncrypted))
+  if (source.kind === 'shopify') {
+    const store = creds as ShopifyStore
+    const [one, shop] = await Promise.all([readShopifyProduct(store, id), shopifyShop(store)])
+    return { ...one, currency: shop.currencyCode }
+  }
+  const store = creds as WooStore
+  return { ...(await readWooProduct(store, id)), currency: await wooCurrency(store) }
 }
 
 type Product = typeof products.$inferSelect
@@ -135,6 +162,8 @@ async function applyItems(
         name: w.item.name,
         description: w.item.description ?? null,
         category: w.item.category ?? null,
+        rating: w.item.rating?.average ?? null,
+        ratingCount: w.item.rating?.count ?? null,
         currency,
         sourceId,
         externalId: w.key,
@@ -266,15 +295,18 @@ export async function syncCatalog(
 
   const finish = async (error: string | null) => {
     const finishedAt = new Date()
-    await logCatalogEvent(db, {
-      sourceId,
-      kind: 'sync',
-      level: error ? 'error' : 'info',
-      title: error ? 'Sync failed' : syncTitle(counts),
-      detail: error ?? (problems.length ? problems.slice(0, 3).join(' · ') : null),
-      changes,
-      runId: run.id,
-    })
+    // A sync that changed nothing isn't worth a line; the page shows when it last synced.
+    const quiet = !error && changes.length === 0
+    if (!quiet)
+      await logCatalogEvent(db, {
+        sourceId,
+        kind: 'sync',
+        level: error ? 'error' : 'info',
+        title: error ? 'Sync failed' : syncTitle(counts),
+        detail: error ?? (problems.length ? problems.slice(0, 3).join(' · ') : null),
+        changes,
+        runId: run.id,
+      })
     await db
       .update(catalogSyncRuns)
       .set({ status: error ? 'failed' : 'ok', counts, problems: problems.slice(0, 50), error, finishedAt })
@@ -322,21 +354,20 @@ export async function syncCatalog(
  * Brings one WooCommerce product up to date, from its webhook or right before an order. A product gone from the
  * store (deleted, unpublished, no price) is hidden. Run inside the shop.
  */
-export async function syncWooProduct(
+export async function syncStoreProduct(
   db: Db,
   sourceId: string,
-  wooProductId: string,
+  storeProductId: string,
   via: 'webhook' | 'order' = 'webhook',
 ) {
   const [source] = await db.select().from(catalogSources).where(eq(catalogSources.id, sourceId))
-  if (source?.kind !== 'woocommerce' || !source.enabled) return
-  const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
-  const { item, problems } = await readWooProduct(store, wooProductId)
+  if (!source || !isStore(source) || !source.enabled) return
+  const { item, problems, currency } = await readStoreProduct(source, storeProductId)
   if (!item) {
     const [gone] = await db
       .select()
       .from(products)
-      .where(and(eq(products.sourceId, sourceId), eq(products.externalId, wooProductId)))
+      .where(and(eq(products.sourceId, sourceId), eq(products.externalId, storeProductId)))
     if (gone && !gone.syncState?.removed) {
       await logCatalogEvent(db, {
         sourceId,
@@ -357,7 +388,7 @@ export async function syncWooProduct(
     .where(
       and(
         eq(products.sourceId, sourceId),
-        sql`(${products.externalId} = ${wooProductId} or lower(trim(${products.name})) = ${productKey(item.name)})`,
+        sql`(${products.externalId} = ${storeProductId} or lower(trim(${products.name})) = ${productKey(item.name)})`,
       ),
     )
   const counts: Counts = { added: 0, updated: 0, unchanged: 0, hidden: 0, photos: 0 }
@@ -367,7 +398,7 @@ export async function syncWooProduct(
     counts,
     problems,
     hideRest: false,
-    currency: await wooCurrency(store),
+    currency,
     changes,
   })
   if (changes.length) {
@@ -392,14 +423,14 @@ const LIVE_STOCK_MS = 5000
 export async function refreshStoreStock(db: Db, variantIds: string[]) {
   if (variantIds.length === 0) return
   const [source] = await db.select().from(catalogSources).limit(1)
-  if (source?.kind !== 'woocommerce' || !source.enabled) return
+  if (!source || !isStore(source) || !source.enabled) return
   const rows = await db
     .selectDistinct({ externalId: products.externalId })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(and(inArray(productVariants.id, variantIds), eq(products.sourceId, source.id)))
   const ids = rows.flatMap((r) => (r.externalId ? [r.externalId] : [])).slice(0, 10)
-  const refresh = Promise.all(ids.map((id) => syncWooProduct(db, source.id, id, 'order')))
+  const refresh = Promise.all(ids.map((id) => syncStoreProduct(db, source.id, id, 'order')))
   await Promise.race([refresh, new Promise((resolve) => setTimeout(resolve, LIVE_STOCK_MS))]).catch((err) => {
     if (!(err instanceof ConnectorProblem)) console.error('[live-stock]', err)
   })

@@ -1,5 +1,12 @@
 import { createTool } from '@mastra/core/tools'
-import { ConnectorProblem, findWooOrder, refreshStoreStock, wooCheckout, wooCoupon } from '@omni/connectors'
+import {
+  ConnectorProblem,
+  findWooOrder,
+  refreshStoreStock,
+  wooCheckout,
+  wooCoupon,
+  wooDeliveryZones,
+} from '@omni/connectors'
 import {
   addChatLabels,
   addShopEvent,
@@ -28,6 +35,7 @@ import {
   ORDER_CHECK_LIMITS,
   OrderError,
   or,
+  orderChecks,
   orders,
   ordersForChat,
   placeOrder,
@@ -143,6 +151,7 @@ export const searchProductsTool = createTool({
         name: z.string(),
         description: z.string().nullable(),
         currency: z.string(),
+        rating: z.string().nullable().describe('From the online store’s reviews; mention only as given'),
         photos: z.number().describe('How many photos send-product-photos can send'),
         variants: z.array(
           z.object({
@@ -164,6 +173,9 @@ export const searchProductsTool = createTool({
         name: p.name,
         description: p.description,
         currency: p.currency,
+        rating: p.ratingCount
+          ? `${p.rating} out of 5 from ${p.ratingCount} review${p.ratingCount === 1 ? '' : 's'}`
+          : null,
         photos: p.images.length,
         variants: p.variants.map((v) => ({
           variantId: v.id,
@@ -792,6 +804,93 @@ export const storeCheckoutTool = createTool({
     } catch (err) {
       if (err instanceof ConnectorProblem) return { ok: false, error: err.message }
       throw err
+    }
+  },
+})
+
+export const deliveryFeeTool = createTool({
+  id: 'delivery-fee',
+  description:
+    'The online store’s delivery zones and what each costs (flat rate, free over an amount, pickup). Pick the ' +
+    'zone for the customer’s area and quote only what it says; if no zone fits, say a teammate will confirm.',
+  inputSchema: z.object({ area: z.string().max(120).describe('Where the customer wants delivery, as they said it') }),
+  outputSchema: z.object({
+    zones: z.array(z.object({ name: z.string(), areas: z.array(z.string()), options: z.array(z.string()) })),
+    note: z.string().optional(),
+  }),
+  execute: async (_input, context) => {
+    if (isTest(context)) return { zones: [], note: 'Test run' }
+    try {
+      const zones = await wooDeliveryZones(getDb())
+      if (!zones) return { zones: [], note: 'No online store is connected; use the shop’s delivery details.' }
+      if (!zones.length) return { zones: [], note: 'The store has no delivery fees set; a teammate will confirm.' }
+      return {
+        zones,
+        note: 'These are the store’s delivery fees: quote these, in their currency, instead of any general delivery details.',
+      }
+    } catch (err) {
+      if (err instanceof ConnectorProblem) return { zones: [], note: `Couldn’t read delivery fees: ${err.message}` }
+      throw err
+    }
+  },
+})
+
+export const requestRefundTool = createTool({
+  id: 'request-refund',
+  description:
+    'Ask the team to refund an online-store order when the customer wants their money back. Only for an order ' +
+    'this chat has opened (find-order or check-orders). A teammate decides; never say it is refunded.',
+  inputSchema: z.object({
+    orderNumber: z.number().int().min(1),
+    reason: z.string().min(3).max(300).describe('Why, in the customer’s words'),
+    amount: z.number().positive().optional().describe('Only for a part refund the customer asked for'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), note: z.string() }),
+  execute: async ({ orderNumber, reason, amount }, context) => {
+    if (isTest(context)) return { ok: true, note: 'Test run: no refund requested.' }
+    const db = getDb()
+    const conversationId = conversationIdFrom(context)
+    const contactId = fromContext(context, 'contactId')
+    // Whose order it is, decided here: a chat order of this customer sent to the store, or a website order this
+    // chat opened with its phone or email.
+    const [own] = await db
+      .select({ external: orders.externalOrderId, total: orders.total, currency: orders.currency })
+      .from(orders)
+      .where(and(eq(orders.number, orderNumber), eq(orders.contactId, contactId)))
+    let storeOrderId: number | null = own?.external ? Number(own.external) : null
+    let total = own?.total ?? 0
+    let currency = own?.currency ?? ''
+    if (!storeOrderId) {
+      const [opened] = await db
+        .select({ id: orderChecks.id })
+        .from(orderChecks)
+        .where(
+          and(
+            eq(orderChecks.conversationId, conversationId),
+            eq(orderChecks.orderNumber, orderNumber),
+            eq(orderChecks.matched, true),
+          ),
+        )
+        .limit(1)
+      if (!opened) {
+        return { ok: false, note: 'Open the order first with find-order (its number and the phone or email on it).' }
+      }
+      const found = await findWooOrder(db, orderNumber).catch(() => null)
+      if (!found) return { ok: false, note: 'That order is not in the online store; a teammate will help.' }
+      storeOrderId = found.storeOrderId
+      total = Number(found.view.total.replace(/[^\d.]/g, ''))
+      currency = found.view.total.replace(/[\d.,\s]/g, '')
+    }
+    const refund = amount && amount < total ? amount : total
+    await requestApproval(db, {
+      kind: 'refund',
+      conversationId,
+      summary: `Refund order #${orderNumber}: ${formatMoney(refund, currency || 'USD')} · ${reason}`,
+      payload: { storeOrderId, orderNumber, amount: refund, currency, reason },
+    })
+    return {
+      ok: true,
+      note: 'Sent to the team to decide. Tell the customer a teammate will look at the refund soon; don’t promise it.',
     }
   },
 })

@@ -3,16 +3,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileSpreadsheet, Plus, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import shopifyLogo from '@/assets/brands/shopify.svg'
+import wooLogo from '@/assets/brands/woocommerce.svg'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { ProductForm } from '@/features/products/product-form'
 import { ProductThumb } from '@/features/products/product-thumb'
-import { importProducts, onboardingQuery, productsQuery } from '@/lib/api'
+import { ShopifyStoreForm } from '@/features/settings/connectors/shopify-page'
+import { WooStoreForm } from '@/features/settings/connectors/woocommerce-page'
+import { catalogSourceQuery, importProducts, onboardingQuery, productsQuery } from '@/lib/api'
 import { ProductsPreview } from '../preview'
 import { downloadTemplate, readProducts, type SheetResult } from '../spreadsheet'
 import { StepLayout, type StepProps } from '../step-layout'
+
+const STORE_NAME = { woocommerce: 'WooCommerce', shopify: 'Shopify' } as const
 
 const priceOf = (p: ProductItem) => {
   const prices = p.variants.map((v) => v.price)
@@ -25,8 +32,21 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
     setAdding(false)
     void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
   }
-  const { data: products = [], isPending } = useQuery(productsQuery)
+  // While a connected store syncs, its products appear here as they arrive.
+  const { data: catalog } = useQuery({
+    ...catalogSourceQuery,
+    refetchInterval: (q) => (q.state.data?.source?.syncing ? 2000 : false),
+  })
+  const store = catalog?.source?.kind === 'woocommerce' || catalog?.source?.kind === 'shopify' ? catalog.source : null
+  const syncing = Boolean(store?.syncing)
+  const { data: products = [], isPending } = useQuery({ ...productsQuery, refetchInterval: syncing ? 2000 : false })
+  const [wasSyncing, setWasSyncing] = useState(syncing)
+  if (wasSyncing !== syncing) {
+    setWasSyncing(syncing)
+    if (!syncing) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
+  }
   const [adding, setAdding] = useState(false)
+  const [connecting, setConnecting] = useState<'woocommerce' | 'shopify' | null>(null)
   const [sheet, setSheet] = useState<(SheetResult & { file: string }) | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -100,6 +120,33 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
             <span className="text-sm text-muted-foreground">CSV from Excel or Google Sheets</span>
           </span>
         </button>
+        <div className="flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:col-span-2 sm:flex-row sm:items-center">
+          <span className="flex flex-1 flex-col">
+            <span className="font-medium">
+              {store ? `${store.kind === 'shopify' ? 'Shopify' : 'WooCommerce'} connected` : 'Have an online store?'}
+            </span>
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              {syncing && <Spinner className="size-3.5" />}
+              {store
+                ? syncing
+                  ? 'Bringing in your products…'
+                  : `${store.products} ${store.products === 1 ? 'product' : 'products'} · stock stays in sync`
+                : 'Bring in its products; stock stays in sync.'}
+            </span>
+          </span>
+          {!store && (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConnecting('woocommerce')}>
+                <img src={wooLogo} alt="" className="h-3.5" />
+                WooCommerce
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setConnecting('shopify')}>
+                <img src={shopifyLogo} alt="" className="h-3.5" />
+                Shopify
+              </Button>
+            </div>
+          )}
+        </div>
         <input
           ref={input}
           type="file"
@@ -207,6 +254,17 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
           </section>
         )
       )}
+
+      <Dialog open={connecting !== null} onOpenChange={(open) => !open && setConnecting(null)}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+          <DialogTitle className="flex items-center gap-2">
+            <img src={connecting === 'shopify' ? shopifyLogo : wooLogo} alt="" className="h-4.5" />
+            Connect {connecting && STORE_NAME[connecting]}
+          </DialogTitle>
+          {connecting === 'woocommerce' && <WooStoreForm onConnected={() => setConnecting(null)} />}
+          {connecting === 'shopify' && <ShopifyStoreForm onConnected={() => setConnecting(null)} />}
+        </DialogContent>
+      </Dialog>
 
       {/* Setup keeps its place, so adding one product stays in a dialog here. */}
       <Dialog open={adding} onOpenChange={(open) => !open && closeAdd()}>

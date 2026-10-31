@@ -67,7 +67,7 @@ import { Runs } from './sync-history'
 /** "142 products · synced 3 min ago", or what it's doing now. */
 /** Where synced products come from, as the owner calls it. */
 export const sourceWord = (s?: Pick<CatalogSourceItem, 'kind'> | null) =>
-  s?.kind === 'woocommerce' ? 'store' : 'sheet'
+  s?.kind === 'woocommerce' || s?.kind === 'shopify' ? 'store' : 'sheet'
 
 export function sheetStatus(s: CatalogSourceItem) {
   if (!s.spreadsheetId) return 'Pick a sheet to finish'
@@ -90,7 +90,7 @@ function Title() {
 export function SheetPage() {
   const { data, isPending } = useQuery(catalogSourceQuery)
   // A connected store has its own page; here it only means connecting a sheet replaces it.
-  const store = data?.source?.kind === 'woocommerce'
+  const store = data?.source?.kind === 'woocommerce' || data?.source?.kind === 'shopify'
   const source = store ? null : data?.source
   // Google sends the owner back with ?error= when connecting didn't work.
   useEffect(() => {
@@ -129,7 +129,7 @@ export function SheetPage() {
             {store && (
               <p className="flex gap-1.5 text-warning-foreground">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                Connecting a sheet replaces your WooCommerce store.
+                Connecting a sheet replaces your online store.
               </p>
             )}
             <Connect ready={Boolean(data?.googleReady)} />

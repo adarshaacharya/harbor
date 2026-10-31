@@ -1,9 +1,11 @@
 import { RequestContext } from '@mastra/core/request-context'
+import { BUYING_INTENTS } from '@omni/shared'
 import { z } from 'zod'
 import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { getMastra } from '../index.ts'
 import type { LabelDefinition } from './labels.ts'
 import {
+  BUYING_QUESTION,
   TRIAGE_INTENTS,
   TRIAGE_QUESTIONS,
   type TriageInput,
@@ -67,12 +69,14 @@ export async function decideWithChatModel(
     ...(withTrick
       ? [`- trick: ${GUARD_QUESTIONS.trick.instructions} ${JSON.stringify(GUARD_QUESTIONS.trick.criteria)}`]
       : []),
+    `- buying (pick one): ${BUYING_QUESTION.instructions} ${JSON.stringify(BUYING_QUESTION.criteria)}`,
   ]
   const schema = z.object({
     needsReply: z.boolean(),
     handover: z.boolean(),
     memorable: z.boolean(),
     trick: z.boolean().optional(),
+    buying: z.enum(BUYING_INTENTS).optional(),
     labels: z.array(z.string()).optional(),
   })
   const labelText = labels.length
@@ -82,7 +86,7 @@ export async function decideWithChatModel(
   requestContext.set('task', 'decisions')
   requestContext.set(
     'instructions',
-    `You check a shop's chat. Answer yes (true) or no (false) about the customer's newest message:\n${questions.join('\n')}${labelText}`,
+    `You check a shop's chat. Answer yes (true) or no (false) about the customer's newest message (and pick one for buying):\n${questions.join('\n')}${labelText}`,
   )
   requestContext.set('eval', false)
   const result = await getMastra()
@@ -99,6 +103,8 @@ export async function decideWithChatModel(
     handover: a.handover ? 1 : 0,
     memorable: a.memorable ? 1 : 0,
     trick: withTrick ? (a.trick ? 1 : 0) : undefined,
+    buying: a.buying,
+    buyingConfidence: null,
     labels: Object.fromEntries(labels.map((l) => [l.name, fits.has(l.name) ? 1 : 0])),
     model: 'chat-model',
   }

@@ -223,5 +223,31 @@ export async function findWooOrder(db: Db, orderNumber: number) {
       : null,
     source: 'online store',
   }
-  return { phone: order.billing.phone || null, email: order.billing.email || null, view }
+  return { phone: order.billing.phone || null, email: order.billing.email || null, view, storeOrderId: order.id }
+}
+
+/**
+ * Refunds a store order after the owner approved it: back through the payment gateway when it can refund
+ * automatically, else only recorded in the store (the owner pays it back). The store restocks the items.
+ */
+export async function wooRefund(db: Db, input: { storeOrderId: number; amount: number; reason: string }) {
+  const [source] = await db.select().from(catalogSources).limit(1)
+  if (source?.kind !== 'woocommerce' || !source.enabled) throw new ConnectorProblem('No online store is connected.')
+  const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
+  const body = { amount: input.amount.toFixed(2), reason: input.reason.slice(0, 200) }
+  try {
+    await wooFetch(store, `orders/${input.storeOrderId}/refunds`, {
+      method: 'POST',
+      body: { ...body, api_refund: true },
+    })
+    return { via: 'gateway' as const }
+  } catch (err) {
+    // Cash on delivery, bank transfer and many gateways can't refund on their own: record it instead.
+    if (!(err instanceof ConnectorProblem) || (err.status ?? 0) >= 500) throw err
+    await wooFetch(store, `orders/${input.storeOrderId}/refunds`, {
+      method: 'POST',
+      body: { ...body, api_refund: false },
+    })
+    return { via: 'recorded' as const }
+  }
 }

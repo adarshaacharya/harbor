@@ -5,8 +5,8 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import { Bot, ChevronRight, Code, Plug, Plus, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import sheetsLogo from '@/assets/brands/google-sheets.svg'
+import shopifyLogo from '@/assets/brands/shopify.svg'
 import wooLogo from '@/assets/brands/woocommerce.svg'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { aiToolsQuery, catalogSourceQuery, connectorsQuery } from '@/lib/api'
@@ -27,105 +27,150 @@ export const usedByText = (c: Pick<ConnectorItem, 'usedBy'>) =>
   [c.usedBy.assistant && 'Assistant', c.usedBy.automations && 'Automations'].filter(Boolean).join(' · ') || 'Nobody yet'
 
 /**
- * Everything the shop plugged in, in one place: connected MCP servers, its own APIs (AI tools), and the other
- * direction, Claude and ChatGPT using this shop.
+ * Everything the shop plugged in, in one place: what's connected (its products source, services over MCP, its own
+ * APIs) on top, and what can be added below as cards. One way in for each, nothing listed twice.
  */
 export function SettingsConnectors() {
   const canEdit = useAbility().can('update', 'Workspace')
-  const { data: connectors, isPending } = useQuery(connectorsQuery)
+  const { data: connectors = [], isPending } = useQuery(connectorsQuery)
   const { data: apis = [] } = useQuery(aiToolsQuery)
-  const { data: catalog } = useQuery(catalogSourceQuery)
+  const { data: catalog, isPending: catalogPending } = useQuery(catalogSourceQuery)
   const source = catalog?.source
-  const sheet = source?.kind === 'woocommerce' ? null : source
-  const store = source?.kind === 'woocommerce' ? source : null
+  const products = PRODUCT_SOURCES.find((p) => p.kinds.includes(source?.kind ?? ''))
+  const connectedCount = (source ? 1 : 0) + connectors.length + (apis.length ? 1 : 0)
 
   return (
-    <ContentSection
-      title="Connectors"
-      desc="Give your assistant and automations your other tools."
-      action={
-        canEdit && (
-          <Button asChild className="max-md:h-10">
-            <Link to="/settings/connectors/new">
-              <Plus data-icon="inline-start" />
-              Add connector
-            </Link>
-          </Button>
+    <ContentSection title="Connectors" desc="Bring in your products and the tools your shop already uses.">
+      {isPending || catalogPending ? (
+        <Skeleton className="h-32 rounded-xl" />
+      ) : (
+        connectedCount > 0 && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-semibold text-foreground">Connected</h3>
+            <SettingsBox className="divide-y">
+              {source && products && (
+                <LinkRow
+                  to={products.to}
+                  icon={<img src={products.logo} alt="" className="h-4.5" />}
+                  title={products.name}
+                  hint={`Products · ${sheetStatus(source)}`}
+                  status={source.lastError ? 'broken' : 'on'}
+                />
+              )}
+              {connectors.map((c) => (
+                <ConnectorRow key={c.id} connector={c} />
+              ))}
+              {apis.length > 0 && (
+                <LinkRow
+                  to="/settings/ai-tools"
+                  icon={<Code className="size-4" />}
+                  title="Your own APIs"
+                  hint={`${apis.length} ${apis.length === 1 ? 'tool' : 'tools'} · the customer AI can use these`}
+                  status="on"
+                />
+              )}
+            </SettingsBox>
+          </section>
         )
-      }
-    >
-      <section className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold text-foreground">Products</h3>
-        <SettingsBox>
-          <LinkRow
-            to="/settings/connectors/sheet"
-            icon={<img src={sheetsLogo} alt="" className="h-4.5" />}
-            title="Google Sheets"
-            hint={sheet ? sheetStatus(sheet) : 'Sell from the sheet you already keep.'}
-            status={sheet ? (sheet.lastError ? 'broken' : 'on') : undefined}
-          />
-          <LinkRow
-            to="/settings/connectors/woocommerce"
-            icon={<img src={wooLogo} alt="" className="h-4.5" />}
-            title="WooCommerce"
-            hint={store ? sheetStatus(store) : 'Sell what’s in your WordPress shop.'}
-            status={store ? (store.lastError ? 'broken' : 'on') : undefined}
-          />
-        </SettingsBox>
-      </section>
-
-      {isPending && <Skeleton className="h-32 rounded-xl" />}
-      {connectors && connectors.length === 0 && (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Plug className="size-5" />
-          </span>
-          <span className="font-medium text-foreground">Connect a service your shop uses</span>
-          <span className="max-w-96 text-pretty text-muted-foreground">
-            Any service with an MCP address: your assistant can look things up there, and do things once you say yes.
-          </span>
-          {canEdit && (
-            <Button asChild variant="outline" size="sm">
-              <Link to="/settings/connectors/new">Add connector</Link>
-            </Button>
-          )}
-        </div>
-      )}
-      {connectors && connectors.length > 0 && (
-        <SettingsBox className="divide-y">
-          {connectors.map((c) => (
-            <ConnectorRow key={c.id} connector={c} />
-          ))}
-        </SettingsBox>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold text-foreground">More ways to connect</h3>
-        <SettingsBox className="divide-y">
-          <LinkRow
-            to="/settings/ai-tools"
-            icon={<Code className="size-4" />}
-            title="Your own APIs"
-            hint={
-              apis.length
-                ? `${apis.length} ${apis.length === 1 ? 'tool' : 'tools'} · the customer AI can use these`
-                : 'Let the AI call your own systems, like stock or bookings'
-            }
-          />
-          <LinkRow
-            to="/settings/agents"
-            icon={<Bot className="size-4" />}
-            title="Use this shop from Claude & ChatGPT"
-            hint="The other way round: their apps look up and manage your shop"
-          />
-        </SettingsBox>
-      </section>
+      {canEdit && (
+        <>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-semibold text-foreground">Products</h3>
+            <p className="-mt-1 text-xs text-muted-foreground">
+              {source ? 'One at a time: connecting another replaces the current one.' : 'Sell what you already list.'}
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {PRODUCT_SOURCES.filter((p) => p !== products).map((p) => (
+                <AddCard
+                  key={p.name}
+                  to={p.to}
+                  icon={<img src={p.logo} alt="" className="h-5" />}
+                  title={p.name}
+                  hint={p.hint}
+                />
+              ))}
+            </div>
+          </section>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-semibold text-foreground">Tools</h3>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <AddCard
+                to="/settings/connectors/new"
+                icon={<Plug className="size-4.5" />}
+                title="Any service"
+                hint="Any app with an MCP address; it acts only once you say yes"
+              />
+              {apis.length === 0 && (
+                <AddCard
+                  to="/settings/ai-tools"
+                  icon={<Code className="size-4.5" />}
+                  title="Your own API"
+                  hint="Let the AI check your own systems, like stock or bookings"
+                />
+              )}
+              <AddCard
+                to="/settings/agents"
+                icon={<Bot className="size-4.5" />}
+                title="Claude & ChatGPT"
+                hint="Look up and manage this shop from their apps"
+              />
+            </div>
+          </section>
+        </>
+      )}
 
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <ShieldCheck className="mt-px size-3.5 shrink-0" />
         The AI that talks to customers only uses your products and your own APIs, never other connectors.
       </p>
     </ContentSection>
+  )
+}
+
+const PRODUCT_SOURCES = [
+  {
+    name: 'Google Sheets',
+    kinds: ['google_sheets', 'sheet_link'],
+    to: '/settings/connectors/sheet',
+    logo: sheetsLogo,
+    hint: 'Sell from the sheet you already keep',
+  },
+  {
+    name: 'WooCommerce',
+    kinds: ['woocommerce'],
+    to: '/settings/connectors/woocommerce',
+    logo: wooLogo,
+    hint: 'Products and stock from your WordPress shop',
+  },
+  {
+    name: 'Shopify',
+    kinds: ['shopify'],
+    to: '/settings/connectors/shopify',
+    logo: shopifyLogo,
+    hint: 'Products and stock from your Shopify store',
+  },
+]
+
+/** Something that can be added: a card that opens its own page. */
+function AddCard({ to, icon, title, hint }: { to: string; icon: ReactNode; title: string; hint: string }) {
+  return (
+    <Link
+      to={to}
+      className="group flex flex-col gap-2.5 rounded-xl border bg-card p-4 transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <span className="flex items-center justify-between">
+        <span className="flex size-9 items-center justify-center rounded-[9px] border bg-background text-muted-foreground">
+          {icon}
+        </span>
+        <Plus className="size-4 text-faint-foreground transition-colors group-hover:text-foreground" />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium text-foreground">{title}</span>
+        <span className="text-pretty text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </Link>
   )
 }
 

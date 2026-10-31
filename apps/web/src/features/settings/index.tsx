@@ -13,6 +13,7 @@ import {
   Palette,
   Plug,
   Radio,
+  ScrollText,
   Send,
   ShieldCheck,
   Store,
@@ -26,7 +27,12 @@ import { cn } from '@/lib/utils'
 import { SidebarNav } from './components/sidebar-nav'
 
 /** Pages with a live preview beside the form get more room. */
-const WIDE = ['/settings/payments', '/settings/connectors/woocommerce', '/settings/connectors/sheet']
+const WIDE = [
+  '/settings/payments',
+  '/settings/connectors/woocommerce',
+  '/settings/connectors/shopify',
+  '/settings/connectors/sheet',
+]
 
 export function Settings() {
   const wide = WIDE.includes(useLocation({ select: (l) => l.pathname }))
@@ -46,6 +52,7 @@ export function Settings() {
         { title: 'Channels', href: '/settings/channels', icon: Radio, count: inboxes?.length },
         { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
         { title: 'Assignment & hours', href: '/settings/routing', icon: Clock },
+        ...(canManage ? [{ title: 'Audit log', href: '/settings/audit-log', icon: ScrollText }] : []),
       ],
     },
     {

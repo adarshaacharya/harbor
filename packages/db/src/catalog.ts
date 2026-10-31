@@ -10,6 +10,9 @@ export type CatalogProduct = {
   description: string | null
   category: string | null
   currency: string
+  /** From the online store's reviews, when it has any. */
+  rating: number | null
+  ratingCount: number | null
   active: boolean
   images: string[]
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
@@ -34,6 +37,8 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     description: p.description,
     category: p.category,
     currency: p.currency,
+    rating: p.rating,
+    ratingCount: p.ratingCount,
     active: p.active,
     images: p.images,
     synced: p.sourceId !== null,

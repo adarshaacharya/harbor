@@ -448,6 +448,11 @@ function ChatRow({
           chat.waiting ? 'text-primary' : chat.outcome === 'sold' ? 'text-success-foreground' : 'text-muted-foreground',
         )}
       >
+        {chat.buying === 'ready' && chat.outcome !== 'sold' && (
+          <span className="me-1.5 rounded-full bg-success/12 px-1.5 py-px text-[11px] font-medium text-success-foreground">
+            Ready to buy
+          </span>
+        )}
         {chat.note}
       </span>
       <span className="text-end text-xs text-muted-foreground tabular-nums">{when}</span>

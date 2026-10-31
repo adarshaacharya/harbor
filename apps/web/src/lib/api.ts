@@ -97,12 +97,15 @@ import type {
   RoutineItem,
   RoutineRunItem,
   RoutineTemplate,
+  SecurityEvent,
   SegmentRules,
   SendMessageBody,
   SendTemplateBody,
   SheetPreview,
+  ShopifyConnectBody,
   ShopSummary,
   ShopTeammate,
+  SignIn,
   SocialCommentItem,
   SocialPost,
   SystemCheck,
@@ -122,7 +125,7 @@ import type {
   WooConnectBody,
   WorkspaceSettings,
 } from '@omni/shared'
-import { keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import type { z } from 'zod'
 import { getShopId } from './shop'
@@ -369,14 +372,39 @@ export const aiDayStoryQuery = (conversationId: string, days: number, tz: string
     queryFn: () => request<AiDayStory>(`/ai-day/chat/${conversationId}?days=${days}&tz=${encodeURIComponent(tz)}`),
   })
 export const markAiDayReviewed = (id: string) => request<{ ok: true }>(`/ai-day/${id}/reviewed`, { method: 'POST' })
+export const signInsQuery = queryOptions({
+  queryKey: ['sign-ins'],
+  queryFn: () => request<SignIn[]>('/security/sessions'),
+})
+export const signOutDevice = (id: string) => request<{ ok: true }>(`/security/sessions/${id}`, { method: 'DELETE' })
+export const signOutOtherDevices = () => request<{ ok: true }>('/security/sessions/sign-out-others', { method: 'POST' })
+export const securityEventsQuery = queryOptions({
+  queryKey: ['security-events'],
+  queryFn: () => request<SecurityEvent[]>('/security/events'),
+})
 export const confirmPassword = (password: string) =>
   request<{ ok: true }>('/secrets/confirm', { method: 'POST', body: JSON.stringify({ password }) })
 export const revealSecret = (body: RevealSecretBody) =>
   request<{ value: string }>('/secrets/reveal', { method: 'POST', body: JSON.stringify(body) })
+/** The activity feed, 50 lines a page: older pages ask with `before` = the last line's time. */
+export const catalogActivityPages = (kind: string) =>
+  infiniteQueryOptions({
+    queryKey: ['catalog-source', 'activity', kind, 'pages'],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      request<CatalogActivity>(
+        `/catalog-source/activity?${new URLSearchParams({ ...(kind === 'all' ? {} : { kind }), ...(pageParam ? { before: pageParam } : {}) })}`,
+      ),
+    getNextPageParam: (last) => (last.more ? (last.events.at(-1)?.createdAt ?? undefined) : undefined),
+  })
 export const previewWooStore = (body: WooConnectBody) =>
   request<SheetPreview>('/catalog-source/woo/preview', { method: 'POST', body: JSON.stringify(body) })
 export const connectWooStore = (body: WooConnectBody) =>
   request<CatalogState>('/catalog-source/woo', { method: 'PUT', body: JSON.stringify(body) })
+export const previewShopifyStore = (body: ShopifyConnectBody) =>
+  request<SheetPreview>('/catalog-source/shopify/preview', { method: 'POST', body: JSON.stringify(body) })
+export const connectShopifyStore = (body: ShopifyConnectBody) =>
+  request<CatalogState>('/catalog-source/shopify', { method: 'PUT', body: JSON.stringify(body) })
 export const previewSheetLink = (url: string) =>
   request<SheetPreview>('/catalog-source/link/preview', { method: 'POST', body: JSON.stringify({ url }) })
 export const connectSheetLink = (url: string) =>

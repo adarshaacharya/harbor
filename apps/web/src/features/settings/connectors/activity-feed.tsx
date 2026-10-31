@@ -1,10 +1,10 @@
 import type { CatalogEvent } from '@omni/shared'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
 import { Package, Plug, RefreshCw, ShoppingBag, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { catalogActivityQuery, catalogRunsQuery } from '@/lib/api'
+import { catalogActivityPages, catalogActivityQuery, catalogRunsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const FILTERS = [
@@ -15,6 +15,29 @@ const FILTERS = [
 ] as const
 
 const ICONS = { sync: RefreshCw, product: Package, order: ShoppingBag, connection: Plug } as const
+
+type Folded = CatalogEvent & { times?: number }
+
+const titleOf = (e: Folded) =>
+  !e.times
+    ? e.title
+    : e.title.startsWith('Synced · ')
+      ? e.title.replace('Synced · ', `Synced ${e.times} times · `)
+      : `${e.title} · ${e.times} times`
+
+/** Repeats in a row (the same sync result, say) read as one line: "Synced 14 times · no changes". */
+function fold(events: CatalogEvent[]): Folded[] {
+  const out: Folded[] = []
+  for (const e of events) {
+    const last = out.at(-1)
+    if (last && last.kind === e.kind && last.title === e.title && e.changes.length === 0 && last.changes.length === 0) {
+      last.times = (last.times ?? 1) + 1
+      continue
+    }
+    out.push({ ...e })
+  }
+  return out
+}
 
 /** How many changes show under an event before "and N more". */
 const PEEK = 3
@@ -27,10 +50,13 @@ const dayLabel = (at: Date) => (isToday(at) ? 'Today' : isYesterday(at) ? 'Yeste
  */
 export function ActivityFeed({ syncing, action }: { syncing: boolean; action?: React.ReactNode }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all')
-  const { data, isPending } = useQuery({ ...catalogActivityQuery(filter), refetchInterval: syncing ? 2000 : 30_000 })
+  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    ...catalogActivityPages(filter),
+    refetchInterval: syncing ? 2000 : 30_000,
+  })
   const [open, setOpen] = useState<CatalogEvent | null>(null)
-  const events = data?.events ?? []
-  const days = new Map<string, CatalogEvent[]>()
+  const events = fold(data?.pages.flatMap((p) => p.events) ?? [])
+  const days = new Map<string, Folded[]>()
   for (const e of events) {
     const day = dayLabel(new Date(e.createdAt))
     days.set(day, [...(days.get(day) ?? []), e])
@@ -65,7 +91,8 @@ export function ActivityFeed({ syncing, action }: { syncing: boolean; action?: R
           {filter === 'problems' ? 'No problems.' : 'Nothing yet. It shows up here as it happens.'}
         </p>
       ) : (
-        <div className="flex flex-col gap-5">
+        // A fixed-height panel that scrolls inside itself, so the page doesn't grow with the history.
+        <div className="-me-2 flex max-h-[calc(100dvh-15rem)] min-h-40 flex-col gap-5 overflow-y-auto pe-2">
           {[...days].map(([day, list]) => (
             <div key={day} className="flex flex-col">
               <span className="pb-2 text-[11px] font-medium tracking-wide text-faint-foreground uppercase">{day}</span>
@@ -76,6 +103,16 @@ export function ActivityFeed({ syncing, action }: { syncing: boolean; action?: R
               </ol>
             </div>
           ))}
+          {hasNextPage && (
+            <button
+              type="button"
+              disabled={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+              className="mb-2 self-center rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              {isFetchingNextPage ? 'Loading…' : 'Show older'}
+            </button>
+          )}
         </div>
       )}
       <Sheet open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
@@ -87,7 +124,7 @@ export function ActivityFeed({ syncing, action }: { syncing: boolean; action?: R
   )
 }
 
-function EventRow({ event: e, last, onOpen }: { event: CatalogEvent; last: boolean; onOpen: () => void }) {
+function EventRow({ event: e, last, onOpen }: { event: Folded; last: boolean; onOpen: () => void }) {
   const failed = e.level === 'error'
   const Icon = failed ? TriangleAlert : ICONS[e.kind]
   const more = e.changes.length - PEEK
@@ -109,7 +146,7 @@ function EventRow({ event: e, last, onOpen }: { event: CatalogEvent; last: boole
       >
         <span className="flex items-baseline gap-2">
           <span className={cn('min-w-0 flex-1 truncate font-medium text-foreground', failed && 'text-destructive')}>
-            {e.title}
+            {titleOf(e)}
           </span>
           <span
             className="shrink-0 text-[11px] text-faint-foreground tabular-nums"

@@ -11,10 +11,14 @@ import {
   logCatalogEvent,
   previewGoogleSheet,
   previewSheetLink,
+  previewShopifyStore,
   previewWooStore,
   readSourceRows,
   removeWooWebhooks,
   revokeGoogle,
+  type ShopifyStore,
+  shopifyDomain,
+  shopifyShop,
   type WooCredentials,
   type WooStore,
   wooBaseUrl,
@@ -31,6 +35,7 @@ import {
   encryptSecret,
   eq,
   getWorkspace,
+  lt,
   sql,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
@@ -46,7 +51,9 @@ import {
   pickSheetBody,
   QUEUES,
   readProductRows,
+  type ShopifyConnectBody,
   sheetLinkBody,
+  shopifyConnectBody,
   type WooConnectBody,
   wooConnectBody,
 } from '@omni/shared'
@@ -58,8 +65,12 @@ import { can } from '../authorize.ts'
 
 type Source = typeof catalogSources.$inferSelect
 
+/** Activity lines per page. */
+const PAGE_SIZE = 50
+
 const keyHint = (key: string) => `${key.slice(0, 3)}…${key.slice(-4)}`
 const wooCredentials = (row: Source) => JSON.parse(decryptSecret(row.credentialsEncrypted)) as WooCredentials
+const shopifyCredentials = (row: Source) => JSON.parse(decryptSecret(row.credentialsEncrypted)) as ShopifyStore
 
 /**
  * Adds our webhooks to the store so changes arrive within seconds. Skipped when this app can't be reached from the
@@ -116,14 +127,21 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       title: row.title,
       tab: row.tab,
       editUrl:
-        row.kind === 'woocommerce' && row.externalId
-          ? `${row.externalId}/wp-admin/edit.php?post_type=product`
-          : row.externalId && row.externalId !== 'link'
-            ? `https://docs.google.com/spreadsheets/d/${row.externalId}/edit`
-            : null,
+        row.kind === 'shopify' && row.externalId
+          ? `https://${row.externalId}/admin/products`
+          : row.kind === 'woocommerce' && row.externalId
+            ? `${row.externalId}/wp-admin/edit.php?post_type=product`
+            : row.externalId && row.externalId !== 'link'
+              ? `https://docs.google.com/spreadsheets/d/${row.externalId}/edit`
+              : null,
       writeOrders: row.writeOrders,
       instantUpdates: row.kind === 'woocommerce' && Boolean(wooCredentials(row).webhooks),
-      keyHint: row.kind === 'woocommerce' ? keyHint(wooCredentials(row).key) : null,
+      keyHint:
+        row.kind === 'woocommerce'
+          ? keyHint(wooCredentials(row).key)
+          : row.kind === 'shopify'
+            ? keyHint(shopifyCredentials(row).token ?? shopifyCredentials(row).clientId ?? '')
+            : null,
       lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
       lastError: row.lastError,
       products: rows[0]?.products ?? 0,
@@ -208,11 +226,66 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     })
   })
 
+  // Shopify keys left empty mean "keep the saved ones". A token, or a client ID with its secret.
+  const shopifyStore = async (body: ShopifyConnectBody): Promise<ShopifyStore> => {
+    const domain = shopifyDomain(body.domain)
+    if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(domain)) {
+      throw new ConnectorProblem('Use the store’s myshopify.com address, like my-shop.myshopify.com.')
+    }
+    if (body.token) return { domain, token: body.token }
+    const row = await current()
+    const saved = row?.kind === 'shopify' ? shopifyCredentials(row) : null
+    if (!body.clientId && !body.clientSecret && saved) return { ...saved, domain }
+    const clientId = body.clientId || saved?.clientId
+    const clientSecret = body.clientSecret || saved?.clientSecret
+    if (!clientId || !clientSecret) throw new ConnectorProblem('Paste the app’s client ID and secret.')
+    return { domain, clientId, clientSecret }
+  }
+
+  app.post('/shopify/preview', can('update', 'Workspace'), zValidator('json', shopifyConnectBody), async (c) =>
+    guarded(c, async () =>
+      c.json(await previewShopifyStore(await shopifyStore(c.req.valid('json')), (await getWorkspace(db)).currency)),
+    ),
+  )
+
+  // Connects a Shopify store (replacing any sheet or other store), then syncs. The keys are stored encrypted.
+  app.put('/shopify', can('update', 'Workspace'), zValidator('json', shopifyConnectBody), async (c) =>
+    guarded(c, async () => {
+      const store = await shopifyStore(c.req.valid('json'))
+      const shop = await shopifyShop(store)
+      const values = {
+        kind: 'shopify' as const,
+        credentialsEncrypted: encryptSecret(JSON.stringify(store)),
+        account: null,
+        externalId: store.domain,
+        title: shop.name,
+        tab: null,
+        lastError: null,
+      }
+      const existing = await current()
+      if (existing) await release(existing)
+      const [row] = existing
+        ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
+        : await db.insert(catalogSources).values(values).returning()
+      if (!row) return c.json({ error: 'Could not save' }, 500)
+      await logCatalogEvent(db, {
+        sourceId: row.id,
+        kind: 'connection',
+        title: existing?.kind === 'shopify' ? 'Keys changed' : 'Store connected',
+        detail: `${shop.name} · changes arrive every 15 minutes`,
+      })
+      await queue(row.id)
+      return c.json(await state())
+    }),
+  )
+
   // The source's activity feed: newest first, optionally one kind.
   app.get('/activity', can('read', 'Workspace'), async (c) => {
     const row = await current()
-    if (!row) return c.json({ events: [], orders: 0, currency: null } satisfies CatalogActivity)
+    if (!row) return c.json({ events: [], more: false, orders: 0, currency: null } satisfies CatalogActivity)
     const kind = c.req.query('kind')
+    const before = c.req.query('before')
+    const beforeAt = before && !Number.isNaN(Date.parse(before)) ? new Date(before) : null
     const kinds = ['sync', 'product', 'order', 'connection'] as const
     const filter =
       kind === 'problems'
@@ -223,14 +296,18 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const events = await db
       .select()
       .from(catalogEvents)
-      .where(and(eq(catalogEvents.sourceId, row.id), filter))
+      .where(
+        and(eq(catalogEvents.sourceId, row.id), filter, beforeAt ? lt(catalogEvents.createdAt, beforeAt) : undefined),
+      )
       .orderBy(desc(catalogEvents.createdAt))
-      .limit(100)
+      .limit(PAGE_SIZE + 1)
     const { rows } = await db.execute<{ orders: number; currency: string | null }>(sql`select
       (select count(distinct order_id)::int from catalog_events where source_id = ${row.id} and order_id is not null) as orders,
       (select currency from products where source_id = ${row.id} and active limit 1) as currency`)
+    const more = events.length > PAGE_SIZE
     return c.json({
-      events: events.map((e) => ({
+      more,
+      events: events.slice(0, PAGE_SIZE).map((e) => ({
         id: e.id,
         kind: e.kind,
         level: e.level,

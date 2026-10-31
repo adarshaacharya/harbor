@@ -1,3 +1,4 @@
+import { ConnectorProblem, wooRefund } from '@omni/connectors'
 import {
   aiToolCalls,
   aiTools,
@@ -86,6 +87,32 @@ export async function decideApproval(
       traceId: item.aiTraceId,
     })
     return 'Sent'
+  }
+
+  // A refund the AI asked for: the store records it, through the payment gateway when it can.
+  if (item.kind === 'refund') {
+    const p = item.payload as {
+      storeOrderId: number
+      orderNumber: number
+      amount: number
+      currency: string
+      reason: string
+    }
+    try {
+      const done = await wooRefund(db, { storeOrderId: p.storeOrderId, amount: p.amount, reason: p.reason })
+      const money = formatMoney(p.amount, p.currency || 'USD')
+      await sendAiMessage(db, queue, {
+        conversationId: item.conversationId,
+        text:
+          done.via === 'gateway'
+            ? `Your refund of ${money} for order #${p.orderNumber} is approved. It goes back the way you paid; banks can take a few days to show it.`
+            : `Your refund of ${money} for order #${p.orderNumber} is approved. A teammate will send the money back and let you know.`,
+      })
+      return done.via === 'gateway' ? 'Refunded through the store' : 'Refund recorded; send the money yourself'
+    } catch (err) {
+      if (err instanceof ConnectorProblem) throw new ApprovalError(err.message)
+      throw err
+    }
   }
 
   if (item.kind === 'payment_link') {

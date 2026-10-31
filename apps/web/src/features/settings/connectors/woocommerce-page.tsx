@@ -49,11 +49,11 @@ import { SettingsBox } from '../components/content-section'
 import { ActivityFeed, SourceStats } from './activity-feed'
 import { Preview, sheetStatus } from './sheet-page'
 
-function Title() {
+export function Title({ logo = wooLogo, name = 'WooCommerce' }: { logo?: string; name?: string }) {
   return (
     <h2 className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-foreground md:text-[17px]">
-      <img src={wooLogo} alt="" className="h-5" />
-      WooCommerce
+      <img src={logo} alt="" className="h-5" />
+      {name}
     </h2>
   )
 }
@@ -119,14 +119,16 @@ export function WooCommercePage() {
             </div>
           </div>
         ) : (
-          <StoreForm replacing={source ? 'your Google Sheet' : null} />
+          <StoreForm
+            replacing={source ? (source.kind === 'shopify' ? 'your Shopify store' : 'your Google Sheet') : null}
+          />
         ))}
     </div>
   )
 }
 
 /** Sync everything now; changes already arrive on their own when the store can reach this app. */
-function SyncButton({ syncing }: { syncing: boolean }) {
+export function SyncButton({ syncing }: { syncing: boolean }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const sync = useMutation({
@@ -146,7 +148,7 @@ function SyncButton({ syncing }: { syncing: boolean }) {
   )
 }
 
-function Fact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+export function Fact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3 px-4 py-2.5">
       <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
@@ -156,16 +158,11 @@ function Fact({ icon, label, children }: { icon: React.ReactNode; label: string;
   )
 }
 
-function Header({ source: s }: { source: CatalogSourceItem }) {
+export function Header({ source: s, title = <Title /> }: { source: CatalogSourceItem; title?: React.ReactNode }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const canEdit = useAbility().can('update', 'Workspace')
   const [confirm, setConfirm] = useState(false)
-  const _sync = useMutation({
-    mutationFn: syncSheet,
-    onSuccess: (next) => queryClient.setQueryData(catalogSourceQuery.queryKey, next),
-    onError: (err) => toast.error(err.message),
-  })
   const remove = useMutation({
     mutationFn: disconnectSheet,
     onSuccess: () => {
@@ -180,7 +177,7 @@ function Header({ source: s }: { source: CatalogSourceItem }) {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
-          <Title />
+          {title}
           <p className="flex items-center gap-1.5 truncate text-muted-foreground">
             {s.syncing && <Spinner className="size-3.5" />}
             {sheetStatus(s)} · {s.title}
@@ -300,7 +297,16 @@ function KeysRow({ source }: { source: CatalogSourceItem }) {
 }
 
 /** The store's address and REST keys: check what it holds, then connect (or change the keys). */
-function StoreForm({ current, replacing }: { current?: CatalogSourceItem; replacing?: string | null }) {
+function StoreForm({
+  current,
+  replacing,
+  onConnected,
+}: {
+  current?: CatalogSourceItem
+  replacing?: string | null
+  /** After a new store connects (onboarding closes its dialog). */
+  onConnected?: () => void
+}) {
   const queryClient = useQueryClient()
   const [url, setUrl] = useState(current?.spreadsheetId ?? '')
   const [key, setKey] = useState('')
@@ -318,6 +324,7 @@ function StoreForm({ current, replacing }: { current?: CatalogSourceItem; replac
       queryClient.setQueryData(catalogSourceQuery.queryKey, next)
       void queryClient.invalidateQueries({ queryKey: catalogRunsQuery.queryKey })
       toast.success(current ? 'Keys changed · syncing' : 'Store connected · syncing your products')
+      if (!current) onConnected?.()
       setPreview(null)
       setKey('')
       setSecret('')
@@ -436,3 +443,5 @@ function StoreForm({ current, replacing }: { current?: CatalogSourceItem; replac
     </div>
   )
 }
+
+export { StoreForm as WooStoreForm }

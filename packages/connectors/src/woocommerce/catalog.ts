@@ -18,6 +18,8 @@ type WooProduct = {
   stock_status: string
   categories: { name: string }[]
   images: WooImage[]
+  average_rating: string
+  rating_count: number
 }
 type WooVariation = {
   id: number
@@ -80,6 +82,9 @@ async function toItem(store: WooStore, p: WooProduct, problems: string[]): Promi
     description: plain(p.short_description || p.description).slice(0, 2000) || undefined,
     category: p.categories[0]?.name.slice(0, 60),
     imageUrls: p.images.map((i) => i.src).slice(0, 3),
+    ...(p.rating_count > 0
+      ? { rating: { average: Math.round(Number(p.average_rating) * 10) / 10, count: p.rating_count } }
+      : {}),
   }
   if (p.type === 'variable') {
     const variations = await all<WooVariation>(store, `products/${p.id}/variations`, 100)

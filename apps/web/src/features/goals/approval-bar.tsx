@@ -15,6 +15,7 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
   payment_link: 'The AI wants to send payment details',
   payment_check: 'Customer says they paid',
   custom_action: 'The AI wants to run an action',
+  refund: 'The AI asks to refund an order',
 }
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
@@ -82,7 +83,7 @@ function ApprovalCard({
       {canDecide && (
         <div className="flex gap-2">
           <Button size="sm" disabled={decide.isPending || (draft && !text.trim())} onClick={() => decide.mutate(true)}>
-            {draft ? 'Send' : paid ? 'Mark paid' : 'Approve'}
+            {draft ? 'Send' : paid ? 'Mark paid' : item.kind === 'refund' ? 'Refund' : 'Approve'}
           </Button>
           <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
             {draft ? 'Discard' : paid ? 'Not received' : 'Decline'}

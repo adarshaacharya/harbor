@@ -42,9 +42,11 @@ import {
   assignChatTool,
   checkCouponTool,
   checkOrdersTool,
+  deliveryFeeTool,
   findOrderTool,
   handoverTool,
   placeOrderTool,
+  requestRefundTool,
   scheduleFollowUpTool,
   searchKnowledgeTool,
   searchPastChatsTool,
@@ -153,7 +155,7 @@ async function shopInstructions(settings: AiSettingsRow) {
   if (await hasWooStore(db)) {
     const checkout = (await getPermissions(db)).paymentLinks === 'auto'
     parts.push(
-      'The shop also sells on its own website. Whenever the customer mentions a coupon or discount code, look it up with the check-coupon tool (find it with search_tools) before saying anything about it; never say a code works or does not without checking.' +
+      'The shop also sells on its own website. Whenever the customer mentions a coupon or discount code, look it up with the check-coupon tool before saying anything about it; never say a code works or does not without checking. For delivery costs, use the delivery-fee tool and quote only the fees it returns, over the shop’s general delivery details.' +
         (checkout
           ? ' If they want to pay online on the website, create it with the store-checkout tool once they confirm the items: the store’s page collects the address and payment, so don’t ask for those first. Send the link it returns and quote its total.'
           : ''),
@@ -184,16 +186,14 @@ const toolSearch = new ToolSearchProcessor({
     askOwnerTool,
     notifyWhenBackTool,
     goalDoneTool,
-    checkCouponTool,
     storeCheckoutTool,
   },
   search: { topK: 3, autoLoad: true },
   filter: async ({ toolName }) => {
     const db = getDb()
     if (toolName === sendPaymentLinkTool.id) return (await getPermissions(db)).paymentLinks !== 'never'
-    // Coupons and website checkout only exist with an online store. Checkout sends the customer straight to pay,
-    // so it is offered only when the AI may send payment links without asking.
-    if (toolName === checkCouponTool.id) return hasWooStore(db)
+    // Website checkout only exists with an online store, and sends the customer straight to pay, so it is
+    // offered only when the AI may send payment links without asking.
     if (toolName === storeCheckoutTool.id) {
       return (await getPermissions(db)).paymentLinks === 'auto' && (await hasWooStore(db))
     }
@@ -319,8 +319,12 @@ const salesConfig = {
   // The tools used in most chats, plus goal tools during a goal and the shop's own API tools. The rest are found
   // with search_tools when needed (toolSearch below), so the prompt stays small as shops add tools.
   tools: async ({ requestContext }) => {
-    const permissions = await getPermissions(getDb())
+    const db = getDb()
+    const permissions = await getPermissions(db)
     return {
+      // With an online store, its coupons, delivery fees and refunds are always at hand: left to tool search, the
+      // AI sometimes answered from memory instead.
+      ...((await hasWooStore(db)) ? { checkCouponTool, deliveryFeeTool, requestRefundTool } : {}),
       ...(await customTools()),
       ...(requestContext.get('goal') ? { goalDoneTool, goalWaitTool, goalGiveUpTool } : {}),
       searchProductsTool,

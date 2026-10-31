@@ -9,6 +9,7 @@ import {
   type AiDayNeed,
   type AiDayStory,
   aiDayQuery,
+  type BuyingIntent,
   type Channel,
   HANDOVER_LABELS,
   type HandoverKind,
@@ -198,6 +199,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
         at: string
         team: boolean
         ai: boolean
+        buying: BuyingIntent | null
         asked: string | null
       }>(sql`
         with seen as (
@@ -207,7 +209,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
           select conversation_id, created_at from ai_activity
           where ${inDay(sql`created_at`)} and conversation_id is not null
         ), day as (select conversation_id, max(created_at) as at from seen group by 1)
-        select c.id, ct.name, i.channel, day.at,
+        select c.id, ct.name, i.channel, day.at, c.buying,
           exists (select 1 from messages r where r.conversation_id = c.id and r.sender_type = 'user'
             and r.direction = 'outbound' and not r.is_private and ${inDay(sql`r.created_at`)}) as team,
           exists (select 1 from messages r where r.conversation_id = c.id and r.sender_type = 'ai'
@@ -298,6 +300,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
         channel: ch.channel,
         asked: ch.asked ?? '',
         waiting: isWaiting,
+        buying: ch.buying,
         at: new Date(ch.at).toISOString(),
       }
       if (order) {

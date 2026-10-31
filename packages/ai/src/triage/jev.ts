@@ -1,10 +1,11 @@
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
 import { Classifier } from '@mastra/core/classifier'
 import { type AiSettingsRow, decryptSecret } from '@omni/db'
+import type { BuyingIntent } from '@omni/shared'
 import { isGatewayJev } from '@omni/shared'
 import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
-import { TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
+import { BUYING_QUESTION, TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
 
 const MODEL = 'jev-latest'
 const classifiers = new Map<string, Classifier>()
@@ -111,15 +112,19 @@ export async function decideWithJev(
       handover: yesNo(TRIAGE_QUESTIONS.handover),
       memorable: yesNo(TRIAGE_QUESTIONS.memorable),
       ...(withTrick ? { trick: yesNo(GUARD_QUESTIONS.trick) } : {}),
+      buying: { type: 'choice', ...BUYING_QUESTION },
       ...Object.fromEntries(labels.map((l, i) => [`label${i}`, labelQuestion(l)])),
     },
   })
   const answers = result.answers as Record<string, Answer>
+  const buying = (answers.buying?.choice ?? undefined) as BuyingIntent | undefined
   return {
     needsReply: chance(answers.needsReply),
     handover: chance(answers.handover),
     memorable: chance(answers.memorable),
     trick: withTrick ? chance(answers.trick) : undefined,
+    buying,
+    buyingConfidence: buying ? (answers.buying?.probabilities?.[buying] ?? null) : null,
     labels: Object.fromEntries(labels.map((l, i) => [l.name, chance(answers[`label${i}`])])),
     model: result.response?.modelId ?? MODEL,
     inputTokens: result.usage.inputTokens ?? 0,

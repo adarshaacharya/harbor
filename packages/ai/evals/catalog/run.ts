@@ -18,14 +18,17 @@ import {
   ConnectorProblem,
   fetchSheetLink,
   orderRow,
+  readShopifyCatalog,
   readWooCatalog,
   refreshStoreStock,
   stockUpdates,
   syncCatalog,
-  syncWooProduct,
+  syncStoreProduct,
   verifyWooSignature,
   wooCheckout,
   wooCoupon,
+  wooDeliveryZones,
+  wooRefund,
 } from '@omni/connectors'
 import {
   catalogSources,
@@ -140,6 +143,8 @@ check('a private address is refused', !local.startsWith('unexpected') && local !
       stock_status: 'instock',
       categories: [],
       images: [],
+      average_rating: '4.67',
+      rating_count: 3,
     },
     {
       id: 13,
@@ -213,7 +218,10 @@ check('a private address is refused', !local.startsWith('unexpected') && local !
       shawl?.variants.length === 1 &&
         shawl.variants[0]?.label === 'Default' &&
         shawl.variants[0]?.stock === 4 &&
-        shawl.variants[0]?.sku === 'PSH-1',
+        shawl.variants[0]?.sku === 'PSH-1' &&
+        shawl.rating?.average === 4.7 &&
+        shawl.rating.count === 3 &&
+        !kurta?.rating,
       JSON.stringify(shawl),
     )
     check(
@@ -231,6 +239,103 @@ check('a private address is refused', !local.startsWith('unexpected') && local !
     check(
       'WooCommerce: wrong keys say what to fix',
       refused instanceof ConnectorProblem && /refused the keys/.test(refused.message),
+      String(refused),
+    )
+  } finally {
+    globalThis.fetch = realFetch
+  }
+}
+
+// Shopify: a Dev Dashboard app's keys are exchanged for a token once, then products come over GraphQL.
+{
+  const realFetch = globalThis.fetch
+  let exchanges = 0
+  let sentToken = ''
+  const variant = (id: number, title: string, price: string, qty: number, extra = {}) => ({
+    id: `gid://shopify/ProductVariant/${id}`,
+    title,
+    price,
+    sku: title === 'Default Title' ? 'MUG-1' : null,
+    inventoryQuantity: qty,
+    inventoryPolicy: 'DENY',
+    inventoryItem: { tracked: true },
+    selectedOptions:
+      title === 'Default Title' ? [{ name: 'Title', value: 'Default Title' }] : [{ name: 'Size', value: title }],
+    ...extra,
+  })
+  const product = (id: number, title: string, variants: unknown[], status = 'ACTIVE') => ({
+    id: `gid://shopify/Product/${id}`,
+    title,
+    status,
+    description: 'Soft cotton',
+    productType: 'Clothing',
+    images: { nodes: [{ url: 'https://cdn.shopify.com/a.jpg' }] },
+    variants: { nodes: variants },
+  })
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input)
+    if (url.endsWith('/admin/oauth/access_token')) {
+      exchanges++
+      const form = new URLSearchParams(String(init?.body))
+      if (form.get('client_secret') !== 'shh') return new Response('{}', { status: 400 })
+      return new Response(JSON.stringify({ access_token: 'tok_1', expires_in: 86399 }))
+    }
+    sentToken = new Headers(init?.headers).get('x-shopify-access-token') ?? ''
+    const query = JSON.parse(String(init?.body)).query as string
+    if (query.includes('shop {'))
+      return new Response(JSON.stringify({ data: { shop: { name: 'Demo', currencyCode: 'USD' } } }))
+    return new Response(
+      JSON.stringify({
+        data: {
+          products: {
+            nodes: [
+              product(1, 'Tee', [
+                variant(11, 'M', '20.00', 3),
+                variant(12, 'L', '20.00', 0, { inventoryItem: { tracked: false } }),
+              ]),
+              product(2, 'Mug', [variant(21, 'Default Title', '8.50', 5)]),
+              product(3, 'Free sticker', [variant(31, 'Default Title', '0.00', 9)]),
+            ],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      }),
+    )
+  }) as typeof fetch
+  try {
+    const store = { domain: 'demo-shop', clientId: 'cid', clientSecret: 'shh' }
+    const read = await readShopifyCatalog(store, 100)
+    await readShopifyCatalog(store, 100)
+    const tee = read.products.find((p) => p.name === 'Tee')
+    const mug = read.products.find((p) => p.name === 'Mug')
+    check(
+      'Shopify: options become sizes; untracked stock reads as in stock',
+      tee?.variants.map((v) => `${v.label}:${v.stock}`).join(',') === 'M:3,L:99',
+      JSON.stringify(tee?.variants),
+    )
+    check(
+      'Shopify: a product without options is one "Default" size with its SKU and price',
+      mug?.variants.length === 1 &&
+        mug.variants[0]?.label === 'Default' &&
+        mug.variants[0].sku === 'MUG-1' &&
+        mug.variants[0].price === 8.5,
+      JSON.stringify(mug),
+    )
+    check(
+      'Shopify: a product with no price is left out with a note',
+      !read.products.some((p) => p.name === 'Free sticker') && read.problems.some((p) => p.includes('Free sticker')),
+    )
+    check(
+      'Shopify: the app’s keys are exchanged once and the token reused',
+      exchanges === 1 && sentToken === 'tok_1',
+      `${exchanges} ${sentToken}`,
+    )
+    const refused = await readShopifyCatalog({ domain: 'demo-shop', clientId: 'cid2', clientSecret: 'bad' }, 10).catch(
+      (err) => err,
+    )
+    check(
+      'Shopify: wrong app keys say what to fix',
+      refused instanceof ConnectorProblem && /client ID and secret/.test(refused.message),
       String(refused),
     )
   } finally {
@@ -348,6 +453,7 @@ await inShop(shop.id, async () => {
     },
   }
   type Posted = { line_items?: unknown[]; coupon_lines?: { code: string }[]; status?: string }
+  const refunds: boolean[] = []
   const sent: { body: Posted | null } = { body: null }
   const reply = (body: unknown) =>
     new Response(JSON.stringify(body), { status: 200, headers: { 'x-wp-totalpages': '1' } })
@@ -357,6 +463,35 @@ await inShop(shop.id, async () => {
     if (url.includes('/coupons?code=')) {
       const code = decodeURIComponent(url.split('code=')[1] ?? '')
       return reply(coupons[code] ? [coupons[code]] : [])
+    }
+    if (url.endsWith('/shipping/zones'))
+      return reply([
+        { id: 1, name: 'Kathmandu Valley' },
+        { id: 0, name: 'Rest' },
+      ])
+    if (url.includes('/shipping/zones/1/locations')) return reply([{ code: 'NP', type: 'country' }])
+    if (url.includes('/shipping/zones/1/methods')) {
+      return reply([
+        { method_id: 'flat_rate', title: 'Flat rate', enabled: true, settings: { cost: { value: '3' } } },
+        {
+          method_id: 'free_shipping',
+          title: 'Free shipping',
+          enabled: true,
+          settings: { min_amount: { value: '100' } },
+        },
+        { method_id: 'local_pickup', title: 'Pickup', enabled: false, settings: {} },
+      ])
+    }
+    if (url.includes('/shipping/zones/0/')) return reply([])
+    if (url.includes('/orders/500/refunds')) {
+      const body = JSON.parse(String(init?.body))
+      refunds.push(body.api_refund)
+      return body.api_refund
+        ? new Response(
+            JSON.stringify({ message: 'The payment gateway for this order does not support automatic refunds.' }),
+            { status: 400 },
+          )
+        : reply({ id: 1 })
     }
     if (url.endsWith('/wc/v3/orders') && init?.method === 'POST') {
       sent.body = JSON.parse(String(init.body))
@@ -388,6 +523,21 @@ await inShop(shop.id, async () => {
       'a used-up coupon says so',
       usedUp.found && usedUp.valid === false && /used up/.test(usedUp.reason ?? ''),
       JSON.stringify(usedUp),
+    )
+    const zones = await wooDeliveryZones(db)
+    check(
+      'delivery zones read as words: where, flat fee, free over an amount; switched-off and empty zones left out',
+      zones?.length === 1 &&
+        zones[0]?.name === 'Kathmandu Valley' &&
+        zones[0].areas[0] === 'Nepal' &&
+        zones[0].options.join(' | ') === 'Flat rate: USD 3 | Free shipping: free on orders over USD 100',
+      JSON.stringify(zones),
+    )
+    const refund = await wooRefund(db, { storeOrderId: 500, amount: 55, reason: 'Changed mind' })
+    check(
+      'a refund the gateway can’t do is recorded in the store instead',
+      refund.via === 'recorded' && refunds.join(',') === 'true,false',
+      JSON.stringify({ refund, refunds }),
     )
     const missing = await wooCoupon(db, 'FREE100')
     check('a made-up code is not found', !missing.found, JSON.stringify(missing))
@@ -640,7 +790,7 @@ await inShop(shop.id, async () => {
       return new Response('not found', { status: 404 })
     }) as typeof fetch
     try {
-      await syncWooProduct(db, source.id, '501')
+      await syncStoreProduct(db, source.id, '501')
       const one = (await named('Tee'))?.variants.find((v) => v.label === 'M')
       check(
         'a product’s webhook updates just that product’s stock',
@@ -652,7 +802,7 @@ await inShop(shop.id, async () => {
       const fresh = (await named('Tee'))?.variants.find((v) => v.label === 'M')
       check('before an order, stock is asked fresh from the store', fresh?.stock === 0, JSON.stringify(fresh))
       teeState = 'gone'
-      await syncWooProduct(db, source.id, '501')
+      await syncStoreProduct(db, source.id, '501')
       check('a product deleted in the store is hidden here', (await named('Tee'))?.active === false)
     } finally {
       globalThis.fetch = realFetch

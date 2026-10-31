@@ -2,15 +2,18 @@ import {
   addChatLabels,
   aiModelReady,
   and,
+  conversations,
   type Db,
   eq,
   getAiSettingsCached,
   getPermissions,
+  inboxes,
   isNotNull,
   labels,
   messages,
+  notifyTeam,
 } from '@omni/db'
-import type { MessageChecks } from '@omni/shared'
+import type { BuyingIntent, MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'
@@ -61,6 +64,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       ? await decideWithJev(input, key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks, route)
       : await decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks)
     const checks: MessageChecks = {
+      ...(result.buying ? { buying: result.buying, buyingConfidence: result.buyingConfidence } : {}),
       needsReply: result.needsReply,
       handover: result.handover,
       memorable: result.memorable,
@@ -69,6 +73,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       ...(auto.length ? { labels: result.labels } : {}),
     }
     await db.update(messages).set({ checks }).where(eq(messages.id, messageId))
+    if (result.buying) await noteBuying(db, conversationId, result.buying)
     const sure = Object.entries(result.labels)
       .filter(([, chance]) => chance >= LABEL_FROM)
       .map(([name]) => name)
@@ -99,3 +104,29 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
 /** The message is only thanks, ok, an emoji or spam: nothing to answer and nothing new to remember. */
 export const isTrivial = (checks: MessageChecks | null | undefined) =>
   Boolean(checks && checks.needsReply < SKIP_REPLY_BELOW && checks.memorable < 0.5)
+
+/**
+ * Keeps the chat's latest buying intent. When a customer turns ready to buy in a chat the AI isn't handling
+ * (handed over, AI off, or replies held as drafts), the team hears so someone closes the sale; when the AI is
+ * handling it, it sells on its own and nobody is disturbed.
+ */
+async function noteBuying(db: Db, conversationId: string, buying: BuyingIntent) {
+  const [before] = await db
+    .select({ buying: conversations.buying, aiEnabled: conversations.aiEnabled, inboxId: conversations.inboxId })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+  await db.update(conversations).set({ buying, buyingAt: new Date() }).where(eq(conversations.id, conversationId))
+  if (buying !== 'ready' || before?.buying === 'ready' || !before) return
+  const [inbox] = await db
+    .select({ drafts: inboxes.aiDrafts, aiEnabled: inboxes.aiEnabled })
+    .from(inboxes)
+    .where(eq(inboxes.id, before.inboxId))
+  const aiHandles = before.aiEnabled && inbox?.aiEnabled && !inbox.drafts
+  if (aiHandles) return
+  await notifyTeam(db, {
+    kind: 'buying',
+    conversationId,
+    actorType: 'ai',
+    body: 'A customer is ready to buy',
+  }).catch((err) => console.warn('[decisions] buying alert not sent:', err instanceof Error ? err.message : err))
+}

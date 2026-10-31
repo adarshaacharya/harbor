@@ -48,6 +48,7 @@ import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { routineRoutes } from './routes/routines.ts'
 import { secretRoutes } from './routes/secrets.ts'
+import { securityRoutes } from './routes/security.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
 import { systemRoutes } from './routes/system.ts'
@@ -191,6 +192,7 @@ app.route('/api/shops', shopRoutes({ db }))
 app.route('/api/team', teamRoutes({ db }))
 app.route('/api/me', meRoutes({ db }))
 app.route('/api/secrets', secretRoutes({ db }))
+app.route('/api/security', securityRoutes({ db }))
 app.route('/api/ai-day', aiDayRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))

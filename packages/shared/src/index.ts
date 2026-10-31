@@ -63,7 +63,14 @@ export const MAX_MESSAGE_IMAGES = 4
  * could not hand over keeps only its channel-side `mediaId`. `type` follows WhatsApp's names.
  */
 /** What the Decisions model (Jev) said about a customer message: chances from 0 to 1. */
+/** How close a customer is to buying, from the Decisions model. */
+export const BUYING_INTENTS = ['browsing', 'interested', 'ready'] as const
+export type BuyingIntent = (typeof BUYING_INTENTS)[number]
+
 export type MessageChecks = {
+  /** How close the customer is to buying, and how sure the model was (Jev only). */
+  buying?: BuyingIntent
+  buyingConfidence?: number | null
   needsReply: number
   handover: number
   memorable: number
@@ -175,6 +182,8 @@ export type ConversationListItem = {
   unreadCount: number
   /** The latest quality check, when it flagged the chat and nobody has looked yet. */
   review: ChatReviewBadge | null
+  /** How close the customer is to buying (Decisions model), from their latest message. */
+  buying: BuyingIntent | null
 }
 
 export type MessageItem = {
@@ -353,6 +362,8 @@ export const NOTIFICATION_KINDS = [
   'approval',
   'routine',
   'usage',
+  /** A customer is ready to buy in a chat the AI isn't handling. */
+  'buying',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -392,6 +403,11 @@ export function describeNotification(n: NotificationItem): { title: string; body
       }
     case 'handover':
       return { title: `The AI handed over ${notificationChat(n)}`, body: n.body }
+    case 'buying':
+      return {
+        title: `${n.conversation?.contactName ?? 'A customer'} is ready to buy`,
+        body: 'The AI isn’t answering this chat, so it’s yours to close.',
+      }
     case 'payment':
       return {
         title: `Order${n.order ? ` #${n.order.number}` : ''} paid online`,
@@ -2224,6 +2240,22 @@ export const wooConnectBody = z.object({
 })
 export type WooConnectBody = z.infer<typeof wooConnectBody>
 
+/**
+ * A Shopify store: its address and an app from Shopify's Dev Dashboard (client ID and secret, installed on the
+ * store), or an older custom app's Admin API token (shpat_…). Left empty when editing: the saved keys are kept.
+ */
+export const shopifyConnectBody = z.object({
+  domain: z.string().trim().min(3, 'Your store’s address').max(200),
+  clientId: z.string().trim().max(100),
+  clientSecret: z.string().trim().max(200),
+  token: z
+    .string()
+    .trim()
+    .regex(/^shpat_\w{20,}$/, 'Starts with shpat_')
+    .or(z.literal('')),
+})
+export type ShopifyConnectBody = z.infer<typeof shopifyConnectBody>
+
 /** The spreadsheet the owner picked in Google's picker, and optionally which tab holds the products. */
 export const pickSheetBody = z.object({
   spreadsheetId: z.string().regex(/^[\w-]{20,100}$/, 'Pick a sheet'),
@@ -2275,6 +2307,8 @@ export type CatalogEvent = {
 }
 export type CatalogActivity = {
   events: CatalogEvent[]
+  /** Older lines exist; ask again with `before` = the last line's time. */
+  more: boolean
   /** Orders this source has handled (sent to the store, or written to the sheet). */
   orders: number
   /** The currency its products are priced in. */
@@ -2283,8 +2317,8 @@ export type CatalogActivity = {
 
 export type CatalogSourceItem = {
   id: string
-  /** Signed in with Google (reads and writes back), a pasted sheet link (reads only), or a WooCommerce store. */
-  kind: 'google_sheets' | 'sheet_link' | 'woocommerce'
+  /** Signed in with Google (reads and writes back), a pasted sheet link (reads only), or an online store. */
+  kind: 'google_sheets' | 'sheet_link' | 'woocommerce' | 'shopify'
   /** The Google account that connected it. */
   account: string | null
   /** Unset until a sheet is picked. */
@@ -2878,7 +2912,7 @@ export const aiPermissionsBody = z.object({
 })
 
 /** `payment_check`: a customer sent a payment screenshot; a teammate checks the money arrived before it counts. */
-export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'payment_check', 'custom_action'] as const
+export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'payment_check', 'custom_action', 'refund'] as const
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number]
 
 /** Something the AI wants to do that waits for a teammate: a draft reply, a payment link, a custom action. */
@@ -3318,6 +3352,7 @@ export type AiDayChat = {
   /** Handed over and nobody has replied yet. */
   waiting: boolean
   handover?: HandoverKind
+  buying: BuyingIntent | null
   at: string
 }
 export type AiDay = {
@@ -3356,4 +3391,24 @@ export const HANDOVER_LABELS: Record<HandoverKind, string> = {
   'ai-limit': 'Monthly AI limit reached',
   'approval-expired': 'Draft not approved in time',
   'order-check': 'Order lookup failed',
+}
+
+/** One line of the shop's security log. */
+export type SecurityEvent = {
+  id: string
+  action: string
+  target: string
+  who: string
+  ipAddress: string | null
+  at: string
+}
+
+/** One of your sign-ins (a device or browser). */
+export type SignIn = {
+  id: string
+  userAgent: string | null
+  ipAddress: string | null
+  signedInAt: string
+  activeAt: string
+  current: boolean
 }

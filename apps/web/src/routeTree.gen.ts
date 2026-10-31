@@ -48,6 +48,7 @@ import { Route as AuthenticatedSettingsAiPermissionsRouteImport } from './routes
 import { Route as AuthenticatedSettingsAiToolsRouteImport } from './routes/_authenticated/settings/ai-tools'
 import { Route as AuthenticatedSettingsAiUsageRouteImport } from './routes/_authenticated/settings/ai-usage'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
+import { Route as AuthenticatedSettingsAuditLogRouteImport } from './routes/_authenticated/settings/audit-log'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated/settings/knowledge'
@@ -69,6 +70,7 @@ import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './rout
 import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
 import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes/_authenticated/settings/connectors/new'
 import { Route as AuthenticatedSettingsConnectorsSheetRouteImport } from './routes/_authenticated/settings/connectors/sheet'
+import { Route as AuthenticatedSettingsConnectorsShopifyRouteImport } from './routes/_authenticated/settings/connectors/shopify'
 import { Route as AuthenticatedSettingsConnectorsWoocommerceRouteImport } from './routes/_authenticated/settings/connectors/woocommerce'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -285,6 +287,12 @@ const AuthenticatedSettingsAppearanceRoute =
     path: '/appearance',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsAuditLogRoute =
+  AuthenticatedSettingsAuditLogRouteImport.update({
+    id: '/audit-log',
+    path: '/audit-log',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsChannelsRoute =
   AuthenticatedSettingsChannelsRouteImport.update({
     id: '/channels',
@@ -410,6 +418,12 @@ const AuthenticatedSettingsConnectorsSheetRoute =
     path: '/connectors/sheet',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsConnectorsShopifyRoute =
+  AuthenticatedSettingsConnectorsShopifyRouteImport.update({
+    id: '/connectors/shopify',
+    path: '/connectors/shopify',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsConnectorsWoocommerceRoute =
   AuthenticatedSettingsConnectorsWoocommerceRouteImport.update({
     id: '/connectors/woocommerce',
@@ -447,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
   '/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
+  '/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -476,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
+  '/settings/connectors/shopify': typeof AuthenticatedSettingsConnectorsShopifyRoute
   '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
@@ -507,6 +523,7 @@ export interface FileRoutesByTo {
   '/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
   '/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
+  '/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -536,6 +553,7 @@ export interface FileRoutesByTo {
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
+  '/settings/connectors/shopify': typeof AuthenticatedSettingsConnectorsShopifyRoute
   '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
@@ -571,6 +589,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/ai-tools': typeof AuthenticatedSettingsAiToolsRoute
   '/_authenticated/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
+  '/_authenticated/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -600,6 +619,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/_authenticated/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
+  '/_authenticated/settings/connectors/shopify': typeof AuthenticatedSettingsConnectorsShopifyRoute
   '/_authenticated/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/_authenticated/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
 }
@@ -635,6 +655,7 @@ export interface FileRouteTypes {
     | '/settings/ai-tools'
     | '/settings/ai-usage'
     | '/settings/appearance'
+    | '/settings/audit-log'
     | '/settings/channels'
     | '/settings/comments'
     | '/settings/knowledge'
@@ -664,6 +685,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
+    | '/settings/connectors/shopify'
     | '/settings/connectors/woocommerce'
     | '/settings/connectors/'
   fileRoutesByTo: FileRoutesByTo
@@ -695,6 +717,7 @@ export interface FileRouteTypes {
     | '/settings/ai-tools'
     | '/settings/ai-usage'
     | '/settings/appearance'
+    | '/settings/audit-log'
     | '/settings/channels'
     | '/settings/comments'
     | '/settings/knowledge'
@@ -724,6 +747,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
+    | '/settings/connectors/shopify'
     | '/settings/connectors/woocommerce'
     | '/settings/connectors'
   id:
@@ -758,6 +782,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/ai-tools'
     | '/_authenticated/settings/ai-usage'
     | '/_authenticated/settings/appearance'
+    | '/_authenticated/settings/audit-log'
     | '/_authenticated/settings/channels'
     | '/_authenticated/settings/comments'
     | '/_authenticated/settings/knowledge'
@@ -787,6 +812,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/connectors/$connectorId'
     | '/_authenticated/settings/connectors/new'
     | '/_authenticated/settings/connectors/sheet'
+    | '/_authenticated/settings/connectors/shopify'
     | '/_authenticated/settings/connectors/woocommerce'
     | '/_authenticated/settings/connectors/'
   fileRoutesById: FileRoutesById
@@ -1083,6 +1109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAppearanceRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/audit-log': {
+      id: '/_authenticated/settings/audit-log'
+      path: '/audit-log'
+      fullPath: '/settings/audit-log'
+      preLoaderRoute: typeof AuthenticatedSettingsAuditLogRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/channels': {
       id: '/_authenticated/settings/channels'
       path: '/channels'
@@ -1230,6 +1263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsConnectorsSheetRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/connectors/shopify': {
+      id: '/_authenticated/settings/connectors/shopify'
+      path: '/connectors/shopify'
+      fullPath: '/settings/connectors/shopify'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsShopifyRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/connectors/woocommerce': {
       id: '/_authenticated/settings/connectors/woocommerce'
       path: '/connectors/woocommerce'
@@ -1265,6 +1305,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAiToolsRoute: typeof AuthenticatedSettingsAiToolsRoute
   AuthenticatedSettingsAiUsageRoute: typeof AuthenticatedSettingsAiUsageRoute
   AuthenticatedSettingsAppearanceRoute: typeof AuthenticatedSettingsAppearanceRoute
+  AuthenticatedSettingsAuditLogRoute: typeof AuthenticatedSettingsAuditLogRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
@@ -1284,6 +1325,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsConnectorsConnectorIdRoute: typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   AuthenticatedSettingsConnectorsNewRoute: typeof AuthenticatedSettingsConnectorsNewRoute
   AuthenticatedSettingsConnectorsSheetRoute: typeof AuthenticatedSettingsConnectorsSheetRoute
+  AuthenticatedSettingsConnectorsShopifyRoute: typeof AuthenticatedSettingsConnectorsShopifyRoute
   AuthenticatedSettingsConnectorsWoocommerceRoute: typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   AuthenticatedSettingsConnectorsIndexRoute: typeof AuthenticatedSettingsConnectorsIndexRoute
 }
@@ -1298,6 +1340,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsAiToolsRoute: AuthenticatedSettingsAiToolsRoute,
     AuthenticatedSettingsAiUsageRoute: AuthenticatedSettingsAiUsageRoute,
     AuthenticatedSettingsAppearanceRoute: AuthenticatedSettingsAppearanceRoute,
+    AuthenticatedSettingsAuditLogRoute: AuthenticatedSettingsAuditLogRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
     AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,
     AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,
@@ -1322,6 +1365,8 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
       AuthenticatedSettingsConnectorsNewRoute,
     AuthenticatedSettingsConnectorsSheetRoute:
       AuthenticatedSettingsConnectorsSheetRoute,
+    AuthenticatedSettingsConnectorsShopifyRoute:
+      AuthenticatedSettingsConnectorsShopifyRoute,
     AuthenticatedSettingsConnectorsWoocommerceRoute:
       AuthenticatedSettingsConnectorsWoocommerceRoute,
     AuthenticatedSettingsConnectorsIndexRoute:

@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import type { ShopifyStore } from '@omni/connectors'
 import {
   aiSettings,
   aiTools,
@@ -95,6 +96,17 @@ async function findSecret(db: Db, name: SecretName, id?: string, field?: string)
     case 'store.key':
     case 'store.secret': {
       const [row] = await db.select().from(catalogSources).limit(1)
+      if (row?.kind === 'shopify') {
+        const creds = JSON.parse(decryptSecret(row.credentialsEncrypted)) as ShopifyStore
+        const value = name === 'store.key' ? (creds.token ?? creds.clientId) : creds.clientSecret
+        if (!value) return null
+        const label = creds.token
+          ? 'Shopify Admin API token'
+          : name === 'store.key'
+            ? 'Shopify client ID'
+            : 'Shopify client secret'
+        return { value, label }
+      }
       if (row?.kind !== 'woocommerce') return null
       const creds = JSON.parse(decryptSecret(row.credentialsEncrypted)) as { key: string; secret: string }
       return {

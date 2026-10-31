@@ -72,3 +72,17 @@ export const triageState = (input: TriageInput) => ({
   shop: 'An online shop that sells through chat apps',
   chat: input.messages.map((m) => `${m.from === 'customer' ? 'Customer' : 'Shop'}: ${m.text}`),
 })
+
+/** How close the customer is to buying; asked with the live decisions, not in the topic check. */
+export const BUYING_LEVELS = {
+  browsing:
+    'Just looking: a greeting, a general question about products, prices, sizes or stock, with no sign yet of deciding',
+  interested:
+    'Weighing a specific product: asks about delivery, payment, discounts, colours or details of something they seem to want',
+  ready:
+    'Has decided: says they want it or will take it, asks how to order or pay, gives order details (size, quantity, address), or confirms an order',
+} as const
+export const BUYING_QUESTION = {
+  instructions: 'How close is the customer to buying, judging by the chat and their newest message?',
+  criteria: BUYING_LEVELS,
+} as const

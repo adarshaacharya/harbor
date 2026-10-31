@@ -16,6 +16,7 @@ import type {
   BroadcastVariables,
   BusinessHours,
   BusinessProfile,
+  BuyingIntent,
   BuyingRhythm,
   ChatReviewIssue,
   ChatReviewSignals,
@@ -180,6 +181,9 @@ export const conversations = pgTable(
       .references(() => contacts.id, { onDelete: 'cascade' }),
     status: conversationStatusEnum('status').notNull().default('open'),
     assigneeUserId: text('assignee_user_id'),
+    /** How close the customer is to buying, from their latest message (Decisions model). */
+    buying: text('buying').$type<BuyingIntent>(),
+    buyingAt: timestamp('buying_at', { withTimezone: true }),
     aiEnabled: boolean('ai_enabled').notNull().default(true),
     /** Old: labels moved to the customer (contacts.labels) in migration 0067. Kept, not used. */
     labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
@@ -358,6 +362,9 @@ export const products = pgTable(
     currency: text('currency').notNull().default('USD'),
     /** Kind of product, e.g. "Kurta" or "Saree": groups what customers buy in their insights. */
     category: text('category'),
+    /** Average review rating (0–5) and how many reviews, from the shop's online store. */
+    rating: doublePrecision('rating'),
+    ratingCount: integer('rating_count'),
     /** Off hides the product from the AI; staff still see it. */
     active: boolean('active').notNull().default(true),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
@@ -997,7 +1004,10 @@ export const catalogSources = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     shopId: shopId(),
     /** Signed in with Google (reads and writes back), or a pasted sheet link (reads only). */
-    kind: text('kind').$type<'google_sheets' | 'sheet_link' | 'woocommerce'>().notNull().default('google_sheets'),
+    kind: text('kind')
+      .$type<'google_sheets' | 'sheet_link' | 'woocommerce' | 'shopify'>()
+      .notNull()
+      .default('google_sheets'),
     /** Who connected it, e.g. the Google account's email. */
     account: text('account'),
     /** Encrypted: Google's refresh token, or the pasted link (anyone holding a shared sheet's link can read it). */
@@ -1157,6 +1167,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'approval',
   'routine',
   'usage',
+  'buying',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
