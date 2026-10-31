@@ -95,7 +95,12 @@ async function findSecret(db: Db, name: SecretName, id?: string, field?: string)
     }
     case 'store.key':
     case 'store.secret': {
-      const [row] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
+      // The store in use, or a saved one by its id.
+      const [row] = await db
+        .select()
+        .from(catalogSources)
+        .where(id ? eq(catalogSources.id, id) : eq(catalogSources.enabled, true))
+        .limit(1)
       if (row?.kind === 'shopify') {
         const creds = JSON.parse(decryptSecret(row.credentialsEncrypted)) as ShopifyStore
         const value = name === 'store.key' ? (creds.token ?? creds.clientId) : creds.clientSecret

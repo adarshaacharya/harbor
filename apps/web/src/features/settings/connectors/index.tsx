@@ -41,7 +41,7 @@ export function SettingsConnectors() {
     const kind = PRODUCT_SOURCES.find((p) => p.kinds.includes(s.kind))
     return kind ? [{ source: s, kind }] : []
   })
-  const connectedCount = (source ? 1 : 0) + saved.length + connectors.length + (apis.length ? 1 : 0)
+  const connectedCount = (source ? 1 : 0) + connectors.length + (apis.length ? 1 : 0)
 
   return (
     <ContentSection title="Connectors" desc="Bring in your products and the tools your shop already uses.">
@@ -50,7 +50,7 @@ export function SettingsConnectors() {
       ) : (
         connectedCount > 0 && (
           <section className="flex flex-col gap-2">
-            <h3 className="text-[13px] font-semibold text-foreground">Connected</h3>
+            <h3 className="text-[13px] font-semibold text-foreground">In use</h3>
             <SettingsBox className="divide-y">
               {source && products && (
                 <LinkRow
@@ -61,15 +61,6 @@ export function SettingsConnectors() {
                   status={source.lastError ? 'broken' : 'on'}
                 />
               )}
-              {saved.map(({ source: s, kind }) => (
-                <LinkRow
-                  key={s.id}
-                  to={kind.to}
-                  icon={<img src={kind.logo} alt="" className="h-4.5 opacity-60" />}
-                  title={kind.name}
-                  hint="Products · saved, not in use"
-                />
-              ))}
               {connectors.map((c) => (
                 <ConnectorRow key={c.id} connector={c} />
               ))}
@@ -95,13 +86,14 @@ export function SettingsConnectors() {
               {source ? 'One at a time: connecting another replaces the current one.' : 'Sell what you already list.'}
             </p>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {PRODUCT_SOURCES.filter((p) => p !== products && !saved.some((s) => s.kind === p)).map((p) => (
+              {PRODUCT_SOURCES.filter((p) => p !== products).map((p) => (
                 <AddCard
                   key={p.name}
                   to={p.to}
                   icon={<img src={p.logo} alt="" className="h-5" />}
                   title={p.name}
-                  hint={p.hint}
+                  hint={saved.some((s) => s.kind === p) ? 'Keys kept · switch back in one click' : p.hint}
+                  saved={saved.some((s) => s.kind === p)}
                 />
               ))}
             </div>
@@ -167,7 +159,20 @@ const PRODUCT_SOURCES = [
 ]
 
 /** Something that can be added: a card that opens its own page. */
-function AddCard({ to, icon, title, hint }: { to: string; icon: ReactNode; title: string; hint: string }) {
+function AddCard({
+  to,
+  icon,
+  title,
+  hint,
+  saved,
+}: {
+  to: string
+  icon: ReactNode
+  title: string
+  hint: string
+  /** Connected before and switched off, keys kept. */
+  saved?: boolean
+}) {
   return (
     <Link
       to={to}
@@ -177,7 +182,11 @@ function AddCard({ to, icon, title, hint }: { to: string; icon: ReactNode; title
         <span className="flex size-9 items-center justify-center rounded-[9px] border bg-background text-muted-foreground">
           {icon}
         </span>
-        <Plus className="size-4 text-faint-foreground transition-colors group-hover:text-foreground" />
+        {saved ? (
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Saved</span>
+        ) : (
+          <Plus className="size-4 text-faint-foreground transition-colors group-hover:text-foreground" />
+        )}
       </span>
       <span className="flex flex-col gap-0.5">
         <span className="font-medium text-foreground">{title}</span>
