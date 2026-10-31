@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import { agentPrompt } from '@omni/ai'
 import {
   type AgentRow,
   agentSpend,
@@ -9,17 +10,19 @@ import {
   deleteAgent,
   getAgents,
   getAiSettings,
+  getWorkspace,
   saveAgent,
   sql,
 } from '@omni/db'
 import {
   type AgentActivityItem,
+  type AgentActivityPage,
   type AgentId,
   type AgentSummary,
   type AiActivityKind,
+  agentActivityParams,
   CHANNELS,
   createAgentBody,
-  isBuiltInAgent,
   pauseAgentBody,
   updateAgentBody,
 } from '@omni/shared'
@@ -62,6 +65,67 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 export function agentRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
+  /**
+   * One page of what an agent did, newest first, older than `before`: the sales agent's AI activity; the viewer's
+   * chats and the jobs for others. One extra row is read to know whether there's more.
+   */
+  const recent = async (id: AgentId, userId: string, limit: number, before?: string): Promise<AgentActivityPage> => {
+    const older = (col: ReturnType<typeof sql>) => (before ? sql`and ${col} < ${before}::timestamptz` : sql``)
+    const take = limit + 1
+    let items: AgentActivityItem[] = []
+    if (id === 'sales') {
+      const { rows } = await db.execute<{
+        id: string
+        at: Date
+        kind: AiActivityKind
+        summary: string
+        conversation_id: string | null
+        name: string | null
+      }>(sql`
+        select a.id, a.created_at as at, a.kind, a.summary, a.conversation_id, ct.name
+        from ai_activity a left join conversations cv on cv.id = a.conversation_id left join contacts ct on ct.id = cv.contact_id
+        where true ${older(sql`a.created_at`)}
+        order by a.created_at desc limit ${take}`)
+      items = rows.map((r) => ({
+        id: r.id,
+        at: new Date(r.at).toISOString(),
+        text: `${r.name ? `${r.name} · ` : ''}${DID[r.kind]}: ${r.summary.replace(/\s+/g, ' ')}`,
+        link: r.conversation_id ? `/inbox/${r.conversation_id}` : null,
+      }))
+    } else {
+      // The viewer's own chats with it (teammates' questions are theirs) and the Autopilot jobs it ran.
+      const [chats, runs] = await Promise.all([
+        db.execute<{ id: string; at: Date; title: string }>(sql`
+          select id, updated_at as at, title from assistant_chats
+          where user_id = ${userId} and agent_key = ${id} ${older(sql`updated_at`)}
+          order by updated_at desc limit ${take}`),
+        db.execute<{ id: string; at: Date; name: string; status: string; error: string | null }>(sql`
+          select r.id, r.started_at as at, ro.name, r.status, r.error
+          from routine_runs r join routines ro on ro.id = r.routine_id
+          where ro.agent_key = ${id} ${older(sql`r.started_at`)}
+          order by r.started_at desc limit ${take}`),
+      ])
+      items = [
+        ...chats.rows.map((r) => ({
+          id: r.id,
+          at: new Date(r.at).toISOString(),
+          text: `You asked: ${r.title || 'a question'}`,
+          link: null,
+        })),
+        ...runs.rows.map((r) => ({
+          id: r.id,
+          at: new Date(r.at).toISOString(),
+          text: `Autopilot · ${r.name}: ${r.status === 'failed' ? `failed${r.error ? ` (${r.error.slice(0, 80)})` : ''}` : r.status === 'running' ? 'running' : 'done'}`,
+          link: '/autopilot',
+        })),
+      ]
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .slice(0, take)
+    }
+    const page = items.slice(0, limit)
+    return { items: page, next: items.length > limit ? (page.at(-1)?.at ?? null) : null }
+  }
+
   app.get('/', can('read', 'Workspace'), async (c) => {
     const week = sql`created_at > now() - interval '7 days'`
     const [channels, sales, waiting, assistant, jobs, runs, chats] = await Promise.all([
@@ -100,6 +164,42 @@ export function agentRoutes({ db }: { db: Db }) {
     const by = <T extends { agent_key: string }>(list: T[], key: string) => list.find((r) => r.agent_key === key)
     const settings = await getAiSettings(db)
     const shopLimitUsd = settings.monthlyLimit
+    // The last 14 days in the shop's time zone, oldest first.
+    const { timezone: tz } = await getWorkspace(db)
+    const today = sql`(now() at time zone ${tz})::date`
+    const localDay = (col: ReturnType<typeof sql>) => sql`to_char((${col} at time zone ${tz})::date, 'YYYY-MM-DD')`
+    const [dayRows, salesDays, runDays, chatDays, busy] = await Promise.all([
+      db.execute<{ day: string }>(
+        sql`select to_char(d::date, 'YYYY-MM-DD') as day from generate_series(${today} - 13, ${today}, '1 day') d`,
+      ),
+      db.execute<{ day: string; replied: number; handed: number }>(sql`
+        select ${localDay(sql`created_at`)} as day,
+          count(*) filter (where kind in ('replied', 'nudged'))::int as replied,
+          count(*) filter (where kind = 'handed_over')::int as handed
+        from ai_activity where created_at > now() - interval '15 days' group by 1`),
+      db.execute<{ agent_key: string; day: string; done: number; failed: number }>(sql`
+        select ro.agent_key, ${localDay(sql`r.started_at`)} as day,
+          count(*) filter (where r.status in ('done', 'quiet'))::int as done,
+          count(*) filter (where r.status = 'failed')::int as failed
+        from routine_runs r join routines ro on ro.id = r.routine_id
+        where r.started_at > now() - interval '15 days' group by 1, 2`),
+      db.execute<{ agent_key: string; day: string; chats: number }>(sql`
+        select agent_key, ${localDay(sql`updated_at`)} as day, count(*)::int as chats
+        from assistant_chats where updated_at > now() - interval '15 days' group by 1, 2`),
+      // Working now: the sales agent did something in the last 2 minutes; a job of an agent is running.
+      db.execute<{ agent_key: string }>(sql`
+        select 'sales' as agent_key where exists (select 1 from ai_activity where created_at > now() - interval '2 minutes')
+        union select ro.agent_key from routine_runs r join routines ro on ro.id = r.routine_id
+        where r.status = 'running' and r.started_at > now() - interval '15 minutes'`),
+    ])
+    const days = dayRows.rows.map((r) => r.day)
+    const isBusy = (key: string) => busy.rows.some((r) => r.agent_key === key)
+    const teamDays = (key: string) =>
+      days.map((date) => {
+        const run = runDays.rows.find((r) => r.agent_key === key && r.day === date)
+        const chat = chatDays.rows.find((r) => r.agent_key === key && r.day === date)
+        return { date, values: { done: run?.done ?? 0, failed: run?.failed ?? 0, chats: chat?.chats ?? 0 } }
+      })
     const rows = await getAgents(db)
     const own = (r: AgentRow) => {
       return {
@@ -107,6 +207,7 @@ export function agentRoutes({ db }: { db: Db }) {
         name: r.name,
         job: r.job,
         kind: r.kind,
+        builtIn: r.builtIn,
         instructions: r.instructions,
         model: r.model,
         cheapModel: r.cheapModel,
@@ -115,7 +216,7 @@ export function agentRoutes({ db }: { db: Db }) {
     }
     const salesRow = rows.find((a) => a.key === 'sales')
     if (!salesRow) throw new Error('sales agent missing')
-    // Agents that work for the team (the shop assistant and any the owner made): chats with them and their jobs.
+    // Agents that work for the team (the operations agent and any the owner made): chats with them and their jobs.
     const forTeam = async (r: AgentRow): Promise<AgentSummary> => {
       const builtIn = r.key === 'assistant'
       const asked = builtIn ? n(assistant.rows) : (by(chats.rows, r.key)?.n ?? 0)
@@ -124,6 +225,8 @@ export function agentRoutes({ db }: { db: Db }) {
       const failed = ran?.failed ?? 0
       return {
         ...own(r),
+        working: isBusy(r.key),
+        days: teamDays(r.key),
         on: true,
         paused: false,
         shopLimitUsd,
@@ -147,6 +250,11 @@ export function agentRoutes({ db }: { db: Db }) {
     const agents: AgentSummary[] = [
       {
         ...own(salesRow),
+        working: isBusy('sales'),
+        days: days.map((date) => {
+          const d = salesDays.rows.find((r) => r.day === date)
+          return { date, values: { replied: d?.replied ?? 0, handed: d?.handed ?? 0 } }
+        }),
         on: settings.enabled && names.length > 0,
         paused: !settings.enabled,
         shopLimitUsd,
@@ -186,11 +294,12 @@ export function agentRoutes({ db }: { db: Db }) {
     return c.json({ id: row.key }, 201)
   })
 
-  // Removes an agent the owner made; its jobs go back to the shop assistant.
+  // Removes an agent the owner made; its jobs go back to the operations agent.
   app.delete('/:id', can('update', 'Workspace'), async (c) => {
     const id = c.req.param('id')
-    if (isBuiltInAgent(id)) return c.json({ error: 'Built-in agents can’t be removed' }, 400)
-    if (!(await getAgents(db)).some((a) => a.key === id)) return c.notFound()
+    const row = (await getAgents(db)).find((a) => a.key === id)
+    if (!row) return c.notFound()
+    if (row.builtIn) return c.json({ error: 'Built-in agents can’t be removed' }, 400)
     await deleteAgent(db, id)
     return c.body(null, 204)
   })
@@ -198,11 +307,12 @@ export function agentRoutes({ db }: { db: Db }) {
   // The owner's words, models and monthly cap for one agent (and the name and job of one they made).
   app.put('/:id', can('update', 'Workspace'), zValidator('json', updateAgentBody), async (c) => {
     const id = c.req.param('id') as AgentId
-    if (!(await getAgents(db)).some((a) => a.key === id)) return c.notFound()
+    const row = (await getAgents(db)).find((a) => a.key === id)
+    if (!row) return c.notFound()
     const { monthlyLimitUsd, model, cheapModel, name, job, ...rest } = c.req.valid('json')
     await saveAgent(db, id, {
       // Built-in agents keep their names.
-      ...(isBuiltInAgent(id) ? {} : { ...(name ? { name } : {}), ...(job !== undefined ? { job } : {}) }),
+      ...(row.builtIn ? {} : { ...(name ? { name } : {}), ...(job !== undefined ? { job } : {}) }),
       ...rest,
       ...(model !== undefined ? { model: model || null } : {}),
       ...(cheapModel !== undefined ? { cheapModel: cheapModel || null } : {}),
@@ -211,7 +321,7 @@ export function agentRoutes({ db }: { db: Db }) {
     return c.body(null, 204)
   })
 
-  // Pause or resume the sales agent: the shop's master AI switch (no replies on any channel). The shop assistant
+  // Pause or resume the sales agent: the shop's master AI switch (no replies on any channel). The operations agent
   // acts when asked; Autopilot's jobs pause on the Autopilot page.
   app.post('/:id/pause', can('update', 'Workspace'), zValidator('json', pauseAgentBody), async (c) => {
     const id = c.req.param('id')
@@ -223,59 +333,24 @@ export function agentRoutes({ db }: { db: Db }) {
     return c.body(null, 204)
   })
 
-  // What one agent did lately, newest first.
-  app.get('/:id/activity', can('read', 'Workspace'), async (c) => {
+  // The built-in instructions it reads, shown read-only on its Instructions tab.
+  app.get('/:id/prompt', can('read', 'Workspace'), async (c) => {
     const id = c.req.param('id') as AgentId
     if (!(await getAgents(db)).some((a) => a.key === id)) return c.notFound()
-    let items: AgentActivityItem[] = []
-    if (id === 'sales') {
-      const { rows } = await db.execute<{
-        id: string
-        at: Date
-        kind: AiActivityKind
-        summary: string
-        conversation_id: string | null
-        name: string | null
-      }>(sql`
-        select a.id, a.created_at as at, a.kind, a.summary, a.conversation_id, ct.name
-        from ai_activity a left join conversations cv on cv.id = a.conversation_id left join contacts ct on ct.id = cv.contact_id
-        order by a.created_at desc limit 30`)
-      items = rows.map((r) => ({
-        id: r.id,
-        at: new Date(r.at).toISOString(),
-        text: `${r.name ? `${r.name} · ` : ''}${DID[r.kind]}: ${r.summary.replace(/\s+/g, ' ')}`,
-        link: r.conversation_id ? `/inbox/${r.conversation_id}` : null,
-      }))
-    } else {
-      // The viewer's own chats with it (teammates' questions are theirs) and the Autopilot jobs it ran.
-      const [chats, runs] = await Promise.all([
-        db.execute<{ id: string; at: Date; title: string }>(sql`
-          select id, updated_at as at, title from assistant_chats
-          where user_id = ${c.get('user').id} and agent_key = ${id}
-          order by updated_at desc limit 30`),
-        db.execute<{ id: string; at: Date; name: string; status: string; error: string | null }>(sql`
-          select r.id, r.started_at as at, ro.name, r.status, r.error
-          from routine_runs r join routines ro on ro.id = r.routine_id
-          where ro.agent_key = ${id} order by r.started_at desc limit 30`),
-      ])
-      items = [
-        ...chats.rows.map((r) => ({
-          id: r.id,
-          at: new Date(r.at).toISOString(),
-          text: `You asked: ${r.title || 'a question'}`,
-          link: null,
-        })),
-        ...runs.rows.map((r) => ({
-          id: r.id,
-          at: new Date(r.at).toISOString(),
-          text: `Autopilot · ${r.name}: ${r.status === 'failed' ? `failed${r.error ? ` (${r.error.slice(0, 80)})` : ''}` : r.status === 'running' ? 'running' : 'done'}`,
-          link: '/autopilot',
-        })),
-      ]
-        .sort((a, b) => b.at.localeCompare(a.at))
-        .slice(0, 30)
+    try {
+      return c.json({ text: await agentPrompt(id) })
+    } catch {
+      // No model or key yet still shows the page.
+      return c.json({ text: '' })
     }
-    return c.json(items)
+  })
+
+  // What one agent did lately, newest first.
+  app.get('/:id/activity', can('read', 'Workspace'), zValidator('query', agentActivityParams), async (c) => {
+    const id = c.req.param('id') as AgentId
+    if (!(await getAgents(db)).some((a) => a.key === id)) return c.notFound()
+    const { before, limit } = c.req.valid('query')
+    return c.json(await recent(id, c.get('user').id, limit, before))
   })
 
   return app

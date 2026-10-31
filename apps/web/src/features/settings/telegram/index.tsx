@@ -47,7 +47,7 @@ const WHAT_IT_DOES = [
   { icon: Sun, text: 'A short morning summary: yesterday’s chats and sales, and what needs you today.' },
 ]
 
-/** The team's private line to the shop assistant on Telegram. */
+/** The team's private line to the operations agent on Telegram. */
 export function SettingsTelegram() {
   const { data, isPending } = useQuery(telegramQuery)
   const canManage = useAbility().can('update', 'Workspace')

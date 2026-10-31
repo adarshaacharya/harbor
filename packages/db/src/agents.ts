@@ -11,15 +11,15 @@ export type AgentRow = typeof agents.$inferSelect
 const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'job' | 'kind'>> = {
   sales: { name: 'Sales agent', job: 'Talks to your customers, answers, bargains and takes orders.', kind: 'customer' },
   assistant: {
-    name: 'Shop assistant',
-    job: 'Answers your questions, does tasks for you, and runs your Autopilot jobs.',
+    name: 'Operations agent',
+    job: 'Works for you (shop owner and admins): answers questions about your shop, makes changes you approve, and runs your Autopilot jobs.',
     kind: 'owner',
   },
 }
 
 /**
  * Which recorded AI calls (`ai_usage u`) are whose: the sales agent's helpers (photos, checks, memory) count as its,
- * and Autopilot jobs are the shop assistant's work.
+ * and Autopilot jobs are the operations agent's work.
  */
 const BUILT_IN_COST: Record<BuiltInAgentId, SQL> = {
   sales: sql`(u.agent in ('sales-agent', 'sales-draft', 'photo-reader', 'decisions', 'model-check') or u.agent like 'copilot.%' or u.agent like 'quality.%')`,
@@ -35,7 +35,7 @@ export async function getAgents(db: Db): Promise<AgentRow[]> {
   if (missing.length) {
     await db
       .insert(agents)
-      .values(missing.map((key) => ({ key, ...BUILT_IN[key] })))
+      .values(missing.map((key) => ({ key, ...BUILT_IN[key], builtIn: true })))
       .onConflictDoNothing()
     rows = await db.select().from(agents)
   }
@@ -48,7 +48,7 @@ export async function getAgents(db: Db): Promise<AgentRow[]> {
 
 export async function getAgent(db: Db, key: AgentId): Promise<AgentRow> {
   const rows = await getAgents(db)
-  // An agent that was removed falls back to the shop assistant, so its jobs and chats keep working.
+  // An agent that was removed falls back to the operations agent, so its jobs and chats keep working.
   const row = rows.find((a) => a.key === key) ?? rows.find((a) => a.key === 'assistant')
   if (!row) throw new Error(`agent ${key} missing`)
   return row
@@ -88,9 +88,10 @@ export async function createAgent(db: Db, values: { name: string; job: string; i
   return row
 }
 
-/** Removes an agent the owner made: its jobs go back to the shop assistant, its skills stay in the library. */
+/** Removes an agent the owner made: its jobs go back to the operations agent, its skills stay in the library. */
 export async function deleteAgent(db: Db, key: AgentId) {
-  if (isBuiltInAgent(key)) throw new Error('Built-in agents can’t be removed')
+  const row = (await getAgents(db)).find((a) => a.key === key)
+  if (!row || row.builtIn || isBuiltInAgent(key)) throw new Error('Built-in agents can’t be removed')
   await db.update(routines).set({ agentKey: 'assistant' }).where(eq(routines.agentKey, key))
   await db
     .update(playbooks)

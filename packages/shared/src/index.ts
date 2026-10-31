@@ -1589,7 +1589,7 @@ export const AI_USAGE_SOURCES = {
   chat: 'Customer chats',
   follow_up: 'Follow-ups',
   routine: 'Routines',
-  assistant: 'Shop assistant',
+  assistant: 'Operations agent',
   helpers: 'Drafts & summaries',
   search: 'Search & voice notes',
 } as const
@@ -2519,7 +2519,7 @@ export const createGoalBody = z.object({
 })
 export type CreateGoalBody = z.infer<typeof createGoalBody>
 
-// --- Telegram: the team's line to the shop assistant ---------------------------------------------
+// --- Telegram: the team's line to the operations agent ---------------------------------------------
 
 export type TelegramStatus = {
   bot: { username: string } | null
@@ -2759,7 +2759,7 @@ const routineFields = z.object({
   notify: z.enum(['always', 'needed', 'never']),
   channels: z.array(z.enum(['inbox', 'telegram'])).max(2),
   enabled: z.boolean(),
-  /** Done by: the agent that runs it; the shop assistant when left out. */
+  /** Done by: the agent that runs it; the operations agent when left out. */
   agentKey: z.string().min(1).max(60).optional(),
 })
 const followUpNeedsCustomer = (r: { trigger?: RoutineTrigger; followUp?: RoutineFollowUp | null }) =>
@@ -3458,6 +3458,8 @@ export type AgentSummary = {
   job: string
   /** customer: talks to customers; owner: works for the shop's team. */
   kind: 'customer' | 'owner'
+  /** Made by the app, not the owner: can't be renamed or removed. */
+  builtIn: boolean
   /** The owner's own words for it. */
   instructions: string
   /** Model overrides from the shop's provider; null uses the shop's model. */
@@ -3481,6 +3483,10 @@ export type AgentSummary = {
   stats: { label: string; value: string }[]
   /** What waits for the owner because of it, each a link. */
   needs: { label: string; link: string }[]
+  /** Doing something right now: replying to a customer, or running a job. */
+  working: boolean
+  /** The last 14 days, oldest first, in the shop's time zone. Sales: replied, handed; others: done, failed, chats. */
+  days: { date: string; values: Record<string, number> }[]
 }
 
 export const pauseAgentBody = z.object({ paused: z.boolean() })
@@ -3501,3 +3507,9 @@ export type AutopilotState = { paused: boolean }
 
 /** One line of what an agent did. */
 export type AgentActivityItem = { id: string; at: string; text: string; link: string | null }
+/** A page of an agent's activity; `next` is the cursor for the page after it (older), null at the end. */
+export type AgentActivityPage = { items: AgentActivityItem[]; next: string | null }
+export const agentActivityParams = z.object({
+  before: z.iso.datetime({ offset: true }).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(6),
+})

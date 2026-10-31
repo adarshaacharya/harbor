@@ -120,7 +120,7 @@ export function ConnectApp() {
           <ul className="flex flex-col gap-2 text-[13px]">
             <li className="flex items-start gap-2.5">
               <Search className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span>Look up sales, orders, customers, chats and stock, and ask your shop assistant</span>
+              <span>Look up sales, orders, customers, chats and stock, and ask your operations agent</span>
             </li>
             {canAskWrite && (
               <li className="flex items-start gap-2.5">

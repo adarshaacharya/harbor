@@ -1,7 +1,7 @@
 import { type Db, getAgentCached } from '@omni/db'
 import type { AgentId } from '@omni/shared'
 
-/** The agent a run is for: set on the request context by jobs and chats; the shop assistant when unset. */
+/** The agent a run is for: set on the request context by jobs and chats; the operations agent when unset. */
 export function agentOf(requestContext: { get(key: string): unknown }): AgentId {
   const key = requestContext.get('agentKey')
   return typeof key === 'string' && key ? key : 'assistant'

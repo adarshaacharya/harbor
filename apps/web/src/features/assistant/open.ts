@@ -1,6 +1,6 @@
 const ASK = 'omni:ask'
 
-/** Opens the shop assistant from anywhere, with a draft in the message box. */
+/** Opens the operations agent from anywhere, with a draft in the message box. */
 export function openAssistant(draft = '', agent?: string) {
   window.dispatchEvent(new CustomEvent<{ draft: string; agent?: string }>(ASK, { detail: { draft, agent } }))
 }

@@ -1,7 +1,7 @@
 import { type AgentId, type AgentSummary, formatUsd, isBuiltInAgent, type Playbook } from '@omni/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { formatDistanceToNowStrict } from 'date-fns'
+import { format, formatDistanceToNowStrict } from 'date-fns'
 import { ArrowLeft, MessageSquareText, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openAssistant } from '@/features/assistant/open'
+import { BarChart, type BarRow, Legend, type Series } from '@/features/reports/charts'
 import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
 import { AttachDialog, PlaybookDialog, SettingsPlaybooks } from '@/features/settings/playbooks'
 import { MemoryTab } from '@/features/train'
@@ -31,11 +32,7 @@ import {
   agentActivityQuery,
   agentsQuery,
   aiSettingsQuery,
-  aiToolsQuery,
-  catalogSourceQuery,
-  connectorsQuery,
   deleteAgent,
-  knowledgeQuery,
   learningsQuery,
   pauseAgent,
   playbooksQuery,
@@ -43,15 +40,15 @@ import {
 import { cn } from '@/lib/utils'
 import { Status } from '.'
 import { AGENT_META, type AgentTab, initialOf } from './meta'
-import { AgentInstructions, IdentityEditor, LimitValue, ModelValue } from './settings'
+import { AgentInstructions, BuiltInInstructions, IdentityEditor, LimitValue, ModelValue } from './settings'
 import { SalesTools, TeamTools } from './tools'
-import { WakesOn } from './wakes-on'
+import { BuiltIn, WakesOn } from './wakes-on'
 
 const route = getRouteApi('/_authenticated/agents/$agentId')
 
 /**
  * One agent, Multica-style: who it is and what it works with on the left; what it did and what shapes it on the
- * right. The sales agent has the most to shape; the shop assistant shows its work and skills.
+ * right. The sales agent has the most to shape; the operations agent shows its work and skills.
  */
 export function AgentPage() {
   const { agentId } = route.useParams()
@@ -82,36 +79,17 @@ function SidePanel({ id }: { id: AgentId }) {
   const { data: agents } = useQuery(agentsQuery)
   const agent = agents?.find((a) => a.id === id)
   const { data: playbooks = [] } = useQuery(playbooksQuery)
-  const { data: knowledge = [] } = useQuery(knowledgeQuery)
-  const { data: catalog } = useQuery(catalogSourceQuery)
-  const { data: apis = [] } = useQuery({ ...aiToolsQuery, enabled: id === 'sales' })
-  const { data: connectors = [] } = useQuery({ ...connectorsQuery, enabled: id !== 'sales' })
   const skills = playbooks.filter((p) => p.agents.includes(id))
   const others = playbooks.filter((p) => !p.agents.includes(id))
   const [editing, setEditing] = useState<Playbook | 'new' | null>(null)
   const [attaching, setAttaching] = useState(false)
   const [trying, setTrying] = useState(false)
   const [practising, setPractising] = useState(false)
-  const store =
-    catalog?.source?.kind === 'woocommerce'
-      ? 'WooCommerce'
-      : catalog?.source?.kind === 'shopify'
-        ? 'Shopify'
-        : catalog?.source
-          ? 'Google Sheet'
-          : null
-  const uses = [
-    'Products',
-    store,
-    knowledge.length ? `Knowledge (${knowledge.length})` : null,
-    id === 'sales' && apis.length ? plural(apis.length, 'own API') : null,
-    id !== 'sales' && connectors.length ? plural(connectors.length, 'connector') : null,
-  ].filter(Boolean)
   // Its own cap when the owner set one, else the shop's.
   const cap = agent?.monthlyLimitUsd ?? agent?.shopLimitUsd ?? null
   const share = agent && cap ? Math.min(100, (agent.costUsd / cap) * 100) : null
   const name = agent?.name ?? meta?.name ?? ''
-  const custom = !isBuiltInAgent(id)
+  const custom = agent ? !agent.builtIn : !isBuiltInAgent(id)
 
   return (
     <aside className="flex flex-[1_1_260px] flex-col gap-4 rounded-xl border p-4 md:max-w-[300px]">
@@ -131,13 +109,16 @@ function SidePanel({ id }: { id: AgentId }) {
           <Identity agent={agent} />
         ) : (
           <>
-            <h1 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{name}</h1>
+            <h1 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] text-foreground">
+              {name}
+              <BuiltIn />
+            </h1>
             <p className="text-pretty text-muted-foreground">{agent?.job ?? meta?.job}</p>
           </>
         )}
         {agent && (
           <div className="flex items-center gap-2">
-            <Status on={agent.on} paused={agent.paused} />
+            <Status on={agent.on} paused={agent.paused} working={agent.working} />
             {id === 'sales' && canEdit && <PauseButton paused={agent.paused} />}
           </div>
         )}
@@ -186,7 +167,7 @@ function SidePanel({ id }: { id: AgentId }) {
         </div>
         {skills.length ? (
           <div className="flex flex-wrap gap-1.5">
-            {skills.slice(0, 8).map((p) => (
+            {skills.slice(0, 6).map((p) => (
               <Link
                 key={p.id}
                 to="/agents"
@@ -200,25 +181,20 @@ function SidePanel({ id }: { id: AgentId }) {
                 {p.name}
               </Link>
             ))}
-            {skills.length > 8 && (
+            {skills.length > 6 && (
               <Link
                 to="/agents/$agentId"
                 params={{ agentId: id }}
                 search={{ tab: 'skills' }}
                 className="rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
               >
-                +{skills.length - 8} more
+                +{skills.length - 6} more
               </Link>
             )}
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">None yet.</p>
         )}
-      </section>
-
-      <section className="flex flex-col gap-1.5 border-t pt-4">
-        <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Uses</h3>
-        <p className="text-foreground">{uses.join(' · ')}</p>
       </section>
 
       {id === 'sales' && canEdit && (
@@ -305,7 +281,7 @@ function Identity({ agent }: { agent: AgentSummary }) {
   )
 }
 
-/** ⋯ on an agent the owner made: remove it (its jobs go back to the shop assistant). */
+/** ⋯ on an agent the owner made: remove it (its jobs go back to the operations agent). */
 function AgentMenu({ id, name }: { id: AgentId; name: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -340,7 +316,7 @@ function AgentMenu({ id, name }: { id: AgentId; name: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its Autopilot jobs move to the shop assistant. Its skills stay in the library.
+              Its Autopilot jobs move to the operations agent. Its skills stay in the library.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -353,7 +329,7 @@ function AgentMenu({ id, name }: { id: AgentId; name: string }) {
   )
 }
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
+const _plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 function AgentTabs({ id }: { id: AgentId }) {
   const { tab = 'activity' } = route.useSearch()
@@ -404,12 +380,12 @@ function AgentTabs({ id }: { id: AgentId }) {
       </nav>
       <div className="p-4 md:p-5">
         {current === 'activity' && <Overview id={id} />}
-        {current === 'instructions' &&
-          (id === 'sales' ? (
-            <Personality />
-          ) : agent ? (
-            <AgentInstructions key={agent.instructions} agent={agent} />
-          ) : null)}
+        {current === 'instructions' && agent && (
+          <div className="flex flex-col gap-8">
+            {id === 'sales' ? <Personality /> : <AgentInstructions key={agent.instructions} agent={agent} />}
+            <BuiltInInstructions agent={agent} />
+          </div>
+        )}
         {current === 'skills' && <SettingsPlaybooks agent={id} />}
         {current === 'learned' &&
           (id === 'sales' ? (
@@ -452,27 +428,52 @@ function Overview({ id }: { id: AgentId }) {
           ))}
         </div>
       )}
-      {agent && (
-        <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Last 7 days</span>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {agent.stats.map((s) => (
-              <div key={s.label} className="flex flex-col gap-0.5 rounded-xl border px-3.5 py-2.5">
-                <dt className="text-xs text-muted-foreground">{s.label}</dt>
-                <dd className="text-lg font-semibold text-foreground tabular-nums">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
+      {agent && <TwoWeeks agent={agent} />}
       <Activity id={id} />
     </div>
   )
 }
 
 /** What the agent did lately, newest first. */
+/** The last 14 days as stacked bars, with the week's numbers in one line above. */
+function TwoWeeks({ agent }: { agent: AgentSummary }) {
+  const series: Series[] =
+    agent.kind === 'customer'
+      ? [
+          { key: 'replied', label: 'Replies', className: 'bg-primary' },
+          { key: 'handed', label: 'Handed to you', className: 'bg-muted-foreground/45' },
+        ]
+      : [
+          { key: 'done', label: 'Jobs done', className: 'bg-primary' },
+          { key: 'chats', label: 'Chats', className: 'bg-primary/40' },
+          { key: 'failed', label: 'Jobs failed', className: 'bg-destructive' },
+        ]
+  const rows: BarRow[] = agent.days.map((d) => {
+    const date = new Date(`${d.date}T00:00:00`)
+    return {
+      key: d.date,
+      label: format(date, 'd MMM'),
+      title: format(date, 'EEE d MMM'),
+      values: d.values,
+    }
+  })
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="font-semibold text-foreground">Last 14 days</h3>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          This week: {agent.stats.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(' · ')}
+        </p>
+      </div>
+      <BarChart label={`${agent.name}, last 14 days`} rows={rows} series={series} empty="Nothing in the last 14 days" />
+      <Legend series={series} />
+    </section>
+  )
+}
+
 function Activity({ id }: { id: AgentId }) {
-  const { data: items, isPending } = useQuery(agentActivityQuery(id))
+  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery(agentActivityQuery(id))
+  const items = data?.pages.flatMap((p) => p.items)
   if (isPending || !items) return <Skeleton className="h-60 rounded-xl" />
   return (
     <section className="flex flex-col gap-2.5">
@@ -517,6 +518,18 @@ function Activity({ id }: { id: AgentId }) {
               </li>
             )
           })}
+          {hasNextPage && (
+            <li>
+              <button
+                type="button"
+                disabled={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+                className="w-full px-4 py-2.5 text-start text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+              >
+                {isFetchingNextPage ? 'Loading…' : 'Show more'}
+              </button>
+            </li>
+          )}
         </ol>
       )}
     </section>
@@ -539,7 +552,8 @@ function PauseButton({ paused }: { paused: boolean }) {
     <>
       <Button
         size="sm"
-        variant={paused ? 'default' : 'outline'}
+        variant={paused ? 'default' : 'ghost'}
+        className="h-6 gap-1 px-1.5 text-xs [&_svg]:size-3"
         disabled={toggle.isPending}
         onClick={() => (paused ? toggle.mutate(false) : setAsking(true))}
       >

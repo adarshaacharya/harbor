@@ -118,7 +118,7 @@ export function telegramRoutes({ db }: { db: Db }) {
       await telegram.sendMessage(
         decryptSecret(bot.tokenEncrypted),
         link.chatId,
-        '👋 This is your shop assistant. Ask me anything, e.g. “How were sales this week?”',
+        '👋 This is your operations agent. Ask me anything, e.g. “How were sales this week?”',
       )
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Telegram did not accept it' }, 502)

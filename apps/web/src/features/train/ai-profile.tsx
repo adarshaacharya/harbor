@@ -206,11 +206,9 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
         <Section title="Rules" desc="Plain sentences. The AI follows these on every reply.">
           <form.AppField name="instructions">
             {(field) => (
-              <field.TextareaField
+              <field.MarkdownField
                 label="Always"
-                rows={4}
-                className="[&_textarea]:min-h-24"
-                maxLength={4000}
+                minRows={4}
                 placeholder={
                   'Suggest a matching dupatta when someone orders a kurta.\nAsk for their size before quoting stock.'
                 }
@@ -220,11 +218,9 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
           </form.AppField>
           <form.AppField name="avoid">
             {(field) => (
-              <field.TextareaField
+              <field.MarkdownField
                 label="Never do or discuss"
-                rows={3}
-                className="[&_textarea]:min-h-20"
-                maxLength={2000}
+                minRows={3}
                 placeholder={'Bargaining\nCompetitor prices\nWholesale orders over 50 pieces'}
                 disabled={!canEdit}
                 description="If a customer asks about one of these, the AI hands the chat to your team."

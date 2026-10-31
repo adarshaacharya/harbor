@@ -80,7 +80,7 @@ const reportTool = createTool({
 export const routineAgent = new Agent({
   id: 'routine-agent',
   name: 'Routine agent',
-  // The skills of the agent the job is done by (the shop assistant unless the owner picked another).
+  // The skills of the agent the job is done by (the operations agent unless the owner picked another).
   skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
   instructions: async ({ requestContext }) => {
     const shop = await getWorkspace(getDb())
@@ -112,7 +112,7 @@ export const routineAgent = new Agent({
       String(requestContext.get('instructions')),
     ].join('\n')
   },
-  // Jobs are the shop assistant's work, on its cheap model when it has one.
+  // Jobs are the operations agent's work, on its cheap model when it has one.
   model: async ({ requestContext }) => {
     const agent = await getAgentCached(getDb(), agentOf(requestContext))
     return resolveModel(await getAiSettingsCached(getDb()), agent.cheapModel ?? agent.model)

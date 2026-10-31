@@ -3,12 +3,12 @@ import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { cn } from '@/lib/utils'
 import { sidebarData } from './data/sidebar-data'
 import type { NavLink } from './types'
-import { useNavBadges } from './use-nav-badges'
+import { useNavBadges, useNavLive } from './use-nav-badges'
 import { UserMenu } from './user-menu'
 
 const mainItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
 
-function RailItem({ item, active, badge }: { item: NavLink; active: boolean; badge?: number }) {
+function RailItem({ item, active, badge, live }: { item: NavLink; active: boolean; badge?: number; live?: boolean }) {
   const Icon = item.icon
   return (
     <Link
@@ -31,6 +31,11 @@ function RailItem({ item, active, badge }: { item: NavLink; active: boolean; bad
             {badge > 99 ? '99+' : badge}
             <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>
           </span>
+        ) : live ? (
+          <span className="absolute end-0.5 top-0.5 flex size-2" title="An agent is working">
+            <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
+            <span className="relative size-2 rounded-full bg-success ring-2 ring-sidebar" />
+          </span>
         ) : null}
       </span>
       <span className={cn('text-[11px] font-medium', active && 'font-semibold')}>{item.title}</span>
@@ -42,13 +47,20 @@ function RailItem({ item, active, badge }: { item: NavLink; active: boolean; bad
 export function AppRail() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
+  const live = useNavLive()
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
     <nav aria-label="Main" className="hidden w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-2.5 md:flex">
       <ShopSwitcher variant="rail" />
       {mainItems.map((item) => (
-        <RailItem key={item.title} item={item} active={isActive(String(item.url))} badge={badges[String(item.url)]} />
+        <RailItem
+          key={item.title}
+          item={item}
+          active={isActive(String(item.url))}
+          badge={badges[String(item.url)]}
+          live={live[String(item.url)]}
+        />
       ))}
       <div className="mt-auto flex flex-col items-center gap-2.5">
         {sidebarData.footerItems.map((item) => (

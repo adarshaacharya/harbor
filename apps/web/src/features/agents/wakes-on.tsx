@@ -142,7 +142,7 @@ function TeamTriggers({ agent }: { agent: AgentSummary }) {
             <Button size="sm" variant="outline" className="h-7" asChild>
               <Link to="/autopilot/new" search={{ agent: agent.id }}>
                 <Plus data-icon="inline-start" />
-                Add a trigger
+                New Autopilot job
               </Link>
             </Button>
           )

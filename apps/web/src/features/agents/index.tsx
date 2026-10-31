@@ -11,6 +11,7 @@ import { agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { initialOf, type LibraryTab } from './meta'
 import { NewAgentButton } from './new-agent'
+import { BuiltIn } from './wakes-on'
 
 /**
  * The AI that works in the shop, one row per agent: what it does, when it works, its last 7 days and its cost
@@ -110,14 +111,17 @@ function AgentList() {
                       {initialOf(a.name)}
                     </span>
                     <span className="flex min-w-0 flex-col">
-                      <span className="font-medium text-foreground">{a.name}</span>
+                      <span className="flex items-center gap-2 font-medium text-foreground">
+                        {a.name}
+                        {a.builtIn && <BuiltIn />}
+                      </span>
                       <span className="truncate text-muted-foreground">{a.job}</span>
                     </span>
                   </span>
                   <span className="truncate text-muted-foreground">{a.where}</span>
                   <span className="truncate text-foreground">{a.week}</span>
                   <span className="text-foreground tabular-nums">{formatUsd(a.costUsd)}</span>
-                  <Status on={a.on} paused={a.paused} />
+                  <Status on={a.on} paused={a.paused} working={a.working} />
                 </Link>
               )
             })}
@@ -131,11 +135,15 @@ function AgentList() {
   )
 }
 
-export function Status({ on, paused }: { on: boolean; paused?: boolean }) {
+export function Status({ on, paused, working }: { on: boolean; paused?: boolean; working?: boolean }) {
+  const live = working && !paused
   return (
     <span className={cn('inline-flex items-center gap-1.5 font-medium', on ? 'text-success' : 'text-muted-foreground')}>
-      <span className={cn('size-1.5 rounded-full', on ? 'bg-success' : 'bg-faint-foreground')} />
-      {paused ? 'Paused' : on ? 'On' : 'Off'}
+      <span className="relative flex size-1.5">
+        {live && <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />}
+        <span className={cn('relative size-1.5 rounded-full', on ? 'bg-success' : 'bg-faint-foreground')} />
+      </span>
+      {paused ? 'Paused' : live ? 'Working now' : on ? 'On' : 'Off'}
     </span>
   )
 }

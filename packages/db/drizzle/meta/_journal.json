@@ -631,6 +631,20 @@
       "when": 1793469012145,
       "tag": "0089_drop_connector_used_by",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1793470601486,
+      "tag": "0090_rename_operations_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1793470806709,
+      "tag": "0091_agent_built_in",
+      "breakpoints": true
     }
   ]
 }

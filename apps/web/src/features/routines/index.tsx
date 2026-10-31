@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { initialOf } from '@/features/agents/meta'
+import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { useAbility } from '@/hooks/use-ability'
 import { goalsQuery, routinesQuery, updateRoutine } from '@/lib/api'
@@ -35,6 +37,12 @@ export function RoutineList({
   const { data: routines, isPending } = useQuery(routinesQuery)
   const { data: chatGoals = [] } = useQuery(goalsQuery({ status: 'all', routine: 'none' }))
   const [chatsOpen, setChatsOpen] = useState(false)
+  // Which agent's jobs to show; customer follow-ups are the sales agent's.
+  const [agent, setAgent] = useState<string>('all')
+  const { agents, nameOf } = useAgents()
+  const agentOf = (r: { agentKey: string; followUp: unknown }) => (r.followUp ? 'sales' : r.agentKey)
+  const used = agents.filter((a) => routines?.some((r) => agentOf(r) === a.id))
+  const shown = (routines ?? []).filter((r) => agent === 'all' || agentOf(r) === agent)
   const chatGoalsRunning = chatGoals.filter((g) => g.status === 'active').length
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => updateRoutine(id, { enabled }),
@@ -66,10 +74,30 @@ export function RoutineList({
       )}
       {routines && routines.length > 0 && (
         <div className="flex flex-col gap-6">
+          {used.length > 1 && (
+            <fieldset aria-label="Agent" className="flex flex-wrap gap-1">
+              {[{ id: 'all', name: 'All agents' }, ...used].map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-pressed={agent === a.id}
+                  onClick={() => setAgent(a.id)}
+                  className={cn(
+                    'h-7 rounded-full px-2.5 text-xs font-medium transition-colors',
+                    agent === a.id
+                      ? 'bg-muted text-foreground'
+                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                  )}
+                >
+                  {a.name}
+                </button>
+              ))}
+            </fieldset>
+          )}
           {(
             [
-              { title: 'For you', hint: 'Reports and alerts', items: routines.filter((r) => !r.followUp) },
-              { title: 'For customers', hint: 'Follow-ups and reminders', items: routines.filter((r) => r.followUp) },
+              { title: 'For you', hint: 'Reports and alerts', items: shown.filter((r) => !r.followUp) },
+              { title: 'For customers', hint: 'Follow-ups and reminders', items: shown.filter((r) => r.followUp) },
             ] as const
           ).map((group) =>
             group.items.length === 0 && (group.title === 'For you' || chatGoals.length === 0) ? null : (
@@ -116,6 +144,12 @@ export function RoutineList({
                                   </>
                                 )}
                           </span>
+                        </span>
+                        <span className="ms-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
+                          <span className="flex size-5 items-center justify-center rounded-md bg-muted text-[10px] font-semibold text-foreground">
+                            {initialOf(nameOf(agentOf(r)))}
+                          </span>
+                          {nameOf(agentOf(r))}
                         </span>
                       </button>
                       {!r.followUp && r.recentRuns.length > 0 && (

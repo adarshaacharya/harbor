@@ -41,7 +41,7 @@ export type AssistantContext = {
   queue: { send(name: string, data: object, options?: object): Promise<unknown> }
   /** One per message from the teammate, so a bulk change can't be previewed and applied in the same turn. */
   turnId?: string
-  /** The agent they're talking to: the shop assistant, or one the owner made (same tools, its own words). */
+  /** The agent they're talking to: the operations agent, or one the owner made (same tools, its own words). */
   agentKey?: string
 }
 
@@ -584,7 +584,7 @@ const messageCustomer = createTool({
 export function shopAssistant(database: Db = getDb()) {
   return new Agent({
     id: 'shop-assistant',
-    name: 'Shop assistant',
+    name: 'Operations agent',
     instructions: async ({ requestContext }) => {
       const shop = await getWorkspace(database)
       const now = new Intl.DateTimeFormat('en-GB', {
@@ -594,7 +594,7 @@ export function shopAssistant(database: Db = getDb()) {
       }).format(new Date())
       return [
         await whoYouAre(database, agentOf(requestContext)),
-        `You are the operations assistant inside the inbox app of ${shop.name}, talking to ${String(requestContext.get('userName'))} (${String(requestContext.get('role'))}). It is ${now} (${shop.timezone}).`,
+        `You are the operations agent inside the inbox app of ${shop.name}, talking to ${String(requestContext.get('userName'))} (${String(requestContext.get('role'))}). It is ${now} (${shop.timezone}).`,
         'Answer questions about chats, customers, orders, sales and stock using your tools; never guess numbers. Be brief: a sentence or a short list.',
         'For anything that needs totals, counting, grouping, comparing periods or going through many records ("top products last week", "unpaid cash on delivery by city", "this month vs last", "repeat customers who did not order this month"), answer with one query-shop-data SQL query and answer from its rows; say in a few words what you counted (e.g. "orders not cancelled, placed 20–26 Oct"). Use the other tools for single lookups and links.',
         'For "who should I message", "who are my best customers" or "who is slipping away", use who-to-message, find-customers with a group, or customer-insights, and give each customer\'s reason. Offer to message them (message-customer, with a preview first).',
@@ -617,7 +617,7 @@ export function shopAssistant(database: Db = getDb()) {
         (await getAgentCached(database, agentOf(requestContext))).model,
       ),
     workspace: shopWorkspace(),
-    // Skills attached to the shop assistant in the library (it also follows them in Autopilot jobs).
+    // Skills attached to the operations agent in the library (it also follows them in Autopilot jobs).
     skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
     tools: {
       shopStats,

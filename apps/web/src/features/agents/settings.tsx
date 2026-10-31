@@ -1,16 +1,19 @@
 import { type AgentSummary, AI_PROVIDERS, formatUsd, updateAgentBody } from '@omni/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, Pencil } from 'lucide-react'
+import { Check, ChevronDown, Pencil } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
+import { MarkdownEditor } from '@/components/markdown-editor'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
-import { agentsQuery, aiSettingsQuery, updateAgent } from '@/lib/api'
+import { agentPromptQuery, agentsQuery, aiSettingsQuery, updateAgent } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { BuiltIn } from './wakes-on'
 
 const SHOP_MODEL = 'shop'
 const MAX_WORDS = updateAgentBody.shape.instructions.unwrap().maxLength ?? 8000
@@ -65,27 +68,32 @@ function useSave(agent: AgentSummary) {
 export function AgentInstructions({ agent }: { agent: AgentSummary }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const [text, setText] = useState(agent.instructions)
+  // Bumped on Discard so the editor reloads the saved text.
+  const [resets, setResets] = useState(0)
   const { saving, save } = useSave(agent)
-  const dirty = text !== agent.instructions
+  const dirty = text.trim() !== agent.instructions.trim()
   return (
     <section className="flex max-w-3xl flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h3 className="font-semibold text-foreground">How it should work</h3>
+        <h3 className="font-semibold text-foreground">Your instructions</h3>
         <p className="text-muted-foreground">Plain sentences. It follows these every time.</p>
       </div>
-      <Textarea
+      <MarkdownEditor
+        key={resets}
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={8}
-        maxLength={MAX_WORDS}
+        onChange={(v) => setText(v.slice(0, MAX_WORDS))}
+        minRows={6}
         disabled={!canEdit}
-        placeholder={'Keep reports short, in bullet points.\nShow money in NPR.\nWrite in Nepali if I write in Nepali.'}
+        placeholder="Keep reports short, in bullet points. Show money in NPR. Write in Nepali if I write in Nepali."
       />
       {canEdit && (
         <SaveRow
           dirty={dirty}
           saving={saving}
-          onDiscard={() => setText(agent.instructions)}
+          onDiscard={() => {
+            setText(agent.instructions)
+            setResets((n) => n + 1)
+          }}
           onSave={() => void save({ instructions: text })}
         />
       )}
@@ -272,5 +280,38 @@ export function IdentityEditor({ agent, close }: { agent: AgentSummary; close: (
         </Button>
       </div>
     </form>
+  )
+}
+
+/** The instructions the app writes for an agent, read-only, so nothing it reads is hidden. */
+export function BuiltInInstructions({ agent }: { agent: AgentSummary }) {
+  const [open, setOpen] = useState(false)
+  const { data, isPending } = useQuery({ ...agentPromptQuery(agent.id), enabled: open })
+  return (
+    <section className="flex max-w-3xl flex-col gap-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 text-start"
+        aria-expanded={open}
+      >
+        <h3 className="font-semibold text-foreground">Built-in instructions</h3>
+        <BuiltIn />
+        <ChevronDown
+          className={cn('ms-auto size-4 text-muted-foreground transition-transform', open && 'rotate-180')}
+        />
+      </button>
+      <p className="text-muted-foreground">
+        What the app tells it, with your shop’s details filled in. Your instructions come after these.
+      </p>
+      {open &&
+        (isPending ? (
+          <Skeleton className="h-40 rounded-xl" />
+        ) : (
+          <pre className="max-h-96 overflow-auto rounded-xl border bg-muted/40 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+            {data?.text || 'Set up a model in Models & keys to see them.'}
+          </pre>
+        ))}
+    </section>
   )
 }

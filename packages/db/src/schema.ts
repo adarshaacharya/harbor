@@ -682,7 +682,7 @@ export const agentStatus = pgTable(
 )
 
 /**
- * The shop's agents, one row each: who they are and what the owner set for them. Sales and the shop assistant are
+ * The shop's agents, one row each: who they are and what the owner set for them. Sales and the operations agent are
  * made on first read; their safety rules stay in code, this only adds the owner's own words and choices.
  */
 export const agents = pgTable(
@@ -697,6 +697,8 @@ export const agents = pgTable(
     job: text('job').notNull().default(''),
     /** customer: talks to customers, only safe tools. owner: works for the shop's team. */
     kind: text('kind').$type<'customer' | 'owner'>().notNull(),
+    /** Made by the app (sales, the operations agent), not by the owner: can't be renamed or removed. */
+    builtIn: boolean('built_in').notNull().default(false),
     /** The owner's own words, added to the agent's built-in prompt. */
     instructions: text('instructions').notNull().default(''),
     /** Models from the shop's provider; empty uses the shop's model. The cheap one runs Autopilot jobs. */
@@ -1260,7 +1262,7 @@ export const notifications = pgTable(
   (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
 )
 
-/** A teammate's chats with the shop assistant ("Ask your shop"), kept so they can pick one up again. Private. */
+/** A teammate's chats with the operations agent ("Ask your shop"), kept so they can pick one up again. Private. */
 export const assistantChats = pgTable(
   'assistant_chats',
   {
@@ -1409,7 +1411,7 @@ export const goalEvents = pgTable(
   (t) => [index('goal_events_goal_idx').on(t.goalId, t.createdAt)],
 )
 
-/** The shop's Telegram bot: the owner's and team's line to the shop assistant, alerts and the daily digest. */
+/** The shop's Telegram bot: the owner's and team's line to the operations agent, alerts and the daily digest. */
 export const telegramBots = pgTable('telegram_bots', {
   shopId: shopId().primaryKey(),
   tokenEncrypted: text('token_encrypted').notNull(),
@@ -1443,7 +1445,7 @@ export const telegramLinks = pgTable(
   ],
 )
 
-/** Turns of a teammate's chat with the shop assistant outside the app (Telegram), for context. */
+/** Turns of a teammate's chat with the operations agent outside the app (Telegram), for context. */
 export const assistantTurns = pgTable(
   'assistant_turns',
   {

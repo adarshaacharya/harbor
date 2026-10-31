@@ -1,6 +1,6 @@
 import type {
   AddTeammateBody,
-  AgentActivityItem,
+  AgentActivityPage,
   AgentId,
   AgentSummary,
   AiChecksBody,
@@ -445,7 +445,7 @@ export const switchCatalogSource = (id: string) =>
 export const removeCatalogSource = (id: string) =>
   request<void>(`/catalog-source?${new URLSearchParams({ id })}`, { method: 'DELETE' })
 
-/** The teammate's own chats with the shop assistant, newest first. */
+/** The teammate's own chats with the operations agent, newest first. */
 export const assistantChatsQuery = queryOptions({
   queryKey: ['assistant-chats'],
   queryFn: () => request<{ id: string; title: string; updatedAt: string }[]>('/ai/assistant/chats'),
@@ -1115,9 +1115,21 @@ export const agentsQuery = queryOptions({
 })
 /** What one agent did lately. */
 export const agentActivityQuery = (id: AgentId) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ['agents', id, 'activity'],
-    queryFn: () => request<AgentActivityItem[]>(`/agents/${id}/activity`),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      request<AgentActivityPage>(
+        `/agents/${id}/activity?${new URLSearchParams(pageParam ? { before: pageParam } : {})}`,
+      ),
+    getNextPageParam: (last) => last.next ?? undefined,
+  })
+/** The built-in instructions an agent reads (without the owner's own words). */
+export const agentPromptQuery = (id: AgentId) =>
+  queryOptions({
+    queryKey: ['agents', id, 'prompt'],
+    queryFn: () => request<{ text: string }>(`/agents/${id}/prompt`),
+    staleTime: 60_000,
   })
 /** A new agent that works for the team; returns its key. */
 export const createAgent = (body: CreateAgentBody) =>

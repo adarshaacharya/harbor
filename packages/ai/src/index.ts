@@ -6,9 +6,10 @@ import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
-import { getDb } from '@omni/db'
+import { getAgentCached, getDb } from '@omni/db'
 import { env } from '@omni/env'
 import type { Channel } from '@omni/shared'
+import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 import { connectorToolsets } from './connectors.ts'
@@ -259,6 +260,34 @@ export async function testPhotoModel(model: MastraModelConfig) {
 }
 
 /** Sends one tiny prompt to check a provider, model and key before saving them. */
+/**
+ * The built-in instructions an agent reads, as text for its Instructions tab: the prompt the app writes for it
+ * (with the shop's details filled in), without the owner's own words, which are shown and edited separately.
+ */
+export async function agentPrompt(key: string) {
+  const db = getDb()
+  const requestContext = new RequestContext()
+  // Every agent that works for the team shares the owner harness, speaking as itself.
+  const id = key === 'sales' ? 'sales-agent' : 'shop-assistant'
+  if (key !== 'sales') {
+    requestContext.set('agentKey', key)
+    requestContext.set('userName', 'you')
+    requestContext.set('role', 'owner')
+  }
+  const instructions = await getMastra().getAgentById(id).getInstructions({ requestContext })
+  const text = (Array.isArray(instructions) ? instructions : [instructions])
+    .map((m) => (typeof m === 'string' ? m : typeof m.content === 'string' ? m.content : ''))
+    .join('\n')
+  const own = (await getAgentCached(db, key)).instructions.trim()
+  const ownerSections = [await ownerWords(db, key), own ? `Instructions from the shop owner:\n${own}` : ''].filter(
+    Boolean,
+  )
+  return ownerSections
+    .reduce((t, section) => t.replace(section, ''), text)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export async function testModel(model: MastraModelConfig) {
   const requestContext = new RequestContext<{ model: MastraModelConfig }>()
   requestContext.set('model', model)

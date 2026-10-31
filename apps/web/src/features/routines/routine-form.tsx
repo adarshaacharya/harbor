@@ -347,8 +347,9 @@ export function RoutineForm({
 }) {
   const queryClient = useQueryClient()
   const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
-  // Agents that can run jobs: the shop assistant and any the owner made.
-  const jobAgents = useAgents().agents.filter((a) => a.kind === 'owner')
+  // Agents that can run jobs: the operations agent and any the owner made.
+  const { agents, nameOf } = useAgents()
+  const jobAgents = agents.filter((a) => a.kind === 'owner')
   const [more, setMore] = useState(false)
   const save = useMutation({
     mutationFn: (body: RoutineBody) =>
@@ -441,15 +442,32 @@ export function RoutineForm({
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-6">
-            <form.AppField name="name">
-              {(field) => (
-                <field.TextField
-                  label="Name"
-                  placeholder={followUp ? 'Chase unpaid orders' : 'Slow sellers'}
-                  maxLength={80}
-                />
+            {/* The agent comes first: Autopilot wakes it, and it does the job. */}
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+              {followUp ? (
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-medium text-foreground">Agent</span>
+                  <span className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-muted-foreground">
+                    {nameOf('sales')}
+                  </span>
+                </div>
+              ) : (
+                <form.AppField name="agentKey">
+                  {(field) => (
+                    <field.SelectField label="Agent" options={jobAgents.map((a) => ({ value: a.id, label: a.name }))} />
+                  )}
+                </form.AppField>
               )}
-            </form.AppField>
+              <form.AppField name="name">
+                {(field) => (
+                  <field.TextField
+                    label="Name"
+                    placeholder={followUp ? 'Chase unpaid orders' : 'Slow sellers'}
+                    maxLength={80}
+                  />
+                )}
+              </form.AppField>
+            </div>
 
             {kindLocked ? (
               <p className="-mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -782,17 +800,6 @@ export function RoutineForm({
                 </Step>
 
                 <Step n={3} title="It may">
-                  {jobAgents.length > 1 && (
-                    <form.AppField name="agentKey">
-                      {(field) => (
-                        <field.SelectField
-                          label="Done by"
-                          className="max-w-72"
-                          options={jobAgents.map((a) => ({ value: a.id, label: a.name }))}
-                        />
-                      )}
-                    </form.AppField>
-                  )}
                   <form.Field name="toolsets">
                     {(field) => (
                       <Chips
