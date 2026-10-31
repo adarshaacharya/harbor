@@ -24,6 +24,8 @@ import {
   syncCatalog,
   syncWooProduct,
   verifyWooSignature,
+  wooCheckout,
+  wooCoupon,
 } from '@omni/connectors'
 import {
   catalogSources,
@@ -294,6 +296,129 @@ check(
     ]),
   JSON.stringify(row),
 )
+
+// Coupons and website checkout, against the shop's connected store with its answers faked.
+await inShop(shop.id, async () => {
+  const [src] = await db.select().from(catalogSources)
+  if (src?.kind !== 'woocommerce') {
+    console.log('Skipped coupons and checkout: no WooCommerce store connected.')
+    return
+  }
+  const realFetch = globalThis.fetch
+  const day = 86_400_000
+  const coupons: Record<string, unknown> = {
+    save10: {
+      code: 'save10',
+      amount: '10',
+      discount_type: 'percent',
+      date_expires: null,
+      usage_count: 0,
+      usage_limit: null,
+      minimum_amount: '20',
+      maximum_amount: '0',
+      free_shipping: false,
+      email_restrictions: [],
+      product_ids: [],
+    },
+    old: {
+      code: 'old',
+      amount: '5',
+      discount_type: 'fixed_cart',
+      date_expires: new Date(Date.now() - day).toISOString(),
+      usage_count: 0,
+      usage_limit: null,
+      minimum_amount: '0',
+      maximum_amount: '0',
+      free_shipping: false,
+      email_restrictions: [],
+      product_ids: [],
+    },
+    gone: {
+      code: 'gone',
+      amount: '5',
+      discount_type: 'fixed_cart',
+      date_expires: null,
+      usage_count: 3,
+      usage_limit: 3,
+      minimum_amount: '0',
+      maximum_amount: '0',
+      free_shipping: false,
+      email_restrictions: [],
+      product_ids: [],
+    },
+  }
+  type Posted = { line_items?: unknown[]; coupon_lines?: { code: string }[]; status?: string }
+  const sent: { body: Posted | null } = { body: null }
+  const reply = (body: unknown) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'x-wp-totalpages': '1' } })
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    if (url.includes('/data/currencies/current')) return reply({ code: 'USD' })
+    if (url.includes('/coupons?code=')) {
+      const code = decodeURIComponent(url.split('code=')[1] ?? '')
+      return reply(coupons[code] ? [coupons[code]] : [])
+    }
+    if (url.endsWith('/wc/v3/orders') && init?.method === 'POST') {
+      sent.body = JSON.parse(String(init.body))
+      return reply({
+        id: 900,
+        number: '900',
+        total: '99.00',
+        currency: 'USD',
+        payment_url: 'https://example.com/pay/900',
+      })
+    }
+    return new Response('{}', { status: 404 })
+  }) as typeof fetch
+  try {
+    const ok = await wooCoupon(db, ' SAVE10 ')
+    check(
+      'a working coupon reads its discount and minimum spend from the store',
+      ok.found && ok.valid === true && ok.discount === '10% off' && Boolean(ok.minimumSpend?.includes('20')),
+      JSON.stringify(ok),
+    )
+    const expired = await wooCoupon(db, 'old')
+    check(
+      'an expired coupon says so',
+      expired.found && expired.valid === false && /expired/.test(expired.reason ?? ''),
+      JSON.stringify(expired),
+    )
+    const usedUp = await wooCoupon(db, 'gone')
+    check(
+      'a used-up coupon says so',
+      usedUp.found && usedUp.valid === false && /used up/.test(usedUp.reason ?? ''),
+      JSON.stringify(usedUp),
+    )
+    const missing = await wooCoupon(db, 'FREE100')
+    check('a made-up code is not found', !missing.found, JSON.stringify(missing))
+
+    const [v] = await db
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(products.sourceId, src.id))
+      .limit(1)
+    if (v) {
+      const out = await wooCheckout(db, {
+        items: [{ variantId: v.id, quantity: 2 }],
+        coupon: 'SAVE10',
+        customer: { name: 'Asha Rai', phone: '9800000000' },
+        note: 'eval',
+      })
+      check(
+        'website checkout creates a pending store order with the coupon, and returns the store’s link and total',
+        out.url === 'https://example.com/pay/900' &&
+          out.total === 99 &&
+          sent.body?.status === 'pending' &&
+          sent.body.coupon_lines?.[0]?.code === 'save10' &&
+          (sent.body.line_items?.length ?? 0) === 1,
+        JSON.stringify({ out, sent: sent.body }),
+      )
+    }
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
 
 await inShop(shop.id, async () => {
   if ((await db.select().from(catalogSources)).length) {

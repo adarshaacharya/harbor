@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import { RegexFilterProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
+import { hasWooStore } from '@omni/connectors'
 import {
   type AiSettingsRow,
   activeGoals,
@@ -39,6 +40,7 @@ import {
   addLabelTool,
   addNoteTool,
   assignChatTool,
+  checkCouponTool,
   checkOrdersTool,
   findOrderTool,
   handoverTool,
@@ -49,6 +51,7 @@ import {
   searchProductsTool,
   sendPaymentLinkTool,
   sendProductPhotosTool,
+  storeCheckoutTool,
   updateCustomerProfileTool,
 } from '../tools.ts'
 
@@ -147,6 +150,15 @@ async function shopInstructions(settings: AiSettingsRow) {
   parts.push(
     'Tools whose names start with "custom-" call the shop\'s own systems (couriers, stock, bookings). Use them when their description fits, answer from what they return in plain words, and never show raw data or links you were not given. If one fails, say a teammate will check.',
   )
+  if (await hasWooStore(db)) {
+    const checkout = (await getPermissions(db)).paymentLinks === 'auto'
+    parts.push(
+      'The shop also sells on its own website. Whenever the customer mentions a coupon or discount code, look it up with the check-coupon tool (find it with search_tools) before saying anything about it; never say a code works or does not without checking.' +
+        (checkout
+          ? ' If they want to pay online on the website, create it with the store-checkout tool once they confirm the items: the store’s page collects the address and payment, so don’t ask for those first. Send the link it returns and quote its total.'
+          : ''),
+    )
+  }
   if (knowledge.inline) parts.push(`Shop knowledge (answer from this):\n${knowledge.inline}`)
   else if (knowledge.titles.length) {
     parts.push(
@@ -172,10 +184,21 @@ const toolSearch = new ToolSearchProcessor({
     askOwnerTool,
     notifyWhenBackTool,
     goalDoneTool,
+    checkCouponTool,
+    storeCheckoutTool,
   },
   search: { topK: 3, autoLoad: true },
-  filter: async ({ toolName }) =>
-    toolName !== sendPaymentLinkTool.id || (await getPermissions(getDb())).paymentLinks !== 'never',
+  filter: async ({ toolName }) => {
+    const db = getDb()
+    if (toolName === sendPaymentLinkTool.id) return (await getPermissions(db)).paymentLinks !== 'never'
+    // Coupons and website checkout only exist with an online store. Checkout sends the customer straight to pay,
+    // so it is offered only when the AI may send payment links without asking.
+    if (toolName === checkCouponTool.id) return hasWooStore(db)
+    if (toolName === storeCheckoutTool.id) {
+      return (await getPermissions(db)).paymentLinks === 'auto' && (await hasWooStore(db))
+    }
+    return true
+  },
 })
 
 const salesConfig = {

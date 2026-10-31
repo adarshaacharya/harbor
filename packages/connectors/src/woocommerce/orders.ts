@@ -9,7 +9,7 @@ import {
   products,
   productVariants,
 } from '@omni/db'
-import type { CatalogPushJob } from '@omni/shared'
+import { type CatalogPushJob, formatMoney } from '@omni/shared'
 import { logCatalogEvent } from '../activity.ts'
 import { ConnectorProblem } from '../errors.ts'
 import { type WooStore, wooFetch } from './api.ts'
@@ -121,4 +121,107 @@ export async function pushWooOrder(db: Db, source: Source, job: CatalogPushJob) 
     }
     throw err
   }
+}
+
+type WooOrder = {
+  id: number
+  number: string
+  status: string
+  currency: string
+  total: string
+  date_created: string
+  date_paid: string | null
+  payment_method: string
+  payment_method_title: string
+  billing: { phone: string; email: string }
+  shipping: { city: string }
+  line_items: { name: string; quantity: number }[]
+  meta_data: { key: string; value: unknown }[]
+}
+
+/** WooCommerce's order statuses, as the customer hears them. */
+const WOO_STATUS: Record<string, string> = {
+  pending: 'waiting for payment',
+  processing: 'confirmed, being prepared',
+  'on-hold': 'on hold, waiting for the shop to check the payment',
+  completed: 'completed (sent or delivered)',
+  cancelled: 'cancelled',
+  refunded: 'refunded',
+  failed: 'payment failed',
+  draft: 'not placed yet',
+}
+
+/** What the customer may hear about a store order: no phone, email or full address. */
+export type StoreOrderView = {
+  orderNumber: number
+  status: string
+  items: string[]
+  total: string
+  payment: string
+  deliveryTown: string | null
+  placedAt: string
+  cancelReason: null
+  tracking: { courier: string | null; number: string | null; link: string | null } | null
+  /** Where the order lives, for the AI's own wording. */
+  source: 'online store'
+}
+
+/**
+ * An order placed on the shop's WooCommerce website, by its number: whose it is (phone, email) and what the
+ * customer may hear. Null without a connected store or when the store has no such order. Run inside the shop.
+ */
+export async function findWooOrder(db: Db, orderNumber: number) {
+  const [source] = await db.select().from(catalogSources).limit(1)
+  if (source?.kind !== 'woocommerce' || !source.enabled) return null
+  const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
+  let order: WooOrder | undefined
+  try {
+    order = (await wooFetch<WooOrder>(store, `orders/${orderNumber}`)).data
+  } catch (err) {
+    if (!(err instanceof ConnectorProblem && err.status === 404)) throw err
+  }
+  // Stores with custom order numbers: look it up by number instead of id.
+  if (!order || String(order.number) !== String(orderNumber)) {
+    const { data } = await wooFetch<WooOrder[]>(store, `orders?search=${orderNumber}&per_page=5`)
+    order = data.find((o) => String(o.number) === String(orderNumber))
+  }
+  if (!order) return null
+  const money = (n: string) => formatMoney(Number(n), order.currency)
+  // The Shipment Tracking extension keeps tracking in the order's meta.
+  const track = order.meta_data.find((m) => m.key === '_wc_shipment_tracking_items')?.value as
+    | {
+        tracking_provider?: string
+        custom_tracking_provider?: string
+        tracking_number?: string
+        custom_tracking_link?: string
+      }[]
+    | undefined
+  const t = track?.[0]
+  const view: StoreOrderView = {
+    orderNumber,
+    status: WOO_STATUS[order.status] ?? order.status,
+    items: order.line_items.map((l) => `${l.quantity} × ${l.name}`),
+    total: money(order.total),
+    // WooCommerce stamps date_paid when an order moves to processing, cash on delivery too; only a real
+    // online payment method counts as paid.
+    payment:
+      order.date_paid &&
+      order.payment_method &&
+      order.payment_method !== 'cod' &&
+      !/cash on delivery|\bcod\b/i.test(order.payment_method_title)
+        ? 'paid'
+        : 'not paid yet',
+    deliveryTown: order.shipping.city || null,
+    placedAt: order.date_created.slice(0, 10),
+    cancelReason: null,
+    tracking: t
+      ? {
+          courier: t.custom_tracking_provider || t.tracking_provider || null,
+          number: t.tracking_number || null,
+          link: t.custom_tracking_link || null,
+        }
+      : null,
+    source: 'online store',
+  }
+  return { phone: order.billing.phone || null, email: order.billing.email || null, view }
 }

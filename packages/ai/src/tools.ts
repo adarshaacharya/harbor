@@ -1,11 +1,12 @@
 import { createTool } from '@mastra/core/tools'
-import { refreshStoreStock } from '@omni/connectors'
+import { ConnectorProblem, findWooOrder, refreshStoreStock, wooCheckout, wooCoupon } from '@omni/connectors'
 import {
   addChatLabels,
   addShopEvent,
   and,
   autoAssign,
   checkOrder,
+  contacts,
   conversations,
   type Db,
   eq,
@@ -367,6 +368,8 @@ const orderView = z.object({
   tracking: z
     .object({ courier: z.string().nullable(), number: z.string().nullable(), link: z.string().nullable() })
     .nullable(),
+  /** Set for orders placed on the shop's website. */
+  source: z.string().optional(),
 })
 
 const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer<typeof orderView> => ({
@@ -411,22 +414,33 @@ export const checkOrdersTool = createTool({
 export const findOrderTool = createTool({
   id: 'find-order',
   description:
-    'Open an order that check-orders does not list, with its order number and the phone number given on the ' +
-    'order, both from the customer. Never guess or fill in either one yourself.',
-  inputSchema: z.object({
-    orderNumber: z.number().int().min(1),
-    phone: z.string().min(1).max(40).describe('The phone number exactly as the customer wrote it'),
-  }),
+    'Open an order that check-orders does not list, with its order number and the phone number or email given ' +
+    'on the order, all from the customer. Also finds orders placed on the shop’s website. Never guess or fill in ' +
+    'any of them yourself.',
+  inputSchema: z
+    .object({
+      orderNumber: z.number().int().min(1),
+      phone: z.string().min(1).max(40).optional().describe('The phone number exactly as the customer wrote it'),
+      email: z.string().min(3).max(200).optional().describe('The email exactly as the customer wrote it'),
+    })
+    .refine((v) => v.phone || v.email, 'Ask the customer for the phone number or email on the order'),
   outputSchema: z.object({
     found: z.boolean(),
     order: orderView.optional(),
     note: z.string().optional(),
   }),
-  execute: async ({ orderNumber, phone }, context) => {
+  execute: async ({ orderNumber, phone, email }, context) => {
     if (isTest(context)) return { found: false, note: 'Test run: orders are not opened.' }
     const db = getDb()
     const conversationId = conversationIdFrom(context)
-    const check = await checkOrder(db, { conversationId, orderNumber, phone })
+    const check = await checkOrder(db, {
+      conversationId,
+      orderNumber,
+      phone,
+      email,
+      elsewhere: (n) => findWooOrder(db, n),
+    })
+    if (check.result === 'opened-elsewhere') return { found: true, order: check.view }
     if (check.result === 'opened') {
       const [order] = await listOrders(db, { ids: [check.orderId] })
       return order ? { found: true, order: forCustomer(order) } : { found: false }
@@ -434,7 +448,7 @@ export const findOrderTool = createTool({
     if (check.result === 'no-match') {
       return {
         found: false,
-        note: `That number and phone don't match an order. Ask them to check both. ${check.triesLeft} ${check.triesLeft === 1 ? 'try' : 'tries'} left.`,
+        note: `That number and ${phone ? 'phone' : 'email'} don't match an order. Ask them to check both. ${check.triesLeft} ${check.triesLeft === 1 ? 'try' : 'tries'} left.`,
       }
     }
     await handOver(
@@ -684,5 +698,100 @@ export const addNoteTool = createTool({
     if (user)
       await notifyUsers(db, [user.id], { kind: 'mention', conversationId, actorType: 'ai', body: text.slice(0, 200) })
     return { ok: true }
+  },
+})
+
+export const checkCouponTool = createTool({
+  id: 'check-coupon',
+  description:
+    'Check a coupon code the customer mentions against the online store: whether it works, how much it takes ' +
+    'off, minimum spend and expiry. Never say a code works, or how much it gives, without checking it here.',
+  inputSchema: z.object({ code: z.string().min(1).max(60).describe('The code exactly as the customer wrote it') }),
+  outputSchema: z.object({
+    found: z.boolean(),
+    valid: z.boolean().optional(),
+    reason: z.string().optional(),
+    discount: z.string().optional(),
+    minimumSpend: z.string().optional(),
+    maximumSpend: z.string().optional(),
+    expires: z.string().optional(),
+    freeShipping: z.boolean().optional(),
+    onlySomeProducts: z.boolean().optional(),
+    onlySomeCustomers: z.boolean().optional(),
+    note: z.string().optional(),
+  }),
+  execute: async ({ code }, context) => {
+    if (isTest(context)) return { found: false, note: 'Test run: coupons are not checked.' }
+    try {
+      return await wooCoupon(getDb(), code)
+    } catch (err) {
+      if (err instanceof ConnectorProblem) return { found: false, note: `Couldn’t check it: ${err.message}` }
+      throw err
+    }
+  },
+})
+
+export const storeCheckoutTool = createTool({
+  id: 'store-checkout',
+  description:
+    'When the customer wants to pay online on the shop’s website, create their order in the online store (with ' +
+    'their coupon, if any) and get the store’s payment link and final total. Send the link as is and quote the ' +
+    'total it returns. Only after the customer confirmed the items.',
+  inputSchema: z.object({
+    items: z
+      .array(
+        z.object({
+          variantId: z.string().describe('variantId from search-products'),
+          quantity: z.number().int().min(1).max(99),
+        }),
+      )
+      .min(1)
+      .max(20),
+    coupon: z.string().max(60).optional().describe('A code check-coupon said works'),
+  }),
+  outputSchema: z.object({
+    ok: z.boolean(),
+    url: z.string().optional(),
+    total: z.string().optional(),
+    totalAmount: z.number().optional(),
+    orderNumber: z.string().optional(),
+    note: z.string().optional(),
+    error: z.string().optional(),
+  }),
+  execute: async ({ items, coupon }, context) => {
+    if (isTest(context)) return { ok: true, url: 'https://example.com/checkout/test', total: 'NPR 0' }
+    const db = getDb()
+    const conversationId = conversationIdFrom(context)
+    const contactId = fromContext(context, 'contactId')
+    const [contact] = await db
+      .select({ name: contacts.name, phone: contacts.phone, email: contacts.email })
+      .from(contacts)
+      .where(eq(contacts.id, contactId))
+    try {
+      const order = await wooCheckout(db, {
+        items,
+        coupon,
+        customer: contact ?? {},
+        note: 'Started in a chat; the customer pays on the website.',
+      })
+      const total = formatMoney(order.total, order.currency)
+      await logAiActivity(db, {
+        conversationId,
+        kind: 'payment_link',
+        summary: `Website checkout for store order #${order.orderNumber}${coupon ? ` with ${coupon}` : ''}`,
+        data: { orderNumber: Number(order.orderNumber), total: order.total, currency: order.currency },
+      })
+      return {
+        ok: true,
+        url: order.url,
+        total,
+        totalAmount: order.total,
+        orderNumber: order.orderNumber,
+        ...(order.skipped ? { note: `${order.skipped} item(s) aren’t sold on the website and were left out.` } : {}),
+      }
+    } catch (err) {
+      if (err instanceof ConnectorProblem) return { ok: false, error: err.message }
+      throw err
+    }
   },
 })

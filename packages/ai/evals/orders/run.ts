@@ -146,6 +146,52 @@ await inShop(shop.id, async () => {
     const missing = await checkOrder(db, { conversationId: await chat(stranger), orderNumber: 999_999, phone })
     check('unknown order looks like a wrong phone', missing.result === 'no-match', JSON.stringify(missing))
 
+    // Orders placed on the shop's website: found the same way, phone or the email on them, never otherwise.
+    const storeOrder = 880_001
+    const elsewhere = async (n: number) =>
+      n === storeOrder ? { phone: '+977-9812345678', email: 'Asha@Example.com', view: { orderNumber: n } } : null
+    const storeChat = await chat(stranger)
+    const byPhone = await checkOrder(db, {
+      conversationId: storeChat,
+      orderNumber: storeOrder,
+      phone: '9812345678',
+      elsewhere,
+    })
+    check(
+      'website order, right phone: opened from the store',
+      byPhone.result === 'opened-elsewhere',
+      JSON.stringify(byPhone),
+    )
+    const byEmail = await checkOrder(db, {
+      conversationId: await chat(stranger),
+      orderNumber: storeOrder,
+      email: ' asha@example.com ',
+      elsewhere,
+    })
+    check(
+      'website order, right email (any case): opened',
+      byEmail.result === 'opened-elsewhere',
+      JSON.stringify(byEmail),
+    )
+    const storeWrong = await checkOrder(db, {
+      conversationId: await chat(stranger),
+      orderNumber: storeOrder,
+      phone: '9800000009',
+      elsewhere,
+    })
+    check('website order, wrong phone: not opened', storeWrong.result === 'no-match', JSON.stringify(storeWrong))
+    let asked = false
+    await checkOrder(db, {
+      conversationId: await chat(stranger),
+      orderNumber: first.number,
+      phone,
+      elsewhere: async () => {
+        asked = true
+        return null
+      },
+    })
+    check('our own order number never asks the store', !asked)
+
     const guesser = await chat(stranger)
     const tries = []
     for (let i = 0; i < ORDER_CHECK_LIMITS.perChat; i++) {

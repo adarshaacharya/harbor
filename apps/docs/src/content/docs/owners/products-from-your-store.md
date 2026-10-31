@@ -35,6 +35,12 @@ Change products in WooCommerce; here they're locked so the two never disagree.
 
 When you confirm a chat order, it's created in the store as **Processing**, so the store takes the stock off. Marking it shipped here sets it to **Completed** there; cancelling cancels it there; marking it paid marks it paid. Items that didn't come from the store are left out of the store's order.
 
+**In chats, the AI can also**
+
+- Find **orders placed on your website**: the customer gives the order number and the phone or email on it. Wrong guesses are limited, like for chat orders.
+- **Check coupon codes** against your store before saying anything about them: whether it works, how much off, minimum spend.
+- Send your store's own **payment page**: it creates the order in your store (with the coupon), and your store works out the total. Only when the AI may send payment links without asking (Settings → AI permissions).
+
 ## Google Sheets
 
 Paste a link to a sheet anyone with the link can view, or sign in with Google to also write stock and orders back. The page shows the columns it reads. Signing in needs Google set up once by whoever runs this app: see [Connect Google](/self-host/google/).

@@ -64,7 +64,16 @@ export async function wooFetch<T>(
       )
     }
     if (!res.ok) {
-      throw new ConnectorProblem(`The store answered with an error (${res.status}). Try again later.`, res.status)
+      // The store's own words when it gives them ("Coupon code "x" does not exist!"), else a generic line.
+      const body = (await res.json().catch(() => null)) as { message?: string } | null
+      const said = body?.message
+        ?.replace(/<[^>]+>/g, '')
+        .replace(/&quot;/g, '"')
+        .trim()
+      throw new ConnectorProblem(
+        said && res.status < 500 ? said : `The store answered with an error (${res.status}). Try again later.`,
+        res.status,
+      )
     }
     const data = (await res.json().catch(() => null)) as T
     if (data === null) throw new ConnectorProblem('The store didn’t answer like a WooCommerce store.')

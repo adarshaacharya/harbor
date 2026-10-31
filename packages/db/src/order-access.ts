@@ -60,8 +60,13 @@ export async function ordersForChat(
   return listOrders(db, { ids: [...ids], limit })
 }
 
-export type OrderCheck =
+/** An order kept somewhere else (the shop's online store), found by its number: who it belongs to, and its view. */
+export type OrderElsewhere<T> = { phone: string | null; email: string | null; view: T }
+
+export type OrderCheck<T = unknown> =
   | { result: 'opened'; orderId: string }
+  /** Found in the shop's online store instead; `view` is what the customer may hear. */
+  | { result: 'opened-elsewhere'; view: T }
   | { result: 'no-match'; triesLeft: number }
   /** This chat used up its tries. */
   | { result: 'too-many-tries' }
@@ -72,10 +77,23 @@ export type OrderCheck =
  * Tries to open an order for a chat with its number and the phone on it. A missing order and a wrong phone look
  * the same to the customer, so order numbers can't be fished for. The team hears when an order gets locked.
  */
-export async function checkOrder(
+export async function checkOrder<T = unknown>(
   db: Db,
-  { conversationId, orderNumber, phone }: { conversationId: string; orderNumber: number; phone: string },
-): Promise<OrderCheck> {
+  {
+    conversationId,
+    orderNumber,
+    phone,
+    email,
+    elsewhere,
+  }: {
+    conversationId: string
+    orderNumber: number
+    phone?: string
+    email?: string
+    /** Looks the number up in the shop's online store when it isn't one of ours. */
+    elsewhere?: (orderNumber: number) => Promise<OrderElsewhere<T> | null>
+  },
+): Promise<OrderCheck<T>> {
   const { perChat, perOrder, hours } = ORDER_CHECK_LIMITS
   const since = new Date(Date.now() - hours * 3_600_000)
   const failures = async (where: ReturnType<typeof eq>) => {
@@ -96,9 +114,16 @@ export async function checkOrder(
     .select({ id: orders.id, phone: orders.phone })
     .from(orders)
     .where(eq(orders.number, orderNumber))
-  const matched = Boolean(order && samePhone(order.phone, phone))
+  // Not one of ours: maybe the shop's online store has it. It must match the same way: phone, or the email on it.
+  const store = !order && elsewhere ? await elsewhere(orderNumber).catch(() => null) : null
+  const sameEmail = (a: string | null | undefined) =>
+    Boolean(email && a && a.trim().toLowerCase() === email.trim().toLowerCase())
+  const matched = order
+    ? Boolean(phone && samePhone(order.phone, phone))
+    : Boolean(store && ((phone && samePhone(store.phone, phone)) || sameEmail(store.email)))
   await db.insert(orderChecks).values({ conversationId, orderNumber, orderId: order?.id ?? null, matched })
   if (order && matched) return { result: 'opened', orderId: order.id }
+  if (store && matched) return { result: 'opened-elsewhere', view: store.view }
 
   if (order && numberFails + 1 === perOrder) {
     await notifyTeam(db, {
