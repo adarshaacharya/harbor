@@ -47,6 +47,8 @@ import {
 import { cn } from '@/lib/utils'
 import { SettingsBox } from '../components/content-section'
 import { ActivityFeed, SourceStats } from './activity-feed'
+import { useReplaceConfirm } from './replace-confirm'
+import { SavedOrNew } from './saved-source'
 import { Preview, sheetStatus } from './sheet-page'
 
 export function Title({ logo = wooLogo, name = 'WooCommerce' }: { logo?: string; name?: string }) {
@@ -63,6 +65,7 @@ export function WooCommercePage() {
   const { data, isPending } = useQuery(catalogSourceQuery)
   const source = data?.source
   const connected = source?.kind === 'woocommerce' ? source : null
+  const saved = data?.saved.find((s) => s.kind === 'woocommerce')
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-2">
@@ -118,6 +121,12 @@ export function WooCommercePage() {
               <ActivityFeed syncing={connected.syncing} action={<SyncButton syncing={connected.syncing} />} />
             </div>
           </div>
+        ) : saved ? (
+          <SavedOrNew source={saved} name="WooCommerce">
+            <StoreForm
+              replacing={source ? (source.kind === 'shopify' ? 'your Shopify store' : 'your Google Sheet') : null}
+            />
+          </SavedOrNew>
         ) : (
           <StoreForm
             replacing={source ? (source.kind === 'shopify' ? 'your Shopify store' : 'your Google Sheet') : null}
@@ -318,6 +327,7 @@ function StoreForm({
   const body = { url, key, secret }
   const parsed = wooConnectBody.safeParse(body)
   const check = useMutation({ mutationFn: () => previewWooStore(body), onSuccess: setPreview })
+  const replace = useReplaceConfirm('WooCommerce')
   const save = useMutation({
     mutationFn: () => connectWooStore(body),
     onSuccess: (next) => {
@@ -348,6 +358,7 @@ function StoreForm({
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
+      {replace.dialog}
       {replacing && (
         <p className="flex gap-1.5 text-warning-foreground">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -433,7 +444,10 @@ function StoreForm({
           busy={false}
           onTab={() => undefined}
           action={
-            <Button disabled={save.isPending || preview.products === 0} onClick={() => save.mutate()}>
+            <Button
+              disabled={save.isPending || preview.products === 0}
+              onClick={() => replace.confirm(() => save.mutate())}
+            >
               {save.isPending && <Spinner data-icon="inline-start" />}
               {current ? 'Use these keys' : 'Connect store'}
             </Button>

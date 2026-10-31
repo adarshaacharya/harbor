@@ -24,3 +24,14 @@ Open `PUBLIC_URL`. A fresh install starts setup, and whoever creates the first a
 ## Check it
 
 **Settings → System** shows whether the database, worker, sandbox, file storage and email are working, and what to do when one isn't.
+
+## Reach it from the internet while testing
+
+Stores (WooCommerce webhooks) and channels (WhatsApp, Instagram, Messenger) call this app, so it needs a public address. To try that from your own computer without a server, use a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/):
+
+```sh
+brew install cloudflared            # or see Cloudflare's downloads page
+cloudflared tunnel --url http://localhost:3000   # the server, where stores and channels call in
+```
+
+It prints an address like `https://random-words.trycloudflare.com`. In `.env`, set `PUBLIC_URL` to it and `TRUST_PROXY=true`, then restart. The address changes every time the tunnel starts, so reconnect your store afterwards to point its webhooks at the new one. For a lasting address, use a named Cloudflare Tunnel or a real server.

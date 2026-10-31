@@ -37,7 +37,11 @@ export function SettingsConnectors() {
   const { data: catalog, isPending: catalogPending } = useQuery(catalogSourceQuery)
   const source = catalog?.source
   const products = PRODUCT_SOURCES.find((p) => p.kinds.includes(source?.kind ?? ''))
-  const connectedCount = (source ? 1 : 0) + connectors.length + (apis.length ? 1 : 0)
+  const saved = (catalog?.saved ?? []).flatMap((s) => {
+    const kind = PRODUCT_SOURCES.find((p) => p.kinds.includes(s.kind))
+    return kind ? [{ source: s, kind }] : []
+  })
+  const connectedCount = (source ? 1 : 0) + saved.length + connectors.length + (apis.length ? 1 : 0)
 
   return (
     <ContentSection title="Connectors" desc="Bring in your products and the tools your shop already uses.">
@@ -57,6 +61,15 @@ export function SettingsConnectors() {
                   status={source.lastError ? 'broken' : 'on'}
                 />
               )}
+              {saved.map(({ source: s, kind }) => (
+                <LinkRow
+                  key={s.id}
+                  to={kind.to}
+                  icon={<img src={kind.logo} alt="" className="h-4.5 opacity-60" />}
+                  title={kind.name}
+                  hint="Products · saved, not in use"
+                />
+              ))}
               {connectors.map((c) => (
                 <ConnectorRow key={c.id} connector={c} />
               ))}
@@ -82,7 +95,7 @@ export function SettingsConnectors() {
               {source ? 'One at a time: connecting another replaces the current one.' : 'Sell what you already list.'}
             </p>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {PRODUCT_SOURCES.filter((p) => p !== products).map((p) => (
+              {PRODUCT_SOURCES.filter((p) => p !== products && !saved.some((s) => s.kind === p)).map((p) => (
                 <AddCard
                   key={p.name}
                   to={p.to}

@@ -62,6 +62,8 @@ import {
 import { cn } from '@/lib/utils'
 import { SettingsBox } from '../components/content-section'
 import { pickSpreadsheet } from './google-picker'
+import { useReplaceConfirm } from './replace-confirm'
+import { SavedOrNew } from './saved-source'
 import { Runs } from './sync-history'
 
 /** "142 products · synced 3 min ago", or what it's doing now. */
@@ -92,6 +94,8 @@ export function SheetPage() {
   // A connected store has its own page; here it only means connecting a sheet replaces it.
   const store = data?.source?.kind === 'woocommerce' || data?.source?.kind === 'shopify'
   const source = store ? null : data?.source
+  // A sheet saved from before (switched off when a store took over), or Google signed in with no sheet picked yet.
+  const saved = data?.saved.find((s) => s.kind === 'google_sheets' || s.kind === 'sheet_link')
   // Google sends the owner back with ?error= when connecting didn't work.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -124,7 +128,16 @@ export function SheetPage() {
         )}
       </div>
       {!isPending &&
-        (!source ? (
+        (!source && saved && !saved.spreadsheetId ? (
+          <section className="flex flex-col gap-2.5">
+            <h3 className="text-[13px] font-semibold text-foreground">Choose your products sheet</h3>
+            <SheetPicker />
+          </section>
+        ) : !source && saved ? (
+          <SavedOrNew source={saved} name="a sheet">
+            <Connect ready={Boolean(data?.googleReady)} />
+          </SavedOrNew>
+        ) : !source ? (
           <>
             {store && (
               <p className="flex gap-1.5 text-warning-foreground">
@@ -336,6 +349,7 @@ function LinkForm({ onDone }: { onDone?: () => void }) {
     mutationFn: () => previewSheetLink(url.trim()),
     onSuccess: (data) => setPreview({ url: url.trim(), data }),
   })
+  const replace = useReplaceConfirm('a sheet')
   const save = useMutation({
     mutationFn: () => connectSheetLink(url.trim()),
     onSuccess: (next) => {
@@ -350,6 +364,7 @@ function LinkForm({ onDone }: { onDone?: () => void }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {replace.dialog}
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
@@ -384,7 +399,10 @@ function LinkForm({ onDone }: { onDone?: () => void }) {
           busy={false}
           onTab={() => undefined}
           action={
-            <Button disabled={save.isPending || shown.products === 0} onClick={() => save.mutate()}>
+            <Button
+              disabled={save.isPending || shown.products === 0}
+              onClick={() => replace.confirm(() => save.mutate())}
+            >
               {save.isPending && <Spinner data-icon="inline-start" />}
               Use this sheet
             </Button>
@@ -583,6 +601,7 @@ function SheetPicker({ onDone }: { onDone?: () => void }) {
     },
     onSuccess: (next) => next && setPicked(next),
   })
+  const replace = useReplaceConfirm('a sheet')
   const save = useMutation({
     mutationFn: () => pickGoogleSheet({ spreadsheetId: picked?.id ?? '', tab: picked?.preview.tab }),
     onSuccess: (next) => {
@@ -596,6 +615,7 @@ function SheetPicker({ onDone }: { onDone?: () => void }) {
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">
+      {replace.dialog}
       <div className="flex gap-2">
         <Button variant={picked ? 'outline' : 'default'} disabled={open.isPending} onClick={() => open.mutate()}>
           {open.isPending && <Spinner data-icon="inline-start" />}
@@ -615,7 +635,10 @@ function SheetPicker({ onDone }: { onDone?: () => void }) {
           onTab={(name) => tab.mutate(name)}
           busy={tab.isPending}
           action={
-            <Button disabled={save.isPending || picked.preview.products === 0} onClick={() => save.mutate()}>
+            <Button
+              disabled={save.isPending || picked.preview.products === 0}
+              onClick={() => replace.confirm(() => save.mutate())}
+            >
               {save.isPending && <Spinner data-icon="inline-start" />}
               Use this sheet
             </Button>

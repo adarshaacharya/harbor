@@ -2331,6 +2331,8 @@ export type CatalogSourceItem = {
   instantUpdates: boolean
   /** A connected store's consumer key by its ends ("ck_…6217"), so the owner can tell which key it is. */
   keyHint: string | null
+  /** The one products come from now. Others are saved switched off, ready to use again. */
+  inUse: boolean
   lastSyncAt: string | null
   lastError: string | null
   /** Products it currently shows to the AI. */
@@ -2339,7 +2341,12 @@ export type CatalogSourceItem = {
 }
 
 /** The Products connector: whether this install can connect Google, and the shop's connection. */
-export type CatalogState = { googleReady: boolean; source: CatalogSourceItem | null }
+export type CatalogState = {
+  googleReady: boolean
+  source: CatalogSourceItem | null
+  /** Sources connected before and switched off, keys kept. */
+  saved: CatalogSourceItem[]
+}
 
 /** An input the AI fills in when it calls a custom tool. */
 export const aiToolParam = z.object({

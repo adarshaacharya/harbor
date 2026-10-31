@@ -92,7 +92,7 @@ export function orderRow(order: OrderRow, items: ItemRow[]) {
  * the shop. Throws so the job is retried; a ConnectorProblem is also shown on the sheet's page.
  */
 export async function pushOrder(db: Db, job: CatalogPushJob) {
-  const [source] = await db.select().from(catalogSources).limit(1)
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind === 'woocommerce' && source.externalId && source.enabled) return pushWooOrder(db, source, job)
   if (source?.kind !== 'google_sheets' || !source.externalId || !source.enabled) return
   const [order] = await db.select().from(orders).where(eq(orders.id, job.orderId))

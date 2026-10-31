@@ -421,6 +421,12 @@ export const changeCatalogSettings = (body: z.input<typeof catalogSettingsBody>)
   request<CatalogState>('/catalog-source', { method: 'PATCH', body: JSON.stringify(body) })
 export const syncSheet = () => request<CatalogState>('/catalog-source/sync', { method: 'POST' })
 export const disconnectSheet = () => request<void>('/catalog-source', { method: 'DELETE' })
+/** Uses a saved, switched-off products source again. */
+export const switchCatalogSource = (id: string) =>
+  request<CatalogState>(`/catalog-source/switch/${id}`, { method: 'POST' })
+/** Deletes a saved products source and its keys. */
+export const removeCatalogSource = (id: string) =>
+  request<void>(`/catalog-source?${new URLSearchParams({ id })}`, { method: 'DELETE' })
 
 /** The teammate's own chats with the shop assistant, newest first. */
 export const assistantChatsQuery = queryOptions({

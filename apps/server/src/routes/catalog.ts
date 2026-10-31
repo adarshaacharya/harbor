@@ -35,6 +35,7 @@ import {
   encryptSecret,
   eq,
   getWorkspace,
+  inArray,
   lt,
   sql,
 } from '@omni/db'
@@ -64,6 +65,8 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 type Source = typeof catalogSources.$inferSelect
+
+const SHEET_KINDS: Source['kind'][] = ['google_sheets', 'sheet_link']
 
 /** Activity lines per page. */
 const PAGE_SIZE = 50
@@ -142,22 +145,80 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           : row.kind === 'shopify'
             ? keyHint(shopifyCredentials(row).token ?? shopifyCredentials(row).clientId ?? '')
             : null,
+      inUse: row.enabled,
       lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
       lastError: row.lastError,
       products: rows[0]?.products ?? 0,
       syncing: rows[0]?.syncing ?? false,
     }
   }
-  const current = async () => (await db.select().from(catalogSources).limit(1))[0]
-  // Before a source is replaced or removed: give Google's access back, or take our webhooks out of the store.
+  // The source in use. Others the shop connected before stay saved, switched off, so switching back takes one click.
+  const current = async () =>
+    (await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1))[0]
+  // The shop's saved connection of this kind, in use or not. A pasted link and Google are both "the sheet".
+  const rowOf = async (kind: Source['kind']) => {
+    const kinds: Source['kind'][] = kind === 'google_sheets' || kind === 'sheet_link' ? SHEET_KINDS : [kind]
+    return (await db.select().from(catalogSources).where(inArray(catalogSources.kind, kinds)).limit(1))[0]
+  }
+  // Takes our webhooks out of a store: before switching away from it or changing its keys.
+  const unhook = async (row: Source) => {
+    const creds = row.kind === 'woocommerce' ? wooCredentials(row) : null
+    if (!creds?.webhooks) return
+    await removeWooWebhooks(creds, creds.webhooks.ids)
+    const { webhooks: _, ...rest } = creds
+    await db
+      .update(catalogSources)
+      .set({ credentialsEncrypted: encryptSecret(JSON.stringify(rest)) })
+      .where(eq(catalogSources.id, row.id))
+  }
+  // Before a source is removed for good (or replaced by another of its kind): also give Google's access back.
   const release = async (row: Source) => {
     if (row.kind === 'google_sheets') await revokeGoogle(row)
-    const creds = row.kind === 'woocommerce' ? wooCredentials(row) : null
-    if (creds?.webhooks) await removeWooWebhooks(creds, creds.webhooks.ids)
+    await unhook(row)
+  }
+  /**
+   * Puts `row` in use. The one in use before is switched off with its keys kept: our webhooks leave its store and
+   * its products are hidden until it's used again (a sync then shows them again).
+   */
+  const switchTo = async (row: Source) => {
+    const old = await current()
+    if (old && old.id !== row.id) {
+      await unhook(old)
+      await db.update(catalogSources).set({ enabled: false }).where(eq(catalogSources.id, old.id))
+      await db.execute(sql`update products set active = false,
+        sync_state = coalesce(sync_state, '{"hash":"","imageUrls":[]}'::jsonb) || '{"removed":true}'::jsonb
+        where source_id = ${old.id} and active`)
+      await logCatalogEvent(db, {
+        sourceId: old.id,
+        kind: 'connection',
+        title: 'Switched off',
+        detail: 'Keys kept, so you can switch back',
+      })
+    }
+    if (!row.enabled) await db.update(catalogSources).set({ enabled: true }).where(eq(catalogSources.id, row.id))
+  }
+  // Saves a connection (its kind's old keys are replaced) and puts it in use.
+  const save = async (values: Omit<typeof catalogSources.$inferInsert, 'shopId'>) => {
+    const existing = await rowOf(values.kind ?? 'google_sheets')
+    if (existing) await (existing.kind === values.kind ? unhook(existing) : release(existing))
+    const [row] = existing
+      ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
+      : await db
+          .insert(catalogSources)
+          .values({ ...values, enabled: false })
+          .returning()
+    if (!row) throw new Error('Could not save the products source')
+    await switchTo(row)
+    return { row, existing }
   }
   const state = async (): Promise<CatalogState> => {
-    const row = await current()
-    return { googleReady: googleReady(), source: row ? await toItem(row) : null }
+    const rows = await db.select().from(catalogSources)
+    const row = rows.find((r) => r.enabled)
+    return {
+      googleReady: googleReady(),
+      source: row ? await toItem(row) : null,
+      saved: await Promise.all(rows.filter((r) => !r.enabled).map(toItem)),
+    }
   }
   const queue = (sourceId: string) =>
     boss.send(QUEUES.catalogSync, { sourceId, trigger: 'manual' } satisfies CatalogSyncJob, {
@@ -200,12 +261,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         tab: null,
         lastError: null,
       }
-      const existing = await current()
-      if (existing) await release(existing)
-      const [row] = existing
-        ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
-        : await db.insert(catalogSources).values(values).returning()
-      if (!row) return c.json({ error: 'Could not save' }, 500)
+      const { row, existing } = await save(values)
       const webhooks = await addInstantUpdates(store, row.id)
       if (webhooks) {
         await db
@@ -216,7 +272,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       await logCatalogEvent(db, {
         sourceId: row.id,
         kind: 'connection',
-        title: existing?.kind === 'woocommerce' ? 'Keys changed' : 'Store connected',
+        title: existing?.enabled ? 'Keys changed' : 'Store connected',
         detail: webhooks
           ? `${values.title} · changes arrive within seconds`
           : `${values.title} · changes arrive every 15 minutes`,
@@ -262,16 +318,11 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         tab: null,
         lastError: null,
       }
-      const existing = await current()
-      if (existing) await release(existing)
-      const [row] = existing
-        ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
-        : await db.insert(catalogSources).values(values).returning()
-      if (!row) return c.json({ error: 'Could not save' }, 500)
+      const { row, existing } = await save(values)
       await logCatalogEvent(db, {
         sourceId: row.id,
         kind: 'connection',
-        title: existing?.kind === 'shopify' ? 'Keys changed' : 'Store connected',
+        title: existing?.enabled ? 'Keys changed' : 'Store connected',
         detail: `${shop.name} · changes arrive every 15 minutes`,
       })
       await queue(row.id)
@@ -343,12 +394,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         tab: null,
         lastError: null,
       }
-      const existing = await current()
-      if (existing) await release(existing)
-      const [row] = existing
-        ? await db.update(catalogSources).set(values).where(eq(catalogSources.id, existing.id)).returning()
-        : await db.insert(catalogSources).values(values).returning()
-      if (!row) return c.json({ error: 'Could not save' }, 500)
+      const { row } = await save(values)
       await queue(row.id)
       return c.json(await state())
     })
@@ -378,7 +424,8 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
     try {
       const { refreshToken, email } = await exchangeGoogleCode(code)
-      const existing = await current()
+      // Saved switched off until a sheet is picked, so a store in use keeps selling meanwhile.
+      const existing = await rowOf('google_sheets')
       if (existing) {
         await release(existing)
         // Switching from a pasted link keeps the sheet picked only if it's a Google one we can open; else pick again.
@@ -393,7 +440,9 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           })
           .where(eq(catalogSources.id, existing.id))
       } else {
-        await db.insert(catalogSources).values({ credentialsEncrypted: encryptSecret(refreshToken), account: email })
+        await db
+          .insert(catalogSources)
+          .values({ credentialsEncrypted: encryptSecret(refreshToken), account: email, enabled: false })
       }
       return c.redirect(PAGE)
     } catch (err) {
@@ -405,20 +454,20 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   // What the browser needs to open Google's picker.
   app.get('/google/picker', can('update', 'Workspace'), async (c) => {
-    const row = await current()
+    const row = await rowOf('google_sheets')
     if (row?.kind !== 'google_sheets') return c.json({ error: 'Connect Google first' }, 404)
     return guarded(c, async () => c.json(await googlePickerConfig(row)))
   })
 
   app.post('/google/preview', can('update', 'Workspace'), zValidator('json', pickSheetBody), async (c) => {
-    const row = await current()
+    const row = await rowOf('google_sheets')
     if (row?.kind !== 'google_sheets') return c.json({ error: 'Connect Google first' }, 404)
     return guarded(c, async () => c.json(await previewGoogleSheet(row, c.req.valid('json'))))
   })
 
   // Uses the picked sheet (and tab) for products, then syncs.
   app.put('/sheet', can('update', 'Workspace'), zValidator('json', pickSheetBody), async (c) => {
-    const row = await current()
+    const row = await rowOf('google_sheets')
     if (row?.kind !== 'google_sheets') return c.json({ error: 'Connect Google first' }, 404)
     const pick = c.req.valid('json')
     return guarded(c, async () => {
@@ -429,6 +478,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         .where(eq(catalogSources.id, row.id))
         .returning()
       if (!updated) return c.json({ error: 'Connect Google first' }, 404)
+      await switchTo(updated)
       await queue(updated.id)
       return c.json(await state())
     })
@@ -451,9 +501,33 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json({ ...next, source: next.source && { ...next.source, syncing: true } })
   })
 
-  // Google's access is revoked; products stay and can be edited here again.
+  // Uses a saved source again: the one in use is switched off (kept), and this one syncs now.
+  app.post('/switch/:id', can('update', 'Workspace'), async (c) =>
+    guarded(c, async () => {
+      const [row] = await db
+        .select()
+        .from(catalogSources)
+        .where(eq(catalogSources.id, c.req.param('id')))
+      if (!row) return c.json({ error: 'Not found' }, 404)
+      await switchTo(row)
+      const webhooks = row.kind === 'woocommerce' ? await addInstantUpdates(wooCredentials(row), row.id) : undefined
+      if (webhooks) {
+        await db
+          .update(catalogSources)
+          .set({ credentialsEncrypted: encryptSecret(JSON.stringify({ ...wooCredentials(row), webhooks })) })
+          .where(eq(catalogSources.id, row.id))
+      }
+      await logCatalogEvent(db, { sourceId: row.id, kind: 'connection', title: 'Switched back on', detail: row.title })
+      await queue(row.id)
+      return c.json(await state())
+    }),
+  )
+
+  // Removed for good, with its keys (Google's access is revoked); its products stay and can be edited here again.
+  // Without ?id, the source in use.
   app.delete('/', can('update', 'Workspace'), async (c) => {
-    const row = await current()
+    const id = c.req.query('id')
+    const [row] = id ? await db.select().from(catalogSources).where(eq(catalogSources.id, id)) : [await current()]
     if (row) {
       await release(row)
       await db.delete(catalogSources).where(eq(catalogSources.id, row.id))

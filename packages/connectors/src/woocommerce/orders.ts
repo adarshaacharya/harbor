@@ -171,7 +171,7 @@ export type StoreOrderView = {
  * customer may hear. Null without a connected store or when the store has no such order. Run inside the shop.
  */
 export async function findWooOrder(db: Db, orderNumber: number) {
-  const [source] = await db.select().from(catalogSources).limit(1)
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind !== 'woocommerce' || !source.enabled) return null
   const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
   let order: WooOrder | undefined
@@ -231,7 +231,7 @@ export async function findWooOrder(db: Db, orderNumber: number) {
  * automatically, else only recorded in the store (the owner pays it back). The store restocks the items.
  */
 export async function wooRefund(db: Db, input: { storeOrderId: number; amount: number; reason: string }) {
-  const [source] = await db.select().from(catalogSources).limit(1)
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind !== 'woocommerce' || !source.enabled) throw new ConnectorProblem('No online store is connected.')
   const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
   const body = { amount: input.amount.toFixed(2), reason: input.reason.slice(0, 200) }

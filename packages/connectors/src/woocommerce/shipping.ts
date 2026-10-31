@@ -1,4 +1,4 @@
-import { catalogSources, type Db, decryptSecret } from '@omni/db'
+import { catalogSources, type Db, decryptSecret, eq } from '@omni/db'
 import { formatMoney } from '@omni/shared'
 import { type WooStore, wooFetch } from './api.ts'
 
@@ -44,7 +44,7 @@ const area = (l: Location) =>
  * Run inside the shop.
  */
 export async function wooDeliveryZones(db: Db): Promise<DeliveryZone[] | null> {
-  const [source] = await db.select().from(catalogSources).limit(1)
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind !== 'woocommerce' || !source.enabled) return null
   const hit = cache.get(source.id)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.zones

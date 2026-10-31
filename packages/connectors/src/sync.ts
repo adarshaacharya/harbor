@@ -422,7 +422,7 @@ const LIVE_STOCK_MS = 5000
  */
 export async function refreshStoreStock(db: Db, variantIds: string[]) {
   if (variantIds.length === 0) return
-  const [source] = await db.select().from(catalogSources).limit(1)
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (!source || !isStore(source) || !source.enabled) return
   const rows = await db
     .selectDistinct({ externalId: products.externalId })

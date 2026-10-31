@@ -16,6 +16,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { catalogRunsQuery, catalogSourceQuery, connectShopifyStore, previewShopifyStore } from '@/lib/api'
 import { SettingsBox } from '../components/content-section'
 import { ActivityFeed, SourceStats } from './activity-feed'
+import { useReplaceConfirm } from './replace-confirm'
+import { SavedOrNew } from './saved-source'
 import { Preview } from './sheet-page'
 import { Fact, Header, SyncButton, Title } from './woocommerce-page'
 
@@ -26,6 +28,7 @@ export function ShopifyPage() {
   const { data, isPending } = useQuery(catalogSourceQuery)
   const source = data?.source
   const connected = source?.kind === 'shopify' ? source : null
+  const saved = data?.saved.find((s) => s.kind === 'shopify')
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-2">
@@ -74,6 +77,14 @@ export function ShopifyPage() {
               <ActivityFeed syncing={connected.syncing} action={<SyncButton syncing={connected.syncing} />} />
             </div>
           </div>
+        ) : saved ? (
+          <SavedOrNew source={saved} name="Shopify">
+            <StoreForm
+              replacing={
+                source ? (source.kind === 'woocommerce' ? 'your WooCommerce store' : 'your Google Sheet') : null
+              }
+            />
+          </SavedOrNew>
         ) : (
           <StoreForm
             replacing={source ? (source.kind === 'woocommerce' ? 'your WooCommerce store' : 'your Google Sheet') : null}
@@ -108,8 +119,8 @@ function KeysHelp() {
             <span className="text-foreground">Release</span>
           </li>
           <li>
-            <span className="text-foreground">Install</span> it on your store, then copy the client ID and secret from{' '}
-            <span className="text-foreground">Settings</span>
+            On <span className="text-foreground">Overview</span>: <span className="text-foreground">Test app</span> to
+            install it on your store, then copy the client ID and secret
           </li>
         </ol>
         <Button asChild size="sm" variant="outline" className="self-start">
@@ -150,6 +161,7 @@ function StoreForm({
     : { domain, clientId, clientSecret, token: '' }
   const parsed = shopifyConnectBody.safeParse(body)
   const check = useMutation({ mutationFn: () => previewShopifyStore(body), onSuccess: setPreview })
+  const replace = useReplaceConfirm('Shopify')
   const save = useMutation({
     mutationFn: () => connectShopifyStore(body),
     onSuccess: (next) => {
@@ -181,6 +193,7 @@ function StoreForm({
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
+      {replace.dialog}
       {replacing && (
         <p className="flex gap-1.5 text-warning-foreground">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -305,7 +318,10 @@ function StoreForm({
           busy={false}
           onTab={() => undefined}
           action={
-            <Button disabled={save.isPending || preview.products === 0} onClick={() => save.mutate()}>
+            <Button
+              disabled={save.isPending || preview.products === 0}
+              onClick={() => replace.confirm(() => save.mutate())}
+            >
               {save.isPending && <Spinner data-icon="inline-start" />}
               {current ? 'Use these keys' : 'Connect store'}
             </Button>

@@ -18,7 +18,7 @@ type WooCoupon = {
 }
 
 async function connectedStore(db: Db) {
-  const [source] = await db.select().from(catalogSources).limit(1)
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind !== 'woocommerce' || !source.enabled) return null
   return { source, store: JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore }
 }

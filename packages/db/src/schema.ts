@@ -1019,12 +1019,16 @@ export const catalogSources = pgTable(
     tab: text('tab'),
     /** Keep an "Orders" tab in the sheet up to date. */
     writeOrders: boolean('write_orders').notNull().default(true),
+    /** The one in use. Others are kept switched off with their keys, so switching back takes one click. */
     enabled: boolean('enabled').notNull().default(true),
     lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
     lastError: text('last_error'),
     ...timestamps,
   },
-  (t) => [uniqueIndex('catalog_sources_shop_idx').on(t.shopId)],
+  (t) => [
+    uniqueIndex('catalog_sources_kind_idx').on(t.shopId, t.kind),
+    uniqueIndex('catalog_sources_in_use_idx').on(t.shopId).where(sql`${t.enabled}`),
+  ],
 )
 
 /** One sync of a catalogue source: what changed, and the rows it had to skip. */
