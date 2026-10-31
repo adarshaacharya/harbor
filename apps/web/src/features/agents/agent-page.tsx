@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { openAssistant } from '@/features/assistant/open'
 import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
 import { AttachDialog, PlaybookDialog, SettingsPlaybooks } from '@/features/settings/playbooks'
-import { SuggestionsTab } from '@/features/train'
+import { MemoryTab } from '@/features/train'
 import { Personality } from '@/features/train/ai-profile'
 import { Playground } from '@/features/train/playground'
 import { Practice } from '@/features/train/practice'
@@ -44,6 +44,8 @@ import { cn } from '@/lib/utils'
 import { Status } from '.'
 import { AGENT_META, type AgentTab, initialOf } from './meta'
 import { AgentInstructions, IdentityEditor, LimitValue, ModelValue } from './settings'
+import { SalesTools, TeamTools } from './tools'
+import { WakesOn } from './wakes-on'
 
 const route = getRouteApi('/_authenticated/agents/$agentId')
 
@@ -142,13 +144,11 @@ function SidePanel({ id }: { id: AgentId }) {
       </div>
 
       <dl className="grid grid-cols-[76px_1fr] gap-x-3 gap-y-2 border-t pt-4">
-        <dt className="text-muted-foreground">Works on</dt>
-        <dd className="min-w-0 break-words text-foreground">{agent?.where ?? '…'}</dd>
         <dt className="text-muted-foreground">Model</dt>
         <dd className="min-w-0">{agent ? <ModelValue agent={agent} field="model" /> : '…'}</dd>
         {agent?.kind === 'owner' && (
           <>
-            <dt className="text-muted-foreground">Jobs on</dt>
+            <dt className="text-muted-foreground">Job model</dt>
             <dd className="min-w-0">
               <ModelValue agent={agent} field="cheapModel" />
             </dd>
@@ -243,7 +243,7 @@ function SidePanel({ id }: { id: AgentId }) {
             <Button variant="outline" size="sm" asChild>
               <Link to="/autopilot/new" search={{ agent: id }}>
                 <Plus data-icon="inline-start" />
-                Give it a job
+                New job
               </Link>
             </Button>
           )}
@@ -353,40 +353,6 @@ function AgentMenu({ id, name }: { id: AgentId; name: string }) {
   )
 }
 
-/** What the shop assistant can use. Per-agent tool choices come later; for now they're set per connector. */
-function AssistantTools() {
-  return (
-    <section className="flex max-w-3xl flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="font-semibold text-foreground">What it can use</h3>
-        <p className="text-muted-foreground">Changes to stock, prices, orders and messages always ask you first.</p>
-      </div>
-      <ul className="flex flex-col divide-y rounded-xl border">
-        {TOOLS.map((t) => (
-          <li key={t.name} className="flex items-center gap-3 px-4 py-3">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-medium text-foreground">{t.name}</span>
-              <span className="text-xs text-muted-foreground">{t.what}</span>
-            </span>
-            {t.link && (
-              <Link to={t.link} className="text-xs font-medium text-primary hover:underline">
-                Set up →
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-const TOOLS: { name: string; what: string; link?: '/settings/connectors' | '/settings/ai-tools' }[] = [
-  { name: 'Shop data', what: 'Chats, orders, customers, products and reports.' },
-  { name: 'Files', what: 'Reads what you send it; makes charts, Excel and PDF.' },
-  { name: 'Connectors', what: 'Outside services you connected.', link: '/settings/connectors' },
-  { name: 'Your own APIs', what: 'Tools you added for your systems.', link: '/settings/ai-tools' },
-]
-
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 function AgentTabs({ id }: { id: AgentId }) {
@@ -401,8 +367,9 @@ function AgentTabs({ id }: { id: AgentId }) {
     { id: 'activity', label: 'Activity' },
     { id: 'instructions', label: 'Instructions' },
     { id: 'skills', label: 'Skills', count: skills },
-    { id: 'learned', label: 'Learned', count: pending.length, highlight: true },
-    { id: 'limits', label: 'Tools & limits' },
+    { id: 'wakes', label: 'Triggers' },
+    { id: 'limits', label: 'Tools' },
+    { id: 'learned', label: 'Memory', count: pending.length, highlight: true },
   ]
   const current = tabs.some((t) => t.id === tab) ? tab : 'activity'
   return (
@@ -446,13 +413,24 @@ function AgentTabs({ id }: { id: AgentId }) {
         {current === 'skills' && <SettingsPlaybooks agent={id} />}
         {current === 'learned' &&
           (id === 'sales' ? (
-            <SuggestionsTab />
+            <MemoryTab />
           ) : (
             <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
-              Nothing yet. What it learns from your corrections shows here.
+              Nothing yet. What it learns from your chats and corrections shows here for your OK.
             </p>
           ))}
-        {current === 'limits' && (id === 'sales' ? <SettingsAiPermissions /> : <AssistantTools />)}
+        {current === 'wakes' && agent && <WakesOn agent={agent} />}
+        {current === 'limits' &&
+          (id === 'sales' ? (
+            <div className="flex flex-col gap-8">
+              <div className="max-w-3xl">
+                <SalesTools />
+              </div>
+              <SettingsAiPermissions />
+            </div>
+          ) : (
+            agent && <TeamTools agent={agent} />
+          ))}
       </div>
     </section>
   )

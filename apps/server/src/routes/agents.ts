@@ -17,6 +17,7 @@ import {
   type AgentId,
   type AgentSummary,
   type AiActivityKind,
+  CHANNELS,
   createAgentBody,
   isBuiltInAgent,
   pauseAgentBody,
@@ -25,6 +26,14 @@ import {
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+
+const CHANNEL_NAMES: Record<(typeof CHANNELS)[number], string> = {
+  whatsapp: 'WhatsApp',
+  instagram: 'Instagram',
+  messenger: 'Messenger',
+  email: 'Email',
+  widget: 'Website chat',
+}
 
 /** Each AI activity as a few words before its summary. */
 const DID: Record<AiActivityKind, string> = {
@@ -56,7 +65,7 @@ export function agentRoutes({ db }: { db: Db }) {
   app.get('/', can('read', 'Workspace'), async (c) => {
     const week = sql`created_at > now() - interval '7 days'`
     const [channels, sales, waiting, assistant, jobs, runs, chats] = await Promise.all([
-      db.execute(sql`select name from inboxes where ai_enabled order by created_at`),
+      db.execute(sql`select distinct channel from inboxes where ai_enabled`),
       db.execute(sql`select
         count(*) filter (where kind in ('replied', 'nudged'))::int as replies,
         count(*) filter (where kind = 'order_placed')::int as orders,
@@ -67,7 +76,9 @@ export function agentRoutes({ db }: { db: Db }) {
       db.execute(sql`select
         (select count(*)::int from conversations where status = 'pending') as waiting,
         (select count(*)::int from learnings where status = 'proposed') as to_review,
-        (select count(*)::int from approvals where status = 'pending') as approvals`),
+        (select count(*)::int from approvals where status = 'pending') as approvals,
+        (select count(*)::int from chat_reviews where flagged and verdict is null and signals <> '{}'::jsonb
+          and created_at > now() - interval '7 days') as to_check`),
       db.execute(sql`select count(*)::int as n from assistant_turns where role = 'user' and ${week}`),
       db.execute<{ agent_key: string; on_count: number }>(
         sql`select agent_key, count(*) filter (where enabled)::int as on_count from routines group by agent_key`,
@@ -79,9 +90,12 @@ export function agentRoutes({ db }: { db: Db }) {
       db.execute<{ agent_key: string; n: number }>(sql`select agent_key, count(*)::int as n from assistant_chats
         where updated_at > now() - interval '7 days' group by agent_key`),
     ])
-    const names = channels.rows.map((r) => String((r as { name: string }).name))
+    // Channel types, not account names: "WhatsApp, Website chat".
+    const names = CHANNELS.filter((ch) => channels.rows.some((r) => (r as { channel: string }).channel === ch)).map(
+      (ch) => CHANNEL_NAMES[ch],
+    )
     const s = sales.rows[0] as { replies: number; orders: number; handed: number; chats: number; handed_chats: number }
-    const w = waiting.rows[0] as { waiting: number; to_review: number; approvals: number }
+    const w = waiting.rows[0] as { waiting: number; to_review: number; approvals: number; to_check: number }
     const alone = s.chats ? Math.round((100 * Math.max(0, s.chats - s.handed_chats)) / s.chats) : null
     const by = <T extends { agent_key: string }>(list: T[], key: string) => list.find((r) => r.agent_key === key)
     const settings = await getAiSettings(db)
@@ -119,13 +133,7 @@ export function agentRoutes({ db }: { db: Db }) {
           { label: 'Failed runs', value: failed.toLocaleString('en') },
         ],
         needs: failed ? [{ label: `${plural(failed, 'job')} failed`, link: '/autopilot' }] : [],
-        where: builtIn
-          ? jobsOn
-            ? `In the app, on Telegram, and ${plural(jobsOn, 'Autopilot job')}`
-            : 'In the app and on Telegram'
-          : jobsOn
-            ? `In the app and ${plural(jobsOn, 'Autopilot job')}`
-            : 'In the app; no jobs yet',
+        where: [builtIn ? 'Ask, Telegram' : 'Ask', jobsOn ? plural(jobsOn, 'job') : ''].filter(Boolean).join(' · '),
         week: [
           plural(asked, builtIn ? 'question' : 'chat'),
           ran?.n ? plural(ran.n, 'job run') : '',
@@ -151,11 +159,13 @@ export function agentRoutes({ db }: { db: Db }) {
         needs: [
           ...(w.waiting ? [{ label: `${plural(w.waiting, 'chat')} waiting for you`, link: '/inbox' }] : []),
           ...(w.approvals ? [{ label: `${plural(w.approvals, 'thing')} to approve`, link: '/inbox' }] : []),
-          ...(w.to_review
-            ? [{ label: `${plural(w.to_review, 'suggestion')} to review`, link: '/agents/sales?tab=learned' }]
+          // Chats a quality check flagged this week, not looked at yet.
+          ...(w.to_check
+            ? [{ label: `${plural(w.to_check, 'chat')} to check`, link: '/inbox?review=needs-look&status=all' }]
             : []),
+          ...(w.to_review ? [{ label: `${w.to_review} waiting in Memory`, link: '/agents/sales?tab=learned' }] : []),
         ],
-        where: names.length ? names.join(', ') : 'No channel has AI replies on',
+        where: names.length ? names.join(', ') : 'No channel yet',
         week: [
           plural(s.replies, 'reply', 'replies'),
           plural(s.orders, 'order'),

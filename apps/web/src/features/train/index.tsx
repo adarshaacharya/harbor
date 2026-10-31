@@ -2,14 +2,13 @@ import { approveLearningBody, type Learning } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { BookOpen, ChevronDown, CircleHelp, GraduationCap, Workflow } from 'lucide-react'
+import { BookOpen, ChevronDown, CircleHelp, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { submitWith, useAppForm } from '@/components/form'
 import { Rich } from '@/components/rich-text'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FieldGroup } from '@/components/ui/field'
@@ -27,7 +26,6 @@ import {
   runLearning,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { QualityCard } from './quality-card'
 
 const KIND = {
   skill: {
@@ -55,202 +53,147 @@ const KIND = {
     save: 'Save answer',
   },
 } as const
-type Kind = keyof typeof KIND
-
-type SuggestionView = 'proposed' | 'approved' | 'rejected'
 
 /**
- * Skills, knowledge and unanswered questions the AI suggests from your chats: the ones to review, and the ones
- * already approved (with where they went) or rejected.
+ * An agent's memory: what it picked up from your chats, waiting for your OK; what it remembers (approved, now a
+ * skill or knowledge); and, folded away, what you dismissed.
  */
-export function SuggestionsTab() {
-  const [view, setView] = useState<SuggestionView>('proposed')
-  const [kind, setKind] = useState<Kind | 'all'>('all')
+export function MemoryTab() {
+  const [showDismissed, setShowDismissed] = useState(false)
   const { data: pending = [], isPending } = useQuery(learningsQuery('proposed'))
   const { data: decided = [] } = useQuery(learningsQuery('decided'))
   const { data: learned = [] } = useQuery(learnedSkillsQuery)
   const approved = decided.filter((d) => d.status === 'approved')
   const rejected = decided.filter((d) => d.status === 'rejected')
-  const byKind = <T extends { kind: Kind }>(items: T[]) =>
-    kind === 'all' ? items : items.filter((i) => i.kind === kind)
-  const list = byKind(view === 'approved' ? approved : rejected)
-  const shown = byKind(pending)
-  const inView = view === 'proposed' ? pending : view === 'approved' ? approved : rejected
-  const kinds = (Object.keys(KIND) as Kind[]).filter((k) => inView.some((i) => i.kind === k))
 
   return (
-    <div className="flex max-w-4xl flex-col gap-4">
-      <QualityCard />
-      <LearningRound />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ViewTabs
-          label="Suggestions"
-          value={view}
-          onChange={(v) => {
-            setView(v)
-            setKind('all')
-          }}
-          tabs={[
-            { value: 'proposed', label: 'To review', count: pending.length, highlight: true },
-            { value: 'approved', label: 'Approved', count: approved.length },
-            { value: 'rejected', label: 'Rejected', count: rejected.length },
-          ]}
-        />
-        {/* Only worth filtering when there's more than one kind. */}
-        {kinds.length > 1 && (
-          <div className="flex gap-1">
-            {(['all', ...kinds] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                onClick={() => setKind(k)}
-                className={cn(
-                  'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
-                  kind === k
-                    ? 'bg-muted text-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                )}
-              >
-                {k === 'all' ? 'All' : KIND[k].plural}
-                <span className="tabular-nums opacity-70">
-                  {k === 'all' ? inView.length : inView.filter((i) => i.kind === k).length}
-                </span>
-              </button>
+    <div className="flex max-w-4xl flex-col gap-7">
+      <section className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h3 className="font-semibold text-foreground">
+            Waiting for your OK
+            {pending.length > 0 && <span className="ms-1.5 text-muted-foreground tabular-nums">{pending.length}</span>}
+          </h3>
+          <NightlyRun />
+        </div>
+        {isPending ? (
+          <Skeleton className="h-32 rounded-xl" />
+        ) : pending.length ? (
+          <ul className="flex flex-col divide-y rounded-xl border">
+            {pending.map((item) => (
+              <Suggestion key={item.id} item={item} />
             ))}
-          </div>
+          </ul>
+        ) : (
+          <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
+            Nothing to review. Each evening it reads the day’s chats; what it picks up shows here.
+          </p>
         )}
-      </div>
-      {view === 'proposed' && isPending && <Skeleton className="h-40 rounded-[12px]" />}
-      {view === 'proposed' &&
-        !isPending &&
-        (shown.length ? (
-          shown.map((item) => <Suggestion key={item.id} item={item} />)
+      </section>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="font-semibold text-foreground">
+          Remembers
+          {approved.length > 0 && <span className="ms-1.5 text-muted-foreground tabular-nums">{approved.length}</span>}
+        </h3>
+        {approved.length ? (
+          <DecidedList items={approved} learned={learned} />
         ) : (
-          <Empty title="Nothing to review">
-            Each evening the AI reads the day’s chats. What it learns shows up here.
-          </Empty>
-        ))}
-      {view !== 'proposed' &&
-        (list.length ? (
-          <div className="flex flex-col divide-y rounded-[12px] border">
-            {list.map((d) => {
-              const Icon = KIND[d.kind].icon
-              const skill = learned.find((s) => s.id === d.playbookId)
-              const goesTo = d.playbookId ? 'skills' : d.knowledgeSourceId ? 'knowledge' : null
-              return (
-                <div key={d.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
-                    <Icon className="size-4" />
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate font-medium text-foreground">{d.title}</span>
-                    <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                      <span>{KIND[d.kind].label}</span>
-                      <span>· {formatDistanceToNowStrict(new Date(d.createdAt), { addSuffix: true })}</span>
-                      {skill && (
-                        <span className="tabular-nums">
-                          · used {skill.uses} {skill.uses === 1 ? 'time' : 'times'}
-                        </span>
-                      )}
-                      {d.conversationIds[0] && (
-                        <Link
-                          to="/inbox/$conversationId"
-                          params={{ conversationId: d.conversationIds[0] }}
-                          className="underline underline-offset-2 hover:text-foreground"
-                        >
-                          from a chat
-                        </Link>
-                      )}
-                    </span>
-                  </div>
-                  {view === 'approved' &&
-                    (goesTo ? (
-                      <Link
-                        to="/agents"
-                        search={{ tab: goesTo }}
-                        className="shrink-0 text-xs font-medium text-primary hover:underline"
-                      >
-                        Open {goesTo === 'skills' ? 'skill' : 'knowledge'} →
-                      </Link>
-                    ) : (
-                      <span className="shrink-0 text-xs text-faint-foreground">Deleted since</span>
-                    ))}
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <Empty title={view === 'approved' ? 'Nothing approved yet' : 'Nothing rejected'}>
-            {view === 'approved'
-              ? 'Approved suggestions become skills or knowledge the AI uses.'
-              : 'Suggestions you reject show up here.'}
-          </Empty>
-        ))}
+          <p className="text-muted-foreground">Nothing yet. What you approve becomes a skill or knowledge it uses.</p>
+        )}
+      </section>
+
+      {rejected.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowDismissed((v) => !v)}
+            className="flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Dismissed ({rejected.length})
+            <ChevronDown className={cn('size-3.5 transition-transform', showDismissed && 'rotate-180')} />
+          </button>
+          {showDismissed && <DecidedList items={rejected} learned={learned} />}
+        </section>
+      )}
     </div>
   )
 }
 
-function Empty({ title, children }: { title: string; children: React.ReactNode }) {
+function DecidedList({ items, learned }: { items: Learning[]; learned: { id: string; uses: number }[] }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed px-6 py-12 text-center">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-        <GraduationCap className="size-5" />
-      </span>
-      <span className="font-medium text-foreground">{title}</span>
-      <span className="max-w-96 text-pretty text-muted-foreground">{children}</span>
-    </div>
+    <ul className="flex flex-col divide-y rounded-xl border">
+      {items.map((d) => {
+        const skill = learned.find((s) => s.id === d.playbookId)
+        const goesTo = d.playbookId ? 'skills' : d.knowledgeSourceId ? 'knowledge' : null
+        return (
+          <li key={d.id} className="flex items-center gap-3 px-4 py-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate font-medium text-foreground">{d.title}</span>
+              <span className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
+                <span>{KIND[d.kind].label}</span>
+                <span>· {formatDistanceToNowStrict(new Date(d.createdAt), { addSuffix: true })}</span>
+                {skill && (
+                  <span className="tabular-nums">
+                    · used {skill.uses} {skill.uses === 1 ? 'time' : 'times'}
+                  </span>
+                )}
+                {d.conversationIds[0] && (
+                  <Link
+                    to="/inbox/$conversationId"
+                    params={{ conversationId: d.conversationIds[0] }}
+                    className="underline underline-offset-2 hover:text-foreground"
+                  >
+                    from a chat
+                  </Link>
+                )}
+              </span>
+            </div>
+            {d.status === 'approved' &&
+              (goesTo ? (
+                <Link
+                  to="/agents"
+                  search={{ tab: goesTo }}
+                  className="shrink-0 text-xs font-medium text-primary hover:underline"
+                >
+                  Open →
+                </Link>
+              ) : (
+                <span className="shrink-0 text-xs text-faint-foreground">Deleted since</span>
+              ))}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
-/** The evening learning round: when it last ran, a button to run it now, and what it found, folded away. */
-function LearningRound() {
+/** One quiet line: when it last read the chats, and a way to run it now. */
+function NightlyRun() {
   const queryClient = useQueryClient()
-  const router = useRouter()
   const canRun = useAbility().can('update', 'Workspace')
   const { data: round } = useQuery(learningRoundQuery)
   const run = useMutation({
     mutationFn: runLearning,
     onSuccess: ({ suggested }) => {
-      toast.success(
-        suggested ? `${suggested} new ${suggested === 1 ? 'suggestion' : 'suggestions'}` : 'Nothing new to learn today',
-      )
+      toast.success(suggested ? `${suggested} new to review` : 'Nothing new today')
       void queryClient.invalidateQueries({ queryKey: ['learning'] })
     },
     onError: (err) => toast.error(err.message),
   })
   return (
-    <Collapsible className="rounded-[12px] border bg-muted/30">
-      <div className="flex items-center gap-2.5 px-4 py-3">
-        <span className="min-w-0 flex-1 text-muted-foreground">
-          The AI reads your chats every evening
-          {round && ` · last ${formatDistanceToNowStrict(new Date(round.createdAt), { addSuffix: true })}`}
-        </span>
-        {round?.summary && (
-          <CollapsibleTrigger className="group flex items-center gap-1 text-xs font-medium text-foreground hover:underline">
-            What it found
-            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
-          </CollapsibleTrigger>
-        )}
-        {canRun && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 bg-background"
-            disabled={run.isPending}
-            onClick={() => run.mutate()}
-          >
-            {run.isPending && <Spinner data-icon="inline-start" />}
-            {run.isPending ? 'Reading…' : 'Run now'}
-          </Button>
-        )}
-      </div>
-      {round?.summary && (
-        <CollapsibleContent className="border-t px-4 py-3 text-pretty text-foreground">
-          <Rich text={round.summary} onLink={(href) => void router.history.push(href)} />
-        </CollapsibleContent>
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span>
+        Reads your chats every evening
+        {round && ` · ${formatDistanceToNowStrict(new Date(round.createdAt), { addSuffix: true })}`}
+      </span>
+      {canRun && (
+        <Button variant="ghost" size="sm" className="h-7 px-2" disabled={run.isPending} onClick={() => run.mutate()}>
+          {run.isPending && <Spinner data-icon="inline-start" />}
+          {run.isPending ? 'Reading…' : 'Run now'}
+        </Button>
       )}
-    </Collapsible>
+    </div>
   )
 }
 
@@ -302,150 +245,157 @@ function Suggestion({ item }: { item: Learning }) {
   })
   const rejectButton = (
     <Button type="button" variant="ghost" size="sm" disabled={reject.isPending} onClick={() => reject.mutate()}>
-      {item.kind === 'gap' ? 'Not needed' : 'Reject'}
+      {item.kind === 'gap' ? 'Not needed' : 'Dismiss'}
     </Button>
   )
 
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      className="group/card rounded-[12px] border transition-shadow data-[state=open]:shadow-[0_1px_3px_oklch(0_0_0/0.06)]"
-    >
-      <CollapsibleTrigger className="flex w-full items-start gap-3 rounded-[12px] p-3.5 text-start hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
-          <meta.icon className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="line-clamp-1 font-medium text-foreground group-data-[state=open]/card:line-clamp-none">
-              {item.kind === 'gap' ? item.content : item.title}
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <li className="group/card">
+        <div className="flex items-start gap-3 px-4 py-3">
+          <CollapsibleTrigger className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md text-start focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="line-clamp-1 font-medium text-foreground group-data-[state=open]/card:line-clamp-none">
+                {item.kind === 'gap' ? item.content : item.title}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {meta.label}
+                {item.kind === 'gap' && item.count > 1 && ` · asked ${item.count}×`}
+              </span>
             </span>
-            <Badge variant="ai" className="shrink-0">
-              {meta.label}
-            </Badge>
-            {item.kind === 'gap' && item.count > 1 && (
-              <Badge variant="muted" className="shrink-0">
-                Asked {item.count}×
-              </Badge>
-            )}
-          </span>
-          <span className="line-clamp-1 text-xs text-muted-foreground group-data-[state=open]/card:line-clamp-none">
-            {item.reason}
-          </span>
-        </span>
-        <ChevronDown className="mt-2 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]/card:rotate-180" />
-      </CollapsibleTrigger>
-
-      <CollapsibleContent className="CollapsibleContent">
-        <div className="flex flex-col gap-3 px-3.5 pb-3.5 md:ps-14.5">
-          <span className="flex flex-wrap gap-x-2 text-xs text-faint-foreground">
-            {meta.hint}
-            {item.conversationIds.length > 0 && <span>· from</span>}
-            {item.conversationIds.slice(0, 3).map((id, i) => (
-              <Link
-                key={id}
-                to="/inbox/$conversationId"
-                params={{ conversationId: id }}
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                chat {i + 1}
-              </Link>
-            ))}
-          </span>
-          {editing ? (
-            <form.AppForm>
-              <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-3">
-                {item.kind === 'gap' && (
-                  <div className="rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
-                    <span className="text-muted-foreground">Customers ask: </span>“{item.content}”
-                  </div>
-                )}
-                {item.kind === 'gap' && (
-                  <ViewTabs
-                    label="How should the AI answer?"
-                    value={answerAs}
-                    onChange={setAnswerAs}
-                    className="self-start"
-                    tabs={[
-                      { value: 'knowledge', label: 'Same answer for everyone' },
-                      { value: 'skill', label: 'Depends on their order' },
-                    ]}
-                  />
-                )}
-                <FieldGroup className="gap-3">
-                  {item.kind !== 'gap' && (
-                    <form.AppField name="title">
-                      {(field) => <field.TextField label="Name" disabled={!canDecide} />}
-                    </form.AppField>
-                  )}
-                  {asSkill && (
-                    <form.AppField name="trigger">
-                      {(field) => <field.TextField label="When it applies" disabled={!canDecide} />}
-                    </form.AppField>
-                  )}
-                  <form.AppField name="content">
-                    {(field) => (
-                      <field.MarkdownField
-                        label={asSkill ? 'Steps' : item.kind === 'gap' ? 'Your answer' : 'What the AI should know'}
-                        minRows={asSkill ? 5 : 3}
-                        disabled={!canDecide}
-                        placeholder={
-                          item.kind !== 'gap'
-                            ? undefined
-                            : asSkill
-                              ? '1. Look up their order\n2. If it’s still to confirm, say the team confirms within 2 hours\n3. If it’s confirmed, say when it ships'
-                              : 'e.g. Yes, we deliver to Pokhara in 2–3 days for NPR 250.'
-                        }
-                      />
-                    )}
-                  </form.AppField>
-                </FieldGroup>
-                <form.FormError error={approve.error} />
-                {canDecide && (
-                  <div className="flex gap-2">
-                    <form.SubmitButton size="sm">
-                      {item.kind === 'gap' && asSkill ? 'Save as skill' : meta.save}
-                    </form.SubmitButton>
-                    {item.kind === 'gap' ? (
-                      rejectButton
-                    ) : (
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
-                        Cancel
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </form>
-            </form.AppForm>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2 rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
-                {item.kind === 'skill' && item.trigger && (
-                  <p>
-                    <span className="text-muted-foreground">When </span>
-                    {item.trigger}
-                  </p>
-                )}
-                <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
-              </div>
-              <form.FormError error={approve.error} />
-              {canDecide && (
-                <div className="flex gap-2">
+            <span className="line-clamp-1 text-xs text-muted-foreground group-data-[state=open]/card:line-clamp-none">
+              {item.reason}
+            </span>
+          </CollapsibleTrigger>
+          {canDecide && !open && (
+            <div className="flex shrink-0 items-center gap-1">
+              {item.kind === 'gap' ? (
+                <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                  Answer
+                </Button>
+              ) : (
+                <>
+                  {rejectButton}
                   <Button size="sm" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
                     {approve.isPending && <Spinner data-icon="inline-start" />}
-                    {meta.approve}
+                    Approve
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                    Edit
-                  </Button>
-                  {rejectButton}
-                </div>
+                </>
               )}
             </div>
           )}
         </div>
-      </CollapsibleContent>
+
+        <CollapsibleContent className="CollapsibleContent">
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <span className="flex flex-wrap gap-x-2 text-xs text-faint-foreground">
+              {meta.hint}
+              {item.conversationIds.length > 0 && <span>· from</span>}
+              {item.conversationIds.slice(0, 3).map((id, i) => (
+                <Link
+                  key={id}
+                  to="/inbox/$conversationId"
+                  params={{ conversationId: id }}
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  chat {i + 1}
+                </Link>
+              ))}
+            </span>
+            {editing ? (
+              <form.AppForm>
+                <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-3">
+                  {item.kind === 'gap' && (
+                    <div className="rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
+                      <span className="text-muted-foreground">Customers ask: </span>“{item.content}”
+                    </div>
+                  )}
+                  {item.kind === 'gap' && (
+                    <ViewTabs
+                      label="How should the AI answer?"
+                      value={answerAs}
+                      onChange={setAnswerAs}
+                      className="self-start"
+                      tabs={[
+                        { value: 'knowledge', label: 'Same answer for everyone' },
+                        { value: 'skill', label: 'Depends on their order' },
+                      ]}
+                    />
+                  )}
+                  <FieldGroup className="gap-3">
+                    {item.kind !== 'gap' && (
+                      <form.AppField name="title">
+                        {(field) => <field.TextField label="Name" disabled={!canDecide} />}
+                      </form.AppField>
+                    )}
+                    {asSkill && (
+                      <form.AppField name="trigger">
+                        {(field) => <field.TextField label="When it applies" disabled={!canDecide} />}
+                      </form.AppField>
+                    )}
+                    <form.AppField name="content">
+                      {(field) => (
+                        <field.MarkdownField
+                          label={asSkill ? 'Steps' : item.kind === 'gap' ? 'Your answer' : 'What the AI should know'}
+                          minRows={asSkill ? 5 : 3}
+                          disabled={!canDecide}
+                          placeholder={
+                            item.kind !== 'gap'
+                              ? undefined
+                              : asSkill
+                                ? '1. Look up their order\n2. If it’s still to confirm, say the team confirms within 2 hours\n3. If it’s confirmed, say when it ships'
+                                : 'e.g. Yes, we deliver to Pokhara in 2–3 days for NPR 250.'
+                          }
+                        />
+                      )}
+                    </form.AppField>
+                  </FieldGroup>
+                  <form.FormError error={approve.error} />
+                  {canDecide && (
+                    <div className="flex gap-2">
+                      <form.SubmitButton size="sm">
+                        {item.kind === 'gap' && asSkill ? 'Save as skill' : meta.save}
+                      </form.SubmitButton>
+                      {item.kind === 'gap' ? (
+                        rejectButton
+                      ) : (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+                          Cancel
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </form>
+              </form.AppForm>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2 rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
+                  {item.kind === 'skill' && item.trigger && (
+                    <p>
+                      <span className="text-muted-foreground">When </span>
+                      {item.trigger}
+                    </p>
+                  )}
+                  <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
+                </div>
+                <form.FormError error={approve.error} />
+                {canDecide && (
+                  <div className="flex gap-2">
+                    <Button size="sm" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
+                      {approve.isPending && <Spinner data-icon="inline-start" />}
+                      {meta.approve}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                      Edit
+                    </Button>
+                    {rejectButton}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </CollapsibleContent>
+      </li>
     </Collapsible>
   )
 }

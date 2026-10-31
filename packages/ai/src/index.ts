@@ -356,7 +356,7 @@ export async function streamShopAssistantChat(
       trigger,
       requestContext,
       maxSteps: 16,
-      toolsets: (await connectorToolsets('assistant')) as never,
+      toolsets: (await connectorToolsets(who.agentKey ?? 'assistant')) as never,
     },
   })
 }

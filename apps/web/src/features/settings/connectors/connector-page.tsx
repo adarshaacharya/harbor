@@ -19,6 +19,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
 import { changeConnector, connectorCallsQuery, connectorsQuery, deleteConnector, refreshConnector } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ const MODE: Record<ConnectorMode, { label: string; hint: string }> = {
 export function ConnectorPage({ connectorId }: { connectorId: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const teamAgents = useAgents().agents.filter((a) => a.kind === 'owner')
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: connectors, isPending } = useQuery(connectorsQuery)
   const connector = connectors?.find((c) => c.id === connectorId)
@@ -136,24 +138,26 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
       </div>
 
       <section className="flex flex-col gap-2.5">
-        <h3 className="text-[13px] font-semibold text-foreground">Who can use it</h3>
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-[13px] font-semibold text-foreground">Agents</h3>
+          <p className="text-xs text-muted-foreground">
+            In Autopilot jobs they only get tools on Auto, since nobody is there to approve.
+          </p>
+        </div>
         <SettingsBox className="divide-y">
-          {(
-            [
-              ['assistant', 'Your assistant', 'In “Ask your shop” and on Telegram'],
-              ['automations', 'Automations', 'Only tools on Auto, since nobody is there to approve'],
-            ] as const
-          ).map(([key, title, hint]) => (
-            <div key={key} className="flex items-center gap-4 px-4 py-3">
+          {teamAgents.map((a) => (
+            <div key={a.id} className="flex items-center gap-4 px-4 py-3">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-medium text-foreground">{title}</span>
-                <span className="text-xs text-muted-foreground">{hint}</span>
+                <span className="font-medium text-foreground">{a.name}</span>
+                <span className="truncate text-xs text-muted-foreground">{a.job}</span>
               </span>
               <Switch
-                checked={c.usedBy[key]}
+                checked={c.agents.includes(a.id)}
                 disabled={!canEdit || change.isPending}
-                onCheckedChange={(on) => change.mutate({ usedBy: { ...c.usedBy, [key]: on } })}
-                aria-label={title}
+                onCheckedChange={(on) =>
+                  change.mutate({ agents: on ? [...c.agents, a.id] : c.agents.filter((x) => x !== a.id) })
+                }
+                aria-label={`${a.name} can use it`}
               />
             </div>
           ))}

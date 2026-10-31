@@ -2069,7 +2069,8 @@ export type ConnectorItem = {
   authHeader: string | null
   hasSecret: boolean
   enabled: boolean
-  usedBy: { assistant: boolean; automations: boolean }
+  /** The agents that may use its tools (agent keys). */
+  agents: string[]
   tools: { name: string; title: string | null; description: string; mode: ConnectorMode; readOnly: boolean }[]
   lastError: string | null
   checkedAt: string | null
@@ -2089,7 +2090,7 @@ export type ConnectorBody = z.infer<typeof connectorBody>
 export const connectorSettingsBody = z
   .object({
     enabled: z.boolean(),
-    usedBy: z.object({ assistant: z.boolean(), automations: z.boolean() }),
+    agents: z.array(z.string().min(1).max(60)).max(50),
     modes: z.record(z.string(), z.enum(CONNECTOR_MODES)),
   })
   .partial()

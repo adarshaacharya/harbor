@@ -137,7 +137,7 @@ export function ModelValue({ agent, field }: { agent: AgentSummary; field: 'mode
   const shown = current ?? (field === 'cheapModel' ? agent.model : null) ?? ai?.model ?? 'Not set'
   return (
     <EditableValue
-      label={field === 'model' ? 'Model' : 'Model for jobs'}
+      label={field === 'model' ? 'Model' : 'Job model'}
       disabled={!canEdit}
       editor={(close) => (
         <div className="flex flex-col gap-1">

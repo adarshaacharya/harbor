@@ -420,6 +420,47 @@ const AI_MODES: Record<AiMode, { label: string; hint: string; done: string }> = 
 
 const modeOf = (inbox: InboxItem): AiMode => (!inbox.aiEnabled ? 'off' : inbox.aiDrafts ? 'drafts' : 'auto')
 
+/** Off · Drafts · Auto for one channel: whether the sales agent answers there. */
+export function AiModeSwitch({ inbox, paused, className }: { inbox: InboxItem; paused?: boolean; className?: string }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Inbox')
+  const setMode = useMutation({
+    mutationFn: (mode: AiMode) => updateInbox(inbox.id, { aiEnabled: mode !== 'off', aiDrafts: mode === 'drafts' }),
+    onSuccess: (_saved, mode) => {
+      toast.success(`${inbox.name}: ${AI_MODES[mode].done}`)
+      void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
+      void queryClient.invalidateQueries({ queryKey: ['agents'] })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const mode: AiMode = setMode.isPending && setMode.variables ? setMode.variables : modeOf(inbox)
+  return (
+    <fieldset
+      aria-label={`AI on ${channelName[inbox.channel]} ${inbox.name}`}
+      className={cn('flex rounded-lg bg-muted p-0.5', paused && 'opacity-50', className)}
+    >
+      {(Object.keys(AI_MODES) as AiMode[]).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          title={AI_MODES[m].hint}
+          disabled={!canEdit || setMode.isPending}
+          onClick={() => mode !== m && setMode.mutate(m)}
+          className={cn(
+            'h-6.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+            mode === m
+              ? cn('bg-background shadow-xs', 'text-foreground')
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {AI_MODES[m].label}
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+
 function ChannelRow({
   inbox,
   onConnect,
@@ -436,15 +477,6 @@ function ChannelRow({
   const isWidget = inbox.channel === 'widget'
   const color = typeof inbox.config.color === 'string' ? inbox.config.color : '#D4441F'
   const greeting = typeof inbox.config.greeting === 'string' ? inbox.config.greeting : null
-  const setMode = useMutation({
-    mutationFn: (mode: AiMode) => updateInbox(inbox.id, { aiEnabled: mode !== 'off', aiDrafts: mode === 'drafts' }),
-    onSuccess: (_saved, mode) => {
-      toast.success(`${inbox.name}: ${AI_MODES[mode].done}`)
-      void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  const mode: AiMode = setMode.isPending && setMode.variables ? setMode.variables : modeOf(inbox)
   const email = inbox.channel === 'email' ? (inbox.config as EmailInboxPublic & { connected?: boolean }) : null
   const metaAccount = (META_CHANNELS as readonly string[]).includes(inbox.channel)
     ? (inbox.config as MetaInboxPublic)
@@ -510,29 +542,7 @@ function ChannelRow({
           </div>
         </div>
         <span className="hidden text-end text-foreground tabular-nums md:block">{inbox.chats30d}</span>
-        <fieldset
-          aria-label={`AI on ${channelName[inbox.channel]} ${inbox.name}`}
-          className={cn('flex justify-self-end rounded-lg bg-muted p-0.5', paused && 'opacity-50')}
-        >
-          {(Object.keys(AI_MODES) as AiMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              title={AI_MODES[m].hint}
-              disabled={!canEdit || setMode.isPending}
-              onClick={() => mode !== m && setMode.mutate(m)}
-              className={cn(
-                'h-6.5 rounded-md px-2.5 text-xs font-medium transition-colors',
-                mode === m
-                  ? cn('bg-background shadow-xs', 'text-foreground')
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {AI_MODES[m].label}
-            </button>
-          ))}
-        </fieldset>
+        <AiModeSwitch inbox={inbox} paused={paused} className="justify-self-end" />
       </div>
       {email && canEdit && (
         <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">

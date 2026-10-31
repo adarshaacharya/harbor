@@ -617,6 +617,20 @@
       "when": 1793466507687,
       "tag": "0087_done_by",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1793469010294,
+      "tag": "0088_connector_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1793469012145,
+      "tag": "0089_drop_connector_used_by",
+      "breakpoints": true
     }
   ]
 }

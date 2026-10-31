@@ -121,8 +121,8 @@ export const routineAgent = new Agent({
   workspace: shopWorkspace((get) => ((get('toolsets') as RoutineToolset[] | undefined) ?? []).includes('files')),
   tools: async ({ requestContext }) => {
     const sets = (requestContext.get('toolsets') as RoutineToolset[] | undefined) ?? []
-    // Connectors the owner opened to automations, "Auto" tools only: nobody is there to approve.
-    const connected = Object.values(await connectorToolsets('automations'))
+    // Connectors the owner opened to the agent doing the job, "Auto" tools only: nobody is there to approve.
+    const connected = Object.values(await connectorToolsets(agentOf(requestContext), { unattended: true }))
     return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}), ...connected)
   },
 })

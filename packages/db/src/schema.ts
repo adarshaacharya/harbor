@@ -1043,11 +1043,8 @@ export const connectors = pgTable('connectors', {
   authHeader: text('auth_header'),
   secretEncrypted: text('secret_encrypted'),
   enabled: boolean('enabled').notNull().default(true),
-  /** Who may use its tools. */
-  usedBy: jsonb('used_by')
-    .$type<{ assistant: boolean; automations: boolean }>()
-    .notNull()
-    .default({ assistant: true, automations: true }),
+  /** The agents that may use its tools (agents.key); never the sales agent, which talks to customers. */
+  agents: text('agents').array().notNull().default(sql`'{assistant}'::text[]`),
   /** The server's tools as discovered (serialisable MCP definitions, keyed by tool name). */
   definitions: jsonb('definitions').$type<Record<string, unknown>>().notNull().default({}),
   /** Per tool: run on its own, ask first, or never offered. */

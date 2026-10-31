@@ -22,9 +22,9 @@ export const hostOf = (url: string) => {
   }
 }
 
-/** Who may use a connector, in a few words. */
-export const usedByText = (c: Pick<ConnectorItem, 'usedBy'>) =>
-  [c.usedBy.assistant && 'Assistant', c.usedBy.automations && 'Automations'].filter(Boolean).join(' · ') || 'Nobody yet'
+/** How many agents may use a connector, in a few words. */
+export const usedByText = (c: Pick<ConnectorItem, 'agents'>) =>
+  c.agents.length ? `${c.agents.length} ${c.agents.length === 1 ? 'agent' : 'agents'}` : 'No agent yet'
 
 /**
  * Everything the shop plugged in, in one place: what's connected (its products source, services over MCP, its own

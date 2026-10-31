@@ -87,7 +87,7 @@ function AgentList() {
           <div className="min-w-[680px]">
             <div className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] gap-3 border-b bg-sidebar px-4 py-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
               <span>Agent</span>
-              <span>Works on</span>
+              <span>Triggers</span>
               <span>Last 7 days</span>
               <span>This month</span>
               <span>Status</span>

@@ -1,6 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import { ConnectorError, discoverConnector, maskUrl, realUrl } from '@omni/ai'
-import { asc, connectorCalls, connectors, type Db, desc, encryptSecret, eq, sql } from '@omni/db'
+import { asc, connectorCalls, connectors, type Db, desc, encryptSecret, eq, getAgents, sql } from '@omni/db'
 import { type ConnectorCall, type ConnectorItem, connectorBody, connectorSettingsBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -18,7 +18,7 @@ const toItem = (row: Row, s?: Stats): ConnectorItem => ({
   authHeader: row.authHeader,
   hasSecret: Boolean(row.secretEncrypted),
   enabled: row.enabled,
-  usedBy: row.usedBy,
+  agents: row.agents,
   tools: Object.entries(row.definitions as Record<string, Definition>).map(([name, d]) => ({
     name,
     title: d.title ?? d.annotations?.title ?? null,
@@ -165,6 +165,11 @@ export function connectorRoutes({ db }: { db: Db }) {
       .where(eq(connectors.id, c.req.param('id')))
     if (!current) return c.json({ error: 'Connector not found' }, 404)
     const { modes, ...rest } = c.req.valid('json')
+    // Only agents that work for the team may use connectors; the sales agent talks to customers.
+    if (rest.agents) {
+      const team = new Set((await getAgents(db)).filter((a) => a.kind === 'owner').map((a) => a.key))
+      if (rest.agents.some((a) => !team.has(a))) return c.json({ error: 'Pick agents that work for you' }, 400)
+    }
     const known = Object.keys(current.definitions)
     const [row] = await db
       .update(connectors)

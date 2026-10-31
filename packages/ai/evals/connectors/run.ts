@@ -56,7 +56,9 @@ await inShop(shop.id, async () => {
 
   try {
     const assistant = Object.keys((await connectorToolsets('assistant')).deepwiki ?? {})
-    const automations = Object.keys((await connectorToolsets('automations')).deepwiki ?? {})
+    const automations = Object.keys((await connectorToolsets('assistant', { unattended: true })).deepwiki ?? {})
+    const other = Object.keys((await connectorToolsets('stock-checker')).deepwiki ?? {})
+    check('an agent it is not opened to gets none of its tools', other.length === 0, other.join(','))
     check('"Never" tools are not offered', !assistant.includes('deepwiki_read_wiki_contents'), assistant.join(','))
     check('...the assistant gets Auto and Ask tools', assistant.length === 2, assistant.join(','))
     check(

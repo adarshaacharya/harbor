@@ -11,7 +11,6 @@ import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } fr
 
 type ConnectorRow = typeof connectors.$inferSelect
 export type ConnectorMode = 'auto' | 'ask' | 'never'
-export type ConnectorScope = 'assistant' | 'automations'
 
 /** Each client holds one server under this name. */
 const SERVER = 'server'
@@ -189,21 +188,22 @@ async function logCall(db: Db, connectorId: string, tool: string, started: numbe
 }
 
 /**
- * The connectors' tools for one run, as Mastra toolsets (one set per connector). Automations get only tools on
- * "Auto": nobody is there to approve. Every call is logged; results are cleaned before the model reads them.
+ * The connectors' tools one agent may use, as Mastra toolsets (one set per connector). Unattended runs (Autopilot
+ * jobs) get only tools on "Auto": nobody is there to approve. Every call is logged; results are cleaned before the
+ * model reads them.
  */
-export async function connectorToolsets(scope: ConnectorScope, db: Db = getDb()) {
+export async function connectorToolsets(agentKey: string, { unattended = false } = {}, db: Db = getDb()) {
   const rows = await db
     .select()
     .from(connectors)
     .where(and(eq(connectors.enabled, true)))
   const sets: Record<string, Record<string, unknown>> = {}
   for (const row of rows) {
-    if (!row.usedBy[scope]) continue
+    if (!row.agents.includes(agentKey)) continue
     const allowed = Object.entries(row.definitions as Record<string, SerializableMCPToolDefinition>).filter(
       ([name]) => {
         const mode = row.modes[name] ?? 'ask'
-        return mode === 'auto' || (mode === 'ask' && scope === 'assistant')
+        return mode === 'auto' || (mode === 'ask' && !unattended)
       },
     )
     if (allowed.length === 0) continue
