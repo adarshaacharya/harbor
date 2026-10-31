@@ -2,7 +2,7 @@
 title: Products from your store or sheet
 description: Sell what's in your WooCommerce or Shopify store, or a Google Sheet, kept in sync.
 sidebar:
-  order: 4
+  order: 6
 ---
 
 Keep products where you already keep them. The AI sells from them, at their prices and stock. One is in use at a time: a WooCommerce store, a Shopify store or a Google Sheet.
@@ -69,7 +69,7 @@ When you confirm a chat order, it's created in the store as **Processing**, so t
 - **Coupons**: the AI checks a code before saying anything about it (whether it works, how much off, minimum spend, expiry). Make coupons in **Marketing → Coupons**.
 
   ![WooCommerce coupons](../../../assets/woocommerce/4-coupons.png)
-- **Store checkout**: the AI creates the order in your store (with the coupon), and sends your store's own payment page; your store works out the total. Only when the AI may send payment links without asking (**Agents → Sales agent → Tools & limits**).
+- **Store checkout**: the AI creates the order in your store (with the coupon), and sends your store's own payment page; your store works out the total. Only when the AI may send payment links without asking (**Agents → Sales agent → Tools**).
 - **Delivery fees**: quoted from your shipping zones (**WooCommerce → Settings → Shipping**): flat rates, free delivery over an amount, and pickup. These win over the general delivery details in your shop profile. A zone covers regions (a country, state or postcodes) and lists its methods; set each method's cost or minimum with **Edit**.
 
   ![Shipping zones](../../../assets/woocommerce/5-shipping-zones.png)

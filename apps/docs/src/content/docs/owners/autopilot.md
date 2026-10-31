@@ -1,0 +1,58 @@
+---
+title: Autopilot
+description: Jobs your agents do at set times, from a morning check to a one-time reminder.
+sidebar:
+  order: 4
+---
+
+**Autopilot** is the list of jobs your agents do at set times: a morning check, a weekly sales report, a reminder tomorrow at 10. Each job wakes the agent you pick, which does what the job says and tells you if something needs you.
+
+Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → Triggers → When something happens**. See [Agents](/owners/agents/#triggers).
+
+## Make a job
+
+Click **New job**.
+
+**Describe it.** Type the job in your own words, like "Every Friday at 6pm, tell me what sold slowly this week", and click **Fill in**. The form below fills itself; check it, then **Create**. If you describe reacting to something ("when an order is cancelled…"), it tells you to add it on an agent's Triggers instead.
+
+Or fill it in yourself:
+
+| Field | What it means |
+| --- | --- |
+| **Agent** | Who does the job: the Operations agent or one of your own. |
+| **Name** | A few words, like "Slow sellers". |
+| **When it runs** | **Every day** or **Some days** at a time; **Check in regularly** every 1–12 hours (it looks and only tells you if something's off); or **Once**, on a day and time. |
+| **Runbook** | What to do, in plain words. Read by the agent on every run. A good runbook says the **Goal**, what to **Check**, and what to **Report**. |
+| **It may** | What it can use beyond reading shop data: assign chats and remind teammates, start a follow-up with a customer, study chats, make files (charts, PDF, Excel). |
+| **Tell me** | **Only when something needs me**, **Every time**, or **Never** (keep a history only), in the bell and/or on Telegram. |
+
+On the right, the job reads as one sentence, like "**Every day at 09:00**, **Operations agent** does 'Low stock check' and tells you in the bell only when something needs you", with when it first runs.
+
+You can also ask the Operations agent: "Every Sunday, send me a sales PDF on Telegram."
+
+## A job's page
+
+| Section | |
+| --- | --- |
+| **Properties** | Its agent, how it tells you, what it can use. |
+| **Runbook** | What it was told to do. |
+| **Triggers** | Every time it runs. **Add trigger** adds another (each fires on its own); the bin removes one. A job keeps at least one. A **Once** trigger runs, then removes itself; a job with no times left switches off. |
+| **Run history** | Every run, newest first, with what it found. **Show more** loads older ones. |
+| **Danger zone** | Delete the job. |
+
+**Edit** changes everything at once. **Run now** runs it straight away. The switch turns it on or off.
+
+If a run is still going when the next time comes, that time is skipped. A job that fails three times in a row switches itself off and says why.
+
+## A run
+
+Open a run from **Run history** to read it like a chat:
+
+- **Autopilot:** what started it, and the runbook it was given.
+- **The agent:** the steps it took (click **Worked for … · used N tools**), its report, and what it did. **Why?** shows exactly what it read and did.
+- **Stop** ends a run that's still going, within seconds. A stopped run doesn't count as a failure.
+- **For next time:** write a note, like "Group items by supplier", and click **Add to runbook**. It goes under **Notes from you** in the runbook, so every later run reads it.
+
+## Pause everything
+
+**Pause all** at the top of Autopilot stops every job from starting on its own until you resume. **Run now** still works.

@@ -1,0 +1,83 @@
+---
+title: Agents
+description: The AI that works in your shop, what each agent does, and how to shape it.
+sidebar:
+  order: 3
+---
+
+**Agents** (in the left bar) is where you see and shape the AI that works in your shop. Each agent is like a teammate with one job: it has its own instructions, skills, tools, memory and spending limit.
+
+## The agents
+
+| Agent | Works for | What it does |
+| --- | --- | --- |
+| **Sales agent** · Built in | Your customers | Answers on WhatsApp, Instagram, Messenger, email and website chat, bargains within your rules, and takes orders. |
+| **Operations agent** · Built in | You (owner and admins) | Answers questions about your shop, makes changes you approve, and runs your Autopilot jobs. Open it with **Ask** at the top or on Telegram. |
+| **Your own agents** | You | Helpers you make, like a "Stock checker". They never talk to customers. |
+
+**Built in** agents come with the app: you can change their instructions, skills, model and limit, but not rename or remove them.
+
+## Make your own agent
+
+1. In **Agents**, click **New agent**.
+2. Give it a name, a line on what it does, and how it should work. For example: *Stock checker* · *Watches stock and drafts supplier orders* · *Flag anything under 5 pieces. Group by supplier.*
+3. Click **Create agent**. Its page opens.
+
+Give it work with **New job** (an [Autopilot](/owners/autopilot/) job it does at set times), or talk to it with **Chat**. To remove it, use **⋯ → Remove agent** on its page: its jobs go to the Operations agent and its skills stay in the library.
+
+## An agent's page
+
+The left side shows who it is and how it's doing. Click a value to change it:
+
+| | |
+| --- | --- |
+| **Status** | **On**, **Working now** while it replies or runs a job, or **Paused**. Only the Sales agent can be paused (it stops replying on every channel). A green dot on **Agents** in the left bar means one is working now. |
+| **Model** | Which AI model it uses. Leave it on the shop's model, or pick another from the same provider. |
+| **Job model** | The model for its Autopilot jobs. A cheaper one keeps routine work cheap. |
+| **Cost** | What it spent this month, against its own limit or the shop's. |
+| **Limit** | A monthly cap for this agent. Past it, the Sales agent hands chats to your team, and other agents' jobs pause (your own chats with them still work). |
+| **Skills** | The skills it uses. **Attach** adds one from the library. |
+
+The tabs on the right are the same for every agent.
+
+### Activity
+
+What needs you (chats waiting, chats to check, things waiting in Memory), the last 14 days as a chart, and what it did lately. **Show more** loads older items.
+
+### Instructions
+
+**Your instructions:** plain sentences it follows every time, like "Keep reports short, in bullet points" or "Write in Nepali if I do". The Sales agent also has its tone, language, and **Always** / **Never do or discuss** rules here.
+
+**Built-in instructions** (🔒) shows the text the app gives the agent, with your shop's details filled in, so nothing it reads is hidden. Your instructions come after these and can't override them. The real safety (your lowest prices, reply checks, asking before changes) is enforced by the app itself, not by any text.
+
+### Skills
+
+Step-by-step know-how it follows when a chat or job matches, like "Late delivery complaint" or "Wholesale enquiry". All skills live in one library (**Agents → Skills**); on an agent's page you only **Attach skill** or **Remove** one. Write and edit skills in the library, where one skill can be used by several agents.
+
+### Triggers
+
+What wakes the agent up:
+
+- **Sales agent:** each channel, set to **Off**, **Drafts** (it writes, a teammate sends) or **Auto**.
+- **Other agents:** **When you ask** (Ask, and Telegram for the Operations agent), and **At set times** (its Autopilot jobs).
+- **When something happens:** reactions to events like a new order, a paid order, low stock or a customer going quiet. Add one with **Add event**, or start from **Examples**. The Sales agent's events message customers, for example chasing an unpaid order.
+
+### Tools
+
+What it can use. Rows marked 🔒 **Built in** are part of how the app works:
+
+- **Sales agent:** products and stock, orders and payment links, your online store, and your own APIs. It never gets owner tools or connectors, because it talks to customers.
+- **Other agents:** shop data, changes (always after your yes) and files, plus a switch for each **connector** you added. In Autopilot jobs they only get connector tools set to **Auto**, since nobody is there to approve.
+
+The Sales agent's **AI permissions** (what it does on its own, what waits for your OK) are here too.
+
+### Memory
+
+- **Sales agent:** what it picked up from your chats (new skills, knowledge, answers to questions customers keep asking), waiting for your OK. **Approve** or **Dismiss** each one; approved ones show under **Remembers**.
+- **Other agents:** one short note of what it remembers between chats and jobs, like who your suppliers are or how you like reports. It keeps the note up to date as it learns, and reads it every time. Edit anything and **Save**.
+
+Memory never keeps passwords, keys, or card, bank or phone numbers: lines that look like them are taken out.
+
+## Chat with an agent
+
+Click **Ask** at the top, or **Chat** on an agent's page. When you have your own agents, pick who to talk to at the top of a new chat; each chat remembers who it was with.

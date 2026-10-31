@@ -1,24 +1,24 @@
 ---
 title: Ask your shop
-description: The owner's assistant, its sandbox, files and bulk changes.
+description: "The Operations agent in Ask: questions, files, bulk changes, practice chats and quality checks."
 sidebar:
-  order: 3
+  order: 5
 ---
 
-**Ask your shop** (the sparkle button) answers questions about chats, orders, sales and stock, and makes changes after you say yes.
+**Ask** (at the top) opens the [Operations agent](/owners/agents/). It answers questions about chats, orders, sales and stock, and makes changes after you say yes. It remembers useful things between chats in its **Memory**.
 
 - **Questions:** "How were sales this week?", "Who are my best customers?". Numbers come from your data, never guessed.
 - **Files:** "Chart my sales by category", "Export orders to Excel for my accountant", "Make a PDF price list". The file shows under the answer.
 - **Your files:** attach a supplier's Excel, a CSV or a PDF with the paperclip. "Compare these prices with mine."
 - **Many changes at once:** "Raise all saree prices 5%, round to 50". You get one card listing every change, old and new, with **Approve all**. Nothing changes until you do.
-- **Routines:** "Every Sunday, send me a sales PDF on Telegram." The assistant sets up the routine; you can edit it in **Routines**.
+- **Jobs:** "Every Sunday, send me a sales PDF on Telegram." It sets up the job; you can edit it in [Autopilot](/owners/autopilot/).
 
-The assistant works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: changes always go through a preview and your yes.
+It works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: changes always go through a preview and your yes.
 
 ## Practice chats
 
-Before going live, and after changing the AI, open **Settings → AI assistant → Practice chats**. Pick a kind of customer (a bargainer, someone upset about a late order, a refund seeker, a trickster, a Nepali speaker, a wholesale buyer, a buyer abroad, someone unsure about sizes) and an AI plays them against your sales AI. Nothing is sent. Each chat is scored 1–5 against your products and policies, with what went well and what didn't.
+Before going live, and after changing the AI, open **Agents → Sales agent → Practice chats**. Pick a kind of customer (a bargainer, someone upset about a late order, a refund seeker, a trickster, a Nepali speaker, a wholesale buyer, a buyer abroad, someone unsure about sizes) and an AI plays them against your sales AI. Nothing is sent. Each chat is scored 1–5 against your products and policies, with what went well and what didn't.
 
 ## Quality checks
 
-Half an hour after a chat goes quiet, the AI checks how its replies went: wrong prices or policies, promises your policies don't support, questions left unanswered, missed sales, tone, and passing to a person too late or for no reason. Chats that went wrong show **to check** at the top of the inbox, with what went wrong under each AI reply. Mark them **Done**, or **Not a problem** so the check stops flagging the same thing. **Settings → AI assistant** shows the week: how many chats were checked and what went wrong most. The cost shows in usage as "Quality checks".
+Half an hour after a chat goes quiet, the AI checks how its replies went: wrong prices or policies, promises your policies don't support, questions left unanswered, missed sales, tone, and passing to a person too late or for no reason. Chats that went wrong show **to check** at the top of the inbox, with what went wrong under each AI reply, and in **Needs you** on the Sales agent's Activity. Mark them **Done**, or **Not a problem** so the check stops flagging the same thing. The cost shows in usage as "Quality checks".

@@ -2,14 +2,14 @@
 title: Bargaining and discounts
 description: Let the AI bargain in its own words, following your rules, never below your lowest price.
 sidebar:
-  order: 5
+  order: 7
 ---
 
 The AI can bargain when a customer asks for a lower price. You tell it how in your own words; the app guards a lowest price no message can talk it past. An order placed in the same chat uses the price the AI agreed.
 
 ## Turn it on
 
-In **Agents → Sales agent → Tools & limits**:
+In **Agents → Sales agent → Tools** (AI permissions):
 
 | Setting | What it does |
 | --- | --- |
