@@ -10,6 +10,7 @@ import {
   desc,
   eq,
   followUps,
+  getAgent,
   ilike,
   inArray,
   inboxes,
@@ -31,6 +32,7 @@ import {
   type ConversationCounts,
   type ConversationListItem,
   conversationFilters,
+  conversationHandlerBody,
   type FollowUpItem,
   type MessageItem,
   renderTemplate,
@@ -225,6 +227,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       direction: m.direction,
       senderType: m.senderType,
       sender: m.senderUserId ? { id: m.senderUserId, name: senderName ?? 'Former teammate' } : null,
+      agentKey: m.agentKey,
       content: m.content,
       attachments: m.attachments,
       template: m.template,
@@ -414,6 +417,60 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       enabled ? `${user.name} handed the conversation back to the AI` : `${user.name} took over from the AI`,
     ])
     return c.json({ id, aiEnabled: enabled })
+  })
+
+  /**
+   * Who handles a chat, in one step: the sales agent (the AI replies; whoever is assigned stays as the backup who
+   * gets it if the AI hands over), a teammate (the AI stops and they have it), or nobody (it waits in Needs you).
+   */
+  app.post('/conversations/:id/handler', zValidator('json', conversationHandlerBody), async (c) => {
+    const body = c.req.valid('json')
+    const user = c.get('user')
+    const ability = c.get('ability')
+    if (!ability.can('update', 'Conversation')) return forbidden(c)
+    const id = c.req.param('id')
+    const [current] = await db.select().from(conversations).where(eq(conversations.id, id))
+    if (!current) return c.json({ error: 'Conversation not found' }, 404)
+    const agentName = (await getAgent(db, 'sales')).name
+
+    if (body.handler === 'agent') {
+      if (current.aiEnabled) return c.json({ id })
+      await db.update(conversations).set({ aiEnabled: true, status: 'open' }).where(eq(conversations.id, id))
+      await addNotes(id, [`${user.name} handed the conversation to the ${agentName.toLowerCase()}`])
+      return c.json({ id })
+    }
+
+    if (!ability.can('assign', 'Conversation') && body.userId !== user.id) return forbidden(c)
+    let assignee: { id: string; name: string } | undefined
+    if (body.userId) {
+      ;[assignee] = await db
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .where(and(eq(users.id, body.userId), isShopMember()))
+      if (!assignee) return c.json({ error: 'Teammate not found' }, 400)
+    }
+    if (!current.aiEnabled && current.assigneeUserId === (assignee?.id ?? null)) return c.json({ id })
+    await db
+      .update(conversations)
+      .set({ aiEnabled: false, status: 'pending', assigneeUserId: assignee?.id ?? null })
+      .where(eq(conversations.id, id))
+    const from = current.aiEnabled ? ` from the ${agentName.toLowerCase()}` : ''
+    await addNotes(id, [
+      !assignee
+        ? `${user.name} left it for the team${from}`
+        : assignee.id === user.id
+          ? `${user.name} took the conversation${from}`
+          : `${user.name} handed the conversation to ${assignee.name}${from}`,
+    ])
+    if (assignee && assignee.id !== user.id) {
+      await notifyUsers(db, [assignee.id], {
+        kind: 'assigned',
+        conversationId: id,
+        actorType: 'user',
+        actorUserId: user.id,
+      })
+    }
+    return c.json({ id })
   })
 
   // Mark a conversation read up to now for the signed-in teammate.

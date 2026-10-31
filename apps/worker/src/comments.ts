@@ -133,6 +133,7 @@ async function recordDm(
         conversationId: conversation.id,
         direction: 'outbound',
         senderType: dm.byAi ? 'ai' : 'user',
+        agentKey: dm.byAi ? 'sales' : null,
         content: dm.text,
         externalId: dm.externalId,
         status: 'sent',

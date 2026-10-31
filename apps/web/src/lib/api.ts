@@ -62,6 +62,7 @@ import type {
   CustomerProfile,
   catalogSettingsBody,
   connectorSettingsBody,
+  conversationHandlerBody,
   FollowUpItem,
   FulfillOrderBody,
   GoalItem,
@@ -240,6 +241,9 @@ export const sendMessage = (conversationId: string, body: SendMessageBody) =>
     body: JSON.stringify(body),
   })
 
+/** Who handles a chat: the sales agent, a teammate, or nobody (it waits in Needs you). */
+export const setConversationHandler = (conversationId: string, body: z.input<typeof conversationHandlerBody>) =>
+  request<{ id: string }>(`/conversations/${conversationId}/handler`, { method: 'POST', body: JSON.stringify(body) })
 export const setAiEnabled = (conversationId: string, enabled: boolean) =>
   request<{ aiEnabled: boolean }>(`/conversations/${conversationId}/ai`, {
     method: 'POST',

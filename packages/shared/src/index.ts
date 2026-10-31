@@ -159,6 +159,11 @@ export type ConversationCounts = {
   needsLook: number
 }
 
+/** Who handles a chat: the sales agent (the AI replies), or a teammate / nobody (the AI stops). */
+export const conversationHandlerBody = z.discriminatedUnion('handler', [
+  z.object({ handler: z.literal('agent') }),
+  z.object({ handler: z.literal('person'), userId: z.string().min(1).nullable() }),
+])
 export const updateConversationBody = z.object({
   status: z.enum(CONVERSATION_STATUSES).optional(),
   assigneeUserId: z.string().max(64).nullable().optional(),
@@ -194,6 +199,8 @@ export type MessageItem = {
   senderType: 'contact' | 'user' | 'ai' | 'system'
   /** The teammate who wrote it, for replies and notes. */
   sender: { id: string; name: string } | null
+  /** For an AI message: the agent that wrote it. */
+  agentKey: string | null
   content: string
   attachments: Attachment[]
   /** Set when the message was a WhatsApp template. */

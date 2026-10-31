@@ -256,6 +256,8 @@ export const messages = pgTable(
     direction: messageDirectionEnum('direction').notNull(),
     senderType: senderTypeEnum('sender_type').notNull(),
     senderUserId: text('sender_user_id'),
+    /** For an AI message: the agent that wrote it (agents.key). Only the sales agent writes in customer chats today. */
+    agentKey: text('agent_key'),
     content: text('content').notNull().default(''),
     attachments: jsonb('attachments').$type<Attachment[]>().notNull().default([]),
     /** WhatsApp template this message was sent as (needed outside the 24-hour window). */

@@ -708,6 +708,7 @@ export const addNoteTool = createTool({
       conversationId,
       direction: 'outbound',
       senderType: 'ai',
+      agentKey: 'sales',
       // The note's own @mention is enough; add one only when the AI did not write it.
       content: user && !text.includes('@') ? `@${user.name} ${text}` : text,
       isPrivate: true,

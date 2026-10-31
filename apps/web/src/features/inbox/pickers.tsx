@@ -4,6 +4,7 @@ import { Check, Plus, UserRound, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
 import { createLabel, labelsQuery, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -51,17 +52,114 @@ export function LabelChip({
   )
 }
 
+/**
+ * Who handles a chat, in one list: the sales agent (it replies by itself) or a teammate (the AI stops), or nobody
+ * yet (it waits in Needs you). Replaces a separate assignee picker and "Take over" button.
+ */
+export function HandledByPicker({
+  aiEnabled,
+  assigneeId,
+  onChange,
+  children,
+  align = 'end',
+}: {
+  aiEnabled: boolean
+  assigneeId: string | null
+  onChange: (next: { handler: 'agent' } | { handler: 'person'; userId: string | null }) => void
+  children: ReactNode
+  align?: 'start' | 'end'
+}) {
+  const [open, setOpen] = useState(false)
+  const { data: users = [] } = useQuery(usersQuery)
+  const { nameOf } = useAgents()
+  const agent = nameOf('sales')
+  const pick = (next: Parameters<typeof onChange>[0]) => {
+    setOpen(false)
+    onChange(next)
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent align={align} className="w-64 p-0">
+        <Command>
+          <CommandInput placeholder="Hand to…" className="h-9 text-[13px]" />
+          <CommandList>
+            <CommandEmpty>No one found.</CommandEmpty>
+            <CommandGroup heading="AI">
+              <CommandItem value={agent} onSelect={() => pick({ handler: 'agent' })} className="text-[13px]">
+                <AgentAvatar name={agent} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">{agent}</span>
+                  <span className="text-[11px] text-muted-foreground">Replies by itself</span>
+                </span>
+                {aiEnabled && <Check className="ms-auto size-3.5" />}
+              </CommandItem>
+            </CommandGroup>
+            <CommandGroup heading="Teammates">
+              {users.map((u) => (
+                <CommandItem
+                  key={u.id}
+                  value={`${u.name} ${u.email}`}
+                  onSelect={() => pick({ handler: 'person', userId: u.id })}
+                  className="text-[13px]"
+                >
+                  <ContactAvatar name={u.name || u.email} size="sm" className="[&>span]:size-5" />
+                  <span className="truncate">{u.name}</span>
+                  {!aiEnabled && assigneeId === u.id && <Check className="ms-auto size-3.5" />}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandGroup>
+              <CommandItem
+                value="Nobody yet"
+                onSelect={() => pick({ handler: 'person', userId: null })}
+                className="text-[13px]"
+              >
+                <span className="flex size-5 items-center justify-center rounded-full border border-dashed">
+                  <UserRound className="size-3 text-muted-foreground" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span>Nobody yet</span>
+                  <span className="text-[11px] text-muted-foreground">Waits in Needs you</span>
+                </span>
+                {!aiEnabled && !assigneeId && <Check className="ms-auto size-3.5" />}
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** An AI agent's avatar: its initial on coral, beside teammates' photos. */
+export function AgentAvatar({ name, className }: { name: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary',
+        className,
+      )}
+    >
+      {name.trim().charAt(0).toUpperCase() || 'A'}
+    </span>
+  )
+}
+
 /** Choose a teammate (or nobody) for a conversation. */
 export function AssigneePicker({
   value,
   onChange,
   children,
   align = 'end',
+  noneLabel = 'Unassigned',
 }: {
   value: string | null
   onChange: (userId: string | null) => void
   children: ReactNode
   align?: 'start' | 'end'
+  /** What "no one" is called here, e.g. "Whoever is free" for a backup. */
+  noneLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const { data: users = [] } = useQuery(usersQuery)
@@ -79,11 +177,11 @@ export function AssigneePicker({
           <CommandList>
             <CommandEmpty>No teammate found.</CommandEmpty>
             <CommandGroup>
-              <CommandItem value="Unassigned" onSelect={() => pick(null)} className="text-[13px]">
+              <CommandItem value={noneLabel} onSelect={() => pick(null)} className="text-[13px]">
                 <span className="flex size-5 items-center justify-center rounded-full border border-dashed">
                   <UserRound className="size-3 text-muted-foreground" />
                 </span>
-                Unassigned
+                {noneLabel}
                 {value === null && <Check className="ms-auto size-3.5" />}
               </CommandItem>
               {users.map((u) => (

@@ -58,6 +58,7 @@ export async function sendAiMessage(
       direction: 'outbound',
       senderType: input.senderUserId ? 'user' : 'ai',
       senderUserId: input.senderUserId,
+      agentKey: input.senderUserId ? null : 'sales',
       content: input.text,
       aiTraceId: input.traceId ?? null,
       attachments: (input.photos ?? []).map((url) => ({ type: 'image', url, mimeType: mimeOf(url) })),

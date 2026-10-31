@@ -5,7 +5,6 @@ import { format, isToday, isYesterday } from 'date-fns'
 import {
   ArrowLeft,
   BookmarkCheck,
-  Bot,
   Check,
   ChevronDown,
   Info,
@@ -34,6 +33,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
 import {
   conversationQuery,
@@ -41,7 +41,7 @@ import {
   markConversationRead,
   messagesQuery,
   sendMessage,
-  setAiEnabled,
+  setConversationHandler,
   summarizeConversation,
   updateConversation,
   usersQuery,
@@ -57,7 +57,7 @@ import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
 import { ExplainSheet } from './explain-sheet'
 import { PastChats } from './past-chats'
-import { AssigneePicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
+import { AgentAvatar, AssigneePicker, HandledByPicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
 import { ReviewBanner } from './review-banner'
 
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
@@ -107,12 +107,12 @@ function useConversationActions(conversationId: string) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
     onError: (err) => toast.error(err.message),
   })
-  const toggleAi = useMutation({
-    mutationFn: (enabled: boolean) => setAiEnabled(conversationId, enabled),
+  const handOff = useMutation({
+    mutationFn: (body: Parameters<typeof setConversationHandler>[1]) => setConversationHandler(conversationId, body),
     onSuccess: refresh,
     onError: (err) => toast.error(err.message),
   })
-  return { update, toggleAi, summarize }
+  return { update, handOff, summarize }
 }
 
 export function ConversationView() {
@@ -125,7 +125,9 @@ export function ConversationView() {
   const [pickingTemplate, setPickingTemplate] = useState(false)
   const [explaining, setExplaining] = useState<string | null>(null)
   const [givingGoal, setGivingGoal] = useState(false)
-  const { update, toggleAi, summarize } = useConversationActions(conversationId)
+  const { update, handOff, summarize } = useConversationActions(conversationId)
+  const { nameOf } = useAgents()
+  const agentName = nameOf('sales')
 
   // Opening a conversation (and every new message while it is open) marks it read.
   const latest = messages.at(-1)?.id
@@ -177,35 +179,31 @@ export function ConversationView() {
 
           {conversation && (
             <div className="ms-auto flex items-center gap-1.5">
-              {ability.can('assign', 'Conversation') && (
-                <AssigneePicker
-                  value={conversation.assignee?.id ?? null}
-                  onChange={(assigneeUserId) => update.mutate({ assigneeUserId })}
+              {canUpdate && (
+                <HandledByPicker
+                  aiEnabled={aiOn}
+                  assigneeId={conversation.assignee?.id ?? null}
+                  onChange={(next) => handOff.mutate(next)}
                 >
-                  <Button size="sm" variant="ghost" className="hidden gap-1.5 px-2 sm:inline-flex">
-                    {conversation.assignee ? (
+                  <Button size="sm" variant="ghost" className="gap-1.5 px-2" disabled={handOff.isPending}>
+                    {aiOn ? (
+                      <AgentAvatar name={agentName} />
+                    ) : conversation.assignee ? (
                       <ContactAvatar name={conversation.assignee.name} size="sm" className="[&>span]:size-5" />
                     ) : (
                       <span className="flex size-5 items-center justify-center rounded-full border border-dashed">
                         <UserRound className="size-3 text-muted-foreground" />
                       </span>
                     )}
-                    <span className="max-w-24 truncate">{conversation.assignee?.name ?? 'Assign'}</span>
+                    <span className="hidden max-w-40 truncate sm:inline">
+                      {aiOn ? agentName : (conversation.assignee?.name ?? 'Needs you')}
+                      {aiOn && conversation.assignee && (
+                        <span className="text-muted-foreground"> · backup {conversation.assignee.name}</span>
+                      )}
+                    </span>
                     <ChevronDown className="size-3 text-muted-foreground" />
                   </Button>
-                </AssigneePicker>
-              )}
-
-              {canUpdate && !resolved && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={toggleAi.isPending}
-                  onClick={() => toggleAi.mutate(!aiOn)}
-                >
-                  {aiOn ? <UserRound /> : <Bot />}
-                  <span className="hidden sm:inline">{aiOn ? 'Take over' : 'Let AI reply'}</span>
-                </Button>
+                </HandledByPicker>
               )}
               {canUpdate && (
                 <Button
@@ -368,6 +366,7 @@ const deliveryText: Partial<Record<MessageItem['status'], string>> = {
 function DetailsPanel({ conversation }: { conversation: ConversationListItem }) {
   const ability = useAbility()
   const colorFor = useLabelColors()
+  const { nameOf } = useAgents()
   const { update } = useConversationActions(conversation.id)
   const setLabels = (labels: string[]) => update.mutate({ labels })
   const canUpdate = ability.can('update', 'Conversation')
@@ -389,15 +388,23 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
               )}
             />
             {statusText[conversation.status]}
-            <span className="text-faint-foreground">· {conversation.aiEnabled ? 'AI replying' : 'Needs you'}</span>
+            <span className="text-faint-foreground">
+              ·{' '}
+              {conversation.aiEnabled
+                ? `${nameOf('sales')} replying`
+                : conversation.assignee
+                  ? `${conversation.assignee.name} has it`
+                  : 'Needs you'}
+            </span>
           </span>
         </DetailRow>
-        {/* The chat header has the picker from small screens up; this one is for phones. */}
-        <div className="sm:hidden">
-          <DetailRow label="Assignee">
+        {/* While the sales agent handles a chat, the backup is who gets it if the AI hands over. */}
+        {conversation.aiEnabled && (
+          <DetailRow label="Backup">
             {ability.can('assign', 'Conversation') ? (
               <AssigneePicker
                 align="start"
+                noneLabel="Whoever is free"
                 value={conversation.assignee?.id ?? null}
                 onChange={(assigneeUserId) => update.mutate({ assigneeUserId })}
               >
@@ -411,16 +418,16 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
                       <span className="truncate">{conversation.assignee.name}</span>
                     </>
                   ) : (
-                    <span className="text-muted-foreground">Unassigned</span>
+                    <span className="text-muted-foreground">Whoever is free</span>
                   )}
                   <ChevronDown className="size-3 text-muted-foreground" />
                 </button>
               </AssigneePicker>
             ) : (
-              <span className="text-[13px]">{conversation.assignee?.name ?? 'Unassigned'}</span>
+              <span className="text-[13px]">{conversation.assignee?.name ?? 'Whoever is free'}</span>
             )}
           </DetailRow>
-        </div>
+        )}
         <DetailRow label="Labels">
           <div className="flex flex-wrap items-center gap-1 py-1">
             {conversation.labels.map((l) => (
@@ -496,6 +503,7 @@ function MessageRow({
   subject?: string
   onExplain?: () => void
 }) {
+  const { nameOf } = useAgents()
   if (m.senderType === 'system') return <SystemLine message={m} />
 
   if (m.isPrivate) {
@@ -510,7 +518,7 @@ function MessageRow({
         {last && (
           <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
             <Lock className="size-3 text-warning" />
-            Note · {m.senderType === 'ai' ? 'AI' : (m.sender?.name ?? 'Teammate')} ·{' '}
+            Note · {m.senderType === 'ai' ? (m.agentKey ? nameOf(m.agentKey) : 'AI') : (m.sender?.name ?? 'Teammate')} ·{' '}
             {format(new Date(m.createdAt), 'h:mm a')}
           </span>
         )}
@@ -524,7 +532,9 @@ function MessageRow({
   const who =
     m.senderType === 'user'
       ? (m.sender?.name ?? (inbound ? senderLabel.user : 'Auto-reply'))
-      : senderLabel[m.senderType]
+      : m.senderType === 'ai' && m.agentKey
+        ? nameOf(m.agentKey)
+        : senderLabel[m.senderType]
   return (
     <div
       className={cn('group/msg flex flex-col gap-1', inbound ? 'items-start' : 'items-end', last ? 'mb-3' : 'mb-0.5')}
@@ -571,7 +581,10 @@ function MessageRow({
               Why?
             </button>
           )}
-          {m.senderType === 'ai' && (
+          {m.senderType === 'ai' && m.agentKey && (
+            <AgentAvatar name={nameOf(m.agentKey)} className="size-4 text-[9px]" />
+          )}
+          {m.senderType === 'ai' && !m.agentKey && (
             <span className="rounded-sm bg-muted px-1 text-[10px] font-medium text-muted-foreground">AI</span>
           )}
           {who} · {format(new Date(m.createdAt), 'h:mm a')}

@@ -18,11 +18,12 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRealtimeStatus } from '@/context/realtime-provider'
+import { useAgents } from '@/features/agents/use-agents'
 import { conversationCountsQuery, conversationListQuery, labelsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { InboxSearch } from '@/routes/_authenticated/inbox/route'
 import { ContactAvatar, channelMeta, contactLabel, shortTime } from './channel'
-import { LabelChip, useLabelColors } from './pickers'
+import { AgentAvatar, LabelChip, useLabelColors } from './pickers'
 
 export { contactLabel } from './channel'
 
@@ -341,6 +342,7 @@ function ActiveFilters({ search, onChange }: { search: Filters; onChange: (patch
 
 function ConversationRow({ conversation: c, active }: { conversation: ConversationListItem; active: boolean }) {
   const colorFor = useLabelColors()
+  const agentName = useAgents().nameOf('sales')
   const name = contactLabel(c.contact)
   const prefix = c.lastMessageSender ? senderPrefix[c.lastMessageSender] : ''
   const unread = c.unreadCount > 0 && !active
@@ -387,14 +389,16 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
               <span className="sr-only"> unread</span>
             </span>
           ) : c.aiEnabled ? (
-            <Bot className="size-3.5 shrink-0 text-faint-foreground" aria-label="AI replying" />
-          ) : (
+            <span title={`${agentName} replying`} className="shrink-0">
+              <AgentAvatar name={agentName} className="size-4.5 text-[9px]" />
+            </span>
+          ) : c.assignee ? null : (
             <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning/15 px-1.5 text-[11px] font-medium text-warning-foreground">
               Needs you
             </span>
           )}
         </div>
-        {(c.labels.length > 0 || c.assignee || c.status === 'resolved' || c.review || ready) && (
+        {(c.labels.length > 0 || (c.assignee && !c.aiEnabled) || c.status === 'resolved' || c.review || ready) && (
           <div className="mt-1 flex items-center gap-1 overflow-hidden">
             {ready && (
               <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-success/12 px-1.5 text-[11px] font-medium text-success-foreground">
@@ -420,8 +424,9 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
               <LabelChip key={l} name={l} color={colorFor(l)} />
             ))}
             {c.labels.length > 2 && <span className="text-[11px] text-faint-foreground">+{c.labels.length - 2}</span>}
-            {c.assignee && (
-              <span className="ms-auto shrink-0" title={`Assigned to ${c.assignee.name}`}>
+            {/* The person handling it; while the sales agent handles a chat its avatar is shown above instead. */}
+            {c.assignee && !c.aiEnabled && (
+              <span className="ms-auto shrink-0" title={`${c.assignee.name} has it`}>
                 <ContactAvatar name={c.assignee.name} size="sm" className="[&>span]:size-5 [&>span]:text-[9px]" />
               </span>
             )}
