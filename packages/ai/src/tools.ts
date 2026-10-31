@@ -1,10 +1,11 @@
 import { createTool } from '@mastra/core/tools'
 import {
   ConnectorProblem,
+  findStoreOrder,
   findWooOrder,
   refreshStoreStock,
-  wooCheckout,
-  wooCoupon,
+  storeCheckout,
+  storeCoupon,
   wooDeliveryZones,
 } from '@omni/connectors'
 import {
@@ -450,7 +451,7 @@ export const findOrderTool = createTool({
       orderNumber,
       phone,
       email,
-      elsewhere: (n) => findWooOrder(db, n),
+      elsewhere: (n) => findStoreOrder(db, n),
     })
     if (check.result === 'opened-elsewhere') return { found: true, order: check.view }
     if (check.result === 'opened') {
@@ -735,7 +736,7 @@ export const checkCouponTool = createTool({
   execute: async ({ code }, context) => {
     if (isTest(context)) return { found: false, note: 'Test run: coupons are not checked.' }
     try {
-      return await wooCoupon(getDb(), code)
+      return await storeCoupon(getDb(), code)
     } catch (err) {
       if (err instanceof ConnectorProblem) return { found: false, note: `Couldn’t check it: ${err.message}` }
       throw err
@@ -780,7 +781,7 @@ export const storeCheckoutTool = createTool({
       .from(contacts)
       .where(eq(contacts.id, contactId))
     try {
-      const order = await wooCheckout(db, {
+      const order = await storeCheckout(db, {
         items,
         coupon,
         customer: contact ?? {},

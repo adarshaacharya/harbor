@@ -1,6 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import { RegexFilterProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
-import { hasWooStore } from '@omni/connectors'
+import { hasOnlineStore } from '@omni/connectors'
 import {
   type AiSettingsRow,
   activeGoals,
@@ -152,10 +152,13 @@ async function shopInstructions(settings: AiSettingsRow) {
   parts.push(
     'Tools whose names start with "custom-" call the shop\'s own systems (couriers, stock, bookings). Use them when their description fits, answer from what they return in plain words, and never show raw data or links you were not given. If one fails, say a teammate will check.',
   )
-  if (await hasWooStore(db)) {
+  if (await hasOnlineStore(db, 'coupons')) {
     const checkout = (await getPermissions(db)).paymentLinks === 'auto'
     parts.push(
-      'The shop also sells on its own website. Whenever the customer mentions a coupon or discount code, look it up with the check-coupon tool before saying anything about it; never say a code works or does not without checking. For delivery costs, use the delivery-fee tool and quote only the fees it returns, over the shop’s general delivery details.' +
+      'The shop also sells on its own website. Whenever the customer mentions a coupon or discount code, look it up with the check-coupon tool before saying anything about it; never say a code works or does not without checking.' +
+        ((await hasOnlineStore(db, 'delivery'))
+          ? ' For delivery costs, use the delivery-fee tool and quote only the fees it returns, over the shop’s general delivery details.'
+          : '') +
         (checkout
           ? ' If they want to pay online on the website, create it with the store-checkout tool once they confirm the items: the store’s page collects the address and payment, so don’t ask for those first. Send the link it returns and quote its total.'
           : ''),
@@ -195,7 +198,7 @@ const toolSearch = new ToolSearchProcessor({
     // Website checkout only exists with an online store, and sends the customer straight to pay, so it is
     // offered only when the AI may send payment links without asking.
     if (toolName === storeCheckoutTool.id) {
-      return (await getPermissions(db)).paymentLinks === 'auto' && (await hasWooStore(db))
+      return (await getPermissions(db)).paymentLinks === 'auto' && (await hasOnlineStore(db, 'checkout'))
     }
     return true
   },
@@ -324,7 +327,9 @@ const salesConfig = {
     return {
       // With an online store, its coupons, delivery fees and refunds are always at hand: left to tool search, the
       // AI sometimes answered from memory instead.
-      ...((await hasWooStore(db)) ? { checkCouponTool, deliveryFeeTool, requestRefundTool } : {}),
+      ...((await hasOnlineStore(db, 'coupons')) ? { checkCouponTool } : {}),
+      ...((await hasOnlineStore(db, 'delivery')) ? { deliveryFeeTool } : {}),
+      ...((await hasOnlineStore(db, 'refunds')) ? { requestRefundTool } : {}),
       ...(await customTools()),
       ...(requestContext.get('goal') ? { goalDoneTool, goalWaitTool, goalGiveUpTool } : {}),
       searchProductsTool,

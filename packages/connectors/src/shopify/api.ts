@@ -8,7 +8,11 @@ export const SHOPIFY_API_VERSION = '2026-01'
  * How a shop reaches its Shopify store: an app from the Dev Dashboard (client ID and secret, exchanged for a
  * 24-hour token), or a legacy custom app's Admin API token, which keeps working for stores that have one.
  */
-export type ShopifyStore = { domain: string } & (
+export type ShopifyStore = {
+  domain: string
+  /** Our webhook subscriptions, when the store can reach this app. */
+  webhooks?: { ids: string[] }
+} & (
   | { clientId: string; clientSecret: string; token?: undefined }
   | { token: string; clientId?: undefined; clientSecret?: undefined }
 )

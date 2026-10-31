@@ -23,6 +23,10 @@ import { Fact, Header, SyncButton, Title } from './woocommerce-page'
 
 const title = <Title logo={shopifyLogo} name="Shopify" />
 
+/** The access the app needs: products and stock, orders, checkout links and discount codes. */
+const SCOPES =
+  'read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders'
+
 /** Settings → Connectors → Shopify: the store products and stock sync from. */
 export function ShopifyPage() {
   const { data, isPending } = useQuery(catalogSourceQuery)
@@ -47,7 +51,7 @@ export function ShopifyPage() {
           <>
             {title}
             <p className="text-pretty text-muted-foreground">
-              Sell what’s in your Shopify store. Products and stock stay in sync.
+              Sell what’s in your Shopify store. Products and stock stay in sync; confirmed chat orders go to the store.
             </p>
           </>
         )}
@@ -61,10 +65,19 @@ export function ShopifyPage() {
                 <h3 className="text-[13px] font-semibold text-foreground">How it syncs</h3>
                 <SettingsBox className="divide-y">
                   <Fact icon={<Package />} label="Products & stock">
-                    From the store, every 15 minutes, and fresh before each order
+                    {connected.instantUpdates ? (
+                      'From the store, within seconds'
+                    ) : (
+                      <>
+                        From the store, every 15 minutes
+                        <span className="block text-xs text-muted-foreground">
+                          Instant once this app has a public address
+                        </span>
+                      </>
+                    )}
                   </Fact>
                   <Fact icon={<ShoppingBag />} label="Chat orders">
-                    Kept here
+                    Sent to the store when confirmed
                   </Fact>
                 </SettingsBox>
               </section>
@@ -114,15 +127,16 @@ function KeysHelp() {
             <span className="text-foreground">Create app</span>
           </li>
           <li>
-            Access: <span className="text-foreground">read_products</span> and{' '}
-            <span className="text-foreground">read_inventory</span>, then{' '}
-            <span className="text-foreground">Release</span>
+            Scopes: paste the list below, then <span className="text-foreground">Release</span>
           </li>
           <li>
             On <span className="text-foreground">Overview</span>: <span className="text-foreground">Test app</span> to
             install it on your store, then copy the client ID and secret
           </li>
         </ol>
+        <code className="rounded-md bg-muted px-2 py-1.5 font-mono text-[11px] break-all text-foreground select-all">
+          {SCOPES}
+        </code>
         <Button asChild size="sm" variant="outline" className="self-start">
           <a href="https://dev.shopify.com/dashboard" target="_blank" rel="noreferrer">
             Open Dev Dashboard

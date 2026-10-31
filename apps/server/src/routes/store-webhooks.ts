@@ -1,4 +1,10 @@
-import { verifyWooSignature, type WooCredentials } from '@omni/connectors'
+import {
+  productOfInventoryItem,
+  type ShopifyStore,
+  verifyShopifySignature,
+  verifyWooSignature,
+  type WooCredentials,
+} from '@omni/connectors'
 import { catalogSources, type Db, decryptSecret, eq, inShop, shopOf } from '@omni/db'
 import { type CatalogProductJob, QUEUES } from '@omni/shared'
 import { Hono } from 'hono'
@@ -7,7 +13,7 @@ import type { PgBoss } from 'pg-boss'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * Stores telling us a product changed: /webhooks/store/woocommerce/<source id>. Checked against the secret we gave
+ * Stores telling us a product changed: /webhooks/store/<woocommerce|shopify>/<source id>. Checked against the secret we gave
  * the store, then that one product syncs in the worker. Answers fast; the store retries on errors.
  */
 export function storeWebhookRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
@@ -41,6 +47,41 @@ export function storeWebhookRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (job === 'gone') return c.notFound()
     if (job === 'unsigned') return c.text('Invalid signature', 401)
     if (job) await boss.send(QUEUES.catalogProduct, job, { retryLimit: 3, retryDelay: 30 })
+    return c.text('OK')
+  })
+
+  // Shopify: signed with the app's client secret. A stock change names an inventory item, so its product is
+  // looked up first; if that fails the 15-minute sync still covers it.
+  app.post('/shopify/:sourceId', async (c) => {
+    const raw = await c.req.text()
+    const signature = c.req.header('x-shopify-hmac-sha256')
+    if (!signature) return c.text('Unsigned', 401)
+    const sourceId = c.req.param('sourceId')
+    if (!UUID.test(sourceId)) return c.notFound()
+    const shopId = await shopOf(db, catalogSources, sourceId)
+    if (!shopId) return c.notFound()
+
+    const job = await inShop(shopId, async () => {
+      const [source] = await db.select().from(catalogSources).where(eq(catalogSources.id, sourceId))
+      if (source?.kind !== 'shopify' || !source.enabled) return 'gone'
+      const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as ShopifyStore
+      if (!store.clientSecret || !verifyShopifySignature(raw, signature, store.clientSecret)) return 'unsigned'
+      let body: { id?: number; inventory_item_id?: number }
+      try {
+        body = JSON.parse(raw)
+      } catch {
+        return 'unsigned'
+      }
+      const productId = body.inventory_item_id
+        ? await productOfInventoryItem(store, body.inventory_item_id).catch(() => null)
+        : body.id
+          ? String(body.id)
+          : null
+      return productId ? ({ shopId, sourceId, productId: String(productId) } satisfies CatalogProductJob) : null
+    })
+    // Shopify stops sending after repeated failures, so a source that's gone or switched off still gets a 200.
+    if (job === 'unsigned') return c.text('Invalid signature', 401)
+    if (job && job !== 'gone') await boss.send(QUEUES.catalogProduct, job, { retryLimit: 3, retryDelay: 30 })
     return c.text('OK')
   })
 

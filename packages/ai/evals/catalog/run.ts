@@ -17,13 +17,17 @@ import { RequestContext } from '@mastra/core/request-context'
 import {
   ConnectorProblem,
   fetchSheetLink,
+  findShopifyOrder,
   orderRow,
   readShopifyCatalog,
   readWooCatalog,
   refreshStoreStock,
+  shopifyCheckout,
+  shopifyCoupon,
   stockUpdates,
   syncCatalog,
   syncStoreProduct,
+  verifyShopifySignature,
   verifyWooSignature,
   wooCheckout,
   wooCoupon,
@@ -251,6 +255,7 @@ check('a private address is refused', !local.startsWith('unexpected') && local !
   const realFetch = globalThis.fetch
   let exchanges = 0
   let sentToken = ''
+  const drafts: unknown[] = []
   const variant = (id: number, title: string, price: string, qty: number, extra = {}) => ({
     id: `gid://shopify/ProductVariant/${id}`,
     title,
@@ -281,7 +286,73 @@ check('a private address is refused', !local.startsWith('unexpected') && local !
       return new Response(JSON.stringify({ access_token: 'tok_1', expires_in: 86399 }))
     }
     sentToken = new Headers(init?.headers).get('x-shopify-access-token') ?? ''
-    const query = JSON.parse(String(init?.body)).query as string
+    const sent = JSON.parse(String(init?.body)) as { query: string; variables: Record<string, unknown> }
+    const query = sent.query
+    const ok = (data: unknown) => new Response(JSON.stringify({ data }))
+    if (query.includes('codeDiscountNodeByCode')) {
+      return ok({
+        codeDiscountNodeByCode:
+          sent.variables.code === 'SAVE15'
+            ? {
+                codeDiscount: {
+                  __typename: 'DiscountCodeBasic',
+                  status: 'ACTIVE',
+                  endsAt: '2026-12-31T00:00:00Z',
+                  usageLimit: 100,
+                  asyncUsageCount: 3,
+                  customerSelection: { __typename: 'DiscountCustomerAll' },
+                  customerGets: {
+                    value: { __typename: 'DiscountPercentage', percentage: 0.15 },
+                    items: { __typename: 'AllDiscountItems' },
+                  },
+                  minimumRequirement: {
+                    __typename: 'DiscountMinimumSubtotal',
+                    greaterThanOrEqualToSubtotal: { amount: '50.0', currencyCode: 'USD' },
+                  },
+                },
+              }
+            : null,
+      })
+    }
+    if (query.includes('draftOrderCreate')) {
+      drafts.push(sent.variables.input)
+      return ok({
+        draftOrderCreate: {
+          draftOrder: {
+            name: '#D7',
+            invoiceUrl: 'https://demo-shop.myshopify.com/invoices/abc',
+            totalPriceSet: { shopMoney: { amount: '34.0', currencyCode: 'USD' } },
+          },
+          userErrors: [],
+        },
+      })
+    }
+    if (query.includes('orders(first: 1')) {
+      return ok({
+        orders: {
+          nodes:
+            sent.variables.q === 'name:#1001'
+              ? [
+                  {
+                    id: 'gid://shopify/Order/9',
+                    name: '#1001',
+                    createdAt: '2026-10-30T10:00:00Z',
+                    cancelledAt: null,
+                    displayFinancialStatus: 'PAID',
+                    displayFulfillmentStatus: 'FULFILLED',
+                    email: 'sita@example.com',
+                    phone: null,
+                    shippingAddress: { city: 'Pokhara', phone: '+9779800000001' },
+                    billingAddress: null,
+                    totalPriceSet: { shopMoney: { amount: '40.0', currencyCode: 'USD' } },
+                    lineItems: { nodes: [{ title: 'Tee', quantity: 2 }] },
+                    fulfillments: [{ trackingInfo: [{ company: 'DHL', number: 'X1', url: 'https://dhl.example/X1' }] }],
+                  },
+                ]
+              : [],
+        },
+      })
+    }
     if (query.includes('shop {'))
       return new Response(JSON.stringify({ data: { shop: { name: 'Demo', currencyCode: 'USD' } } }))
     return new Response(
@@ -337,6 +408,51 @@ check('a private address is refused', !local.startsWith('unexpected') && local !
       'Shopify: wrong app keys say what to fix',
       refused instanceof ConnectorProblem && /client ID and secret/.test(refused.message),
       String(refused),
+    )
+    const code = await shopifyCoupon(store, ' SAVE15 ')
+    check(
+      'Shopify: a discount code reads as % off, minimum spend and expiry',
+      code.found &&
+        code.valid &&
+        code.discount === '15% off' &&
+        code.minimumSpend === 'USD 50' &&
+        code.expires === '2026-12-31',
+      JSON.stringify(code),
+    )
+    const nope = await shopifyCoupon(store, 'FREE100')
+    check('Shopify: a made-up code is not found', !nope.found)
+    const pay = await shopifyCheckout(store, {
+      lines: [{ variantId: 'gid://shopify/ProductVariant/11', quantity: 2 }],
+      coupon: 'SAVE15',
+      customer: { email: 'sita@example.com' },
+      note: 'Chat checkout',
+    })
+    const draft = drafts[0] as { discountCodes?: string[]; lineItems?: unknown[] }
+    check(
+      'Shopify: checkout is a draft order with the code applied; its invoice link and total come back',
+      pay.url.includes('/invoices/') &&
+        pay.total === 34 &&
+        draft?.discountCodes?.[0] === 'SAVE15' &&
+        draft.lineItems?.length === 1,
+      JSON.stringify({ pay, draft }),
+    )
+    const found = await findShopifyOrder(store, 1001)
+    check(
+      'Shopify: a website order by number gives its owner (email, phone) and a safe view with tracking',
+      found?.email === 'sita@example.com' &&
+        found.phone === '+9779800000001' &&
+        found.view.status === 'sent' &&
+        found.view.payment === 'paid' &&
+        found.view.tracking?.number === 'X1' &&
+        !JSON.stringify(found.view).includes('sita@'),
+      JSON.stringify(found),
+    )
+    check('Shopify: an unknown order number is null', (await findShopifyOrder(store, 4242)) === null)
+    const body = '{"id":1}'
+    const sig = createHmac('sha256', 'shh').update(body).digest('base64')
+    check(
+      'Shopify: webhooks are accepted only with the client secret’s signature',
+      verifyShopifySignature(body, sig, 'shh') && !verifyShopifySignature(body, sig, 'other'),
     )
   } finally {
     globalThis.fetch = realFetch
@@ -404,9 +520,9 @@ check(
 
 // Coupons and website checkout, against the shop's connected store with its answers faked.
 await inShop(shop.id, async () => {
-  const [src] = await db.select().from(catalogSources)
+  const [src] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true))
   if (src?.kind !== 'woocommerce') {
-    console.log('Skipped coupons and checkout: no WooCommerce store connected.')
+    console.log('Skipped WooCommerce coupons, checkout, zones and refunds: no WooCommerce store in use.')
     return
   }
   const realFetch = globalThis.fetch

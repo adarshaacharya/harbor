@@ -5,79 +5,205 @@ sidebar:
   order: 4
 ---
 
-Keep products where you already keep them. The AI sells from them, and they sync every 15 minutes. Connect one: a WooCommerce store, a Shopify store or a Google Sheet. Connecting another replaces it, after you confirm; products the new one doesn't have are hidden.
+Keep products where you already keep them. The AI sells from them, at their prices and stock. One is in use at a time: a WooCommerce store, a Shopify store or a Google Sheet.
+
+| | WooCommerce | Shopify | Google Sheet |
+| --- | --- | --- | --- |
+| Products, sizes, stock, photos | ✓ | ✓ | ✓ |
+| Changes arrive within seconds | ✓ (webhooks) | ✓ (webhooks) | every 15 minutes |
+| Stock checked again before an order | ✓ | ✓ | |
+| Confirmed chat orders go to it | ✓ | ✓ | with Google sign-in |
+| AI finds website orders | ✓ | ✓ | |
+| AI checks coupon / discount codes | ✓ | ✓ | |
+| AI sends the store's own checkout | ✓ | ✓ | |
+| AI quotes delivery fees | ✓ | | |
+| AI asks you for refunds | ✓ | | |
+| Ratings from reviews | ✓ | | |
 
 ## WooCommerce
 
-1. In WordPress, open **WooCommerce → Settings → Advanced → REST API** and choose **Add key**.
-2. Give it a name, pick your user, set **Permissions** to **Read/Write**, and press **Generate API key**.
-3. In **Settings → Connectors → WooCommerce**, paste your store address and the two keys (`ck_…` and `cs_…`), press **Check store**, then **Connect store**.
+### Connect
 
-Your store needs HTTPS. The keys are kept encrypted and never shown again.
+**1. Make a key.** In WordPress, open **WooCommerce → Settings → Advanced → REST API keys** and choose **Add key**. Give it a description (like "Shop inbox"), pick your own user, set **Permissions** to **Read/Write**, and press **Generate API key**.
 
-Connecting also adds four webhooks to your store (WooCommerce → Settings → Advanced → Webhooks), so a product or stock change shows up here within seconds. Disconnecting removes them. If this app isn't reachable from the internet, changes arrive with the 15-minute sync instead.
+![Adding a REST API key with Read/Write permissions](../../../assets/woocommerce/1-add-key.png)
 
-If you connected while the app wasn't reachable, open the store's page here after it is and change nothing: reconnecting (Check store, then Use these keys) adds the webhooks. The page says **within seconds** once they work. WooCommerce turns a webhook off after several failed deliveries; reconnecting turns it back on.
+**2. Copy both keys.** WooCommerce shows the **Consumer key** (`ck_…`) and **Consumer secret** (`cs_…`) once. Copy them now; if you lose them, make a new key. The key then appears in the list.
 
-Right before the AI places an order, and before you confirm one, stock is checked with the store again, so nothing sells that just ran out.
+![The REST API keys list](../../../assets/woocommerce/2-keys-list.png)
 
-**What syncs**
+**3. Connect.** In **Settings → Connectors → WooCommerce**, paste your store address and the two keys, press **Check store**, then **Connect store**.
 
-| From the store                     | Here                                                     |
-| ---------------------------------- | -------------------------------------------------------- |
-| Published products with a price    | Products, with their photos, category and description     |
-| Variations (Red / XL)              | Sizes, each with its own price, stock and SKU             |
-| Stock the store counts             | The same stock                                            |
-| "In stock" without a count         | 99, so the AI can still sell it                           |
-| Drafts, products without a price   | Left out, listed in the sync history                      |
+Your store needs HTTPS. The keys are kept encrypted. Owners and admins can show them again on the store's page after confirming their password; each look is recorded in **Settings → Audit log**.
 
-Change products in WooCommerce; here they're locked so the two never disagree.
+### What syncs
 
-**Orders**
+| From the store | Here |
+| --- | --- |
+| Published products with a price | Products, with their photos, category and description |
+| Variations (Red / XL) | Sizes, each with its own price, stock and SKU |
+| Stock the store counts | The same stock |
+| "In stock" without a count | 99, so the AI can still sell it |
+| Review ratings | The rating, which the AI can mention |
+| Drafts, products without a price, grouped and external products | Left out, listed in the activity feed |
+
+Change products in WooCommerce; here they're locked so the two never disagree. Right before the AI places an order, and before you confirm one, stock is checked with the store again, so nothing sells that just ran out.
+
+### Instant updates (webhooks)
+
+Connecting adds four webhooks to your store, named **Shop inbox: product.created / updated / deleted / restored** (see them in **WooCommerce → Settings → Advanced → Webhooks**).
+
+![WooCommerce's Webhooks page](../../../assets/woocommerce/3-webhooks.png)
+
+You don't add these by hand; the list is where to check they're there and **Active**. They're signed with a secret only this app knows, and a product or stock change shows up here within seconds. Switching to another store or disconnecting removes them.
+
+They need this app to be reachable from the internet. If it isn't, changes arrive with the 15-minute sync, and the store's page says so. Once it is reachable, reconnect (change nothing, press **Check store**, then **Use these keys**) to add them. WooCommerce turns a webhook off after several failed deliveries; reconnecting turns it back on.
+
+### Orders
 
 When you confirm a chat order, it's created in the store as **Processing**, so the store takes the stock off. Marking it shipped here sets it to **Completed** there; cancelling cancels it there; marking it paid marks it paid. Items that didn't come from the store are left out of the store's order.
 
-**In chats, the AI can also**
+### In chats
 
-- Find **orders placed on your website**: the customer gives the order number and the phone or email on it. Wrong guesses are limited, like for chat orders.
-- **Check coupon codes** against your store before saying anything about them: whether it works, how much off, minimum spend.
-- Send your store's own **payment page**: it creates the order in your store (with the coupon), and your store works out the total. Only when the AI may send payment links without asking (Settings → AI permissions).
-- Quote **delivery fees** from your store's shipping zones (WooCommerce → Settings → Shipping): flat rates, free delivery over an amount, and pickup.
-- Mention **ratings** from your store's product reviews.
-- **Ask you for a refund** when a customer wants their money back, only for an order this chat has proved is theirs. You see it as an approval with the amount and reason. When you approve, the store refunds through its payment gateway if it can; otherwise it records the refund and you pay it back yourself.
+- **Website orders**: the customer gives the order number and the phone or email on it. Wrong guesses are limited, like for chat orders.
+- **Coupons**: the AI checks a code before saying anything about it (whether it works, how much off, minimum spend, expiry). Make coupons in **Marketing → Coupons**.
 
-**Trying it without a real store**
+  ![WooCommerce coupons](../../../assets/woocommerce/4-coupons.png)
+- **Store checkout**: the AI creates the order in your store (with the coupon), and sends your store's own payment page; your store works out the total. Only when the AI may send payment links without asking (**Settings → AI permissions**).
+- **Delivery fees**: quoted from your shipping zones (**WooCommerce → Settings → Shipping**): flat rates, free delivery over an amount, and pickup. These win over the general delivery details in your shop profile. A zone covers regions (a country, state or postcodes) and lists its methods; set each method's cost or minimum with **Edit**.
+
+  ![Shipping zones](../../../assets/woocommerce/5-shipping-zones.png)
+
+  ![One zone with flat rate and free shipping](../../../assets/woocommerce/6-shipping-zone.png)
+- **Ratings**: from your product reviews (turn on reviews and star ratings in **WooCommerce → Settings → Products**).
+
+  ![Review settings](../../../assets/woocommerce/7-reviews.png)
+- **Refunds**: when a customer wants their money back, the AI can ask you, only for an order this chat has proved is theirs. You see an approval with the amount and reason. When you approve, the store refunds through its payment gateway if it can (card payments usually can); otherwise, like cash on delivery, it records the refund and you pay it back yourself. The AI never says a refund is done before you approve.
+
+### Trying it without a real store
 
 1. Make a free temporary WordPress site on [TasteWP](https://tastewp.com) (no sign-up; it expires after a couple of days).
 2. In its WordPress admin, go to **Plugins → Add New**, install and activate **WooCommerce**, and skip its setup wizard.
 3. Add sample products: **Products → Import**, then choose `sample_products.csv` from the WooCommerce plugin's `sample-data` folder, or add two or three products by hand.
-4. Make the keys (steps above) and connect.
 
-To test webhooks on your own computer, the app needs a public address. See [Install](/self-host/install/) for running it behind a tunnel such as Cloudflare Tunnel.
+   ![Importing products from a CSV file](../../../assets/woocommerce/8-import.png)
+4. Optional: a coupon (**Marketing → Coupons**) and a shipping zone with a flat rate (**WooCommerce → Settings → Shipping**).
+5. Make the keys (steps above) and connect.
+
+To test webhooks on your own computer, the app needs a public address: see [Install](/self-host/install/#reach-it-from-the-internet-while-testing).
 
 ## Shopify
 
-Shopify connects through a small app you create once in Shopify's **Dev Dashboard**. Create it with the same Shopify account that owns the store, or Shopify refuses the keys.
+### Connect
 
-1. Open [dev.shopify.com/dashboard](https://dev.shopify.com/dashboard). If it says your account isn't linked to any organization, choose **Create a new Partner organization** (free).
-2. Choose **Create app** (Apps, or **Get API credentials** at the bottom) and give it a name. Leave the app URL as it is.
-3. In the new version, set the access scopes to **`read_products,read_inventory`**, then **Release**.
-4. On the app's **Overview**, under **Installs**, choose **Test app**, pick your store and **Install**. (The app page that opens in your store admin is an empty placeholder; that's fine.)
-5. On the same **Overview**, under **Credentials**, copy the **Client ID** and **Client secret** (`shpss_…`).
-6. In **Settings → Connectors → Shopify**, paste your store address (`your-shop.myshopify.com`), the client ID and the secret, press **Check store**, then **Connect store**.
+Shopify connects through a small app you create once in Shopify's **Dev Dashboard**. It takes about ten minutes. Create it with the same Shopify account that owns the store, or Shopify refuses the keys.
 
-Already have an older custom app with an Admin API token (`shpat_…`)? Choose **Have an Admin API token?** and paste that instead. Shopify stopped letting stores make new ones in 2026, but existing ones still work.
+**1. Open the Dev Dashboard.** Go to [dev.shopify.com/dashboard](https://dev.shopify.com/dashboard). If it says your account isn't linked to any stores or organizations, choose **Create a new Partner organization** (free).
 
-Active products with a price come in with their photos, type and description. Options (Size / Color) become sizes, each with its own price, stock and SKU. Products sync every 15 minutes, and stock is checked with the store again right before an order. Chat orders stay in this app for now.
+**2. Create the app.** Choose **Create app** (under **Apps**, or **Get API credentials** at the bottom) and give it a name, like "Shop inbox". Leave the app URL as it is.
 
-**Trying it without a real store**
+![Apps page with Create app at the bottom](../../../assets/shopify/2-create-app.png)
 
-In the Dev Dashboard, go to **Stores → Create store**, choose **Dev**, and tick **Generate test data**. It's free, full of sample products, and can't take real payments. Then follow the steps above with that store.
+**3. Give it access.** In the app's new version, set the access scopes to the list below, then **Release**. The version shows as **Active**.
+
+```
+read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders
+```
+
+![A released version with the scopes](../../../assets/shopify/3-scopes.png)
+
+**4. Choose custom distribution.** On the app's **Overview**, open **Distribution** ("Select distribution method").
+
+![App overview: Installs, Credentials, Distribution](../../../assets/shopify/4-overview.png)
+
+Choose **Custom distribution**, then **Select**, and confirm. This is what lets the app read orders (customer names, phones, addresses); without it, Shopify answers "This app is not approved to access the Order object". It can't be undone, which is fine: the app is only for your store.
+
+![Choosing Custom distribution](../../../assets/shopify/5-distribution.png)
+
+![Confirming custom distribution](../../../assets/shopify/6-custom-confirm.png)
+
+Enter your store's address (`your-shop.myshopify.com`) and press **Generate link**. Leave **Allow multi-store install** unticked unless you run several stores in one Shopify Plus organization.
+
+![Your store's domain](../../../assets/shopify/7-store-domain.png)
+
+![The install link](../../../assets/shopify/8-install-link.png)
+
+**5. Install it on your store.** Open the install link, or on the app's **Overview** choose **Test app** under **Installs** and pick your store. Your store admin shows what the app needs; press **Install** (or **Update**).
+
+![Your store approving the access](../../../assets/shopify/9-approve.png)
+
+The app's page in your store admin then shows an empty placeholder page. That's expected: this app works in the background.
+
+![The placeholder page in your store admin](../../../assets/shopify/10-placeholder.png)
+
+**6. Copy the keys.** On the app's **Overview**, under **Credentials**, copy the **Client ID** and the **Client secret** (`shpss_…`).
+
+**7. Connect.** In **Settings → Connectors → Shopify**, paste your store address, the client ID and the secret, press **Check store**, then **Connect store**.
+
+Already have an older custom app with an Admin API token (`shpat_…`)? Choose **Have an Admin API token?** and paste that instead. Shopify stopped letting stores make new ones in 2026, but existing ones still work. Such a store syncs every 15 minutes, without webhooks.
+
+**What each scope is for**
+
+| Scope | Lets this app |
+| --- | --- |
+| `read_products`, `read_inventory` | Read products, sizes and stock, and hear about their changes |
+| `read_orders` | Find website orders when a customer asks |
+| `write_orders` | Create confirmed chat orders, mark them paid or cancelled |
+| `read_merchant_managed_fulfillment_orders`, `write_merchant_managed_fulfillment_orders` | Mark chat orders shipped |
+| `write_draft_orders` | Make a checkout link for the customer |
+| `read_discounts` | Check discount codes |
+
+**Adding scopes later** (for example after an update of this app):
+
+1. In the app's **Versions**, create a new version with the full scope list above and **Release** it. It shows as **Active**.
+2. Approve it on your store: on the app's **Overview**, choose **Test app** and pick your store. Your store admin opens a screen titled **"… needs access to"** listing the new access (customer data, edit orders, view discounts). Press **Update**.
+
+Releasing alone isn't enough: until you press **Update**, Shopify keeps the old access and those features say "Access denied".
+
+Shopify lets the app see the last 60 days of orders, so the AI can't find website orders older than that.
+
+### What syncs
+
+Active products with a price come in with their photos, type and description. Options (Size / Color) become sizes, each with its own price, stock and SKU. Stock Shopify doesn't track, or that may oversell, shows as 99. Right before an order, stock is checked with the store again.
+
+### Instant updates (webhooks)
+
+Connecting subscribes this app to **products create / update / delete** and **inventory levels update**, so product and stock changes show up within seconds. Shopify signs each one with your app's client secret, so nobody else can send fake changes. Switching to another store or disconnecting removes the subscriptions. Like WooCommerce, this needs the app to be reachable from the internet; otherwise changes arrive every 15 minutes.
+
+### Orders
+
+A confirmed chat order is created in Shopify, tagged `chat-order`, and takes the stock off there (respecting the product's "continue selling when out of stock" setting). Marking it paid, shipped or cancelled here does the same in Shopify; cancelling restocks it. Items that didn't come from the store are left out.
+
+### In chats
+
+- **Website orders**: order number (like `#1001` or `1001`) plus the phone or email on it.
+- **Discount codes**: the AI checks a code before saying anything about it. Make them in **Discounts** in your store admin.
+- **Store checkout**: the AI makes a draft order with the code applied and sends Shopify's own checkout link; the customer picks delivery and pays there. Only when the AI may send payment links without asking.
+- Delivery fees, refunds and ratings are WooCommerce-only for now, so with Shopify the AI doesn't offer them.
+
+### Trying it without a real store
+
+In the Dev Dashboard, go to **Stores → Create store**, choose **Dev**, and tick **Generate test data**. It's free, full of sample products and discount codes, and can't take real payments. Then follow the steps above with that store.
+
+![Creating a free dev store with test data](../../../assets/shopify/1-create-store.png)
 
 ## Google Sheets
 
 Paste a link to a sheet anyone with the link can view, or sign in with Google to also write stock and orders back. The page shows the columns it reads. Signing in needs Google set up once by whoever runs this app: see [Connect Google](/self-host/google/).
 
-## Disconnecting
+## Switching and disconnecting
 
-Products stay as they are and become editable here again. Nothing is deleted from your store or sheet.
+Connecting another store or sheet asks first. The one you switch away from stays **saved**: its keys are kept and its products hidden. Its page shows **Use again** to switch back in one click (its products come back on the next sync), **Details** to see the saved address and keys, and **Remove** to delete the saved keys for good.
+
+Disconnecting the one in use keeps its products as they are, editable here again. Nothing is deleted from your store or sheet.
+
+## When something's wrong
+
+| You see | Do this |
+| --- | --- |
+| "Shopify refused the app's keys" | Check the client ID and secret, that the app is installed on the store, and that the app and store are in the same Shopify organization (create the store from the Dev Dashboard). |
+| "Access denied for …" (Shopify) | A scope is missing or not approved yet: see **Adding scopes later**. |
+| "This app is not approved to access the Order object" (Shopify) | Choose **Custom distribution** for the app (step 4). |
+| "WooCommerce refused the keys" | Make a new key with **Read/Write** permissions. |
+| The store's page says changes arrive every 15 minutes | This app isn't reachable from the internet yet. Once it is, reconnect to add the webhooks. |
+| An order "didn't reach the store" in the activity feed | It retries on its own. If it keeps failing, the message says why (often a product deleted in the store). |

@@ -2,6 +2,7 @@ import { catalogSources, type Db, eq, inArray, orderItems, orders, products, pro
 import { type CatalogPushJob, productKey, sheetColumns, variantKey } from '@omni/shared'
 import { logCatalogEvent } from '../activity.ts'
 import { ConnectorProblem } from '../errors.ts'
+import { pushShopifyOrder } from '../shopify/orders.ts'
 import { pushWooOrder } from '../woocommerce/orders.ts'
 import { addTab, appendRows, columnLetter, getSpreadsheet, readTab, writeCells } from './api.ts'
 import { googleAccessToken } from './auth.ts'
@@ -94,6 +95,7 @@ export function orderRow(order: OrderRow, items: ItemRow[]) {
 export async function pushOrder(db: Db, job: CatalogPushJob) {
   const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind === 'woocommerce' && source.externalId && source.enabled) return pushWooOrder(db, source, job)
+  if (source?.kind === 'shopify' && source.enabled) return pushShopifyOrder(db, source, job)
   if (source?.kind !== 'google_sheets' || !source.externalId || !source.enabled) return
   const [order] = await db.select().from(orders).where(eq(orders.id, job.orderId))
   if (!order) return

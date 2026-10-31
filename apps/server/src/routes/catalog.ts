@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  addShopifyWebhooks,
   addWooWebhooks,
   assertPublicUrl,
   ConnectorProblem,
@@ -14,6 +15,7 @@ import {
   previewShopifyStore,
   previewWooStore,
   readSourceRows,
+  removeShopifyWebhooks,
   removeWooWebhooks,
   revokeGoogle,
   type ShopifyStore,
@@ -79,8 +81,8 @@ const shopifyCredentials = (row: Source) => JSON.parse(decryptSecret(row.credent
  * Adds our webhooks to the store so changes arrive within seconds. Skipped when this app can't be reached from the
  * internet (local development), or the store won't take them: syncs every 15 minutes then still cover it.
  */
-async function addInstantUpdates(store: WooStore, sourceId: string) {
-  const deliveryUrl = `${publicUrl}/webhooks/store/woocommerce/${sourceId}`
+async function addInstantUpdates(row: Source) {
+  const deliveryUrl = `${publicUrl}/webhooks/store/${row.kind}/${row.id}`
   if (
     !(await assertPublicUrl(deliveryUrl).then(
       () => true,
@@ -89,10 +91,18 @@ async function addInstantUpdates(store: WooStore, sourceId: string) {
   ) {
     return undefined
   }
-  return addWooWebhooks(store, deliveryUrl).catch((err) => {
-    console.warn('[woocommerce] webhooks not added:', err instanceof Error ? err.message : err)
+  const creds = JSON.parse(decryptSecret(row.credentialsEncrypted))
+  const added =
+    row.kind === 'woocommerce'
+      ? addWooWebhooks(creds as WooStore, deliveryUrl)
+      : row.kind === 'shopify'
+        ? addShopifyWebhooks(creds as ShopifyStore, deliveryUrl)
+        : Promise.resolve(undefined)
+  const webhooks = await added.catch((err) => {
+    console.warn(`[${row.kind}] webhooks not added:`, err instanceof Error ? err.message : err)
     return undefined
   })
+  return webhooks ? { ...creds, webhooks } : undefined
 }
 
 /** Signing in with Google must come back within this long. */
@@ -138,7 +148,9 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
               ? `https://docs.google.com/spreadsheets/d/${row.externalId}/edit`
               : null,
       writeOrders: row.writeOrders,
-      instantUpdates: row.kind === 'woocommerce' && Boolean(wooCredentials(row).webhooks),
+      instantUpdates:
+        (row.kind === 'woocommerce' || row.kind === 'shopify') &&
+        Boolean((JSON.parse(decryptSecret(row.credentialsEncrypted)) as { webhooks?: unknown }).webhooks),
       keyHint:
         row.kind === 'woocommerce'
           ? keyHint(wooCredentials(row).key)
@@ -162,9 +174,13 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   }
   // Takes our webhooks out of a store: before switching away from it or changing its keys.
   const unhook = async (row: Source) => {
-    const creds = row.kind === 'woocommerce' ? wooCredentials(row) : null
-    if (!creds?.webhooks) return
-    await removeWooWebhooks(creds, creds.webhooks.ids)
+    if (row.kind !== 'woocommerce' && row.kind !== 'shopify') return
+    const creds = JSON.parse(decryptSecret(row.credentialsEncrypted)) as (WooCredentials | ShopifyStore) & {
+      webhooks?: { ids: (string | number)[] }
+    }
+    if (!creds.webhooks) return
+    if (row.kind === 'woocommerce') await removeWooWebhooks(creds as WooCredentials, creds.webhooks.ids as number[])
+    else await removeShopifyWebhooks(creds as ShopifyStore, creds.webhooks.ids as string[])
     const { webhooks: _, ...rest } = creds
     await db
       .update(catalogSources)
@@ -262,18 +278,18 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         lastError: null,
       }
       const { row, existing } = await save(values)
-      const webhooks = await addInstantUpdates(store, row.id)
-      if (webhooks) {
+      const hooked = await addInstantUpdates(row)
+      if (hooked) {
         await db
           .update(catalogSources)
-          .set({ credentialsEncrypted: encryptSecret(JSON.stringify({ ...store, webhooks } satisfies WooCredentials)) })
+          .set({ credentialsEncrypted: encryptSecret(JSON.stringify(hooked)) })
           .where(eq(catalogSources.id, row.id))
       }
       await logCatalogEvent(db, {
         sourceId: row.id,
         kind: 'connection',
         title: existing?.enabled ? 'Keys changed' : 'Store connected',
-        detail: webhooks
+        detail: hooked
           ? `${values.title} · changes arrive within seconds`
           : `${values.title} · changes arrive every 15 minutes`,
       })
@@ -291,7 +307,10 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (body.token) return { domain, token: body.token }
     const row = await current()
     const saved = row?.kind === 'shopify' ? shopifyCredentials(row) : null
-    if (!body.clientId && !body.clientSecret && saved) return { ...saved, domain }
+    if (!body.clientId && !body.clientSecret && saved) {
+      const { webhooks: _, ...keys } = saved
+      return { ...keys, domain }
+    }
     const clientId = body.clientId || saved?.clientId
     const clientSecret = body.clientSecret || saved?.clientSecret
     if (!clientId || !clientSecret) throw new ConnectorProblem('Paste the app’s client ID and secret.')
@@ -319,11 +338,18 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         lastError: null,
       }
       const { row, existing } = await save(values)
+      const hooked = await addInstantUpdates(row)
+      if (hooked) {
+        await db
+          .update(catalogSources)
+          .set({ credentialsEncrypted: encryptSecret(JSON.stringify(hooked)) })
+          .where(eq(catalogSources.id, row.id))
+      }
       await logCatalogEvent(db, {
         sourceId: row.id,
         kind: 'connection',
         title: existing?.enabled ? 'Keys changed' : 'Store connected',
-        detail: `${shop.name} · changes arrive every 15 minutes`,
+        detail: `${shop.name} · changes arrive ${hooked ? 'within seconds' : 'every 15 minutes'}`,
       })
       await queue(row.id)
       return c.json(await state())
@@ -510,11 +536,11 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         .where(eq(catalogSources.id, c.req.param('id')))
       if (!row) return c.json({ error: 'Not found' }, 404)
       await switchTo(row)
-      const webhooks = row.kind === 'woocommerce' ? await addInstantUpdates(wooCredentials(row), row.id) : undefined
-      if (webhooks) {
+      const hooked = await addInstantUpdates(row)
+      if (hooked) {
         await db
           .update(catalogSources)
-          .set({ credentialsEncrypted: encryptSecret(JSON.stringify({ ...wooCredentials(row), webhooks })) })
+          .set({ credentialsEncrypted: encryptSecret(JSON.stringify(hooked)) })
           .where(eq(catalogSources.id, row.id))
       }
       await logCatalogEvent(db, { sourceId: row.id, kind: 'connection', title: 'Switched back on', detail: row.title })
