@@ -26,6 +26,12 @@ import { LearnedTag, useLearned } from '../components/learned-tag'
 /** Starting points; the owner edits names to match their own team. */
 const EXAMPLES: Omit<PlaybookBody, 'enabled'>[] = [
   {
+    name: 'Bargaining',
+    trigger: 'The customer asks for a lower price, a discount, or a better deal on an item.',
+    instructions:
+      'Thank them and stay friendly. Come down in small steps, about 5% at a time, and ask for the order with each step. Before cutting the price, offer 2 for a better price or a matching item. If they keep pushing after two steps, say it is your best price. Never go lower for rude customers.',
+  },
+  {
     name: 'Wholesale enquiry',
     trigger: 'The customer asks about wholesale, bulk prices, or ordering more than 10 pieces.',
     instructions:

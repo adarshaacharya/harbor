@@ -35,7 +35,7 @@ import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
-import { discountRule, getShopContext } from '../shop-context.ts'
+import { getShopContext } from '../shop-context.ts'
 import {
   addLabelTool,
   addNoteTool,
@@ -45,6 +45,7 @@ import {
   deliveryFeeTool,
   findOrderTool,
   handoverTool,
+  offerPriceTool,
   placeOrderTool,
   requestRefundTool,
   scheduleFollowUpTool,
@@ -273,8 +274,8 @@ const salesConfig = {
       permissions.photos === 'never' ? 'You cannot send product photos; describe the product instead.' : '',
       // The owner's guardrail limits, told up front so replies rarely need a fix.
       permissions.guardrails.discountMaxPercent > 0
-        ? `Discounts: ${discountRule(permissions.guardrails)}`
-        : 'You cannot offer discounts. If asked, say a teammate can check.',
+        ? 'Bargaining: when they ask for a lower price, negotiate like a good shopkeeper, following the shop’s bargaining skill if it has one: come down in small steps, or offer something else (2 for a better price, a matching item). Every price you say must be approved by offer-price first; if it says too low, offer higher or hold. Orders in this chat use the approved price.'
+        : 'Prices are fixed: this shop does not bargain or give discounts. If asked for a lower price, say kindly that the prices are fixed and fair, and help with what they need at that price (size, stock, delivery). Do not offer to check with the team for a discount.',
       permissions.guardrails.neverPromise.length
         ? `Never promise: ${permissions.guardrails.neverPromise.join(', ')}.`
         : '',
@@ -327,6 +328,8 @@ const salesConfig = {
     return {
       // With an online store, its coupons, delivery fees and refunds are always at hand: left to tool search, the
       // AI sometimes answered from memory instead.
+      // Bargaining exists only when the owner allows a discount; the floor is worked out in the tool, not here.
+      ...(permissions.guardrails.discountMaxPercent > 0 ? { offerPriceTool } : {}),
       ...((await hasOnlineStore(db, 'coupons')) ? { checkCouponTool } : {}),
       ...((await hasOnlineStore(db, 'delivery')) ? { deliveryFeeTool } : {}),
       ...((await hasOnlineStore(db, 'refunds')) ? { requestRefundTool } : {}),

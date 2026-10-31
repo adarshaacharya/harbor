@@ -13,6 +13,7 @@ import {
   productVariants,
   queryProducts,
   SYNCED_PRODUCT_ERROR,
+  variantCosts,
 } from '@omni/db'
 import {
   createProductBody,
@@ -120,6 +121,25 @@ export function productRoutes({ db }: { db: Db }) {
     if (!updated) return c.json({ error: 'Variant not found' }, 404)
     return c.json(await getProduct(db, productId))
   })
+
+  // Cost prices: the owner's own numbers, so they stay editable on products synced from a store or sheet.
+  app.get('/:id/costs', can('update', 'Product'), async (c) => c.json(await variantCosts(db, c.req.param('id'))))
+
+  app.put(
+    '/:id/variants/:variantId/cost',
+    can('update', 'Product'),
+    zValidator('json', z.object({ cost: z.number().nonnegative().max(9_999_999_999).nullable() })),
+    async (c) => {
+      const productId = c.req.param('id')
+      const [updated] = await db
+        .update(productVariants)
+        .set({ costPrice: c.req.valid('json').cost })
+        .where(and(eq(productVariants.id, c.req.param('variantId')), eq(productVariants.productId, productId)))
+        .returning({ id: productVariants.id })
+      if (!updated) return c.json({ error: 'Variant not found' }, 404)
+      return c.json(await variantCosts(db, productId))
+    },
+  )
 
   app.delete('/:id/variants/:variantId', can('delete', 'Product'), async (c) => {
     const productId = c.req.param('id')

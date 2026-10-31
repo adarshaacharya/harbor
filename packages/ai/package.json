@@ -20,7 +20,8 @@
     "eval:payments": "tsx --env-file-if-exists=../../.env evals/payments/run.ts",
     "eval:learning": "tsx --env-file-if-exists=../../.env evals/learning/run.ts",
     "eval:connectors": "tsx --env-file-if-exists=../../.env evals/connectors/run.ts",
-    "eval:catalog": "tsx --env-file-if-exists=../../.env evals/catalog/run.ts"
+    "eval:catalog": "tsx --env-file-if-exists=../../.env evals/catalog/run.ts",
+    "eval:bargain": "tsx --env-file-if-exists=../../.env evals/bargain/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

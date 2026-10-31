@@ -13,6 +13,7 @@ import {
   addShopEvent,
   and,
   autoAssign,
+  bargainFloor,
   checkOrder,
   contacts,
   conversations,
@@ -33,13 +34,18 @@ import {
   messages,
   notifyTeam,
   notifyUsers,
+  OFFER_HOURS,
   ORDER_CHECK_LIMITS,
   OrderError,
+  openOffers,
   or,
   orderChecks,
   orders,
   ordersForChat,
   placeOrder,
+  priceOffers,
+  products,
+  productVariants,
   requestApproval,
   searchKnowledge,
   searchProducts,
@@ -892,6 +898,122 @@ export const requestRefundTool = createTool({
     return {
       ok: true,
       note: 'Sent to the team to decide. Tell the customer a teammate will look at the refund soon; don’t promise it.',
+    }
+  },
+})
+
+/** How many prices under the floor the AI may try per item in a chat before it must hold: no guessing the floor. */
+const OFFER_TRIES = 3
+
+export const offerPriceTool = createTool({
+  id: 'offer-price',
+  description:
+    'When the customer bargains, offer a lower price for one of an item: you choose the price, following the ' +
+    'shop’s bargaining skill if it has one. The shop approves it or says it’s too low (it never says how low it ' +
+    'can go). Only say a price this approved; an order placed in this chat uses it.',
+  inputSchema: z.object({
+    variantId: z.string().describe('variantId from search-products'),
+    price: z.number().positive().describe('The price for one you want to offer'),
+    quantity: z.number().int().min(1).max(99).default(1),
+    asked: z.number().positive().optional().describe('The price for one the customer offered, if they said one'),
+  }),
+  outputSchema: z.object({
+    ok: z.boolean(),
+    price: z.string().optional(),
+    listPrice: z.string().optional(),
+    approvedByShop: z.boolean().optional(),
+    note: z.string(),
+  }),
+  execute: async ({ variantId, price, quantity, asked }, context) => {
+    const db = getDb()
+    const conversationId = conversationIdFrom(context)
+    const { guardrails } = await getPermissions(db)
+    const [v] = await db
+      .select({
+        price: productVariants.price,
+        cost: productVariants.costPrice,
+        currency: products.currency,
+        active: products.active,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(productVariants.id, variantId))
+    if (!v?.active) return { ok: false, note: 'That item is not in the catalogue.' }
+    const money = (n: number) => formatMoney(n, v.currency)
+    if (guardrails.discountMaxPercent <= 0) {
+      return { ok: false, listPrice: money(v.price), note: 'This shop’s prices are fixed. Say so kindly.' }
+    }
+    if (v.price * quantity < guardrails.discountMinOrder) {
+      return {
+        ok: false,
+        listPrice: money(v.price),
+        note: `Lower prices start at orders of ${money(guardrails.discountMinOrder)}. Quote the normal price.`,
+      }
+    }
+    const offers = await db
+      .select({ price: priceOffers.price, approved: priceOffers.final, round: priceOffers.round })
+      .from(priceOffers)
+      .where(and(eq(priceOffers.conversationId, conversationId), eq(priceOffers.variantId, variantId)))
+    const open = (await openOffers(db, conversationId)).get(variantId)
+    // Never back up: once a price was offered in this chat, a later one can't be higher.
+    if (open && price > open.price) {
+      return {
+        ok: true,
+        price: money(open.price),
+        listPrice: money(v.price),
+        approvedByShop: true,
+        note: `You already offered ${money(open.price)} in this chat; keep to it or go lower.`,
+      }
+    }
+    if (price >= v.price) return { ok: false, listPrice: money(v.price), note: 'That is not lower than the price.' }
+    const floor = bargainFloor({
+      price: v.price,
+      cost: v.cost,
+      maxDiscountPercent: guardrails.discountMaxPercent,
+      minMarginPercent: guardrails.minMarginPercent,
+    })
+    const refused = offers.filter((o) => o.round === 0).length
+    if (price < floor) {
+      if (!isTest(context)) {
+        // A refused try is kept as round 0, so the AI can't keep guessing until it finds the floor.
+        await db.insert(priceOffers).values({
+          conversationId,
+          variantId,
+          listPrice: v.price,
+          price,
+          round: 0,
+          asked: asked ?? null,
+          expiresAt: new Date(Date.now() + OFFER_HOURS * 3_600_000),
+        })
+      }
+      return {
+        ok: false,
+        listPrice: money(v.price),
+        note:
+          refused + 1 >= OFFER_TRIES
+            ? 'Too low. Hold at your last offer (or the normal price) as your best; do not try lower again.'
+            : 'Too low for this item. Offer a higher price, or something other than a price cut. Never mention limits.',
+      }
+    }
+    const approved = Math.round(price * 100) / 100
+    if (!isTest(context)) {
+      await db.insert(priceOffers).values({
+        conversationId,
+        variantId,
+        listPrice: v.price,
+        price: approved,
+        round: offers.filter((o) => o.round > 0).length + 1,
+        asked: asked ?? null,
+        final: approved <= floor,
+        expiresAt: new Date(Date.now() + OFFER_HOURS * 3_600_000),
+      })
+    }
+    return {
+      ok: true,
+      price: money(approved),
+      listPrice: money(v.price),
+      approvedByShop: true,
+      note: 'Approved. Offer it in your own words; the order will use it. Never mention how prices are worked out.',
     }
   },
 })

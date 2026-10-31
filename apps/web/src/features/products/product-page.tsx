@@ -26,8 +26,10 @@ import {
   deleteProduct,
   deleteVariant,
   productsQuery,
+  saveVariantCost,
   updateProduct,
   updateVariant,
+  variantCostsQuery,
 } from '@/lib/api'
 import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
@@ -127,6 +129,7 @@ export function ProductPage({ productId }: { productId?: string }) {
         ) : (
           <>
             {product && <VariantsEditor product={product} />}
+            {product && <CostPrices product={product} />}
             <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />
           </>
         )}
@@ -330,5 +333,60 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
         <X />
       </Button>
     </div>
+  )
+}
+
+/**
+ * What each size cost the shop: only owners see it, and the AI never bargains below it. Editable on synced
+ * products too, since stores and sheets don't carry costs.
+ */
+function CostPrices({ product }: { product: ProductItem }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Product')
+  const { data: costs } = useQuery({ ...variantCostsQuery(product.id), enabled: canEdit })
+  const save = useMutation({
+    mutationFn: ({ variantId, cost }: { variantId: string; cost: number | null }) =>
+      saveVariantCost(product.id, variantId, cost),
+    onSuccess: (next) => queryClient.setQueryData(variantCostsQuery(product.id).queryKey, next),
+    onError: (err) => toast.error(err.message),
+  })
+  if (!canEdit || !costs) return null
+  return (
+    <section className="flex flex-col gap-2">
+      <span className="flex items-baseline gap-2">
+        <span className="font-medium text-foreground">Cost</span>
+        <span className="text-xs text-muted-foreground">Only you see this. The AI never bargains below it.</span>
+      </span>
+      <div className="overflow-hidden rounded-[10px] border">
+        {product.variants.map((v) => {
+          const initial = costs[v.id] == null ? '' : String(costs[v.id])
+          return (
+            <div key={v.id} className="flex items-center gap-3 border-b px-2.5 py-1.5 last:border-b-0">
+              <span className="min-w-0 flex-1 truncate text-foreground">{v.label}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">sells at {v.price}</span>
+              <Input
+                aria-label={`${v.label} cost`}
+                inputMode="decimal"
+                placeholder="Cost"
+                defaultValue={initial}
+                key={initial}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                onBlur={(e) => {
+                  const value = e.target.value.trim()
+                  if (value === initial) return
+                  const n = value === '' ? null : Number(value)
+                  if (n != null && (!Number.isFinite(n) || n < 0)) {
+                    e.target.value = initial
+                    return
+                  }
+                  save.mutate({ variantId: v.id, cost: n })
+                }}
+                className="h-8 w-28 text-end tabular-nums"
+              />
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }

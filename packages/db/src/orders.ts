@@ -9,6 +9,7 @@ import {
 } from '@omni/shared'
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
+import { openOffers } from './bargain.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
 import {
@@ -131,12 +132,16 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
   if (variants.some((v) => v.currency !== currency))
     throw new OrderError('All items in one order must share a currency')
 
+  // A price agreed while bargaining in this chat (still open) replaces the catalogue price, never raises it.
+  const offers = input.conversationId ? await openOffers(db, input.conversationId) : new Map()
   const lines = variants.map((v) => {
     const quantity = quantities.get(v.id) ?? 0
     const name = itemName(v.productName, v.label)
     if (v.stock <= 0) throw new OrderError(`${name} is out of stock`)
     if (quantity > v.stock) throw new OrderError(`Only ${v.stock} left of ${name}`)
-    return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice: v.price, quantity }
+    const agreed = offers.get(v.id)?.price
+    const unitPrice = agreed != null && agreed < v.price ? agreed : v.price
+    return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity }
   })
   const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
   const units = lines.reduce((n, l) => n + l.quantity, 0)

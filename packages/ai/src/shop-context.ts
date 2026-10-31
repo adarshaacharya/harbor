@@ -41,8 +41,8 @@ export type ShopContext = {
 /** The discount rule in words the AI and the checks read. */
 export const discountRule = (g: Pick<Guardrails, 'discountMaxPercent' | 'discountMinOrder'>) =>
   g.discountMaxPercent > 0
-    ? `Up to ${g.discountMaxPercent}% off${g.discountMinOrder > 0 ? `, only on orders of ${g.discountMinOrder} or more` : ''}. No other discounts.`
-    : 'No discounts.'
+    ? `Customers may bargain: a price the offer-price tool approved (in the tool facts) is approved by the shop. Otherwise up to ${g.discountMaxPercent}% off${g.discountMinOrder > 0 ? `, only on orders of ${g.discountMinOrder} or more` : ''}. No other discounts.`
+    : 'Prices are fixed: no discounts or bargaining. Saying the prices are fixed is correct.'
 
 /** The current shop's context (cached settings, so it is cheap to call per reply). */
 export async function getShopContext(db: Db): Promise<ShopContext> {

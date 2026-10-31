@@ -575,6 +575,13 @@
       "when": 1793432572121,
       "tag": "0081_zippy_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1793436569039,
+      "tag": "0082_mysterious_silverclaw",
+      "breakpoints": true
     }
   ]
 }

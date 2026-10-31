@@ -196,3 +196,12 @@ export async function productsSummary(db: Db): Promise<ProductsSummary> {
     }
   )
 }
+
+/** What each size cost the shop, for the owner's eyes only (the customer AI never reads this). */
+export async function variantCosts(db: Db, productId: string) {
+  const rows = await db
+    .select({ id: productVariants.id, cost: productVariants.costPrice })
+    .from(productVariants)
+    .where(eq(productVariants.productId, productId))
+  return Object.fromEntries(rows.map((r) => [r.id, r.cost])) as Record<string, number | null>
+}

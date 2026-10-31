@@ -396,6 +396,8 @@ export const productVariants = pgTable(
     label: text('label').notNull().default('Default'),
     sku: text('sku'),
     price: numeric('price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    /** What the shop paid for it. Never shown to customers or the customer AI; sets the bargaining floor. */
+    costPrice: numeric('cost_price', { precision: 12, scale: 2, mode: 'number' }),
     stock: integer('stock').notNull().default(0),
     /** The variant's key in the product's catalogue source (its SKU, or its label in lower case). */
     externalId: text('external_id'),
@@ -513,6 +515,36 @@ export const orderChecks = pgTable(
     index('order_checks_conversation_idx').on(t.conversationId),
     index('order_checks_number_created_idx').on(t.shopId, t.orderNumber, t.createdAt),
   ],
+)
+
+/**
+ * Prices the AI offered in a chat while bargaining, one row per offer. The floor is worked out in code (never by
+ * the model), and an order placed in the same chat takes the latest offer still open.
+ */
+export const priceOffers = pgTable(
+  'price_offers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    /** The catalogue price when offered, and the price offered for one. */
+    listPrice: numeric('list_price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    price: numeric('price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    /** 1, 2, 3…: the AI's approved offers for this item in this chat; 0 = a price the shop refused as too low. */
+    round: integer('round').notNull(),
+    /** What the customer asked for, when they named a price. */
+    asked: numeric('asked', { precision: 12, scale: 2, mode: 'number' }),
+    /** It reached the shop's lowest price. */
+    final: boolean('final').notNull().default(false),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('price_offers_conversation_idx').on(t.conversationId, t.variantId)],
 )
 
 export type Inbox = typeof inboxes.$inferSelect

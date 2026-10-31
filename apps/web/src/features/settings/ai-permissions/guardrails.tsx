@@ -35,6 +35,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
   const g = permissions.guardrails
   const [discount, setDiscount] = useState(String(g.discountMaxPercent || ''))
   const [minOrder, setMinOrder] = useState(String(g.discountMinOrder || ''))
+  const [margin, setMargin] = useState(String(g.minMarginPercent || ''))
   const [never, setNever] = useState(g.neverPromise.join(', '))
   const save = useMutation({
     mutationFn: (next: Guardrails) => savePermissions({ ...permissions, guardrails: next }),
@@ -47,6 +48,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
   const limitsDirty =
     Number(discount || 0) !== g.discountMaxPercent ||
     Number(minOrder || 0) !== g.discountMinOrder ||
+    Number(margin || 0) !== g.minMarginPercent ||
     never !== g.neverPromise.join(', ')
 
   return (
@@ -87,6 +89,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
               ...g,
               discountMaxPercent: Math.min(90, Math.max(0, Number(discount) || 0)),
               discountMinOrder: Math.max(0, Number(minOrder) || 0),
+              minMarginPercent: Math.min(500, Math.max(0, Number(margin) || 0)),
               neverPromise: never
                 .split(',')
                 .map((s) => s.trim())
@@ -120,7 +123,22 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
                 onChange={(e) => setMinOrder(e.target.value.replace(/[^0-9]/g, ''))}
               />
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="guard-margin">Never below cost + (%)</Label>
+              <Input
+                id="guard-margin"
+                inputMode="numeric"
+                placeholder="0"
+                className="w-28"
+                disabled={!canEdit || !Number(discount)}
+                value={margin}
+                onChange={(e) => setMargin(e.target.value.replace(/[^0-9.]/g, ''))}
+              />
+            </div>
           </div>
+          <p className="-mt-1 text-xs text-muted-foreground">
+            The AI bargains down to this a little at a time, and never below cost for items with a cost price.
+          </p>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="guard-never">Never promise</Label>
             <Input

@@ -324,6 +324,17 @@ export const createVariant = (productId: string, body: VariantInput) =>
 
 export const deleteVariant = (productId: string, variantId: string) =>
   request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'DELETE' })
+/** What each size cost the shop, by variant id (owners and admins). */
+export const variantCostsQuery = (productId: string) =>
+  queryOptions({
+    queryKey: ['products', productId, 'costs'],
+    queryFn: () => request<Record<string, number | null>>(`/products/${productId}/costs`),
+  })
+export const saveVariantCost = (productId: string, variantId: string, cost: number | null) =>
+  request<Record<string, number | null>>(`/products/${productId}/variants/${variantId}/cost`, {
+    method: 'PUT',
+    body: JSON.stringify({ cost }),
+  })
 
 /** A file for the assistant (Excel, CSV, PDF or an image); its sandbox gets a copy when the message is sent. */
 /** The shop's connectors (MCP servers) with their tools and how they're used. */

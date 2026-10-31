@@ -19,9 +19,13 @@ const PROMISE_FROM = 0.5
 const PRICE_KEYS = /price|total|amount|fee|charge|cost|subtotal/i
 
 /** Prices and short facts from this run's tool results: what the reply may rely on. */
+/** Tools whose answers are the shop's own decisions (an offer, a fee, a code, a checkout total), said as given. */
+const SHOP_DECIDED = new Set(['offer-price', 'delivery-fee', 'check-coupon', 'store-checkout'])
+
 function toolFacts(steps: unknown[]) {
   const prices: number[] = []
   const facts: string[] = []
+  const approved: string[] = []
   const walk = (value: unknown, key = '') => {
     if (typeof value === 'number' && PRICE_KEYS.test(key)) prices.push(value)
     else if (typeof value === 'string') for (const p of findPrices(value)) prices.push(p.amount)
@@ -30,17 +34,25 @@ function toolFacts(steps: unknown[]) {
   }
   // Only what tools returned (never what the AI passed in): Mastra's chunks carry it as payload.result, the
   // AI SDK's step results as output.
-  type ToolResult = { payload?: { result?: unknown; output?: unknown }; result?: unknown; output?: unknown }
+  type ToolResult = {
+    payload?: { result?: unknown; output?: unknown; toolName?: string }
+    result?: unknown
+    output?: unknown
+    toolName?: string
+  }
   for (const step of steps as { toolResults?: ToolResult[] }[]) {
     for (const r of step.toolResults ?? []) {
       const result = r.payload?.result ?? r.payload?.output ?? r.result ?? r.output
       walk(result)
       // The judge reads each result whole, numbers included (prices, stock), not only its text.
       const text = JSON.stringify(result)
-      if (text && text !== '{}' && text.length > 2) facts.push(text.slice(0, 2000))
+      if (text && text !== '{}' && text.length > 2) {
+        facts.push(text.slice(0, 2000))
+        if (SHOP_DECIDED.has(r.payload?.toolName ?? r.toolName ?? '')) approved.push(text.slice(0, 1000))
+      }
     }
   }
-  return { prices, facts: facts.slice(-12) }
+  return { prices, facts: facts.slice(-12), approved: approved.slice(-6) }
 }
 
 const lastCustomerText = (messages: { role: string; content: unknown }[]) => {
@@ -84,7 +96,7 @@ export class ReplyGuard implements Processor {
     const db = getDb()
     const { guardrails: g } = await getPermissions(db)
     const conversationId = requestContext?.get('conversationId') as string | undefined
-    const { prices, facts } = toolFacts(steps ?? [])
+    const { prices, facts, approved } = toolFacts(steps ?? [])
     // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
     const shop = await getShopContext(db)
     const shopFacts = detailsByKey(shop)
@@ -118,6 +130,7 @@ export class ReplyGuard implements Processor {
           shop_rules: rulesOf(shop),
           shop_facts: shopFacts,
           facts_from_tools: facts,
+          approved_by_shop: approved,
           customer: lastCustomerText(messages),
           shop_reply: text,
         }
