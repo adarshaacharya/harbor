@@ -652,6 +652,20 @@
       "when": 1793473871112,
       "tag": "0092_routine_extra_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1793474544192,
+      "tag": "0093_run_rating_stop",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1793475125065,
+      "tag": "0094_drop_run_rating",
+      "breakpoints": true
     }
   ]
 }

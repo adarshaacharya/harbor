@@ -1009,6 +1009,17 @@ export const deleteRoutine = (id: string) => request<{ ok: true }>(`/routines/${
 
 export const runRoutineNow = (id: string) => request<RoutineRunItem>(`/routines/${id}/run`, { method: 'POST' })
 
+/** One run with its job's id, for the run page; checks again every few seconds while it's running. */
+export const routineRunQuery = (runId: string) =>
+  queryOptions({
+    queryKey: ['routines', 'run', runId],
+    queryFn: () => request<{ routineId: string; run: RoutineRunItem }>(`/routines/runs/${runId}`),
+    refetchInterval: (q) => (q.state.data?.run.status === 'running' ? 3000 : false),
+  })
+export const stopRoutineRun = (runId: string) => request<void>(`/routines/runs/${runId}/stop`, { method: 'POST' })
+/** "For next time": a note added to the job's runbook. */
+export const addRunbookNote = (routineId: string, text: string) =>
+  request<RoutineItem>(`/routines/${routineId}/notes`, { method: 'POST', body: JSON.stringify({ text }) })
 export const explainRoutineRunQuery = (runId: string) =>
   queryOptions({
     queryKey: ['explain', 'routine-run', runId],

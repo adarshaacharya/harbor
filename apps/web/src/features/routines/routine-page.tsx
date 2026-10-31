@@ -1,7 +1,6 @@
 import {
   describeTrigger,
   formatMoney,
-  formatUsd,
   ROUTINE_EVERY_HOURS,
   ROUTINE_MAX_TRIGGERS,
   type RoutineItem,
@@ -11,9 +10,9 @@ import {
   timedTriggerSchema,
 } from '@omni/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { differenceInSeconds, format, isThisYear, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, ClipboardCheck, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { format, isThisYear, isToday, isYesterday } from 'date-fns'
+import { ArrowLeft, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
@@ -27,19 +26,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { initialOf } from '@/features/agents/meta'
 import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { GoalSheet } from '@/features/goals/goal-sheet'
-import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
 import {
   deleteRoutine,
@@ -75,14 +71,14 @@ const SOURCE = { schedule: 'On schedule', event: 'On an event', manual: 'Run by 
 const CHANNEL = { inbox: 'the bell', telegram: 'Telegram' } as const
 const NOTIFY = { always: 'after every run', needed: 'when something needs you', never: 'never' } as const
 
-const ACTION_LABEL: Record<string, string> = {
+const _ACTION_LABEL: Record<string, string> = {
   reminded: 'Reminded',
   assigned: 'Assigned',
   goal: 'Started a goal',
   suggested: 'Suggested',
 }
 
-const when = (iso: string) => {
+export const when = (iso: string) => {
   const d = new Date(iso)
   if (isToday(d)) return `Today, ${format(d, 'HH:mm')}`
   if (isYesterday(d)) return `Yesterday, ${format(d, 'HH:mm')}`
@@ -99,18 +95,10 @@ const preview = (run: RoutineRunItem) =>
     .trim() ?? ''
 
 /**
- * One automation on its own page: what it does and when, with every run on the left and the chosen run's full
- * report, what it did, its cost and "Why?" on the right. One that messages customers shows who it's working on.
+ * One job on its own page: its properties, runbook, triggers and run history (each run opens on its own page).
+ * One that messages customers shows who it's working on.
  */
-export function RoutinePage({
-  routineId,
-  runId,
-  view,
-}: {
-  routineId: string
-  runId?: string
-  view: 'activity' | 'setup'
-}) {
+export function RoutinePage({ routineId, view }: { routineId: string; view: 'activity' | 'setup' }) {
   const { nameOf } = useAgents()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -137,7 +125,7 @@ export function RoutinePage({
       if (result.status === 'failed') toast.error(result.error ?? 'The run failed')
       else toast.success(result.status === 'quiet' ? 'Done: all calm' : 'Done')
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
-      void navigate({ to: '/autopilot/$routineId', params: { routineId }, search: { run: result.id }, replace: true })
+      void navigate({ to: '/autopilot/$routineId/runs/$runId', params: { routineId, runId: result.id } })
     },
     onError: (err) => toast.error(err.message),
   })
@@ -283,7 +271,7 @@ export function RoutinePage({
             <FollowUps routine={routine.id} onOpen={setGoal} hideStats />
           </Section>
         ) : (
-          <Runs routine={routine} runId={runId} />
+          <Runs routine={routine} />
         )}
 
         {canEdit && (
@@ -376,20 +364,12 @@ const TOOLSET_SHORT: Record<string, string> = {
   files: 'files',
 }
 
-/** Run history, newest first and paged on the server; a run opens in place with its full report. */
-function Runs({ routine, runId }: { routine: RoutineItem; runId?: string }) {
-  const navigate = useNavigate()
+/** Run history, newest first and paged on the server; each run opens on its own page. */
+function Runs({ routine }: { routine: RoutineItem }) {
   const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery(
     routineRunsQuery(routine.id),
   )
   const runs = data?.pages.flat() ?? []
-  const pick = (id: string) =>
-    navigate({
-      to: '/autopilot/$routineId',
-      params: { routineId: routine.id },
-      search: id === runId ? {} : { run: id },
-      replace: true,
-    })
 
   return (
     <Section title="Run history">
@@ -407,10 +387,9 @@ function Runs({ routine, runId }: { routine: RoutineItem; runId?: string }) {
         <ul className="flex flex-col divide-y rounded-xl border">
           {runs.map((r) => (
             <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => pick(r.id)}
-                aria-expanded={runId === r.id}
+              <Link
+                to="/autopilot/$routineId/runs/$runId"
+                params={{ routineId: routine.id, runId: r.id }}
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
               >
                 <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[r.status])} />
@@ -432,12 +411,7 @@ function Runs({ routine, runId }: { routine: RoutineItem; runId?: string }) {
                   {preview(r)}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(r.startedAt)}</span>
-              </button>
-              {runId === r.id && (
-                <div className="px-4 pb-4">
-                  <RunReport run={r} />
-                </div>
-              )}
+              </Link>
             </li>
           ))}
           {hasNextPage && (
@@ -490,68 +464,6 @@ function FollowUpNumbers({ routine }: { routine: RoutineItem }) {
         hint="Last 30 days"
       />
     </div>
-  )
-}
-
-function RunReport({ run }: { run: RoutineRunItem }) {
-  const router = useRouter()
-  const [why, setWhy] = useState(false)
-  const status = RUN_STATUS[run.status]
-  const took = run.finishedAt ? differenceInSeconds(new Date(run.finishedAt), new Date(run.startedAt)) : null
-  const text = run.report || run.error
-
-  return (
-    <article className="flex flex-col gap-4 rounded-[12px] border p-5">
-      <header className="flex flex-wrap items-center gap-2">
-        <Badge variant={status.tone}>{status.label}</Badge>
-        <span className="text-xs text-muted-foreground">
-          {when(run.startedAt)} · {SOURCE[run.source]}
-          {took !== null && ` · took ${took < 60 ? `${took}s` : `${Math.round(took / 60)} min`}`}
-          {run.cost !== null && ` · ${formatUsd(run.cost)}`}
-        </span>
-        {run.hasTrace && (
-          <button
-            type="button"
-            onClick={() => setWhy(true)}
-            className="ms-auto text-xs font-medium text-foreground underline-offset-2 hover:underline"
-          >
-            Why?
-          </button>
-        )}
-      </header>
-      {text ? (
-        <div
-          className={cn(
-            'text-pretty text-[14px] leading-relaxed',
-            run.error && !run.report ? 'text-destructive' : 'text-foreground',
-          )}
-        >
-          <Rich text={text} onLink={(href) => void router.navigate({ href })} />
-        </div>
-      ) : (
-        <p className="text-muted-foreground">
-          {run.status === 'running' ? 'Still running…' : 'Nothing to report this time.'}
-        </p>
-      )}
-      {run.actions.length > 0 && (
-        <section className="flex flex-col gap-2 border-t pt-4">
-          <h3 className="text-xs font-medium text-muted-foreground">What it did</h3>
-          <Trace>
-            {run.actions.map((a) => (
-              <TraceLine key={`${a.kind}-${a.detail}`}>
-                <TraceIcon>
-                  <ClipboardCheck className="text-muted-foreground" />
-                </TraceIcon>
-                <TraceTitle className="whitespace-normal">
-                  <span className="font-medium text-foreground">{ACTION_LABEL[a.kind] ?? a.kind}</span> · {a.detail}
-                </TraceTitle>
-              </TraceLine>
-            ))}
-          </Trace>
-        </section>
-      )}
-      <ExplainSheet messageId={null} routineRunId={why ? run.id : null} onClose={() => setWhy(false)} />
-    </article>
   )
 }
 

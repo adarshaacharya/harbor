@@ -1,0 +1,268 @@
+import { describeTrigger, formatUsd } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useRouter } from '@tanstack/react-router'
+import { differenceInSeconds } from 'date-fns'
+import { ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, Square, Zap } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Rich } from '@/components/rich-text'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { initialOf } from '@/features/agents/meta'
+import { useAgents } from '@/features/agents/use-agents'
+import { ExplainSheet } from '@/features/inbox/explain-sheet'
+import { useAbility } from '@/hooks/use-ability'
+import { addRunbookNote, explainRoutineRunQuery, routineRunQuery, routinesQuery, stopRoutineRun } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { RUN_STATUS, when } from './routine-page'
+
+const SOURCE = { schedule: 'On schedule', event: 'When it happened', manual: 'You ran it' } as const
+
+/**
+ * One Autopilot run, read like a chat: what started it and the runbook it got, what the agent did (its steps
+ * folded), its report, and a note for next time that goes into the runbook. Stop ends a
+ * run that's still going.
+ */
+export function RunPage({ runId }: { runId: string }) {
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const { nameOf } = useAgents()
+  const { data, isPending } = useQuery(routineRunQuery(runId))
+  const { data: routines } = useQuery(routinesQuery)
+  const run = data?.run
+  const routine = routines?.find((r) => r.id === data?.routineId)
+  const running = run?.status === 'running'
+  const { data: explained } = useQuery({
+    ...explainRoutineRunQuery(runId),
+    enabled: Boolean(run?.hasTrace) && !running,
+  })
+  const [why, setWhy] = useState(false)
+  const [steps, setSteps] = useState(false)
+  const [note, setNote] = useState('')
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['routines'] })
+  const stop = useMutation({
+    mutationFn: () => stopRoutineRun(runId),
+    onSuccess: () => {
+      toast.success('Stopping…')
+      refresh()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const addNote = useMutation({
+    mutationFn: () => addRunbookNote(data?.routineId ?? '', note),
+    onSuccess: () => {
+      setNote('')
+      toast.success('Added to the runbook. It reads this on every run.')
+      refresh()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+
+  if (isPending) return <Skeleton className="m-7 h-96 max-w-3xl rounded-xl" />
+  if (!run || !routine)
+    return (
+      <div className="flex flex-1 items-center justify-center text-[13px] text-muted-foreground">This run is gone.</div>
+    )
+
+  const agentKey = routine.followUp ? 'sales' : routine.agentKey
+  const agent = nameOf(agentKey)
+  const status = RUN_STATUS[run.status]
+  const took = run.finishedAt ? differenceInSeconds(new Date(run.finishedAt), new Date(run.startedAt)) : null
+  const tools = explained?.steps.filter((s) => s.kind === 'tool') ?? []
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <div className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-16 md:px-7 md:pt-5">
+        <div className="flex flex-col gap-3">
+          <Link
+            to="/autopilot/$routineId"
+            params={{ routineId: routine.id }}
+            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            {routine.name}
+          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="min-w-0 flex-[1_1_200px] text-xl font-semibold tracking-[-0.015em] text-foreground">
+              Run · {when(run.startedAt)}
+            </h1>
+            <Badge variant={status.tone}>{run.stopping ? 'Stopping' : status.label}</Badge>
+            {running && canEdit && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={stop.isPending || run.stopping}
+                onClick={() => stop.mutate()}
+              >
+                <Square data-icon="inline-start" />
+                Stop
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {SOURCE[run.source]}
+            {took !== null && ` · took ${took < 60 ? `${took}s` : `${Math.round(took / 60)} min`}`}
+            {run.cost !== null && ` · ${formatUsd(run.cost)}`}
+          </p>
+        </div>
+
+        <ol className="flex flex-col gap-5">
+          {/* What started it, and the runbook it was given. */}
+          <li className="flex gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <Zap className="size-3.5" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                Autopilot · {run.source === 'manual' ? 'run by you' : describeTrigger(routine.trigger)}
+              </span>
+              <Collapsed text={routine.instructions} />
+            </div>
+          </li>
+
+          {/* The agent: its steps, folded, then its report. */}
+          <li className="flex gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+              {initialOf(agent)}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <span className="text-xs font-medium text-foreground">{agent}</span>
+              {running ? (
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <Spinner className="size-3.5" />
+                  {run.stopping ? 'Stopping…' : 'Working…'}
+                </span>
+              ) : (
+                <>
+                  {tools.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSteps((v) => !v)}
+                        className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        <Bot className="size-3.5" />
+                        Worked {took !== null && `for ${took < 60 ? `${took}s` : `${Math.round(took / 60)} min`} · `}
+                        used {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
+                        <ChevronDown className={cn('size-3.5 transition-transform', steps && 'rotate-180')} />
+                      </button>
+                      {steps && (
+                        <ul className="flex flex-col gap-1 border-s ps-3">
+                          {tools.map((t, i) => (
+                            // biome-ignore lint/suspicious/noArrayIndexKey: steps never reorder
+                            <li key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                              {t.kind === 'tool' && t.ok ? (
+                                <CircleCheck className="size-3.5 text-success" />
+                              ) : (
+                                <CircleX className="size-3.5 text-destructive" />
+                              )}
+                              {t.kind === 'tool' && t.label}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  <div
+                    className={cn(
+                      'rounded-xl border px-4 py-3 text-pretty text-[14px] leading-relaxed',
+                      run.error && !run.report ? 'text-destructive' : 'text-foreground',
+                    )}
+                  >
+                    {run.report || run.error ? (
+                      <Rich text={run.report || run.error || ''} onLink={(href) => void router.navigate({ href })} />
+                    ) : (
+                      <span className="text-muted-foreground">Nothing to report this time.</span>
+                    )}
+                  </div>
+                  {run.actions.length > 0 && (
+                    <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+                      {run.actions.map((a) => (
+                        <li key={`${a.kind}-${a.detail}`}>• {a.detail}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="flex items-center gap-1">
+                    {run.hasTrace && (
+                      <button
+                        type="button"
+                        onClick={() => setWhy(true)}
+                        className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      >
+                        Why?
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </li>
+        </ol>
+
+        {canEdit && !running && (
+          <form
+            className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (note.trim().length >= 3) addNote.mutate()
+            }}
+          >
+            <label htmlFor="run-note" className="text-xs font-medium text-muted-foreground">
+              For next time
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="run-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Group items by supplier, and skip ones on order already"
+                className="bg-background"
+                maxLength={500}
+              />
+              <Button type="submit" disabled={note.trim().length < 3 || addNote.isPending}>
+                Add to runbook
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Goes under “Notes from you” in the runbook; every run reads it.
+            </p>
+          </form>
+        )}
+      </div>
+      <ExplainSheet messageId={null} routineRunId={why ? run.id : null} onClose={() => setWhy(false)} />
+    </div>
+  )
+}
+
+/** Long text folded to a few lines, with Show all. */
+function Collapsed({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > 240
+  return (
+    <div className="flex flex-col gap-1">
+      <div
+        className={cn(
+          'rounded-xl bg-muted/40 px-4 py-3 text-pretty text-foreground',
+          // Folded to a few lines (lists and paragraphs inside, so a height cap rather than line-clamp).
+          long && !open && 'max-h-28 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]',
+        )}
+      >
+        <Rich text={text} onLink={() => undefined} />
+      </div>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          {open ? 'Show less' : 'Show the runbook'}
+          <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
+        </button>
+      )}
+    </div>
+  )
+}

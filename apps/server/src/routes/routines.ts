@@ -35,6 +35,7 @@ import {
   type RoutineTemplate,
   routinePatchBody,
   routineRunsParams,
+  runbookNoteBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -168,6 +169,48 @@ export function routineRoutes({ db }: { db: Db }) {
       rows.flatMap((r) => (r.aiTraceId ? [r.aiTraceId] : [])),
     )
     return c.json(rows.map((r) => toRoutineRunItem(r, costs.get(r.aiTraceId ?? '') ?? null)))
+  })
+
+  // One run with its job, for the run page.
+  app.get('/runs/:runId', async (c) => {
+    const [run] = await db
+      .select()
+      .from(routineRuns)
+      .where(eq(routineRuns.id, c.req.param('runId')))
+    if (!run) return c.json({ error: 'Run not found' }, 404)
+    const costs = await costByTrace(db, run.aiTraceId ? [run.aiTraceId] : [])
+    return c.json({ routineId: run.routineId, run: toRoutineRunItem(run, costs.get(run.aiTraceId ?? '') ?? null) })
+  })
+
+  // Stop a running job: it notices within seconds and ends without counting as a failure.
+  app.post('/runs/:runId/stop', can('update', 'Workspace'), async (c) => {
+    const [run] = await db
+      .update(routineRuns)
+      .set({ stopRequestedAt: new Date() })
+      .where(and(eq(routineRuns.id, c.req.param('runId')), eq(routineRuns.status, 'running')))
+      .returning({ id: routineRuns.id })
+    return run ? c.body(null, 204) : c.json({ error: 'It already finished' }, 409)
+  })
+
+  // "For next time": the owner's note goes into the job's runbook, under Notes from you, so every run reads it.
+  app.post('/:id/notes', can('update', 'Workspace'), zValidator('json', runbookNoteBody), async (c) => {
+    const [routine] = await db
+      .select()
+      .from(routines)
+      .where(eq(routines.id, c.req.param('id')))
+    if (!routine) return c.json({ error: 'Routine not found' }, 404)
+    const heading = '**Notes from you**'
+    const note = `- ${c.req.valid('json').text.replace(/\s+/g, ' ')}`
+    const instructions = routine.instructions.includes(heading)
+      ? `${routine.instructions.trimEnd()}\n${note}`
+      : `${routine.instructions.trimEnd()}\n\n${heading}\n${note}`
+    if (instructions.length > 4000) return c.json({ error: 'The runbook is full; edit it to make room' }, 400)
+    const [updated] = await db
+      .update(routines)
+      .set({ instructions, updatedAt: new Date() })
+      .where(eq(routines.id, routine.id))
+      .returning()
+    return c.json(toRoutineItem(updated ?? routine))
   })
 
   app.get('/runs/:runId/explain', async (c) => {

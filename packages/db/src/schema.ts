@@ -1533,6 +1533,8 @@ export const routineRuns = pgTable(
     actions: jsonb('actions').$type<RoutineRunItem['actions']>().notNull().default([]),
     error: text('error'),
     aiTraceId: text('ai_trace_id'),
+    /** The owner pressed Stop; the running job notices within seconds and ends. */
+    stopRequestedAt: timestamp('stop_requested_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },

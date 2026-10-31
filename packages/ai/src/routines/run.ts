@@ -164,6 +164,12 @@ async function runFollowUp(routine: Routine, key: string, event: RoutineRunEvent
   return run ? { routine, run, notify: false, paused: false } : undefined
 }
 
+class StoppedByOwner extends Error {
+  constructor() {
+    super('Stopped by you')
+  }
+}
+
 /**
  * Runs a routine in the current shop once per `key` (a schedule fire, an event, a manual run) and records it.
  * Returns nothing when the run was not started: unknown or switched-off routine, or a key already run.
@@ -263,7 +269,21 @@ export async function runRoutine(input: {
       ? `It started because: ${input.event.summary}\nDo the routine now.`
       : 'Do the routine now.'
     const { getMastra } = await import('../index.ts')
-    const result = await getMastra().getAgentById('routine-agent').generate(prompt, { requestContext, maxSteps: 16 })
+    // Stop on the run page sets stop_requested_at; check every few seconds and cut the agent short.
+    const stop = new AbortController()
+    const watch = setInterval(async () => {
+      const [row] = await db
+        .select({ stop: routineRuns.stopRequestedAt })
+        .from(routineRuns)
+        .where(eq(routineRuns.id, run.id))
+        .catch(() => [])
+      if (row?.stop) stop.abort()
+    }, 3000)
+    const result = await getMastra()
+      .getAgentById('routine-agent')
+      .generate(prompt, { requestContext, maxSteps: 16, abortSignal: stop.signal })
+      .finally(() => clearInterval(watch))
+    if (stop.signal.aborted) throw new StoppedByOwner()
     const report =
       outcome.report?.trim() ||
       result.steps
@@ -287,6 +307,15 @@ export async function runRoutine(input: {
     if (routine.failures > 0) await db.update(routines).set({ failures: 0 }).where(eq(routines.id, routine.id))
     return { routine, run: done, notify: tell && Boolean(report), paused: false, files: sharedFiles }
   } catch (err) {
+    // Stopped by the owner: not a failure, nothing to tell.
+    const [stopped] = await db
+      .select({ at: routineRuns.stopRequestedAt })
+      .from(routineRuns)
+      .where(eq(routineRuns.id, run.id))
+    if (err instanceof StoppedByOwner || stopped?.at) {
+      const done = await finish({ status: 'skipped', error: 'Stopped by you' })
+      return { routine, run: done, notify: false, paused: false }
+    }
     const message = err instanceof Error ? err.message.slice(0, 300) : 'The run failed'
     const failed = await finish({ status: 'failed', error: message })
     const failures = routine.failures + 1

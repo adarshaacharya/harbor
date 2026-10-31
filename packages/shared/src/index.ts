@@ -2689,7 +2689,11 @@ export type RoutineRunItem = {
   cost: number | null
   startedAt: string
   finishedAt: string | null
+  /** Stop was pressed and the run is ending. */
+  stopping: boolean
 }
+/** A note from the owner after a run, added to the job's runbook for next time. */
+export const runbookNoteBody = z.object({ text: z.string().trim().min(3, 'Say what to do next time').max(500) })
 
 export type RoutineItem = {
   id: string

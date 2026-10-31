@@ -23,6 +23,7 @@ export function toRoutineRunItem(r: RoutineRun, cost: number | null = null): Rou
     cost,
     startedAt: r.startedAt.toISOString(),
     finishedAt: r.finishedAt?.toISOString() ?? null,
+    stopping: Boolean(r.stopRequestedAt) && r.status === 'running',
   }
 }
 
