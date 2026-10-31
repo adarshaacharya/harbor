@@ -47,6 +47,8 @@ export type RoutineRunJob = {
   source: RoutineRunSource
   key: string
   eventId?: string
+  /** Which of the job's times fired: 0 for its main trigger, 1… for its extra ones. */
+  slot?: number
 }
 
 /** A chat event (`chat.idle`, `chat.busy`…) for the app's own features that listen for it. */
@@ -2660,6 +2662,8 @@ export type RoutineTrigger =
   | { type: 'daily'; time: string; timezone?: string }
   | { type: 'weekly'; time: string; days: number[]; timezone?: string }
   | { type: 'hourly'; hours: (typeof ROUTINE_EVERY_HOURS)[number] }
+  /** Once, at a date and time on the shop's clock ("2026-11-02T10:00"); it switches itself off after. */
+  | { type: 'once'; at: string; timezone?: string }
   | { type: 'event'; event: RoutineEvent }
 
 /** always: every run reports; needed: only runs that found something; never: just keep the history. */
@@ -2700,6 +2704,8 @@ export type RoutineItem = {
   enabled: boolean
   /** Done by: the agent that runs it. */
   agentKey: string
+  /** More times it runs, beside `trigger`. */
+  extraTriggers: RoutineTrigger[]
   pausedReason: string | null
   lastRun: RoutineRunItem | null
   /** The last few runs, oldest first, for the row of status dots in the list. */
@@ -2730,7 +2736,7 @@ const routineZone = z
   .max(64)
   .refine((zone) => Intl.supportedValuesOf('timeZone').includes(zone) || zone === 'UTC', 'Pick a time zone')
   .optional()
-export const routineTriggerSchema = z.discriminatedUnion('type', [
+const timedTriggers = [
   z.object({ type: z.literal('daily'), time: routineClock, timezone: routineZone }),
   z.object({
     type: z.literal('weekly'),
@@ -2740,10 +2746,21 @@ export const routineTriggerSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('hourly'), hours: z.literal(ROUTINE_EVERY_HOURS) }),
   z.object({
+    type: z.literal('once'),
+    at: z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, 'Pick a date and time'),
+    timezone: routineZone,
+  }),
+] as const
+export const routineTriggerSchema = z.discriminatedUnion('type', [
+  ...timedTriggers,
+  z.object({
     type: z.literal('event'),
     event: z.enum(Object.keys(ROUTINE_EVENTS) as [RoutineEvent, ...RoutineEvent[]]),
   }),
 ]) satisfies z.ZodType<RoutineTrigger>
+/** A job's extra times (Autopilot jobs can have several, each firing on its own); never an event. */
+export const timedTriggerSchema = z.discriminatedUnion('type', [...timedTriggers])
+export const ROUTINE_MAX_TRIGGERS = 5
 
 export const routineFollowUpSchema = z.object({
   firstAfterHours: z.number().min(0).max(720),
@@ -2766,6 +2783,11 @@ const routineFields = z.object({
   enabled: z.boolean(),
   /** Done by: the agent that runs it; the operations agent when left out. */
   agentKey: z.string().min(1).max(60).optional(),
+  /** More times it runs, beside `trigger` (Autopilot jobs only). */
+  extraTriggers: z
+    .array(timedTriggerSchema)
+    .max(ROUTINE_MAX_TRIGGERS - 1)
+    .optional(),
 })
 const followUpNeedsCustomer = (r: { trigger?: RoutineTrigger; followUp?: RoutineFollowUp | null }) =>
   !r.followUp || !r.trigger || (r.trigger.type === 'event' && isCustomerEvent(r.trigger.event))
@@ -2779,8 +2801,10 @@ export const draftJobBody = z.object({ text: z.string().trim().min(5, 'Say what 
 export type JobDraftItem = {
   name: string
   instructions: string
-  when: 'daily' | 'weekly' | 'hourly'
+  when: 'daily' | 'weekly' | 'hourly' | 'once'
   time: string
+  /** For once: YYYY-MM-DD. */
+  date: string
   days: number[]
   hours: number
   toolsets: RoutineToolset[]
@@ -2801,6 +2825,12 @@ export const createRoutineBody = z.union([
 /** Cron for a scheduled trigger (in the shop's time zone); none for event triggers. */
 export function routineCron(trigger: RoutineTrigger): string | null {
   if (trigger.type === 'event') return null
+  if (trigger.type === 'once') {
+    const [date = '', clock = ''] = trigger.at.split('T')
+    const [, month, day] = date.split('-').map(Number)
+    const [hour, minute] = clock.split(':').map(Number)
+    return `${minute} ${hour} ${day} ${month} *`
+  }
   if (trigger.type === 'hourly') return trigger.hours === 1 ? '0 * * * *' : `0 */${trigger.hours} * * *`
   const [hour, minute] = trigger.time.split(':').map(Number)
   const days = trigger.type === 'weekly' ? [...new Set(trigger.days)].sort().join(',') : '*'
@@ -2824,6 +2854,12 @@ export function describeTrigger(trigger: RoutineTrigger): string {
     }
     case 'hourly':
       return trigger.hours === 1 ? 'Every hour' : `Every ${trigger.hours} hours`
+    case 'once': {
+      const [date = '', clock = ''] = trigger.at.split('T')
+      const [, month = 1, day = 1] = date.split('-').map(Number)
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      return `Once, ${day} ${months[month - 1]} at ${clock}${zoneSuffix(trigger.timezone)}`
+    }
     case 'event':
       return `When ${ROUTINE_EVENTS[trigger.event].replace(/^A |^An /, (m) => m.toLowerCase())}`
   }

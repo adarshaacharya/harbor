@@ -51,8 +51,10 @@ const formSchema = z
     name: z.string().trim().min(1, 'Give it a name').max(80),
     instructions: z.string().trim().min(10, 'Say what the AI should do').max(4000),
     kind: z.enum(['report', 'follow_up']),
-    when: z.enum(['daily', 'weekly', 'hourly', 'event']),
+    when: z.enum(['daily', 'weekly', 'hourly', 'once', 'event']),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a time'),
+    /** For "Once": the day it runs, YYYY-MM-DD. */
+    date: z.string(),
     /** Empty means the shop's time zone. */
     timezone: z.string(),
     days: z.array(z.number()),
@@ -72,6 +74,9 @@ const formSchema = z
     stopWhen: z.array(z.string()),
   })
   .superRefine((v, ctx) => {
+    if (v.when === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(v.date)) {
+      ctx.addIssue({ code: 'custom', path: ['date'], message: 'Pick a day' })
+    }
     if (v.kind !== 'follow_up') return
     const checked = routineFollowUpSchema.safeParse(followUpOf(v))
     for (const issue of checked.success ? [] : checked.error.issues) {
@@ -100,7 +105,8 @@ export function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
     instructions: source?.instructions ?? '',
     kind: source?.followUp ? 'follow_up' : 'report',
     when: t?.type ?? 'daily',
-    time: t && 'time' in t ? t.time : '09:00',
+    time: t && 'time' in t ? t.time : t?.type === 'once' ? (t.at.split('T')[1] ?? '09:00') : '09:00',
+    date: t?.type === 'once' ? (t.at.split('T')[0] ?? '') : tomorrow(),
     timezone: (t && 'timezone' in t && t.timezone) || '',
     days: t?.type === 'weekly' ? t.days : [1, 2, 3, 4, 5],
     hours: t?.type === 'hourly' ? String(t.hours) : '3',
@@ -125,6 +131,7 @@ function triggerOf(v: FormValues): RoutineTrigger {
   const zone = v.timezone ? { timezone: v.timezone } : {}
   if (v.when === 'weekly') return { type: 'weekly', time: v.time, days: v.days, ...zone }
   if (v.when === 'hourly') return { type: 'hourly', hours: Number(v.hours) as (typeof ROUTINE_EVERY_HOURS)[number] }
+  if (v.when === 'once') return { type: 'once', at: `${v.date}T${v.time}`, ...zone }
   return { type: 'daily', time: v.time, ...zone }
 }
 
@@ -466,6 +473,7 @@ export function RoutineForm({
                   form.setFieldValue('instructions', d.instructions)
                   form.setFieldValue('when', d.when)
                   form.setFieldValue('time', d.time)
+                  if (d.when === 'once' && d.date) form.setFieldValue('date', d.date)
                   if (d.days.length) form.setFieldValue('days', d.days)
                   form.setFieldValue('hours', String(d.hours))
                   form.setFieldValue('toolsets', d.toolsets)
@@ -721,6 +729,7 @@ export function RoutineForm({
                                 ['daily', 'Every day'],
                                 ['weekly', 'Some days'],
                                 ['hourly', 'Check in regularly'],
+                                ['once', 'Once'],
                               ] as const
                             ).map(([value, label]) => (
                               <Chip
@@ -772,8 +781,33 @@ export function RoutineForm({
                       )}
                     </form.Field>
                   )}
-                  {(when === 'daily' || when === 'weekly') && (
-                    <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  {(when === 'daily' || when === 'weekly' || when === 'once') && (
+                    <div
+                      className={cn(
+                        'grid gap-3',
+                        when === 'once'
+                          ? 'sm:grid-cols-[10rem_8rem_minmax(0,1fr)]'
+                          : 'sm:grid-cols-[8rem_minmax(0,1fr)]',
+                      )}
+                    >
+                      {when === 'once' && (
+                        <form.Field name="date">
+                          {(field) => (
+                            <Field className="gap-1" data-invalid={!field.state.meta.isValid}>
+                              <FieldLabel htmlFor="routine-date" className="text-xs font-normal text-muted-foreground">
+                                On
+                              </FieldLabel>
+                              <Input
+                                id="routine-date"
+                                type="date"
+                                min={today()}
+                                value={field.state.value}
+                                onChange={(e) => field.handleChange(e.target.value)}
+                              />
+                            </Field>
+                          )}
+                        </form.Field>
+                      )}
                       <form.Field name="time">
                         {(field) => (
                           <Field className="gap-1">
@@ -984,6 +1018,12 @@ function DescribeIt({ onDraft }: { onDraft: (draft: JobDraftItem) => void }) {
   )
 }
 
+/** Today and tomorrow as YYYY-MM-DD on this device's calendar, for the date picker. */
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const today = () => isoDay(new Date())
+const tomorrow = () => isoDay(new Date(Date.now() + 86_400_000))
+
 /** Hours and minutes of the shop's wall clock now, and today's weekday (0 = Sunday). */
 function zoneNow(zone: string) {
   const parts = Object.fromEntries(
@@ -1009,7 +1049,13 @@ function firstRun(v: FormValues, zone: string) {
   const [h, m] = v.time.split(':').map(Number)
   let inMinutes: number
   let day = 0
-  if (v.when === 'hourly') {
+  if (v.when === 'once') {
+    const target = new Date(`${v.date}T00:00:00`)
+    const todayLocal = new Date(`${today()}T00:00:00`)
+    day = Math.round((target.getTime() - todayLocal.getTime()) / 86_400_000)
+    inMinutes = day * 1440 + (h ?? 9) * 60 + (m ?? 0) - now.minutes
+    if (Number.isNaN(inMinutes) || inMinutes < 0) return 'That time has passed'
+  } else if (v.when === 'hourly') {
     const every = Number(v.hours) || 1
     const nextHour = Math.floor(now.minutes / 60 / every) * every + every
     inMinutes = nextHour * 60 - now.minutes

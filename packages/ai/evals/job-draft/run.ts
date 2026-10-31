@@ -5,11 +5,14 @@
  *
  *   pnpm --filter @omni/ai eval:job-draft
  */
-import { getDb, inShop, sql } from '@omni/db'
+import { getDb, getWorkspace, inShop, sql } from '@omni/db'
 import { draftJob, type JobDraft } from '../../src/index.ts'
 import { recordEval } from '../lib.ts'
 
 type Case = { id: string; text: string; check: (d: JobDraft) => string | null }
+
+// Tomorrow on the shop's clock, set once the shop is known.
+let tomorrow = ''
 
 const CASES: Case[] = [
   {
@@ -58,6 +61,19 @@ const CASES: Case[] = [
     check: (d) => (!d.isEvent ? 'missed that it is an event' : null),
   },
   {
+    id: 'once-tomorrow',
+    text: 'Remind me tomorrow at 10am to call the fabric supplier',
+    check: (d) => {
+      return d.when !== 'once'
+        ? `when ${d.when}`
+        : d.time !== '10:00'
+          ? `time ${d.time}`
+          : d.date !== tomorrow
+            ? `date ${d.date}`
+            : null
+    },
+  },
+  {
     id: 'runbook-shape',
     text: 'Each morning check unpaid cash on delivery orders older than 3 days',
     check: (d) =>
@@ -74,6 +90,10 @@ if (!shop) throw new Error('No shop has a chat model set up')
 
 await inShop(shop.id, async () => {
   console.log('# Job draft eval\n')
+  const { timezone } = await getWorkspace(db)
+  tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, dateStyle: 'short' }).format(
+    new Date(Date.now() + 86_400_000),
+  )
   let passed = 0
   for (const c of CASES) {
     const started = Date.now()

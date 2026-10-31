@@ -95,7 +95,13 @@ export async function processRoutineRun(db: Db, job: RoutineRunJob) {
       : []
     // Routines only start on their own events, never the app's internal chat events.
     const routineEvent = event && isRoutineEvent(event.type) ? { ...event, type: event.type } : undefined
-    const result = await runRoutine({ routineId: job.routineId, source: job.source, key: job.key, event: routineEvent })
+    const result = await runRoutine({
+      routineId: job.routineId,
+      source: job.source,
+      key: job.key,
+      event: routineEvent,
+      slot: job.slot,
+    })
     if (result) await deliver(db, result)
   })
 }

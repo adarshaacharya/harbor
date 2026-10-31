@@ -1499,6 +1499,8 @@ export const routines = pgTable(
     /** Done by: the agent that runs it (assistant, or one the owner made). */
     agentKey: text('agent_key').notNull().default('assistant'),
     trigger: jsonb('trigger').$type<RoutineTrigger>().notNull(),
+    /** More times an Autopilot job runs, each with its own schedule (slot 1, 2…; `trigger` is slot 0). */
+    extraTriggers: jsonb('extra_triggers').$type<RoutineTrigger[]>().notNull().default([]),
     /** Set for a routine that follows up with the customer its event is about. */
     followUp: jsonb('follow_up').$type<RoutineFollowUp>(),
     toolsets: text('toolsets').array().$type<RoutineToolset[]>().notNull().default(sql`'{}'::text[]`),

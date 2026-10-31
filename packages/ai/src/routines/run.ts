@@ -21,6 +21,7 @@ import {
   telegramBots,
 } from '@omni/db'
 import {
+  ROUTINE_MAX_TRIGGERS,
   type RoutineEvent,
   type RoutineRunItem,
   type RoutineRunJob,
@@ -172,10 +173,14 @@ export async function runRoutine(input: {
   source: RoutineRunItem['source']
   key: string
   event?: RoutineRunEvent
+  /** Which of its times fired (0 = its main trigger), for a scheduled run. */
+  slot?: number
 }): Promise<RoutineRunResult | undefined> {
   const db = getDb()
   const [routine] = await db.select().from(routines).where(eq(routines.id, input.routineId))
   if (!routine || (!routine.enabled && input.source !== 'manual')) return undefined
+  // A one-time trigger is used up once it fires, whatever happens next.
+  if (input.source === 'schedule') await retireOnce(routine, input.slot ?? 0)
   // The owner paused the Autopilot agent: nothing starts on its own until they resume it.
   if (input.source !== 'manual' && (await getAiSettingsCached(db)).autopilotPaused) return undefined
   if (routine.followUp) return input.event ? runFollowUp(routine, input.key, input.event) : undefined
@@ -191,6 +196,21 @@ export async function runRoutine(input: {
         sql`${routines.followUp} is null`,
       ),
     )
+  // Skip a scheduled or event run while the last one is still going (a stuck one counts for 30 minutes at most).
+  if (input.source !== 'manual') {
+    const [busy] = await db
+      .select({ id: routineRuns.id })
+      .from(routineRuns)
+      .where(
+        and(
+          eq(routineRuns.routineId, routine.id),
+          eq(routineRuns.status, 'running'),
+          gte(routineRuns.startedAt, new Date(Date.now() - 30 * 60_000)),
+        ),
+      )
+      .limit(1)
+    if (busy) return undefined
+  }
   const [run] = await db
     .insert(routineRuns)
     .values({ routineId: routine.id, source: input.source, key: input.key })
@@ -288,7 +308,7 @@ export async function runRoutine(input: {
 
 // --- Schedules -------------------------------------------------------------------------------------
 
-const fireInput = z.object({ routineId: z.string(), shopId: z.string() })
+const fireInput = z.object({ routineId: z.string(), shopId: z.string(), slot: z.number().int().optional() })
 let fireHandler: ((job: RoutineRunJob) => Promise<void>) | undefined
 
 /** Where scheduled fires go (the worker queues them). Without one, this process never runs routines. */
@@ -316,8 +336,30 @@ export const runRoutineWorkflow = createWorkflow({
   )
   .commit()
 
-/** Mastra's id for a routine's schedule (it prefixes workflow schedule ids with "schedule_"). */
-export const scheduleIdOf = (routineId: string) => `schedule_routine-${routineId}`
+/** A job's own schedule id for one of its times: slot 0 keeps the id jobs had before they could have several. */
+const ownIdOf = (routineId: string, slot = 0) => (slot ? `routine-${routineId}-${slot}` : `routine-${routineId}`)
+/** Mastra's id for that schedule (it prefixes workflow schedule ids with "schedule_"). */
+export const scheduleIdOf = (routineId: string, slot = 0) => `schedule_${ownIdOf(routineId, slot)}`
+
+/** A job's times in slot order: its main trigger, then its extra ones. */
+const timesOf = (routine: Routine) => [routine.trigger, ...(routine.extraTriggers ?? [])]
+
+/**
+ * After a one-time trigger fires, it's taken off the job: an extra one is dropped, a main one is replaced by the
+ * first extra time, and a job left with no times switches off.
+ */
+async function retireOnce(routine: Routine, slot: number) {
+  const times = timesOf(routine)
+  if (times[slot]?.type !== 'once') return
+  const rest = times.filter((_, i) => i !== slot)
+  const [first, ...extra] = rest
+  const [updated] = await getDb()
+    .update(routines)
+    .set(first ? { trigger: first, extraTriggers: extra } : { enabled: false, pausedReason: null })
+    .where(eq(routines.id, routine.id))
+    .returning()
+  if (updated) await syncRoutineSchedule(updated)
+}
 
 /**
  * Makes the routine's Mastra schedule match it: created or updated for an enabled scheduled routine (in its own
@@ -326,33 +368,40 @@ export const scheduleIdOf = (routineId: string) => `schedule_routine-${routineId
 export async function syncRoutineSchedule(routine: Routine) {
   const { getMastra } = await import('../index.ts')
   const schedules = getMastra().schedules
-  const id = scheduleIdOf(routine.id)
-  const existing = await schedules.get(id)
-  const cron = routineCron(routine.trigger)
-  if (!routine.enabled || !cron) {
-    if (existing) await schedules.delete(id)
-    return
+  const shopZone = (await getWorkspace(getDb())).timezone
+  const times = timesOf(routine)
+  for (let slot = 0; slot < ROUTINE_MAX_TRIGGERS; slot++) {
+    const id = scheduleIdOf(routine.id, slot)
+    const existing = await schedules.get(id)
+    const t = times[slot]
+    const cron = t ? routineCron(t) : null
+    if (!routine.enabled || !t || !cron) {
+      if (existing) await schedules.delete(id)
+      continue
+    }
+    const timezone = ('timezone' in t && t.timezone) || shopZone
+    if (!existing) {
+      await schedules.create({
+        id: ownIdOf(routine.id, slot),
+        workflowId: 'run-routine',
+        cron,
+        timezone,
+        inputData: { routineId: routine.id, shopId: requireShopId(), slot },
+      })
+      continue
+    }
+    const changed = existing.cron !== cron || existing.timezone !== timezone || existing.status !== 'active'
+    if (changed) await schedules.update(id, { cron, timezone, status: 'active' })
   }
-  const t = routine.trigger
-  const timezone = ('timezone' in t && t.timezone) || (await getWorkspace(getDb())).timezone
-  if (!existing) {
-    await schedules.create({
-      id: `routine-${routine.id}`,
-      workflowId: 'run-routine',
-      cron,
-      timezone,
-      inputData: { routineId: routine.id, shopId: requireShopId() },
-    })
-    return
-  }
-  const changed = existing.cron !== cron || existing.timezone !== timezone || existing.status !== 'active'
-  if (changed) await schedules.update(id, { cron, timezone, status: 'active' })
 }
 
-/** Removes a deleted routine's schedule. */
+/** Removes a deleted routine's schedules. */
 export async function dropRoutineSchedule(routineId: string) {
   const { getMastra } = await import('../index.ts')
-  await getMastra().schedules.delete(scheduleIdOf(routineId))
+  const schedules = getMastra().schedules
+  for (let slot = 0; slot < ROUTINE_MAX_TRIGGERS; slot++) {
+    if (await schedules.get(scheduleIdOf(routineId, slot))) await schedules.delete(scheduleIdOf(routineId, slot))
+  }
 }
 
 /** Adds a gallery template to the current shop as an ordinary routine. */

@@ -2,14 +2,18 @@ import {
   describeTrigger,
   formatMoney,
   formatUsd,
+  ROUTINE_EVERY_HOURS,
+  ROUTINE_MAX_TRIGGERS,
   type RoutineItem,
   type RoutineRunItem,
   type RoutineRunStatus,
+  type RoutineTrigger,
+  timedTriggerSchema,
 } from '@omni/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { differenceInSeconds, format, isThisYear, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, ClipboardCheck, History, Pencil, Play, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ClipboardCheck, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
@@ -26,6 +30,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -257,29 +262,20 @@ export function RoutinePage({
           </div>
         </Section>
 
-        <Section
-          title="Trigger"
-          action={
-            canEdit && (
-              <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditing(true)}>
-                Change
-              </Button>
-            )
-          }
-        >
-          <div className="flex items-start gap-3 rounded-xl border px-4 py-3">
-            <TriggerIcon trigger={routine.trigger} />
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-medium text-foreground">{describeTrigger(routine.trigger)}</span>
-              <span className="text-xs text-muted-foreground">
-                {routine.trigger.type === 'event'
-                  ? 'Each time it happens'
-                  : `${zone.split('/').pop()?.replaceAll('_', ' ')} time`}
-              </span>
+        {event ? (
+          <Section title="Trigger">
+            <div className="flex items-start gap-3 rounded-xl border px-4 py-3">
+              <TriggerIcon trigger={routine.trigger} />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium text-foreground">{describeTrigger(routine.trigger)}</span>
+                <span className="text-xs text-muted-foreground">Each time it happens</span>
+              </div>
             </div>
-          </div>
-          {routine.followUp && <Preview v={toForm(routine)} zone={zone} />}
-        </Section>
+            {routine.followUp && <Preview v={toForm(routine)} zone={zone} />}
+          </Section>
+        ) : (
+          <Triggers routine={routine} zone={zone} canEdit={canEdit} />
+        )}
 
         {routine.followUp ? (
           <Section title="Customers">
@@ -556,5 +552,206 @@ function RunReport({ run }: { run: RoutineRunItem }) {
       )}
       <ExplainSheet messageId={null} routineRunId={why ? run.id : null} onClose={() => setWhy(false)} />
     </article>
+  )
+}
+
+/**
+ * An Autopilot job's times, each firing on its own (as in Paperclip): add another, or remove one. The last one
+ * stays, since a job needs a time to run.
+ */
+function Triggers({ routine, zone, canEdit }: { routine: RoutineItem; zone: string; canEdit: boolean }) {
+  const queryClient = useQueryClient()
+  const [adding, setAdding] = useState(false)
+  const times = [routine.trigger, ...routine.extraTriggers]
+  const save = useMutation({
+    mutationFn: (next: RoutineTrigger[]) => {
+      const [first, ...extra] = next
+      const timed = extra.filter((t): t is Exclude<RoutineTrigger, { type: 'event' }> => t.type !== 'event')
+      return updateRoutine(routine.id, { ...(first ? { trigger: first } : {}), extraTriggers: timed })
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['routines'] })
+      setAdding(false)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const full = times.length >= ROUTINE_MAX_TRIGGERS
+  return (
+    <Section
+      title="Triggers"
+      action={
+        canEdit && (
+          <Button size="sm" variant="ghost" className="h-7" disabled={full} onClick={() => setAdding(true)}>
+            <Plus data-icon="inline-start" />
+            Add trigger
+          </Button>
+        )
+      }
+    >
+      <ul className="flex flex-col divide-y rounded-xl border">
+        {times.map((t, i) => (
+          <li key={JSON.stringify(t)} className="flex items-center gap-3 px-4 py-3">
+            <TriggerIcon trigger={t} />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="font-medium text-foreground">{describeTrigger(t)}</span>
+              <span className="text-xs text-muted-foreground">
+                {t.type === 'once'
+                  ? 'Runs once, then this time is removed'
+                  : `${(('timezone' in t && t.timezone) || zone).split('/').pop()?.replaceAll('_', ' ')} time`}
+              </span>
+            </div>
+            {canEdit && (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Remove ${describeTrigger(t)}`}
+                title={times.length === 1 ? 'A job needs at least one time' : 'Remove'}
+                disabled={times.length === 1 || save.isPending}
+                onClick={() => save.mutate(times.filter((_, k) => k !== i))}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add trigger</DialogTitle>
+            <DialogDescription>Another time this job runs. Each one fires on its own.</DialogDescription>
+          </DialogHeader>
+          {adding && (
+            <TriggerPicker
+              saving={save.isPending}
+              onAdd={(t) =>
+                times.some((x) => JSON.stringify(x) === JSON.stringify(t))
+                  ? toast.error('It already runs at that time')
+                  : save.mutate([...times, t])
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </Section>
+  )
+}
+
+const WEEK = [
+  ['sun', 'S'],
+  ['mon', 'M'],
+  ['tue', 'T'],
+  ['wed', 'W'],
+  ['thu', 'T'],
+  ['fri', 'F'],
+  ['sat', 'S'],
+] as const
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** Picks one time: every day, some days, a regular check-in, or once. In the shop's time zone. */
+function TriggerPicker({ saving, onAdd }: { saving: boolean; onAdd: (t: RoutineTrigger) => void }) {
+  const [kind, setKind] = useState<'daily' | 'weekly' | 'hourly' | 'once'>('daily')
+  const [time, setTime] = useState('09:00')
+  const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5])
+  const [hours, setHours] = useState<(typeof ROUTINE_EVERY_HOURS)[number]>(3)
+  const [date, setDate] = useState(isoDay(new Date(Date.now() + 86_400_000)))
+  const trigger: RoutineTrigger =
+    kind === 'daily'
+      ? { type: 'daily', time }
+      : kind === 'weekly'
+        ? { type: 'weekly', time, days }
+        : kind === 'hourly'
+          ? { type: 'hourly', hours }
+          : { type: 'once', at: `${date}T${time}` }
+  const valid = timedTriggerSchema.safeParse(trigger).success
+  return (
+    <div className="flex flex-col gap-4 text-[13px]">
+      <div className="flex flex-wrap gap-1.5">
+        {(
+          [
+            ['daily', 'Every day'],
+            ['weekly', 'Some days'],
+            ['hourly', 'Check in regularly'],
+            ['once', 'Once'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={kind === value}
+            onClick={() => setKind(value)}
+            className={cn(
+              'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+              kind === value
+                ? 'border-foreground/25 bg-muted text-foreground'
+                : 'text-muted-foreground hover:bg-accent',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {kind === 'weekly' && (
+        <fieldset className="flex gap-1.5" aria-label="Days">
+          {WEEK.map(([day, d], i) => (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={days.includes(i)}
+              onClick={() => setDays((list) => (list.includes(i) ? list.filter((x) => x !== i) : [...list, i]))}
+              className={cn(
+                'size-8 rounded-full border text-xs font-medium',
+                days.includes(i) ? 'border-foreground/25 bg-muted text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {d}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {kind === 'hourly' ? (
+        <label className="flex items-center gap-2 text-muted-foreground">
+          Every
+          <select
+            value={hours}
+            onChange={(e) => setHours(Number(e.target.value) as (typeof ROUTINE_EVERY_HOURS)[number])}
+            className="h-8 rounded-md border bg-transparent px-2 text-foreground"
+          >
+            {ROUTINE_EVERY_HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h === 1 ? 'hour' : `${h} hours`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <div className="flex gap-3">
+          {kind === 'once' && (
+            <Input
+              type="date"
+              min={isoDay(new Date())}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-40"
+              aria-label="Day"
+            />
+          )}
+          <Input
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            className="w-32"
+            aria-label="Time"
+          />
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">{valid ? describeTrigger(trigger) : 'Pick a day'}</p>
+      <div className="flex justify-end">
+        <Button disabled={!valid || saving} onClick={() => onAdd(trigger)}>
+          Add trigger
+        </Button>
+      </div>
+    </div>
   )
 }

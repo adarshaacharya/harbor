@@ -10,6 +10,7 @@ import {
   getAiSettingsCached,
   getCustomerProfile,
   getDb,
+  getWorkspace,
   gt,
   mergeCustomerProfile,
   messages,
@@ -304,8 +305,10 @@ export async function rememberChat(db: Db, conversationId: string) {
 const jobDraft = z.object({
   name: z.string().max(80),
   instructions: z.string().max(4000),
-  when: z.enum(['daily', 'weekly', 'hourly']),
+  when: z.enum(['daily', 'weekly', 'hourly', 'once']),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  /** For once: YYYY-MM-DD. */
+  date: z.string(),
   days: z.array(z.number().int().min(0).max(6)).max(7),
   hours: z.number().int(),
   toolsets: z.array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [RoutineToolset, ...RoutineToolset[]])).max(5),
@@ -318,7 +321,7 @@ export type JobDraft = z.infer<typeof jobDraft>
 const JOB_DRAFT_INSTRUCTIONS = [
   'A shop owner describes a job an AI agent should do on its own at set times. Turn it into a job.',
   'name: 2–5 plain words. instructions: the runbook in Markdown with three short parts: **Goal** (one line), **Check** (a short list of what to look at), **Report** (what to tell the owner, in a few bullet lines). Plain words, no tool names, written to the agent ("Check…").',
-  'when: daily for a time each day; weekly for some days (days: 0 = Sunday … 6 = Saturday); hourly for "every N hours", "regularly" or "keep an eye on" (hours: 1, 2, 3, 4, 6, 8 or 12). time: 24-hour HH:MM, 09:00 when none is given; for hourly use 09:00.',
+  'when: daily for a time each day; weekly for some days (days: 0 = Sunday … 6 = Saturday); hourly for "every N hours", "regularly" or "keep an eye on" (hours: 1, 2, 3, 4, 6, 8 or 12); once for a single time ("tomorrow at 10", "on 5 Nov", "remind me later today"), with date as YYYY-MM-DD worked out from today. time: 24-hour HH:MM, 09:00 when none is given; for hourly use 09:00. date: empty unless once.',
   'toolsets: always "shop"; add "files" for charts, Excel or PDF; "team" for assigning chats or reminding teammates; "learning" for studying chats. Never "outreach".',
   'notify: "always" if they want to hear every time; "never" if they only want a history; otherwise "needed" (only when something needs them).',
   'isEvent: true if they describe reacting when something happens (an order is placed, cancelled, paid, stock runs low, a customer stops replying) rather than a time; still fill the rest as a daily job.',
@@ -326,7 +329,14 @@ const JOB_DRAFT_INSTRUCTIONS = [
 
 /** A job drafted from the owner's own words, for the New Autopilot job form to fill in. */
 export async function draftJob(text: string): Promise<JobDraft> {
-  const { agent, requestContext } = helper('job-draft', JOB_DRAFT_INSTRUCTIONS)
+  // "Tomorrow" needs today's date on the shop's clock.
+  const { timezone } = await getWorkspace(getDb())
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, dateStyle: 'short' }).format(new Date())
+  const weekday = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'long' }).format(new Date())
+  const { agent, requestContext } = helper(
+    'job-draft',
+    `${JOB_DRAFT_INSTRUCTIONS}\nToday is ${weekday} ${today} (${timezone}).`,
+  )
   let lastError: unknown
   // Weaker models sometimes return broken JSON: try twice.
   for (let attempt = 0; attempt < 2; attempt++) {
