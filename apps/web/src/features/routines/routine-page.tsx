@@ -39,6 +39,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { GoalSheet } from '@/features/goals/goal-sheet'
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
@@ -113,6 +114,7 @@ export function RoutinePage({
   runId?: string
   view: 'activity' | 'setup'
 }) {
+  const { nameOf } = useAgents()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
@@ -168,13 +170,26 @@ export function RoutinePage({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <div className="flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 md:px-7 md:pt-5">
-        <Link
-          to="/autopilot"
-          className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Autopilot
-        </Link>
+        {/* An event belongs to its agent; a timed job to Autopilot. */}
+        {routine.followUp || routine.trigger.type === 'event' ? (
+          <Link
+            to="/agents/$agentId"
+            params={{ agentId: routine.followUp ? 'sales' : routine.agentKey }}
+            search={{ tab: 'wakes' }}
+            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            {nameOf(routine.followUp ? 'sales' : routine.agentKey)}
+          </Link>
+        ) : (
+          <Link
+            to="/autopilot"
+            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Autopilot
+          </Link>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <TriggerIcon trigger={routine.trigger} className={cn(!enabled && 'bg-muted text-muted-foreground')} />
           <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">

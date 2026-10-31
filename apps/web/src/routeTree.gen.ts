@@ -75,6 +75,7 @@ import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes
 import { Route as AuthenticatedSettingsConnectorsSheetRouteImport } from './routes/_authenticated/settings/connectors/sheet'
 import { Route as AuthenticatedSettingsConnectorsShopifyRouteImport } from './routes/_authenticated/settings/connectors/shopify'
 import { Route as AuthenticatedSettingsConnectorsWoocommerceRouteImport } from './routes/_authenticated/settings/connectors/woocommerce'
+import { Route as AuthenticatedAgentsAgentIdEventsNewRouteImport } from './routes/_authenticated/agents/$agentId_.events.new'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -451,6 +452,12 @@ const AuthenticatedSettingsConnectorsWoocommerceRoute =
     path: '/connectors/woocommerce',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedAgentsAgentIdEventsNewRoute =
+  AuthenticatedAgentsAgentIdEventsNewRouteImport.update({
+    id: '/agents/$agentId_/events/new',
+    path: '/agents/$agentId/events/new',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -518,6 +525,7 @@ export interface FileRoutesByFullPath {
   '/settings/connectors/shopify': typeof AuthenticatedSettingsConnectorsShopifyRoute
   '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
+  '/agents/$agentId/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
 }
 export interface FileRoutesByTo {
   '/connect': typeof authConnectRoute
@@ -583,6 +591,7 @@ export interface FileRoutesByTo {
   '/settings/connectors/shopify': typeof AuthenticatedSettingsConnectorsShopifyRoute
   '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors': typeof AuthenticatedSettingsConnectorsIndexRoute
+  '/agents/$agentId/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -652,6 +661,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/connectors/shopify': typeof AuthenticatedSettingsConnectorsShopifyRoute
   '/_authenticated/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/_authenticated/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
+  '/_authenticated/agents/$agentId_/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -721,6 +731,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/shopify'
     | '/settings/connectors/woocommerce'
     | '/settings/connectors/'
+    | '/agents/$agentId/events/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
@@ -786,6 +797,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/shopify'
     | '/settings/connectors/woocommerce'
     | '/settings/connectors'
+    | '/agents/$agentId/events/new'
   id:
     | '__root__'
     | '/_authenticated'
@@ -854,6 +866,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/connectors/shopify'
     | '/_authenticated/settings/connectors/woocommerce'
     | '/_authenticated/settings/connectors/'
+    | '/_authenticated/agents/$agentId_/events/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1337,6 +1350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsConnectorsWoocommerceRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/agents/$agentId_/events/new': {
+      id: '/_authenticated/agents/$agentId_/events/new'
+      path: '/agents/$agentId/events/new'
+      fullPath: '/agents/$agentId/events/new'
+      preLoaderRoute: typeof AuthenticatedAgentsAgentIdEventsNewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -1460,6 +1480,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReportsIndexRoute: typeof AuthenticatedReportsIndexRoute
   AuthenticatedSkillsIndexRoute: typeof AuthenticatedSkillsIndexRoute
   AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
+  AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1482,6 +1503,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReportsIndexRoute: AuthenticatedReportsIndexRoute,
   AuthenticatedSkillsIndexRoute: AuthenticatedSkillsIndexRoute,
   AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
+  AuthenticatedAgentsAgentIdEventsNewRoute:
+    AuthenticatedAgentsAgentIdEventsNewRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

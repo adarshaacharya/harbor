@@ -41,8 +41,10 @@ export function RoutineList({
   const [agent, setAgent] = useState<string>('all')
   const { agents, nameOf } = useAgents()
   const agentOf = (r: { agentKey: string; followUp: unknown }) => (r.followUp ? 'sales' : r.agentKey)
-  const used = agents.filter((a) => routines?.some((r) => agentOf(r) === a.id))
-  const shown = (routines ?? []).filter((r) => agent === 'all' || agentOf(r) === agent)
+  // Autopilot is jobs at set times; reacting to events lives on each agent's Triggers tab.
+  const timed = (routines ?? []).filter((r) => !r.followUp && r.trigger.type !== 'event')
+  const shown = timed.filter((r) => agent === 'all' || agentOf(r) === agent)
+  const used = agents.filter((a) => timed.some((r) => agentOf(r) === a.id))
   const chatGoalsRunning = chatGoals.filter((g) => g.status === 'active').length
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => updateRoutine(id, { enabled }),
@@ -56,15 +58,15 @@ export function RoutineList({
   return (
     <>
       {isPending && <Skeleton className="h-40 rounded-[12px]" />}
-      {routines?.length === 0 && (
+      {routines && timed.length === 0 && chatGoals.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed px-6 py-12 text-center">
           <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <Repeat className="size-5" />
           </span>
-          <span className="font-medium text-foreground">No routines yet</span>
+          <span className="font-medium text-foreground">No jobs yet</span>
           <span className="max-w-96 text-pretty text-muted-foreground">
-            Routines are jobs the AI does on a schedule or when something happens, like a morning check or a weekly
-            report.
+            Jobs an agent does at set times, like a morning check or a weekly report. To react when something happens,
+            open an agent’s Triggers.
           </span>
           <Button size="sm" variant="outline" className="mt-2" onClick={onBrowse}>
             <LayoutGrid data-icon="inline-start" />
@@ -72,7 +74,7 @@ export function RoutineList({
           </Button>
         </div>
       )}
-      {routines && routines.length > 0 && (
+      {routines && (timed.length > 0 || chatGoals.length > 0) && (
         <div className="flex flex-col gap-6">
           {used.length > 1 && (
             <fieldset aria-label="Agent" className="flex flex-wrap gap-1">
@@ -96,11 +98,11 @@ export function RoutineList({
           )}
           {(
             [
-              { title: 'For you', hint: 'Reports and alerts', items: shown.filter((r) => !r.followUp) },
-              { title: 'For customers', hint: 'Follow-ups and reminders', items: shown.filter((r) => r.followUp) },
+              { title: 'Jobs', hint: 'At set times', items: shown },
+              { title: 'For customers', hint: 'Follow-ups started in a chat', items: [] },
             ] as const
           ).map((group) =>
-            group.items.length === 0 && (group.title === 'For you' || chatGoals.length === 0) ? null : (
+            group.items.length === 0 && (group.title === 'Jobs' || chatGoals.length === 0) ? null : (
               <section key={group.title} className="flex flex-col gap-2">
                 <h2 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
                   {group.title}

@@ -45,14 +45,14 @@ export function Autopilot() {
     <div className="@container/autopilot flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Autopilot"
-        description="Jobs the AI runs by itself, on a schedule or when something happens."
+        description="Jobs your agents do at set times. Reacting to events is on each agent’s Triggers."
         actions={
           canEdit && (
             <>
               <PauseAll />
               <Button size="sm" onClick={() => navigate({ to: '/autopilot/new' })}>
                 <Plus data-icon="inline-start" />
-                New automation
+                New job
               </Button>
             </>
           )

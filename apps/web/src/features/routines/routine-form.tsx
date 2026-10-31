@@ -333,6 +333,7 @@ export function RoutineForm({
   routine,
   template,
   agent,
+  mode: asked,
   onDone,
   onCancel,
 }: {
@@ -340,11 +341,18 @@ export function RoutineForm({
   template?: RoutineTemplate
   /** A new job started from an agent's page: done by that agent. */
   agent?: string
+  /**
+   * timed: an Autopilot job (on a schedule). event: an agent reacting when something happens, made from its
+   * Triggers tab; the sales agent's events message customers. An existing job keeps what it is.
+   */
+  mode?: 'timed' | 'event'
   /** After saving, with what was saved. */
   onDone: (saved: RoutineItem) => void
   /** Leaves a new one without saving; an existing one discards its changes in place instead. */
   onCancel?: () => void
 }) {
+  const source = routine ?? template
+  const mode = source ? (source.followUp || source.trigger.type === 'event' ? 'event' : 'timed') : (asked ?? 'timed')
   const queryClient = useQueryClient()
   const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
   // Agents that can run jobs: the operations agent and any the owner made.
@@ -362,7 +370,13 @@ export function RoutineForm({
     },
   })
   const form = useAppForm({
-    defaultValues: { ...toForm(routine ?? template), ...(!routine && agent ? { agentKey: agent } : {}) },
+    defaultValues: {
+      ...toForm(routine ?? template),
+      ...(!routine && agent && agent !== 'sales' ? { agentKey: agent } : {}),
+      ...(!routine && !template && mode === 'event'
+        ? { when: 'event' as const, kind: agent === 'sales' ? ('follow_up' as const) : ('report' as const) }
+        : {}),
+    },
     validators: { onChange: formSchema },
     onSubmit: ({ value }) => {
       const followUp = value.kind === 'follow_up'
@@ -385,8 +399,8 @@ export function RoutineForm({
   const dirty = useStore(form.store, (s) => s.isDirty)
   const { kind, when, event } = values
   const followUp = kind === 'follow_up'
-  // A new blank automation picks its type; an existing one or a template keeps it.
-  const kindLocked = Boolean(routine || template)
+  // Kind and trigger are set by where it was made: Autopilot (timed) or an agent's events.
+  const kindLocked = true
   const pace = paceOf(values)
 
   const numberField = (
@@ -444,7 +458,14 @@ export function RoutineForm({
           <div className="flex min-w-0 flex-col gap-6">
             {/* The agent comes first: Autopilot wakes it, and it does the job. */}
             <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-              {followUp ? (
+              {mode === 'event' ? (
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-medium text-foreground">Agent</span>
+                  <span className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-muted-foreground">
+                    {nameOf(followUp ? 'sales' : values.agentKey)}
+                  </span>
+                </div>
+              ) : followUp ? (
                 <div className="flex flex-col gap-2">
                   <span className="text-sm font-medium text-foreground">Agent</span>
                   <span className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-muted-foreground">
@@ -669,24 +690,29 @@ export function RoutineForm({
               </>
             ) : (
               <>
-                <Step n={1} title="When it runs">
+                <Step n={1} title={mode === 'event' ? 'When this happens' : 'When it runs'}>
                   <form.Field name="when">
-                    {(field) => (
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          [
-                            ['daily', 'Every day'],
-                            ['weekly', 'Some days'],
-                            ['hourly', 'Every few hours'],
-                            ['event', 'When something happens'],
-                          ] as const
-                        ).map(([value, label]) => (
-                          <Chip key={value} on={field.state.value === value} onClick={() => field.handleChange(value)}>
-                            {label}
-                          </Chip>
-                        ))}
-                      </div>
-                    )}
+                    {(field) =>
+                      mode === 'event' ? null : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              ['daily', 'Every day'],
+                              ['weekly', 'Some days'],
+                              ['hourly', 'Every few hours'],
+                            ] as const
+                          ).map(([value, label]) => (
+                            <Chip
+                              key={value}
+                              on={field.state.value === value}
+                              onClick={() => field.handleChange(value)}
+                            >
+                              {label}
+                            </Chip>
+                          ))}
+                        </div>
+                      )
+                    }
                   </form.Field>
                   {when === 'weekly' && (
                     <form.Field

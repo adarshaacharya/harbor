@@ -1,13 +1,14 @@
 import { type AgentSummary, describeTrigger, type RoutineItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { Lock, MessageSquareText, Plus, Send } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ChevronDown, Lock, MessageSquareText, Plus, Send } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { channelMeta } from '@/features/inbox/channel'
+import { TemplateGallery } from '@/features/routines/templates'
 import { TriggerIcon } from '@/features/routines/trigger-icon'
 import { AiModeSwitch } from '@/features/settings/channels'
 import { useAbility } from '@/hooks/use-ability'
@@ -59,6 +60,8 @@ export function WakesOn({ agent }: { agent: AgentSummary }) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       {agent.kind === 'customer' ? <CustomerMessages /> : <TeamTriggers agent={agent} />}
+      <Events agent={agent} />
+      {agent.kind === 'owner' && <TimedJobs agent={agent} />}
     </div>
   )
 }
@@ -101,68 +104,35 @@ function CustomerMessages() {
 }
 
 function TeamTriggers({ agent }: { agent: AgentSummary }) {
-  const canEdit = useAbility().can('update', 'Workspace')
-  const { data: routines, isPending } = useQuery(routinesQuery)
-  // Customer follow-ups aren't AI jobs of an agent; they're run by the sales side.
-  const jobs = (routines ?? []).filter((r) => r.agentKey === agent.id && !r.followUp)
   return (
-    <>
-      <Group title="When you ask">
+    <Group title="When you ask">
+      <Row
+        icon={
+          <span className={iconBox}>
+            <MessageSquareText className="size-4" />
+          </span>
+        }
+        title="Chat in Ask"
+        detail="The Ask button at the top, or Chat on this page"
+        end={<BuiltIn />}
+      />
+      {agent.id === 'assistant' && (
         <Row
           icon={
             <span className={iconBox}>
-              <MessageSquareText className="size-4" />
+              <Send className="size-4" />
             </span>
           }
-          title="Chat in Ask"
-          detail="The Ask button at the top, or Chat on this page"
-          end={<BuiltIn />}
+          title="Telegram"
+          detail="Message the shop's bot"
+          end={
+            <Link to="/settings/telegram" className="text-xs font-medium text-primary hover:underline">
+              Set up →
+            </Link>
+          }
         />
-        {agent.id === 'assistant' && (
-          <Row
-            icon={
-              <span className={iconBox}>
-                <Send className="size-4" />
-              </span>
-            }
-            title="Telegram"
-            detail="Message the shop's bot"
-            end={
-              <Link to="/settings/telegram" className="text-xs font-medium text-primary hover:underline">
-                Set up →
-              </Link>
-            }
-          />
-        )}
-      </Group>
-      <Group
-        title="Jobs"
-        action={
-          canEdit && (
-            <Button size="sm" variant="outline" className="h-7" asChild>
-              <Link to="/autopilot/new" search={{ agent: agent.id }}>
-                <Plus data-icon="inline-start" />
-                New Autopilot job
-              </Link>
-            </Button>
-          )
-        }
-      >
-        {isPending && (
-          <li className="p-3">
-            <Skeleton className="h-10" />
-          </li>
-        )}
-        {!isPending && jobs.length === 0 && (
-          <li className="px-4 py-6 text-center text-muted-foreground">
-            No jobs yet. Add one to have it work on a schedule or when something happens.
-          </li>
-        )}
-        {jobs.map((job) => (
-          <JobRow key={job.id} job={job} canEdit={canEdit} />
-        ))}
-      </Group>
-    </>
+      )}
+    </Group>
   )
 }
 
@@ -196,5 +166,116 @@ function JobRow({ job, canEdit }: { job: RoutineItem; canEdit: boolean }) {
         onCheckedChange={(on) => toggle.mutate(on)}
       />
     </li>
+  )
+}
+
+/** Which agent a job belongs to: customer follow-ups are the sales agent's. */
+const ownerOf = (r: RoutineItem) => (r.followUp ? 'sales' : r.agentKey)
+const isEvent = (r: RoutineItem) => Boolean(r.followUp) || r.trigger.type === 'event'
+
+/** What the agent does when something happens in the shop: a new order, low stock, a customer going quiet. */
+function Events({ agent }: { agent: AgentSummary }) {
+  const navigate = useNavigate()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const { data: routines, isPending } = useQuery(routinesQuery)
+  const [examples, setExamples] = useState(false)
+  const events = (routines ?? []).filter((r) => isEvent(r) && ownerOf(r) === agent.id)
+  // Ready-made events install for the built-in agents; agents the owner made start from a blank one.
+  const hasExamples = agent.id === 'sales' || agent.id === 'assistant'
+  return (
+    <div className="flex flex-col gap-3">
+      <Group
+        title="When something happens"
+        action={
+          canEdit && (
+            <Button size="sm" variant="outline" className="h-7" asChild>
+              <Link to="/agents/$agentId/events/new" params={{ agentId: agent.id }}>
+                <Plus data-icon="inline-start" />
+                Add event
+              </Link>
+            </Button>
+          )
+        }
+      >
+        {isPending && (
+          <li className="p-3">
+            <Skeleton className="h-10" />
+          </li>
+        )}
+        {!isPending && events.length === 0 && (
+          <li className="px-4 py-6 text-center text-muted-foreground">
+            {agent.kind === 'customer'
+              ? 'Nothing yet. Add one to follow up with customers, like chasing unpaid orders.'
+              : 'Nothing yet. Add one to react to a new order, low stock or a cancelled order.'}
+          </li>
+        )}
+        {events.map((job) => (
+          <JobRow key={job.id} job={job} canEdit={canEdit} />
+        ))}
+      </Group>
+      {hasExamples && canEdit && (
+        <button
+          type="button"
+          onClick={() => setExamples((v) => !v)}
+          className="flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          Examples
+          <ChevronDown className={cn('size-3.5 transition-transform', examples && 'rotate-180')} />
+        </button>
+      )}
+      {examples && (
+        <TemplateGallery
+          mode="event"
+          agent={agent.id}
+          onCustomize={(t) =>
+            void navigate({
+              to: '/agents/$agentId/events/new',
+              params: { agentId: agent.id },
+              search: { template: t.key },
+            })
+          }
+          onOpenAdded={(key) => {
+            const added = routines?.find((r) => r.templateKey === key)
+            if (added) void navigate({ to: '/autopilot/$routineId', params: { routineId: added.id } })
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Its Autopilot jobs: what it does at set times. */
+function TimedJobs({ agent }: { agent: AgentSummary }) {
+  const canEdit = useAbility().can('update', 'Workspace')
+  const { data: routines, isPending } = useQuery(routinesQuery)
+  const jobs = (routines ?? []).filter((r) => !isEvent(r) && r.agentKey === agent.id)
+  return (
+    <Group
+      title="At set times (Autopilot)"
+      action={
+        canEdit && (
+          <Button size="sm" variant="outline" className="h-7" asChild>
+            <Link to="/autopilot/new" search={{ agent: agent.id }}>
+              <Plus data-icon="inline-start" />
+              New Autopilot job
+            </Link>
+          </Button>
+        )
+      }
+    >
+      {isPending && (
+        <li className="p-3">
+          <Skeleton className="h-10" />
+        </li>
+      )}
+      {!isPending && jobs.length === 0 && (
+        <li className="px-4 py-6 text-center text-muted-foreground">
+          No jobs yet. Add one for a morning check or a weekly report.
+        </li>
+      )}
+      {jobs.map((job) => (
+        <JobRow key={job.id} job={job} canEdit={canEdit} />
+      ))}
+    </Group>
   )
 }

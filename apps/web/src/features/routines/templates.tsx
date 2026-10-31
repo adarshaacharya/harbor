@@ -45,9 +45,14 @@ const CHANNEL = { inbox: 'Notifications', telegram: 'Telegram' } as const
 export function TemplateGallery({
   onCustomize,
   onOpenAdded,
+  mode = 'timed',
+  agent,
 }: {
   onCustomize: (template: RoutineTemplate) => void
   onOpenAdded: (templateKey: string) => void
+  /** timed: Autopilot's jobs at set times. event: what an agent can react to (the sales agent's message customers). */
+  mode?: 'timed' | 'event'
+  agent?: string
 }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
@@ -78,18 +83,31 @@ export function TemplateGallery({
     onError: (err) => toast.error(err.message),
   })
 
-  const groups = [
-    {
-      title: 'Reports for you',
-      hint: 'The AI checks on the shop and tells you what it found.',
-      items: templates?.filter((t) => !t.followUp),
-    },
-    {
-      title: 'Messages to customers',
-      hint: 'When something happens with a customer, the AI messages them in their chat until it is settled.',
-      items: templates?.filter((t) => t.followUp),
-    },
-  ]
+  const isEvent = (t: Template) => Boolean(t.followUp) || t.trigger.type === 'event'
+  const groups =
+    mode === 'timed'
+      ? [
+          {
+            title: 'Reports for you',
+            hint: 'An agent checks on the shop and tells you what it found.',
+            items: templates?.filter((t) => !isEvent(t)),
+          },
+        ]
+      : agent === 'sales'
+        ? [
+            {
+              title: 'Messages to customers',
+              hint: 'When something happens with a customer, it messages them in their chat until it is settled.',
+              items: templates?.filter((t) => t.followUp),
+            },
+          ]
+        : [
+            {
+              title: 'Alerts for you',
+              hint: 'When something happens, it looks into it and tells you.',
+              items: templates?.filter((t) => !t.followUp && t.trigger.type === 'event'),
+            },
+          ]
   const renderCard = (t: Template) => (
     <article
       key={t.key}
