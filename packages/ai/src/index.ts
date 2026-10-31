@@ -9,6 +9,14 @@ import { PostgresStore } from '@mastra/pg'
 import { getAgentCached, getDb } from '@omni/db'
 import { env } from '@omni/env'
 import type { Channel } from '@omni/shared'
+import {
+  type agentMemory,
+  agentResource,
+  agentThread,
+  cleanAgentMemory,
+  readAgentMemory,
+  writeAgentMemory,
+} from './agent-memory.ts'
 import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
@@ -334,7 +342,11 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
   requestContext.set('queue', who.queue)
   requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
-  const result = await getMastra().getAgentById('shop-assistant').generate(history, { requestContext, maxSteps: 8 })
+  const key = who.agentKey ?? 'assistant'
+  const result = await getMastra()
+    .getAgentById('shop-assistant')
+    .generate(history, { requestContext, maxSteps: 8, memory: memoryFor(key) })
+  await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
   const text = result.steps
     .map((s) => s.text?.trim())
     .filter(Boolean)
@@ -358,13 +370,20 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
-  return getMastra().getAgentById('shop-assistant').stream(history, { requestContext, maxSteps: 16 })
+  const key = who.agentKey ?? 'assistant'
+  await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
+  return getMastra()
+    .getAgentById('shop-assistant')
+    .stream(history, { requestContext, maxSteps: 16, memory: memoryFor(key) })
 }
 
 /**
  * The assistant chat in the app, through Mastra's chat handler: it streams AI SDK UI messages and, when a
  * connector tool on "Ask me" paused for approval, resumes the run from the owner's Approve or Decline.
  */
+/** The memory an owner chat reads and writes: that agent's, in this shop. */
+const memoryFor = (agentKey: string) => ({ thread: agentThread(agentKey, 'chat'), resource: agentResource(agentKey) })
+
 export async function streamShopAssistantChat(
   messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
   who: AssistantContext,
@@ -377,6 +396,8 @@ export async function streamShopAssistantChat(
   requestContext.set('queue', who.queue)
   requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
+  // Tidy what the last chat saved before this one reads it.
+  await cleanAgentMemory(await boundMemory(), who.agentKey ?? 'assistant').catch(() => undefined)
   return handleChatStream({
     mastra: getMastra(),
     agentId: 'shop-assistant',
@@ -387,6 +408,7 @@ export async function streamShopAssistantChat(
       trigger,
       requestContext,
       maxSteps: 16,
+      memory: memoryFor(who.agentKey ?? 'assistant'),
       toolsets: (await connectorToolsets(who.agentKey ?? 'assistant')) as never,
     },
   })
@@ -403,4 +425,12 @@ export async function streamTestReply(history: ChatTurn[]) {
   requestContext.set('photos', photos)
   const stream = await getMastra().getAgentById('sales-draft').stream(history, { requestContext })
   return { stream, photos }
+}
+
+/** An agent's memory for its Memory tab, read and changed through Mastra inside the current shop. */
+// Mastra gives the memory its storage when an agent hands it out, so it's always taken from the registered agent.
+const boundMemory = async () => (await getMastra().getAgentById('shop-assistant').getMemory()) as typeof agentMemory
+export const agentNote = {
+  read: async (agentKey: string) => readAgentMemory(await boundMemory(), agentKey),
+  write: async (agentKey: string, note: string) => writeAgentMemory(await boundMemory(), agentKey, note),
 }

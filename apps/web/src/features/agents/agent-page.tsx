@@ -39,6 +39,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Status } from '.'
+import { AgentMemory } from './memory'
 import { AGENT_META, type AgentTab, initialOf } from './meta'
 import { AgentInstructions, BuiltInInstructions, IdentityEditor, LimitValue, ModelValue } from './settings'
 import { SalesTools, TeamTools } from './tools'
@@ -387,14 +388,7 @@ function AgentTabs({ id }: { id: AgentId }) {
           </div>
         )}
         {current === 'skills' && <SettingsPlaybooks agent={id} />}
-        {current === 'learned' &&
-          (id === 'sales' ? (
-            <MemoryTab />
-          ) : (
-            <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
-              Nothing yet. What it learns from your chats and corrections shows here for your OK.
-            </p>
-          ))}
+        {current === 'learned' && (id === 'sales' ? <MemoryTab /> : agent && <AgentMemory agent={agent} />)}
         {current === 'wakes' && agent && <WakesOn agent={agent} />}
         {current === 'limits' &&
           (id === 'sales' ? (

@@ -1146,6 +1146,11 @@ export const agentActivityQuery = (id: AgentId) =>
       ),
     getNextPageParam: (last) => last.next ?? undefined,
   })
+/** An agent's memory note (agents that work for the team): one Markdown note it keeps across chats and runs. */
+export const agentMemoryQuery = (id: AgentId) =>
+  queryOptions({ queryKey: ['agents', id, 'memory'], queryFn: () => request<{ text: string }>(`/agents/${id}/memory`) })
+export const saveAgentMemory = (id: AgentId, text: string) =>
+  request<void>(`/agents/${id}/memory`, { method: 'PUT', body: JSON.stringify({ text }) })
 /** The built-in instructions an agent reads (without the owner's own words). */
 export const agentPromptQuery = (id: AgentId) =>
   queryOptions({

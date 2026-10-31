@@ -3566,6 +3566,8 @@ export type AutopilotState = { paused: boolean }
 
 /** One line of what an agent did. */
 export type AgentActivityItem = { id: string; at: string; text: string; link: string | null }
+/** An agent's memory note (Markdown), as the owner edits it on its Memory tab. */
+export const agentMemoryBody = z.object({ text: z.string().max(4000, 'Keep it under 4,000 characters') })
 /** A page of an agent's activity; `next` is the cursor for the page after it (older), null at the end. */
 export type AgentActivityPage = { items: AgentActivityItem[]; next: string | null }
 export const agentActivityParams = z.object({

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { agentPrompt } from '@omni/ai'
+import { agentNote, agentPrompt } from '@omni/ai'
 import {
   type AgentRow,
   agentSpend,
@@ -21,6 +21,7 @@ import {
   type AgentSummary,
   type AiActivityKind,
   agentActivityParams,
+  agentMemoryBody,
   CHANNELS,
   createAgentBody,
   pauseAgentBody,
@@ -331,6 +332,22 @@ export function agentRoutes({ db }: { db: Db }) {
     await db.update(aiSettings).set({ enabled: !paused })
     clearAiSettingsCache()
     return c.body(null, 204)
+  })
+
+  // An agent's memory (agents that work for the team): what it keeps across chats and runs, for its Memory tab.
+  const teamAgent = async (id: string) => (await getAgents(db)).find((a) => a.key === id && a.kind === 'owner')
+  app.get('/:id/memory', can('read', 'Workspace'), async (c) => {
+    if (!(await teamAgent(c.req.param('id')))) return c.notFound()
+    return c.json({ text: await agentNote.read(c.req.param('id')) })
+  })
+  app.put('/:id/memory', can('update', 'Workspace'), zValidator('json', agentMemoryBody), async (c) => {
+    if (!(await teamAgent(c.req.param('id')))) return c.notFound()
+    try {
+      await agentNote.write(c.req.param('id'), c.req.valid('json').text)
+      return c.body(null, 204)
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Could not save' }, 400)
+    }
   })
 
   // The built-in instructions it reads, shown read-only on its Instructions tab.

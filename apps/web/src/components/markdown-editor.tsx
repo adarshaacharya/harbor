@@ -2,7 +2,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Bold, Italic, List, ListOrdered } from 'lucide-react'
+import { Bold, Heading2, Italic, List, ListOrdered } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -12,7 +12,7 @@ const markdownOf = (editor: { getMarkdown: () => string }) => editor.getMarkdown
 /**
  * A small rich editor that reads and writes Markdown (Tiptap with its official Markdown extension), for
  * instructions the AI reads. Only what helps a brief: bold, italic, bullet and numbered lists. No headings, links,
- * code or images. The value in and out is plain Markdown, so nothing else in the app changes.
+ * code or images; section headings only where `headings` is set. The value in and out is plain Markdown, so nothing else in the app changes.
  */
 export function MarkdownEditor({
   id,
@@ -21,6 +21,7 @@ export function MarkdownEditor({
   onBlur,
   placeholder,
   minRows = 6,
+  headings = false,
   invalid,
   disabled,
 }: {
@@ -31,6 +32,8 @@ export function MarkdownEditor({
   placeholder?: string
   /** Rough height before it grows with the text. */
   minRows?: number
+  /** Allow section headings (for notes such as an agent's memory); instructions stay without them. */
+  headings?: boolean
   invalid?: boolean
   disabled?: boolean
 }) {
@@ -39,7 +42,7 @@ export function MarkdownEditor({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        heading: false,
+        heading: headings ? { levels: [2, 3] } : false,
         blockquote: false,
         code: false,
         codeBlock: false,
@@ -74,7 +77,7 @@ export function MarkdownEditor({
         class: cn(
           'markdown-editor px-3 py-2.5 text-[13px] leading-6 text-foreground outline-none',
           '[&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5 [&_li]:my-0.5 [&_p]:my-1 first:[&_p]:mt-0',
-          '[&_strong]:font-semibold',
+          '[&_strong]:font-semibold [&_h2]:mt-4 [&_h2]:mb-1 [&_h2]:text-[15px] [&_h2]:font-semibold [&_h2]:tracking-[-0.01em] first:[&_h2]:mt-0 [&_h3]:font-semibold',
         ),
         style: `min-height: ${minRows * 1.5 + 1.25}rem`,
       },
@@ -98,6 +101,7 @@ export function MarkdownEditor({
       bold: e?.isActive('bold') ?? false,
       italic: e?.isActive('italic') ?? false,
       bullets: e?.isActive('bulletList') ?? false,
+      heading: e?.isActive('heading') ?? false,
       numbers: e?.isActive('orderedList') ?? false,
     }),
   })
@@ -129,6 +133,8 @@ export function MarkdownEditor({
       )}
     >
       <div className="flex items-center gap-0.5 border-b bg-muted/30 px-1.5 py-1">
+        {headings &&
+          tool('Heading', Heading2, active?.heading, () => editor?.chain().focus().toggleHeading({ level: 2 }).run())}
         {tool('Bold (⌘B)', Bold, active?.bold, () => editor?.chain().focus().toggleBold().run())}
         {tool('Italic (⌘I)', Italic, active?.italic, () => editor?.chain().focus().toggleItalic().run())}
         <span className="mx-1 h-4 w-px bg-border" aria-hidden />

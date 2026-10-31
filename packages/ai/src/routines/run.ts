@@ -30,6 +30,7 @@ import {
   routineCron,
 } from '@omni/shared'
 import { z } from 'zod'
+import { AGENT_MEMORY_RULES, agentMemory, agentResource, agentThread, cleanAgentMemory } from '../agent-memory.ts'
 import { agentOf, ownerWords, whoYouAre } from '../agents/owner-words.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
@@ -108,12 +109,14 @@ export const routineAgent = new Agent({
           ]
         : []),
       await ownerWords(getDb(), agentOf(requestContext)),
+      AGENT_MEMORY_RULES,
       '',
       'The routine:',
       String(requestContext.get('instructions')),
     ].join('\n')
   },
   // Jobs are the operations agent's work, on its cheap model when it has one.
+  memory: agentMemory,
   model: async ({ requestContext }) => {
     const agent = await getAgentCached(getDb(), agentOf(requestContext))
     return resolveModel(await getAiSettingsCached(getDb()), agent.cheapModel ?? agent.model)
@@ -281,8 +284,18 @@ export async function runRoutine(input: {
     }, 3000)
     const result = await getMastra()
       .getAgentById('routine-agent')
-      .generate(prompt, { requestContext, maxSteps: 16, abortSignal: stop.signal })
+      .generate(prompt, {
+        requestContext,
+        maxSteps: 16,
+        abortSignal: stop.signal,
+        memory: { thread: agentThread(routine.agentKey, 'jobs'), resource: agentResource(routine.agentKey) },
+      })
       .finally(() => clearInterval(watch))
+    // Whatever it saved, keep memory safe and small.
+    await cleanAgentMemory(
+      (await getMastra().getAgentById('routine-agent').getMemory()) as typeof agentMemory,
+      routine.agentKey,
+    ).catch((err) => console.warn('[memory] clean failed:', err))
     if (stop.signal.aborted) throw new StoppedByOwner()
     const report =
       outcome.report?.trim() ||
