@@ -4,6 +4,10 @@ import { AgentsPage } from '@/features/agents'
 import { LIBRARY_TABS } from '@/features/agents/meta'
 
 export const Route = createFileRoute('/_authenticated/agents/')({
-  validateSearch: z.object({ tab: z.enum(LIBRARY_TABS).optional().catch(undefined) }),
+  validateSearch: z.object({
+    tab: z.enum(LIBRARY_TABS).optional().catch(undefined),
+    /** A skill to open for editing in the library (from an agent's page). */
+    skill: z.string().optional().catch(undefined),
+  }),
   component: AgentsPage,
 })

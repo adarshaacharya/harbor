@@ -1,8 +1,9 @@
 import { type AgentId, type Playbook, type PlaybookBody, playbookBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Link2, MoreHorizontal, Pencil, Plus, Trash2, Unlink, Workflow } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
@@ -16,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAgents } from '@/features/agents/use-agents'
@@ -87,13 +89,24 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
  * Skills: with `agent`, the ones that agent uses (attach more from the library, or remove); without, the whole
  * library, each showing which agents use it.
  */
-export function SettingsPlaybooks({ agent }: { agent?: AgentId } = {}) {
+export function SettingsPlaybooks({ agent, openSkill }: { agent?: AgentId; openSkill?: string } = {}) {
   const { data: all = [], isPending } = useQuery(playbooksQuery)
+  const navigate = useNavigate()
   const items = agent ? all.filter((p) => p.agents.includes(agent)) : all
   const learned = useLearned('playbookId')
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<Editing>(null)
   const [attaching, setAttaching] = useState(false)
+  // On an agent's page a skill opens read-only; "Edit in library" opens it here (?skill=).
+  const [viewing, setViewing] = useState<Playbook | null>(null)
+  const linked = openSkill ? all.find((p) => p.id === openSkill) : undefined
+  useEffect(() => {
+    if (linked) setEditing(linked)
+  }, [linked])
+  const closeEditor = () => {
+    setEditing(null)
+    if (openSkill) void navigate({ to: '/agents', search: { tab: 'skills' }, replace: true })
+  }
   const unused = EXAMPLES.filter((e) => !all.some((p) => p.name.toLowerCase() === e.name.toLowerCase()))
   const others = agent ? all.filter((p) => !p.agents.includes(agent)) : []
 
@@ -128,7 +141,7 @@ export function SettingsPlaybooks({ agent }: { agent?: AgentId } = {}) {
               key={p.id}
               playbook={p}
               canEdit={canEdit}
-              onEdit={() => setEditing(p)}
+              onEdit={() => (agent ? setViewing(p) : setEditing(p))}
               learned={learned.get(p.id)}
               agent={agent}
             />
@@ -164,7 +177,8 @@ export function SettingsPlaybooks({ agent }: { agent?: AgentId } = {}) {
           </div>
         </section>
       )}
-      <PlaybookDialog value={editing} agent={agent} onClose={() => setEditing(null)} />
+      <PlaybookDialog value={editing} agent={agent} onClose={closeEditor} />
+      {agent && <SkillSheet playbook={viewing} agent={agent} canEdit={canEdit} onClose={() => setViewing(null)} />}
       {agent && (
         <AttachDialog
           open={attaching}
@@ -229,8 +243,8 @@ export function PlaybookRow({
       <button
         type="button"
         onClick={onEdit}
-        // On an agent's page skills are only attached or removed; they're edited in the library.
-        disabled={!canEdit || Boolean(agent)}
+        // On an agent's page a click shows the skill; it's edited in the library.
+        disabled={!agent && !canEdit}
         className="flex min-w-0 flex-1 flex-col gap-0.5 text-start disabled:cursor-default"
       >
         <span className={cn('font-medium', enabled ? 'text-foreground' : 'text-muted-foreground')}>
@@ -295,6 +309,80 @@ export function PlaybookRow({
 }
 
 type Editing = Playbook | Omit<PlaybookBody, 'enabled' | 'agents'> | 'new' | null
+
+/** A skill as an agent's page shows it: the whole thing, read-only, with the way to the library to edit it. */
+function SkillSheet({
+  playbook,
+  agent,
+  canEdit,
+  onClose,
+}: {
+  playbook: Playbook | null
+  agent: AgentId
+  canEdit: boolean
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const { nameOf } = useAgents()
+  const detach = useMutation({
+    mutationFn: (p: Playbook) => savePlaybook({ ...p, agents: p.agents.filter((a) => a !== agent) }, p.id),
+    onSuccess: (_, p) => {
+      toast.success(`Removed ${p.name} from this agent; it stays in the library`)
+      void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
+      onClose()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <Sheet open={playbook !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full gap-0 sm:max-w-md">
+        {playbook && (
+          <>
+            <SheetHeader className="border-b">
+              <SheetTitle>{playbook.name}</SheetTitle>
+              <SheetDescription>When: {playbook.trigger}</SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4 text-[13px]">
+              <p className="whitespace-pre-wrap leading-relaxed">{playbook.instructions}</p>
+              <dl className="flex flex-col gap-1.5 text-muted-foreground">
+                <div className="flex gap-2">
+                  <dt className="w-20 shrink-0">Used by</dt>
+                  <dd className="text-foreground">{playbook.agents.map(nameOf).join(', ')}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="w-20 shrink-0">Followed</dt>
+                  <dd className="text-foreground tabular-nums">
+                    {playbook.runs.total ? `${playbook.runs.last7d} times this week` : 'Not used yet'}
+                  </dd>
+                </div>
+                {!playbook.enabled && (
+                  <div className="flex gap-2">
+                    <dt className="w-20 shrink-0">Status</dt>
+                    <dd className="text-foreground">Off for all agents</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+            {canEdit && (
+              <SheetFooter className="flex-row border-t">
+                <Button asChild>
+                  <Link to="/agents" search={{ tab: 'skills', skill: playbook.id }}>
+                    <Pencil data-icon="inline-start" />
+                    Edit in library
+                  </Link>
+                </Button>
+                <Button variant="ghost" disabled={detach.isPending} onClick={() => detach.mutate(playbook)}>
+                  <Unlink data-icon="inline-start" />
+                  Remove
+                </Button>
+              </SheetFooter>
+            )}
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
 
 export function PlaybookDialog({
   value,

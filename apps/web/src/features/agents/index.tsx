@@ -19,7 +19,7 @@ import { BuiltIn } from './wakes-on'
  * this month. Open one to change how it works.
  */
 export function AgentsPage() {
-  const { tab = 'agents' } = getRouteApi('/_authenticated/agents/').useSearch()
+  const { tab = 'agents', skill } = getRouteApi('/_authenticated/agents/').useSearch()
   const { data: playbooks = [] } = useQuery(playbooksQuery)
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
   const tabs: { id: LibraryTab; label: string; count?: number }[] = [
@@ -59,7 +59,7 @@ export function AgentsPage() {
         {tab === 'agents' && <AgentList />}
         {tab === 'skills' && (
           <div className="max-w-5xl">
-            <SettingsPlaybooks />
+            <SettingsPlaybooks openSkill={skill} />
           </div>
         )}
         {tab === 'knowledge' && (
