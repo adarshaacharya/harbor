@@ -248,3 +248,50 @@ export async function findShopifyOrder(store: ShopifyStore, orderNumber: number)
     storeOrderId: Number(order.id.split('/').pop()),
   }
 }
+
+type Transaction = {
+  id: string
+  kind: string
+  status: string
+  gateway: string
+  manualPaymentGateway: boolean
+}
+
+/**
+ * Refunds a store order after the owner approved it: back through the payment it was paid with when Shopify took
+ * the payment, else only recorded in Shopify (cash on delivery, bank transfer marked paid: the owner pays it back).
+ */
+export async function shopifyRefund(
+  store: ShopifyStore,
+  input: { storeOrderId: number; amount: number; reason: string; key: string },
+) {
+  const orderId = gid('Order', String(input.storeOrderId))
+  const data = await shopifyQuery<{ order: { transactions: Transaction[] } | null }>(
+    store,
+    `query Payments($id: ID!) { order(id: $id) { transactions { id kind status gateway manualPaymentGateway } } }`,
+    { id: orderId },
+  )
+  if (!data.order) throw new ConnectorProblem('That order isn’t in the store any more.')
+  // The payment to refund against: a successful sale or capture. A "manual" one (cash on delivery, bank transfer
+  // marked paid) is only recorded; a gateway payment goes back the way the customer paid.
+  const paid = data.order.transactions.find(
+    (t) => (t.kind === 'SALE' || t.kind === 'CAPTURE') && t.status === 'SUCCESS',
+  )
+  if (!paid) throw new ConnectorProblem('This order isn’t paid in Shopify, so there’s nothing to refund there.')
+  const amount = input.amount.toFixed(2)
+  const refunded = await shopifyQuery<{ refundCreate: { refund: { id: string } | null; userErrors: UserError[] } }>(
+    store,
+    // The key makes a retry of the same approval a no-op instead of a second refund.
+    `mutation Refund($input: RefundInput!) { refundCreate(input: $input) @idempotent(key: "${input.key}") {
+      refund { id } userErrors { field message } } }`,
+    {
+      input: {
+        orderId,
+        note: input.reason.slice(0, 200),
+        transactions: [{ orderId, parentId: paid.id, kind: 'REFUND', gateway: paid.gateway, amount }],
+      },
+    },
+  )
+  check(refunded.refundCreate.userErrors)
+  return { via: paid.manualPaymentGateway ? ('recorded' as const) : ('gateway' as const) }
+}

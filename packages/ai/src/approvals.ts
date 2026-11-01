@@ -1,4 +1,4 @@
-import { ConnectorProblem, wooRefund } from '@omni/connectors'
+import { ConnectorProblem, storeRefund } from '@omni/connectors'
 import {
   aiToolCalls,
   aiTools,
@@ -99,7 +99,12 @@ export async function decideApproval(
       reason: string
     }
     try {
-      const done = await wooRefund(db, { storeOrderId: p.storeOrderId, amount: p.amount, reason: p.reason })
+      const done = await storeRefund(db, {
+        storeOrderId: p.storeOrderId,
+        amount: p.amount,
+        reason: p.reason,
+        key: item.id,
+      })
       const money = formatMoney(p.amount, p.currency || 'USD')
       await sendAiMessage(db, queue, {
         conversationId: item.conversationId,

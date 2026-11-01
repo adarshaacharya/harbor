@@ -16,8 +16,8 @@ Keep products where you already keep them. The AI sells from them, at their pric
 | AI finds website orders | ✓ | ✓ | |
 | AI checks coupon / discount codes | ✓ | ✓ | |
 | AI sends the store's own checkout | ✓ | ✓ | |
-| AI quotes delivery fees | ✓ | | |
-| AI asks you for refunds | ✓ | | |
+| AI quotes delivery fees | ✓ | ✓ | |
+| AI asks you for refunds | ✓ | ✓ | |
 | Ratings from reviews | ✓ | | |
 
 ## WooCommerce
@@ -107,7 +107,7 @@ Shopify connects through a small app you create once in Shopify's **Dev Dashboar
 **3. Give it access.** In the app's new version, set the access scopes to the list below, then **Release**. The version shows as **Active**.
 
 ```
-read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders
+read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_shipping
 ```
 
 ![A released version with the scopes](../../../assets/shopify/3-scopes.png)
@@ -148,10 +148,11 @@ Already have an older custom app with an Admin API token (`shpat_…`)? Choose *
 | --- | --- |
 | `read_products`, `read_inventory` | Read products, sizes and stock, and hear about their changes |
 | `read_orders` | Find website orders when a customer asks |
-| `write_orders` | Create confirmed chat orders, mark them paid or cancelled |
+| `write_orders` | Create confirmed chat orders, mark them paid or cancelled, refund orders you approve |
 | `read_merchant_managed_fulfillment_orders`, `write_merchant_managed_fulfillment_orders` | Mark chat orders shipped |
 | `write_draft_orders` | Make a checkout link for the customer |
 | `read_discounts` | Check discount codes |
+| `read_shipping` | Quote your delivery fees |
 
 **Adding scopes later** (for example after an update of this app):
 
@@ -179,7 +180,9 @@ A confirmed chat order is created in Shopify, tagged `chat-order`, and takes the
 - **Website orders**: order number (like `#1001` or `1001`) plus the phone or email on it.
 - **Discount codes**: the AI checks a code before saying anything about it. Make them in **Discounts** in your store admin.
 - **Store checkout**: the AI makes a draft order with the code applied and sends Shopify's own checkout link; the customer picks delivery and pays there. Only when the AI may send payment links without asking.
-- Delivery fees, refunds and ratings are WooCommerce-only for now, so with Shopify the AI doesn't offer them.
+- **Delivery fees**: quoted from your shipping zones (**Settings → Shipping and delivery**): each zone's rates, including free delivery over an amount. Rates worked out at checkout (carrier rates) are quoted as "worked out at checkout". Needs the `read_shipping` scope; a store connected before it was added needs it added (see **Adding scopes later**).
+- **Refunds**: as with WooCommerce, the AI only asks you; nothing is refunded until you approve. When you approve, Shopify refunds the payment the way the customer paid. If the order was paid manually (cash on delivery, bank transfer), Shopify records it and you pay it back yourself. Each approval refunds once, even if it's retried.
+- Ratings are WooCommerce-only for now.
 
 ### Trying it without a real store
 

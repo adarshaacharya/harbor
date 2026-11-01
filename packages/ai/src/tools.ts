@@ -2,11 +2,10 @@ import { createTool } from '@mastra/core/tools'
 import {
   ConnectorProblem,
   findStoreOrder,
-  findWooOrder,
   refreshStoreStock,
   storeCheckout,
   storeCoupon,
-  wooDeliveryZones,
+  storeDeliveryZones,
 } from '@omni/connectors'
 import {
   addChatLabels,
@@ -829,7 +828,7 @@ export const deliveryFeeTool = createTool({
   execute: async (_input, context) => {
     if (isTest(context)) return { zones: [], note: 'Test run' }
     try {
-      const zones = await wooDeliveryZones(getDb())
+      const zones = await storeDeliveryZones(getDb())
       if (!zones) return { zones: [], note: 'No online store is connected; use the shop’s delivery details.' }
       if (!zones.length) return { zones: [], note: 'The store has no delivery fees set; a teammate will confirm.' }
       return {
@@ -837,7 +836,10 @@ export const deliveryFeeTool = createTool({
         note: 'These are the store’s delivery fees: quote these, in their currency, instead of any general delivery details.',
       }
     } catch (err) {
-      if (err instanceof ConnectorProblem) return { zones: [], note: `Couldn’t read delivery fees: ${err.message}` }
+      // The reason (like a missing Shopify access) is the owner's to fix, not something to tell the customer.
+      if (err instanceof ConnectorProblem) {
+        return { zones: [], note: 'Couldn’t read delivery fees right now; say a teammate will confirm the fee.' }
+      }
       throw err
     }
   },
@@ -883,7 +885,7 @@ export const requestRefundTool = createTool({
       if (!opened) {
         return { ok: false, note: 'Open the order first with find-order (its number and the phone or email on it).' }
       }
-      const found = await findWooOrder(db, orderNumber).catch(() => null)
+      const found = await findStoreOrder(db, orderNumber).catch(() => null)
       if (!found) return { ok: false, note: 'That order is not in the online store; a teammate will help.' }
       storeOrderId = found.storeOrderId
       total = Number(found.view.total.replace(/[^\d.]/g, ''))

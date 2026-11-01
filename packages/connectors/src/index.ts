@@ -27,7 +27,16 @@ export {
   removeShopifyWebhooks,
   verifyShopifySignature,
 } from './shopify/webhooks.ts'
-export { activeStore, findStoreOrder, hasOnlineStore, type StoreFeature, storeCheckout, storeCoupon } from './store.ts'
+export {
+  activeStore,
+  findStoreOrder,
+  hasOnlineStore,
+  type StoreFeature,
+  storeCheckout,
+  storeCoupon,
+  storeDeliveryZones,
+  storeRefund,
+} from './store.ts'
 export { refreshStoreStock, STORE_KINDS, syncCatalog, syncStoreProduct } from './sync.ts'
 export { type WooCredentials, type WooStore, wooBaseUrl, wooFetch } from './woocommerce/api.ts'
 export { previewWooStore, readWooCatalog } from './woocommerce/catalog.ts'

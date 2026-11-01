@@ -2,13 +2,15 @@ import { catalogSources, type Db, decryptSecret, eq } from '@omni/db'
 import { ConnectorProblem } from './errors.ts'
 import type { ShopifyStore } from './shopify/api.ts'
 import { shopifyCheckout, shopifyCoupon } from './shopify/checkout.ts'
-import { findShopifyOrder, storeLines } from './shopify/orders.ts'
+import { findShopifyOrder, shopifyRefund, storeLines } from './shopify/orders.ts'
+import { shopifyDeliveryZones } from './shopify/shipping.ts'
 import { wooCheckout, wooCoupon } from './woocommerce/checkout.ts'
-import { findWooOrder } from './woocommerce/orders.ts'
+import { findWooOrder, wooRefund } from './woocommerce/orders.ts'
+import { wooDeliveryZones } from './woocommerce/shipping.ts'
 
-/** What the AI can do with the connected online store. Shopify doesn't have delivery fees or refunds here yet. */
+/** What the AI can do with the connected online store; WooCommerce and Shopify both do all of these now. */
 export type StoreFeature = 'coupons' | 'checkout' | 'orders' | 'delivery' | 'refunds'
-const SHOPIFY_FEATURES: StoreFeature[] = ['coupons', 'checkout', 'orders']
+const SHOPIFY_FEATURES: StoreFeature[] = ['coupons', 'checkout', 'orders', 'delivery', 'refunds']
 
 /** The online store in use (WooCommerce or Shopify), or null. Run inside the shop. */
 export async function activeStore(db: Db) {
@@ -57,4 +59,23 @@ export async function findStoreOrder(db: Db, orderNumber: number) {
   return store.kind === 'shopify'
     ? findShopifyOrder(store.creds as ShopifyStore, orderNumber)
     : findWooOrder(db, orderNumber)
+}
+
+/** The store's delivery zones and fees in words, from WooCommerce or Shopify; null without an online store. */
+export async function storeDeliveryZones(db: Db) {
+  const store = await activeStore(db)
+  if (!store) return null
+  return store.kind === 'shopify'
+    ? shopifyDeliveryZones(store.creds as ShopifyStore, store.source.id)
+    : wooDeliveryZones(db)
+}
+
+/** Refunds a store order the owner approved, through WooCommerce or Shopify. `key` (the approval's id) makes Shopify refund it at most once. */
+export async function storeRefund(
+  db: Db,
+  input: { storeOrderId: number; amount: number; reason: string; key: string },
+) {
+  const store = await activeStore(db)
+  if (!store) throw new ConnectorProblem('No online store is connected.')
+  return store.kind === 'shopify' ? shopifyRefund(store.creds as ShopifyStore, input) : wooRefund(db, input)
 }
