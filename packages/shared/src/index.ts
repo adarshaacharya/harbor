@@ -1125,7 +1125,7 @@ export type OrderLine = {
   stock: number | null
 }
 
-export const ORDER_EVENT_KINDS = ['placed', 'updated', 'confirmed', 'fulfilled', 'cancelled', 'paid'] as const
+export const ORDER_EVENT_KINDS = ['placed', 'updated', 'confirmed', 'fulfilled', 'cancelled', 'paid', 'delivered'] as const
 export type OrderEvent = {
   id: string
   kind: (typeof ORDER_EVENT_KINDS)[number]
@@ -2976,6 +2976,8 @@ export type AiPermissions = {
   photos: 'auto' | 'never'
   /** Returns and exchanges: ask = the owner decides each; auto = the agent accepts ones that fit the shop's rules. Refunds always ask. */
   returns: PermissionMode
+  /** The Sales agent confirming or cancelling a customer's order (ask = a teammate approves each). Marking paid is never the AI's. */
+  orderChanges: PermissionMode
   guardrails: Guardrails
 }
 
@@ -3014,6 +3016,7 @@ export const DEFAULT_PERMISSIONS: AiPermissions = {
   orders: 'auto',
   photos: 'auto',
   returns: 'ask',
+  orderChanges: 'ask',
   guardrails: DEFAULT_GUARDRAILS,
 }
 
@@ -3025,6 +3028,7 @@ export const aiPermissionsBody = z.object({
   orders: z.enum(['auto', 'never']),
   photos: z.enum(['auto', 'never']),
   returns: mode.default('ask'),
+  orderChanges: mode.default('ask'),
   guardrails: z.object({
     prices: z.boolean(),
     promises: z.boolean(),
@@ -3045,6 +3049,7 @@ export const APPROVAL_KINDS = [
   'custom_action',
   'refund',
   'return',
+  'order_change',
 ] as const
 
 /** What a customer wants back for a returned item. */
@@ -3436,6 +3441,7 @@ export const AI_ACTIVITY_KINDS = [
   'draft_edited',
   'draft_rejected',
   'return',
+  'order_changed',
 ] as const
 export type AiActivityKind = (typeof AI_ACTIVITY_KINDS)[number]
 export type AiActivityData = {

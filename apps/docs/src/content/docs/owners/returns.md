@@ -26,7 +26,7 @@ New shops get one written for them in setup (**Tailor**), from the returns line 
 
 1. Checks the order is really this customer's (their own chat order, or a website order opened with its phone or email).
 2. Asks which items, how many and why; asks for a photo if it's damaged or wrong; asks if they want money back, an exchange (for what) or a replacement.
-3. Compares it with your rules. How many days since the order was sent is worked out by the app, not guessed.
+3. Compares it with your rules. Days since the order was sent, and since it arrived (when the customer told the agent), are worked out by the app, not guessed.
 4. Accepts it, or asks you (see below), and tells the customer what happens next. It never says a return is accepted, or money is sent, unless that really happened.
 
 ## What it may decide

@@ -52,6 +52,13 @@ export type PlaceOrderInput = {
 }
 
 export type Actor = { id: string; name: string }
+/**
+ * Who moved an order on: a teammate, or the Sales agent under the shop's permissions. Money (marking paid) stays a
+ * teammate's, so it takes an Actor.
+ */
+export type OrderActor = Actor | { ai: true; name: string }
+const actorOf = (actor: OrderActor) =>
+  'ai' in actor ? { actorType: 'ai' as const, actorUserId: null } : { actorType: 'user' as const, actorUserId: actor.id }
 
 /** Internal note in the conversation thread. Never sent to the customer. */
 async function addNote(tx: Tx, conversationId: string | null, content: string) {
@@ -500,8 +507,26 @@ async function lockOrder(tx: Tx, id: string, allowed: OrderStatus[], action: str
   return order
 }
 
+/** Records that the customer got a sent order (they said so, or the courier did). Not money: no approval. */
+export async function markDelivered(db: Db, id: string, actor: OrderActor, quote?: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['confirmed', 'fulfilled'], 'marked delivered')
+    if (!order) return undefined
+    if (order.deliveredAt) return order.id
+    const now = new Date()
+    await tx
+      .update(orders)
+      // Got it before anyone marked it sent: it was sent.
+      .set({ status: 'fulfilled', deliveredAt: now, ...(order.fulfilledAt ? {} : { fulfilledAt: now }) })
+      .where(eq(orders.id, id))
+    await addEvent(tx, { orderId: id, kind: 'delivered', ...actorOf(actor), quote: quote?.slice(0, 500) || null })
+    await addNote(tx, order.conversationId, `Order #${order.number} delivered (${actor.name})`)
+    return order.id
+  })
+}
+
 /** Approves a pending order and takes its items off stock. Fails without changes if anything ran out. */
-export async function confirmOrder(db: Db, id: string, actor: Actor, options: { deliveryFee?: number } = {}) {
+export async function confirmOrder(db: Db, id: string, actor: OrderActor, options: { deliveryFee?: number } = {}) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending'], 'confirmed')
     if (!order) return undefined
@@ -530,14 +555,19 @@ export async function confirmOrder(db: Db, id: string, actor: Actor, options: { 
     const total = money(order.subtotal + deliveryFee)
     await tx
       .update(orders)
-      .set({ status: 'confirmed', confirmedAt: new Date(), confirmedByUserId: actor.id, deliveryFee, total })
+      .set({
+        status: 'confirmed',
+        confirmedAt: new Date(),
+        confirmedByUserId: 'ai' in actor ? null : actor.id,
+        deliveryFee,
+        total,
+      })
       .where(eq(orders.id, id))
     const units = lines.reduce((n, l) => n + l.quantity, 0)
     await addEvent(tx, {
       orderId: id,
       kind: 'confirmed',
-      actorType: 'user',
-      actorUserId: actor.id,
+      ...actorOf(actor),
       detail: `${units} ${units === 1 ? 'item' : 'items'} taken off stock`,
     })
     await addNote(tx, order.conversationId, `Order #${order.number} confirmed by ${actor.name}`)
@@ -570,7 +600,7 @@ export async function setOrderTracking(db: Db, id: string, actor: Actor, trackin
   })
 }
 
-export async function fulfillOrder(db: Db, id: string, actor: Actor, tracking?: Tracking) {
+export async function fulfillOrder(db: Db, id: string, actor: OrderActor, tracking?: Tracking) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['confirmed'], 'marked fulfilled')
     if (!order) return undefined
@@ -582,8 +612,7 @@ export async function fulfillOrder(db: Db, id: string, actor: Actor, tracking?: 
     await addEvent(tx, {
       orderId: id,
       kind: 'fulfilled',
-      actorType: 'user',
-      actorUserId: actor.id,
+      ...actorOf(actor),
       detail: trackingText(t) || undefined,
     })
     await addNote(tx, order.conversationId, `Order #${order.number} marked fulfilled by ${actor.name}`)
@@ -592,7 +621,7 @@ export async function fulfillOrder(db: Db, id: string, actor: Actor, tracking?: 
 }
 
 /** Cancels a pending or confirmed order. Stock taken by a confirmed order goes back to the variants. */
-export async function cancelOrder(db: Db, id: string, actor: Actor, reason?: string) {
+export async function cancelOrder(db: Db, id: string, actor: OrderActor, reason?: string) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending', 'confirmed'], 'cancelled')
     if (!order) return undefined
@@ -615,8 +644,7 @@ export async function cancelOrder(db: Db, id: string, actor: Actor, reason?: str
     await addEvent(tx, {
       orderId: id,
       kind: 'cancelled',
-      actorType: 'user',
-      actorUserId: actor.id,
+      ...actorOf(actor),
       detail: reason || (order.status === 'confirmed' ? 'Items put back in stock' : null),
     })
     await addNote(

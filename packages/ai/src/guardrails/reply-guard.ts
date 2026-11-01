@@ -21,7 +21,7 @@ const PRICE_KEYS = /price|total|amount|fee|charge|cost|subtotal/i
 /** Prices and short facts from this run's tool results: what the reply may rely on. */
 /**
  * Tools whose answers are the shop's own decisions (an offer, a fee, a code, a checkout total, its return rules and
- * whether a return was accepted), said as given.
+ * whether a return was accepted, an order confirmed or cancelled), said as given.
  */
 const SHOP_DECIDED = new Set([
   'offer-price',
@@ -30,6 +30,8 @@ const SHOP_DECIDED = new Set([
   'store-checkout',
   'check-return',
   'start-return',
+  'confirm-order',
+  'cancel-order',
 ])
 
 function toolFacts(steps: unknown[]) {

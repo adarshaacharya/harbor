@@ -17,6 +17,7 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
   custom_action: 'The AI wants to run an action',
   refund: 'The AI asks to refund an order',
   return: 'Return request',
+  order_change: 'The AI asks to change an order',
 }
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */

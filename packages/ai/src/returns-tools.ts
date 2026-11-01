@@ -30,7 +30,7 @@ export const checkReturnTool = createTool({
   description:
     'Before any return or exchange: the facts for one of this customer’s orders. Each line with its key, how many ' +
     'can still be returned and what one cost; days since it was sent (worked out for you: use it, don’t count ' +
-    'dates); returns already open; and the shop’s return rules. Website orders must be opened with find-order first.',
+    'dates; days since delivered when known); returns already open; and the shop’s return rules. Website orders must be opened with find-order first.',
   inputSchema: z.object({ orderNumber: z.number().int().min(1) }),
   execute: async ({ orderNumber }, context) => {
     const db = getDb()
@@ -45,6 +45,7 @@ export const checkReturnTool = createTool({
       order: {
         orderNumber: order.orderNumber,
         daysSinceShipped: order.daysSinceShipped,
+        daysSinceDelivered: order.daysSinceDelivered,
         notSentYet: order.daysSinceShipped === null,
         lines: order.lines.map((l) => ({
           key: l.key,

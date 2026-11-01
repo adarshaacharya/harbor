@@ -421,11 +421,12 @@ export const orderEventKindEnum = pgEnum('order_event_kind', [
   'fulfilled',
   'cancelled',
   'paid',
+  'delivered',
 ])
 
 /**
- * A customer order. The AI can only create pending orders; a teammate confirms them, which takes
- * stock off the variants. Contact details are copied from the chat at order time.
+ * A customer order. The AI creates pending orders; confirming (which takes stock off the variants) or cancelling is
+ * a teammate's, or the Sales agent's when the shop's "Confirming and cancelling orders" permission allows. Contact details are copied from the chat at order time.
  */
 export const orders = pgTable(
   'orders',
@@ -459,6 +460,8 @@ export const orders = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     confirmedByUserId: text('confirmed_by_user_id'),
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
+    /** When the customer got it (they said so, or the courier did). Returns count their days from here. */
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     /** Who delivers it, in the shop's words (any courier, any country). */
     courier: text('courier'),
     trackingNumber: text('tracking_number'),

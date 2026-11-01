@@ -52,6 +52,12 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
       'Apologise once and ask what happened. Add the label "complaint". Hand over to a human with a one-line summary. Do not promise refunds yourself.',
   },
   {
+    name: 'Orders',
+    trigger: 'A customer has placed an order, wants to cancel or change one, or says it arrived.',
+    instructions:
+      '1. Orders under NPR 5,000 for items in stock: confirm them straight away with confirm-order.\n2. Bigger orders wait for the team.\n3. Cancel if the customer asks before it is sent; once sent, hand over.\n4. When they say it arrived, mark it delivered.',
+  },
+  {
     name: 'Returns and exchanges',
     trigger: 'The customer wants to return, exchange or replace something they bought, or it arrived damaged or wrong.',
     instructions:

@@ -26,7 +26,8 @@
     "eval:agent-memory": "tsx --env-file-if-exists=../../.env evals/agent-memory/run.ts",
     "eval:setup": "tsx --env-file-if-exists=../../.env evals/setup/run.ts",
     "eval:returns": "tsx --env-file-if-exists=../../.env evals/returns/run.ts",
-    "eval:handover": "tsx --env-file-if-exists=../../.env evals/handover/run.ts"
+    "eval:handover": "tsx --env-file-if-exists=../../.env evals/handover/run.ts",
+    "eval:order-steps": "tsx --env-file-if-exists=../../.env evals/order-steps/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

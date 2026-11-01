@@ -3,11 +3,13 @@ import { createTool } from '@mastra/core/tools'
 import {
   aiSettings,
   and,
+  cancelOrder,
   clearAiSettingsCache,
   confirmOrder,
   conversations,
   type Db,
   eq,
+  fulfillOrder,
   getAgentCached,
   getAiSettingsCached,
   getCustomerInsights,
@@ -493,14 +495,16 @@ const applyChanges = createTool({
 
 const orderAction = createTool({
   id: 'update-order',
-  description: 'Confirm a pending order (takes stock off) or mark an order paid.',
+  description:
+    'Confirm a pending order (takes stock off), mark it sent (ship), cancel it (stock goes back), or mark it paid.',
   inputSchema: z.object({
     orderNumber: z.number().int(),
-    action: z.enum(['confirm', 'mark-paid']),
+    action: z.enum(['confirm', 'ship', 'cancel', 'mark-paid']),
+    reason: z.string().max(300).optional().describe('Only for cancel'),
     deliveryFee: z.number().min(0).optional().describe('Only for confirm; defaults to the shop’s usual charge'),
     confirmed,
   }),
-  execute: async ({ orderNumber, action, deliveryFee, confirmed: yes }, context) => {
+  execute: async ({ orderNumber, action, deliveryFee, reason, confirmed: yes }, context) => {
     if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const [order] = await db().select().from(orders).where(eq(orders.number, orderNumber))
     if (!order) return { ok: false, error: `No order #${orderNumber}` }
@@ -509,12 +513,18 @@ const orderAction = createTool({
       return preview(
         action === 'confirm'
           ? `Confirm order #${orderNumber} (${formatMoney(order.subtotal, order.currency)} + ${formatMoney(fee, order.currency)} delivery) and take its items off stock.`
-          : `Mark order #${orderNumber} (${formatMoney(order.total, order.currency)}) as paid.`,
+          : action === 'ship'
+            ? `Mark order #${orderNumber} as sent.`
+            : action === 'cancel'
+              ? `Cancel order #${orderNumber}${reason ? ` (${reason})` : ''}; any stock it took goes back.`
+              : `Mark order #${orderNumber} (${formatMoney(order.total, order.currency)}) as paid.`,
       )
     }
     const u = who(context)
     try {
       if (action === 'confirm') await confirmOrder(db(), order.id, u, { deliveryFee: fee })
+      else if (action === 'ship') await fulfillOrder(db(), order.id, u)
+      else if (action === 'cancel') await cancelOrder(db(), order.id, u, reason)
       else await markOrderPaid(db(), order.id, u)
     } catch (err) {
       if (err instanceof OrderError) return { ok: false, error: err.message }
@@ -522,7 +532,7 @@ const orderAction = createTool({
     }
     return {
       ok: true,
-      done: `Order #${orderNumber} ${action === 'confirm' ? 'confirmed' : 'marked paid'}.`,
+      done: `Order #${orderNumber} ${{ confirm: 'confirmed', ship: 'marked sent', cancel: 'cancelled', 'mark-paid': 'marked paid' }[action]}.`,
       link: `/orders?order=${orderNumber}`,
     }
   },

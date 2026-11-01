@@ -57,6 +57,8 @@ export type ReturnableOrder = {
   currency: string
   /** Days since it was sent, worked out here so the agent never does date maths. Null when not sent yet. */
   daysSinceShipped: number | null
+  /** Days since the customer got it, when known (they said so, or the courier did). */
+  daysSinceDelivered: number | null
   lines: ReturnableLine[]
   openReturns: { id: string; state: string; items: string[] }[]
 }
@@ -133,6 +135,7 @@ export async function returnableOrder(
       orderNumber,
       currency: store.currency,
       daysSinceShipped: store.shippedAt ? Math.floor((Date.now() - store.shippedAt.getTime()) / DAY) : null,
+      daysSinceDelivered: own?.deliveredAt ? Math.floor((Date.now() - own.deliveredAt.getTime()) / DAY) : null,
       lines: store.lines.map((l) => ({
         key: l.storeLineId,
         name: l.name,
@@ -156,6 +159,7 @@ export async function returnableOrder(
     currency: own.currency,
     daysSinceShipped:
       own.status === 'fulfilled' && own.fulfilledAt ? Math.floor((Date.now() - own.fulfilledAt.getTime()) / DAY) : null,
+    daysSinceDelivered: own.deliveredAt ? Math.floor((Date.now() - own.deliveredAt.getTime()) / DAY) : null,
     lines: lines.map((l) => ({
       key: l.id,
       name: l.productName,

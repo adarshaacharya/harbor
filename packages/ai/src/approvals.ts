@@ -4,12 +4,15 @@ import {
   aiTools,
   and,
   approvals,
+  cancelOrder,
+  confirmOrder,
   conversations,
   type Db,
   decryptSecret,
   eq,
   getCustomerProfile,
   getOrder,
+  getWorkspace,
   logAiActivity,
   markOrderPaid,
   messages,
@@ -83,7 +86,7 @@ export async function decideApproval(
         teammate.id,
         `${teammate.name} said the money did not arrive: ${item.summary}`,
       )
-    } else if (item.kind === 'custom_action' || item.kind === 'payment_link') {
+    } else if (item.kind === 'custom_action' || item.kind === 'payment_link' || item.kind === 'order_change') {
       await note(db, item.conversationId, teammate.id, `${teammate.name} declined: ${item.summary}`)
     }
     return 'Discarded'
@@ -99,6 +102,30 @@ export async function decideApproval(
       traceId: item.aiTraceId,
     })
     return 'Sent'
+  }
+
+  // The agent asked to confirm or cancel a customer's order: done as the teammate who approved it.
+  if (item.kind === 'order_change') {
+    const p = item.payload as { orderId: string; action: 'confirm' | 'cancel'; reason?: string }
+    try {
+      const order = await getOrder(db, p.orderId)
+      if (!order) throw new ApprovalError('That order is gone')
+      if (p.action === 'confirm') {
+        const deliveryFee = order.deliveryFee || (await getWorkspace(db)).deliveryFee
+        await confirmOrder(db, p.orderId, teammate, { deliveryFee })
+      } else await cancelOrder(db, p.orderId, teammate, p.reason)
+      await sendAiMessage(db, queue, {
+        conversationId: item.conversationId,
+        text:
+          p.action === 'confirm'
+            ? `Your order #${order.number} is confirmed. Thank you!`
+            : `Your order #${order.number} is cancelled.${order.amountPaid > 0 ? ' A teammate will sort out your money and let you know.' : ''}`,
+      })
+      return p.action === 'confirm' ? 'Order confirmed' : 'Order cancelled'
+    } catch (err) {
+      if (err instanceof OrderError) throw new ApprovalError(err.message)
+      throw err
+    }
   }
 
   if (item.kind === 'return') {

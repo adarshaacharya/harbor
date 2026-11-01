@@ -48,6 +48,13 @@ const ROWS: Row[] = [
   },
   { key: 'photos', title: 'Sending product photos', desc: 'Photos from your catalogue.', modes: ['auto', 'never'] },
   {
+    key: 'orderChanges',
+    title: 'Confirming and cancelling orders',
+    desc: 'Following your Orders skill. Marking orders paid is always yours.',
+    modes: ['auto', 'ask', 'never'],
+    ask: 'You approve each one.',
+  },
+  {
     key: 'returns',
     title: 'Returns and exchanges',
     desc: 'Auto accepts only returns that fit your Returns skill. Refunds always wait for you.',

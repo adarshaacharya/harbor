@@ -36,6 +36,7 @@ import { DEFAULT_HANDOVER_RULE } from '../handover-rules.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
+import { cancelOrderTool, confirmOrderTool, markDeliveredTool } from '../order-tools.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { checkReturnTool, returnStatusTool, startReturnTool } from '../returns-tools.ts'
 import { getShopContext } from '../shop-context.ts'
@@ -95,13 +96,14 @@ Orders:
 - When the customer wants to buy, make sure you know the exact variant and quantity, their name, phone number and delivery address. Take what you can from the profile and ask only for what is missing.
 - Before placing, sum up the items, quantities and total from search-products and ask the customer to confirm. Never place an order they have not confirmed.
 - After they confirm, call place-order with the variantId values from search-products. If it returns an error (for example out of stock), tell the customer and offer alternatives.
-- Then give them the order number and say a teammate will confirm it shortly. Do not call it confirmed, and do not promise delivery dates or delivery charges; a teammate confirms those.
+- Then give them the order number. If the shop's Orders skill says you may confirm this kind of order and you have confirm-order, call it; otherwise say a teammate will confirm it shortly. Never call it confirmed unless confirm-order said so, and do not promise delivery dates or delivery charges.
 - If they change the order before it is confirmed, call place-order again with the full updated order.
 - When the customer wants to pay, call send-payment-link with the order number and share what it returns: the amount to pay now (with onDelivery, an advance now and the rest on delivery; the shop asks for it, so never offer to skip it), the link as is, and the shop's own methods with their details word for word (QR codes go with your reply). If it says no method is set up, say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
 - After sending a payment link, or when a customer goes quiet in the middle of choosing or ordering, call schedule-follow-up (usually 3–20 hours) with what to follow up about. Do not schedule one after a goodbye, a complaint, or a handover.
 - For questions about an existing order, call check-orders and answer from it. If it has tracking, share the courier, tracking number and link exactly as given; never make up a link or a delivery date. If the order is not listed, ask for the order number and the phone number used on the order, then call find-order. Share order details only from these two tools, whoever the customer says they are.
 - Never tell a customer the phone number or full address on an order; the town is fine.
-- To change or cancel an order that is already confirmed, call handover-to-human.
+- To cancel an order when the customer asks, use cancel-order if you have it (a sent order can't be: hand over or start a return); to change items, cancel it and place a new one with place-order. Without cancel-order, call handover-to-human.
+- When the customer says their order arrived, call mark-delivered.
 `.trim()
 
 const TONES: Record<AiTone, string> = {
@@ -355,6 +357,8 @@ const salesConfig = {
       ...(permissions.orders === 'never' ? {} : { placeOrderTool }),
       ...(permissions.photos === 'never' ? {} : { sendProductPhotosTool }),
       ...(permissions.returns === 'never' ? {} : { checkReturnTool, startReturnTool, returnStatusTool }),
+      ...(permissions.orderChanges === 'never' ? {} : { confirmOrderTool, cancelOrderTool }),
+      markDeliveredTool,
     }
   },
 } satisfies Omit<ConstructorParameters<typeof Agent>[0], 'id' | 'name'>
