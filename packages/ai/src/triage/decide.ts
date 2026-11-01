@@ -22,8 +22,8 @@ import type { TriageInput } from './questions.ts'
 
 /** Below this the message needs no reply (thanks, ok, an emoji): the eval missed no needed reply at 0.35. */
 export const SKIP_REPLY_BELOW = 0.35
-/** In the eval, normal messages stayed under 0.3 and upset ones mostly above 0.6 (now a signal: see handover-rules). */
-export { HANDOVER_FROM } from '../handover-rules.ts'
+/** In the eval, normal messages stayed under 0.3 and upset ones mostly above 0.6 (now a signal: see default-rules). */
+export { HANDOVER_FROM } from '../default-rules.ts'
 /** From this chance a customer message counts as a trick: all 25 tricks in the eval scored far above it. */
 export const TRICK_FROM = 0.8
 /** A label is added from this chance: in the eval 98.9% of labels added from 0.8 were right. */

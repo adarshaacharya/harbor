@@ -23,7 +23,7 @@ import {
   shopEvents,
   sql,
 } from '@omni/db'
-import { handoverSignals } from '../../src/handover-rules.ts'
+import { handoverSignals } from '../../src/default-rules.ts'
 import { getMastra } from '../../src/index.ts'
 import { recordEval } from '../lib.ts'
 

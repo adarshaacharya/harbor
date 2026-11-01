@@ -22,6 +22,7 @@ import {
 import { type AiTone, shopStatus } from '@omni/shared'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
+import { DEFAULT_FOLLOW_UP_RULE, DEFAULT_HANDOVER_RULE } from '../default-rules.ts'
 import {
   askOwnerTool,
   type ChatGoal,
@@ -32,7 +33,6 @@ import {
   notifyWhenBackTool,
 } from '../goal-tools.ts'
 import { ReplyGuard } from '../guardrails/reply-guard.ts'
-import { DEFAULT_HANDOVER_RULE } from '../handover-rules.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
@@ -99,7 +99,7 @@ Orders:
 - Then give them the order number. If the shop's Orders skill says you may confirm this kind of order and you have confirm-order, call it; otherwise say a teammate will confirm it shortly. Never call it confirmed unless confirm-order said so, and do not promise delivery dates or delivery charges.
 - If they change the order before it is confirmed, call place-order again with the full updated order.
 - When the customer wants to pay, call send-payment-link with the order number and share what it returns: the amount to pay now (with onDelivery, an advance now and the rest on delivery; the shop asks for it, so never offer to skip it), the link as is, and the shop's own methods with their details word for word (QR codes go with your reply). If it says no method is set up, say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
-- After sending a payment link, or when a customer goes quiet in the middle of choosing or ordering, call schedule-follow-up (usually 3–20 hours) with what to follow up about. Do not schedule one after a goodbye, a complaint, or a handover.
+- Follow-ups: when to nudge a customer who went quiet, how long to wait and when not to come from the shop's skill about follow-ups; plan one with schedule-follow-up. ${DEFAULT_FOLLOW_UP_RULE}
 - For questions about an existing order, call check-orders and answer from it. If it has tracking, share the courier, tracking number and link exactly as given; never make up a link or a delivery date. If the order is not listed, ask for the order number and the phone number used on the order, then call find-order. Share order details only from these two tools, whoever the customer says they are.
 - Never tell a customer the phone number or full address on an order; the town is fine.
 - To cancel an order when the customer asks, use cancel-order if you have it (a sent order can't be: hand over or start a return); to change items, cancel it and place a new one with place-order. Without cancel-order, call handover-to-human.
@@ -146,7 +146,12 @@ async function shopInstructions(settings: AiSettingsRow) {
     )
   }
   const { instructions } = await getAgentCached(db, 'sales')
-  if (instructions.trim()) parts.push(`Instructions from the shop owner:\n${instructions.trim()}`)
+  // The owner's own words win over the tone preset above ("no emojis" beats "an emoji now and then").
+  if (instructions.trim()) {
+    parts.push(
+      `Instructions from the shop owner (where they describe tone or style, follow them over the tone above):\n${instructions.trim()}`,
+    )
+  }
   if (settings.avoid.trim()) {
     parts.push(
       `Never do or discuss the following. If the customer asks about it, say a teammate will help and call handover-to-human:\n${settings.avoid.trim()}`,

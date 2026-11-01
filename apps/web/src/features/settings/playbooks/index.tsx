@@ -52,6 +52,12 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
       'Apologise once and ask what happened. Add the label "complaint". Hand over to a human with a one-line summary. Do not promise refunds yourself.',
   },
   {
+    name: 'Follow-ups',
+    trigger: 'A customer went quiet after a payment link, while choosing, or before confirming an order.',
+    instructions:
+      'Remind them once, the next day, in one short friendly line. After a payment link, remind once after 6 hours. Never remind after they say no thanks, after a complaint, or when a teammate has the chat.',
+  },
+  {
     name: 'Orders',
     trigger: 'A customer has placed an order, wants to cancel or change one, or says it arrived.',
     instructions:
