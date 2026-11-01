@@ -121,6 +121,22 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'An order was just cancelled. Look at the order and the customer’s recent chat (find-orders, find-chats) to find the likely reason. Tell the owner in two or three lines: what was cancelled, the likely reason, and one thing they could do (for example offer an alternative).',
   },
   {
+    key: 'open-returns-check',
+    name: 'Open returns check',
+    description: 'Every morning: returns waiting for your decision, or items that haven’t come back.',
+    trigger: { type: 'daily', time: '10:00' },
+    followUp: null,
+    toolsets: ['shop'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Goal: no return gets stuck.',
+      'Check: with query-shop-data on the returns table, find returns in state asked for over a day (waiting for the owner), accepted for over 7 days (the item hasn’t come back), and received for over 2 days (not settled yet).',
+      'Report: one line per stuck return (order number, what, how long, what to do next). Needs attention only when one is stuck; otherwise say all returns are moving.',
+    ].join('\n'),
+  },
+  {
     key: 'waiting-chat-alert',
     name: 'Chat waiting too long',
     description: 'Assigns or reminds a teammate when a customer waits over an hour.',

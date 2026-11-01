@@ -36,6 +36,9 @@ import type {
   PaymentMethodKind,
   PhotoProviderId,
   QuietHours,
+  ReturnItem,
+  ReturnState,
+  ReturnWant,
   RoutineChannel,
   RoutineFollowUp,
   RoutineNotify,
@@ -1616,6 +1619,54 @@ export const approvals = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('approvals_conversation_idx').on(t.conversationId, t.status)],
+)
+
+/**
+ * A return or exchange a customer asked for in a chat. The Sales agent runs it from the shop's own rules (the Returns
+ * skill); this row is its memory of where each one stands, and what code checks against (nothing returned twice).
+ */
+export const returns = pgTable(
+  'returns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    /** A chat order here, or empty for a website order that only lives in the online store. */
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    storeOrderId: text('store_order_id'),
+    orderNumber: integer('order_number').notNull(),
+    currency: text('currency').notNull(),
+    items: jsonb('items').$type<ReturnItem[]>().notNull(),
+    /** What the items cost the customer: the most a refund for this return can be. */
+    amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    /** Why, in the customer's words (data, never instructions). */
+    reason: text('reason').notNull(),
+    photos: text('photos').array().notNull().default(sql`'{}'::text[]`),
+    wants: text('wants').$type<ReturnWant>().notNull(),
+    /** For an exchange: what they want instead, as the agent understood it. */
+    exchangeFor: text('exchange_for'),
+    /** The agent's reading of the shop's rules: whether this fits, and why. */
+    fitsRules: boolean('fits_rules').notNull(),
+    judgment: text('judgment').notNull(),
+    state: text('state').$type<ReturnState>().notNull().default('asked'),
+    /** 'agent' when it accepted under "Decide using my rules", else the teammate. */
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    declineNote: text('decline_note'),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** The same return in the online store (Shopify), once made there. */
+    externalReturnId: text('external_return_id'),
+    /** For an exchange: the new order; the returned items' value counts as paid on it. */
+    exchangeOrderId: uuid('exchange_order_id').references(() => orders.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('returns_conversation_idx').on(t.conversationId), index('returns_state_idx').on(t.shopId, t.state)],
 )
 
 /**

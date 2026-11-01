@@ -25,7 +25,7 @@ const title = <Title logo={shopifyLogo} name="Shopify" />
 
 /** The access the app needs: products and stock, orders, checkout links and discount codes. */
 const SCOPES =
-  'read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_shipping'
+  'read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_shipping,read_returns,write_returns'
 
 /** Settings → Connectors → Shopify: the store products and stock sync from. */
 export function ShopifyPage() {

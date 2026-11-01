@@ -3,9 +3,10 @@ import { ConnectorProblem } from './errors.ts'
 import type { ShopifyStore } from './shopify/api.ts'
 import { shopifyCheckout, shopifyCoupon } from './shopify/checkout.ts'
 import { findShopifyOrder, shopifyRefund, storeLines } from './shopify/orders.ts'
+import { shopifyCreateReturn, shopifyReceiveReturn, shopifyReturnableLines } from './shopify/returns.ts'
 import { shopifyDeliveryZones } from './shopify/shipping.ts'
 import { wooCheckout, wooCoupon } from './woocommerce/checkout.ts'
-import { findWooOrder, wooRefund } from './woocommerce/orders.ts'
+import { findWooOrder, wooOrderLines, wooRefund } from './woocommerce/orders.ts'
 import { wooDeliveryZones } from './woocommerce/shipping.ts'
 
 /** What the AI can do with the connected online store; WooCommerce and Shopify both do all of these now. */
@@ -70,6 +71,25 @@ export async function storeDeliveryZones(db: Db) {
     : wooDeliveryZones(db)
 }
 
+const unreadable = new Map<string, number>()
+/**
+ * Whether the store's delivery fees can be read (Shopify needs an extra access). When they can't, the AI isn't given
+ * the tool and answers from the shop's own delivery details. A failure is remembered for 10 minutes.
+ */
+export async function storeDeliveryReadable(db: Db) {
+  const store = await activeStore(db)
+  if (!store) return false
+  if ((unreadable.get(store.source.id) ?? 0) > Date.now()) return false
+  try {
+    await storeDeliveryZones(db)
+    return true
+  } catch (err) {
+    if (!(err instanceof ConnectorProblem)) throw err
+    unreadable.set(store.source.id, Date.now() + 10 * 60_000)
+    return false
+  }
+}
+
 /** Refunds a store order the owner approved, through WooCommerce or Shopify. `key` (the approval's id) makes Shopify refund it at most once. */
 export async function storeRefund(
   db: Db,
@@ -78,4 +98,28 @@ export async function storeRefund(
   const store = await activeStore(db)
   if (!store) throw new ConnectorProblem('No online store is connected.')
   return store.kind === 'shopify' ? shopifyRefund(store.creds as ShopifyStore, input) : wooRefund(db, input)
+}
+
+/** A store order's lines that can be returned, what each cost, and when it was sent. */
+export async function storeOrderLines(db: Db, storeOrderId: string) {
+  const store = await activeStore(db)
+  if (!store) throw new ConnectorProblem('No online store is connected.')
+  return store.kind === 'shopify'
+    ? shopifyReturnableLines(store.creds as ShopifyStore, storeOrderId)
+    : wooOrderLines(db, Number(storeOrderId))
+}
+
+/** Records an accepted return in the store when it has returns (Shopify); null for WooCommerce, which has none. */
+export async function storeCreateReturn(
+  db: Db,
+  input: { storeOrderId: string; items: { storeLineId: string; quantity: number }[]; reason: string },
+) {
+  const store = await activeStore(db)
+  return store?.kind === 'shopify' ? shopifyCreateReturn(store.creds as ShopifyStore, input) : null
+}
+
+/** The items came back: the store restocks them (Shopify). */
+export async function storeReceiveReturn(db: Db, externalReturnId: string) {
+  const store = await activeStore(db)
+  if (store?.kind === 'shopify') await shopifyReceiveReturn(store.creds as ShopifyStore, externalReturnId)
 }

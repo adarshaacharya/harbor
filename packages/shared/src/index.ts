@@ -16,6 +16,7 @@ export const QUEUES = {
   sendMessage: 'message.send',
   broadcast: 'broadcast.send',
   ownerAnswer: 'owner.answer',
+  returnUpdate: 'return.update',
   routineRun: 'routine.run',
   chatEvent: 'chat.event',
   catalogSync: 'catalog.sync',
@@ -40,6 +41,8 @@ export type SendMessageJob = { messageId: string }
 export type BroadcastJob = { broadcastId: string }
 /** A teammate answered a question the AI asked; the AI passes it on to the customer. */
 export type OwnerAnswerJob = { questionId: string }
+/** A teammate moved a return on (accepted, declined, got it back): the AI tells the customer what happens next. */
+export type ReturnJob = { returnId: string; question: string; update: string }
 /** Run one routine: fired by its schedule, by a shop event, or by "Run now". `key` makes each fire run once. */
 export type RoutineRunJob = {
   shopId: string
@@ -2971,6 +2974,8 @@ export type AiPermissions = {
   customActions: PermissionMode
   orders: 'auto' | 'never'
   photos: 'auto' | 'never'
+  /** Returns and exchanges: ask = the owner decides each; auto = the agent accepts ones that fit the shop's rules. Refunds always ask. */
+  returns: PermissionMode
   guardrails: Guardrails
 }
 
@@ -3008,6 +3013,7 @@ export const DEFAULT_PERMISSIONS: AiPermissions = {
   customActions: 'ask',
   orders: 'auto',
   photos: 'auto',
+  returns: 'ask',
   guardrails: DEFAULT_GUARDRAILS,
 }
 
@@ -3018,6 +3024,7 @@ export const aiPermissionsBody = z.object({
   customActions: mode,
   orders: z.enum(['auto', 'never']),
   photos: z.enum(['auto', 'never']),
+  returns: mode.default('ask'),
   guardrails: z.object({
     prices: z.boolean(),
     promises: z.boolean(),
@@ -3030,7 +3037,45 @@ export const aiPermissionsBody = z.object({
 })
 
 /** `payment_check`: a customer sent a payment screenshot; a teammate checks the money arrived before it counts. */
-export const APPROVAL_KINDS = ['reply', 'nudge', 'payment_link', 'payment_check', 'custom_action', 'refund'] as const
+export const APPROVAL_KINDS = [
+  'reply',
+  'nudge',
+  'payment_link',
+  'payment_check',
+  'custom_action',
+  'refund',
+  'return',
+] as const
+
+/** What a customer wants back for a returned item. */
+export const RETURN_WANTS = ['refund', 'exchange', 'replace'] as const
+export type ReturnWant = (typeof RETURN_WANTS)[number]
+/**
+ * Where a return stands, for the agent's bookkeeping (no fixed flow for the owner): asked = waiting for the owner,
+ * accepted = the customer may send it back, received = the shop has it, closed = refunded, exchanged or settled.
+ */
+export const RETURN_STATES = ['asked', 'accepted', 'declined', 'received', 'closed'] as const
+export type ReturnState = (typeof RETURN_STATES)[number]
+/** A return as the team sees it in a chat. */
+export type ReturnSummary = {
+  id: string
+  orderNumber: number
+  what: string
+  state: ReturnState
+  /** Accepted by the agent under the shop's rules, not by a teammate. */
+  decidedByAgent: boolean
+  createdAt: string
+}
+/** One returned line: copied from the order so a later catalogue change doesn't alter it. */
+export type ReturnItem = {
+  name: string
+  variant: string
+  quantity: number
+  unitPrice: number
+  /** Our order's line, or the online store's line (Shopify fulfillment line, Woo line item). */
+  orderItemId?: string
+  storeLineId?: string
+}
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number]
 
 /** Something the AI wants to do that waits for a teammate: a draft reply, a payment link, a custom action. */
@@ -3390,6 +3435,7 @@ export const AI_ACTIVITY_KINDS = [
   'draft_approved',
   'draft_edited',
   'draft_rejected',
+  'return',
 ] as const
 export type AiActivityKind = (typeof AI_ACTIVITY_KINDS)[number]
 export type AiActivityData = {

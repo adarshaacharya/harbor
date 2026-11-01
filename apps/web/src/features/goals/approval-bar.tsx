@@ -16,6 +16,7 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
   payment_check: 'Customer says they paid',
   custom_action: 'The AI wants to run an action',
   refund: 'The AI asks to refund an order',
+  return: 'Return request',
 }
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
@@ -44,13 +45,23 @@ function ApprovalCard({
   const queryClient = useQueryClient()
   const draft = item.kind === 'reply' || item.kind === 'nudge'
   const paid = item.kind === 'payment_check'
+  const isReturn = item.kind === 'return'
   const [text, setText] = useState(item.text ?? '')
+  // Declining a return asks why first (optional), so the agent can tell the customer.
+  const [declining, setDeclining] = useState(false)
+  const [why, setWhy] = useState('')
   const decide = useMutation({
-    mutationFn: (approve: boolean) => decideApproval(item.id, approve, draft && text !== item.text ? text : undefined),
+    mutationFn: (approve: boolean) =>
+      decideApproval(
+        item.id,
+        approve,
+        draft && text !== item.text ? text : isReturn && !approve && why.trim() ? why.trim() : undefined,
+      ),
     onSuccess: ({ done }) => {
       toast.success(done)
       void queryClient.invalidateQueries({ queryKey: ['approvals'] })
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
+      void queryClient.invalidateQueries({ queryKey: ['returns', conversationId] })
     },
     onError: (err) => toast.error(err.message),
   })
@@ -70,7 +81,17 @@ function ApprovalCard({
           className="min-h-16 resize-y bg-background text-[13px]"
         />
       )}
-      {paid && item.text && <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>}
+      {(paid || isReturn) && item.text && <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>}
+      {declining && (
+        <Textarea
+          aria-label="Why"
+          autoFocus
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+          placeholder="Why? (optional) e.g. sale items can't be returned"
+          className="min-h-12 resize-y bg-background text-[13px]"
+        />
+      )}
       {item.photos.length > 0 && (
         <div className="flex gap-1.5">
           {item.photos.map((src) => (
@@ -82,12 +103,42 @@ function ApprovalCard({
       )}
       {canDecide && (
         <div className="flex gap-2">
-          <Button size="sm" disabled={decide.isPending || (draft && !text.trim())} onClick={() => decide.mutate(true)}>
-            {draft ? 'Send' : paid ? 'Mark paid' : item.kind === 'refund' ? 'Refund' : 'Approve'}
-          </Button>
-          <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
-            {draft ? 'Discard' : paid ? 'Not received' : 'Decline'}
-          </Button>
+          {declining ? (
+            <>
+              <Button size="sm" variant="destructive" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+                Decline
+              </Button>
+              <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => setDeclining(false)}>
+                Back
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                disabled={decide.isPending || (draft && !text.trim())}
+                onClick={() => decide.mutate(true)}
+              >
+                {draft
+                  ? 'Send'
+                  : paid
+                    ? 'Mark paid'
+                    : item.kind === 'refund'
+                      ? 'Refund'
+                      : isReturn
+                        ? 'Accept'
+                        : 'Approve'}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={decide.isPending}
+                onClick={() => (isReturn ? setDeclining(true) : decide.mutate(false))}
+              >
+                {draft ? 'Discard' : paid ? 'Not received' : 'Decline'}
+              </Button>
+            </>
+          )}
         </div>
       )}
     </div>

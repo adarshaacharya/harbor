@@ -40,10 +40,16 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
       'Ask how many pieces, which products and by when they need them. Add the label "wholesale". Leave a team note with the details and mention the owner. Tell the customer a teammate will send wholesale prices today.',
   },
   {
-    name: 'Complaint or damaged item',
-    trigger: 'The customer is unhappy, received a wrong or damaged item, or asks for a refund or exchange.',
+    name: 'Complaint',
+    trigger: 'The customer is unhappy with the service, a late delivery or how they were treated.',
     instructions:
-      'Apologise once, ask for the order number and a photo of the item. Add the label "complaint". Hand over to a human with a one-line summary. Do not promise refunds yourself.',
+      'Apologise once and ask what happened. Add the label "complaint". Hand over to a human with a one-line summary. Do not promise refunds yourself.',
+  },
+  {
+    name: 'Returns and exchanges',
+    trigger: 'The customer wants to return, exchange or replace something they bought, or it arrived damaged or wrong.',
+    instructions:
+      '1. Check the order with check-return.\n2. Returns within 7 days of delivery, unworn with tags on. Sale items are final.\n3. Size or colour swaps are free; the customer sends the item back.\n4. Damaged or wrong item: ask for a photo, then offer a replacement or money back.\n5. Start the return with start-return. The owner refunds; never say the money is sent.',
   },
   {
     name: 'Big order',

@@ -16,6 +16,7 @@ const SETUP_INSTRUCTIONS = [
   '- instructions: up to 6 short lines the Sales agent follows in every customer chat (how to sound, what to ask, what to suggest). In the owner’s words where you can. Never write prices, discounts, stock or delivery fees: the AI looks those up live.',
   '- avoid: up to 3 short lines of topics to stay away from or cases that always go to a person (like complaints, custom orders).',
   '- skills: 2 to 4 step-by-step procedures for situations this shop will meet often (like size questions for clothes, warranty claims for electronics, late deliveries). Each has a name (2–4 words), when it applies (one line), and 3–6 numbered steps. Never promise refunds or money back; those always go to the owner.',
+  '- If the shop has a returns policy and no returns skill yet, one skill is "Returns and exchanges" (when: a customer wants to return, exchange or replace something, or it arrived damaged or wrong), turning the policy into steps: 1. check the order with check-return, then the shop’s rules (time, condition, what can’t be returned, swaps, damaged items need a photo), and last: start the return with start-return; the owner refunds.',
   '- jobs: 2 to 4 keys from the Autopilot list below that fit what takes the owner’s time. Only keys from the list.',
   'Write in plain English, or in the language the owner wrote in. No technical words.',
 ].join('\n')

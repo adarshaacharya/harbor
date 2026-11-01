@@ -47,7 +47,8 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   const decide = (approve: boolean) => async (c: Context<AuthEnv>) => {
     if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
-    const body = approve ? approveBody.parse(await c.req.json().catch(() => ({}))) : {}
+    // Approving can carry an edited draft; declining, a reason (a declined return tells the customer why).
+    const body = approveBody.parse(await c.req.json().catch(() => ({})))
     try {
       const done = await decideApproval(db, boss, c.req.param('id') ?? '', c.get('user'), { approve, text: body.text })
       return c.json({ ok: true, done })

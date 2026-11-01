@@ -59,6 +59,7 @@ const DID: Record<AiActivityKind, string> = {
   draft_approved: 'You sent its draft',
   draft_edited: 'You edited its draft',
   draft_rejected: 'You threw away its draft',
+  return: 'Return',
 }
 
 const n = (rows: unknown[], key = 'n') => Number((rows[0] as Record<string, unknown> | undefined)?.[key] ?? 0)

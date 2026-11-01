@@ -46,6 +46,7 @@ import {
   products,
   productVariants,
   requestApproval,
+  returns,
   searchKnowledge,
   searchProducts,
   sql,
@@ -57,6 +58,7 @@ import { describePaymentMethod, formatMoney, type HandoverKind, MAX_MESSAGE_IMAG
 import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
 import { searchPastChats } from './memory.ts'
+import { closeReturn } from './returns.ts'
 
 /** Request-context keys the worker sets before each agent run. */
 export type AgentContext = { conversationId: string; contactId: string }
@@ -305,6 +307,12 @@ export const placeOrderTool = createTool({
     city: z.string().max(80).optional().describe('City or town of the address, e.g. "Lalitpur"'),
     paymentMethod: z.string().max(60).optional().describe('Only if the customer said, e.g. "cash on delivery"'),
     notes: z.string().max(500).optional().describe('Anything the team should know, e.g. "gift wrap"'),
+    returnId: z
+      .string()
+      .optional()
+      .describe(
+        'Only for an exchange or replacement: the return it settles (from the team’s note). Its value counts as paid',
+      ),
   }),
   outputSchema: z.object({
     ok: z.boolean(),
@@ -325,7 +333,12 @@ export const placeOrderTool = createTool({
         db,
         input.items.map((i) => i.variantId),
       )
-      const order = await placeOrder(db, { ...input, contactId, conversationId, createdBy: 'ai' })
+      const { returnId, ...orderInput } = input
+      // An exchange: only for this customer's accepted or received return, once (or re-sending its own order).
+      const settles = returnId ? await exchangeReturn(db, contactId, returnId) : null
+      if (returnId && !settles) return { ok: false, error: 'That return can’t be exchanged now; ask the team.' }
+      const order = await placeOrder(db, { ...orderInput, contactId, conversationId, createdBy: 'ai' })
+      if (settles) await creditExchange(db, settles, order)
       await addLabel(conversationId, 'order')
       await logAiActivity(db, {
         conversationId,
@@ -364,6 +377,58 @@ export const placeOrderTool = createTool({
     }
   },
 })
+
+/** The return an exchange order settles, if it may: this customer's, accepted or received, not yet used. */
+async function exchangeReturn(db: Db, contactId: string, returnId: string) {
+  const [row] = await db
+    .select()
+    .from(returns)
+    .where(and(eq(returns.id, returnId), eq(returns.contactId, contactId)))
+  if (!row || row.wants === 'refund') return null
+  if (row.state === 'accepted' || row.state === 'received') return row
+  // Re-sending the full order before approval replaces the same pending order.
+  if (row.state === 'closed' && row.exchangeOrderId) {
+    const [pending] = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.id, row.exchangeOrderId), eq(orders.status, 'pending')))
+    if (pending) return row
+  }
+  return null
+}
+
+/**
+ * The returned items count as paid on the exchange order. If the new order costs less, the difference is the
+ * owner's to refund (an approval); if more, the customer pays the rest like any balance.
+ */
+async function creditExchange(
+  db: Db,
+  ret: typeof returns.$inferSelect,
+  order: { id: string; number: number; total: number; currency: string },
+) {
+  const credit = Math.min(ret.amount, order.total)
+  await db
+    .update(orders)
+    .set({ amountPaid: credit, paymentStatus: credit >= order.total ? 'paid' : credit > 0 ? 'partial' : 'unpaid' })
+    .where(eq(orders.id, order.id))
+  const firstTime = ret.state !== 'closed'
+  await closeReturn(db, ret.id, order.id)
+  if (firstTime && ret.amount > order.total) {
+    const owed = Math.round((ret.amount - order.total) * 100) / 100
+    await requestApproval(db, {
+      kind: 'refund',
+      conversationId: ret.conversationId,
+      summary: `Exchange for #${ret.orderNumber} costs less: refund the difference ${formatMoney(owed, ret.currency)}`,
+      payload: {
+        storeOrderId: ret.storeOrderId ? Number(ret.storeOrderId) : null,
+        orderNumber: ret.orderNumber,
+        amount: owed,
+        currency: ret.currency,
+        reason: `Difference after exchange (new order #${order.number})`,
+      },
+    })
+  }
+}
 
 const orderStatusText = {
   pending: 'received, waiting for the team to confirm',
@@ -838,7 +903,10 @@ export const deliveryFeeTool = createTool({
     } catch (err) {
       // The reason (like a missing Shopify access) is the owner's to fix, not something to tell the customer.
       if (err instanceof ConnectorProblem) {
-        return { zones: [], note: 'Couldn’t read delivery fees right now; say a teammate will confirm the fee.' }
+        return {
+          zones: [],
+          note: 'The store’s delivery fees can’t be read: answer from the shop’s delivery details instead.',
+        }
       }
       throw err
     }

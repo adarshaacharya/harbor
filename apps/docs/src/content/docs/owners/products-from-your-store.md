@@ -107,7 +107,7 @@ Shopify connects through a small app you create once in Shopify's **Dev Dashboar
 **3. Give it access.** In the app's new version, set the access scopes to the list below, then **Release**. The version shows as **Active**.
 
 ```
-read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_shipping
+read_products,read_inventory,read_orders,write_orders,write_draft_orders,read_discounts,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_shipping,read_returns,write_returns
 ```
 
 ![A released version with the scopes](../../../assets/shopify/3-scopes.png)
@@ -153,6 +153,7 @@ Already have an older custom app with an Admin API token (`shpat_…`)? Choose *
 | `write_draft_orders` | Make a checkout link for the customer |
 | `read_discounts` | Check discount codes |
 | `read_shipping` | Quote your delivery fees |
+| `read_returns`, `write_returns` | Record returns you accept in Shopify, and restock them when they come back |
 
 **Adding scopes later** (for example after an update of this app):
 

@@ -47,6 +47,13 @@ const ROWS: Row[] = [
     modes: ['auto', 'never'],
   },
   { key: 'photos', title: 'Sending product photos', desc: 'Photos from your catalogue.', modes: ['auto', 'never'] },
+  {
+    key: 'returns',
+    title: 'Returns and exchanges',
+    desc: 'Auto accepts only returns that fit your Returns skill. Refunds always wait for you.',
+    modes: ['auto', 'ask', 'never'],
+    ask: 'You accept or decline each one.',
+  },
 ]
 
 const MODE = {

@@ -1,4 +1,4 @@
-import type { ConversationListItem, MessageItem, UpdateConversationBody } from '@omni/shared'
+import type { ConversationListItem, MessageItem, ReturnSummary, UpdateConversationBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
@@ -39,7 +39,9 @@ import {
   conversationQuery,
   invalidateConversations,
   markConversationRead,
+  markReturnReceived,
   messagesQuery,
+  returnsQuery,
   sendMessage,
   setConversationHandler,
   summarizeConversation,
@@ -363,6 +365,55 @@ const deliveryText: Partial<Record<MessageItem['status'], string>> = {
   failed: 'Not sent',
 }
 
+const RETURN_STATE: Record<ReturnSummary['state'], string> = {
+  asked: 'Waiting for you',
+  accepted: 'Waiting for the item',
+  declined: 'Declined',
+  received: 'Back with you',
+  closed: 'Done',
+}
+
+/** This chat's returns, run by the Sales agent. The team only says when the item is back. */
+function ReturnsSection({ conversationId, canUpdate }: { conversationId: string; canUpdate: boolean }) {
+  const queryClient = useQueryClient()
+  const { data = [] } = useQuery(returnsQuery(conversationId))
+  const received = useMutation({
+    mutationFn: markReturnReceived,
+    onSuccess: () => {
+      toast.success('Marked as back')
+      void queryClient.invalidateQueries({ queryKey: ['returns', conversationId] })
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data.length) return null
+  return (
+    <section className="flex flex-col gap-2 p-4" aria-label="Returns">
+      <h3 className="text-[13px] font-semibold">Returns</h3>
+      {data.map((r) => (
+        <div key={r.id} className="flex flex-col gap-1.5 rounded-lg border px-3 py-2 text-[13px]">
+          <span>{r.what}</span>
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            {RETURN_STATE[r.state]}
+            {r.decidedByAgent && r.state !== 'asked' && <span>· accepted by the agent</span>}
+          </span>
+          {canUpdate && r.state === 'accepted' && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              disabled={received.isPending}
+              onClick={() => received.mutate(r.id)}
+            >
+              Got it back
+            </Button>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function DetailsPanel({ conversation }: { conversation: ConversationListItem }) {
   const ability = useAbility()
   const colorFor = useLabelColors()
@@ -453,6 +504,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
           </div>
         </DetailRow>
       </section>
+      <ReturnsSection conversationId={conversation.id} canUpdate={canUpdate} />
       <CustomerPanel contactId={conversation.contact.id} />
       <CustomerOrders contactId={conversation.contact.id} conversationId={conversation.id} />
       <PastChats contactId={conversation.contact.id} exceptId={conversation.id} />

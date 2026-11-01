@@ -100,6 +100,7 @@ import type {
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
+  ReturnSummary,
   RevealSecretBody,
   RoutineBody,
   RoutineItem,
@@ -1066,6 +1067,15 @@ export const permissionsQuery = queryOptions({
 export const savePermissions = (body: AiPermissions) =>
   request<AiPermissions>('/approvals/permissions', { method: 'PUT', body: JSON.stringify(body) })
 
+/** Returns in a chat, newest first. */
+export const returnsQuery = (conversationId: string) =>
+  queryOptions({
+    queryKey: ['returns', conversationId],
+    queryFn: () => request<ReturnSummary[]>(`/returns?conversationId=${conversationId}`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+/** The returned items reached the shop; the agent takes it from there. */
+export const markReturnReceived = (id: string) => request<{ ok: true }>(`/returns/${id}/received`, { method: 'POST' })
 export const approvalsQuery = (conversationId?: string) =>
   queryOptions({
     queryKey: ['approvals', conversationId ?? 'all'],
@@ -1076,7 +1086,7 @@ export const approvalsQuery = (conversationId?: string) =>
 export const decideApproval = (id: string, approve: boolean, text?: string) =>
   request<{ ok: true; done: string }>(`/approvals/${id}/${approve ? 'approve' : 'reject'}`, {
     method: 'POST',
-    body: JSON.stringify(approve && text ? { text } : {}),
+    body: JSON.stringify(text ? { text } : {}),
   })
 
 // --- Outside AI agents (MCP) ---------------------------------------------------------------------

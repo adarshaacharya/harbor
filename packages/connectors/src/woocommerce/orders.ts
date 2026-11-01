@@ -135,8 +135,9 @@ type WooOrder = {
   payment_method_title: string
   billing: { phone: string; email: string }
   shipping: { city: string }
-  line_items: { name: string; quantity: number }[]
+  line_items: { id: number; name: string; quantity: number; price: number; total: string }[]
   meta_data: { key: string; value: unknown }[]
+  date_completed?: string | null
 }
 
 /** WooCommerce's order statuses, as the customer hears them. */
@@ -249,5 +250,27 @@ export async function wooRefund(db: Db, input: { storeOrderId: number; amount: n
       body: { ...body, api_refund: false },
     })
     return { via: 'recorded' as const }
+  }
+}
+
+/**
+ * A store order's lines for a return: what each cost after discounts, and when it was completed (sent). Woo has no
+ * returns of its own, so returned amounts are kept by us.
+ */
+export async function wooOrderLines(db: Db, storeOrderId: number) {
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
+  if (source?.kind !== 'woocommerce') throw new ConnectorProblem('No online store is connected.')
+  const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
+  const { data: order } = await wooFetch<WooOrder>(store, `orders/${storeOrderId}`)
+  return {
+    currency: order.currency,
+    shippedAt: order.status === 'completed' && order.date_completed ? new Date(`${order.date_completed}Z`) : null,
+    lines: order.line_items.map((l) => ({
+      storeLineId: String(l.id),
+      name: l.name,
+      variant: '',
+      quantity: l.quantity,
+      unitPrice: l.quantity ? Number(l.total) / l.quantity : l.price,
+    })),
   }
 }

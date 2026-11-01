@@ -1,0 +1,166 @@
+import { createTool } from '@mastra/core/tools'
+import { desc, eq, getDb, getPermissions, returns } from '@omni/db'
+import { RETURN_WANTS } from '@omni/shared'
+import { z } from 'zod'
+import { secondOpinion } from './guardrails/second-opinion.ts'
+import {
+  acceptReturn,
+  askOwnerAboutReturn,
+  describeReturn,
+  ReturnProblem,
+  returnableOrder,
+  returnRules,
+  startReturn,
+} from './returns.ts'
+
+type ToolContext = { requestContext?: { get(key: string): unknown } }
+const fromContext = (context: ToolContext, key: 'conversationId' | 'contactId') => {
+  const id = context.requestContext?.get(key)
+  if (typeof id !== 'string') throw new Error(`${key} missing from request context`)
+  return id
+}
+const ids = (context: ToolContext) => ({
+  conversationId: fromContext(context, 'conversationId'),
+  contactId: fromContext(context, 'contactId'),
+})
+const isTest = (context: ToolContext) => context.requestContext?.get('test') === true
+
+export const checkReturnTool = createTool({
+  id: 'check-return',
+  description:
+    'Before any return or exchange: the facts for one of this customer’s orders. Each line with its key, how many ' +
+    'can still be returned and what one cost; days since it was sent (worked out for you: use it, don’t count ' +
+    'dates); returns already open; and the shop’s return rules. Website orders must be opened with find-order first.',
+  inputSchema: z.object({ orderNumber: z.number().int().min(1) }),
+  execute: async ({ orderNumber }, context) => {
+    const db = getDb()
+    const order = await returnableOrder(db, ids(context), orderNumber).catch((err) => {
+      if (err instanceof Error && err.name === 'ConnectorProblem') return { problem: err.message }
+      throw err
+    })
+    if ('problem' in order) return { ok: false, note: order.problem }
+    const rules = await returnRules(db)
+    return {
+      ok: true,
+      order: {
+        orderNumber: order.orderNumber,
+        daysSinceShipped: order.daysSinceShipped,
+        notSentYet: order.daysSinceShipped === null,
+        lines: order.lines.map((l) => ({
+          key: l.key,
+          item: `${l.name}${l.variant && l.variant !== 'Default' ? ` (${l.variant})` : ''}`,
+          ordered: l.ordered,
+          canReturn: l.returnable,
+          pricePaidEach: l.unitPrice,
+        })),
+        openReturns: order.openReturns,
+      },
+      shopRules:
+        rules ||
+        'The shop has no return rules written. Take the request anyway; the team decides (fitsRules false, judgment "no rules written").',
+    }
+  },
+})
+
+export const startReturnTool = createTool({
+  id: 'start-return',
+  description:
+    'Start a return or exchange once you know the order, which items (keys from check-return), how many, why, and ' +
+    'whether they want money back, an exchange (say for what) or a replacement. For damaged or wrong items, get a ' +
+    'photo first. Judge it against the shop’s return rules honestly. It tells you whether it is accepted or waiting ' +
+    'for the team; never say accepted, refunded or exchanged unless this says so.',
+  inputSchema: z.object({
+    orderNumber: z.number().int().min(1),
+    items: z
+      .array(z.object({ key: z.string().min(1), quantity: z.number().int().min(1).max(99) }))
+      .min(1)
+      .max(20),
+    reason: z.string().min(2).max(500).describe('Why, in the customer’s words'),
+    wants: z.enum(RETURN_WANTS),
+    exchangeFor: z
+      .string()
+      .max(200)
+      .optional()
+      .describe('For an exchange: what they want instead, e.g. "same kurta in L"'),
+    fitsRules: z.boolean().describe('Whether this fits the shop’s return rules as written'),
+    judgment: z.string().min(3).max(500).describe('One or two lines: which rule it meets or breaks, and why'),
+  }),
+  execute: async (input, context) => {
+    if (isTest(context)) return { ok: true, status: 'test run: not saved' }
+    const db = getDb()
+    let started: Awaited<ReturnType<typeof startReturn>>
+    try {
+      started = await startReturn(db, ids(context), input)
+    } catch (err) {
+      if (err instanceof ReturnProblem) return { ok: false, error: err.message }
+      throw err
+    }
+    const { row, daysSinceShipped } = started
+    const permissions = await getPermissions(db)
+    const rules = await returnRules(db)
+    // "Decide using my rules": only when the rules exist, the agent says it fits, and a second check agrees.
+    if (permissions.returns === 'auto' && row.fitsRules && rules) {
+      const agrees = await secondOpinion(
+        {
+          instructions: 'Does this return request clearly fit the shop’s written return rules?',
+          criteria: {
+            true: 'Every rule that applies is met (time since sent, item condition, kind of item, what they want).',
+            false:
+              'Any rule is broken or unclear, the rules don’t cover it, or something needed (like a photo) is missing.',
+          },
+        },
+        {
+          rules,
+          request: describeReturn(row),
+          daysSinceShipped,
+          photos: row.photos.length,
+          agentJudgment: row.judgment,
+        },
+      ).catch(() => false)
+      if (agrees) {
+        await acceptReturn(db, null, row.id, { name: 'Sales agent' })
+        return {
+          ok: true,
+          status: 'accepted',
+          note: 'Accepted under the shop’s rules. Tell the customer how to send it back, following the return rules.',
+        }
+      }
+    }
+    await askOwnerAboutReturn(db, row)
+    return {
+      ok: true,
+      status: 'waiting for the team',
+      note: 'Sent to the team. Tell the customer the team will check and reply soon; don’t promise the outcome.',
+    }
+  },
+})
+
+export const returnStatusTool = createTool({
+  id: 'return-status',
+  description: 'Where this customer’s returns and exchanges stand, newest first.',
+  inputSchema: z.object({}),
+  execute: async (_input, context) => {
+    const db = getDb()
+    const { contactId } = ids(context)
+    const rows = await db
+      .select()
+      .from(returns)
+      .where(eq(returns.contactId, contactId))
+      .orderBy(desc(returns.createdAt))
+      .limit(5)
+    const words = {
+      asked: 'waiting for the team to decide',
+      accepted: 'accepted, waiting for the item to come back',
+      declined: 'declined',
+      received: 'item back with the shop, being settled',
+      closed: 'done',
+    } as const
+    return {
+      returns: rows.map((r) => ({
+        request: describeReturn(r),
+        status: words[r.state],
+        ...(r.state === 'declined' && r.declineNote ? { why: r.declineNote } : {}),
+      })),
+    }
+  },
+})

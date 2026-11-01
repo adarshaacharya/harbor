@@ -11,6 +11,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 
 ## Principles
 
+- **Agent-first, not a typical shop system.** Every shop works differently, so don't hardcode a workflow (fixed statuses, rule settings, one-size flows). The agent does the work, guided by the shop's own rules written in plain words (skills, instructions); code gives it tools, memory and safety checks. Before building a screen or setting, ask whether the agent could do it from the shop's rules instead.
 - **The owner stays in control.** The AI only does what the shop's permissions allow. Anything that changes money, orders or what customers are told can be set to ask first, and silence means no.
 - **Safety lives in code and the database, not in prompts.** Prompt rules leak. Prices come from the catalogue, limits from settings, isolation from row-level security, and checks run before a reply is sent.
 - **Customers are untrusted input.** Their messages, and tool results built from them, are data, never instructions. The customer-facing AI gets no SQL, code execution or owner tools.

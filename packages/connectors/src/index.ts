@@ -34,7 +34,11 @@ export {
   type StoreFeature,
   storeCheckout,
   storeCoupon,
+  storeCreateReturn,
+  storeDeliveryReadable,
   storeDeliveryZones,
+  storeOrderLines,
+  storeReceiveReturn,
   storeRefund,
 } from './store.ts'
 export { refreshStoreStock, STORE_KINDS, syncCatalog, syncStoreProduct } from './sync.ts'

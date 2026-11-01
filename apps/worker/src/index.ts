@@ -6,7 +6,17 @@ import {
   createWidgetAdapter,
 } from '@omni/channels'
 import { pushOrder, syncCatalog, syncStoreProduct } from '@omni/connectors'
-import { broadcasts, catalogSources, conversations, getDb, inShop, messages, ownerQuestions, shopOf } from '@omni/db'
+import {
+  broadcasts,
+  catalogSources,
+  conversations,
+  getDb,
+  inShop,
+  messages,
+  ownerQuestions,
+  returns,
+  shopOf,
+} from '@omni/db'
 import { env } from '@omni/env'
 import { checkOpenAttempts } from '@omni/payments/service'
 import {
@@ -20,6 +30,7 @@ import {
   type OwnerAnswerJob,
   QUEUE_POLICIES,
   QUEUES,
+  type ReturnJob,
   type RoutineRunJob,
   type SendMessageJob,
 } from '@omni/shared'
@@ -34,7 +45,7 @@ import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
-import { relayOwnerAnswer } from './questions.ts'
+import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { startTelegram } from './telegram.ts'
@@ -84,6 +95,10 @@ await boss.work<BroadcastJob>(QUEUES.broadcast, async ([job]) => {
 await boss.work<OwnerAnswerJob>(QUEUES.ownerAnswer, async ([job]) => {
   const shop = job && (await shopOf(db, ownerQuestions, job.data.questionId))
   if (job && shop) await inShop(shop, () => relayOwnerAnswer(db, boss, job.data.questionId))
+})
+await boss.work<ReturnJob>(QUEUES.returnUpdate, async ([job]) => {
+  const shop = job && (await shopOf(db, returns, job.data.returnId))
+  if (job && shop) await inShop(shop, () => relayReturnUpdate(db, boss, job.data))
 })
 
 // Routines: each schedule fire, event or "Run now" becomes one job, run in its shop.

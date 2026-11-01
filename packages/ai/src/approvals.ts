@@ -22,6 +22,7 @@ import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
 import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { callTool } from './custom-tools.ts'
+import { acceptReturn, closeReturn, declineReturn, ReturnProblem } from './returns.ts'
 
 export class ApprovalError extends Error {}
 
@@ -64,6 +65,17 @@ export async function decideApproval(
     })
   }
   if (!decision.approve) {
+    // A declined return: the agent tells the customer, with the teammate's reason if they gave one.
+    if (item.kind === 'return') {
+      await declineReturn(
+        db,
+        queue,
+        String(item.payload.returnId),
+        { userId: teammate.id, name: teammate.name },
+        decision.text,
+      )
+      return 'Declined'
+    }
     if (item.kind === 'payment_check') {
       await note(
         db,
@@ -89,22 +101,32 @@ export async function decideApproval(
     return 'Sent'
   }
 
-  // A refund the AI asked for: the store records it, through the payment gateway when it can.
+  if (item.kind === 'return') {
+    try {
+      await acceptReturn(db, queue, String(item.payload.returnId), { userId: teammate.id, name: teammate.name })
+    } catch (err) {
+      if (err instanceof ReturnProblem) throw new ApprovalError(err.message)
+      throw err
+    }
+    return 'Accepted'
+  }
+
+  // A refund the AI asked for: the store records it, through the payment gateway when it can. A chat order with
+  // no store behind it is paid back by the team.
   if (item.kind === 'refund') {
     const p = item.payload as {
-      storeOrderId: number
+      storeOrderId: number | null
       orderNumber: number
       amount: number
       currency: string
       reason: string
+      returnId?: string
     }
     try {
-      const done = await storeRefund(db, {
-        storeOrderId: p.storeOrderId,
-        amount: p.amount,
-        reason: p.reason,
-        key: item.id,
-      })
+      const done = p.storeOrderId
+        ? await storeRefund(db, { storeOrderId: p.storeOrderId, amount: p.amount, reason: p.reason, key: item.id })
+        : { via: 'recorded' as const }
+      if (p.returnId) await closeReturn(db, p.returnId)
       const money = formatMoney(p.amount, p.currency || 'USD')
       await sendAiMessage(db, queue, {
         conversationId: item.conversationId,

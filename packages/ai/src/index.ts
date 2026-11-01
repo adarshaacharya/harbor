@@ -58,6 +58,7 @@ export { resolveModel } from './model.ts'
 export { MAX_PHOTO_BYTES, readPhoto } from './photos.ts'
 export { runPracticeChat } from './practice.ts'
 export { reviewChat } from './quality.ts'
+export { describeReturn, ReturnProblem, receiveReturn } from './returns.ts'
 export {
   addRoutineFromTemplate,
   dropRoutineSchedule,

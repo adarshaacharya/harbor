@@ -2,6 +2,7 @@ import { Agent } from '@mastra/core/agent'
 import { createTool } from '@mastra/core/tools'
 import {
   aiSettings,
+  and,
   clearAiSettingsCache,
   confirmOrder,
   conversations,
@@ -18,6 +19,7 @@ import {
   OrderError,
   orders,
   productVariants,
+  returns,
   SYNCED_PRODUCT_ERROR,
   sql,
   syncedVariantIds,
@@ -29,6 +31,7 @@ import { AGENT_MEMORY_RULES, agentMemory } from '../agent-memory.ts'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
+import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
 import { copyToSandbox, readSandboxFile, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
@@ -525,6 +528,43 @@ const orderAction = createTool({
   },
 })
 
+const returnReceived = createTool({
+  id: 'return-received',
+  description:
+    'A returned item came back to the shop ("got #1024 back"). Stock goes back up, and the Sales agent settles it ' +
+    'with the customer: a refund then waits for the owner’s approval, an exchange gets its new order. To list ' +
+    'returns, use query-shop-data on the returns table.',
+  inputSchema: z.object({ orderNumber: z.number().int(), confirmed }),
+  execute: async ({ orderNumber, confirmed: yes }, context) => {
+    if (!allowed(context, 'update', 'Conversation'))
+      return { ok: false, error: 'You do not have permission to do this' }
+    const open = await db()
+      .select()
+      .from(returns)
+      .where(and(eq(returns.orderNumber, orderNumber), eq(returns.state, 'accepted')))
+    const [ret] = open
+    if (!ret) return { ok: false, error: `No accepted return waiting for order #${orderNumber}` }
+    if (open.length > 1)
+      return { ok: false, error: `Order #${orderNumber} has ${open.length} returns waiting; mark each one in its chat` }
+    if (!yes) return preview(`Mark this return as back: ${describeReturn(ret)}.`)
+    const queue = context.requestContext?.get('queue') as AssistantContext['queue']
+    try {
+      await receiveReturn(db(), queue, ret.id, { userId: who(context).id, name: who(context).name })
+    } catch (err) {
+      if (err instanceof ReturnProblem) return { ok: false, error: err.message }
+      throw err
+    }
+    return {
+      ok: true,
+      done:
+        ret.wants === 'refund'
+          ? 'Marked as back. The refund is waiting for your approval in the chat.'
+          : 'Marked as back. The Sales agent will arrange the exchange with the customer.',
+      link: `/inbox/${ret.conversationId}`,
+    }
+  },
+})
+
 const setAi = createTool({
   id: 'set-ai-replies',
   description: 'Turn AI replies on or off for every channel (the master switch).',
@@ -643,6 +683,7 @@ export function shopAssistant(database: Db = getDb()) {
       listRoutines: listRoutinesTool,
       createRoutine: createRoutineTool,
       changeRoutine: changeRoutineTool,
+      returnReceived,
     },
   })
 }
@@ -650,5 +691,5 @@ export function shopAssistant(database: Db = getDb()) {
 /** The assistant's tools, for outside agents over MCP (see mcp.ts). Changes need confirmed=true. */
 export const assistantTools = {
   read: { shopStats, findOrders, findCustomers, customerInsightsTool, whoToMessage, findChats, stockLevels },
-  write: { updateStock, updatePrice, orderAction, setAi, messageCustomer },
+  write: { updateStock, updatePrice, orderAction, setAi, messageCustomer, returnReceived },
 }
