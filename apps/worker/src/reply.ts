@@ -2,8 +2,8 @@ import {
   chatHistory,
   decideOnMessage,
   generateReply,
-  HANDOVER_FROM,
   handOver,
+  handoverSignals,
   SKIP_REPLY_BELOW,
   TRICK_FROM,
 } from '@omni/ai'
@@ -96,17 +96,12 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (checks?.trick !== undefined && checks.trick >= TRICK_FROM) {
     return handOver(db, conversationId, 'trick', 'The customer’s message looks like an attempt to trick the AI.')
   }
-  if (checks && checks.handover >= HANDOVER_FROM) {
-    return handOver(
-      db,
-      conversationId,
-      'needs-person',
-      'The customer seems upset, wants their money back, or asked for a person.',
-    )
-  }
-  if (inbound.attachments.some((a) => a.photo?.kind === 'damage')) {
-    return handOver(db, conversationId, 'damaged-item', 'The customer sent a photo of a damaged or wrong item.')
-  }
+  // Upset, money back, a damaged item: signals for the agent, which follows the shop's own rules on when to call a
+  // person (and its Returns skill). Only tricks go straight to the team.
+  const signals = handoverSignals({
+    needsPerson: checks?.handover,
+    damagePhoto: inbound.attachments.some((a) => a.photo?.kind === 'damage'),
+  })
   // Only thanks, ok or an emoji: nothing to answer. A photo always gets an answer, even without words.
   const hasPhoto = inbound.attachments.some((a) => a.type === 'image')
   if (checks && checks.needsReply < SKIP_REPLY_BELOW && !hasPhoto) {
@@ -126,6 +121,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
+    note: signals,
   })
 
   if (blocked) {

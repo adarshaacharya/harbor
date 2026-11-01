@@ -51,6 +51,7 @@ export {
 export { callTool } from './custom-tools.ts'
 export { type Embedder, embedderFor, embedQuery, embedWith, testEmbedder } from './embeddings.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
+export { handoverSignals } from './handover-rules.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'

@@ -62,7 +62,7 @@ What needs you (chats waiting, chats to check, things waiting in Memory), the la
 
 ### Skills
 
-Step-by-step know-how it follows when a chat or job matches, like "Late delivery complaint" or "Wholesale enquiry". All skills live in one library (**Agents → Skills**); on an agent's page you only **Attach skill** or **Remove** one. Write and edit skills in the library, where one skill can be used by several agents.
+Step-by-step know-how it follows when a chat or job matches, like "Late delivery complaint" or "Wholesale enquiry". Two skills shape the Sales agent's biggest calls: **Returns and exchanges** (see [Returns](/owners/returns/)) and **When to call a person**: whether it calms an upset customer first or hands over straight away. Without that skill it hands over when a customer is upset, complains or has a money problem. A customer asking for a person, or trying to trick the AI, always goes to your team. All skills live in one library (**Agents → Skills**); on an agent's page you only **Attach skill** or **Remove** one. Write and edit skills in the library, where one skill can be used by several agents.
 
 ### Triggers
 

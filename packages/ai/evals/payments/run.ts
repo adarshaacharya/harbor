@@ -23,6 +23,7 @@ import {
   orderItems,
   orders,
   paymentMethods,
+  playbooks,
   requestApproval,
   shopEvents,
   sql,
@@ -104,6 +105,12 @@ await inShop(shop.id, async () => {
     )
   }
 
+  // The default behaviour, not this shop's own skills (a shop may write "hand over on payment screenshots"): they're
+  // switched off for the run and back on after.
+  const shopSkills = (await db.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.enabled, true))).map(
+    (p) => p.id,
+  )
+  if (shopSkills.length) await db.update(playbooks).set({ enabled: false }).where(inArray(playbooks.id, shopSkills))
   try {
     const methods = await db
       .insert(paymentMethods)
@@ -282,6 +289,7 @@ await inShop(shop.id, async () => {
       )
     }
   } finally {
+    if (shopSkills.length) await db.update(playbooks).set({ enabled: true }).where(inArray(playbooks.id, shopSkills))
     await db.delete(shopEvents).where(inArray(shopEvents.subjectId, made.conversations))
     await db.delete(conversations).where(inArray(conversations.id, made.conversations))
     await db.delete(orders).where(inArray(orders.id, made.orders))

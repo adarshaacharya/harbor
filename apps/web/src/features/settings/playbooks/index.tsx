@@ -40,6 +40,12 @@ const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
       'Ask how many pieces, which products and by when they need them. Add the label "wholesale". Leave a team note with the details and mention the owner. Tell the customer a teammate will send wholesale prices today.',
   },
   {
+    name: 'When to call a person',
+    trigger: 'The customer is upset, complains, has a money problem, or the chat needs someone from the shop.',
+    instructions:
+      'Upset or complaining: apologise once, ask what happened and try to sort it out yourself. Hand over if they are still unhappy after that, if it is about money (charged twice, never arrived, refund outside a return), or if they ask for a person.',
+  },
+  {
     name: 'Complaint',
     trigger: 'The customer is unhappy with the service, a late delivery or how they were treated.',
     instructions:
