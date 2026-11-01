@@ -11,6 +11,7 @@ import { agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { initialOf, type LibraryTab } from './meta'
 import { NewAgentButton } from './new-agent'
+import { SuggestSetupButton } from './setup'
 import { BuiltIn } from './wakes-on'
 
 /**
@@ -79,7 +80,12 @@ function AgentList() {
     <div className="flex max-w-5xl flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground">The AI that works in your shop. Open one to change how it works.</p>
-        {canEdit && <NewAgentButton />}
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            <SuggestSetupButton />
+            <NewAgentButton />
+          </div>
+        )}
       </div>
       {isPending || !agents ? (
         <Skeleton className="h-56 rounded-xl" />

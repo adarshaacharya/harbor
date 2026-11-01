@@ -26,6 +26,7 @@ import type {
   ApprovalItem,
   ApproveLearningBody,
   AutopilotState,
+  applySetupBody,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -108,6 +109,8 @@ import type {
   SegmentRules,
   SendMessageBody,
   SendTemplateBody,
+  SetupAnswers,
+  SetupProposal,
   SheetPreview,
   ShopifyConnectBody,
   ShopSummary,
@@ -1121,6 +1124,13 @@ export const setFirstPassword = (password: string) =>
   request<{ ok: true }>('/me/password', { method: 'POST', body: JSON.stringify({ password }) })
 
 export const passTeamStep = () => request<OnboardingStatus>('/onboarding/team', { method: 'POST' })
+export const passTailorStep = () => request<OnboardingStatus>('/onboarding/tailor', { method: 'POST' })
+/** The setup agent's suggestions from the owner's three answers; nothing is saved. */
+export const proposeSetup = (body: SetupAnswers) =>
+  request<SetupProposal>('/agents/setup/propose', { method: 'POST', body: JSON.stringify(body) })
+/** Adds the suggestions the owner kept. */
+export const applySetup = (body: z.input<typeof applySetupBody>) =>
+  request<{ ok: true }>('/agents/setup/apply', { method: 'POST', body: JSON.stringify(body) })
 
 export const aiQuickSetup = (body: AiQuickSetupBody) =>
   request<{ ok: true; settings: AiSettings; warning?: string } | { ok: false; error: string }>('/ai/quick-setup', {

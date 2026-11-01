@@ -41,6 +41,7 @@ export async function onboardingStatus(db: Db): Promise<OnboardingStatus> {
       products: (counts?.products ?? 0) > 0,
       channel: (counts?.channels ?? 0) > 0,
       try: Boolean(workspace.onboarding.triedAt),
+      tailor: Boolean(workspace.onboarding.tailoredAt),
       team: Boolean(workspace.onboarding.teamAt) || (counts?.team ?? 0) > 1,
       live: Boolean(workspace.onboarding.completedAt),
     },
@@ -55,6 +56,13 @@ export async function markTried(db: Db) {
   await db.update(workspaceSettings).set({ onboarding: { ...onboarding, triedAt: new Date().toISOString() } })
 }
 
+/** Notes that the owner went through the setup agent's suggestions, the "Tailor your AI" step. */
+export async function markTailored(db: Db) {
+  const { onboarding } = await getWorkspace(db)
+  if (onboarding.tailoredAt) return
+  await db.update(workspaceSettings).set({ onboarding: { ...onboarding, tailoredAt: new Date().toISOString() } })
+}
+
 export function onboardingRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
@@ -66,6 +74,12 @@ export function onboardingRoutes({ db }: { db: Db }) {
     if (!onboarding.teamAt) {
       await db.update(workspaceSettings).set({ onboarding: { ...onboarding, teamAt: new Date().toISOString() } })
     }
+    return c.json(await onboardingStatus(db))
+  })
+
+  // The setup agent's suggestions are optional: skipping them counts.
+  app.post('/tailor', can('update', 'Workspace'), async (c) => {
+    await markTailored(db)
     return c.json(await onboardingStatus(db))
   })
 

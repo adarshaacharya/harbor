@@ -34,6 +34,7 @@ import { AiStep } from './steps/ai'
 import { ProductsStep } from './steps/products'
 import { SellingStep } from './steps/selling'
 import { ShopStep } from './steps/shop'
+import { TailorStep } from './steps/tailor'
 import { TeamStep } from './steps/team'
 import { PLACEHOLDER_SHOP, YouStep } from './steps/you'
 import { Welcome } from './welcome'
@@ -58,6 +59,7 @@ const TITLES: Record<OnboardingStep, string> = {
   products: 'Products',
   channel: 'Channel',
   try: 'Try it',
+  tailor: 'Tailor',
   team: 'Team',
   live: 'Go live',
 }
@@ -256,6 +258,7 @@ export function Onboarding({
             )}
             {step === 'channel' && <ChannelStep done={status.done.channel} {...props} />}
             {ai && workspace && step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
+            {step === 'tailor' && <TailorStep key="tailor" {...props} />}
             {step === 'team' && <TeamStep {...props} />}
             {step === 'live' && (
               <LiveStep

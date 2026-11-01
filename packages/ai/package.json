@@ -23,7 +23,8 @@
     "eval:catalog": "tsx --env-file-if-exists=../../.env evals/catalog/run.ts",
     "eval:bargain": "tsx --env-file-if-exists=../../.env evals/bargain/run.ts",
     "eval:job-draft": "tsx --env-file-if-exists=../../.env evals/job-draft/run.ts",
-    "eval:agent-memory": "tsx --env-file-if-exists=../../.env evals/agent-memory/run.ts"
+    "eval:agent-memory": "tsx --env-file-if-exists=../../.env evals/agent-memory/run.ts",
+    "eval:setup": "tsx --env-file-if-exists=../../.env evals/setup/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

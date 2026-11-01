@@ -25,6 +25,16 @@ sidebar:
 
 Give it work with **New job** (an [Autopilot](/owners/autopilot/) job it does at set times), or talk to it with **Chat**. To remove it, use **⋯ → Remove agent** on its page: its jobs go to the Operations agent and its skills stay in the library.
 
+## Suggest setup
+
+**Suggest setup** (top of **Agents**) asks three questions: what you sell and who buys, how the AI should sound, and what takes most of your time. It then looks at your shop (products, delivery, payments, channels) and suggests:
+
+- **Sales agent:** a tone, a few instruction lines, and what to avoid or hand to you.
+- **Skills:** 2–4 for things your customers will often ask.
+- **Autopilot jobs:** 2–4 from the Autopilot list. Jobs that message customers (like win-back) are suggested unticked; tick them only if you want them.
+
+Nothing changes until you press **Add**. Untick anything, or edit the text first. Instructions are added to yours, not swapped. It never writes prices (the AI reads those from your products) or promises refunds. New shops see the same questions during setup.
+
 ## An agent's page
 
 The left side shows who it is and how it's doing. Click a value to change it:

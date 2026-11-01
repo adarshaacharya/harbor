@@ -2065,6 +2065,37 @@ export const playbookBody = z.object({
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
 
+/** The setup agent's three questions to a new shop owner. */
+export const setupAnswersBody = z.object({
+  sell: z.string().trim().min(3, 'Say a few words').max(600),
+  sound: z.string().trim().max(400),
+  busy: z.string().trim().max(600),
+})
+export type SetupAnswers = z.infer<typeof setupAnswersBody>
+
+/** What the setup agent suggests; nothing is saved until the owner picks what to add. */
+export type SetupProposal = {
+  tone: AiTone
+  instructions: string
+  avoid: string
+  skills: { name: string; trigger: string; instructions: string }[]
+  /** Autopilot templates; `picked` is off for ones that message customers, so the owner opts in. */
+  jobs: { templateKey: string; name: string; what: string; picked: boolean; messagesCustomers: boolean }[]
+}
+
+/** The parts of a proposal the owner kept. */
+export const applySetupBody = z.object({
+  tone: z.enum(AI_TONES).optional(),
+  instructions: z.string().trim().max(2000).optional(),
+  avoid: z.string().trim().max(2000).optional(),
+  skills: z
+    .array(playbookBody.pick({ name: true, trigger: true, instructions: true }))
+    .max(6)
+    .default([]),
+  jobs: z.array(z.string().min(1).max(60)).max(6).default([]),
+})
+export type ApplySetupBody = z.infer<typeof applySetupBody>
+
 /** A connector tool's mode: runs on its own, waits for the owner's OK in the assistant chat, or never offered. */
 export const CONNECTOR_MODES = ['auto', 'ask', 'never'] as const
 export type ConnectorMode = (typeof CONNECTOR_MODES)[number]
@@ -3048,7 +3079,18 @@ export type ConnectedAppItem = {
 
 // --- Onboarding ----------------------------------------------------------------------------------
 
-export const ONBOARDING_STEPS = ['you', 'shop', 'selling', 'ai', 'products', 'channel', 'try', 'team', 'live'] as const
+export const ONBOARDING_STEPS = [
+  'you',
+  'shop',
+  'selling',
+  'ai',
+  'products',
+  'channel',
+  'try',
+  'tailor',
+  'team',
+  'live',
+] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
 /** Where a new shop's setup stands: each step is done when its data exists, never by ticking it off. */
@@ -3059,7 +3101,7 @@ export type OnboardingStatus = {
 }
 
 /** Saved on the shop: the test chat got a reply, the team step was passed, and setup finished. */
-export type OnboardingState = { triedAt?: string; teamAt?: string; completedAt?: string }
+export type OnboardingState = { triedAt?: string; tailoredAt?: string; teamAt?: string; completedAt?: string }
 
 /** Kinds of shop offered in setup; anything else is typed in. The AI reads the label. */
 export const SHOP_CATEGORIES = [

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { agentNote, agentPrompt } from '@omni/ai'
+import { addRoutineFromTemplate, agentNote, agentPrompt, findTemplate, proposeSetup } from '@omni/ai'
 import {
   type AgentRow,
   agentSpend,
@@ -8,9 +8,12 @@ import {
   createAgent,
   type Db,
   deleteAgent,
+  getAgent,
   getAgents,
   getAiSettings,
   getWorkspace,
+  playbooks,
+  routines,
   saveAgent,
   sql,
 } from '@omni/db'
@@ -22,14 +25,17 @@ import {
   type AiActivityKind,
   agentActivityParams,
   agentMemoryBody,
+  applySetupBody,
   CHANNELS,
   createAgentBody,
   pauseAgentBody,
+  setupAnswersBody,
   updateAgentBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { markTailored } from './onboarding.ts'
 
 const CHANNEL_NAMES: Record<(typeof CHANNELS)[number], string> = {
   whatsapp: 'WhatsApp',
@@ -290,6 +296,45 @@ export function agentRoutes({ db }: { db: Db }) {
   })
 
   // A new agent that works for the team.
+  // The setup agent: suggestions from three answers. Nothing is saved here.
+  app.post('/setup/propose', can('update', 'Workspace'), zValidator('json', setupAnswersBody), async (c) =>
+    c.json(await proposeSetup(c.req.valid('json'))),
+  )
+
+  // Adds what the owner kept from the suggestions: instructions are added to theirs, skills go to the Sales agent,
+  // jobs are added from their templates (each once).
+  app.post('/setup/apply', can('update', 'Workspace'), zValidator('json', applySetupBody), async (c) => {
+    const body = c.req.valid('json')
+    const addLines = (current: string, extra?: string) => {
+      const have = new Set(current.split('\n').map((l) => l.trim().toLowerCase()))
+      const fresh = (extra ?? '').split('\n').filter((l) => l.trim() && !have.has(l.trim().toLowerCase()))
+      return [current.trim(), fresh.join('\n')].filter(Boolean).join('\n')
+    }
+    if (body.instructions) {
+      const sales = await getAgent(db, 'sales')
+      await saveAgent(db, 'sales', { instructions: addLines(sales.instructions, body.instructions).slice(0, 4000) })
+    }
+    const ai = await getAiSettings(db)
+    const avoid = body.avoid ? addLines(ai.avoid, body.avoid).slice(0, 2000) : ai.avoid
+    if (body.tone || avoid !== ai.avoid) {
+      await db.update(aiSettings).set({ ...(body.tone ? { tone: body.tone } : {}), avoid })
+      clearAiSettingsCache()
+    }
+    if (body.skills.length) {
+      await db.insert(playbooks).values(body.skills.map((s) => ({ ...s, enabled: true, agents: ['sales'] })))
+    }
+    const added = new Set(
+      (await db.select({ key: routines.templateKey }).from(routines)).map((r) => r.key).filter(Boolean),
+    )
+    for (const key of new Set(body.jobs)) {
+      const template = findTemplate(key)
+      if (!template || added.has(key)) continue
+      await addRoutineFromTemplate(template, { createdByUserId: c.get('user').id })
+    }
+    await markTailored(db)
+    return c.json({ ok: true })
+  })
+
   app.post('/', can('update', 'Workspace'), zValidator('json', createAgentBody), async (c) => {
     const row = await createAgent(db, c.req.valid('json'))
     return c.json({ id: row.key }, 201)
