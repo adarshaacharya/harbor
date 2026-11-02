@@ -1,4 +1,4 @@
-import { ApprovalError, askShopAssistant, decideApproval, putInSandbox } from '@omni/ai'
+import { ApprovalError, answerShopAssistant, askShopAssistant, decideApproval, putInSandbox } from '@omni/ai'
 import {
   escapeTelegram,
   TELEGRAM_MAX_DOWNLOAD,
@@ -30,7 +30,7 @@ import {
   users,
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
-import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
+import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { assistantFileType, safeFileName } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -156,12 +156,53 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: str
     role: teammate.role,
     queue: boss,
   })
-  const content = reply.text || 'Sorry, I could not answer that.'
-  await db.insert(assistantTurns).values([
-    { userId: teammate.id, role: 'user', content: text },
-    { userId: teammate.id, role: 'assistant', content },
-  ])
-  await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
+  await db.insert(assistantTurns).values({ userId: teammate.id, role: 'user', content: text })
+  await sendReply(db, bot, chatId, teammate.id, reply)
+}
+
+type AssistantReply = Awaited<ReturnType<typeof askShopAssistant>>
+
+/** The assistant's words, saved for the next turn, and Approve / Decline when its run waits for the owner's OK. */
+async function sendReply(db: Db, bot: Bot, chatId: string, userId: string, reply: AssistantReply) {
+  const content = reply.text || (reply.waiting ? '' : 'Sorry, I could not answer that.')
+  if (content) {
+    await db.insert(assistantTurns).values({ userId, role: 'assistant', content })
+    await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
+  }
+  if (reply.waiting) {
+    await telegram.sendMessage(bot.token, chatId, await approvalText(db, reply.waiting), [
+      [
+        { text: 'Approve', data: `${APPROVE_RUN}:${reply.waiting.runId}` },
+        { text: 'Decline', data: `${DECLINE_RUN}:${reply.waiting.runId}` },
+      ],
+    ])
+  }
+}
+
+const APPROVE_RUN = 'ra'
+const DECLINE_RUN = 'rd'
+
+/** What the paused tool call would do, as the owner reads it before tapping Approve. */
+async function approvalText(db: Db, waiting: NonNullable<AssistantReply['waiting']>) {
+  if (waiting.toolName === 'createProduct') {
+    const p = waiting.args as {
+      name?: string
+      category?: string
+      variants?: { label: string; price: number; stock: number }[]
+    }
+    const { currency } = await getWorkspace(db)
+    const lines = (p.variants ?? []).map(
+      (v) =>
+        `• ${escapeTelegram(v.label === 'Default' ? (p.name ?? '') : v.label)}: ${formatMoney(v.price, currency)}, ${v.stock} in stock`,
+    )
+    return [
+      `Add this product?`,
+      `<b>${escapeTelegram(p.name ?? '')}</b>${p.category ? ` · ${escapeTelegram(p.category)}` : ''}`,
+      ...lines,
+    ].join('\n')
+  }
+  const [connector, ...rest] = waiting.toolName.split('_')
+  return `Allow ${escapeTelegram(connector ?? '')} to ${escapeTelegram(rest.join(' '))}?`
 }
 
 /** Question alerts end with this tag, so a Reply to one finds its question. */
@@ -217,6 +258,30 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
         update.id,
         err instanceof ApprovalError ? err.message : 'Could not do that',
       )
+    }
+    return
+  }
+  if (action === APPROVE_RUN || action === DECLINE_RUN) {
+    const approved = action === APPROVE_RUN
+    await telegram.answerCallback(bot.token, update.id, approved ? 'Approved' : 'Declined')
+    if (update.message) {
+      await telegram.editMessage(
+        bot.token,
+        chatId,
+        update.message.message_id,
+        `${approved ? '✅ Approved' : '🗑 Declined'} by ${escapeTelegram(teammate.name)}.`,
+      )
+    }
+    void telegram.typing(bot.token, chatId)
+    try {
+      const reply = await answerShopAssistant(
+        { userId: teammate.id, userName: teammate.name, role: teammate.role, queue: boss },
+        { runId: id, approved },
+      )
+      await sendReply(db, bot, chatId, teammate.id, reply)
+    } catch (err) {
+      console.warn('[telegram] approval not resumed:', err instanceof Error ? err.message : err)
+      await telegram.sendMessage(bot.token, chatId, 'That request has expired. Ask again.')
     }
     return
   }

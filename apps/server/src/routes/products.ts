@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { fetchImages } from '@omni/connectors'
 import {
   and,
+  createProduct,
   type Db,
   eq,
   getProduct,
@@ -46,14 +47,7 @@ export function productRoutes({ db }: { db: Db }) {
   app.get('/summary', async (c) => c.json(await productsSummary(db)))
 
   app.post('/', can('create', 'Product'), zValidator('json', createProductBody), async (c) => {
-    const { variants, ...product } = c.req.valid('json')
-    const id = await db.transaction(async (tx) => {
-      const [created] = await tx.insert(products).values(product).returning({ id: products.id })
-      if (!created) throw new Error('product insert failed')
-      await tx.insert(productVariants).values(variants.map((v) => ({ ...v, productId: created.id })))
-      return created.id
-    })
-    return c.json(await getProduct(db, id), 201)
+    return c.json(await createProduct(db, c.req.valid('json')), 201)
   })
 
   // A spreadsheet of products (setup's "Add products"). Photos are fetched a few at a time.

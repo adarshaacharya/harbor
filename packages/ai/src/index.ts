@@ -8,7 +8,7 @@ import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mast
 import { PostgresStore } from '@mastra/pg'
 import { getAgentCached, getDb } from '@omni/db'
 import { env } from '@omni/env'
-import type { Channel } from '@omni/shared'
+import { type Channel, declinedBecause } from '@omni/shared'
 import {
   type agentMemory,
   agentResource,
@@ -22,7 +22,7 @@ import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
-import { photoReaderAgent, photoTranscriberAgent } from './photos.ts'
+import { photoReaderAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
@@ -120,6 +120,7 @@ export function getMastra(): Mastra {
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
         photoTranscriber: photoTranscriberAgent,
+        productPhotoReader: productPhotoReaderAgent,
       },
       workflows: {
         runRoutine: runRoutineWorkflow,
@@ -342,8 +343,8 @@ export async function commentReply(comment: CommentContext) {
 
 export type AssistantTurn = ChatTurn
 
-/** One turn of the owner assistant, run as the signed-in teammate. */
-export async function askShopAssistant(history: AssistantTurn[], who: AssistantContext) {
+/** The request context every owner-assistant run gets: who is asking, and which agent they talk to. */
+function assistantRun(who: AssistantContext) {
   const requestContext = new RequestContext<AssistantContext>()
   requestContext.set('userId', who.userId)
   requestContext.set('userName', who.userName)
@@ -352,22 +353,51 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
   requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const key = who.agentKey ?? 'assistant'
-  const result = await getMastra()
-    .getAgentById('shop-assistant')
-    // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
-    .generate(history, { requestContext, maxSteps: 16, memory: memoryFor(key) })
+  // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
+  return { key, options: { requestContext, maxSteps: 16, memory: memoryFor(key) } }
+}
+
+/**
+ * A finished (or paused) owner-assistant run, for chats outside the app (Telegram): its last words, the tools it
+ * used, and the tool call waiting for the owner's OK, if it paused for one.
+ */
+async function assistantReply(key: string, result: Awaited<ReturnType<Agent['generate']>>) {
   await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
   const text = result.steps
     .map((s) => s.text?.trim())
     .filter(Boolean)
     .at(-1)
   const calls = result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload))
+  const paused =
+    result.finishReason === 'suspended' ? (result.suspendPayload as { toolName?: string; args?: unknown }) : null
   return {
     text: (text ?? result.text).trim(),
     tools: calls.map((c) => c.toolName),
     // A change previewed but not yet confirmed: the app shows Go ahead / Cancel buttons.
     needsConfirmation: calls.some((c) => (c.args as { confirmed?: boolean } | undefined)?.confirmed === false),
+    waiting:
+      paused && result.runId ? { runId: result.runId, toolName: paused.toolName ?? '', args: paused.args } : null,
   }
+}
+
+/** One turn of the owner assistant, run as the signed-in teammate. */
+export async function askShopAssistant(history: AssistantTurn[], who: AssistantContext) {
+  const { key, options } = assistantRun(who)
+  const result = await getMastra().getAgentById('shop-assistant').generate(history, options)
+  return assistantReply(key, result)
+}
+
+/** The owner's Approve or Decline (with what to change) on a tool call a run paused for; the run carries on. */
+export async function answerShopAssistant(
+  who: AssistantContext,
+  answer: { runId: string; approved: boolean; reason?: string },
+) {
+  const { key, options } = assistantRun(who)
+  const agent = getMastra().getAgentById('shop-assistant')
+  const result = answer.approved
+    ? await agent.approveToolCallGenerate({ ...options, runId: answer.runId })
+    : await agent.declineToolCallGenerate({ ...options, runId: answer.runId, reason: declinedBecause(answer.reason) })
+  return assistantReply(key, result)
 }
 
 /** "Ask your shop", streamed: text, thinking and tool calls as they happen (see the /assistant/stream route). */

@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import {
+  Camera,
   ChevronDown,
   ChevronRight,
   ExternalLink,
@@ -56,6 +57,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { openAssistant } from '@/features/assistant/open'
 import { sheetStatus, sourceWord } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
@@ -223,11 +225,22 @@ export function Products() {
           ) : (
             canCreate &&
             !brandNew && (
-              <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
-                <Plus data-icon="inline-start" />
-                <span className="md:hidden">Add</span>
-                <span className="max-md:hidden">Add product</span>
-              </Button>
+              <>
+                {/* The Operations agent drafts it from photos the owner attaches; they approve the card. */}
+                <Button
+                  variant="outline"
+                  onClick={() => openAssistant('Add this product. Price and stock: ')}
+                  className="max-md:h-10"
+                >
+                  <Camera data-icon="inline-start" />
+                  From photos
+                </Button>
+                <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
+                  <Plus data-icon="inline-start" />
+                  <span className="md:hidden">Add</span>
+                  <span className="max-md:hidden">Add product</span>
+                </Button>
+              </>
             )
           )
         }

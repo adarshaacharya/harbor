@@ -1,4 +1,4 @@
-import { LOW_STOCK, type ProductsSummary, type TablePage, type TableQuery } from '@omni/shared'
+import { LOW_STOCK, type NewProduct, type ProductsSummary, type TablePage, type TableQuery } from '@omni/shared'
 import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { products, productVariants } from './schema.ts'
@@ -52,6 +52,18 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
       .filter((v) => v.productId === p.id)
       .map((v) => ({ id: v.id, label: v.label, sku: v.sku, price: v.price, stock: v.stock })),
   }))
+}
+
+/** A product added here (the Products page, or the Operations agent after the owner's OK), with its sizes. */
+export async function createProduct(db: Db, body: NewProduct) {
+  const { variants, ...product } = body
+  const id = await db.transaction(async (tx) => {
+    const [created] = await tx.insert(products).values(product).returning({ id: products.id })
+    if (!created) throw new Error('product insert failed')
+    await tx.insert(productVariants).values(variants.map((v) => ({ ...v, productId: created.id })))
+    return created.id
+  })
+  return getProduct(db, id)
 }
 
 export async function listProducts(db: Db, limit = 2000) {

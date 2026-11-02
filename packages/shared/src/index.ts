@@ -339,6 +339,20 @@ export const createProductBody = z.object({
   variants: z.array(variantInput).min(1).max(100),
 })
 
+/**
+ * What the agent reads when the owner declines a tool call it asked to run: plainly the owner's answer, so it
+ * changes what they said and asks again, rather than taking it for an error.
+ */
+export function declinedBecause(said?: string) {
+  const words = said?.trim()
+  return words
+    ? `The owner declined this and said: "${words}". Change what they asked and call the tool again for their OK.`
+    : 'The owner declined this. Ask them what to change.'
+}
+
+/** A new product as the server saves it, defaults filled in. */
+export type NewProduct = z.output<typeof createProductBody>
+
 export const updateProductBody = z
   .object({
     name: z.string().trim().min(1).max(200),

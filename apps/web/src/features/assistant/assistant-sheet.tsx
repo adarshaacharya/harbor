@@ -43,6 +43,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { useAgents } from '@/features/agents/use-agents'
 import { assistantChatsQuery, deleteAssistantChat, fetchAssistantChat, uploadAssistantFile } from '@/lib/api'
+import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { onOpenAssistant } from './open'
@@ -556,53 +557,3 @@ function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id:
  * A connector tool on "Ask me" waiting for the owner: what it would do, with Approve and Decline. The answer goes
  * back with the chat and the server carries on (or tells the assistant it was declined).
  */
-function ToolApprovals({
-  message,
-  onAnswer,
-}: {
-  message: UIMessage
-  onAnswer: (answer: { id: string; approved: boolean; reason?: string }) => void
-}) {
-  const waiting = message.parts.filter(
-    (p): p is Extract<typeof p, { state: 'approval-requested' }> =>
-      isToolPart(p) && (p as { state?: string }).state === 'approval-requested',
-  )
-  if (waiting.length === 0) return null
-  return (
-    <div className="flex flex-col gap-2">
-      {waiting.map((part) => {
-        const name = toolName(part as Parameters<typeof toolName>[0])
-        const [connector, ...rest] = name.split('_')
-        const input = JSON.stringify(part.input ?? {}, null, 1)
-        return (
-          <div
-            key={part.approval.id}
-            className="flex flex-col gap-2 rounded-[10px] border border-ai/30 bg-ai-soft/50 p-3"
-          >
-            <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-              <ShieldQuestion className="size-3.5 text-ai" />
-              Allow {connector} to {rest.join(' ').replaceAll('_', ' ')}?
-            </span>
-            {input !== '{}' && (
-              <pre className="max-h-32 overflow-auto rounded-md bg-background px-2.5 py-2 text-xs whitespace-pre-wrap text-muted-foreground">
-                {input}
-              </pre>
-            )}
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => onAnswer({ id: part.approval.id, approved: true })}>
-                Approve
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => onAnswer({ id: part.approval.id, approved: false, reason: 'The owner declined.' })}
-              >
-                Decline
-              </Button>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}

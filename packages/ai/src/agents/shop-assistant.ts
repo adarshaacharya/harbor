@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import { createTool } from '@mastra/core/tools'
+import { activeStore } from '@omni/connectors'
 import {
   aiSettings,
   and,
@@ -7,6 +8,7 @@ import {
   clearAiSettingsCache,
   confirmOrder,
   conversations,
+  createProduct,
   type Db,
   eq,
   fulfillOrder,
@@ -29,12 +31,14 @@ import {
   sql,
   syncedVariantIds,
 } from '@omni/db'
-import { formatMoney, parseCsv, QUEUES, type SendMessageJob } from '@omni/shared'
+import { formatMoney, parseCsv, QUEUES, type SendMessageJob, UPLOAD_PATH } from '@omni/shared'
 import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
+import { saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 import { AGENT_MEMORY_RULES, agentMemory } from '../agent-memory.ts'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
+import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
@@ -725,6 +729,105 @@ const matchPayout = createTool({
   },
 })
 
+const MAX_DRAFT_PHOTOS = 4
+
+const draftProduct = createTool({
+  id: 'draft-product',
+  description:
+    'The owner sent photos of a new product to sell: draft it from 1–4 photos of that one product (in data/inbox/). ' +
+    'Returns a name, description, category and what the photos show, the photos saved for the product, and what ' +
+    'similar products of the shop cost. It never sets a price or stock: take those from the owner’s words, or ask ' +
+    '(you may offer the similar products’ prices as a suggestion). Then call create-product, which asks the owner to ' +
+    'approve it.',
+  inputSchema: z.object({
+    photos: z
+      .array(z.string().regex(/^data\/inbox\/[\w.-]{1,80}\.(png|jpe?g|webp|gif)$/i, 'An image in data/inbox/'))
+      .min(1)
+      .max(MAX_DRAFT_PHOTOS),
+  }),
+  execute: async ({ photos }, context) => {
+    if (!allowed(context, 'create', 'Product'))
+      return { ok: false, error: 'You do not have permission to add products' }
+    if (!context.requestContext) return { ok: false, error: 'No sandbox for this chat' }
+    const db = getDb()
+    // A synced store owns the catalogue: a product made here would be its own, apart from the store's.
+    if (await activeStore(db)) {
+      return {
+        ok: false,
+        error: 'Products come from the connected store, so add it there; it shows here after the next sync.',
+      }
+    }
+    try {
+      const files = await Promise.all(
+        photos.map(async (path) => new Uint8Array(await readSandboxFile(context.requestContext as never, path))),
+      )
+      const images = files.flatMap((bytes) => {
+        const mimeType = sniffImage(bytes)
+        return mimeType ? [{ bytes, mimeType }] : []
+      })
+      if (images.length < files.length) return { ok: false, error: 'One of those files isn’t a photo' }
+      const categories = (
+        await rows<{ category: string }>(
+          sql`select distinct category from products where category is not null and active order by category limit 60`,
+        )
+      ).map((r) => r.category)
+      const draft = await draftProductFromPhotos(db, images, categories)
+      if (!draft.sameProduct) {
+        return { ok: false, error: 'These photos look like different products. Ask the owner which belong together.' }
+      }
+      const saved = await Promise.all(images.map((img) => saveUpload(img.bytes, img.mimeType)))
+      const similar = draft.category
+        ? await rows<{ name: string; price: number }>(sql`
+            select p.name, min(v.price)::float as price from products p join product_variants v on v.product_id = p.id
+            where p.active and lower(p.category) = lower(${draft.category}) group by p.id order by p.created_at desc limit 5`)
+        : []
+      const { currency } = await getWorkspace(db)
+      return {
+        ok: true,
+        draft,
+        images: saved,
+        currency,
+        similarPrices: similar.map((p) => `${p.name}: ${formatMoney(p.price, currency)}`),
+      }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Could not read the photos' }
+    }
+  },
+})
+
+const createProductTool = createTool({
+  id: 'create-product',
+  description:
+    'Add a product to the catalogue, after draft-product and with the price and stock the owner gave. The owner sees ' +
+    'it as a card and approves or declines it (a decline may say what to change: fix that and call again).',
+  inputSchema: z.object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000).optional(),
+    category: z.string().trim().max(60).optional(),
+    images: z.array(z.string().regex(UPLOAD_PATH)).min(1).max(MAX_DRAFT_PHOTOS).describe('images from draft-product'),
+    variants: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1).max(80).describe('A size or colour, or "Default" when it has none'),
+          price: z.number().positive().max(10_000_000).describe('From the owner'),
+          stock: z.number().int().min(0).max(100_000).describe('From the owner'),
+        }),
+      )
+      .min(1)
+      .max(30),
+  }),
+  requireApproval: true,
+  execute: async (input, context) => {
+    if (!allowed(context, 'create', 'Product'))
+      return { ok: false, error: 'You do not have permission to add products' }
+    const db = getDb()
+    const { currency } = await getWorkspace(db)
+    const product = await createProduct(db, { ...input, currency, active: true })
+    if (!product) return { ok: false, error: 'Could not add the product' }
+    return { ok: true, done: `${product.name} added.`, link: `/products/${product.id}` }
+  },
+})
+
 const returnReceived = createTool({
   id: 'return-received',
   description:
@@ -840,6 +943,7 @@ export function shopAssistant(database: Db = getDb()) {
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, AI switch, messaging a customer, routines): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then apply-changes with confirmed=false: its checked preview shows the owner every change, so do not write your own table of new values. After their yes in the next message, call apply-changes with just confirmed=true: it applies exactly the list they saw, so do not run the script again. One or two changes: use update-price or update-stock.',
+        'When the owner sends photos of a new product to sell: draft-product with those photos, take its price and stock (per size or colour) from their words or ask for them, then create-product; they approve it on a card. One message of photos is one product.',
         'When the owner sends a payout statement (a courier’s cash-on-delivery payout, a wallet’s settlement) or asks who still owes money: read it in the sandbox, write out/payout.csv (ref, amount, fee) and preview it with match-payout; after their yes, apply it with confirmed=true. For “how much do couriers owe me?”, query the orders sent and not paid, by courier.',
         await shopDataGuide(database, shop.timezone),
         waitingChange(String(requestContext.get('userId') ?? '')),
@@ -884,6 +988,8 @@ export function shopAssistant(database: Db = getDb()) {
       changeRoutine: changeRoutineTool,
       returnReceived,
       matchPayout,
+      draftProduct,
+      createProduct: createProductTool,
     },
   })
 }
