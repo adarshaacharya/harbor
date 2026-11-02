@@ -3,7 +3,6 @@ import {
   describeTrigger,
   FOLLOW_UP_CONDITIONS,
   FOLLOW_UP_STOPS,
-  isOrderEvent,
   type JobDraftItem,
   ROUTINE_EVENTS,
   ROUTINE_EVERY_HOURS,
@@ -70,8 +69,6 @@ const formSchema = z
     maxMessages: number,
     giveUpAfterDays: number,
     cooldownDays: number,
-    onlyIf: z.array(z.string()),
-    stopWhen: z.array(z.string()),
   })
   .superRefine((v, ctx) => {
     if (v.when === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(v.date)) {
@@ -102,7 +99,9 @@ export function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
   const inDays = f.firstAfterHours >= 24 && f.firstAfterHours % 24 === 0
   return {
     name: source?.name ?? '',
-    instructions: source?.instructions ?? '',
+    instructions: source?.followUp
+      ? withOldChoices(source.instructions, source.followUp)
+      : (source?.instructions ?? ''),
     kind: source?.followUp ? 'follow_up' : 'report',
     when: t?.type ?? 'daily',
     time: t && 'time' in t ? t.time : t?.type === 'once' ? (t.at.split('T')[1] ?? '09:00') : '09:00',
@@ -121,9 +120,23 @@ export function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
     maxMessages: String(f.maxMessages),
     giveUpAfterDays: String(f.giveUpAfterDays),
     cooldownDays: String(f.cooldownDays),
-    onlyIf: f.onlyIf,
-    stopWhen: f.stopWhen,
   }
+}
+
+/**
+ * Jobs saved with the old "Only if" / "Done when" choices: those become sentences in the goal, so editing one
+ * keeps what it did, now in words the AI reads.
+ */
+function withOldChoices(instructions: string, f: RoutineFollowUp) {
+  const only = f.onlyIf.map((c) => FOLLOW_UP_CONDITIONS[c]?.label.toLowerCase()).filter(Boolean)
+  const stops = f.stopWhen.map((c) => FOLLOW_UP_STOPS[c]?.label.toLowerCase()).filter(Boolean)
+  return [
+    instructions.trim(),
+    only.length ? `Only if ${only.join(' and ')}.` : '',
+    stops.length ? `Stop when ${stops.join(' or ')}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 function triggerOf(v: FormValues): RoutineTrigger {
@@ -135,9 +148,6 @@ function triggerOf(v: FormValues): RoutineTrigger {
   return { type: 'daily', time: v.time, ...zone }
 }
 
-/** Checks and stops that make sense for the event (order ones only for order events). */
-const fits = (event: string, item: { order: boolean }) => !item.order || isOrderEvent(event)
-
 function followUpOf(v: FormValues): RoutineFollowUp {
   return {
     firstAfterHours: Number(v.firstAfter) * (v.firstUnit === 'days' ? 24 : 1),
@@ -145,12 +155,9 @@ function followUpOf(v: FormValues): RoutineFollowUp {
     maxMessages: Number(v.maxMessages),
     giveUpAfterDays: Number(v.giveUpAfterDays),
     cooldownDays: Number(v.cooldownDays),
-    onlyIf: v.onlyIf.filter((k) =>
-      fits(v.event, FOLLOW_UP_CONDITIONS[k as keyof typeof FOLLOW_UP_CONDITIONS]),
-    ) as RoutineFollowUp['onlyIf'],
-    stopWhen: v.stopWhen.filter((k) =>
-      fits(v.event, FOLLOW_UP_STOPS[k as keyof typeof FOLLOW_UP_STOPS]),
-    ) as RoutineFollowUp['stopWhen'],
+    // When it applies and when to stop are the goal's own words now; the AI judges them each time.
+    onlyIf: [],
+    stopWhen: [],
   }
 }
 
@@ -244,13 +251,9 @@ export function Preview({ v, zone }: { v: FormValues; zone: string }) {
   const { nameOf } = useAgents()
   const followUp = v.kind === 'follow_up'
   const event = ROUTINE_EVENTS[v.event as RoutineEvent] ?? ''
-  const fitting = <T extends { label: string; order: boolean }>(all: Record<string, T>, keys: string[]) =>
-    keys.flatMap((k) => (all[k] && fits(v.event, all[k]) ? [all[k].label.toLowerCase()] : []))
-  const only = fitting(FOLLOW_UP_CONDITIONS, v.onlyIf)
-  const stops = fitting(FOLLOW_UP_STOPS, v.stopWhen)
   const steps: { icon: typeof Bot; title: string; detail?: string; ai?: boolean }[] = followUp
     ? [
-        { icon: Zap, title: event, detail: only.length ? `Only if ${only.join(' and ')}` : undefined },
+        { icon: Zap, title: event },
         {
           icon: Hourglass,
           title: v.event === 'restock.requested' ? 'Waits until it’s back in stock' : `Waits ${after(v)}`,
@@ -263,8 +266,8 @@ export function Preview({ v, zone }: { v: FormValues; zone: string }) {
         },
         {
           icon: Flag,
-          title: stops.length ? `Stops when ${stops.join(', ')}` : 'Stops when the AI sees it’s done',
-          detail: stops.length ? 'Or as soon as the AI sees it’s done.' : undefined,
+          title: 'Stops when the AI sees it’s done',
+          detail: 'Or right away if the order is cancelled, or paid when it was about payment.',
         },
         {
           icon: Bell,
@@ -579,25 +582,9 @@ export function RoutineForm({
                       />
                     )}
                   </form.AppField>
-                  {Object.values(FOLLOW_UP_CONDITIONS).some((c) => fits(event, c)) && (
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs text-muted-foreground">Only if</span>
-                      <form.Field name="onlyIf">
-                        {(field) => (
-                          <Chips
-                            options={Object.entries(FOLLOW_UP_CONDITIONS)
-                              .filter(([, c]) => fits(event, c))
-                              .map(([key, c]) => [key, c.label])}
-                            value={field.state.value}
-                            onChange={field.handleChange}
-                          />
-                        )}
-                      </form.Field>
-                    </div>
-                  )}
                 </Step>
 
-                <Step n={2} title="The goal" hint="The AI messages them in their chat until this is done.">
+                <Step n={2} title="The goal" hint="In your words: what to do, when it applies and when to stop.">
                   <form.AppField name="instructions">
                     {(field) => (
                       <>
@@ -605,7 +592,7 @@ export function RoutineForm({
                           label="Goal"
                           className="[&>label]:sr-only"
                           minRows={4}
-                          placeholder="Get {order} paid. Remind {customer} kindly and send the payment details."
+                          placeholder="Only for cash on delivery orders: remind {customer} kindly to keep the cash ready for {order}. Stop once it’s paid or sent."
                         />
                         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           Insert
@@ -625,21 +612,7 @@ export function RoutineForm({
                   </form.AppField>
                 </Step>
 
-                <Step n={3} title="Done when" hint="It also stops as soon as the AI sees the goal is done.">
-                  <form.Field name="stopWhen">
-                    {(field) => (
-                      <Chips
-                        options={Object.entries(FOLLOW_UP_STOPS)
-                          .filter(([, c]) => fits(event, c))
-                          .map(([key, c]) => [key, c.label])}
-                        value={field.state.value}
-                        onChange={field.handleChange}
-                      />
-                    )}
-                  </form.Field>
-                </Step>
-
-                <Step n={4} title="How hard to try" hint="The AI picks the moment; these are its limits.">
+                <Step n={3} title="How hard to try" hint="The AI picks the moment; these are its limits.">
                   <div className="flex flex-wrap gap-1.5">
                     {(Object.keys(PACES) as (keyof typeof PACES)[]).map((key) => (
                       <Chip

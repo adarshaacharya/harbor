@@ -268,7 +268,7 @@ const salesConfig = {
     const goalRules = goal
       ? [
           `GOAL STEP: you are working on this goal on your own, not answering a new message: "${goal.objective}". This would be message ${goal.attempt} of at most ${goal.maxAttempts}. The last user turn is a note about the goal, not the customer's words.`,
-          'Read the chat, then do exactly one of these:',
+          'Read the chat. If the goal says when it applies (for example only cash on delivery orders, or only people who never ordered), check that first with your tools (check-orders shows how they pay and whether it is paid): if it does not apply, call goal-give-up saying why. Then do exactly one of these:',
           '- Write ONE short, warm message to the customer that moves the goal forward (use your tools, e.g. send-payment-link, check-orders, search-products). No pressure and no repeating everything.',
           '- Call goal-done if it is already reached or no longer needed (paid, chose cash on delivery, cancelled, bought elsewhere).',
           '- Call goal-wait if messaging now would be wrong (they said when they will act, or a teammate is handling it).',

@@ -444,6 +444,8 @@ const orderView = z.object({
   items: z.array(z.string()),
   total: z.string(),
   payment: z.string(),
+  /** How they chose to pay, as the order says (e.g. "Cash on delivery", "eSewa"). */
+  paymentMethod: z.string().nullable().optional(),
   deliveryTown: z.string().nullable(),
   placedAt: z.string(),
   cancelReason: z.string().nullable(),
@@ -468,6 +470,7 @@ const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer
       : o.paymentStatus === 'partial'
         ? `${formatMoney(o.amountPaid, o.currency)} paid, ${formatMoney(o.total - o.amountPaid, o.currency)} still due`
         : 'not paid yet',
+  paymentMethod: o.paymentMethod,
   deliveryTown: o.city,
   placedAt: o.createdAt.slice(0, 10),
   tracking:

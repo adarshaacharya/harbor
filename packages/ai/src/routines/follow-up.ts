@@ -1,5 +1,5 @@
 import { and, eq, getDb, goals, gt, routineRuns, routines, sql, startGoal } from '@omni/db'
-import { type FollowUpCondition, isOrderEvent, type RoutineEvent } from '@omni/shared'
+import { type FollowUpCondition, type FollowUpStop, isOrderEvent, type RoutineEvent } from '@omni/shared'
 
 type Routine = typeof routines.$inferSelect
 
@@ -71,6 +71,13 @@ async function chatSubject(conversationId: string): Promise<Subject | undefined>
   return { conversationId, contactId: c.contact_id, customer: c.customer, optedOut: c.opted_out, ordered: c.ordered }
 }
 
+/** Stops code keeps for every order follow-up: nobody is chased about a cancelled order, or for money already paid. */
+const autoStops = (order: NonNullable<Subject['order']>): FollowUpStop[] => [
+  'cancelled',
+  ...(order.unpaid ? (['paid'] as const) : []),
+]
+
+/** Jobs saved with the old fixed "Only if" choices still check them; new ones say it in their own words. */
 const CHECKS: Record<FollowUpCondition, (s: Subject) => boolean> = {
   pays_online: (s) => Boolean(s.order?.paysOnline),
   cash_on_delivery: (s) => Boolean(s.order?.cod),
@@ -159,6 +166,9 @@ export async function startFollowUp(
     if (recent) return skip(`Already followed up with them in the last ${plan.cooldownDays} days`)
   }
 
+  // Safety stops, whatever the job says: a cancelled order, and the money arriving when it was unpaid at the start.
+  // When the job applies and when else to stop are its own words, judged by the AI at each step.
+  const stops = new Set<FollowUpStop>([...plan.stopWhen, ...(subject.order ? autoStops(subject.order) : [])])
   const first = new Date(Date.now() + plan.firstAfterHours * HOUR)
   const goal = await startGoal(db, {
     kind: 'routine',
@@ -167,7 +177,7 @@ export async function startFollowUp(
     conversationId: subject.conversationId,
     contactId: subject.contactId,
     orderId: subject.order?.id ?? null,
-    stopWhen: plan.stopWhen,
+    stopWhen: [...stops],
     nextCheckAt: first,
     maxAttempts: plan.maxMessages,
     gapHours: plan.gapHours,

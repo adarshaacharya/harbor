@@ -172,8 +172,8 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       gapHours: 20,
       maxMessages: 2,
       giveUpAfterDays: 3,
-      onlyIf: ['pays_online', 'unpaid'],
-      stopWhen: ['paid', 'cancelled'],
+      onlyIf: [],
+      stopWhen: [],
       cooldownDays: 0,
     },
     toolsets: [],
@@ -181,7 +181,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox'],
     installed: true,
     instructions:
-      'Get {order} paid online. Remind the customer kindly with the payment link. If they would rather pay cash on delivery or cancel, settle the order that way.',
+      'Only for an order the customer chose to pay online and has not paid yet (check-orders shows how they pay); otherwise give up, it is not for this order. Get {order} paid online: remind the customer kindly with the payment link. If they would rather pay cash on delivery or cancel, settle the order that way.',
   },
   {
     key: 'check-cod-orders',
@@ -193,8 +193,8 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       gapHours: 6,
       maxMessages: 2,
       giveUpAfterDays: 2,
-      onlyIf: ['cash_on_delivery', 'unpaid'],
-      stopWhen: ['paid', 'cancelled', 'fulfilled'],
+      onlyIf: [],
+      stopWhen: [],
       cooldownDays: 0,
     },
     toolsets: [],
@@ -202,7 +202,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox'],
     installed: true,
     instructions:
-      'Before {order} is sent, confirm the delivery details with the customer: address, phone number and a good time. If they want to cancel, give up and say why, so a teammate can handle it.',
+      'Only for a cash on delivery order that is not paid yet; otherwise give up. Before {order} is sent, confirm the delivery details with the customer: address, phone number and a good time. Done once it is sent. If they want to cancel, give up and say why, so a teammate can handle it.',
   },
   {
     key: 'back-in-stock',
@@ -234,8 +234,8 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       gapHours: 20,
       maxMessages: 1,
       giveUpAfterDays: 2,
-      onlyIf: ['never_ordered'],
-      stopWhen: ['replied'],
+      onlyIf: [],
+      stopWhen: [],
       cooldownDays: 30,
     },
     toolsets: [],
@@ -243,7 +243,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox'],
     installed: false,
     instructions:
-      'Gently follow up on what the customer was interested in, once, and help them decide. Give up if they were not shopping.',
+      'Only for someone who has never ordered; otherwise give up. Gently follow up on what the customer was interested in, once, and help them decide. Done if they already wrote back. Give up if they were not shopping.',
   },
   {
     key: 'after-delivery',
