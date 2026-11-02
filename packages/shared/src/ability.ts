@@ -20,6 +20,8 @@ export type Subject =
   | 'Contact'
   | 'Broadcast'
   | 'Report'
+  /** The Money page: owners and admins only. */
+  | 'Money'
   | { __type: 'CannedResponse'; createdByUserId: string | null }
 
 export type AppAbility = MongoAbility<[Action, Subject]>

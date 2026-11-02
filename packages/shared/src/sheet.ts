@@ -3,6 +3,13 @@
  * (rows from the Sheets API, read every 15 minutes).
  */
 
+/** One CSV cell for a download; leading = + - @ are escaped so spreadsheet apps don't run them as formulas. */
+export function csvCell(value: unknown) {
+  const text = value === null || value === undefined ? '' : String(value)
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
+  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+}
+
 /** RFC 4180 CSV: quoted fields, doubled quotes, commas and line breaks inside quotes. Also reads semicolons. */
 export function parseCsv(text: string): string[][] {
   const clean = text.replace(/^﻿/, '')

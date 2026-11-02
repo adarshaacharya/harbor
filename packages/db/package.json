@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
-    "secrets:rotate": "tsx --env-file-if-exists=../../.env src/rotate-secrets.ts"
+    "secrets:rotate": "tsx --env-file-if-exists=../../.env src/rotate-secrets.ts",
+    "check:money": "tsx --env-file-if-exists=../../.env checks/money.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",

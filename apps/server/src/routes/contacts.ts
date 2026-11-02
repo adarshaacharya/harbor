@@ -36,6 +36,7 @@ import {
   type ContactListItem,
   contactListQuery,
   createContactBody,
+  csvCell,
   importContactsBody,
   normalizePhone,
   parseTableQuery,
@@ -109,13 +110,6 @@ async function findExisting(db: Db, phone: string | null, email: string | undefi
 async function addWhatsAppIdentity(db: Db, contactId: string, phone: string | null) {
   if (!phone) return
   await db.insert(contactIdentities).values({ contactId, channel: 'whatsapp', externalId: phone }).onConflictDoNothing()
-}
-
-const csvCell = (value: unknown) => {
-  const text = value === null || value === undefined ? '' : String(value)
-  // Leading = + - @ would run as a formula in spreadsheet apps.
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 export function contactRoutes({ db }: { db: Db }) {

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/command'
 import { useSearch } from '@/context/search-provider'
 import { useTheme } from '@/context/theme-provider'
+import { useAbility } from '@/hooks/use-ability'
 import { sidebarData } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
 
@@ -19,6 +20,7 @@ export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
+  const ability = useAbility()
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -37,6 +39,7 @@ export function CommandMenu() {
           {sidebarData.navGroups.map((group) => (
             <CommandGroup key={group.title} heading={group.title}>
               {group.items.map((navItem, i) => {
+                if ('can' in navItem && navItem.can && !ability.can(...navItem.can)) return null
                 if (navItem.url)
                   return (
                     <CommandItem

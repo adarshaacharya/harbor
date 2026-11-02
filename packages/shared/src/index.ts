@@ -339,6 +339,72 @@ export const createProductBody = z.object({
   variants: z.array(variantInput).min(1).max(100),
 })
 
+/** The Money page's period picker. */
+export const MONEY_PERIODS = ['this-month', 'last-month', '3-months'] as const
+export type MoneyPeriodKey = (typeof MONEY_PERIODS)[number]
+
+/** Who still holds money for orders: a courier, the customer (cash on delivery, not sent yet), or an online payment. */
+export type ToCollect = { source: string; currency: string; orders: number; amount: number; oldestDays: number }
+
+export type MoneyIn = {
+  kind: 'payout' | 'online' | 'marked'
+  /** Payout id, or the order number for a single payment. */
+  id: string
+  at: string
+  /** Who paid: "Pathao", "Khalti", or the teammate who marked it paid. */
+  source: string
+  orders: number
+  collected: number
+  fees: number
+  net: number
+  currency: string
+  orderNumber: number | null
+}
+
+export type MoneyOut = {
+  kind: 'fee' | 'refund'
+  at: string
+  source: string
+  amount: number
+  currency: string
+  orderNumber: number | null
+}
+
+/** One order still to be paid, under a "to collect" line. */
+export type ToCollectOrder = {
+  number: number
+  customer: string
+  due: number
+  currency: string
+  since: string
+  days: number
+  tracking: string | null
+}
+
+/** The Money page for one period, in the shop's currency. */
+export type MoneyOverview = {
+  currency: string
+  /** In the shop's currency; money in other currencies (a store selling in USD) is in `otherCurrencies`. */
+  totals: { toCollect: number; received: number; fees: number; refunds: number }
+  otherCurrencies: Partial<Record<'toCollect' | 'received' | 'fees' | 'refunds', Record<string, number>>>
+  toCollect: ToCollect[]
+  received: MoneyIn[]
+  out: MoneyOut[]
+}
+
+/** One payout as its statement: every line, matched to an order or not. */
+export type PayoutDetail = {
+  id: string
+  at: string
+  source: string
+  reference: string | null
+  currency: string
+  paid: number
+  fees: number
+  ordersPaid: number
+  lines: { ref: string; amount: number; fee: number; orderNumber: number | null; status: string }[]
+}
+
 /** What the owner reads on an approval card: a title, photos, changes as old → new, and notes. */
 export type ApprovalCard = {
   title: string

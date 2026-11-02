@@ -1,3 +1,4 @@
+import type { Action, Subject } from '@omni/shared/ability'
 import type { LinkProps } from '@tanstack/react-router'
 
 type BaseNavItem = {
@@ -9,6 +10,8 @@ type BaseNavItem = {
 type NavLink = BaseNavItem & {
   url: LinkProps['to'] | (string & {})
   items?: never
+  /** Shown only to people allowed to do this (e.g. owners and admins for Money). */
+  can?: [Action, Subject]
 }
 
 type NavCollapsible = BaseNavItem & {

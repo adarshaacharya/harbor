@@ -7,6 +7,17 @@ sidebar:
 
 Couriers and wallets collect money for your orders and pay you later, minus their fees. The Operations agent checks their statements for you, so you know who paid and who still owes you.
 
+## The Money page
+
+**Money** in the sidebar (owners and admins) shows your cash for this month, last month or the last 3 months:
+
+- **To collect:** orders not paid yet, by who holds the money: each courier, orders not sent yet, or online payments still waiting. The oldest is marked when it's over a week. Tap a line for its orders.
+- **Received:** payouts, online payments and orders marked paid. Tap a payout to see every line of its statement: which order it paid, the fee, and lines that matched no order.
+- **Fees and refunds:** what couriers and wallets kept, and refunds you approved.
+- **For your accountant:** downloads the period's money in and out as a CSV that opens in Excel or Google Sheets.
+
+Money in another currency (a store selling in USD) is shown apart from your shop's currency, never added to it.
+
 ## Check a payout
 
 1. Download the statement from the courier's or wallet's dashboard (Excel, CSV or PDF), or take a clear photo of a printed one.

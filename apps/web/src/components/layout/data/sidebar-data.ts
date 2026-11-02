@@ -9,6 +9,7 @@ import {
   Settings,
   ShoppingBag,
   Users,
+  Wallet,
 } from 'lucide-react'
 import type { SidebarData } from '../types'
 
@@ -21,6 +22,7 @@ export const sidebarData: SidebarData = {
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },
+        { title: 'Money', url: '/money', icon: Wallet, can: ['read', 'Money'] },
         { title: 'Products', url: '/products', icon: Package },
         { title: 'Customers', url: '/customers', icon: Users },
         { title: 'Broadcasts', url: '/broadcasts', icon: Megaphone },

@@ -1,13 +1,20 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
+import { useAbility } from '@/hooks/use-ability'
 import { cn } from '@/lib/utils'
 import { sidebarData } from './data/sidebar-data'
 import type { NavLink } from './types'
 import { type NavSource, useNavBadges, useNavLive, useNavSources } from './use-nav-badges'
 import { UserMenu } from './user-menu'
 
-const mainItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
+const allItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
+
+/** The nav items this person may open. */
+function useMainItems() {
+  const ability = useAbility()
+  return allItems.filter((item) => !item.can || ability.can(...item.can))
+}
 
 function RailItem({
   item,
@@ -80,6 +87,7 @@ export function AppRail() {
   const badges = useNavBadges()
   const live = useNavLive()
   const sources = useNavSources()
+  const mainItems = useMainItems()
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
@@ -109,6 +117,7 @@ export function AppRail() {
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
+  const mainItems = useMainItems()
   // Five fit a phone; broadcasts are reached from the Customers page and reports from Settings there.
   const items = [
     ...mainItems.filter((i) => i.url !== '/broadcasts' && i.url !== '/reports'),

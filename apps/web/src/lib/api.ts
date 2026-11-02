@@ -80,6 +80,8 @@ import type {
   MessageItem,
   MessageTemplate,
   ModelPriceBody,
+  MoneyOverview,
+  MoneyPeriodKey,
   NotificationList,
   OnboardingStatus,
   OrderActionBody,
@@ -89,6 +91,7 @@ import type {
   OwnerQuestion,
   PaymentMethodInput,
   PaymentSettings,
+  PayoutDetail,
   PickSheetBody,
   Playbook,
   PlaybookBody,
@@ -124,6 +127,7 @@ import type {
   TableQueryInput,
   TeamMember,
   TelegramStatus,
+  ToCollectOrder,
   TrackingBody,
   UpdateAiSettingsBody,
   UpdateContactBody,
@@ -645,6 +649,22 @@ export const setOrderTracking = (orderId: string, body: TrackingBody) =>
   request<OrderView>(`/orders/${orderId}/tracking`, { method: 'PUT', body: JSON.stringify(body) })
 
 export const markOrderPaid = (orderId: string) => request<OrderView>(`/orders/${orderId}/paid`, { method: 'POST' })
+
+export const moneyQuery = (period: MoneyPeriodKey) =>
+  queryOptions({
+    queryKey: ['money', period],
+    queryFn: () => request<MoneyOverview>(`/money?period=${period}`),
+    placeholderData: keepPreviousData,
+  })
+
+export const toCollectQuery = (source: string) =>
+  queryOptions({
+    queryKey: ['money', 'to-collect', source],
+    queryFn: () => request<ToCollectOrder[]>(`/money/to-collect?source=${encodeURIComponent(source)}`),
+  })
+
+export const payoutQuery = (id: string) =>
+  queryOptions({ queryKey: ['money', 'payout', id], queryFn: () => request<PayoutDetail>(`/money/payouts/${id}`) })
 
 export const reportQuery = (params: ReportQuery) =>
   queryOptions({
