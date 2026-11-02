@@ -1248,6 +1248,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'routine',
   'usage',
   'buying',
+  'setup',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

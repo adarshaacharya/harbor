@@ -16,6 +16,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { catalogRunsQuery, catalogSourceQuery, connectShopifyStore, previewShopifyStore } from '@/lib/api'
 import { SettingsBox } from '../components/content-section'
 import { ActivityFeed, SourceStats } from './activity-feed'
+import { CurrencyWarning } from './currency-warning'
 import { useReplaceConfirm } from './replace-confirm'
 import { SavedOrNew } from './saved-source'
 import { Preview } from './sheet-page'
@@ -60,6 +61,7 @@ export function ShopifyPage() {
         (connected ? (
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:gap-10">
             <div className="flex flex-col gap-7">
+              <CurrencyWarning store="Shopify" />
               <SourceStats products={connected.products} />
               <section className="flex flex-col gap-2.5">
                 <h3 className="text-[13px] font-semibold text-foreground">How it syncs</h3>

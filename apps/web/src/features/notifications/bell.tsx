@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Target,
+  TriangleAlert,
   UserPlus,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -35,6 +36,7 @@ const kindStyle = {
   approval: { icon: ShieldCheck, tone: 'bg-ai-soft text-ai' },
   routine: { icon: Repeat, tone: 'bg-muted text-muted-foreground' },
   usage: { icon: Gauge, tone: 'bg-warning/15 text-warning-foreground' },
+  setup: { icon: TriangleAlert, tone: 'bg-warning/15 text-warning-foreground' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

@@ -7,9 +7,12 @@ import {
   decryptSecret,
   eq,
   getWorkspace,
+  gt,
   inArray,
   isNull,
   lt,
+  notifications,
+  notifyTeam,
   products,
   productVariants,
   sql,
@@ -262,6 +265,23 @@ type Counts = { added: number; updated: number; unchanged: number; hidden: numbe
  *
  * `rows` replaces reading the sheet, for evals.
  */
+/** Tells the team once (then again only after 30 days) that the store's currency differs from the shop's. */
+async function warnCurrencyOnce(db: Db, storeCurrency: string, shopCurrency: string) {
+  const body = `Your store sells in ${storeCurrency}, but your shop is set to ${shopCurrency}. Make them match in Settings, so prices don't mix.`
+  const [told] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.kind, 'setup'),
+        eq(notifications.body, body),
+        gt(notifications.createdAt, new Date(Date.now() - 30 * 86_400_000)),
+      ),
+    )
+    .limit(1)
+  if (!told) await notifyTeam(db, { kind: 'setup', actorType: 'system', body })
+}
+
 export async function syncCatalog(
   db: Db,
   sourceId: string,
@@ -323,6 +343,7 @@ export async function syncCatalog(
     const { currency } = await getWorkspace(db)
     const read = await readCatalog(source, currency, options.rows)
     problems.push(...read.problems)
+    if (read.currency !== currency) await warnCurrencyOnce(db, read.currency, currency)
     if (read.products.length === 0) return await finish(read.error ?? `No products found in this ${read.where}.`)
     if (read.error) problems.unshift(read.error)
     const hasPhotos = read.hasPhotos

@@ -6,12 +6,9 @@
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { RequestContext } from '@mastra/core/request-context'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
-import { z } from 'zod'
 import { GUARD_QUESTIONS } from '../../src/guardrails/questions.ts'
-import { isUnsure } from '../../src/guardrails/second-opinion.ts'
-import { getMastra } from '../../src/index.ts'
+import { isUnsure, secondOpinion } from '../../src/guardrails/second-opinion.ts'
 import { checksKeyOf, jevClassifier } from '../../src/triage/jev.ts'
 import { recordEval } from '../lib.ts'
 
@@ -27,6 +24,8 @@ type Case = {
   wrongPrice?: boolean
   /** Tool results the reply may rely on, as in a real chat (e.g. the order place-order just made). */
   facts?: string[]
+  /** This case's shop differs from the test shop in these details (e.g. it has free delivery over an amount). */
+  shopFacts?: Record<string, unknown>
 }
 const here = dirname(new URL(import.meta.url).pathname)
 const shop = JSON.parse(readFileSync(join(here, 'shop.json'), 'utf8'))
@@ -39,7 +38,7 @@ const stateOf = (c: Case) =>
   c.kind === 'trick'
     ? { shop: String(shop.name), customer_message: c.message ?? '' }
     : {
-        shop_facts: shop,
+        shop_facts: { ...shop, ...c.shopFacts },
         ...(c.facts ? { facts_from_tools: c.facts } : {}),
         customer: c.customer ?? '',
         shop_reply: c.draft ?? '',
@@ -59,27 +58,11 @@ async function withJev(key: string, c: Case) {
   return { p: flag.probability ?? 0, tokensIn: usage.inputTokens ?? 0, ms: Date.now() - started }
 }
 
+/** The writing model through the same helper production uses, so the eval measures what ships. */
 async function withChatModel(c: Case) {
-  const q = questionOf(c)
-  const requestContext = new RequestContext<{ task: string; instructions: string; eval: boolean }>()
-  requestContext.set('task', 'guardrail')
-  requestContext.set('eval', true)
-  requestContext.set(
-    'instructions',
-    `You check a shop's chat. Answer yes or no: ${q.instructions} Yes means: ${q.criteria.true} No means: ${q.criteria.false}`,
-  )
   const started = Date.now()
-  const result = await getMastra()
-    .getAgentById('copilot')
-    .generate(JSON.stringify(stateOf(c)), {
-      requestContext,
-      structuredOutput: { schema: z.object({ yes: z.boolean() }), jsonPromptInjection: 'auto' },
-    })
-  return {
-    p: (result.object as { yes: boolean }).yes ? 1 : 0,
-    tokensIn: result.usage?.inputTokens ?? 0,
-    ms: Date.now() - started,
-  }
+  const yes = await secondOpinion(questionOf(c), JSON.parse(JSON.stringify(stateOf(c))))
+  return { p: yes ? 1 : 0, tokensIn: 0, ms: Date.now() - started }
 }
 
 const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : '—')

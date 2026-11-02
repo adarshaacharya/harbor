@@ -4,6 +4,7 @@ import { hasOnlineStore, storeDeliveryReadable } from '@omni/connectors'
 import {
   type AiSettingsRow,
   activeGoals,
+  catalogCurrencyMismatch,
   describeProfile,
   eq,
   getAgentCached,
@@ -148,6 +149,13 @@ async function shopInstructions(settings: AiSettingsRow) {
     const back = hours.opensAt ? ` ${hours.opensAt}` : ' when the shop opens'
     parts.push(
       `The shop is closed right now${hours.opensAt ? ` and the team is back ${hours.opensAt}` : ''}. You can still help. If you hand over, say a teammate will reply${back}.`,
+    )
+  }
+  // A store selling in another currency than the shop's: a fact, so replies never add the two together.
+  const mismatch = await catalogCurrencyMismatch(db, shop.currency)
+  if (mismatch) {
+    parts.push(
+      `Product prices are in ${mismatch.catalogue}, but the shop's other amounts (delivery charges, totals it sets) are in ${mismatch.shop}. Never add amounts in different currencies together: give each with its own currency, and say a teammate will confirm the total.`,
     )
   }
   const { instructions } = await getAgentCached(db, 'sales')

@@ -376,6 +376,8 @@ export const NOTIFICATION_KINDS = [
   'usage',
   /** A customer is ready to buy in a chat the AI isn't handling. */
   'buying',
+  /** Something in the shop's setup needs a fix (e.g. the store's currency differs from the shop's). */
+  'setup',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -415,6 +417,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
       }
     case 'handover':
       return { title: `The AI handed over ${notificationChat(n)}`, body: n.body }
+    case 'setup':
+      return { title: 'Something in your setup needs a look', body: n.body }
     case 'buying':
       return {
         title: `${n.conversation?.contactName ?? 'A customer'} is ready to buy`,
@@ -2407,6 +2411,8 @@ export type CatalogState = {
   source: CatalogSourceItem | null
   /** Sources connected before and switched off, keys kept. */
   saved: CatalogSourceItem[]
+  /** The products' currency when it differs from the shop's, so prices would mix; null when they match. */
+  currencyMismatch: { shop: string; catalogue: string; products: number } | null
 }
 
 /** An input the AI fills in when it calls a custom tool. */

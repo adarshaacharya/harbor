@@ -108,7 +108,8 @@ await inShop(shop.id, async () => {
 
   try {
     made.product = one(
-      await db.insert(products).values({ name: 'Eval Delivery Kurta' }).returning({ id: products.id }),
+      // In the shop's own currency: a store in another currency is its own case (the agent then won't mix them).
+      await db.insert(products).values({ name: 'Eval Delivery Kurta', currency }).returning({ id: products.id }),
     ).id
     await db.insert(productVariants).values({ productId: made.product, label: 'M', price: 2400, stock: 50 })
 

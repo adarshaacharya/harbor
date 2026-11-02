@@ -205,3 +205,18 @@ export async function variantCosts(db: Db, productId: string) {
     .where(eq(productVariants.productId, productId))
   return Object.fromEntries(rows.map((r) => [r.id, r.cost])) as Record<string, number | null>
 }
+
+/**
+ * The catalogue's currency when it differs from the shop's (a store selling in USD for a shop set to NPR): what
+ * the AI would otherwise mix in one message. Null when they match.
+ */
+export async function catalogCurrencyMismatch(db: Db, shopCurrency: string) {
+  const [row] = await db
+    .select({ currency: products.currency, n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(sql`${products.currency} <> ${shopCurrency}`)
+    .groupBy(products.currency)
+    .orderBy(desc(sql`count(*)`))
+    .limit(1)
+  return row ? { shop: shopCurrency, catalogue: row.currency, products: row.n } : null
+}

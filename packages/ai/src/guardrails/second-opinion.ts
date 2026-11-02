@@ -19,39 +19,36 @@ export const isUnsure = (p: number, kind?: string) => {
   return p >= low && p < high
 }
 
-/** The same yes/no question, asked of the shop's writing model; its cost shows as "Guardrail checks". */
-export async function secondOpinion(question: Question, state: unknown) {
+/**
+ * A short reason first, then the answer: asked for a bare true/false (a field named "yes"), models leaned to yes and
+ * flagged correct replies; reasoning one line before answering fixed it.
+ */
+const verdict = z.object({
+  reason: z.string().describe('One line: what in the facts settles it'),
+  answer: z.enum(['yes', 'no']),
+})
+
+async function ask(agentId: 'copilot' | 'decisions', question: Question, state: unknown) {
   const requestContext = new RequestContext<{ task: string; instructions: string }>()
   requestContext.set('task', 'guardrail')
   requestContext.set(
     'instructions',
-    `You check a shop's chat. Answer yes or no: ${question.instructions} Yes means: ${question.criteria.true} No means: ${question.criteria.false}`,
+    `You check a shop's chat against its facts. Question: ${question.instructions}\nAnswer "yes" when: ${question.criteria.true}\nAnswer "no" when: ${question.criteria.false}\nGive a one-line reason from the facts first, then the answer.`,
   )
   const result = await getMastra()
-    .getAgentById('copilot')
+    .getAgentById(agentId)
     .generate(JSON.stringify(state), {
       requestContext,
-      structuredOutput: { schema: z.object({ yes: z.boolean() }), jsonPromptInjection: 'auto' },
+      structuredOutput: { schema: verdict, jsonPromptInjection: 'auto' },
     })
-  return (result.object as { yes: boolean }).yes
+  return (result.object as z.infer<typeof verdict>).answer === 'yes'
 }
 
+/** The same yes/no question, asked of the shop's writing model; its cost shows as "Guardrail checks". */
+export const secondOpinion = (question: Question, state: unknown) => ask('copilot', question, state)
+
 /** The same yes/no question on the shop's Decisions model (the cheap one picked for decisions, else the writing model). */
-export async function decisionsOpinion(question: Question, state: unknown) {
-  const requestContext = new RequestContext<{ task: string; instructions: string }>()
-  requestContext.set('task', 'guardrail')
-  requestContext.set(
-    'instructions',
-    `You check a shop's chat. Answer yes or no: ${question.instructions} Yes means: ${question.criteria.true} No means: ${question.criteria.false}`,
-  )
-  const result = await getMastra()
-    .getAgentById('decisions')
-    .generate(JSON.stringify(state), {
-      requestContext,
-      structuredOutput: { schema: z.object({ yes: z.boolean() }), jsonPromptInjection: 'auto' },
-    })
-  return (result.object as { yes: boolean }).yes
-}
+export const decisionsOpinion = (question: Question, state: unknown) => ask('decisions', question, state)
 
 /**
  * A yes/no check on the model whose job it is: Jev when the shop has it, with the writing model only for the few it's

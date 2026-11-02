@@ -708,6 +708,13 @@
       "when": 1793580631433,
       "tag": "0100_order_pays_on_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1793621378205,
+      "tag": "0101_notification_setup",
+      "breakpoints": true
     }
   ]
 }

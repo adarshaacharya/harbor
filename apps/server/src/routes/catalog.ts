@@ -28,6 +28,7 @@ import {
 } from '@omni/connectors'
 import {
   and,
+  catalogCurrencyMismatch,
   catalogEvents,
   catalogSources,
   catalogSyncRuns,
@@ -234,6 +235,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       googleReady: googleReady(),
       source: row ? await toItem(row) : null,
       saved: await Promise.all(rows.filter((r) => !r.enabled).map(toItem)),
+      currencyMismatch: await catalogCurrencyMismatch(db, (await getWorkspace(db)).currency),
     }
   }
   const queue = (sourceId: string) =>
