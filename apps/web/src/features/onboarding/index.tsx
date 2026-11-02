@@ -51,6 +51,14 @@ const FRESH: OnboardingStatus = {
   completed: false,
 }
 
+/** Setup in four parts, so ten steps read as a short path; only the part you're in shows its steps. */
+const PHASES: { title: string; steps: OnboardingStep[] }[] = [
+  { title: 'Your shop', steps: ['you', 'shop', 'selling'] },
+  { title: 'Set up selling', steps: ['ai', 'products', 'channel'] },
+  { title: 'Make it yours', steps: ['try', 'tailor', 'team'] },
+  { title: 'Go live', steps: ['live'] },
+]
+
 const TITLES: Record<OnboardingStep, string> = {
   you: 'You',
   shop: 'Your shop',
@@ -136,7 +144,7 @@ export function Onboarding({
         <div className="flex items-center gap-2">
           <ShopBadge workspace={workspace} />
           <span className="ms-auto text-sm text-muted-foreground tabular-nums">
-            {index + 1} of {steps.length}
+            {PHASES.find((p) => p.steps.includes(step))?.title} · {index + 1} of {steps.length}
           </span>
         </div>
         <div className="-mx-4 h-0.5 bg-border">
@@ -154,49 +162,63 @@ export function Onboarding({
         <div className="flex items-center gap-2.5 px-2">
           <ShopBadge workspace={workspace} />
         </div>
-        <ol className="flex flex-col">
-          {steps.map((s, i) => {
-            const done = status.done[s]
-            const current = s === step
-            const open = reachable(s)
+        <ol className="flex flex-col gap-1">
+          {PHASES.map((phase) => {
+            const inPhase = phase.steps.filter((s) => steps.includes(s))
+            if (inPhase.length === 0) return null
+            const current = inPhase.includes(step)
+            const done = inPhase.every((s) => status.done[s])
+            const open = inPhase.some(reachable)
+            const single = inPhase.length === 1
             return (
-              <li key={s} className="relative">
-                {i < steps.length - 1 && (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'absolute start-[1.1875rem] top-8 h-[calc(100%-1.25rem)] w-px',
-                      done ? 'bg-primary/40' : 'bg-border',
-                    )}
-                  />
-                )}
+              <li key={phase.title} className="flex flex-col">
                 <button
                   type="button"
                   disabled={!open}
-                  aria-current={current ? 'step' : undefined}
-                  onClick={() => onStep(s)}
+                  aria-current={current && single ? 'step' : undefined}
+                  onClick={() => onStep(inPhase.find((s) => !status.done[s] && reachable(s)) ?? inPhase[0] ?? step)}
                   className={cn(
-                    'relative flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start text-sm transition-colors',
-                    current ? 'bg-sidebar-accent font-medium text-foreground' : 'text-sidebar-foreground',
+                    'flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-start text-sm transition-colors',
+                    current ? 'font-semibold text-foreground' : 'text-sidebar-foreground',
                     open && !current && 'hover:bg-sidebar-accent/60',
                     !open && 'cursor-default text-faint-foreground',
+                    current && single && 'bg-sidebar-accent',
                     'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
                   )}
                 >
-                  <span
-                    className={cn(
-                      'flex size-5.5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums transition-colors',
-                      done
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : current
-                          ? 'border-primary bg-background text-primary'
-                          : 'border-input bg-background text-faint-foreground',
-                    )}
-                  >
-                    {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
-                  </span>
-                  {TITLES[s]}
+                  <StepMark state={done ? 'done' : current ? 'current' : 'later'} />
+                  {phase.title}
+                  {!single && (
+                    <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+                      {inPhase.filter((s) => status.done[s]).length}/{inPhase.length}
+                    </span>
+                  )}
                 </button>
+                {current && !single && (
+                  <ol className="ms-[1.0625rem] flex flex-col border-s ps-3 pt-0.5 pb-1">
+                    {inPhase.map((s) => (
+                      <li key={s}>
+                        <button
+                          type="button"
+                          disabled={!reachable(s)}
+                          aria-current={s === step ? 'step' : undefined}
+                          onClick={() => onStep(s)}
+                          className={cn(
+                            'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[13px] transition-colors',
+                            s === step
+                              ? 'bg-sidebar-accent font-medium text-foreground'
+                              : 'text-muted-foreground hover:text-foreground',
+                            !reachable(s) && 'cursor-default text-faint-foreground hover:text-faint-foreground',
+                            'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                          )}
+                        >
+                          {TITLES[s]}
+                          {status.done[s] && s !== step && <Check className="ms-auto size-3.5 text-muted-foreground" />}
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </li>
             )
           })}
@@ -272,6 +294,24 @@ export function Onboarding({
       </main>
       <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
     </div>
+  )
+}
+
+/** A part's state in the setup list: a quiet check when done, a coral dot where you are, an empty ring ahead. */
+function StepMark({ state }: { state: 'done' | 'current' | 'later' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex size-4.5 shrink-0 items-center justify-center rounded-full',
+        state === 'done' && 'bg-foreground/8 text-foreground',
+        state === 'current' && 'border-[1.5px] border-primary',
+        state === 'later' && 'border-[1.5px] border-input',
+      )}
+    >
+      {state === 'done' && <Check className="size-2.5" strokeWidth={3} />}
+      {state === 'current' && <span className="size-1.5 rounded-full bg-primary" />}
+    </span>
   )
 }
 

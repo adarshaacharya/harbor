@@ -91,11 +91,11 @@ export function StepLayout({
       {preview && (
         <aside
           aria-label="Preview"
-          className="relative hidden w-[26rem] shrink-0 items-center justify-center overflow-y-auto border-s bg-sidebar p-10 xl:flex 2xl:w-[30rem]"
+          className="relative hidden w-[26rem] shrink-0 items-start justify-center overflow-y-auto border-s bg-sidebar px-10 pt-24 pb-10 xl:flex 2xl:w-[30rem]"
         >
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_75%)] bg-size-[18px_18px]"
+            className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_50%_30%,black_20%,transparent_70%)] bg-size-[18px_18px]"
           />
           <div className="relative flex w-full justify-center">{preview}</div>
         </aside>

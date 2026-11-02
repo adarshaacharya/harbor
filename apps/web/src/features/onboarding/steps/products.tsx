@@ -1,6 +1,6 @@
 import { formatMoney, type ProductItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, FileSpreadsheet, Plus, Upload, X } from 'lucide-react'
+import { FileSpreadsheet, Plus, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import shopifyLogo from '@/assets/brands/shopify.svg'
@@ -16,6 +16,7 @@ import { ProductThumb } from '@/features/products/product-thumb'
 import { ShopifyStoreForm } from '@/features/settings/connectors/shopify-page'
 import { WooStoreForm } from '@/features/settings/connectors/woocommerce-page'
 import { catalogSourceQuery, importProducts, onboardingQuery, productsQuery } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { ProductsPreview } from '../preview'
 import { downloadTemplate, readProducts, type SheetResult } from '../spreadsheet'
 import { StepLayout, type StepProps } from '../step-layout'
@@ -64,6 +65,7 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
     if (!syncing) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
   }
   const [adding, setAdding] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   // Asked first: a website store is the master copy of products; without one, products are added here.
   const [picked, setWebsite] = useState<boolean | null>(null)
   const website = picked ?? (store ? true : products.length ? false : null)
@@ -168,6 +170,7 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
       ) : (
         <div className="flex flex-col gap-3">
           <PhotoDrafts
+            compact={products.length > 0}
             currency={currency}
             onSaved={(count) => {
               toast.success(`Added ${count} ${count === 1 ? 'product' : 'products'}`)
@@ -179,16 +182,21 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
               <Plus className="size-3.5" />
               Add one by hand
             </button>
-            <button type="button" onClick={() => input.current?.click()} className={LINK}>
-              <FileSpreadsheet className="size-3.5" />
-              Upload a spreadsheet
-            </button>
+            <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+              <button type="button" onClick={() => input.current?.click()} className={LINK}>
+                <FileSpreadsheet className="size-3.5" />
+                Upload a spreadsheet
+              </button>
+              <button type="button" onClick={downloadTemplate} className={cn(LINK, 'text-faint-foreground')}>
+                (sample)
+              </button>
+            </span>
             <button type="button" onClick={() => setWebsite(true)} className={LINK}>
               I have a website store
             </button>
           </div>
           <p className="text-sm text-muted-foreground">
-            Selling on Instagram, Facebook or WhatsApp too? Connect them in the next step. Same products everywhere.
+            Selling on Instagram or WhatsApp too? Connect them next; same products everywhere.
           </p>
         </div>
       )}
@@ -263,37 +271,43 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
         </div>
       )}
 
-      {!sheet && website === false && (
-        <button
-          type="button"
-          onClick={downloadTemplate}
-          className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          <Download className="size-3.5" />
-          Sample spreadsheet
-        </button>
-      )}
-
       {isPending ? (
         <Skeleton className="h-24 rounded-xl" />
       ) : (
         products.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium text-muted-foreground">
-              {products.length} {products.length === 1 ? 'product' : 'products'} added
-            </h2>
-            <ul className="flex flex-col divide-y overflow-hidden rounded-xl border">
-              {products.slice(0, 6).map((p) => (
-                <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <ProductThumb name={p.name} src={p.images[0]} className="size-9 rounded-md" />
-                  <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                  <span className="text-sm text-muted-foreground tabular-nums">{priceOf(p)}</span>
-                </li>
-              ))}
-              {products.length > 6 && (
-                <li className="px-3 py-2.5 text-sm text-muted-foreground">and {products.length - 6} more</li>
-              )}
-            </ul>
+          <section className="overflow-hidden rounded-xl border">
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+              className="flex w-full items-center gap-3 px-3 py-2.5 text-start transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none"
+            >
+              <span className="flex -space-x-2">
+                {products.slice(0, 4).map((p) => (
+                  <ProductThumb
+                    key={p.id}
+                    name={p.name}
+                    src={p.images[0]}
+                    className="size-8 rounded-md ring-2 ring-background"
+                  />
+                ))}
+              </span>
+              <span className="min-w-0 flex-1 font-medium">
+                {products.length} {products.length === 1 ? 'product' : 'products'} added
+              </span>
+              <span className="text-sm text-muted-foreground">{showAll ? 'Hide' : 'See all'}</span>
+            </button>
+            {showAll && (
+              <ul className="flex max-h-80 flex-col divide-y overflow-y-auto border-t">
+                {products.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-3 py-2">
+                    <ProductThumb name={p.name} src={p.images[0]} className="size-8 rounded-md" />
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">{priceOf(p)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )
       )}

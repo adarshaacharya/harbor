@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { createProduct, draftProductsFromPhotos, productsQuery, uploadImage } from '@/lib/api'
 import { shrinkImage } from '@/lib/shrink-image'
@@ -22,7 +23,16 @@ type Stage = { kind: 'pick' } | { kind: 'busy'; text: string } | { kind: 'review
  * model sorts them into products and writes names and descriptions, and the owner adds prices and stock before
  * saving. Nothing is saved until they do.
  */
-export function PhotoDrafts({ currency, onSaved }: { currency: string; onSaved: (count: number) => void }) {
+export function PhotoDrafts({
+  currency,
+  onSaved,
+  compact = false,
+}: {
+  currency: string
+  onSaved: (count: number) => void
+  /** A one-line button instead of the big drop area, once the shop already has products. */
+  compact?: boolean
+}) {
   const queryClient = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
@@ -113,19 +123,36 @@ export function PhotoDrafts({ currency, onSaved }: { currency: string; onSaved: 
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <ImagePlus className="size-5" />
-          </span>
-          <span className="font-medium">Add from photos</span>
-          <span className="max-w-sm text-sm text-muted-foreground">
-            Pick up to {MAX_PHOTOS} photos, a few of each product if you like. The AI writes the names; you add prices.
-          </span>
-        </button>
+        {compact ? (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="flex items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <ImagePlus className="size-4" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium">Add more from photos</span>
+              <span className="text-sm text-muted-foreground">Up to {MAX_PHOTOS} at once</span>
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-9 text-center transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <ImagePlus className="size-5" />
+            </span>
+            <span className="mt-1 font-medium">Add from photos</span>
+            <span className="max-w-xs text-sm text-pretty text-muted-foreground">
+              Pick up to {MAX_PHOTOS} photos, a few of each product if you like. The AI writes the names; you add
+              prices.
+            </span>
+          </button>
+        )}
         <input
           ref={input}
           type="file"
@@ -145,10 +172,10 @@ export function PhotoDrafts({ currency, onSaved }: { currency: string; onSaved: 
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col divide-y rounded-xl border">
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <li key={r.key} className="flex gap-3 p-3">
             <div className="flex shrink-0 flex-col gap-1">
-              <img src={r.images[0]} alt="" className="size-16 rounded-md bg-muted object-cover" />
+              <img src={r.images[0]} alt="" className="size-[4.5rem] rounded-lg bg-muted object-cover" />
               {r.images.length > 1 && (
                 <span className="text-center text-xs text-muted-foreground">{r.images.length} photos</span>
               )}
@@ -171,31 +198,45 @@ export function PhotoDrafts({ currency, onSaved }: { currency: string; onSaved: 
                   <X />
                 </Button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <Input
-                  inputMode="decimal"
-                  placeholder={`Price (${currency})`}
-                  value={r.price}
-                  onChange={(e) => update(r.key, { price: e.target.value })}
-                  aria-label="Price"
-                  aria-invalid={tried && !priced(r)}
-                  className="h-8"
-                />
-                <Input
-                  placeholder="Sizes: M, L, XL"
-                  value={r.sizesText}
-                  onChange={(e) => update(r.key, { sizesText: e.target.value })}
-                  aria-label="Sizes"
-                  className="h-8"
-                />
-                <Input
-                  inputMode="numeric"
-                  placeholder={r.sizesText.trim() ? 'Stock each' : 'Stock'}
-                  value={r.stock}
-                  onChange={(e) => update(r.key, { stock: e.target.value })}
-                  aria-label="Stock"
-                  className="h-8"
-                />
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.2fr_1.4fr_1fr]">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`draft-${i}-price`} className="text-xs text-muted-foreground">
+                    Price
+                  </label>
+                  <InputGroup className="h-8" data-invalid={tried && !priced(r) ? true : undefined}>
+                    <InputGroupAddon className="text-xs">{currency}</InputGroupAddon>
+                    <InputGroupInput
+                      id={`draft-${i}-price`}
+                      inputMode="decimal"
+                      value={r.price}
+                      onChange={(e) => update(r.key, { price: e.target.value })}
+                      aria-invalid={tried && !priced(r)}
+                    />
+                  </InputGroup>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`draft-${i}-sizes`} className="text-xs text-muted-foreground">
+                    Sizes (optional)
+                  </label>
+                  <Input
+                    id={`draft-${i}-sizes`}
+                    placeholder="M, L, XL"
+                    value={r.sizesText}
+                    onChange={(e) => update(r.key, { sizesText: e.target.value })}
+                    className="h-8"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">
+                    {r.sizesText.trim() ? 'Stock per size' : 'Stock'}
+                  </span>
+                  <Input
+                    inputMode="numeric"
+                    value={r.stock}
+                    onChange={(e) => update(r.key, { stock: e.target.value })}
+                    className="h-8"
+                  />
+                </div>
               </div>
               {r.unsure.length > 0 && <p className="text-xs text-muted-foreground">Check: {r.unsure.join(', ')}</p>}
             </div>
