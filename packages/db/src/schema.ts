@@ -445,12 +445,16 @@ export const orders = pgTable(
     /** Items only. total = subtotal + deliveryFee. */
     subtotal: numeric('subtotal', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+    /** Which of the shop's delivery rules the AI used for the fee ("Outside the valley"); empty when nobody chose one yet. */
+    deliveryFeeRule: text('delivery_fee_rule'),
     total: numeric('total', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     customerName: text('customer_name'),
     phone: text('phone'),
     address: text('address'),
     city: text('city'),
     paymentMethod: text('payment_method'),
+    /** Pays when it arrives (cash on delivery): set by whoever places the order from the customer's words; empty when not known. */
+    paysOnDelivery: boolean('pays_on_delivery'),
     paymentStatus: paymentStatusEnum('payment_status').notNull().default('unpaid'),
     /** Paid so far (an advance, then the rest); paid once it reaches the total. */
     amountPaid: numeric('amount_paid', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),

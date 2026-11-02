@@ -9,9 +9,6 @@ export async function getSegmentRules(db: Db): Promise<SegmentRules> {
   return { ...DEFAULT_SEGMENT_RULES, ...row?.rules }
 }
 
-/** Matches how the goals code spots cash on delivery in free-text payment methods. */
-const COD = 'cash|cod|delivery'
-
 /**
  * Works out every customer's buying in the current shop in one statement, so spend percentiles (and with them
  * VIP) are consistent across customers. Cancelled orders count as cancelled only. Orders on the same day count
@@ -45,7 +42,8 @@ export async function recomputeInsights(db: Db) {
         mode() within group (order by currency) as currency,
         min(created_at) as first_at, max(created_at) as last_at,
         (array_agg(created_at order by created_at desc))[1:24] as recent,
-        avg(case when payment_method ~* ${COD} then 1.0 else 0.0 end) as cod_share
+        -- Orders where it's known how they paid; unknown ones don't count either way.
+        avg(case when pays_on_delivery then 1.0 when not pays_on_delivery then 0.0 end) as cod_share
       from good group by 1
     ),
     ranked as (select *, percent_rank() over (order by spent) as percentile from agg),

@@ -205,13 +205,7 @@ export async function findWooOrder(db: Db, orderNumber: number) {
     total: money(order.total),
     // WooCommerce stamps date_paid when an order moves to processing, cash on delivery too; only a real
     // online payment method counts as paid.
-    payment:
-      order.date_paid &&
-      order.payment_method &&
-      order.payment_method !== 'cod' &&
-      !/cash on delivery|\bcod\b/i.test(order.payment_method_title)
-        ? 'paid'
-        : 'not paid yet',
+    payment: order.date_paid && order.payment_method && order.payment_method !== 'cod' ? 'paid' : 'not paid yet',
     deliveryTown: order.shipping.city || null,
     placedAt: order.date_created.slice(0, 10),
     cancelReason: null,

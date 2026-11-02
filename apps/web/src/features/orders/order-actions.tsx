@@ -132,8 +132,8 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
   const form = useAppForm({
     defaultValues: {
       notify: canMessage,
-      // A pending order starts with the shop's usual delivery charge unless one was already set.
-      fee: String(order.deliveryFee || workspace?.deliveryFee || 0),
+      // The fee the AI picked from the shop's delivery rules (free counts), else the shop's usual charge.
+      fee: String(order.deliveryFeeRule ? order.deliveryFee : order.deliveryFee || workspace?.deliveryFee || 0),
       message: null as string | null,
       reason: '',
       courier: order.courier ?? '',
@@ -202,6 +202,11 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
                       </span>
                     </div>
                     {invalid && <FieldError errors={field.state.meta.errors} />}
+                    {order.deliveryFeeRule && (
+                      <span className="text-xs text-muted-foreground">
+                        From your delivery rules: {order.deliveryFeeRule}
+                      </span>
+                    )}
                   </Field>
                 )
               }}

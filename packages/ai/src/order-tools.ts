@@ -4,6 +4,7 @@ import {
   cancelOrder,
   confirmOrder,
   eq,
+  getAiSettings,
   getDb,
   getPermissions,
   getWorkspace,
@@ -15,6 +16,7 @@ import {
 } from '@omni/db'
 import { formatMoney } from '@omni/shared'
 import { z } from 'zod'
+import { secondOpinion } from './guardrails/second-opinion.ts'
 
 /**
  * The Sales agent moving a customer's own order on: confirming it, cancelling it, or noting that it arrived. When
@@ -80,9 +82,46 @@ export const confirmOrderTool = createTool({
         note: 'Sent to the team to confirm. Tell the customer a teammate will confirm it shortly.',
       }
     }
+    // A delivery fee the agent picked from the shop's rules gets a second look before it confirms on its own; a
+    // fee the check doubts goes to the team instead (no guessing at the words in code).
+    if (order.deliveryFeeRule) {
+      const delivery = (await getAiSettings(db)).business.delivery ?? ''
+      const fits = await secondOpinion(
+        {
+          instructions: 'Is this delivery charge right for this order under the shop’s delivery rules?',
+          criteria: {
+            true: 'The rules give exactly this charge for this address and order size (0 when they say it is free).',
+            false: 'The rules give a different charge, do not cover this address or size, or are unclear.',
+          },
+        },
+        {
+          rules: delivery,
+          address: [order.address, order.city].filter(Boolean).join(', '),
+          orderSubtotal: order.subtotal,
+          charge: order.deliveryFee,
+          ruleTheAgentUsed: order.deliveryFeeRule,
+        },
+      ).catch(() => false)
+      if (!fits) {
+        await requestApproval(db, {
+          kind: 'order_change',
+          conversationId,
+          summary: `Confirm order #${orderNumber} (${formatMoney(order.total, order.currency)}) · check the delivery charge: ${formatMoney(order.deliveryFee, order.currency)} (${order.deliveryFeeRule})`,
+          payload: { orderId: order.id, action: 'confirm' },
+        })
+        return {
+          ok: true,
+          status: 'waiting for the team',
+          total: formatMoney(order.total, order.currency),
+          note: 'Sent to the team to confirm the delivery charge. Tell the customer a teammate will confirm it shortly.',
+        }
+      }
+    }
     try {
       // The shop's usual delivery charge, as a teammate's confirm fills in, unless the order already has one.
-      const deliveryFee = order.deliveryFee || (await getWorkspace(db)).deliveryFee
+      const deliveryFee = order.deliveryFeeRule
+        ? order.deliveryFee
+        : order.deliveryFee || (await getWorkspace(db)).deliveryFee
       await confirmOrder(db, order.id, AGENT, { deliveryFee })
     } catch (err) {
       // Out of stock and the like: the team sorts it out.

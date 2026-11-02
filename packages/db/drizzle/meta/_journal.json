@@ -694,6 +694,20 @@
       "when": 1793570722899,
       "tag": "0098_order_delivered",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1793578458778,
+      "tag": "0099_order_delivery_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1793580631433,
+      "tag": "0100_order_pays_on_delivery",
+      "breakpoints": true
     }
   ]
 }

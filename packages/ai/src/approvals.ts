@@ -111,7 +111,9 @@ export async function decideApproval(
       const order = await getOrder(db, p.orderId)
       if (!order) throw new ApprovalError('That order is gone')
       if (p.action === 'confirm') {
-        const deliveryFee = order.deliveryFee || (await getWorkspace(db)).deliveryFee
+        const deliveryFee = order.deliveryFeeRule
+          ? order.deliveryFee
+          : order.deliveryFee || (await getWorkspace(db)).deliveryFee
         await confirmOrder(db, p.orderId, teammate, { deliveryFee })
       } else await cancelOrder(db, p.orderId, teammate, p.reason)
       await sendAiMessage(db, queue, {

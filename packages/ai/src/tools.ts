@@ -19,11 +19,13 @@ import {
   type Db,
   eq,
   followUps,
+  getAiSettings,
   getDb,
   getPermissions,
   getProduct,
   getWorkspace,
   ilike,
+  inArray,
   isNull,
   isShopMember,
   labels,
@@ -306,7 +308,23 @@ export const placeOrderTool = createTool({
     address: z.string().max(300).describe('Delivery address as the customer wrote it'),
     city: z.string().max(80).optional().describe('City or town of the address, e.g. "Lalitpur"'),
     paymentMethod: z.string().max(60).optional().describe('Only if the customer said, e.g. "cash on delivery"'),
+    paysOnDelivery: z
+      .boolean()
+      .optional()
+      .describe(
+        'true if they pay when it arrives (cash on delivery, in any words), false if they pay first; leave out if not said',
+      ),
     notes: z.string().max(500).optional().describe('Anything the team should know, e.g. "gift wrap"'),
+    deliveryFee: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('The delivery charge for this address from the shop’s delivery details (0 when they say free)'),
+    deliveryRule: z
+      .string()
+      .max(120)
+      .optional()
+      .describe('Which delivery rule gave that charge, e.g. "Outside the valley"'),
     returnId: z
       .string()
       .optional()
@@ -333,11 +351,23 @@ export const placeOrderTool = createTool({
         db,
         input.items.map((i) => i.variantId),
       )
-      const { returnId, ...orderInput } = input
+      const { returnId, deliveryFee, deliveryRule, ...orderInput } = input
+      // The AI picks the fee from the shop's delivery rules and names the rule; the owner sees both when
+      // confirming, and an order the agent confirms itself gets a second check (confirm-order).
+      const delivery =
+        deliveryFee === undefined
+          ? undefined
+          : { fee: deliveryFee, rule: deliveryRule?.trim() || 'From the delivery details' }
+      // A quick second look with the order's real total (a threshold like "free over 5,000" is easy to miss): if
+      // the charge doesn't fit, the agent is told and works it out again.
+      if (delivery) {
+        const problem = await deliveryDoubt(db, delivery, input.items, [input.address, input.city])
+        if (problem) return { ok: false, error: problem }
+      }
       // An exchange: only for this customer's accepted or received return, once (or re-sending its own order).
       const settles = returnId ? await exchangeReturn(db, contactId, returnId) : null
       if (returnId && !settles) return { ok: false, error: 'That return can’t be exchanged now; ask the team.' }
-      const order = await placeOrder(db, { ...orderInput, contactId, conversationId, createdBy: 'ai' })
+      const order = await placeOrder(db, { ...orderInput, delivery, contactId, conversationId, createdBy: 'ai' })
       if (settles) await creditExchange(db, settles, order)
       await addLabel(conversationId, 'order')
       await logAiActivity(db, {
@@ -377,6 +407,46 @@ export const placeOrderTool = createTool({
     }
   },
 })
+
+/** Why a delivery charge doesn't fit the shop's rules for this order, or nothing when it does. */
+async function deliveryDoubt(
+  db: Db,
+  delivery: { fee: number; rule: string },
+  items: { variantId: string; quantity: number }[],
+  address: (string | undefined)[],
+) {
+  const rules = (await getAiSettings(db)).business.delivery ?? ''
+  if (!rules.trim()) return null
+  const prices = await db
+    .select({ id: productVariants.id, price: productVariants.price })
+    .from(productVariants)
+    .where(
+      inArray(
+        productVariants.id,
+        items.map((i) => i.variantId),
+      ),
+    )
+  const itemsTotal = items.reduce(
+    (sum, i) => sum + (prices.find((p) => p.id === i.variantId)?.price ?? 0) * i.quantity,
+    0,
+  )
+  // Loaded on use: the second-opinion helper reaches the agents, which import these tools.
+  const { secondOpinion } = await import('./guardrails/second-opinion.ts')
+  const fits = await secondOpinion(
+    {
+      instructions: 'Is this delivery charge right for this order under the shop’s delivery rules?',
+      criteria: {
+        true: 'The rules give exactly this charge for this address and this items total (0 when they say it is free).',
+        false:
+          'The rules give a different charge for this address or total (for example it should be free), or do not cover it.',
+      },
+    },
+    { rules, address: address.filter(Boolean).join(', '), itemsTotal, charge: delivery.fee, ruleUsed: delivery.rule },
+  ).catch(() => true)
+  return fits
+    ? null
+    : `That delivery charge doesn’t fit the shop’s delivery details for this order (items total ${itemsTotal}, address ${address.filter(Boolean).join(', ')}). Work it out again from the details, or leave deliveryFee out for the team to set.`
+}
 
 /** The return an exchange order settles, if it may: this customer's, accepted or received, not yet used. */
 async function exchangeReturn(db: Db, contactId: string, returnId: string) {
@@ -446,6 +516,8 @@ const orderView = z.object({
   payment: z.string(),
   /** How they chose to pay, as the order says (e.g. "Cash on delivery", "eSewa"). */
   paymentMethod: z.string().nullable().optional(),
+  /** Cash on delivery (true), paying first (false), or not known. */
+  paysOnDelivery: z.boolean().nullable().optional(),
   deliveryTown: z.string().nullable(),
   placedAt: z.string(),
   cancelReason: z.string().nullable(),
@@ -471,6 +543,7 @@ const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer
         ? `${formatMoney(o.amountPaid, o.currency)} paid, ${formatMoney(o.total - o.amountPaid, o.currency)} still due`
         : 'not paid yet',
   paymentMethod: o.paymentMethod,
+  paysOnDelivery: o.paysOnDelivery,
   deliveryTown: o.city,
   placedAt: o.createdAt.slice(0, 10),
   tracking:

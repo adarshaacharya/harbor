@@ -30,15 +30,12 @@ const proposalSchema = z.object({
   jobs: z.array(z.string()),
 })
 
-// Money amounts: "Rs 500", "NPR 1,200", "$20", "500 rupees". Lines with them are dropped; prices come from the catalogue.
-const PRICE = /(?:rs\.?|npr|inr|usd|eur|gbp|[$€£₹])\s?\d|\d[\d,.]*\s?(?:rs\b|npr|rupees?|dollars?|usd)/i
-
-/** Lines the owner should never see suggested: private data or prices. */
+/** Lines that look like private data are never suggested; everything else the owner reviews before adding. */
 const clean = (text: string, max: number) =>
   text
     .split('\n')
     .map((l) => l.trimEnd())
-    .filter((l) => !isPrivate(l) && !PRICE.test(l))
+    .filter((l) => !isPrivate(l))
     .join('\n')
     .trim()
     .slice(0, max)

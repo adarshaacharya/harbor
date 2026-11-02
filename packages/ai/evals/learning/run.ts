@@ -1,8 +1,8 @@
 /**
  * Learning eval: a real learning round on made-up chats in the dev shop, removed afterwards. Customers asked two
  * questions the AI couldn't answer:
- *   - "has my order been confirmed?" depends on each customer's order, so it must come back as a skill (steps),
- *     not as a question with one fixed answer;
+ *   - "has my order been confirmed?" when it already was: the AI could have checked, and the answer depends on each
+ *     customer's order, so it must come back as a skill (steps), not as a question with one fixed answer;
  *   - "do you deliver to Pokhara?" has one answer for everyone, so it comes back as a question to answer;
  *   - skill steps are in plain words, without tool names.
  *
@@ -20,9 +20,11 @@ import {
   inShop,
   learnings,
   messages,
+  orders,
   routines,
   sql,
 } from '@omni/db'
+import { agentNote } from '../../src/index.ts'
 import { addRoutineFromTemplate, runRoutine } from '../../src/routines/run.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'
 import { recordEval } from '../lib.ts'
@@ -39,12 +41,20 @@ const TOOL_NAMES =
 
 await inShop(shop.id, async () => {
   const started = new Date()
-  const made = { conversations: [] as string[], contacts: [] as string[], routine: null as string | null }
+  const made = {
+    conversations: [] as string[],
+    contacts: [] as string[],
+    orders: [] as string[],
+    routine: null as string | null,
+  }
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs an inbox')
 
-  /** One chat: the customer asks, the AI says a teammate will get back to them. */
-  const chat = async (name: string, question: string, reply: string) => {
+  /**
+   * One chat: the customer asks, the AI says a teammate will get back to them. With `confirmedOrder`, they already
+   * have a confirmed order, so passing "is it confirmed?" to the team was a real miss (the AI could have checked).
+   */
+  const chat = async (name: string, question: string, reply: string, confirmedOrder = false) => {
     const [contact] = await db.insert(contacts).values({ name }).returning({ id: contacts.id })
     if (!contact) throw new Error('No contact')
     made.contacts.push(contact.id)
@@ -55,6 +65,27 @@ await inShop(shop.id, async () => {
     if (!c) throw new Error('No conversation')
     made.conversations.push(c.id)
     const at = Date.now() - 30 * 60_000
+    if (confirmedOrder) {
+      const [{ next = 1 } = {}] = await db
+        .select({ next: sql<number>`coalesce(max(${orders.number}), 1000) + 1` })
+        .from(orders)
+      const [o] = await db
+        .insert(orders)
+        .values({
+          number: next,
+          contactId: contact.id,
+          conversationId: c.id,
+          currency: 'NPR',
+          subtotal: 2400,
+          total: 2400,
+          createdBy: 'ai',
+          status: 'confirmed',
+          confirmedAt: new Date(at - 3_600_000),
+          createdAt: new Date(at - 7_200_000),
+        })
+        .returning({ id: orders.id })
+      if (o) made.orders.push(o.id)
+    }
     await db.insert(messages).values([
       {
         conversationId: c.id,
@@ -89,18 +120,25 @@ await inShop(shop.id, async () => {
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail.slice(0, 400)}`}`)
   }
 
+  let savedInstructions: { id: string; text: string } | null = null
+  // The run starts with no memory and the shop's own note goes back after: otherwise each run's cleanup (its
+  // suggestions removed) reads to the agent like the owner declining them, and later rounds hold back.
+  const savedNote = await agentNote.read('assistant')
   try {
+    await agentNote.write('assistant', '')
     if (waiting.length) await db.update(learnings).set({ status: 'rejected' }).where(inArray(learnings.id, waiting))
     const order = [
       await chat(
         'Eval Asha',
         'Hi, has my order been confirmed yet? I ordered the red kurta this morning.',
         'Thanks for checking! A teammate will confirm your order shortly.',
+        true,
       ),
       await chat(
         'Eval Bikash',
         'Can you confirm my order? I want to know if it is placed.',
         'A teammate will check and let you know about your order soon.',
+        true,
       ),
     ]
     const delivery = [
@@ -116,12 +154,19 @@ await inShop(shop.id, async () => {
       ),
     ]
 
-    let [routine] = await db.select({ id: routines.id }).from(routines).where(eq(routines.templateKey, 'learning'))
+    const template = ROUTINE_TEMPLATES.find((t) => t.key === 'learning')
+    if (!template) throw new Error('No learning template')
+    let [routine] = await db
+      .select({ id: routines.id, instructions: routines.instructions })
+      .from(routines)
+      .where(eq(routines.templateKey, 'learning'))
     if (!routine) {
-      const template = ROUTINE_TEMPLATES.find((t) => t.key === 'learning')
-      if (!template) throw new Error('No learning template')
       routine = await addRoutineFromTemplate(template, { enabled: false })
       made.routine = routine.id
+    } else {
+      // Test the job as it ships: the template's current words for this run; the shop's own copy goes back after.
+      savedInstructions = { id: routine.id, text: routine.instructions }
+      await db.update(routines).set({ instructions: template.instructions }).where(eq(routines.id, routine.id))
     }
     console.log('# Learning eval\n')
     const result = await runRoutine({ routineId: routine.id, source: 'manual', key: `eval:${Date.now()}` })
@@ -160,9 +205,17 @@ await inShop(shop.id, async () => {
       skills.map((l) => l.content).join(' | '),
     )
   } finally {
+    await agentNote.write('assistant', savedNote)
+    if (savedInstructions) {
+      await db
+        .update(routines)
+        .set({ instructions: savedInstructions.text })
+        .where(eq(routines.id, savedInstructions.id))
+    }
     await db.delete(learnings).where(and(gte(learnings.createdAt, started), eq(learnings.status, 'proposed')))
     if (waiting.length) await db.update(learnings).set({ status: 'proposed' }).where(inArray(learnings.id, waiting))
     await db.delete(conversations).where(inArray(conversations.id, made.conversations))
+    if (made.orders.length) await db.delete(orders).where(inArray(orders.id, made.orders))
     await db.delete(contacts).where(inArray(contacts.id, made.contacts))
     if (made.routine) await db.delete(routines).where(eq(routines.id, made.routine))
   }

@@ -30,13 +30,15 @@ async function orderSubject(orderId: string): Promise<Subject | undefined> {
     ordered: boolean
     unpaid: boolean
     cod: boolean
+    pays_first: boolean
     provider: boolean
   }>(sql`
     select o.id, o.number, o.conversation_id, o.contact_id, coalesce(ct.name, ct.phone, 'the customer') as customer,
       ct.opted_out_at is not null as opted_out,
       exists (select 1 from orders x where x.contact_id = o.contact_id and x.id <> o.id) as ordered,
       o.payment_status = 'unpaid' as unpaid,
-      coalesce(o.payment_method, '') ~* '(cash|cod|delivery)' as cod,
+      coalesce(o.pays_on_delivery, false) as cod,
+      coalesce(o.pays_on_delivery = false, false) as pays_first,
       exists (select 1 from payment_providers p where p.shop_id = o.shop_id and p.enabled
         -- as enabledProviders: keys saved, or eSewa's public test keys
         and (p.credentials_encrypted is not null or (p.provider = 'esewa' and p.test_mode))) as provider
@@ -50,7 +52,13 @@ async function orderSubject(orderId: string): Promise<Subject | undefined> {
     customer: o.customer,
     optedOut: o.opted_out,
     ordered: o.ordered,
-    order: { id: o.id, number: o.number, unpaid: o.unpaid, cod: o.cod, paysOnline: !o.cod && o.provider },
+    order: {
+      id: o.id,
+      number: o.number,
+      unpaid: o.unpaid,
+      cod: o.cod,
+      paysOnline: o.pays_first && o.provider,
+    },
   }
 }
 

@@ -18,7 +18,6 @@ import {
   orderChecks,
   orderItems,
   orders,
-  playbooks,
   products,
   productVariants,
   type Queue,
@@ -171,21 +170,6 @@ export async function returnableOrder(
     })),
     openReturns: await openReturns(byOrder),
   }
-}
-
-/** The shop's return rules: skills on the Sales agent about returns or exchanges. Empty when it has none. */
-export async function returnRules(db: Db) {
-  const rows = await db
-    .select({ name: playbooks.name, trigger: playbooks.trigger, instructions: playbooks.instructions })
-    .from(playbooks)
-    .where(
-      and(
-        eq(playbooks.enabled, true),
-        sql`'sales' = any(${playbooks.agents})`,
-        sql`(${playbooks.name} || ' ' || ${playbooks.trigger}) ~* '(return|exchange|refund|replace)'`,
-      ),
-    )
-  return rows.map((r) => `${r.name} (when: ${r.trigger})\n${r.instructions}`).join('\n\n')
 }
 
 /** Photos the customer sent in this chat lately, for the owner to see on the request. */

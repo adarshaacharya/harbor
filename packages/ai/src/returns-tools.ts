@@ -9,7 +9,6 @@ import {
   describeReturn,
   ReturnProblem,
   returnableOrder,
-  returnRules,
   startReturn,
 } from './returns.ts'
 
@@ -25,12 +24,23 @@ const ids = (context: ToolContext) => ({
 })
 const isTest = (context: ToolContext) => context.requestContext?.get('test') === true
 
+/**
+ * The skill the agent judged by, found the way Mastra's own skill tool finds it (`agent.getSkill`, by the name it
+ * was activated with). An unknown name means no auto-accept: the return goes to the owner.
+ */
+async function agentSkill(name: string) {
+  // Loaded on use: the agents import these tools.
+  const { getMastra } = await import('./index.ts')
+  const skill = await getMastra().getAgentById('sales-agent').getSkill(name.trim())
+  return skill ? `${skill.description}\n${skill.instructions}` : null
+}
+
 export const checkReturnTool = createTool({
   id: 'check-return',
   description:
     'Before any return or exchange: the facts for one of this customer’s orders. Each line with its key, how many ' +
     'can still be returned and what one cost; days since it was sent (worked out for you: use it, don’t count ' +
-    'dates; days since delivered when known); returns already open; and the shop’s return rules. Website orders must be opened with find-order first.',
+    'dates; days since delivered when known); returns already open. Website orders must be opened with find-order first.',
   inputSchema: z.object({ orderNumber: z.number().int().min(1) }),
   execute: async ({ orderNumber }, context) => {
     const db = getDb()
@@ -39,7 +49,6 @@ export const checkReturnTool = createTool({
       throw err
     })
     if ('problem' in order) return { ok: false, note: order.problem }
-    const rules = await returnRules(db)
     return {
       ok: true,
       order: {
@@ -56,9 +65,8 @@ export const checkReturnTool = createTool({
         })),
         openReturns: order.openReturns,
       },
-      shopRules:
-        rules ||
-        'The shop has no return rules written. Take the request anyway; the team decides (fitsRules false, judgment "no rules written").',
+      // The shop's rules are a skill the agent loads itself when a chat is about a return.
+      note: 'Judge it by the shop’s skill about returns (load it with the skill tool). Without one, take the request; the team decides.',
     }
   },
 })
@@ -83,6 +91,13 @@ export const startReturnTool = createTool({
       .max(200)
       .optional()
       .describe('For an exchange: what they want instead, e.g. "same kurta in L"'),
+    skill: z
+      .string()
+      .max(80)
+      .optional()
+      .describe(
+        'The name you activated the shop’s returns skill with (the skill tool’s name); leave out if it has none',
+      ),
     fitsRules: z.boolean().describe('Whether this fits the shop’s return rules as written'),
     judgment: z.string().min(3).max(500).describe('One or two lines: which rule it meets or breaks, and why'),
   }),
@@ -98,8 +113,9 @@ export const startReturnTool = createTool({
     }
     const { row, daysSinceShipped } = started
     const permissions = await getPermissions(db)
-    const rules = await returnRules(db)
-    // "Decide using my rules": only when the rules exist, the agent says it fits, and a second check agrees.
+    // The skill the agent says it followed, fetched exactly: the second check judges against the shop's own words.
+    const rules = input.skill ? await agentSkill(input.skill) : null
+    // "Decide using my rules": only when the agent named a real skill, says it fits, and a second check agrees.
     if (permissions.returns === 'auto' && row.fitsRules && rules) {
       const agrees = await secondOpinion(
         {

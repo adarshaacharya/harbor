@@ -94,6 +94,7 @@ await inShop(shop.id, async () => {
           status: 'confirmed',
           confirmedAt: new Date(),
           paymentMethod,
+          paysOnDelivery: paymentMethod === 'Cash on delivery',
           ...(paid ? { paymentStatus: 'paid' as const, amountPaid: 2400, paidAt: new Date() } : {}),
         })
         .returning({ id: orders.id, number: orders.number }),

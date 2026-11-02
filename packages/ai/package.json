@@ -29,7 +29,8 @@
     "eval:handover": "tsx --env-file-if-exists=../../.env evals/handover/run.ts",
     "eval:order-steps": "tsx --env-file-if-exists=../../.env evals/order-steps/run.ts",
     "eval:follow-ups": "tsx --env-file-if-exists=../../.env evals/follow-ups/run.ts",
-    "eval:follow-up-jobs": "tsx --env-file-if-exists=../../.env evals/follow-up-jobs/run.ts"
+    "eval:follow-up-jobs": "tsx --env-file-if-exists=../../.env evals/follow-up-jobs/run.ts",
+    "eval:delivery": "tsx --env-file-if-exists=../../.env evals/delivery/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

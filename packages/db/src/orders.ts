@@ -41,7 +41,11 @@ export type PlaceOrderInput = {
   address?: string
   city?: string
   paymentMethod?: string
+  /** True when they pay as it arrives (cash on delivery), false when they pay first. */
+  paysOnDelivery?: boolean
   notes?: string
+  /** The delivery fee the AI picked from the shop's delivery rules, and which rule; checked by the caller. */
+  delivery?: { fee: number; rule: string }
   /** Staff placing an order for a customer. */
   actorUserId?: string
   /**
@@ -58,7 +62,9 @@ export type Actor = { id: string; name: string }
  */
 export type OrderActor = Actor | { ai: true; name: string }
 const actorOf = (actor: OrderActor) =>
-  'ai' in actor ? { actorType: 'ai' as const, actorUserId: null } : { actorType: 'user' as const, actorUserId: actor.id }
+  'ai' in actor
+    ? { actorType: 'ai' as const, actorUserId: null }
+    : { actorType: 'user' as const, actorUserId: actor.id }
 
 /** Internal note in the conversation thread. Never sent to the customer. */
 async function addNote(tx: Tx, conversationId: string | null, content: string) {
@@ -159,6 +165,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     address: input.address,
     city: input.city,
     paymentMethod: input.paymentMethod,
+    paysOnDelivery: input.paysOnDelivery,
     notes: input.notes,
   }
 
@@ -179,14 +186,22 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     if (existing) {
       // Fields left out keep their earlier values (the AI often resends only what changed).
       const changes = Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined))
-      total = money(subtotal + existing.deliveryFee)
+      const fee = input.delivery ? input.delivery.fee : existing.deliveryFee
+      total = money(subtotal + fee)
       await tx
         .update(orders)
-        .set({ ...changes, currency, subtotal, total })
+        .set({
+          ...changes,
+          currency,
+          subtotal,
+          total,
+          ...(input.delivery ? { deliveryFee: fee, deliveryFeeRule: input.delivery.rule } : {}),
+        })
         .where(eq(orders.id, existing.id))
       await tx.delete(orderItems).where(eq(orderItems.orderId, existing.id))
       order = existing
     } else {
+      if (input.delivery) total = money(subtotal + input.delivery.fee)
       // Each shop counts its own order numbers; the row lock on its settings keeps them unique.
       const [counter] = await tx
         .insert(workspaceSettings)
@@ -208,6 +223,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           currency,
           subtotal,
           total,
+          ...(input.delivery ? { deliveryFee: input.delivery.fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
         .returning({ id: orders.id, number: orders.number })
       if (!created) throw new Error('order insert failed')
@@ -273,12 +289,14 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       currency: o.currency,
       subtotal: o.subtotal,
       deliveryFee: o.deliveryFee,
+      deliveryFeeRule: o.deliveryFeeRule,
       total: o.total,
       customerName: o.customerName,
       phone: o.phone,
       address: o.address,
       city: o.city,
       paymentMethod: o.paymentMethod,
+      paysOnDelivery: o.paysOnDelivery,
       paymentStatus: o.paymentStatus,
       amountPaid: o.amountPaid,
       paidAt: o.paidAt?.toISOString() ?? null,
@@ -686,6 +704,8 @@ export async function markOrderPaid(
         amountPaid,
         ...(full ? { paidAt: new Date() } : {}),
         ...(online && !order.paymentMethod ? { paymentMethod: actor.via } : {}),
+        // Paid online: it isn't cash on delivery.
+        ...(online && order.paysOnDelivery === null ? { paysOnDelivery: false } : {}),
       })
       .where(eq(orders.id, id))
     await addEvent(tx, {

@@ -1125,7 +1125,15 @@ export type OrderLine = {
   stock: number | null
 }
 
-export const ORDER_EVENT_KINDS = ['placed', 'updated', 'confirmed', 'fulfilled', 'cancelled', 'paid', 'delivered'] as const
+export const ORDER_EVENT_KINDS = [
+  'placed',
+  'updated',
+  'confirmed',
+  'fulfilled',
+  'cancelled',
+  'paid',
+  'delivered',
+] as const
 export type OrderEvent = {
   id: string
   kind: (typeof ORDER_EVENT_KINDS)[number]
@@ -1146,12 +1154,16 @@ export type OrderView = {
   currency: string
   subtotal: number
   deliveryFee: number
+  /** The shop's delivery rule the AI used for the fee; empty when nobody chose one. */
+  deliveryFeeRule: string | null
   total: number
   customerName: string | null
   phone: string | null
   address: string | null
   city: string | null
   paymentMethod: string | null
+  /** Cash on delivery (true), paying first (false), or not known. */
+  paysOnDelivery: boolean | null
   paymentStatus: PaymentStatus
   /** Paid so far; the rest due is total minus this. */
   amountPaid: number

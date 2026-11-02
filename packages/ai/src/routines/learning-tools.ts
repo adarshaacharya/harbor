@@ -53,16 +53,59 @@ const teammateTakeovers = createTool({
 const unansweredQuestions = createTool({
   id: 'unanswered-questions',
   description:
-    'Customer messages from the last 7 days that the AI could not answer (it said a teammate would confirm or check), with the customer’s words.',
+    'What customers asked in the last 7 days that the AI may not have answered itself: questions it asked the team, ' +
+    'chats it handed to a person (with why), and its recent replies that did not really answer (unsure, missing a ' +
+    'fact, or passing to the team something it could have looked up, like the status of their order).',
   inputSchema: z.object({}),
-  execute: async () =>
-    rows<{ conversation_id: string; customer: string; ai: string }>(sql`
-      select a.conversation_id, left(q.content, 300) as customer, left(a.content, 300) as ai
+  // Records of what happened, plus the replies themselves for the AI to judge: no list of phrases, so any wording
+  // or language counts.
+  execute: async () => {
+    const recorded = await rows<{ conversation_id: string; customer: string; why: string }>(sql`
+      select x.conversation_id, left(q.content, 300) as customer, left(x.why, 300) as why
+      from (
+        select conversation_id, question as why, created_at from owner_questions
+        where created_at > now() - interval '7 days'
+        union all
+        select conversation_id, summary as why, created_at from ai_activity
+        where kind = 'handed_over' and created_at > now() - interval '7 days' and conversation_id is not null
+          and coalesce(data->>'handover', '') not in ('ai-limit', 'trick')
+      ) x
+      join lateral (select content from messages q where q.conversation_id = x.conversation_id
+        and q.direction = 'inbound' and q.created_at <= x.created_at order by q.created_at desc limit 1) q on true
+      order by x.created_at desc limit 30`)
+    // With the customer's latest order and its status then, so the AI can tell a reply that passed to the team
+    // something it could have looked up ("is my order confirmed?" when it already was).
+    const replies = await rows<{
+      conversation_id: string
+      customer: string
+      ai: string
+      their_order: string | null
+    }>(sql`
+      select a.conversation_id, left(q.content, 300) as customer, left(a.content, 300) as ai,
+        (select '#' || o.number || ' ' || o.status from orders o join conversations c on c.contact_id = o.contact_id
+          where c.id = a.conversation_id and o.created_at < a.created_at order by o.created_at desc limit 1) as their_order
       from messages a join lateral (select content from messages q where q.conversation_id = a.conversation_id
         and q.direction = 'inbound' and q.created_at < a.created_at order by q.created_at desc limit 1) q on true
-      where a.sender_type = 'ai' and a.created_at > now() - interval '7 days'
-        and a.content ~* '(teammate will (confirm|check|let you know|get back)|check with the team|not sure|don''t have that)'
-      order by a.created_at desc limit 30`),
+      where a.sender_type = 'ai' and not a.is_private and a.created_at > now() - interval '7 days'
+      order by a.created_at desc limit 30`)
+    // Each reply gets one small yes/no judgment, so the round reads only the misses (any wording, any language).
+    const { secondOpinion } = await import('../guardrails/second-opinion.ts')
+    const missed = await Promise.all(
+      replies.map((r) =>
+        secondOpinion(
+          {
+            instructions: 'Did the shop’s reply leave the customer’s question unanswered?',
+            criteria: {
+              true: 'It was unsure, lacked a fact, or passed to the team something it could have looked up or done itself (for example the status of their order, given as their_order).',
+              false: 'It answered, or passing it to a person was really needed (a decision only the shop can make).',
+            },
+          },
+          { customer: r.customer, reply: r.ai, their_order: r.their_order },
+        ).catch(() => false),
+      ),
+    )
+    return { askedTeamOrHandedOver: recorded, unansweredReplies: replies.filter((_, i) => missed[i]) }
+  },
 })
 
 const ordersAfterLongChats = createTool({
