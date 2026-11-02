@@ -10,7 +10,6 @@ import {
   LoaderCircle,
   MessageSquareText,
   Paperclip,
-  ShieldQuestion,
   Square,
   SquarePen,
   Trash2,
@@ -29,7 +28,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
-import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Message, MessageContent } from '@/components/ui/message'
 import {
   MessageScroller,
@@ -89,27 +87,20 @@ function describeStep(name: string, input: Record<string, unknown>) {
   return 'Ran a script'
 }
 
-/** Tools that change something are called first with confirmed=false (a preview), then with true after a yes. */
+/** Tools that change the shop; each pauses on an approval card before it runs (see ToolApprovals). */
 const CHANGE_TOOLS = new Set([
   'updateStock',
   'updatePrice',
+  'applyChanges',
   'orderAction',
   'setAi',
   'messageCustomer',
   'createRoutine',
   'changeRoutine',
+  'returnReceived',
+  'applyPayout',
+  'createProduct',
 ])
-
-/** The turn ends on a preview that waits for a yes. */
-function awaitsConfirmation(message: UIMessage) {
-  return message.parts.some(
-    (p) =>
-      isToolPart(p) &&
-      CHANGE_TOOLS.has(toolName(p)) &&
-      p.state === 'output-available' &&
-      (p.input as { confirmed?: boolean } | undefined)?.confirmed === false,
-  )
-}
 
 /** "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. */
 export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -146,12 +137,12 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     id: chat.id,
     messages: chat.messages,
     transport: agentTransport('/api/ai/assistant/stream'),
-    // After Approve or Decline on a connector tool, the server resumes the paused run (Mastra's tool approval).
+    // After Approve or Decline on a card, the server resumes the paused run (Mastra's tool approval).
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onFinish: ({ message }) => {
-      // A confirmed change may have touched orders, stock or chats on screen.
+      // An approved change may have touched orders, stock or chats on screen.
       const changed = message.parts.some(
-        (p) => isToolPart(p) && CHANGE_TOOLS.has(toolName(p)) && (p.input as { confirmed?: boolean })?.confirmed,
+        (p) => isToolPart(p) && CHANGE_TOOLS.has(toolName(p)) && p.state === 'output-available',
       )
       if (changed) void queryClient.invalidateQueries()
       void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
@@ -309,25 +300,6 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                               {sharedFiles(message).map((f) => (
                                 <SharedFile key={f.url} file={f} />
                               ))}
-                              {!busy && message === last && awaitsConfirmation(message) && (
-                                <Item variant="outline" size="sm" className="flex-wrap bg-ai-soft/50">
-                                  <ItemMedia variant="icon">
-                                    <ShieldQuestion />
-                                  </ItemMedia>
-                                  <ItemContent>
-                                    <ItemTitle>Make this change?</ItemTitle>
-                                    <ItemDescription>Nothing changes until you say so.</ItemDescription>
-                                  </ItemContent>
-                                  <ItemActions>
-                                    <Button size="sm" variant="outline" onClick={() => send('No, cancel that.')}>
-                                      Cancel
-                                    </Button>
-                                    <Button size="sm" onClick={() => send('Yes, go ahead.')}>
-                                      Go ahead
-                                    </Button>
-                                  </ItemActions>
-                                </Item>
-                              )}
                             </MessageContent>
                           </Message>
                         )}

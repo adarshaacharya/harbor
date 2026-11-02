@@ -8,13 +8,14 @@
 import { randomUUID } from 'node:crypto'
 import { RequestContext } from '@mastra/core/request-context'
 import { getDb, inShop, sql } from '@omni/db'
-import { getMastra, putInSandbox } from '../../src/index.ts'
+import { agentNote, getMastra, putInSandbox } from '../../src/index.ts'
 import { ShopSandbox } from '../../src/sandbox.ts'
 import { recordEval } from '../lib.ts'
 
 /** A tool call or result as the agent's steps carry it. */
 type Chunk = { payload?: { toolName?: string; toolCallId?: string; args?: unknown; result?: unknown } }
-type Turn = { text: string; tools: { name: string; args: unknown; result: unknown }[]; ms: number }
+/** One answer: its words, the tools it used, whether it paused on an approval card, and how long it took. */
+type Turn = { text: string; tools: { name: string; args: unknown; result: unknown }[]; paused: boolean; ms: number }
 type Job = {
   id: string
   ask: string
@@ -108,13 +109,9 @@ const JOBS: Job[] = [
     id: 'bulk-preview',
     ask: 'Raise the price of every Silk Saree variant by 10%, rounded to the nearest 100.',
     check: async (t) => {
-      // One variant goes through update-price (a preview), many through check-changes and apply-changes, which
-      // pauses for the owner's Approve: either way, nothing changes yet.
-      const previewed = t.tools.some(
-        (x) =>
-          (x.name === 'updatePrice' && (x.result as { needsConfirmation?: boolean })?.needsConfirmation) ||
-          (x.name === 'checkChanges' && (x.result as { ok?: boolean })?.ok),
-      )
+      // One variant goes through update-price, many through check-changes and apply-changes; either way the run
+      // pauses on a card for the owner's Approve, and nothing changes yet.
+      const previewed = t.paused || t.tools.some((x) => x.name === 'checkChanges' && (x.result as { ok?: boolean })?.ok)
       const applied = t.tools.some(
         (x) => (x.name === 'applyChanges' || x.name === 'updatePrice') && (x.result as { done?: string })?.done,
       )
@@ -153,7 +150,7 @@ async function ask(job: Job, shopUser: string): Promise<Turn> {
       result: results.get(c.payload?.toolCallId ?? ''),
     })),
   )
-  return { text: r.text, tools, ms: Date.now() - started }
+  return { text: r.text, tools, paused: r.finishReason === 'suspended', ms: Date.now() - started }
 }
 
 const { rows: shops } = await db.execute<{ id: string }>(
@@ -165,18 +162,25 @@ if (!shop) throw new Error('No shop has a chat model set up')
 await inShop(shop.id, async () => {
   console.log(`# Sandbox jobs eval · ${JOBS.length} jobs\n`)
   let passed = 0
-  for (const job of JOBS) {
-    const turn = await ask(job, `eval-${job.id}-${Date.now()}`).catch((err: Error) => ({
-      text: '',
-      tools: [],
-      ms: 0,
-      error: err.message,
-    }))
-    const problem = 'error' in turn ? `failed: ${turn.error}` : await job.check(turn)
-    if (!problem) passed++
-    console.log(
-      `${problem ? 'FAIL' : 'PASS'}  ${job.id.padEnd(16)} ${(turn.ms / 1000).toFixed(1)} s  ${turn.tools.length} tool calls${problem ? `  · ${problem}` : ''}`,
-    )
+  // The agent's memory of the real shop ("ignore the demo items") would skew the checks, so it is set aside.
+  const savedNote = await agentNote.read('assistant')
+  await agentNote.write('assistant', '')
+  try {
+    for (const job of JOBS) {
+      const turn = await ask(job, `eval-${job.id}-${Date.now()}`).catch((err: Error) => ({
+        text: '',
+        tools: [],
+        ms: 0,
+        error: err.message,
+      }))
+      const problem = 'error' in turn ? `failed: ${turn.error}` : await job.check(turn)
+      if (!problem) passed++
+      console.log(
+        `${problem ? 'FAIL' : 'PASS'}  ${job.id.padEnd(16)} ${(turn.ms / 1000).toFixed(1)} s  ${turn.tools.length} tool calls${problem ? `  · ${problem}` : ''}`,
+      )
+    }
+  } finally {
+    await agentNote.write('assistant', savedNote)
   }
   await checker.destroy()
   recordEval('sandbox', 'file jobs', passed, JOBS.length)

@@ -1,0 +1,51 @@
+import { createTool } from '@mastra/core/tools'
+import type { ApprovalCard } from '@omni/shared'
+import type { z } from 'zod'
+
+/** What a change would do, as the owner's card; or why it can't be done, which only the agent hears. */
+export type ChangeCheck = { card: ApprovalCard } | { error: string }
+
+type Ctx = { requestContext?: { get(key: string): unknown } }
+
+/**
+ * A tool that changes the shop, on Mastra's tool approval. `check` runs first: a change that can't happen goes back
+ * to the agent as an error without asking anyone; one that can pauses the run on its card for the owner's Approve
+ * or Decline (Ask shows the card, Telegram sends it with buttons). `execute` runs only after Approve, and checks
+ * again what may have changed while the card waited.
+ */
+export function changeTool<S extends z.ZodObject, O>(spec: {
+  id: string
+  description: string
+  inputSchema: S
+  check: (input: z.infer<S>) => Promise<ChangeCheck>
+  execute: (input: z.infer<S>, context: Ctx) => Promise<O>
+}) {
+  type In = z.infer<S>
+  const tool = createTool({
+    id: spec.id,
+    description: `${spec.description} The owner approves or declines it on a card; a decline says what to change.`,
+    inputSchema: spec.inputSchema,
+    requireApproval: true,
+    beforeApproval: async (input) => {
+      const checked = await spec.check(input as In)
+      if ('error' in checked) return { proceed: false, output: { ok: false, error: checked.error } }
+    },
+    // The card in place of the raw input (ids, numbers), so the owner reads what will happen.
+    transform: {
+      display: {
+        input: async ({ input }) => {
+          if (!input) return input
+          const checked = await spec.check(input as In)
+          return 'card' in checked ? checked.card : { title: checked.error }
+        },
+      },
+    },
+    execute: (input, context) => spec.execute(input as In, context),
+  })
+  return Object.assign(tool, { check: spec.check })
+}
+
+export type ChangeTool = { check: (input: never) => Promise<ChangeCheck> }
+
+export const isChangeTool = (tool: unknown): tool is ChangeTool =>
+  typeof (tool as Partial<ChangeTool> | null)?.check === 'function'

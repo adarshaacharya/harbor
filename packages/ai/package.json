@@ -34,7 +34,8 @@
     "eval:habits": "tsx --env-file-if-exists=../../.env evals/habits/run.ts",
     "eval:money": "tsx --env-file-if-exists=../../.env evals/money/run.ts",
     "eval:cards": "tsx --env-file-if-exists=../../.env evals/cards/run.ts",
-    "eval:product-photos": "tsx --env-file-if-exists=../../.env evals/product-photos/run.ts"
+    "eval:product-photos": "tsx --env-file-if-exists=../../.env evals/product-photos/run.ts",
+    "eval:approvals": "tsx --env-file-if-exists=../../.env evals/approvals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

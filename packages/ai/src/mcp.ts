@@ -4,6 +4,7 @@ import { createTool } from '@mastra/core/tools'
 import { MCPServer } from '@mastra/mcp'
 import { z } from 'zod'
 import { type AssistantContext, assistantTools } from './agents/shop-assistant.ts'
+import { isChangeTool } from './change-tool.ts'
 import { askShopAssistant } from './index.ts'
 
 /** Who an MCP request acts as: the teammate who made the token, their role in its shop, and its scope. */
@@ -31,21 +32,34 @@ function contextFor(current: McpCaller) {
 
 type AnyTool = { id: string; description: string; inputSchema?: unknown; execute?: (...args: never[]) => unknown }
 
-/** One of the assistant's tools for outside agents: same checks, run as the token's owner. */
+/**
+ * One of the assistant's tools for outside agents: same checks, run as the token's owner. Their user can't tap our
+ * Approve, so a change is previewed first (the same card the owner sees in the app) and made only with
+ * confirmed=true.
+ */
 function expose(tool: AnyTool, write: boolean) {
+  const schema = tool.inputSchema as z.ZodObject
   return createTool({
     id: tool.id,
     description: write
       ? `${tool.description} This changes the shop: call it with confirmed=false first, show your user the preview, and call again with confirmed=true only after they clearly agree.`
       : tool.description,
-    inputSchema: tool.inputSchema as z.ZodObject,
-    execute: async (input: unknown) => {
+    inputSchema: write
+      ? schema.extend({ confirmed: z.boolean().describe('false first, to preview; true only after your user agreed') })
+      : schema,
+    execute: async (raw: unknown) => {
       const current = who()
       if (write && current.scope !== 'write') {
         return {
           ok: false,
           error: 'This token can only look things up. Make a token with changes allowed in Settings → AI agents.',
         }
+      }
+      const { confirmed, ...input } = raw as { confirmed?: boolean }
+      if (write && isChangeTool(tool)) {
+        const checked = await tool.check(input as never)
+        if ('error' in checked) return { ok: false, error: checked.error }
+        if (!confirmed) return { ok: false, needsConfirmation: true, preview: checked.card }
       }
       const run = tool.execute as (
         input: unknown,

@@ -371,11 +371,14 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
   return {
     text: (text ?? result.text).trim(),
     tools: calls.map((c) => c.toolName),
-    // A change previewed but not yet confirmed: the app shows Go ahead / Cancel buttons.
-    needsConfirmation: calls.some((c) => (c.args as { confirmed?: boolean } | undefined)?.confirmed === false),
     waiting:
       paused && result.runId
-        ? { runId: result.runId, toolName: paused.toolName ?? '', args: paused.args, card: approvalCard(paused.args) }
+        ? {
+            runId: result.runId,
+            toolName: paused.toolName ?? '',
+            args: paused.args,
+            card: await approvalCard(paused.toolName ?? '', paused.args),
+          }
         : null,
   }
 }

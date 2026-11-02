@@ -1,5 +1,5 @@
 import { DefaultChatTransport, type UIMessage } from 'ai'
-import { CircleAlert, CircleCheck, Lightbulb, LoaderCircle } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleDashed, Lightbulb, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import {
   Trace,
@@ -49,14 +49,25 @@ function ReasoningRow({ text, running }: { text: string; running: boolean }) {
   )
 }
 
-/** A tool call: running while it runs, then done or failed. */
+/** A tool call: running while it runs, waiting on the owner's card, then done, declined or failed. */
 function ToolRow({ part, label, streaming }: { part: ToolPart; label: string; streaming: boolean }) {
-  const done = part.state === 'output-available'
-  const failed = part.state === 'output-error' || (!done && !streaming)
+  const state = part.state as string
+  const done = state === 'output-available'
+  const waiting = state === 'approval-requested' || state === 'approval-responded'
+  const declined = state === 'output-denied'
+  const failed = state === 'output-error' || (!done && !waiting && !declined && !streaming)
   return (
-    <TraceLine status={failed ? 'error' : done ? undefined : 'running'}>
+    <TraceLine status={failed ? 'error' : done || declined ? undefined : waiting ? 'pending' : 'running'}>
       <TraceIcon>
-        {failed ? <CircleAlert /> : done ? <CircleCheck /> : <LoaderCircle className="animate-spin" />}
+        {failed ? (
+          <CircleAlert />
+        ) : done ? (
+          <CircleCheck />
+        ) : waiting || declined ? (
+          <CircleDashed />
+        ) : (
+          <LoaderCircle className="animate-spin" />
+        )}
       </TraceIcon>
       <TraceTitle className="whitespace-normal">{label}</TraceTitle>
     </TraceLine>

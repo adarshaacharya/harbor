@@ -30,7 +30,7 @@ import {
   users,
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
-import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
+import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { assistantFileType, safeFileName } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -170,7 +170,7 @@ async function sendReply(db: Db, bot: Bot, chatId: string, userId: string, reply
     await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
   }
   if (reply.waiting) {
-    await telegram.sendMessage(bot.token, chatId, await approvalText(db, reply.waiting), [
+    await telegram.sendMessage(bot.token, chatId, approvalText(reply.waiting), [
       [
         { text: 'Approve', data: `${APPROVE_RUN}:${reply.waiting.runId}` },
         { text: 'Decline', data: `${DECLINE_RUN}:${reply.waiting.runId}` },
@@ -183,31 +183,17 @@ const APPROVE_RUN = 'ra'
 const DECLINE_RUN = 'rd'
 
 /** What the paused tool call would do, as the owner reads it before tapping Approve. */
-async function approvalText(db: Db, waiting: NonNullable<AssistantReply['waiting']>) {
-  if (waiting.toolName === 'createProduct') {
-    const p = waiting.args as {
-      name?: string
-      category?: string
-      variants?: { label: string; price: number; stock: number }[]
-    }
-    const { currency } = await getWorkspace(db)
-    const lines = (p.variants ?? []).map(
-      (v) =>
-        `• ${escapeTelegram(v.label === 'Default' ? (p.name ?? '') : v.label)}: ${formatMoney(v.price, currency)}, ${v.stock} in stock`,
-    )
-    return [
-      `Add this product?`,
-      `<b>${escapeTelegram(p.name ?? '')}</b>${p.category ? ` · ${escapeTelegram(p.category)}` : ''}`,
-      ...lines,
-    ].join('\n')
-  }
+function approvalText(waiting: NonNullable<AssistantReply['waiting']>) {
   if (waiting.card) {
-    const { title, rows = [], notes = [] } = waiting.card
+    const { title, link, rows = [], notes = [] } = waiting.card
     const shown = rows
       .slice(0, 20)
       .map((r) => `• ${escapeTelegram(r.name)}: ${r.from ? `${escapeTelegram(r.from)} → ` : ''}${escapeTelegram(r.to)}`)
     const more = rows.length > 20 ? [`…and ${rows.length - 20} more`] : []
-    return [`<b>${escapeTelegram(title)}</b>`, ...shown, ...more, ...notes.map(escapeTelegram)].join('\n')
+    const heading = link
+      ? `<a href="${escapeTelegram(`${publicUrl()}${link}`)}"><b>${escapeTelegram(title)}</b></a>`
+      : `<b>${escapeTelegram(title)}</b>`
+    return [heading, ...notes.map(escapeTelegram), ...shown, ...more].join('\n')
   }
   const [connector, ...rest] = waiting.toolName.split('_')
   return `Allow ${escapeTelegram(connector ?? '')} to ${escapeTelegram(rest.join(' '))}?`

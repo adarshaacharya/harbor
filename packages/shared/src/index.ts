@@ -339,8 +339,16 @@ export const createProductBody = z.object({
   variants: z.array(variantInput).min(1).max(100),
 })
 
-/** What the owner reads on an approval card: a title, changes as old → new, and notes. */
-export type ApprovalCard = { title: string; rows?: { name: string; from?: string; to: string }[]; notes?: string[] }
+/** What the owner reads on an approval card: a title, photos, changes as old → new, and notes. */
+export type ApprovalCard = {
+  title: string
+  /** The page of what it's about (an order, a chat), as an app path. */
+  link?: string
+  images?: string[]
+  /** Each change; `link` opens the product's page. */
+  rows?: { name: string; from?: string; to: string; link?: string }[]
+  notes?: string[]
+}
 
 /**
  * What the agent reads when the owner declines a tool call it asked to run: plainly the owner's answer, so it
@@ -349,8 +357,8 @@ export type ApprovalCard = { title: string; rows?: { name: string; from?: string
 export function declinedBecause(said?: string) {
   const words = said?.trim()
   return words
-    ? `The owner declined this and said: "${words}". Change what they asked and call the tool again for their OK.`
-    : 'The owner declined this. Ask them what to change.'
+    ? `The owner declined this, so nothing changed, and said: "${words}". Change what they asked and call the tool again for their OK.`
+    : 'The owner declined this, so nothing changed. Don’t say it was done; ask what they want instead.'
 }
 
 /** A new product as the server saves it, defaults filled in. */

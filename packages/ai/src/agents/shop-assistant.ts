@@ -37,6 +37,7 @@ import { type Action, defineAbilityFor, type Subject } from '@omni/shared/abilit
 import { saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 import { AGENT_MEMORY_RULES, agentMemory } from '../agent-memory.ts'
+import { type ChangeCheck, changeTool, isChangeTool } from '../change-tool.ts'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
 import { draftProductFromPhotos } from '../photos.ts'
@@ -70,11 +71,6 @@ const allowed = (c: Ctx, action: Action, subject: Subject) => {
 const db = () => getDb()
 const rows = async <T>(query: ReturnType<typeof sql>) =>
   (await db().execute<T & Record<string, unknown>>(query)).rows as T[]
-
-const confirmed = z
-  .boolean()
-  .describe('false first, to preview; true only after the user clearly said yes to the preview in this chat')
-const preview = (text: string) => ({ ok: false, needsConfirmation: true, preview: text })
 
 const shopStats = createTool({
   id: 'shop-stats',
@@ -324,42 +320,72 @@ const stockLevels = createTool({
   },
 })
 
-const updateStock = createTool({
+/** A variant as the owner reads it, or why it can't be changed here. */
+type VariantToChange = { productId: string; name: string; stock: number; price: number; currency: string }
+
+async function variantToChange(variantId: string): Promise<{ error: string } | { variant: VariantToChange }> {
+  const [v] = await rows<VariantToChange>(sql`
+    select p.id as "productId", p.name || ' (' || v.label || ')' as name, v.stock, v.price::float as price, p.currency
+    from product_variants v join products p on p.id = v.product_id where v.id = ${variantId}`)
+  if (!v) return { error: 'No such variant' }
+  if ((await syncedVariantIds(db(), [variantId])).size) return { error: SYNCED_PRODUCT_ERROR }
+  return { variant: v }
+}
+
+const updateStock = changeTool({
   id: 'update-stock',
   description: 'Set a variant’s stock count (variantId from stock-levels).',
-  inputSchema: z.object({ variantId: z.uuid(), stock: z.number().int().min(0).max(100_000), confirmed }),
-  execute: async ({ variantId, stock, confirmed: yes }, context) => {
+  inputSchema: z.object({ variantId: z.uuid(), stock: z.number().int().min(0).max(100_000) }),
+  check: async ({ variantId, stock }) => {
+    const found = await variantToChange(variantId)
+    if (!('variant' in found)) return found
+    const v = found.variant
+    return {
+      card: {
+        title: 'Change stock?',
+        rows: [{ name: v.name, from: String(v.stock), to: String(stock), link: `/products/${v.productId}` }],
+      },
+    }
+  },
+  execute: async ({ variantId, stock }, context) => {
     if (!allowed(context, 'update', 'Product'))
       return { ok: false, error: 'You do not have permission to change stock' }
-    const [v] = await rows<{ name: string; stock: number }>(sql`select p.name || ' (' || v.label || ')' as name, v.stock
-      from product_variants v join products p on p.id = v.product_id where v.id = ${variantId}`)
-    if (!v) return { ok: false, error: 'No such variant' }
-    if ((await syncedVariantIds(db(), [variantId])).size) return { ok: false, error: SYNCED_PRODUCT_ERROR }
-    if (!yes) return preview(`Set stock of ${v.name} from ${v.stock} to ${stock}.`)
+    const found = await variantToChange(variantId)
+    if (!('variant' in found)) return { ok: false, error: found.error }
     await db().update(productVariants).set({ stock }).where(eq(productVariants.id, variantId))
-    return { ok: true, done: `${v.name} stock is now ${stock}.` }
+    return { ok: true, done: `${found.variant.name} stock is now ${stock}.` }
   },
 })
 
-const updatePrice = createTool({
+const updatePrice = changeTool({
   id: 'update-price',
   description: 'Set a variant’s price (variantId from stock-levels).',
-  inputSchema: z.object({ variantId: z.uuid(), price: z.number().min(0).max(10_000_000), confirmed }),
-  execute: async ({ variantId, price, confirmed: yes }, context) => {
+  inputSchema: z.object({ variantId: z.uuid(), price: z.number().min(0).max(10_000_000) }),
+  check: async ({ variantId, price }) => {
+    const found = await variantToChange(variantId)
+    if (!('variant' in found)) return found
+    const v = found.variant
+    return {
+      card: {
+        title: 'Change price?',
+        rows: [
+          {
+            name: v.name,
+            from: formatMoney(v.price, v.currency),
+            to: formatMoney(price, v.currency),
+            link: `/products/${v.productId}`,
+          },
+        ],
+      },
+    }
+  },
+  execute: async ({ variantId, price }, context) => {
     if (!allowed(context, 'update', 'Product'))
       return { ok: false, error: 'You do not have permission to change prices' }
-    const [v] = await rows<{
-      name: string
-      price: number
-      currency: string
-    }>(sql`select p.name || ' (' || v.label || ')' as name,
-      v.price::float as price, p.currency from product_variants v join products p on p.id = v.product_id where v.id = ${variantId}`)
-    if (!v) return { ok: false, error: 'No such variant' }
-    if ((await syncedVariantIds(db(), [variantId])).size) return { ok: false, error: SYNCED_PRODUCT_ERROR }
-    if (!yes)
-      return preview(`Change ${v.name} from ${formatMoney(v.price, v.currency)} to ${formatMoney(price, v.currency)}.`)
+    const found = await variantToChange(variantId)
+    if (!('variant' in found)) return { ok: false, error: found.error }
     await db().update(productVariants).set({ price }).where(eq(productVariants.id, variantId))
-    return { ok: true, done: `${v.name} now costs ${formatMoney(price, v.currency)}.` }
+    return { ok: true, done: `${found.variant.name} now costs ${formatMoney(price, found.variant.currency)}.` }
   },
 })
 
@@ -386,14 +412,12 @@ function takeChecked<T>(id: string, user: string) {
   return held && held.user === user && Date.now() - held.at < CHECK_TTL_MS ? (held.apply as T) : null
 }
 
-/** The card an apply tool's call shows the owner, by its check id (see Mastra's tool display transform). */
-const checkedCard = ({ input }: { input?: { checkId?: string } }): ApprovalCard =>
-  (input?.checkId && checked.get(input.checkId)?.card) || { title: 'This check has expired. Ask again.' }
-
-/** What a paused tool call asks the owner to approve, as a card (Telegram shows it as text). */
-export function approvalCard(args: unknown): ApprovalCard | null {
-  const input = (args ?? {}) as { checkId?: string }
-  return input.checkId ? checkedCard({ input }) : null
+/** The card for a held check, or an error when it's gone (expired, or never made). */
+async function checkedCard(checkId: string): Promise<ChangeCheck> {
+  const held = checked.get(checkId)
+  return held && Date.now() - held.at < CHECK_TTL_MS
+    ? { card: held.card }
+    : { error: 'That check expired. Check it again.' }
 }
 
 type BulkChange = { id: string; to: number }
@@ -440,8 +464,9 @@ const checkChanges = createTool({
     }
     // Only this shop's variants come back (row-level security), so another shop's ids just don't match.
     const found = wanted.size
-      ? await rows<{ id: string; name: string; price: number; stock: number; currency: string }>(
-          sql`select v.id::text as id, p.name || ' (' || v.label || ')' as name, v.price::float as price, v.stock,
+      ? await rows<{ id: string; productId: string; name: string; price: number; stock: number; currency: string }>(
+          sql`select v.id::text as id, p.id::text as "productId", p.name || ' (' || v.label || ')' as name,
+            v.price::float as price, v.stock,
             p.currency from product_variants v join products p on p.id = v.product_id
             where v.id in (${sql.join(
               [...wanted.keys()].map((id) => sql`${id}::uuid`),
@@ -459,7 +484,14 @@ const checkChanges = createTool({
       .filter((v) => !synced.has(v.id))
       .map((v) => {
         const to = wanted.get(v.id) as number
-        return { id: v.id, name: v.name, from: kind === 'price' ? v.price : v.stock, to, currency: v.currency }
+        return {
+          id: v.id,
+          productId: v.productId,
+          name: v.name,
+          from: kind === 'price' ? v.price : v.stock,
+          to,
+          currency: v.currency,
+        }
       })
       .filter((c) => c.from !== c.to)
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -474,7 +506,12 @@ const checkChanges = createTool({
       who(context).id,
       {
         title: `${kind === 'price' ? 'Change' : 'Set stock of'} ${changes.length} ${changes.length === 1 ? 'variant' : 'variants'}?`,
-        rows: changes.map((c) => ({ name: c.name, from: show(c.from, c.currency), to: show(c.to, c.currency) })),
+        rows: changes.map((c) => ({
+          name: c.name,
+          from: show(c.from, c.currency),
+          to: show(c.to, c.currency),
+          link: `/products/${c.productId}`,
+        })),
         notes: skipped.length ? [`Left out: ${skipped.join('; ')}.`] : [],
       },
       { kind, changes: changes.map(({ id, to }) => ({ id, to })) },
@@ -489,13 +526,11 @@ const checkChanges = createTool({
   },
 })
 
-const applyChanges = createTool({
+const applyChanges = changeTool({
   id: 'apply-changes',
-  description:
-    'Apply the changes check-changes checked, by its checkId. The owner approves or declines them on a card.',
+  description: 'Apply the changes check-changes checked, by its checkId.',
   inputSchema: z.object({ checkId: z.uuid() }),
-  requireApproval: true,
-  transform: { display: { input: checkedCard } },
+  check: async ({ checkId }) => checkedCard(checkId),
   execute: async ({ checkId }, context) => {
     if (!allowed(context, 'update', 'Product'))
       return { ok: false, error: 'You do not have permission to change products' }
@@ -517,7 +552,7 @@ const applyChanges = createTool({
   },
 })
 
-const orderAction = createTool({
+const orderAction = changeTool({
   id: 'update-order',
   description:
     'Confirm a pending order (takes stock off), mark it sent (ship), cancel it (stock goes back), or mark it paid.',
@@ -526,24 +561,31 @@ const orderAction = createTool({
     action: z.enum(['confirm', 'ship', 'cancel', 'mark-paid']),
     reason: z.string().max(300).optional().describe('Only for cancel'),
     deliveryFee: z.number().min(0).optional().describe('Only for confirm; defaults to the shop’s usual charge'),
-    confirmed,
   }),
-  execute: async ({ orderNumber, action, deliveryFee, reason, confirmed: yes }, context) => {
+  check: async ({ orderNumber, action, deliveryFee, reason }) => {
+    const [order] = await db().select().from(orders).where(eq(orders.number, orderNumber))
+    if (!order) return { error: `No order #${orderNumber}` }
+    const money = (n: number) => formatMoney(n, order.currency)
+    const fee = deliveryFee ?? (await getWorkspace(db())).deliveryFee
+    const card = {
+      confirm: {
+        title: `Confirm order #${orderNumber}?`,
+        notes: [`${money(order.subtotal)} + ${money(fee)} delivery. Its items come off stock.`],
+      },
+      ship: { title: `Mark order #${orderNumber} as sent?` },
+      cancel: {
+        title: `Cancel order #${orderNumber}?`,
+        notes: [reason ? `Reason: ${reason}` : '', 'Any stock it took goes back.'].filter(Boolean),
+      },
+      'mark-paid': { title: `Mark order #${orderNumber} paid?`, notes: [money(order.total)] },
+    }[action]
+    return { card: { ...card, link: `/orders?order=${orderNumber}` } }
+  },
+  execute: async ({ orderNumber, action, deliveryFee, reason }, context) => {
     if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const [order] = await db().select().from(orders).where(eq(orders.number, orderNumber))
     if (!order) return { ok: false, error: `No order #${orderNumber}` }
     const fee = deliveryFee ?? (await getWorkspace(db())).deliveryFee
-    if (!yes) {
-      return preview(
-        action === 'confirm'
-          ? `Confirm order #${orderNumber} (${formatMoney(order.subtotal, order.currency)} + ${formatMoney(fee, order.currency)} delivery) and take its items off stock.`
-          : action === 'ship'
-            ? `Mark order #${orderNumber} as sent.`
-            : action === 'cancel'
-              ? `Cancel order #${orderNumber}${reason ? ` (${reason})` : ''}; any stock it took goes back.`
-              : `Mark order #${orderNumber} (${formatMoney(order.total, order.currency)}) as paid.`,
-      )
-    }
     const u = who(context)
     try {
       if (action === 'confirm') await confirmOrder(db(), order.id, u, { deliveryFee: fee })
@@ -700,12 +742,11 @@ const checkPayout = createTool({
   },
 })
 
-const applyPayout = createTool({
+const applyPayout = changeTool({
   id: 'apply-payout',
-  description: 'Apply the payout check-payout checked, by its checkId. The owner approves or declines it on a card.',
+  description: 'Apply the payout check-payout checked, by its checkId.',
   inputSchema: z.object({ checkId: z.uuid() }),
-  requireApproval: true,
-  transform: { display: { input: checkedCard } },
+  check: async ({ checkId }) => checkedCard(checkId),
   execute: async ({ checkId }, context) => {
     if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const user = who(context)
@@ -802,11 +843,11 @@ const draftProduct = createTool({
   },
 })
 
-const createProductTool = createTool({
+const createProductTool = changeTool({
   id: 'create-product',
   description:
-    'Add a product to the catalogue, after draft-product and with the price and stock the owner gave. The owner sees ' +
-    'it as a card and approves or declines it (a decline may say what to change: fix that and call again).',
+    'Add a product to the catalogue, after draft-product and with the price and stock the owner gave (fix what a ' +
+    'decline says and call again).',
   inputSchema: z.object({
     name: z.string().trim().min(1).max(200),
     description: z.string().trim().max(2000).optional(),
@@ -823,7 +864,20 @@ const createProductTool = createTool({
       .min(1)
       .max(30),
   }),
-  requireApproval: true,
+  check: async (input) => {
+    const { currency } = await getWorkspace(db())
+    return {
+      card: {
+        title: 'Add this product?',
+        images: input.images,
+        notes: [[input.name, input.category].filter(Boolean).join(' · '), input.description ?? ''].filter(Boolean),
+        rows: input.variants.map((v) => ({
+          name: v.label === 'Default' ? input.name : v.label,
+          to: `${formatMoney(v.price, currency)} · ${v.stock} in stock`,
+        })),
+      },
+    }
+  },
   execute: async (input, context) => {
     if (!allowed(context, 'create', 'Product'))
       return { ok: false, error: 'You do not have permission to add products' }
@@ -835,25 +889,43 @@ const createProductTool = createTool({
   },
 })
 
-const returnReceived = createTool({
+/** The one accepted return waiting for this order, or why there isn't one. */
+async function returnToReceive(orderNumber: number): Promise<{ error: string } | { ret: typeof returns.$inferSelect }> {
+  const open = await db()
+    .select()
+    .from(returns)
+    .where(and(eq(returns.orderNumber, orderNumber), eq(returns.state, 'accepted')))
+  const [ret] = open
+  if (!ret) return { error: `No accepted return waiting for order #${orderNumber}` }
+  if (open.length > 1)
+    return { error: `Order #${orderNumber} has ${open.length} returns waiting; mark each one in its chat` }
+  return { ret }
+}
+
+const returnReceived = changeTool({
   id: 'return-received',
   description:
     'A returned item came back to the shop ("got #1024 back"). Stock goes back up, and the Sales agent settles it ' +
     'with the customer: a refund then waits for the owner’s approval, an exchange gets its new order. To list ' +
     'returns, use query-shop-data on the returns table.',
-  inputSchema: z.object({ orderNumber: z.number().int(), confirmed }),
-  execute: async ({ orderNumber, confirmed: yes }, context) => {
+  inputSchema: z.object({ orderNumber: z.number().int() }),
+  check: async ({ orderNumber }) => {
+    const found = await returnToReceive(orderNumber)
+    if (!('ret' in found)) return found
+    return {
+      card: {
+        title: `Got the return for #${orderNumber} back?`,
+        link: `/inbox/${found.ret.conversationId}`,
+        notes: [describeReturn(found.ret)],
+      },
+    }
+  },
+  execute: async ({ orderNumber }, context) => {
     if (!allowed(context, 'update', 'Conversation'))
       return { ok: false, error: 'You do not have permission to do this' }
-    const open = await db()
-      .select()
-      .from(returns)
-      .where(and(eq(returns.orderNumber, orderNumber), eq(returns.state, 'accepted')))
-    const [ret] = open
-    if (!ret) return { ok: false, error: `No accepted return waiting for order #${orderNumber}` }
-    if (open.length > 1)
-      return { ok: false, error: `Order #${orderNumber} has ${open.length} returns waiting; mark each one in its chat` }
-    if (!yes) return preview(`Mark this return as back: ${describeReturn(ret)}.`)
+    const found = await returnToReceive(orderNumber)
+    if (!('ret' in found)) return { ok: false, error: found.error }
+    const ret = found.ret
     const queue = context.requestContext?.get('queue') as AssistantContext['queue']
     try {
       await receiveReturn(db(), queue, ret.id, { userId: who(context).id, name: who(context).name })
@@ -872,20 +944,32 @@ const returnReceived = createTool({
   },
 })
 
-const setAi = createTool({
+const setAi = changeTool({
   id: 'set-ai-replies',
   description: 'Turn AI replies on or off for every channel (the master switch).',
-  inputSchema: z.object({ enabled: z.boolean(), confirmed }),
-  execute: async ({ enabled, confirmed: yes }, context) => {
+  inputSchema: z.object({ enabled: z.boolean() }),
+  check: async ({ enabled }) => ({ card: { title: `Turn AI replies ${enabled ? 'on' : 'off'} on every channel?` } }),
+  execute: async ({ enabled }, context) => {
     if (!allowed(context, 'update', 'Workspace')) return { ok: false, error: 'Only admins can switch the AI on or off' }
-    if (!yes) return preview(`Turn AI replies ${enabled ? 'on' : 'off'} on every channel.`)
     await db().update(aiSettings).set({ enabled })
     clearAiSettingsCache()
     return { ok: true, done: `AI replies are ${enabled ? 'on' : 'off'}.` }
   },
 })
 
-const messageCustomer = createTool({
+/** The customer of a chat the owner can still write in, or why they can't. */
+async function chatToMessage(chatLink: string): Promise<{ error: string } | { customer: string }> {
+  const [conversation] = await rows<{ customer: string; closes: string | null }>(sql`
+    select coalesce(ct.name, ct.phone, 'the customer') as customer, c.window_expires_at as closes
+    from conversations c join contacts ct on ct.id = c.contact_id where c.id = ${chatLink.slice('/inbox/'.length)}`)
+  if (!conversation) return { error: 'No such chat' }
+  if (conversation.closes && new Date(conversation.closes) < new Date()) {
+    return { error: 'The 24-hour window is closed; send a template from the chat instead' }
+  }
+  return { customer: conversation.customer }
+}
+
+const messageCustomer = changeTool({
   id: 'message-customer',
   description: 'Send a message to a customer in their chat, as the user (chat link from find-chats or find-customers).',
   inputSchema: z.object({
@@ -894,20 +978,18 @@ const messageCustomer = createTool({
       .regex(/^\/inbox\/[0-9a-f-]{36}$/)
       .describe('e.g. /inbox/2f1c…'),
     text: z.string().min(1).max(2000),
-    confirmed,
   }),
-  execute: async ({ chatLink, text, confirmed: yes }, context) => {
+  check: async ({ chatLink, text }) => {
+    const found = await chatToMessage(chatLink)
+    if (!('customer' in found)) return found
+    return { card: { title: `Send to ${found.customer}?`, link: chatLink, notes: [text] } }
+  },
+  execute: async ({ chatLink, text }, context) => {
     if (!allowed(context, 'create', 'Message'))
       return { ok: false, error: 'You do not have permission to message customers' }
+    const found = await chatToMessage(chatLink)
+    if (!('customer' in found)) return { ok: false, error: found.error }
     const conversationId = chatLink.slice('/inbox/'.length)
-    const [conversation] = await rows<{ customer: string; closes: string | null }>(sql`
-      select coalesce(ct.name, ct.phone, 'the customer') as customer, c.window_expires_at as closes
-      from conversations c join contacts ct on ct.id = c.contact_id where c.id = ${conversationId}`)
-    if (!conversation) return { ok: false, error: 'No such chat' }
-    if (conversation.closes && new Date(conversation.closes) < new Date()) {
-      return { ok: false, error: 'The 24-hour window is closed; send a template from the chat instead' }
-    }
-    if (!yes) return preview(`Send to ${conversation.customer}: “${text}”`)
     const u = who(context)
     const [sent] = await db()
       .insert(messages)
@@ -924,9 +1006,50 @@ const messageCustomer = createTool({
     await db().update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversationId))
     const queue = context.requestContext?.get('queue') as AssistantContext['queue'] | undefined
     await queue?.send(QUEUES.sendMessage, { messageId: sent.id } satisfies SendMessageJob, { retryLimit: 3 })
-    return { ok: true, done: `Sent to ${conversation.customer}.`, link: chatLink }
+    return { ok: true, done: `Sent to ${found.customer}.`, link: chatLink }
   },
 })
+
+const readTools = {
+  shopStats,
+  findOrders,
+  findCustomers,
+  customerInsightsTool,
+  queryShopData,
+  copyToSandbox,
+  readPhoto,
+  shareSandboxFile,
+  whoToMessage,
+  findChats,
+  stockLevels,
+  checkChanges,
+  listRoutines: listRoutinesTool,
+  checkPayout,
+  draftProduct,
+}
+
+/** The tools that change the shop: each pauses on a card for the owner's OK (see change-tool.ts). */
+const changeTools = {
+  updateStock,
+  updatePrice,
+  applyChanges,
+  orderAction,
+  setAi,
+  messageCustomer,
+  createRoutine: createRoutineTool,
+  changeRoutine: changeRoutineTool,
+  returnReceived,
+  applyPayout,
+  createProduct: createProductTool,
+}
+
+/** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */
+export async function approvalCard(toolName: string, args: unknown): Promise<ApprovalCard | null> {
+  const tool = (changeTools as Record<string, unknown>)[toolName]
+  if (!isChangeTool(tool)) return null
+  const checked = await tool.check(args as never)
+  return 'card' in checked ? checked.card : { title: checked.error }
+}
 
 /** The owner's assistant: answers questions about the shop from live data and makes confirmed changes. */
 export function shopAssistant(database: Db = getDb()) {
@@ -948,7 +1071,7 @@ export function shopAssistant(database: Db = getDb()) {
         'For "who should I message", "who are my best customers" or "who is slipping away", use who-to-message, find-customers with a group, or customer-insights, and give each customer\'s reason. Offer to message them (message-customer, with a preview first).',
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
-        'Changes (stock, price, orders, AI switch, messaging a customer, routines): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
+        'Changes (stock, price, orders, returns, AI switch, messaging a customer, jobs, products): just call the tool. The owner sees what it will do on a card and approves or declines it there, so don’t ask "Shall I go ahead?" first. A decline says what to change: change it and call again.',
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
         'When the owner sends photos of a new product to sell: draft-product with those photos, take its price and stock (per size or colour) from their words or ask for them, then create-product; they approve it on a card. One message of photos is one product.',
         'When the owner sends a payout statement (a courier’s cash-on-delivery payout, a wallet’s settlement) or asks who still owes money: read it in the sandbox, write out/payout.csv (ref, amount, fee) then check-payout and apply-payout with its checkId; they approve it on a card. For “how much do couriers owe me?”, query the orders sent and not paid, by courier.',
@@ -972,37 +1095,13 @@ export function shopAssistant(database: Db = getDb()) {
     // Skills attached to the operations agent in the library (it also follows them in Autopilot jobs).
     skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
     tools: {
-      shopStats,
-      findOrders,
-      findCustomers,
-      customerInsightsTool,
-      queryShopData,
-      copyToSandbox,
-      readPhoto,
-      shareSandboxFile,
-      whoToMessage,
-      findChats,
-      stockLevels,
-      updateStock,
-      updatePrice,
-      checkChanges,
-      applyChanges,
-      orderAction,
-      setAi,
-      messageCustomer,
-      listRoutines: listRoutinesTool,
-      createRoutine: createRoutineTool,
-      changeRoutine: changeRoutineTool,
-      returnReceived,
-      checkPayout,
-      applyPayout,
-      draftProduct,
-      createProduct: createProductTool,
+      ...readTools,
+      ...changeTools,
     },
   })
 }
 
-/** The assistant's tools, for outside agents over MCP (see mcp.ts). Changes need confirmed=true. */
+/** The assistant's tools, for outside agents over MCP (see mcp.ts), which preview a change before making it. */
 export const assistantTools = {
   read: { shopStats, findOrders, findCustomers, customerInsightsTool, whoToMessage, findChats, stockLevels },
   write: { updateStock, updatePrice, orderAction, setAi, messageCustomer, returnReceived },

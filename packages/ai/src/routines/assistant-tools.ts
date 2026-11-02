@@ -14,6 +14,7 @@ import {
 } from '@omni/shared'
 import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
 import { z } from 'zod'
+import { changeTool } from '../change-tool.ts'
 import { findTemplate, ROUTINE_TEMPLATES } from './templates.ts'
 
 type Ctx = { requestContext?: { get(key: string): unknown } }
@@ -23,10 +24,6 @@ const who = (c: Ctx) => ({
 })
 const allowed = (c: Ctx, action: Action, subject: Subject) =>
   defineAbilityFor({ id: who(c).id, role: who(c).role }).can(action, subject)
-const confirmed = z
-  .boolean()
-  .describe('false first, to preview; true only after the user clearly said yes to the preview in this chat')
-const preview = (text: string) => ({ ok: false, needsConfirmation: true, preview: text })
 const noPermission = { ok: false, error: 'Only owners and admins can change routines' }
 
 // The routine engine imports the assistant's tools, so it is loaded only when a routine is saved.
@@ -34,7 +31,7 @@ const engine = () => import('./run.ts')
 
 const hours = (h: number) => (h >= 24 && h % 24 === 0 ? `${h / 24} days` : `${h} hours`)
 
-/** A routine's settings in a few plain lines, for previews. */
+/** A routine's settings in a few plain lines, for its approval card. */
 function describe(r: {
   name: string
   trigger: RoutineTrigger
@@ -61,7 +58,7 @@ function describe(r: {
     const tell = { always: 'every time', needed: 'only when something needs you', never: 'never' }[r.notify]
     lines.push(`Tells you ${tell}${r.notify === 'never' ? '' : ` by ${r.channels.join(' and ')}`}.`)
   }
-  return lines.join('\n')
+  return lines
 }
 
 export const listRoutinesTool = createTool({
@@ -94,63 +91,75 @@ export const listRoutinesTool = createTool({
   },
 })
 
-export const createRoutineTool = createTool({
+const createRoutineInput = z.object({
+  templateKey: z.string().optional().describe('Add this template as it is; leave the other fields out'),
+  name: z.string().max(80).optional(),
+  instructions: z.string().max(4000).optional(),
+  trigger: routineTriggerSchema.optional().describe('Times are HH:MM in the shop’s time zone; days 0 = Sunday'),
+  followUp: routineFollowUpSchema
+    .optional()
+    .describe(`Only for messaging customers; trigger must be one of ${CUSTOMER_EVENTS.join(', ')}`),
+  toolsets: z
+    .array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [keyof typeof ROUTINE_TOOLSETS]))
+    .optional()
+    .describe(
+      `Report routines: what it may use. ${Object.entries(ROUTINE_TOOLSETS)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('; ')}. Default shop`,
+    ),
+  notify: z
+    .enum(['always', 'needed', 'never'])
+    .optional()
+    .describe('always: report every run; needed: only when something needs the owner (default); never'),
+  channels: z
+    .array(z.enum(['inbox', 'telegram']))
+    .optional()
+    .describe('Where reports go; default inbox'),
+})
+
+/** A new routine from the agent's input (a template or its own settings), validated, or what's wrong with it. */
+function prepareRoutine(input: z.infer<typeof createRoutineInput>) {
+  const template = input.templateKey ? findTemplate(input.templateKey) : undefined
+  if (input.templateKey && !template) return { error: 'No such template; see list-routines' }
+  const followUp = template ? template.followUp : (input.followUp ?? null)
+  const parsed = routineBody.safeParse(
+    template
+      ? { ...template, enabled: true }
+      : {
+          name: input.name,
+          instructions: input.instructions,
+          trigger: input.trigger,
+          followUp,
+          toolsets: followUp ? [] : (input.toolsets ?? ['shop']),
+          notify: input.notify ?? 'needed',
+          channels: followUp ? ['inbox'] : (input.channels ?? ['inbox']),
+          enabled: true,
+        },
+  )
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') }
+  }
+  return { body: parsed.data, template }
+}
+
+export const createRoutineTool = changeTool({
   id: 'create-routine',
   description:
     'Add a routine: from a template (templateKey from list-routines), or written from what the user asked. A ' +
     'report routine checks the shop and tells the owner; a customer routine (followUp set, trigger a customer ' +
     'event) messages the customer the event is about until it is settled. Instructions are plain words for the ' +
     'AI; in a customer routine {order}, {customer} and {product} are filled in.',
-  inputSchema: z.object({
-    templateKey: z.string().optional().describe('Add this template as it is; leave the other fields out'),
-    name: z.string().max(80).optional(),
-    instructions: z.string().max(4000).optional(),
-    trigger: routineTriggerSchema.optional().describe('Times are HH:MM in the shop’s time zone; days 0 = Sunday'),
-    followUp: routineFollowUpSchema
-      .optional()
-      .describe(`Only for messaging customers; trigger must be one of ${CUSTOMER_EVENTS.join(', ')}`),
-    toolsets: z
-      .array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [keyof typeof ROUTINE_TOOLSETS]))
-      .optional()
-      .describe(
-        `Report routines: what it may use. ${Object.entries(ROUTINE_TOOLSETS)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join('; ')}. Default shop`,
-      ),
-    notify: z
-      .enum(['always', 'needed', 'never'])
-      .optional()
-      .describe('always: report every run; needed: only when something needs the owner (default); never'),
-    channels: z
-      .array(z.enum(['inbox', 'telegram']))
-      .optional()
-      .describe('Where reports go; default inbox'),
-    confirmed,
-  }),
+  inputSchema: createRoutineInput,
+  check: async (input) => {
+    const ready = prepareRoutine(input)
+    if (ready.error !== undefined) return { error: ready.error }
+    return { card: { title: `Add the job “${ready.body.name}”?`, link: '/autopilot', notes: describe(ready.body) } }
+  },
   execute: async (input, context) => {
     if (!allowed(context, 'update', 'Workspace')) return noPermission
-    const template = input.templateKey ? findTemplate(input.templateKey) : undefined
-    if (input.templateKey && !template) return { ok: false, error: 'No such template; see list-routines' }
-    const followUp = template ? template.followUp : (input.followUp ?? null)
-    const parsed = routineBody.safeParse(
-      template
-        ? { ...template, enabled: true }
-        : {
-            name: input.name,
-            instructions: input.instructions,
-            trigger: input.trigger,
-            followUp,
-            toolsets: followUp ? [] : (input.toolsets ?? ['shop']),
-            notify: input.notify ?? 'needed',
-            channels: followUp ? ['inbox'] : (input.channels ?? ['inbox']),
-            enabled: true,
-          },
-    )
-    if (!parsed.success) {
-      return { ok: false, error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') }
-    }
-    const body = parsed.data
-    if (!input.confirmed) return preview(`Add the routine ${describe(body)}`)
+    const ready = prepareRoutine(input)
+    if (ready.error !== undefined) return { ok: false, error: ready.error }
+    const { body, template } = ready
     const { addRoutineFromTemplate, syncRoutineSchedule } = await engine()
     const createdByUserId = who(context).id || undefined
     if (template) {
@@ -167,37 +176,57 @@ export const createRoutineTool = createTool({
   },
 })
 
-export const changeRoutineTool = createTool({
+/** A routine and the changes to make to it, validated, with what they do in plain words; or what's wrong. */
+async function prepareChange({ id, ...changes }: z.infer<typeof changeRoutineInput>) {
+  const [current] = await getDb().select().from(routines).where(eq(routines.id, id))
+  if (!current) return { error: 'No such routine; see list-routines' }
+  const next = { ...current, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) }
+  const parsed = routineBody.safeParse(next)
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') }
+  }
+  const what = [
+    changes.enabled !== undefined && (changes.enabled ? 'Switch it on' : 'Switch it off'),
+    changes.name && `Rename it to “${changes.name}”`,
+    changes.trigger && `Run it ${describeTrigger(changes.trigger).toLowerCase()}`,
+    changes.instructions && `New instructions: ${changes.instructions}`,
+  ].filter((w): w is string => Boolean(w))
+  if (what.length === 0) return { error: 'Nothing to change' }
+  return { current, changes, what }
+}
+
+const changeRoutineInput = z.object({
+  id: z.uuid(),
+  enabled: z.boolean().optional(),
+  name: z.string().max(80).optional(),
+  instructions: z.string().max(4000).optional(),
+  trigger: routineTriggerSchema.optional(),
+})
+
+export const changeRoutineTool = changeTool({
   id: 'change-routine',
   description:
     'Switch a routine on or off, or change its name, instructions or when it runs (id from list-routines). Only ' +
     'the fields given change.',
-  inputSchema: z.object({
-    id: z.uuid(),
-    enabled: z.boolean().optional(),
-    name: z.string().max(80).optional(),
-    instructions: z.string().max(4000).optional(),
-    trigger: routineTriggerSchema.optional(),
-    confirmed,
-  }),
-  execute: async ({ id, confirmed: yes, ...changes }, context) => {
-    if (!allowed(context, 'update', 'Workspace')) return noPermission
-    const db = getDb()
-    const [current] = await db.select().from(routines).where(eq(routines.id, id))
-    if (!current) return { ok: false, error: 'No such routine; see list-routines' }
-    const next = { ...current, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) }
-    const parsed = routineBody.safeParse(next)
-    if (!parsed.success) {
-      return { ok: false, error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') }
+  inputSchema: changeRoutineInput,
+  check: async (input) => {
+    const ready = await prepareChange(input)
+    if (ready.error !== undefined) return { error: ready.error }
+    return {
+      card: {
+        title: `Change the job “${ready.current.name}”?`,
+        link: `/autopilot/${ready.current.id}`,
+        notes: ready.what,
+      },
     }
-    const what = [
-      changes.enabled !== undefined && (changes.enabled ? 'switch it on' : 'switch it off'),
-      changes.name && `rename it to “${changes.name}”`,
-      changes.trigger && `run it ${describeTrigger(changes.trigger).toLowerCase()}`,
-      changes.instructions && `new instructions: ${changes.instructions}`,
-    ].filter(Boolean)
-    if (what.length === 0) return { ok: false, error: 'Nothing to change' }
-    if (!yes) return preview(`Change “${current.name}”: ${what.join('; ')}.`)
+  },
+  execute: async (input, context) => {
+    if (!allowed(context, 'update', 'Workspace')) return noPermission
+    const ready = await prepareChange(input)
+    if (ready.error !== undefined) return { ok: false, error: ready.error }
+    const { changes } = ready
+    const { id } = input
+    const db = getDb()
     const [updated] = await db
       .update(routines)
       .set({

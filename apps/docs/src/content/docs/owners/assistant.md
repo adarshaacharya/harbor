@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-**Ask** (at the top) opens the [Operations agent](/owners/agents/). It answers questions about chats, orders, sales and stock, and makes changes after you say yes. It remembers useful things between chats in its **Memory**.
+**Ask** (at the top) opens the [Operations agent](/owners/agents/). It answers questions about chats, orders, sales and stock, and makes changes after you approve them. It remembers useful things between chats in its **Memory**.
 
 - **Questions:** "How were sales this week?", "Who are my best customers?". Numbers come from your data, never guessed.
 - **Files:** "Chart my sales by category", "Export orders to Excel for my accountant", "Make a PDF price list". The file shows under the answer.
@@ -14,7 +14,7 @@ sidebar:
 - **New products from photos:** attach 1–4 photos of one product (or tap **From photos** on Products) and say the price and stock: "Kurta, 1800, sizes M L XL, 5 each." It drafts the name and description from the photos, never the price, and shows a card to **Approve** or **Decline** with what to change. Works on Telegram too. Shops whose products come from Shopify or WooCommerce add them in the store.
 - **Jobs:** "Every Sunday, send me a sales PDF on Telegram." It sets up the job; you can edit it in [Autopilot](/owners/autopilot/).
 
-It works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: changes always go through a preview and your yes.
+It works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: every change (prices, stock, orders, returns, messages to customers, the AI switch, jobs, new products) shows a card first, and nothing happens until you tap **Approve**. **Decline** with a note, like "make it 1900", and it fixes the card.
 
 ## Practice chats
 
