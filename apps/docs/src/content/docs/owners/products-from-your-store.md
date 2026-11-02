@@ -201,6 +201,12 @@ Connecting another store or sheet asks first. The one you switch away from stays
 
 Disconnecting the one in use keeps its products as they are, editable here again. Nothing is deleted from your store or sheet.
 
+## Product cards on WhatsApp
+
+When a customer is choosing, the AI can show a few products as cards: photo, name, price and one button. For a product on your store's website, the button opens its page there; otherwise it's a reply, and the AI takes the order in the chat. Customers swipe through several cards.
+
+Cards need this app on a public web address (WhatsApp fetches the photos by link); until then, and on other channels, the AI sends the photos with their name and price instead.
+
 ## When something's wrong
 
 | You see | Do this |

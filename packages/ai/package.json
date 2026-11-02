@@ -32,7 +32,8 @@
     "eval:follow-up-jobs": "tsx --env-file-if-exists=../../.env evals/follow-up-jobs/run.ts",
     "eval:delivery": "tsx --env-file-if-exists=../../.env evals/delivery/run.ts",
     "eval:habits": "tsx --env-file-if-exists=../../.env evals/habits/run.ts",
-    "eval:money": "tsx --env-file-if-exists=../../.env evals/money/run.ts"
+    "eval:money": "tsx --env-file-if-exists=../../.env evals/money/run.ts",
+    "eval:cards": "tsx --env-file-if-exists=../../.env evals/cards/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

@@ -378,6 +378,8 @@ export const products = pgTable(
     /** Set when the product comes from the shop's catalogue source (a sheet, later a store): edit it there. */
     sourceId: uuid('source_id').references((): AnyPgColumn => catalogSources.id, { onDelete: 'set null' }),
     /** The product's key in that source (for a sheet, its name in lower case). */
+    /** The product's page on the store's website (synced stores), where customers can buy it. */
+    pageUrl: text('page_url'),
     externalId: text('external_id'),
     /** What the last sync saw, so unchanged rows are skipped and photos are only fetched when their links change. */
     syncState: jsonb('sync_state').$type<{ hash: string; imageUrls: string[]; removed?: boolean }>(),

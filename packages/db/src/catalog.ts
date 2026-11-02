@@ -15,6 +15,10 @@ export type CatalogProduct = {
   ratingCount: number | null
   active: boolean
   images: string[]
+  /** The same photos at the store's own public links (synced stores), for channels that fetch by link. */
+  storePhotoLinks: string[]
+  /** The product's page on the store's website, when it has one. */
+  pageUrl: string | null
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
   synced: boolean
 }
@@ -41,6 +45,8 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     ratingCount: p.ratingCount,
     active: p.active,
     images: p.images,
+    storePhotoLinks: p.syncState?.imageUrls ?? [],
+    pageUrl: p.pageUrl,
     synced: p.sourceId !== null,
     variants: variants
       .filter((v) => v.productId === p.id)

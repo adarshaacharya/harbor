@@ -3,6 +3,7 @@ import {
   type ApprovalKind,
   DEFAULT_GUARDRAILS,
   DEFAULT_PERMISSIONS,
+  type ProductCard,
   QUEUES,
   type SendMessageJob,
 } from '@omni/shared'
@@ -44,6 +45,8 @@ export async function sendAiMessage(
     conversationId: string
     text: string
     photos?: string[]
+    /** Photos sent as product cards, by photo. */
+    cards?: Record<string, ProductCard>
     traceId?: string | null
     senderUserId?: string
     /** The id the AI's memory gave this reply, so both stores share one id (see chat-memory.ts). */
@@ -61,7 +64,12 @@ export async function sendAiMessage(
       agentKey: input.senderUserId ? null : 'sales',
       content: input.text,
       aiTraceId: input.traceId ?? null,
-      attachments: (input.photos ?? []).map((url) => ({ type: 'image', url, mimeType: mimeOf(url) })),
+      attachments: (input.photos ?? []).map((url) => ({
+        type: 'image',
+        url,
+        mimeType: mimeOf(url),
+        ...(input.cards?.[url] ? { card: input.cards[url] } : {}),
+      })),
       status: 'pending',
     })
     .returning({ id: messages.id })
@@ -136,6 +144,7 @@ export async function deliverAiMessage(
     conversationId: string
     text: string
     photos?: string[]
+    cards?: Record<string, ProductCard>
     traceId?: string | null
     goalId?: string
     /** See sendAiMessage. Kept on a held draft so the approved message gets the same id. */
@@ -154,7 +163,10 @@ export async function deliverAiMessage(
       photos: input.photos,
       goalId: input.goalId,
       traceId: input.traceId,
-      payload: input.memoryMessageId ? { memoryMessageId: input.memoryMessageId } : undefined,
+      payload: {
+        ...(input.memoryMessageId ? { memoryMessageId: input.memoryMessageId } : {}),
+        ...(input.cards && Object.keys(input.cards).length ? { cards: input.cards } : {}),
+      },
     })
     await logAiActivity(db, {
       conversationId: input.conversationId,

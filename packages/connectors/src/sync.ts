@@ -165,6 +165,7 @@ async function applyItems(
         name: w.item.name,
         description: w.item.description ?? null,
         category: w.item.category ?? null,
+        pageUrl: w.item.pageUrl ?? null,
         rating: w.item.rating?.average ?? null,
         ratingCount: w.item.rating?.count ?? null,
         currency,

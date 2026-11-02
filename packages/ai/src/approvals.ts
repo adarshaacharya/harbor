@@ -23,7 +23,7 @@ import {
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
-import { formatMoney, type OwnerAnswerJob, QUEUES } from '@omni/shared'
+import { formatMoney, type OwnerAnswerJob, type ProductCard, QUEUES } from '@omni/shared'
 import { callTool } from './custom-tools.ts'
 import { acceptReturn, closeReturn, declineReturn, ReturnProblem } from './returns.ts'
 
@@ -99,6 +99,7 @@ export async function decideApproval(
       id: typeof item.payload.memoryMessageId === 'string' ? item.payload.memoryMessageId : undefined,
       text: decision.text?.trim() || item.text || '',
       photos: item.photos,
+      cards: item.payload.cards as Record<string, ProductCard> | undefined,
       traceId: item.aiTraceId,
     })
     return 'Sent'

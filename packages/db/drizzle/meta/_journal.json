@@ -722,6 +722,13 @@
       "when": 1793629554952,
       "tag": "0102_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1793639679895,
+      "tag": "0103_product_page_url",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { TemplateComponent } from '@omni/shared'
+import type { ProductCard, TemplateComponent } from '@omni/shared'
 import { z } from 'zod'
 import {
   type ChannelAdapter,
   ChannelError,
   type InboundEvent,
+  type OutboundCards,
   type OutboundMedia,
   type OutboundTemplate,
   type OutboundText,
@@ -31,6 +32,10 @@ const waMessage = z.object({
   video: media.optional(),
   document: media.optional(),
   sticker: media.optional(),
+  /** A tap on one of our reply buttons (a product card's "Order this"). */
+  interactive: z
+    .object({ type: z.string(), button_reply: z.object({ id: z.string(), title: z.string() }).optional() })
+    .optional(),
 })
 
 const waStatus = z.object({
@@ -72,6 +77,79 @@ const waWebhook = z.object({
     }),
   ),
 })
+
+const BODY_MAX = 1024
+const CARD_BODY_MAX = 160
+/** A reply button's id: the product, and its name so the AI reading the tap knows which one. */
+const ORDER_REPLY = 'order:'
+
+/** What the AI reads when a customer taps a card's reply button: the button's words and the product's name. */
+function tappedButton(reply: { id: string; title: string }) {
+  if (!reply.id.startsWith(ORDER_REPLY)) return reply.title
+  const name = reply.id.slice(ORDER_REPLY.length).split(':').slice(1).join(':')
+  return name ? `${reply.title}: ${name}` : reply.title
+}
+
+/**
+ * Product cards as one WhatsApp interactive message: one card is a photo with a button, several are a carousel.
+ * The button opens the product's page when every card has one, else it's a reply that asks to order. Words that
+ * don't fit the message come back as `rest`, to send after it. Null when a photo has no public link (WhatsApp
+ * fetches card photos by link).
+ */
+export function whatsappCards(cards: ProductCard[], text: string) {
+  if (cards.length === 0 || cards.some((c) => !c.imageLink)) return null
+  const withLinks = cards.every((c) => c.link)
+  const button = (c: ProductCard) => c.button.slice(0, 20)
+  const replyId = (c: ProductCard) => `${ORDER_REPLY}${c.productId}:${c.title}`.slice(0, 256)
+  const label = (c: ProductCard) => `*${c.title}*\n${c.price}`
+  const header = (c: ProductCard) => ({ type: 'image', image: { link: c.imageLink } })
+
+  if (cards.length === 1) {
+    const [card] = cards as [ProductCard]
+    const together = text ? `${label(card)}\n\n${text}` : label(card)
+    const fits = together.length <= BODY_MAX
+    const body = { text: fits ? together : label(card).slice(0, BODY_MAX) }
+    const interactive = withLinks
+      ? {
+          type: 'cta_url',
+          header: header(card),
+          body,
+          action: { name: 'cta_url', parameters: { display_text: button(card), url: card.link } },
+        }
+      : {
+          type: 'button',
+          header: header(card),
+          body,
+          action: { buttons: [{ type: 'reply', reply: { id: replyId(card), title: button(card) } }] },
+        }
+    return { interactive, rest: fits ? '' : text }
+  }
+
+  const fits = text.length > 0 && text.length <= BODY_MAX
+  const interactive = {
+    type: 'carousel',
+    body: {
+      text: fits
+        ? text
+        : cards
+            .map((c) => c.title)
+            .join(', ')
+            .slice(0, BODY_MAX),
+    },
+    action: {
+      cards: cards.slice(0, 10).map((c, i) => ({
+        card_index: i,
+        type: 'cta_url',
+        header: header(c),
+        body: { text: label(c).slice(0, CARD_BODY_MAX) },
+        action: withLinks
+          ? { name: 'cta_url', parameters: { display_text: button(c), url: c.link } }
+          : { buttons: [{ type: 'quick_reply', quick_reply: { id: replyId(c), title: button(c) } }] },
+      })),
+    },
+  }
+  return { interactive, rest: fits ? '' : text }
+}
 
 /** Business-scoped user IDs look like "US.13491208655302741918"; phone numbers are digits only. */
 export const isUserId = (id: string) => /^[A-Z]{2}\./.test(id)
@@ -140,7 +218,10 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
               externalId: m.id,
               timestamp: new Date(Number(m.timestamp) * 1000),
               type: m.type,
-              text: m.text?.body ?? file?.caption ?? '',
+              text:
+                m.text?.body ??
+                file?.caption ??
+                (m.interactive?.button_reply ? tappedButton(m.interactive.button_reply) : ''),
               media: file ? { id: file.id, mimeType: file.mime_type, name: file.filename } : undefined,
             })
           }
@@ -180,6 +261,18 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       const body =
         type === 'document' ? { id: uploaded.id, caption, filename: file.name } : { id: uploaded.id, caption }
       return sendMessage(accountId, { ...address(to), type, [type]: body })
+    },
+
+    async sendCards({ accountId, to, text, cards }: OutboundCards) {
+      const message = whatsappCards(cards, text)
+      if (!message) return null
+      const sent = await sendMessage(accountId, {
+        ...address(to),
+        type: 'interactive',
+        interactive: message.interactive,
+      })
+      if (!message.rest) return sent
+      return sendMessage(accountId, { ...address(to), type: 'text', text: { preview_url: false, body: message.rest } })
     },
 
     sendTemplate: ({ accountId, to, name, language, params }: OutboundTemplate) =>

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { env, storageConfigured } from '@omni/env'
+import { env, publicUrl, storageConfigured } from '@omni/env'
 import type { UPLOAD_TYPES } from '@omni/shared'
 import { AwsClient } from 'aws4fetch'
 
@@ -50,6 +50,17 @@ export function sniffImage(bytes: Uint8Array): (typeof UPLOAD_TYPES)[number] | n
   if (starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42)
     return 'image/webp'
   return null
+}
+
+/**
+ * An upload's address on the open internet, for channels that fetch files by link (WhatsApp cards); undefined
+ * while the app runs on a local or private address, where they couldn't reach it.
+ */
+export function publicLink(path: string) {
+  const base = new URL(publicUrl)
+  const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])|\.(local|localhost|test)$/
+  if (base.protocol !== 'https:' || local.test(base.hostname)) return undefined
+  return new URL(path, `${publicUrl}/`).toString()
 }
 
 /** A plain file name to use in the assistant's sandbox. */

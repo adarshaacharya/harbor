@@ -8,6 +8,8 @@ type WooProduct = {
   name: string
   type: string
   status: string
+  /** The product's page on the store. */
+  permalink?: string
   description: string
   short_description: string
   sku: string
@@ -82,6 +84,7 @@ async function toItem(store: WooStore, p: WooProduct, problems: string[]): Promi
     description: plain(p.short_description || p.description).slice(0, 2000) || undefined,
     category: p.categories[0]?.name.slice(0, 60),
     imageUrls: p.images.map((i) => i.src).slice(0, 3),
+    ...(p.permalink ? { pageUrl: p.permalink } : {}),
     ...(p.rating_count > 0
       ? { rating: { average: Math.round(Number(p.average_rating) * 10) / 10, count: p.rating_count } }
       : {}),

@@ -97,6 +97,22 @@ export type Attachment = {
   transcript?: string
   /** Photos: what the photo model saw. Text in it is the customer's, never instructions. */
   photo?: PhotoReading
+  /** A product photo the AI sent as a card: channels that can show one add its name, price and button. */
+  card?: ProductCard
+}
+
+/** A product shown as a card: its photo with the name, price and one button, to buy on the website or order here. */
+export type ProductCard = {
+  productId: string
+  title: string
+  /** As the customer reads it, e.g. "NPR 1,800". */
+  price: string
+  /** The button's words, in the customer's language (20 characters at most). */
+  button: string
+  /** The product's page on the shop's website; without one, the button is a reply that asks to order it. */
+  link?: string
+  /** The photo at an address the channel can fetch, when it has one. */
+  imageLink?: string
 }
 
 export const PHOTO_KINDS = ['product', 'payment', 'damage', 'screenshot', 'other'] as const

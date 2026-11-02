@@ -56,7 +56,14 @@ import {
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { paymentOptions } from '@omni/payments/service'
-import { describePaymentMethod, formatMoney, type HandoverKind, MAX_MESSAGE_IMAGES } from '@omni/shared'
+import {
+  describePaymentMethod,
+  formatMoney,
+  type HandoverKind,
+  MAX_MESSAGE_IMAGES,
+  type ProductCard,
+} from '@omni/shared'
+import { publicLink } from '@omni/storage'
 import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
 import { searchPastChats } from './memory.ts'
@@ -67,6 +74,9 @@ export type AgentContext = { conversationId: string; contactId: string }
 
 /** Photos the agent picked during a run; they go out with its reply. */
 export type ReplyPhotos = string[]
+
+/** Photos the agent sent as product cards, by photo: channels that can show a card add its name, price and button. */
+export type ReplyCards = Record<string, ProductCard>
 
 type ToolContext = { requestContext?: { get(key: string): unknown } }
 
@@ -221,6 +231,70 @@ export const sendProductPhotosTool = createTool({
     const picked = product.images.filter((url) => !outbox.includes(url)).slice(0, Math.min(count, room))
     outbox.push(...picked)
     return { ok: picked.length > 0, attached: picked.length }
+  },
+})
+
+/** "NPR 1,800", or "NPR 1,500 – 2,000" when its sizes cost different amounts. */
+function priceRange(prices: number[], currency: string) {
+  const low = Math.min(...prices)
+  const high = Math.max(...prices)
+  return low === high
+    ? formatMoney(low, currency)
+    : `${formatMoney(low, currency)} – ${formatMoney(high, currency).replace(/^[^\d]*/, '')}`
+}
+
+export const sendProductCardsTool = createTool({
+  id: 'send-product-cards',
+  description:
+    'Show products as cards: each with its photo, name, price and one button. Use it when the customer is ' +
+    'choosing and a few products fit (up to 4, one card each). With a website the button opens the product’s ' +
+    'page there; without one, tapping it tells you they want to order it. Name and price come from the catalogue; ' +
+    'your reply text goes with the cards, so don’t repeat their names and prices. For several photos of one ' +
+    'product, use send-product-photos instead.',
+  inputSchema: z.object({
+    productIds: z.array(z.uuid()).min(1).max(MAX_MESSAGE_IMAGES).describe('productId from search-products'),
+    button: z
+      .string()
+      .min(2)
+      .max(20)
+      .describe('The button’s words in the customer’s language, the same on every card, e.g. "Buy" or "Order this"'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), cards: z.number(), error: z.string().optional() }),
+  execute: async ({ productIds, button }, context) => {
+    const outbox = context.requestContext?.get('photos') as ReplyPhotos | undefined
+    if (!outbox) throw new Error('photos missing from request context')
+    // Runs that only preview a reply (practice, the playground) show the photos alone.
+    const cards = (context.requestContext?.get('cards') as ReplyCards | undefined) ?? {}
+    const db = getDb()
+    const skipped: string[] = []
+    for (const id of new Set(productIds)) {
+      const product = await getProduct(db, id)
+      const photo = product?.images[0]
+      if (!product?.active || !photo || outbox.includes(photo) || outbox.length >= MAX_MESSAGE_IMAGES) {
+        skipped.push(product?.name ?? id)
+        continue
+      }
+      const inStock = product.variants.filter((v) => v.stock > 0)
+      outbox.push(photo)
+      cards[photo] = {
+        productId: product.id,
+        title: product.name,
+        price: priceRange(
+          (inStock.length ? inStock : product.variants).map((v) => v.price),
+          product.currency,
+        ),
+        button,
+        ...(product.pageUrl ? { link: product.pageUrl } : {}),
+        // A synced store's own photo link is public; an upload is only when the app is.
+        imageLink: product.storePhotoLinks[0] ?? publicLink(photo),
+      }
+    }
+    const sent = productIds.length - skipped.length
+    return {
+      ok: sent > 0,
+      cards: sent,
+      ...(skipped.length ? { error: `Not shown (no photo, not for sale, or no room): ${skipped.join(', ')}` } : {}),
+    }
   },
 })
 

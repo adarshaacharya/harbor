@@ -1,16 +1,17 @@
 import { type Attachment, attachmentLabel } from '@omni/shared'
-import { ChevronLeft, ChevronRight, Download, FileText, ImageOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, ImageOff, Reply } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 
-const isVisual = (a: Attachment) => (a.type === 'image' || a.type === 'sticker') && a.url
+const isVisual = (a: Attachment) => (a.type === 'image' || a.type === 'sticker') && a.url && !a.card
 
 /** Photos, voice notes, videos and files on a message, above its text. */
 export function MessageAttachments({ attachments, align }: { attachments: Attachment[]; align: 'start' | 'end' }) {
   const [open, setOpen] = useState<number | null>(null)
   const images = attachments.filter(isVisual)
-  const others = attachments.filter((a) => !isVisual(a))
+  const cards = attachments.filter((a) => a.card && a.url)
+  const others = attachments.filter((a) => !isVisual(a) && !(a.card && a.url))
   if (attachments.length === 0) return null
 
   return (
@@ -49,10 +50,46 @@ export function MessageAttachments({ attachments, align }: { attachments: Attach
           ))}
         </div>
       )}
+      {cards.length > 0 && <ProductCards cards={cards} />}
       {others.map((a, i) => (
         <OtherFile key={a.url ?? a.mediaId ?? i} attachment={a} />
       ))}
       {open !== null && <PhotoViewer images={images.map((a) => a.url ?? '')} index={open} onIndex={setOpen} />}
+    </div>
+  )
+}
+
+/** Product cards the AI sent: photo, name, price and the button the customer saw. */
+function ProductCards({ cards }: { cards: Attachment[] }) {
+  return (
+    <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
+      {cards.map(({ url, card }) =>
+        card ? (
+          <div key={url} className="flex w-44 shrink-0 flex-col overflow-hidden rounded-2xl border bg-card">
+            <img src={url} alt="" loading="lazy" className="aspect-square w-full bg-muted object-cover" />
+            <div className="flex flex-col gap-0.5 px-3 pt-2 pb-1">
+              <span className="line-clamp-2 text-sm font-medium">{card.title}</span>
+              <span className="text-xs text-muted-foreground">{card.price}</span>
+            </div>
+            {card.link ? (
+              <a
+                href={card.link}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-center gap-1 border-t py-2 text-sm font-medium text-primary hover:bg-muted"
+              >
+                <ExternalLink className="size-3.5" />
+                {card.button}
+              </a>
+            ) : (
+              <span className="flex items-center justify-center gap-1 border-t py-2 text-sm font-medium text-primary">
+                <Reply className="size-3.5" />
+                {card.button}
+              </span>
+            )}
+          </div>
+        ) : null,
+      )}
     </div>
   )
 }

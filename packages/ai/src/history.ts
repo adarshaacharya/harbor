@@ -35,11 +35,13 @@ function describePhoto(p: PhotoReading, fromCustomer: boolean) {
  */
 export function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
   if (attachments.length === 0) return ''
-  const read = attachments.filter((a) => a.transcript?.trim() || a.photo)
+  const read = attachments.filter((a) => a.transcript?.trim() || a.photo || a.card)
   const lines = read.map((a) =>
-    a.photo
-      ? describePhoto(a.photo, fromCustomer)
-      : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
+    a.card
+      ? `[Sent a card: ${a.card.title}, ${a.card.price}, button "${a.card.button}"]`
+      : a.photo
+        ? describePhoto(a.photo, fromCustomer)
+        : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
   )
   const rest = attachments.filter((a) => !read.includes(a))
   if (rest.length) {

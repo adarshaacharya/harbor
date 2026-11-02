@@ -72,6 +72,7 @@ async function relayToCustomer(
     conversationId: conversation.id,
     text,
     photos: result.photos,
+    cards: result.cards,
     traceId: result.traceId,
     memoryMessageId: result.memoryMessageId,
   })

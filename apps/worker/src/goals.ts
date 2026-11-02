@@ -222,6 +222,7 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
     conversationId: conversation.id,
     text,
     photos: result.photos,
+    cards: result.cards,
     traceId: result.traceId,
     goalId: goal.id,
     memoryMessageId: result.memoryMessageId,

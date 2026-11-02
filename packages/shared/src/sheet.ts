@@ -66,6 +66,8 @@ export type SheetProduct = {
   /** From a store's reviews: average 0–5 and how many. */
   rating?: { average: number; count: number }
   imageUrls: string[]
+  /** The product's page on the store's website, where customers can buy it. */
+  pageUrl?: string
   variants: { externalId?: string; label: string; price: number; stock: number; sku?: string }[]
 }
 

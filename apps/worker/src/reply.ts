@@ -29,6 +29,7 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
+import type { ProductCard } from '@omni/shared'
 import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
@@ -36,6 +37,9 @@ import type { Adapters } from './inbound.ts'
 
 // WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
 const MAX_CAPTION = 1024
+
+/** A product card sent as a plain photo: its name, price and page, as a person would caption it. */
+const cardCaption = (card: ProductCard) => [`${card.title} · ${card.price}`, card.link].filter(Boolean).join('\n')
 
 /**
  * Whether the customer wrote again after this message. Compared in the database, because a JS Date
@@ -117,7 +121,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
-  const { text, photos, traceId, memoryMessageId, blocked } = await generateReply({
+  const { text, photos, cards, traceId, memoryMessageId, blocked } = await generateReply({
     conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
@@ -138,7 +142,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 
   // Sent now, or held as a draft for a teammate when the shop approves replies first (AI permissions).
-  await deliverAiMessage(db, boss, { kind: 'reply', conversationId, text, photos, traceId, memoryMessageId })
+  await deliverAiMessage(db, boss, { kind: 'reply', conversationId, text, photos, cards, traceId, memoryMessageId })
 }
 
 /**
@@ -233,8 +237,19 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
       return
     }
     const { content, attachments } = row.message
+    const cards = attachments.flatMap((a) => a.card ?? [])
+    const shown =
+      cards.length && adapter.sendCards ? await adapter.sendCards({ ...target, text: content, cards }) : null
+    if (shown) {
+      await db
+        .update(messages)
+        .set({ status: 'sent', externalId: shown.externalId, error: null })
+        .where(eq(messages.id, messageId))
+      return
+    }
     const files = adapter.sendMedia ? attachments.filter((a) => a.url) : []
-    // Photos first, the text as the caption of the last one when it fits, like a person sharing photos.
+    // Photos first, the text as the caption of the last one when it fits, like a person sharing photos. A card
+    // that can't be shown as one goes as its photo, captioned with its name, price and page.
     const caption = content && content.length <= MAX_CAPTION ? content : undefined
     let externalId = ''
     for (const [i, file] of files.entries()) {
@@ -244,11 +259,11 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
         type: file.type === 'image' ? 'image' : 'document',
         file: { ...(await readUpload(file.url ?? '')), name: file.name },
         path: file.url ?? '',
-        caption: last ? caption : undefined,
+        caption: file.card ? cardCaption(file.card) : last ? caption : undefined,
       })
       externalId = sent?.externalId ?? externalId
     }
-    if (content && (files.length === 0 || !caption)) {
+    if (content && (files.length === 0 || !caption || files.at(-1)?.card)) {
       externalId = (await adapter.sendText({ ...target, text: content })).externalId
     }
     // Clients that read files back themselves (the widget) still need an id for an image-only message.

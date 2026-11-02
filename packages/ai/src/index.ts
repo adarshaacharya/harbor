@@ -83,7 +83,7 @@ export { decideWithJev } from './triage/jev.ts'
 import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
-import type { AgentContext, ReplyPhotos } from './tools.ts'
+import type { AgentContext, ReplyCards, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
 let runsSchedules = false
@@ -191,6 +191,7 @@ export async function generateReply({
       channel?: Channel
       followUp?: string
       photos: ReplyPhotos
+      cards: ReplyCards
       goal?: GoalStep
       goalDecision?: GoalDecision
       chatGoals?: unknown
@@ -207,6 +208,8 @@ export async function generateReply({
   if (ownerAnswer) requestContext.set('ownerAnswer', ownerAnswer)
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
+  const cards: ReplyCards = {}
+  requestContext.set('cards', cards)
 
   // The newest message as input: it is already in the thread under the same id, so it is not stored twice.
   const latest = await latestMessage(db, conversationId)
@@ -221,6 +224,7 @@ export async function generateReply({
     return {
       text: '',
       photos: [],
+      cards: {},
       traceId: result.traceId,
       blocked: result.tripwire.reason,
       goalDecision: undefined,
@@ -236,6 +240,7 @@ export async function generateReply({
   return {
     text: finalText ?? result.text.trim(),
     photos,
+    cards,
     traceId: result.traceId,
     blocked: undefined,
     goalDecision: requestContext.get('goalDecision'),

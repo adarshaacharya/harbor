@@ -18,12 +18,14 @@ type Product = {
   status: 'ACTIVE' | 'DRAFT' | 'ARCHIVED'
   description: string
   productType: string
+  /** Null when the product isn't on the Online Store. */
+  onlineStoreUrl: string | null
   images: { nodes: { url: string }[] }
   variants: { nodes: Variant[] }
 }
 
 const PRODUCT_FIELDS = `
-  id title status description productType
+  id title status description productType onlineStoreUrl
   images(first: 3) { nodes { url } }
   variants(first: 100) {
     nodes { id title price sku inventoryQuantity inventoryPolicy inventoryItem { tracked } selectedOptions { name value } }
@@ -65,6 +67,7 @@ export function shopifyItem(p: Product, problems: string[]): SheetProduct | null
     description: p.description.slice(0, 2000) || undefined,
     category: p.productType.slice(0, 60) || undefined,
     imageUrls: p.images.nodes.map((i) => i.url).slice(0, 3),
+    ...(p.onlineStoreUrl ? { pageUrl: p.onlineStoreUrl } : {}),
     variants,
   }
 }

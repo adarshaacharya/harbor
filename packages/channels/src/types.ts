@@ -1,4 +1,4 @@
-import type { Attachment, Channel, EmailMeta, SocialPost } from '@omni/shared'
+import type { Attachment, Channel, EmailMeta, ProductCard, SocialPost } from '@omni/shared'
 
 export type { SocialPost }
 
@@ -98,6 +98,14 @@ export type OutboundMedia = {
   caption?: string
 }
 
+/** The AI's reply with product cards: the cards and the words that go with them. */
+export type OutboundCards = {
+  accountId: string
+  to: string
+  text: string
+  cards: ProductCard[]
+}
+
 export type OutboundTemplate = {
   accountId: string
   to: string
@@ -127,6 +135,11 @@ export interface ChannelAdapter {
   sendText(message: OutboundText): Promise<{ externalId: string }>
   /** Channels that deliver files themselves. Without it, files are stored and read by the client (widget). */
   sendMedia?(message: OutboundMedia): Promise<{ externalId: string }>
+  /**
+   * Product cards with their buttons, for channels that show them. Null when these cards can't be shown (no
+   * public photo link): the caller sends the photos and text instead.
+   */
+  sendCards?(message: OutboundCards): Promise<{ externalId: string } | null>
   /** Pre-approved messages, the only kind allowed once the 24-hour window has closed. */
   sendTemplate?(message: OutboundTemplate): Promise<{ externalId: string }>
   /** The customer's display name, for channels whose webhooks do not include it. */
