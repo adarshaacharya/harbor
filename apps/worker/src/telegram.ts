@@ -1,5 +1,12 @@
-import { ApprovalError, askShopAssistant, decideApproval } from '@omni/ai'
-import { escapeTelegram, TelegramError, type TelegramUpdate, telegram, toTelegramHtml } from '@omni/channels'
+import { ApprovalError, askShopAssistant, decideApproval, putInSandbox } from '@omni/ai'
+import {
+  escapeTelegram,
+  TELEGRAM_MAX_DOWNLOAD,
+  TelegramError,
+  type TelegramUpdate,
+  telegram,
+  toTelegramHtml,
+} from '@omni/channels'
 import {
   and,
   answerQuestion,
@@ -25,6 +32,7 @@ import {
 import { publicUrl as base } from '@omni/env'
 import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
+import { assistantFileType, safeFileName } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
 const POLL_MS = 3_000
@@ -78,8 +86,35 @@ async function linkChat(db: Db, bot: Bot, chatId: string, code: string, telegram
   )
 }
 
+type Attachment = { fileId: string; name: string; size?: number }
+
+/** The file or photo in a message, if any; for a photo, its largest size. */
+function attachmentOf(message: NonNullable<TelegramUpdate['message']>): Attachment | null {
+  if (message.document) {
+    const { file_id, file_name, file_size } = message.document
+    return { fileId: file_id, name: file_name ?? `file-${message.message_id}`, size: file_size }
+  }
+  const photo = message.photo?.at(-1)
+  return photo ? { fileId: photo.file_id, name: `photo-${message.message_id}.jpg`, size: photo.file_size } : null
+}
+
+/** Puts a file they sent into their sandbox, as the app's Ask chat does; what to tell them when it can't. */
+async function attach(bot: Bot, userId: string, file: Attachment): Promise<{ path: string } | { error: string }> {
+  if ((file.size ?? 0) > TELEGRAM_MAX_DOWNLOAD) return { error: 'Files can be up to 20 MB.' }
+  try {
+    const bytes = await telegram.download(bot.token, file.fileId)
+    if (!assistantFileType(bytes, file.name)) return { error: 'Send Excel, CSV, PDF or a photo.' }
+    const name = safeFileName(file.name)
+    await putInSandbox(userId, [{ name, bytes }])
+    return { path: `data/inbox/${name}` }
+  } catch (err) {
+    console.warn('[telegram] file not taken:', err instanceof Error ? err.message : err)
+    return { error: 'Couldn’t take that file right now. Try again in a moment.' }
+  }
+}
+
 /** A teammate's message: answered by the shop assistant, with the recent conversation for context. */
-async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, text: string) {
+async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: string, file?: Attachment | null) {
   const teammate = await linkedTeammate(db, chatId)
   if (!teammate) {
     await telegram.sendMessage(
@@ -90,6 +125,16 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, text: stri
     return
   }
   void telegram.typing(bot.token, chatId)
+  let text = words
+  if (file) {
+    const attached = await attach(bot, teammate.id, file)
+    if ('error' in attached) {
+      await telegram.sendMessage(bot.token, chatId, escapeTelegram(attached.error))
+      return
+    }
+    // Named the way the Ask chat names attachments, so the assistant finds it in its sandbox.
+    text = [words, `[Attached file: ${attached.path}]`].filter(Boolean).join('\n')
+  }
   const earlier = await db
     .select({ role: assistantTurns.role, content: assistantTurns.content })
     .from(assistantTurns)
@@ -200,8 +245,11 @@ async function handle(db: Db, boss: PgBoss, bot: Bot, update: TelegramUpdate) {
   if (update.callback_query) return button(db, boss, bot, update.callback_query)
   const message = update.message
   // Private chats only: the bot is a one-to-one line, not a group member.
-  if (!message?.text || message.chat.type !== 'private') return
+  if (message?.chat.type !== 'private') return
   const chatId = String(message.chat.id)
+  const file = attachmentOf(message)
+  if (file) return answer(db, boss, bot, chatId, (message.caption ?? '').slice(0, 4000), file)
+  if (!message.text) return
   // A Reply to a question the AI asked: that is the answer.
   const asked = message.reply_to_message?.text?.match(QUESTION_TAG)
   if (asked?.[1]) return answerOnTelegram(db, boss, bot, chatId, asked[1], message.text)

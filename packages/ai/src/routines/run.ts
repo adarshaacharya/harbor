@@ -37,7 +37,7 @@ import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
 import { connectorToolsets } from '../connectors.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
-import { copyToSandbox, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
+import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
 import { outreachTools, teamTools } from './team-tools.ts'
@@ -58,7 +58,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   team: teamTools,
   outreach: outreachTools,
   learning: learningTools,
-  files: { copyToSandbox, shareSandboxFile },
+  files: { copyToSandbox, readPhoto, shareSandboxFile },
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */

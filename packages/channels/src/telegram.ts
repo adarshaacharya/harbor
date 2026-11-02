@@ -15,6 +15,11 @@ export type TelegramUpdate = {
     chat: { id: number; type: string }
     from?: { first_name?: string; username?: string }
     text?: string
+    /** The words sent with a file or photo. */
+    caption?: string
+    document?: TelegramFile & { file_name?: string }
+    /** One photo in several sizes, smallest first. */
+    photo?: TelegramFile[]
     /** Set when they used Telegram's Reply on one of the bot's messages. */
     reply_to_message?: { message_id: number; text?: string }
   }
@@ -25,6 +30,11 @@ export type TelegramUpdate = {
     message?: { message_id: number; chat: { id: number } }
   }
 }
+
+export type TelegramFile = { file_id: string; file_size?: number }
+
+/** Bots can download files up to this size. */
+export const TELEGRAM_MAX_DOWNLOAD = 20 * 1024 * 1024
 
 export class TelegramError extends Error {}
 
@@ -91,6 +101,15 @@ export const telegram = {
     })
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string }
     if (!json.ok) throw new TelegramError(json.description ?? `Telegram sendDocument failed (${res.status})`)
+  },
+
+  /** A file someone sent the bot. */
+  download: async (token: string, fileId: string) => {
+    const { file_path } = await call<{ file_path?: string }>(token, 'getFile', { file_id: fileId })
+    if (!file_path) throw new TelegramError('Telegram has no copy of that file')
+    const res = await fetch(`${API()}/file/bot${token}/${file_path}`, { signal: AbortSignal.timeout(60_000) })
+    if (!res.ok) throw new TelegramError(`Telegram file download failed (${res.status})`)
+    return new Uint8Array(await res.arrayBuffer())
   },
 
   /** "typing…" while the assistant thinks. */

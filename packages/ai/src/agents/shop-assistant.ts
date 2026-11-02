@@ -38,7 +38,7 @@ import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
-import { copyToSandbox, readSandboxFile, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
+import { copyToSandbox, readPhoto, readSandboxFile, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
 
@@ -556,8 +556,8 @@ const matchPayout = createTool({
   id: 'match-payout',
   description:
     'A payout someone sent the shop for its orders: a courier’s cash-on-delivery statement, a wallet’s settlement. ' +
-    'Read the owner’s file in your sandbox (Excel or CSV with pandas, PDF with pdfplumber; photos can’t be read yet: ' +
-    'ask for the Excel, CSV or PDF) and write out/payout.csv with the columns ref (the order number or tracking number on each line), ' +
+    'Read the owner’s file in your sandbox (Excel or CSV with pandas, PDF with pdfplumber, a photo with read-photo ' +
+    'first) and write out/payout.csv with the columns ref (the order number or tracking number on each line), ' +
     'amount (what was collected) and fee (what the payer kept, 0 if none). Preview: confirmed=false with the file and ' +
     'who paid; every line is matched to the orders and the maths checked, and the owner sees what will be marked ' +
     'paid, what differs and which sent orders are still unpaid. Lines that differ, are already paid or match no order ' +
@@ -839,7 +839,7 @@ export function shopAssistant(database: Db = getDb()) {
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, AI switch, messaging a customer, routines): call the tool with confirmed=false, show the preview and ask "Shall I go ahead?". Call again with confirmed=true only after a clear yes in the next message. Never confirm on the user’s behalf.',
-        'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then apply-changes with confirmed=false: its checked preview shows the owner every change, so do not write your own table of new values. After their yes in the next message, call apply-changes with just confirmed=true: it applies exactly the list they saw, so do not run the script again. One or two changes: use update-price or update-stock.',
+        'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then apply-changes with confirmed=false: its checked preview shows the owner every change, so do not write your own table of new values. After their yes in the next message, call apply-changes with just confirmed=true: it applies exactly the list they saw, so do not run the script again. One or two changes: use update-price or update-stock.',
         'When the owner sends a payout statement (a courier’s cash-on-delivery payout, a wallet’s settlement) or asks who still owes money: read it in the sandbox, write out/payout.csv (ref, amount, fee) and preview it with match-payout; after their yes, apply it with confirmed=true. For “how much do couriers owe me?”, query the orders sent and not paid, by courier.',
         await shopDataGuide(database, shop.timezone),
         waitingChange(String(requestContext.get('userId') ?? '')),
@@ -868,6 +868,7 @@ export function shopAssistant(database: Db = getDb()) {
       customerInsightsTool,
       queryShopData,
       copyToSandbox,
+      readPhoto,
       shareSandboxFile,
       whoToMessage,
       findChats,

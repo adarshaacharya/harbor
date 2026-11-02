@@ -12,7 +12,7 @@ import {
 } from '@mastra/core/workspace'
 import { AnalystQueryError, getDb, requireShopId, runAnalystQuery } from '@omni/db'
 import { env } from '@omni/env'
-import { mimeTypeOf, saveUpload } from '@omni/storage'
+import { mimeTypeOf, saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 
 /**
@@ -182,14 +182,17 @@ export const shopWorkspace = (enabled?: (get: (key: string) => unknown) => boole
   })
 
 /** Rows as CSV, quoted where needed. */
+function csvCell(v: unknown) {
+  if (v === null || v === undefined) return ''
+  const s = v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v)
+  return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
+}
+
+const csvLines = (lines: unknown[][]) => lines.map((line) => line.map(csvCell).join(',')).join('\n')
+
 function toCsv(rows: Record<string, unknown>[]) {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))]
-  const cell = (v: unknown) => {
-    if (v === null || v === undefined) return ''
-    const s = v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v)
-    return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
-  }
-  return [columns.join(','), ...rows.map((r) => columns.map((c) => cell(r[c])).join(','))].join('\n')
+  return csvLines([columns, ...rows.map((r) => columns.map((c) => r[c]))])
 }
 
 const EXPORT_MAX_ROWS = 50_000
@@ -215,6 +218,57 @@ export const copyToSandbox = createTool({
     } catch (err) {
       if (err instanceof AnalystQueryError) return { ok: false as const, error: err.message }
       return { ok: false as const, error: err instanceof Error ? err.message : 'Could not copy the data' }
+    }
+  },
+})
+
+export const readPhoto = createTool({
+  id: 'read-photo',
+  description:
+    'Read a photo the owner sent (in data/inbox/: a statement, a price list, a stock count) with the shop’s photo ' +
+    'model. Its tables are saved as CSV files beside it and its other words as a .txt file, for you to use like any ' +
+    'other file. Fails when a total printed on the photo doesn’t match its lines: then ask for a clearer photo or ' +
+    'the file itself.',
+  inputSchema: z.object({
+    path: z
+      .string()
+      .regex(/^data\/inbox\/[\w.-]{1,80}\.(png|jpe?g|webp|gif)$/i, 'An image in data/inbox/')
+      .describe('e.g. data/inbox/statement.jpg'),
+  }),
+  execute: async ({ path }, context) => {
+    if (!context.requestContext) throw new Error('No request context')
+    const sandbox = sandboxFor(context.requestContext)
+    try {
+      const bytes = new Uint8Array(await sandbox.readFile(path))
+      const mimeType = sniffImage(bytes)
+      if (!mimeType) return { ok: false as const, error: 'That file isn’t a photo' }
+      // Lazy: photos.ts reaches the Mastra instance, which imports this file.
+      const { transcribePhoto } = await import('./photos.ts')
+      const read = await transcribePhoto(getDb(), { bytes, mimeType })
+      const base = path.replace(/\.\w+$/, '')
+      const files = [
+        { path: `${base}.txt`, content: read.text },
+        ...read.tables.map((t, i) => ({
+          path: `${base}-table${i + 1}.csv`,
+          content: csvLines([t.columns, ...t.rows]),
+        })),
+      ]
+      await sandbox.writeFiles(files)
+      const saved = files.map((f) => f.path)
+      if (read.misread.length) {
+        return {
+          ok: false as const,
+          error: `The photo was read wrong (${read.misread.join('; ')}). Ask for a clearer photo or the file itself.`,
+          files: saved,
+        }
+      }
+      return {
+        ok: true as const,
+        files: saved,
+        tables: read.tables.map((t) => ({ columns: t.columns, rows: t.rows.length })),
+      }
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : 'Could not read the photo' }
     }
   },
 })

@@ -22,7 +22,7 @@ import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
 import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
-import { photoReaderAgent } from './photos.ts'
+import { photoReaderAgent, photoTranscriberAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
@@ -119,6 +119,7 @@ export function getMastra(): Mastra {
         decisions: decisionsAgent,
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
+        photoTranscriber: photoTranscriberAgent,
       },
       workflows: {
         runRoutine: runRoutineWorkflow,

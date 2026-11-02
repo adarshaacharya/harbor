@@ -59,7 +59,7 @@ import {
   usageQuery,
   type VoiceProviderId,
 } from '@omni/shared'
-import { readUpload, saveUpload, sniffImage } from '@omni/storage'
+import { assistantFileType, MAX_ASSISTANT_FILE, readUpload, safeFileName, saveUpload } from '@omni/storage'
 import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -516,7 +516,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const bytes = new Uint8Array(await file.arrayBuffer())
     const type = assistantFileType(bytes, file.name)
     if (!type) return c.json({ error: 'Use Excel, CSV, PDF or an image' }, 415)
-    return c.json({ path: await saveUpload(bytes, type), name: safeName(file.name), mediaType: type }, 201)
+    return c.json({ path: await saveUpload(bytes, type), name: safeFileName(file.name), mediaType: type }, 201)
   })
 
   // Streamed versions for the chat UI (AI SDK useChat): text, thinking and tool calls arrive as they happen.
@@ -539,7 +539,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
             ...m,
             parts: m.parts.map((p) =>
               p.type === 'file' && p.filename
-                ? { type: 'text' as const, text: `[Attached file: data/inbox/${safeName(p.filename)}]` }
+                ? { type: 'text' as const, text: `[Attached file: data/inbox/${safeFileName(p.filename)}]` }
                 : p,
             ),
           },
@@ -659,7 +659,7 @@ const turnsFrom = (messages: UIMessage[], files = false) =>
           p.type === 'text'
             ? [p.text]
             : files && p.type === 'file' && m.role === 'user' && p.filename
-              ? [`[Attached file: data/inbox/${safeName(p.filename)}]`]
+              ? [`[Attached file: data/inbox/${safeFileName(p.filename)}]`]
               : [],
         )
         .join('\n')
@@ -667,30 +667,10 @@ const turnsFrom = (messages: UIMessage[], files = false) =>
     }))
     .filter((t) => t.content)
 
-const MAX_ASSISTANT_FILE = 20 * 1024 * 1024
 const assistantFileLimit = bodyLimit({
   maxSize: MAX_ASSISTANT_FILE + 64 * 1024,
   onError: (c) => c.json({ error: 'Files can be up to 20 MB' }, 413),
 })
-/** A plain file name to use inside the sandbox. */
-const safeName = (name: string) =>
-  name
-    .replace(/[^\w.-]+/g, '_')
-    .replace(/^\.+/, '')
-    .slice(-80) || 'file'
-
-/** What a file really is, from its first bytes (and name, for text): Excel, CSV, PDF or an image. */
-function assistantFileType(bytes: Uint8Array, name: string) {
-  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b)
-  const image = sniffImage(bytes)
-  if (image) return image
-  if (starts(0x25, 0x50, 0x44, 0x46)) return 'application/pdf'
-  if (starts(0x50, 0x4b, 0x03, 0x04) && /\.xlsx$/i.test(name))
-    return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  if (starts(0xd0, 0xcf, 0x11, 0xe0) && /\.xls$/i.test(name)) return 'application/vnd.ms-excel'
-  if (/\.(csv|txt)$/i.test(name) && !bytes.subarray(0, 4096).includes(0)) return 'text/csv'
-  return null
-}
 
 /** Files attached in the chat so far (only our own /uploads paths). */
 function filesIn(messages: UIMessage[]) {
@@ -699,7 +679,7 @@ function filesIn(messages: UIMessage[]) {
     if (m.role !== 'user') continue
     for (const p of m.parts) {
       if (p.type === 'file' && p.url.startsWith('/uploads/') && p.filename) {
-        seen.set(p.url, { url: p.url, name: safeName(p.filename) })
+        seen.set(p.url, { url: p.url, name: safeFileName(p.filename) })
       }
     }
   }

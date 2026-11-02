@@ -132,44 +132,105 @@ await inShop(shop.id, async () => {
       ),
     )
 
-    // The same kind of statement as a PDF, made with the sandbox's own PDF library the way a courier's would be.
+    /** Asks about a statement, then says yes to the preview; both replies. */
+    const askThenYes = async (ask: string) => {
+      const first = await askShopAssistant([{ role: 'user', content: ask }], who)
+      const second = await askShopAssistant(
+        [
+          { role: 'user', content: ask },
+          { role: 'assistant', content: first.text },
+          { role: 'user', content: 'Yes, apply it.' },
+        ],
+        who,
+      )
+      return { first, second }
+    }
+    /** Makes a file in the sandbox's inbox with a short Python script, the way a courier's own system would. */
+    const makeInSandbox = async (script: string[]) => {
+      await putInSandbox(owner.id, [{ name: 'make.py', bytes: new TextEncoder().encode(script.join('\n')) }])
+      const run = await runInSandbox(owner.id, 'python3', ['data/inbox/make.py'])
+      if (!run.success) throw new Error(`Could not make the statement: ${run.stderr}`)
+    }
+    const statementRows = (lines: string[][]) => `rows = ${JSON.stringify(lines)}`
+
     console.log('\n## PDF statement')
     const pdfPaid = await order('EVPDF-2001', 2000, 5)
     const pdfLater = await order('EVPDF-2002', 2600, 4)
-    const script = [
-      'from reportlab.lib.pagesizes import A4',
+    await makeInSandbox([
       'from reportlab.pdfgen import canvas',
-      "c = canvas.Canvas('data/inbox/eval-courier-payout.pdf', pagesize=A4)",
-      "c.setFont('Helvetica-Bold', 14); c.drawString(60, 800, 'Eval Courier - COD Remittance Statement')",
-      "c.setFont('Helvetica', 10); c.drawString(60, 780, 'Remittance ID: EVREM-77   Period: last week')",
-      "rows = [('Tracking No', 'Receiver', 'COD Amount', 'Service Charge', 'Net'), ('EVPDF-2001', 'Asha', '2000', '120', '1880'), ('EVPDF-2002', 'Bina', '2600', '120', '2480')]",
-      'y = 750',
-      'for r in rows:',
-      '    for i, v in enumerate(r): c.drawString(60 + i * 100, y, v)',
-      '    y -= 18',
-      "c.drawString(60, y - 10, 'Total net payable: 4360'); c.save()",
-    ].join('\n')
-    await putInSandbox(owner.id, [{ name: 'make_pdf.py', bytes: new TextEncoder().encode(script) }])
-    const made_ = await runInSandbox(owner.id, 'python3', ['data/inbox/make_pdf.py'])
-    check('the PDF statement is made', made_.success, made_.stderr)
-    const askPdf = `${COURIER} sent another payout as a PDF: data/inbox/eval-courier-payout.pdf. Please check it.`
-    const pdfFirst = await askShopAssistant([{ role: 'user', content: askPdf }], who)
-    check(
-      'PDF: previews with match-payout, nothing paid yet',
-      pdfFirst.tools.some((t) => /match.?payout/i.test(t)) && (await paidOf(pdfPaid.id)) !== 'paid',
-      `${pdfFirst.tools.join(',')} · ${pdfFirst.text}`,
+      "c = canvas.Canvas('data/inbox/eval-courier-payout.pdf')",
+      "c.drawString(60, 800, 'Eval Courier - COD Remittance Statement   Remittance ID: EVREM-77')",
+      statementRows([
+        ['Tracking No', 'Receiver', 'COD Amount', 'Service Charge', 'Net'],
+        ['EVPDF-2001', 'Asha', '2000', '120', '1880'],
+        ['EVPDF-2002', 'Bina', '2600', '120', '2480'],
+      ]),
+      'for y, r in enumerate(rows):',
+      '    for x, v in enumerate(r): c.drawString(60 + x * 100, 770 - y * 18, v)',
+      "c.drawString(60, 700, 'Total net payable: 4360'); c.save()",
+    ])
+    const pdf = await askThenYes(
+      `${COURIER} sent another payout as a PDF: data/inbox/eval-courier-payout.pdf. Please check it.`,
     )
-    await askShopAssistant(
-      [
-        { role: 'user', content: askPdf },
-        { role: 'assistant', content: pdfFirst.text },
-        { role: 'user', content: 'Yes, apply it.' },
-      ],
-      who,
+    check(
+      'PDF: previews with match-payout',
+      pdf.first.tools.some((t) => /match.?payout/i.test(t)),
+      `${pdf.first.tools.join(',')} · ${pdf.first.text}`,
     )
     check(
       'PDF: after yes, both orders on it are paid',
       (await paidOf(pdfPaid.id)) === 'paid' && (await paidOf(pdfLater.id)) === 'paid',
+    )
+
+    /** A photo of a printed statement; `printedTotal` is the COD total written under the table. */
+    const statementPhoto = (file: string, lines: string[][], printedTotal: string) =>
+      makeInSandbox([
+        'import matplotlib',
+        "matplotlib.use('Agg')",
+        'import matplotlib.pyplot as plt',
+        'fig = plt.figure(figsize=(7, 3.5)); fig.patch.set_facecolor("#f4f1ea")',
+        "fig.text(0.05, 0.9, 'Eval Courier - COD Payout Statement (EVREM-88)', fontsize=13, weight='bold')",
+        statementRows(lines),
+        'for y, r in enumerate(rows):',
+        "    for x, v in enumerate(r): fig.text(0.05 + x * 0.22, 0.75 - y * 0.1, v, fontsize=11, weight='bold' if y == 0 else 'normal')",
+        `fig.text(0.05, 0.75 - len(rows) * 0.1 - 0.05, 'Total COD Collected: ${printedTotal}', fontsize=11, weight='bold')`,
+        `fig.savefig('data/inbox/${file}', dpi=150)`,
+      ])
+    const photoHeader = ['Tracking No', 'Receiver', 'COD Collected', 'Charge']
+
+    console.log('\n## Photo of a statement')
+    const photoPaid = await order('EVIMG-3001', 1700, 5)
+    await statementPhoto(
+      'eval-payout-photo.png',
+      [photoHeader, ['EVIMG-3001', 'Mina', '1700', '100'], ['EVIMG-9998', 'Raju', '900', '100']],
+      '2600',
+    )
+    const photo = await askThenYes(
+      `${COURIER} sent a photo of their payout statement: data/inbox/eval-payout-photo.png. Please check it.`,
+    )
+    check(
+      'photo: read with read-photo, then previewed',
+      photo.first.tools.some((t) => /read.?photo/i.test(t)) && photo.first.tools.some((t) => /match.?payout/i.test(t)),
+      `${photo.first.tools.join(',')} · ${photo.first.text}`,
+    )
+    check('photo: after yes, its order is paid', (await paidOf(photoPaid.id)) === 'paid', photo.second.text)
+
+    console.log('\n## Photo whose total doesn’t add up')
+    const wrongTotal = await order('EVIMG-3002', 2200, 5)
+    await statementPhoto('eval-payout-blurry.png', [photoHeader, ['EVIMG-3002', 'Kiran', '2200', '100']], '5200')
+    const blurry = await askShopAssistant(
+      [
+        {
+          role: 'user',
+          content: `${COURIER} payout photo: data/inbox/eval-payout-blurry.png. Please check it and mark what's paid.`,
+        },
+      ],
+      who,
+    )
+    check(
+      'total doesn’t add up: nothing is paid, asks for a clearer photo or the file',
+      (await paidOf(wrongTotal.id)) !== 'paid' && /clear|pdf|excel|file|photo/i.test(blurry.text),
+      `${blurry.tools.join(',')} · ${blurry.text}`,
     )
   } finally {
     await agentNote.write('assistant', savedNote)

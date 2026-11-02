@@ -52,6 +52,29 @@ export function sniffImage(bytes: Uint8Array): (typeof UPLOAD_TYPES)[number] | n
   return null
 }
 
+/** A plain file name to use in the assistant's sandbox. */
+export const safeFileName = (name: string) =>
+  name
+    .replace(/[^\w.-]+/g, '_')
+    .replace(/^\.+/, '')
+    .slice(-80) || 'file'
+
+/** What a file for the assistant really is, from its first bytes (and name, for text): Excel, CSV, PDF or an image. */
+export function assistantFileType(bytes: Uint8Array, name: string) {
+  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b)
+  const image = sniffImage(bytes)
+  if (image) return image
+  if (starts(0x25, 0x50, 0x44, 0x46)) return 'application/pdf'
+  if (starts(0x50, 0x4b, 0x03, 0x04) && /\.xlsx$/i.test(name))
+    return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  if (starts(0xd0, 0xcf, 0x11, 0xe0) && /\.xls$/i.test(name)) return 'application/vnd.ms-excel'
+  if (/\.(csv|txt)$/i.test(name) && !bytes.subarray(0, 4096).includes(0)) return 'text/csv'
+  return null
+}
+
+/** Files the assistant takes (an owner's spreadsheet, PDF or photo) can be up to this size. */
+export const MAX_ASSISTANT_FILE = 20 * 1024 * 1024
+
 /** "audio/ogg; codecs=opus" → "audio/ogg". */
 const baseType = (mimeType: string) => mimeType.split(';')[0]?.trim().toLowerCase() ?? ''
 
