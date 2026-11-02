@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { agentsQuery, conversationCountsQuery, orderCountsQuery } from '@/lib/api'
+import { formatDistanceToNowStrict } from 'date-fns'
+import sheetsLogo from '@/assets/brands/google-sheets.svg'
+import shopifyLogo from '@/assets/brands/shopify.svg'
+import wooLogo from '@/assets/brands/woocommerce.svg'
+import { agentsQuery, catalogSourceQuery, conversationCountsQuery, orderCountsQuery } from '@/lib/api'
 
 /** Unread conversations next to Inbox, orders waiting for approval next to Orders. */
 export function useNavBadges(): Record<string, number> {
@@ -15,4 +19,29 @@ export function useNavBadges(): Record<string, number> {
 export function useNavLive(): Record<string, boolean> {
   const { data: agents } = useQuery({ ...agentsQuery, refetchInterval: 30_000 })
   return { '/agents': Boolean(agents?.some((a) => a.working && !a.paused)) }
+}
+
+/** Where a nav section's data comes from, when it's outside the app: its logo, one line, and whether it's broken. */
+export type NavSource = { logo: string; tip: string; problem: boolean }
+
+const SOURCES = {
+  shopify: { logo: shopifyLogo, name: 'Shopify' },
+  woocommerce: { logo: wooLogo, name: 'WooCommerce' },
+  google_sheets: { logo: sheetsLogo, name: 'Google Sheets' },
+  sheet_link: { logo: sheetsLogo, name: 'a Google Sheet' },
+} as const
+
+/** Products from a store or sheet: its logo next to Products, and a red dot when syncing is broken. */
+export function useNavSources(): Record<string, NavSource> {
+  const { data } = useQuery(catalogSourceQuery)
+  const source = data?.source
+  if (!source) return {}
+  const { logo, name } = SOURCES[source.kind]
+  const mismatch = data.currencyMismatch
+  const tip = source.lastError
+    ? `Sync from ${name} failed: ${source.lastError}`
+    : mismatch
+      ? `${name} prices are in ${mismatch.catalogue}, your shop in ${mismatch.shop}`
+      : `From ${name}${source.lastSyncAt ? ` · synced ${formatDistanceToNowStrict(new Date(source.lastSyncAt))} ago` : ''}`
+  return { '/products': { logo, tip, problem: Boolean(source.lastError || mismatch) } }
 }

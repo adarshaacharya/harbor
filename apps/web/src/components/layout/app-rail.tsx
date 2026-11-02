@@ -1,16 +1,29 @@
 import { Link, useRouterState } from '@tanstack/react-router'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { cn } from '@/lib/utils'
 import { sidebarData } from './data/sidebar-data'
 import type { NavLink } from './types'
-import { useNavBadges, useNavLive } from './use-nav-badges'
+import { type NavSource, useNavBadges, useNavLive, useNavSources } from './use-nav-badges'
 import { UserMenu } from './user-menu'
 
 const mainItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
 
-function RailItem({ item, active, badge, live }: { item: NavLink; active: boolean; badge?: number; live?: boolean }) {
+function RailItem({
+  item,
+  active,
+  badge,
+  live,
+  source,
+}: {
+  item: NavLink
+  active: boolean
+  badge?: number
+  live?: boolean
+  source?: NavSource
+}) {
   const Icon = item.icon
-  return (
+  const link = (
     <Link
       to={item.url}
       aria-current={active ? 'page' : undefined}
@@ -31,15 +44,33 @@ function RailItem({ item, active, badge, live }: { item: NavLink; active: boolea
             {badge > 99 ? '99+' : badge}
             <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>
           </span>
+        ) : source?.problem ? (
+          <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-destructive ring-2 ring-sidebar">
+            <span className="sr-only">Sync problem</span>
+          </span>
         ) : live ? (
           <span className="absolute end-0.5 top-0.5 flex size-2" title="An agent is working">
             <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
             <span className="relative size-2 rounded-full bg-success ring-2 ring-sidebar" />
           </span>
         ) : null}
+        {source && (
+          <img
+            src={source.logo}
+            alt=""
+            className="absolute -end-0.5 -bottom-0.5 size-3.5 rounded-sm bg-sidebar p-px ring-1 ring-sidebar"
+          />
+        )}
       </span>
       <span className={cn('text-[11px] font-medium', active && 'font-semibold')}>{item.title}</span>
     </Link>
+  )
+  if (!source) return link
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right">{source.tip}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -48,6 +79,7 @@ export function AppRail() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
   const live = useNavLive()
+  const sources = useNavSources()
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
@@ -60,6 +92,7 @@ export function AppRail() {
           active={isActive(String(item.url))}
           badge={badges[String(item.url)]}
           live={live[String(item.url)]}
+          source={sources[String(item.url)]}
         />
       ))}
       <div className="mt-auto flex flex-col items-center gap-2.5">
