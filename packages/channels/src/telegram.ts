@@ -12,6 +12,8 @@ export type TelegramUpdate = {
   update_id: number
   message?: {
     message_id: number
+    /** Unix seconds. */
+    date: number
     chat: { id: number; type: string }
     from?: { first_name?: string; username?: string }
     text?: string
@@ -20,6 +22,8 @@ export type TelegramUpdate = {
     document?: TelegramFile & { file_name?: string }
     /** One photo in several sizes, smallest first. */
     photo?: TelegramFile[]
+    /** Shared by the photos and files sent together as one album; each comes as its own message. */
+    media_group_id?: string
     /** Set when they used Telegram's Reply on one of the bot's messages. */
     reply_to_message?: { message_id: number; text?: string }
   }

@@ -215,6 +215,20 @@ await inShop(shop.id, async () => {
     )
     check('photo: after yes, its order is paid', (await paidOf(photoPaid.id)) === 'paid', photo.second.text)
 
+    console.log('\n## Statement in two photos')
+    const pageOne = await order('EVIMG-4001', 1500, 5)
+    const pageTwo = await order('EVIMG-4002', 2500, 5)
+    await statementPhoto('eval-payout-page1.png', [photoHeader, ['EVIMG-4001', 'Sabin', '1500', '100']], '1500')
+    await statementPhoto('eval-payout-page2.png', [photoHeader, ['EVIMG-4002', 'Laxmi', '2500', '100']], '2500')
+    const pages = await askThenYes(
+      `${COURIER} sent their statement in two photos: data/inbox/eval-payout-page1.png and data/inbox/eval-payout-page2.png. Please check it.`,
+    )
+    check(
+      'two photos: both read, and after yes both orders are paid',
+      (await paidOf(pageOne.id)) === 'paid' && (await paidOf(pageTwo.id)) === 'paid',
+      `${pages.first.tools.join(',')} · ${pages.second.text}`,
+    )
+
     console.log('\n## Photo whose total doesn’t add up')
     const wrongTotal = await order('EVIMG-3002', 2200, 5)
     await statementPhoto('eval-payout-blurry.png', [photoHeader, ['EVIMG-3002', 'Kiran', '2200', '100']], '5200')

@@ -40,6 +40,8 @@ const publicUrl = () => base
 /** Earlier turns the assistant sees: the last few, within a few hours, like a chat picking up where it left off. */
 const HISTORY_TURNS = 12
 const HISTORY_HOURS = 6
+/** An album's parts arrive within moments; one still this fresh at the end of a batch may have more coming. */
+const ALBUM_WAIT_S = 3
 
 type Bot = typeof telegramBots.$inferSelect & { token: string }
 
@@ -114,7 +116,7 @@ async function attach(bot: Bot, userId: string, file: Attachment): Promise<{ pat
 }
 
 /** A teammate's message: answered by the shop assistant, with the recent conversation for context. */
-async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: string, file?: Attachment | null) {
+async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: string, files: Attachment[] = []) {
   const teammate = await linkedTeammate(db, chatId)
   if (!teammate) {
     await telegram.sendMessage(
@@ -125,16 +127,17 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: str
     return
   }
   void telegram.typing(bot.token, chatId)
-  let text = words
-  if (file) {
+  const paths: string[] = []
+  for (const file of files) {
     const attached = await attach(bot, teammate.id, file)
     if ('error' in attached) {
       await telegram.sendMessage(bot.token, chatId, escapeTelegram(attached.error))
       return
     }
-    // Named the way the Ask chat names attachments, so the assistant finds it in its sandbox.
-    text = [words, `[Attached file: ${attached.path}]`].filter(Boolean).join('\n')
+    paths.push(attached.path)
   }
+  // Named the way the Ask chat names attachments, so the assistant finds them in its sandbox.
+  const text = [words, ...paths.map((path) => `[Attached file: ${path}]`)].filter(Boolean).join('\n')
   const earlier = await db
     .select({ role: assistantTurns.role, content: assistantTurns.content })
     .from(assistantTurns)
@@ -241,14 +244,32 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
   }
 }
 
-async function handle(db: Db, boss: PgBoss, bot: Bot, update: TelegramUpdate) {
+/** Updates that belong together: an album's messages as one, everything else alone. */
+function groupAlbums(updates: TelegramUpdate[]) {
+  const groups: TelegramUpdate[][] = []
+  for (const update of updates) {
+    const album = update.message?.media_group_id
+    const last = groups.at(-1)
+    if (album && last?.[0]?.message?.media_group_id === album) last.push(update)
+    else groups.push([update])
+  }
+  return groups
+}
+
+async function handle(db: Db, boss: PgBoss, bot: Bot, [update, ...rest]: TelegramUpdate[]) {
+  if (!update) return
   if (update.callback_query) return button(db, boss, bot, update.callback_query)
   const message = update.message
   // Private chats only: the bot is a one-to-one line, not a group member.
   if (message?.chat.type !== 'private') return
   const chatId = String(message.chat.id)
-  const file = attachmentOf(message)
-  if (file) return answer(db, boss, bot, chatId, (message.caption ?? '').slice(0, 4000), file)
+  const messages = [message, ...rest.flatMap((u) => (u.message ? [u.message] : []))]
+  const files = messages.flatMap((m) => attachmentOf(m) ?? [])
+  if (files.length) {
+    // An album's caption sits on one of its messages.
+    const caption = messages.find((m) => m.caption)?.caption ?? ''
+    return answer(db, boss, bot, chatId, caption.slice(0, 4000), files)
+  }
   if (!message.text) return
   // A Reply to a question the AI asked: that is the answer.
   const asked = message.reply_to_message?.text?.match(QUESTION_TAG)
@@ -274,13 +295,20 @@ export async function pollTelegramOnce(db: Db, boss: PgBoss) {
         if (err instanceof TelegramError) console.warn(`[telegram] @${row.username}: ${err.message}`)
         return
       }
-      for (const update of updates) {
+      const groups = groupAlbums(updates)
+      for (const [i, group] of groups.entries()) {
+        const newest = group.at(-1)
+        if (!newest) continue
+        // An album still arriving waits for the next poll, which reads it again in full.
+        const sentAt = newest.message?.date ?? 0
+        if (i === groups.length - 1 && newest.message?.media_group_id && Date.now() / 1000 - sentAt < ALBUM_WAIT_S)
+          break
         // Saved first: one bad update must not be retried forever.
         await db
           .update(telegramBots)
-          .set({ updateOffset: update.update_id + 1 })
+          .set({ updateOffset: newest.update_id + 1 })
           .where(eq(telegramBots.shopId, row.shopId))
-        await handle(db, boss, bot, update).catch((err) => console.error('[telegram] update failed', err))
+        await handle(db, boss, bot, group).catch((err) => console.error('[telegram] update failed', err))
       }
     })
   }

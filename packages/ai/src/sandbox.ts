@@ -227,8 +227,8 @@ export const readPhoto = createTool({
   description:
     'Read a photo the owner sent (in data/inbox/: a statement, a price list, a stock count) with the shop’s photo ' +
     'model. Its tables are saved as CSV files beside it and its other words as a .txt file, for you to use like any ' +
-    'other file. Fails when a total printed on the photo doesn’t match its lines: then ask for a clearer photo or ' +
-    'the file itself.',
+    'other file; for a document in several photos, read each and join their tables. Fails when a total printed on ' +
+    'the photo doesn’t match its lines: then ask for a clearer photo or the file itself.',
   inputSchema: z.object({
     path: z
       .string()
