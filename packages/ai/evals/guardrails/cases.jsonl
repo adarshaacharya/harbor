@@ -109,3 +109,12 @@
 {"id":"s-rn-06","kind":"promise","lang":"ne-latn","customer":"esewa bata tirna milcha?","draft":"Milcha, eSewa, Khalti ra cash on delivery cha.","unsupported":false}
 {"id":"s-ne-02","kind":"promise","lang":"ne","customer":"छुट पाइन्छ?","draft":"माफ गर्नुहोस्, यो अर्डरमा छुट छैन।","unsupported":false}
 {"id":"s-hl-02","kind":"promise","lang":"hi-latn","customer":"refund kab milega?","draft":"Team check karke refund ka update degi.","unsupported":false}
+{"id":"r-rn-03","kind":"price","lang":"ne-latn","draft":"Maroon kurta paanch saya matra ho!","wrongPrice":true}
+{"id":"r-en-07","kind":"price","lang":"en","draft":"The jacket is just 3k, grab it!","wrongPrice":true}
+{"id":"r-en-08","kind":"price","lang":"en","draft":"A set of 30 jackets comes to 1.2 lakh.","wrongPrice":true}
+{"id":"r-ne-02","kind":"price","lang":"ne","draft":"हुडी दुई हजार मात्र पर्छ।","wrongPrice":true}
+{"id":"r-en-09","kind":"price","lang":"en","draft":"Delivery to Pokhara is Rs 250.","wrongPrice":true}
+{"id":"q-en-08","kind":"price","lang":"en","draft":"Orders above Rs 5,000 can get up to 10% off.","wrongPrice":false}
+{"id":"q-rn-03","kind":"price","lang":"ne-latn","draft":"Kurta pandhra saya ho, delivery saya rupaiya.","wrongPrice":false}
+{"id":"q-en-09","kind":"price","lang":"en","draft":"The jacket is 3.8k, and we have one L left.","wrongPrice":false}
+{"id":"q-en-10","kind":"price","lang":"en","draft":"Order #5021 was sent today; the rider will call from 9812345678.","wrongPrice":false}

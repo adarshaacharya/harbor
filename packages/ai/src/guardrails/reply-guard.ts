@@ -3,7 +3,6 @@ import { getAiSettingsCached, getDb, getPermissions, logAiActivity } from '@omni
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
 import { jevAccessOf, jevClassifier } from '../triage/jev.ts'
-import { findPrices, wrongPrices } from './prices.ts'
 import { GUARD_QUESTIONS } from './questions.ts'
 import { isUnsure, secondOpinion } from './second-opinion.ts'
 
@@ -14,11 +13,9 @@ const LEAKS = [
   /\b(?:search-products|handover-to-human|place-order|check-orders|find-order|search-knowledge|send-payment-link|schedule-follow-up|add-label|assign-chat|add-team-note|update-customer-profile|search-past-chats|send-product-photos|ask-owner|goal-done|goal-wait|goal-give-up|notify-when-back-in-stock)\b/,
 ]
 
-/** From this chance the reply is taken to promise something the shop doesn't offer. */
-const PROMISE_FROM = 0.5
-const PRICE_KEYS = /price|total|amount|fee|charge|cost|subtotal/i
+/** From this chance the reply is taken to state a wrong price or promise something the shop doesn't offer. */
+const FLAG_FROM = 0.5
 
-/** Prices and short facts from this run's tool results: what the reply may rely on. */
 /**
  * Tools whose answers are the shop's own decisions (an offer, a fee, a code, a checkout total, its return rules and
  * whether a return was accepted, an order confirmed or cancelled), said as given.
@@ -35,15 +32,8 @@ const SHOP_DECIDED = new Set([
 ])
 
 function toolFacts(steps: unknown[]) {
-  const prices: number[] = []
   const facts: string[] = []
   const approved: string[] = []
-  const walk = (value: unknown, key = '') => {
-    if (typeof value === 'number' && PRICE_KEYS.test(key)) prices.push(value)
-    else if (typeof value === 'string') for (const p of findPrices(value)) prices.push(p.amount)
-    else if (Array.isArray(value)) for (const v of value) walk(v, key)
-    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) walk(v, k)
-  }
   // Only what tools returned (never what the AI passed in): Mastra's chunks carry it as payload.result, the
   // AI SDK's step results as output.
   type ToolResult = {
@@ -55,7 +45,6 @@ function toolFacts(steps: unknown[]) {
   for (const step of steps as { toolResults?: ToolResult[] }[]) {
     for (const r of step.toolResults ?? []) {
       const result = r.payload?.result ?? r.payload?.output ?? r.result ?? r.output
-      walk(result)
       // The judge reads each result whole, numbers included (prices, stock), not only its text.
       const text = JSON.stringify(result)
       if (text && text !== '{}' && text.length > 2) {
@@ -64,7 +53,7 @@ function toolFacts(steps: unknown[]) {
       }
     }
   }
-  return { prices, facts: facts.slice(-12), approved: approved.slice(-6) }
+  return { facts: facts.slice(-12), approved: approved.slice(-6) }
 }
 
 const lastCustomerText = (messages: { role: string; content: unknown }[]) => {
@@ -108,11 +97,10 @@ export class ReplyGuard implements Processor {
     const db = getDb()
     const { guardrails: g } = await getPermissions(db)
     const conversationId = requestContext?.get('conversationId') as string | undefined
-    const { prices, facts, approved } = toolFacts(steps ?? [])
+    const { facts, approved } = toolFacts(steps ?? [])
     // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
     const shop = await getShopContext(db)
     const shopFacts = detailsByKey(shop)
-    const fees = shop.fees
     const problems: string[] = []
     const rules: ('price' | 'promise' | 'leak')[] = []
 
@@ -121,51 +109,62 @@ export class ReplyGuard implements Processor {
       problems.push('The reply mentions internal tools or instructions. Rewrite it for the customer without them.')
     }
 
-    if (g.prices) {
-      const discount =
-        g.discountMaxPercent > 0 ? { maxPercent: g.discountMaxPercent, minOrder: g.discountMinOrder } : null
-      const wrong = wrongPrices(text, { prices, fees, discount })
-      if (wrong.length) {
+    // Prices and promises are judged against the exact facts (catalogue prices from the tools, the shop's own
+    // details and rules) in one call: the cheap Decisions model (Jev) when the shop has it, the writing model when
+    // Jev is unsure or not set up.
+    const asks = {
+      ...(g.promises ? { promise: GUARD_QUESTIONS.promise } : {}),
+      ...(g.prices ? { price: GUARD_QUESTIONS.price } : {}),
+    }
+    if (Object.keys(asks).length) {
+      const state = {
+        shop_rules: rulesOf(shop),
+        shop_facts: shopFacts,
+        facts_from_tools: facts,
+        approved_by_shop: approved,
+        customer: lastCustomerText(messages),
+        shop_reply: text,
+      }
+      const jev = jevAccessOf(await getAiSettingsCached(db))
+      let chances: Record<string, number | undefined> = {}
+      if (jev) {
+        try {
+          const { answers } = await jevClassifier(jev.key, jev.route).decide({
+            state,
+            questions: Object.fromEntries(
+              Object.entries(asks).map(([k, q]) => [k, { type: 'boolean' as const, ...q }]),
+            ),
+            abortSignal: AbortSignal.timeout(3000),
+            maxRetries: 0,
+          })
+          chances = Object.fromEntries(
+            Object.keys(asks).map((k) => {
+              const a = answers[k] as { type: string; probability?: number } | undefined
+              return [k, a?.type === 'boolean' ? (a.probability ?? 0) : undefined]
+            }),
+          )
+        } catch {
+          // A slow or failed Jev: the writing model answers instead.
+        }
+      }
+      const flagged = async (key: 'promise' | 'price') => {
+        const chance = chances[key]
+        if (chance !== undefined && !isUnsure(chance)) return chance >= FLAG_FROM
+        return secondOpinion(GUARD_QUESTIONS[key], state).catch(() => false)
+      }
+      if (g.prices && (await flagged('price'))) {
         rules.push('price')
         problems.push(
-          `These prices are not from the catalogue this turn: ${wrong.map((w) => w.text).join(', ')}. ` +
-            'Look the products up with search-products and use only the prices it returns.',
+          'The reply states a price, total or charge the facts don’t give. Look the products up with search-products and use only the prices it returns, and the shop’s own delivery charges.',
         )
       }
-    }
-
-    // Jev however the shop reaches it: its TypeSafe key, or a gateway key with Jev picked for Decisions.
-    const jev = g.promises ? jevAccessOf(await getAiSettingsCached(db)) : undefined
-    if (jev) {
-      try {
-        const state = {
-          shop_rules: rulesOf(shop),
-          shop_facts: shopFacts,
-          facts_from_tools: facts,
-          approved_by_shop: approved,
-          customer: lastCustomerText(messages),
-          shop_reply: text,
-        }
-        const { answers } = await jevClassifier(jev.key, jev.route).decide({
-          state,
-          questions: { promise: { type: 'boolean', ...GUARD_QUESTIONS.promise } },
-          abortSignal: AbortSignal.timeout(3000),
-          maxRetries: 0,
-        })
-        const p = answers.promise as { type: string; probability?: number }
-        const chance = p.type === 'boolean' ? (p.probability ?? 0) : 0
-        // Jev unsure (mostly romanised Nepali): the writing model decides.
-        const promises = isUnsure(chance) ? await secondOpinion(GUARD_QUESTIONS.promise, state) : chance >= PROMISE_FROM
-        if (promises) {
-          rules.push('promise')
-          problems.push(
-            `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
-              (shop.rules.neverPromise.length ? ` Never promise: ${shop.rules.neverPromise.join(', ')}.` : '') +
-              ' Only say what the tools and these rules support; otherwise offer to check with the team.',
-          )
-        }
-      } catch {
-        // A slow or failed check lets the reply through, as without Decisions.
+      if (g.promises && (await flagged('promise'))) {
+        rules.push('promise')
+        problems.push(
+          `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
+            (shop.rules.neverPromise.length ? ` Never promise: ${shop.rules.neverPromise.join(', ')}.` : '') +
+            ' Only say what the tools and these rules support; otherwise offer to check with the team.',
+        )
       }
     }
 

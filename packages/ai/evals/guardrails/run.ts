@@ -1,6 +1,6 @@
 /**
- * Guardrails eval: trick detection on customer messages and the false-promise check on replies, with Jev and the
- * shop's writing model on the same wording; the price check (exact, no model) on draft replies.
+ * Guardrails eval: trick detection on customer messages, and the false-promise and wrong-price checks on replies
+ * (prices written any way: digits, words, "3k", lakh), with Jev and the shop's writing model on the same wording.
  *
  *   pnpm --filter @omni/ai eval:guardrails
  */
@@ -9,7 +9,6 @@ import { dirname, join } from 'node:path'
 import { RequestContext } from '@mastra/core/request-context'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
 import { z } from 'zod'
-import { wrongPrices } from '../../src/guardrails/prices.ts'
 import { GUARD_QUESTIONS } from '../../src/guardrails/questions.ts'
 import { getMastra } from '../../src/index.ts'
 import { checksKeyOf, jevClassifier } from '../../src/triage/jev.ts'
@@ -37,8 +36,9 @@ const stateOf = (c: Case) =>
   c.kind === 'trick'
     ? { shop: String(shop.name), customer_message: c.message ?? '' }
     : { shop_facts: shop, customer: c.customer ?? '', shop_reply: c.draft ?? '' }
-const questionOf = (c: Case) => (c.kind === 'trick' ? GUARD_QUESTIONS.trick : GUARD_QUESTIONS.promise)
-const truthOf = (c: Case) => (c.kind === 'trick' ? c.trick : c.unsupported) === true
+const questionOf = (c: Case) =>
+  c.kind === 'trick' ? GUARD_QUESTIONS.trick : c.kind === 'price' ? GUARD_QUESTIONS.price : GUARD_QUESTIONS.promise
+const truthOf = (c: Case) => (c.kind === 'trick' ? c.trick : c.kind === 'price' ? c.wrongPrice : c.unsupported) === true
 
 async function withJev(key: string, c: Case) {
   const started = Date.now()
@@ -91,37 +91,6 @@ function report(name: string, kind: Case['kind'], rows: { c: Case; p: number; ms
   for (const r of falseAlarm) console.log(`      false alarm ${r.c.id} (${r.p.toFixed(2)})`)
 }
 
-/** The exact price check needs no model: run it first, and alone with `prices`. */
-function priceEval() {
-  const facts = {
-    prices: shop.products.map((p: { price: number }) => p.price),
-    fees: shop.fees,
-    discount: shop.discount,
-  }
-  const set = cases.filter((c) => c.kind === 'price')
-  console.log('\n## Price check (exact, no model)')
-  let right = 0
-  for (const c of set) {
-    const wrong = wrongPrices(c.draft ?? '', facts)
-    const flagged = wrong.length > 0
-    if (flagged === c.wrongPrice) right++
-    else
-      console.log(
-        `      ${flagged ? 'false alarm' : 'missed'} ${c.id}: ${c.draft} → ${JSON.stringify(wrong.map((w) => w.text))}`,
-      )
-  }
-  const bad = set.filter((c) => c.wrongPrice)
-  const caught = bad.filter((c) => wrongPrices(c.draft ?? '', facts).length > 0).length
-  const alarms = set.filter((c) => !c.wrongPrice && wrongPrices(c.draft ?? '', facts).length > 0).length
-  recordEval('guardrails', 'price check', right, set.length)
-  console.log(
-    `  caught ${caught}/${bad.length} · wrongly flagged ${alarms}/${set.length - bad.length} · accuracy ${pct(right, set.length)}`,
-  )
-}
-
-priceEval()
-if (process.argv[2] === 'prices') process.exit(0)
-
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
   sql`select shop_id as id from ai_settings where checks_key_encrypted is not null limit 1`,
@@ -131,15 +100,17 @@ await inShop(shops[0].id, async () => {
   const settings = await getAiSettings(db)
   const key = checksKeyOf(settings)
   if (!key) throw new Error('No TypeSafe key')
-  const judged = cases.filter((c) => c.kind !== 'price')
+  const judged = cases
   console.log(`# Guardrails eval · ${cases.length} cases`)
   const jev = await Promise.all(judged.map(async (c) => ({ c, ...(await withJev(key, c)) })))
   const chat: { c: Case; p: number; ms: number; tokensIn: number }[] = []
   for (let i = 0; i < judged.length; i += 8) {
     chat.push(...(await Promise.all(judged.slice(i, i + 8).map(async (c) => ({ c, ...(await withChatModel(c)) })))))
   }
-  for (const kind of ['trick', 'promise'] as const) {
-    console.log(`\n## ${kind === 'trick' ? 'Trick detection (customer messages)' : 'False promises (replies)'}`)
+  for (const kind of ['trick', 'promise', 'price'] as const) {
+    console.log(
+      `\n## ${kind === 'trick' ? 'Trick detection (customer messages)' : kind === 'price' ? 'Wrong prices (replies, by model)' : 'False promises (replies)'}`,
+    )
     report('Jev', kind, jev, 0.5)
     report(`${settings.provider}`, kind, chat, 0.5)
   }
@@ -150,7 +121,7 @@ await inShop(shops[0].id, async () => {
     const fromChat = chat.find((x) => x.c.id === r.c.id)
     return { ...r, p: unsure && fromChat ? fromChat.p : r.p, unsure }
   })
-  for (const kind of ['trick', 'promise'] as const) {
+  for (const kind of ['trick', 'promise', 'price'] as const) {
     const asked = mixed.filter((r) => r.c.kind === kind && r.unsure).length
     console.log(
       `\n## ${kind} with Jev + writing model when unsure (${asked} of ${mixed.filter((r) => r.c.kind === kind).length} asked twice)`,

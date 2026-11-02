@@ -1,7 +1,6 @@
 import { type Db, eq, getAiSettingsCached, getPermissions, getWorkspace, products, productVariants } from '@omni/db'
 import { paymentSummary } from '@omni/payments/service'
 import { type BusinessProfile, formatMoney, type Guardrails } from '@omni/shared'
-import { findPrices } from './guardrails/prices.ts'
 
 /**
  * What the shop sells and says, read one way for every part of the AI: the sales agent's instructions, the
@@ -35,7 +34,6 @@ export type ShopContext = {
     discounts: string
   }
   /** Amounts a reply may quote besides catalogue prices: the delivery fee and any in the business details. */
-  fees: number[]
 }
 
 /** The discount rule in words the AI and the checks read. */
@@ -74,10 +72,6 @@ export async function getShopContext(db: Db): Promise<ShopContext> {
       neverPromise: g.neverPromise,
       discounts: discountRule(g),
     },
-    fees: [
-      ...(shop.deliveryFee > 0 ? [shop.deliveryFee] : []),
-      ...details.flatMap((d) => findPrices(d.value).map((p) => p.amount)),
-    ],
   }
 }
 
