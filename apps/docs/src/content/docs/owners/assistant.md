@@ -10,7 +10,7 @@ sidebar:
 - **Questions:** "How were sales this week?", "Who are my best customers?". Numbers come from your data, never guessed.
 - **Files:** "Chart my sales by category", "Export orders to Excel for my accountant", "Make a PDF price list". The file shows under the answer.
 - **Your files:** attach a supplier's Excel, a CSV or a PDF with the paperclip. "Compare these prices with mine."
-- **Many changes at once:** "Raise all saree prices 5%, round to 50". You get one card listing every change, old and new, with **Approve all**. Nothing changes until you do.
+- **Many changes at once:** "Raise all saree prices 5%, round to 50". You get one card listing every change, old and new, to **Approve** or **Decline** with what to change. Nothing changes until you approve. On Telegram the card comes with the same buttons.
 - **New products from photos:** attach 1–4 photos of one product (or tap **From photos** on Products) and say the price and stock: "Kurta, 1800, sizes M L XL, 5 each." It drafts the name and description from the photos, never the price, and shows a card to **Approve** or **Decline** with what to change. Works on Telegram too. Shops whose products come from Shopify or WooCommerce add them in the store.
 - **Jobs:** "Every Sunday, send me a sales PDF on Telegram." It sets up the job; you can edit it in [Autopilot](/owners/autopilot/).
 

@@ -93,7 +93,6 @@ function describeStep(name: string, input: Record<string, unknown>) {
 const CHANGE_TOOLS = new Set([
   'updateStock',
   'updatePrice',
-  'applyChanges',
   'orderAction',
   'setAi',
   'messageCustomer',
@@ -111,21 +110,6 @@ function awaitsConfirmation(message: UIMessage) {
       (p.input as { confirmed?: boolean } | undefined)?.confirmed === false,
   )
 }
-
-type BulkChange = { name: string; from: string; to: string }
-
-/** The many changes a bulk preview lists, from the turn's last preview. */
-function bulkChanges(message: UIMessage): BulkChange[] {
-  for (const p of [...message.parts].reverse()) {
-    if (isToolPart(p) && toolName(p) === 'applyChanges' && p.state === 'output-available') {
-      const out = p.output as { needsConfirmation?: boolean; changes?: BulkChange[] }
-      return out?.needsConfirmation && out.changes ? out.changes : []
-    }
-  }
-  return []
-}
-
-const SHOWN_CHANGES = 30
 
 /** "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. */
 export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -331,42 +315,15 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                                     <ShieldQuestion />
                                   </ItemMedia>
                                   <ItemContent>
-                                    <ItemTitle>
-                                      {bulkChanges(message).length > 1
-                                        ? `Make these ${bulkChanges(message).length} changes?`
-                                        : 'Make this change?'}
-                                    </ItemTitle>
+                                    <ItemTitle>Make this change?</ItemTitle>
                                     <ItemDescription>Nothing changes until you say so.</ItemDescription>
                                   </ItemContent>
-                                  {bulkChanges(message).length > 0 && (
-                                    <ul className="order-last max-h-64 w-full overflow-y-auto rounded-lg border bg-background text-[12px]">
-                                      {bulkChanges(message)
-                                        .slice(0, SHOWN_CHANGES)
-                                        .map((c) => (
-                                          <li
-                                            key={c.name}
-                                            className="flex items-center gap-2 border-b px-2.5 py-1.5 last:border-b-0"
-                                          >
-                                            <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                                            <span className="text-muted-foreground tabular-nums line-through">
-                                              {c.from}
-                                            </span>
-                                            <span className="font-medium tabular-nums">{c.to}</span>
-                                          </li>
-                                        ))}
-                                      {bulkChanges(message).length > SHOWN_CHANGES && (
-                                        <li className="px-2.5 py-1.5 text-muted-foreground">
-                                          and {bulkChanges(message).length - SHOWN_CHANGES} more
-                                        </li>
-                                      )}
-                                    </ul>
-                                  )}
                                   <ItemActions>
                                     <Button size="sm" variant="outline" onClick={() => send('No, cancel that.')}>
                                       Cancel
                                     </Button>
                                     <Button size="sm" onClick={() => send('Yes, go ahead.')}>
-                                      {bulkChanges(message).length > 1 ? 'Approve all' : 'Go ahead'}
+                                      Go ahead
                                     </Button>
                                   </ItemActions>
                                 </Item>

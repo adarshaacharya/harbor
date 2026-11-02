@@ -15,7 +15,7 @@ Couriers and wallets collect money for your orders and pay you later, minus thei
    - **Will mark paid:** orders on the statement whose amount matches, with the fees taken and what reaches you.
    - **Amount differs**, **already paid** or **no matching order:** left as they are, for you to look at.
    - **Still unpaid:** orders sent with that courier more than 3 days ago that aren't on the statement.
-4. Say **yes**, and exactly those orders are marked paid. Nothing changes before your yes, and the same statement can't be applied twice when it has its own number or date.
+4. Tap **Approve** on the card, and exactly those orders are marked paid. Nothing changes before you approve, and the same statement can't be applied twice when it has its own number or date.
 
 Orders are matched by their tracking number or order number, so add the courier and tracking number when you mark an order sent.
 

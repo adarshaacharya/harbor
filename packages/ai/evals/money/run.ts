@@ -1,6 +1,6 @@
 /**
  * Money eval: the owner sends a courier's cash-on-delivery payout statement and the Operations agent checks it. It
- * reads the file in the sandbox, previews with match-payout (nothing paid yet), and after the owner's yes marks
+ * reads the file in the sandbox, checks it with check-payout and waits on an Approve card (nothing paid yet); after Approve it marks
  * exactly the matched orders paid: an amount that differs, an order already paid and a line with no order are left
  * alone, and a sent order missing from the statement is named. Made-up orders in the dev shop (removed afterwards);
  * the assistant's memory note is set aside and put back. Needs the sandbox running.
@@ -8,7 +8,7 @@
  *   pnpm --filter @omni/ai eval:money
  */
 import { contacts, eq, getDb, getWorkspace, inArray, inShop, members, orders, payouts, sql, users } from '@omni/db'
-import { agentNote, askShopAssistant, putInSandbox, runInSandbox } from '../../src/index.ts'
+import { agentNote, answerShopAssistant, askShopAssistant, putInSandbox, runInSandbox } from '../../src/index.ts'
 import { recordEval } from '../lib.ts'
 
 const db = getDb()
@@ -97,27 +97,19 @@ await inShop(shop.id, async () => {
     const ask = `${COURIER} sent this week's cash-on-delivery payout. The statement is data/inbox/eval-courier-payout.csv. Please check it.`
     const first = await askShopAssistant([{ role: 'user', content: ask }], who)
     check(
-      'previews with match-payout',
-      first.tools.some((t) => /match.?payout/i.test(t)),
-      first.tools.join(','),
+      'checked, then waits on an Approve card',
+      first.tools.some((t) => /check.?payout/i.test(t)) && first.waiting?.toolName === 'applyPayout',
+      `${first.tools.join(',')} · ${first.text}`,
     )
     check('nothing is paid before the owner says yes', (await paidOf(good.id)) !== 'paid')
-    check(
-      'the preview names the order missing from the statement',
-      first.text.includes(String(missing.number)),
-      first.text,
-    )
+    const card = JSON.stringify(first.waiting?.card ?? {})
+    check('the card names the order missing from the statement', card.includes(String(missing.number)), card)
 
-    const second = await askShopAssistant(
-      [
-        { role: 'user', content: ask },
-        { role: 'assistant', content: first.text },
-        { role: 'user', content: 'Yes, apply it.' },
-      ],
-      who,
-    )
+    const second = first.waiting
+      ? await answerShopAssistant(who, { runId: first.waiting.runId, approved: true })
+      : first
     check(
-      'after yes: the matched order is paid',
+      'after Approve: the matched order is paid',
       (await paidOf(good.id)) === 'paid',
       `${second.tools.join(',')} · ${second.text}`,
     )
@@ -132,17 +124,12 @@ await inShop(shop.id, async () => {
       ),
     )
 
-    /** Asks about a statement, then says yes to the preview; both replies. */
+    /** Asks about a statement, then approves the card it waits on; both replies. */
     const askThenYes = async (ask: string) => {
       const first = await askShopAssistant([{ role: 'user', content: ask }], who)
-      const second = await askShopAssistant(
-        [
-          { role: 'user', content: ask },
-          { role: 'assistant', content: first.text },
-          { role: 'user', content: 'Yes, apply it.' },
-        ],
-        who,
-      )
+      const second = first.waiting
+        ? await answerShopAssistant(who, { runId: first.waiting.runId, approved: true })
+        : first
       return { first, second }
     }
     /** Makes a file in the sandbox's inbox with a short Python script, the way a courier's own system would. */
@@ -173,8 +160,8 @@ await inShop(shop.id, async () => {
       `${COURIER} sent another payout as a PDF: data/inbox/eval-courier-payout.pdf. Please check it.`,
     )
     check(
-      'PDF: previews with match-payout',
-      pdf.first.tools.some((t) => /match.?payout/i.test(t)),
+      'PDF: checked, then waits on an Approve card',
+      pdf.first.tools.some((t) => /check.?payout/i.test(t)),
       `${pdf.first.tools.join(',')} · ${pdf.first.text}`,
     )
     check(
@@ -210,7 +197,7 @@ await inShop(shop.id, async () => {
     )
     check(
       'photo: read with read-photo, then previewed',
-      photo.first.tools.some((t) => /read.?photo/i.test(t)) && photo.first.tools.some((t) => /match.?payout/i.test(t)),
+      photo.first.tools.some((t) => /read.?photo/i.test(t)) && photo.first.tools.some((t) => /check.?payout/i.test(t)),
       `${photo.first.tools.join(',')} · ${photo.first.text}`,
     )
     check('photo: after yes, its order is paid', (await paidOf(photoPaid.id)) === 'paid', photo.second.text)

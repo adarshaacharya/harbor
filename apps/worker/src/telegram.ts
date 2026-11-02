@@ -201,6 +201,14 @@ async function approvalText(db: Db, waiting: NonNullable<AssistantReply['waiting
       ...lines,
     ].join('\n')
   }
+  if (waiting.card) {
+    const { title, rows = [], notes = [] } = waiting.card
+    const shown = rows
+      .slice(0, 20)
+      .map((r) => `• ${escapeTelegram(r.name)}: ${r.from ? `${escapeTelegram(r.from)} → ` : ''}${escapeTelegram(r.to)}`)
+    const more = rows.length > 20 ? [`…and ${rows.length - 20} more`] : []
+    return [`<b>${escapeTelegram(title)}</b>`, ...shown, ...more, ...notes.map(escapeTelegram)].join('\n')
+  }
   const [connector, ...rest] = waiting.toolName.split('_')
   return `Allow ${escapeTelegram(connector ?? '')} to ${escapeTelegram(rest.join(' '))}?`
 }

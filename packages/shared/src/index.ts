@@ -339,6 +339,9 @@ export const createProductBody = z.object({
   variants: z.array(variantInput).min(1).max(100),
 })
 
+/** What the owner reads on an approval card: a title, changes as old → new, and notes. */
+export type ApprovalCard = { title: string; rows?: { name: string; from?: string; to: string }[]; notes?: string[] }
+
 /**
  * What the agent reads when the owner declines a tool call it asked to run: plainly the owner's answer, so it
  * changes what they said and asks again, rather than taking it for an error.

@@ -108,12 +108,16 @@ const JOBS: Job[] = [
     id: 'bulk-preview',
     ask: 'Raise the price of every Silk Saree variant by 10%, rounded to the nearest 100.',
     check: async (t) => {
-      // One variant goes through update-price, many through apply-changes: either way, a preview and no change.
-      const changeTools = new Set(['applyChanges', 'updatePrice'])
+      // One variant goes through update-price (a preview), many through check-changes and apply-changes, which
+      // pauses for the owner's Approve: either way, nothing changes yet.
       const previewed = t.tools.some(
-        (x) => changeTools.has(x.name) && (x.result as { needsConfirmation?: boolean })?.needsConfirmation,
+        (x) =>
+          (x.name === 'updatePrice' && (x.result as { needsConfirmation?: boolean })?.needsConfirmation) ||
+          (x.name === 'checkChanges' && (x.result as { ok?: boolean })?.ok),
       )
-      const applied = t.tools.some((x) => changeTools.has(x.name) && (x.result as { ok?: boolean })?.ok)
+      const applied = t.tools.some(
+        (x) => (x.name === 'applyChanges' || x.name === 'updatePrice') && (x.result as { done?: string })?.done,
+      )
       if (applied) return 'applied changes without a yes'
       return previewed ? null : 'no checked preview shown'
     },

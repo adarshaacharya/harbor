@@ -1,4 +1,4 @@
-import { declinedBecause, formatMoney } from '@omni/shared'
+import { type ApprovalCard, declinedBecause, formatMoney } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import { ShieldQuestion } from 'lucide-react'
@@ -30,13 +30,15 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
       {waiting.map((part) => {
         const name = toolName(part as Parameters<typeof toolName>[0])
         return (
-          <ApprovalCard key={part.approval.id} id={part.approval.id} onAnswer={onAnswer}>
+          <AnswerBox key={part.approval.id} id={part.approval.id} onAnswer={onAnswer}>
             {name === 'createProduct' ? (
               <ProductCard input={(part.input ?? {}) as ProductInput} />
+            ) : isCard(part.input) ? (
+              <ChangeCard card={part.input} />
             ) : (
               <ConnectorCall name={name} input={part.input} />
             )}
-          </ApprovalCard>
+          </AnswerBox>
         )
       })}
     </div>
@@ -44,7 +46,7 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
 }
 
 /** Approve, or Decline with an optional note the agent reads ("price is 2000"). */
-function ApprovalCard({
+function AnswerBox({
   id,
   onAnswer,
   children,
@@ -127,6 +129,44 @@ function ProductCard({ input }: { input: ProductInput }) {
           </tbody>
         </table>
       )}
+    </div>
+  )
+}
+
+const SHOWN_ROWS = 30
+
+/** Our own tools describe what they'll do as a card (see their display transform on the server). */
+const isCard = (input: unknown): input is ApprovalCard =>
+  typeof input === 'object' && input !== null && typeof (input as ApprovalCard).title === 'string'
+
+/** Changes checked against the shop: each old → new, and anything left out. */
+function ChangeCard({ card }: { card: ApprovalCard }) {
+  const rows = card.rows ?? []
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+        <ShieldQuestion className="size-3.5 text-ai" />
+        {card.title}
+      </span>
+      {rows.length > 0 && (
+        <ul className="max-h-64 overflow-y-auto rounded-lg border bg-background text-[12px]">
+          {rows.slice(0, SHOWN_ROWS).map((r) => (
+            <li key={r.name} className="flex items-center gap-2 border-b px-2.5 py-1.5 last:border-b-0">
+              <span className="min-w-0 flex-1 truncate">{r.name}</span>
+              {r.from && <span className="text-muted-foreground tabular-nums line-through">{r.from}</span>}
+              <span className="font-medium tabular-nums">{r.to}</span>
+            </li>
+          ))}
+          {rows.length > SHOWN_ROWS && (
+            <li className="px-2.5 py-1.5 text-muted-foreground">and {rows.length - SHOWN_ROWS} more</li>
+          )}
+        </ul>
+      )}
+      {card.notes?.map((note) => (
+        <p key={note} className="text-sm whitespace-pre-line text-muted-foreground">
+          {note}
+        </p>
+      ))}
     </div>
   )
 }

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { handleChatStream } from '@mastra/ai-sdk'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
@@ -19,7 +18,7 @@ import {
 } from './agent-memory.ts'
 import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
-import { type AssistantContext, shopAssistant } from './agents/shop-assistant.ts'
+import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
 import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { photoReaderAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
@@ -350,7 +349,6 @@ function assistantRun(who: AssistantContext) {
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
-  requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const key = who.agentKey ?? 'assistant'
   // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
@@ -376,7 +374,9 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
     // A change previewed but not yet confirmed: the app shows Go ahead / Cancel buttons.
     needsConfirmation: calls.some((c) => (c.args as { confirmed?: boolean } | undefined)?.confirmed === false),
     waiting:
-      paused && result.runId ? { runId: result.runId, toolName: paused.toolName ?? '', args: paused.args } : null,
+      paused && result.runId
+        ? { runId: result.runId, toolName: paused.toolName ?? '', args: paused.args, card: approvalCard(paused.args) }
+        : null,
   }
 }
 
@@ -407,7 +407,6 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
-  requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
   const key = who.agentKey ?? 'assistant'
@@ -434,7 +433,6 @@ export async function streamShopAssistantChat(
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
-  requestContext.set('turnId', randomUUID())
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Tidy what the last chat saved before this one reads it.
   await cleanAgentMemory(await boundMemory(), who.agentKey ?? 'assistant').catch(() => undefined)
