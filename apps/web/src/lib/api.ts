@@ -92,6 +92,7 @@ import type {
   PaymentMethodInput,
   PaymentSettings,
   PayoutDetail,
+  PhotoProductDraft,
   PickSheetBody,
   Playbook,
   PlaybookBody,
@@ -326,6 +327,10 @@ export const productsSummaryQuery = queryOptions({
   queryKey: ['products', 'summary'],
   queryFn: () => request<ProductsSummary>('/products/summary'),
 })
+
+/** Photos the owner picked, sorted into products and drafted by the shop's photo model; nothing is saved. */
+export const draftProductsFromPhotos = (images: string[]) =>
+  request<PhotoProductDraft[]>('/products/drafts', { method: 'POST', body: JSON.stringify({ images }) })
 
 export const createProduct = (body: CreateProductBody) =>
   request<ProductItem>('/products', { method: 'POST', body: JSON.stringify(body) })

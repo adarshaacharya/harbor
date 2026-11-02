@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { PhotoDrafts } from '@/features/products/photo-drafts'
 import { ProductForm } from '@/features/products/product-form'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { ShopifyStoreForm } from '@/features/settings/connectors/shopify-page'
@@ -24,6 +25,23 @@ const STORE_NAME = { woocommerce: 'WooCommerce', shopify: 'Shopify' } as const
 const priceOf = (p: ProductItem) => {
   const prices = p.variants.map((v) => v.price)
   return formatMoney(Math.min(...prices), p.currency)
+}
+
+const LINK =
+  'inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+
+/** One answer to "Do you have a website store?". */
+function Choice({ title, desc, onClick }: { title: string; desc: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col gap-1 rounded-xl border px-4 py-3.5 text-start transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <span className="font-medium">{title}</span>
+      <span className="text-sm text-muted-foreground">{desc}</span>
+    </button>
+  )
 }
 
 export function ProductsStep({ currency, onNext, onBack }: StepProps & { currency: string }) {
@@ -46,6 +64,9 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
     if (!syncing) void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
   }
   const [adding, setAdding] = useState(false)
+  // Asked first: a website store is the master copy of products; without one, products are added here.
+  const [picked, setWebsite] = useState<boolean | null>(null)
+  const website = picked ?? (store ? true : products.length ? false : null)
   const [connecting, setConnecting] = useState<'woocommerce' | 'shopify' | null>(null)
   const [sheet, setSheet] = useState<(SheetResult & { file: string }) | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -93,73 +114,95 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
       }}
       preview={<ProductsPreview products={products} currency={currency} />}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="flex items-center gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-primary/10 text-primary">
-            <Plus className="size-4" />
-          </span>
-          <span className="flex flex-col">
-            <span className="font-medium">Add a product</span>
-            <span className="text-sm text-muted-foreground">Name, price, sizes and photos</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          className="flex items-center gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-muted text-foreground">
-            <FileSpreadsheet className="size-4" />
-          </span>
-          <span className="flex flex-col">
-            <span className="font-medium">Upload a spreadsheet</span>
-            <span className="text-sm text-muted-foreground">CSV from Excel or Google Sheets</span>
-          </span>
-        </button>
-        <div className="flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:col-span-2 sm:flex-row sm:items-center">
-          <span className="flex flex-1 flex-col">
-            <span className="font-medium">
-              {store ? `${store.kind === 'shopify' ? 'Shopify' : 'WooCommerce'} connected` : 'Have an online store?'}
+      {website === null ? (
+        <div className="flex flex-col gap-3">
+          <p className="font-medium">Do you have a website store?</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Choice
+              title="No, I sell on social media"
+              desc="Instagram, Facebook, TikTok or WhatsApp. Add products from photos."
+              onClick={() => setWebsite(false)}
+            />
+            <Choice
+              title="Yes, Shopify or WooCommerce"
+              desc="Bring in its products; stock stays in sync."
+              onClick={() => setWebsite(true)}
+            />
+          </div>
+        </div>
+      ) : website ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center">
+            <span className="flex flex-1 flex-col">
+              <span className="font-medium">
+                {store ? `${store.kind === 'shopify' ? 'Shopify' : 'WooCommerce'} connected` : 'Connect your store'}
+              </span>
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                {syncing && <Spinner className="size-3.5" />}
+                {store
+                  ? syncing
+                    ? 'Bringing in your products…'
+                    : `${store.products} ${store.products === 1 ? 'product' : 'products'} · stock stays in sync`
+                  : 'Bring in its products; stock stays in sync.'}
+              </span>
             </span>
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              {syncing && <Spinner className="size-3.5" />}
-              {store
-                ? syncing
-                  ? 'Bringing in your products…'
-                  : `${store.products} ${store.products === 1 ? 'product' : 'products'} · stock stays in sync`
-                : 'Bring in its products; stock stays in sync.'}
-            </span>
-          </span>
+            {!store && (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setConnecting('woocommerce')}>
+                  <img src={wooLogo} alt="" className="h-3.5" />
+                  WooCommerce
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setConnecting('shopify')}>
+                  <img src={shopifyLogo} alt="" className="h-3.5" />
+                  Shopify
+                </Button>
+              </div>
+            )}
+          </div>
           {!store && (
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConnecting('woocommerce')}>
-                <img src={wooLogo} alt="" className="h-3.5" />
-                WooCommerce
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setConnecting('shopify')}>
-                <img src={shopifyLogo} alt="" className="h-3.5" />
-                Shopify
-              </Button>
-            </div>
+            <button type="button" onClick={() => setWebsite(false)} className={LINK}>
+              No website? Add products here
+            </button>
           )}
         </div>
-        <input
-          ref={input}
-          type="file"
-          accept=".csv,text/csv"
-          className="sr-only"
-          tabIndex={-1}
-          onChange={(e) => {
-            void pick(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-      </div>
-
+      ) : (
+        <div className="flex flex-col gap-3">
+          <PhotoDrafts
+            currency={currency}
+            onSaved={(count) => {
+              toast.success(`Added ${count} ${count === 1 ? 'product' : 'products'}`)
+              void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })
+            }}
+          />
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <button type="button" onClick={() => setAdding(true)} className={LINK}>
+              <Plus className="size-3.5" />
+              Add one by hand
+            </button>
+            <button type="button" onClick={() => input.current?.click()} className={LINK}>
+              <FileSpreadsheet className="size-3.5" />
+              Upload a spreadsheet
+            </button>
+            <button type="button" onClick={() => setWebsite(true)} className={LINK}>
+              I have a website store
+            </button>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Selling on Instagram, Facebook or WhatsApp too? Connect them in the next step. Same products everywhere.
+          </p>
+        </div>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept=".csv,text/csv"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          void pick(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
       {sheet && (
         <div className="flex flex-col gap-3 rounded-xl border p-4">
           <div className="flex items-center gap-2">
@@ -220,7 +263,7 @@ export function ProductsStep({ currency, onNext, onBack }: StepProps & { currenc
         </div>
       )}
 
-      {!sheet && (
+      {!sheet && website === false && (
         <button
           type="button"
           onClick={downloadTemplate}

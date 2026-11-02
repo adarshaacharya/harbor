@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
-import { fetchImages } from '@omni/connectors'
+import { draftProductFromPhotos, groupProductPhotos, PhotoError } from '@omni/ai'
+import { activeStore, fetchImages } from '@omni/connectors'
 import {
   and,
   createProduct,
@@ -7,6 +8,7 @@ import {
   eq,
   getProduct,
   getWorkspace,
+  isNotNull,
   isSyncedProduct,
   listProducts,
   products,
@@ -19,15 +21,21 @@ import {
 import {
   createProductBody,
   importProductsBody,
+  type PhotoProductDraft,
   parseTableQuery,
+  productDraftsBody,
   updateProductBody,
   updateVariantBody,
   variantInput,
 } from '@omni/shared'
+import { readUpload, sniffImage } from '@omni/storage'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+
+/** Products drafted from photos at once: each is one photo-model call. */
+const DRAFTS_AT_ONCE = 4
 
 export function productRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
@@ -48,6 +56,53 @@ export function productRoutes({ db }: { db: Db }) {
 
   app.post('/', can('create', 'Product'), zValidator('json', createProductBody), async (c) => {
     return c.json(await createProduct(db, c.req.valid('json')), 201)
+  })
+
+  // Photos the owner picked from their phone, sorted into products and drafted by the shop's photo model. Nothing
+  // is saved: the owner adds prices and stock, then saves the ones they want.
+  app.post('/drafts', can('create', 'Product'), zValidator('json', productDraftsBody), async (c) => {
+    if (await activeStore(db)) {
+      return c.json({ error: 'Products come from your connected store. Add them there.' }, 409)
+    }
+    const paths = c.req.valid('json').images
+    const photos = await Promise.all(
+      paths.map(async (path) => {
+        const { bytes } = await readUpload(path)
+        return { path, bytes, mimeType: sniffImage(bytes) ?? 'image/jpeg' }
+      }),
+    )
+    const categories = (
+      await db
+        .selectDistinct({ category: products.category })
+        .from(products)
+        .where(and(eq(products.active, true), isNotNull(products.category)))
+    ).flatMap((r) => (r.category ? [r.category] : []))
+    try {
+      const groups = await groupProductPhotos(db, photos)
+      const drafts: PhotoProductDraft[] = []
+      // A few at a time: one photo-model call per product.
+      for (let i = 0; i < groups.length; i += DRAFTS_AT_ONCE) {
+        const batch = await Promise.all(
+          groups.slice(i, i + DRAFTS_AT_ONCE).map(async (group) => {
+            const shots = group.flatMap((n) => (photos[n] ? [photos[n]] : []))
+            const draft = await draftProductFromPhotos(db, shots.slice(0, 4), categories)
+            return {
+              images: shots.map((p) => p.path),
+              name: draft.name,
+              description: draft.description,
+              category: draft.category,
+              sizes: draft.sizes,
+              unsure: draft.unsure,
+            }
+          }),
+        )
+        drafts.push(...batch)
+      }
+      return c.json(drafts)
+    } catch (err) {
+      if (err instanceof PhotoError) return c.json({ error: err.message }, 400)
+      throw err
+    }
   })
 
   // A spreadsheet of products (setup's "Add products"). Photos are fetched a few at a time.

@@ -201,6 +201,10 @@ Connecting another store or sheet asks first. The one you switch away from stays
 
 Disconnecting the one in use keeps its products as they are, editable here again. Nothing is deleted from your store or sheet.
 
+## No website? Add products from photos
+
+On **Products → From photos** (or in setup), pick up to 30 photos from your phone, a few of each product if you like. The AI sorts them into products and writes each name and description from what the photos show; you add the price, sizes and stock, then save. It never guesses a price, and anything it isn't sure of (like the material) is marked "Check".
+
 ## Product cards on WhatsApp
 
 When a customer is choosing, the AI can show a few products as cards: photo, name, price and one button. For a product on your store's website, the button opens its page there; otherwise it's a reply, and the AI takes the order in the chat. Customers swipe through several cards.

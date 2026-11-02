@@ -47,6 +47,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,7 +58,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { openAssistant } from '@/features/assistant/open'
 import { sheetStatus, sourceWord } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
@@ -71,10 +71,12 @@ import {
   syncSheet,
   updateProduct,
   updateVariant,
+  workspaceQuery,
 } from '@/lib/api'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
 import { cn } from '@/lib/utils'
+import { PhotoDrafts } from './photo-drafts'
 import { ProductThumb } from './product-thumb'
 
 const PAGE_SIZE = 50
@@ -162,6 +164,8 @@ export function Products() {
   const { data: summary } = useQuery(productsSummaryQuery)
   const { data: catalog } = useQuery({ ...catalogSourceQuery, retry: false })
   const sheet = catalog?.source?.spreadsheetId ? catalog.source : null
+  const { data: workspace } = useQuery(workspaceQuery)
+  const [fromPhotos, setFromPhotos] = useState(false)
 
   const [rows, setRows] = useState<ProductItem[]>([])
   const [rowCount, setRowCount] = useState(0)
@@ -226,12 +230,7 @@ export function Products() {
             canCreate &&
             !brandNew && (
               <>
-                {/* The Operations agent drafts it from photos the owner attaches; they approve the card. */}
-                <Button
-                  variant="outline"
-                  onClick={() => openAssistant('Add this product. Price and stock: ')}
-                  className="max-md:h-10"
-                >
+                <Button variant="outline" onClick={() => setFromPhotos(true)} className="max-md:h-10">
                   <Camera data-icon="inline-start" />
                   From photos
                 </Button>
@@ -245,6 +244,21 @@ export function Products() {
           )
         }
       />
+
+      <Dialog open={fromPhotos} onOpenChange={setFromPhotos}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogTitle>Add from photos</DialogTitle>
+          {workspace && (
+            <PhotoDrafts
+              currency={workspace.currency}
+              onSaved={(count) => {
+                toast.success(`Added ${count} ${count === 1 ? 'product' : 'products'}`)
+                setFromPhotos(false)
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {!summary && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" />}
       {summary && total > 0 && <StatStrip stats={productStats(summary, pickFilter)} />}

@@ -21,7 +21,7 @@ import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
 import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
-import { photoReaderAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
+import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
@@ -55,7 +55,14 @@ export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
-export { MAX_PHOTO_BYTES, readPhoto } from './photos.ts'
+export {
+  draftProductFromPhotos,
+  groupProductPhotos,
+  MAX_PHOTO_BYTES,
+  MAX_SORTED_PHOTOS,
+  PhotoError,
+  readPhoto,
+} from './photos.ts'
 export { runPracticeChat } from './practice.ts'
 export { reviewChat } from './quality.ts'
 export { describeReturn, ReturnProblem, receiveReturn } from './returns.ts'
@@ -120,6 +127,7 @@ export function getMastra(): Mastra {
         photoReader: photoReaderAgent,
         photoTranscriber: photoTranscriberAgent,
         productPhotoReader: productPhotoReaderAgent,
+        photoSorter: photoSorterAgent,
       },
       workflows: {
         runRoutine: runRoutineWorkflow,

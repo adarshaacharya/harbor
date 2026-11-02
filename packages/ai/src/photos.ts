@@ -255,6 +255,60 @@ export async function draftProductFromPhotos(
   return productDraft.parse(result.object)
 }
 
+const photoGroups = z.object({
+  groups: z.array(z.array(z.number().int().min(0))).describe('Photo numbers per product, each photo in one group'),
+})
+
+const GROUP_INSTRUCTIONS = `You sort a shop owner's photos into products: photos of the same item (other angles, close-ups, its label or tag) go together; different items, even similar ones in another colour or pattern, are separate products. Return every photo number exactly once.`
+
+/** Sorts the owner's photos into products; registered with Mastra so its cost is recorded. */
+export const photoSorterAgent = new Agent({
+  id: 'photo-sorter',
+  name: 'Photo sorter',
+  instructions: GROUP_INSTRUCTIONS,
+  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+})
+
+/** The most photos sorted at once: enough for a phone gallery pick, small enough for one model call. */
+export const MAX_SORTED_PHOTOS = 30
+
+/**
+ * Which of the owner's photos show the same product, as groups of photo numbers. Each photo alone when the model's
+ * answer doesn't cover every photo exactly once, so nothing is lost or doubled.
+ */
+export async function groupProductPhotos(db: Db, photos: { bytes: Uint8Array; mimeType: string }[]) {
+  const alone = photos.map((_, i) => [i])
+  if (photos.length < 2) return alone
+  const model = await photoModel(db)
+  if (!model) throw new PhotoError('Photos aren’t set up, so photos can’t be read: Settings → AI')
+  if ((await aiLimitCached(db)).paused) throw new PhotoError('The shop has reached its AI limit')
+  const requestContext = new RequestContext<{ model: MastraModelConfig }>()
+  requestContext.set('model', model)
+  const result = await getMastra()
+    .getAgentById('photo-sorter')
+    .generate(
+      [
+        {
+          role: 'user',
+          content: photos.flatMap((p, i) => [
+            { type: 'text' as const, text: `Photo ${i}:` },
+            { type: 'image' as const, image: Buffer.from(p.bytes).toString('base64'), mimeType: p.mimeType },
+          ]),
+        },
+      ],
+      {
+        requestContext,
+        structuredOutput: { schema: photoGroups, jsonPromptInjection: 'auto' },
+        abortSignal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
+      },
+    )
+  const { groups } = photoGroups.parse(result.object)
+  const seen = groups.flat()
+  const complete =
+    seen.length === photos.length && new Set(seen).size === photos.length && seen.every((i) => i < photos.length)
+  return complete ? groups.filter((g) => g.length > 0) : alone
+}
+
 /**
  * Reads what a customer's photo shows. Undefined when photos aren't set up, the shop is paused at its AI limit,
  * the file is too big, or the call fails: the AI then knows only that a photo came.

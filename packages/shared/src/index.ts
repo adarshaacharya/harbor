@@ -427,6 +427,20 @@ export function declinedBecause(said?: string) {
     : 'The owner declined this, so nothing changed. Don’t say it was done; ask what they want instead.'
 }
 
+/** Photos the owner picked, to be sorted into products and drafted (the uploads, 30 at most). */
+export const productDraftsBody = z.object({ images: z.array(z.string().regex(UPLOAD_PATH)).min(1).max(30) })
+
+/** A product drafted from the owner's photos: what the photos show, never a price or stock. */
+export type PhotoProductDraft = {
+  images: string[]
+  name: string
+  description: string
+  category: string | null
+  sizes: string[]
+  /** What the owner should check, e.g. "material". */
+  unsure: string[]
+}
+
 /** A new product as the server saves it, defaults filled in. */
 export type NewProduct = z.output<typeof createProductBody>
 
