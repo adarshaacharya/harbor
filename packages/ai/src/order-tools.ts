@@ -16,7 +16,7 @@ import {
 } from '@omni/db'
 import { formatMoney } from '@omni/shared'
 import { z } from 'zod'
-import { secondOpinion } from './guardrails/second-opinion.ts'
+import { judge } from './guardrails/second-opinion.ts'
 
 /**
  * The Sales agent moving a customer's own order on: confirming it, cancelling it, or noting that it arrived. When
@@ -86,7 +86,7 @@ export const confirmOrderTool = createTool({
     // fee the check doubts goes to the team instead (no guessing at the words in code).
     if (order.deliveryFeeRule) {
       const delivery = (await getAiSettings(db)).business.delivery ?? ''
-      const fits = await secondOpinion(
+      const fits = await judge(
         {
           instructions: 'Is this delivery charge right for this order under the shop’s delivery rules?',
           criteria: {
@@ -101,6 +101,7 @@ export const confirmOrderTool = createTool({
           charge: order.deliveryFee,
           ruleTheAgentUsed: order.deliveryFeeRule,
         },
+        'delivery',
       ).catch(() => false)
       if (!fits) {
         await requestApproval(db, {

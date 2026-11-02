@@ -2,7 +2,7 @@ import { createTool } from '@mastra/core/tools'
 import { desc, eq, getDb, getPermissions, returns } from '@omni/db'
 import { RETURN_WANTS } from '@omni/shared'
 import { z } from 'zod'
-import { secondOpinion } from './guardrails/second-opinion.ts'
+import { judge } from './guardrails/second-opinion.ts'
 import {
   acceptReturn,
   askOwnerAboutReturn,
@@ -117,7 +117,7 @@ export const startReturnTool = createTool({
     const rules = input.skill ? await agentSkill(input.skill) : null
     // "Decide using my rules": only when the agent named a real skill, says it fits, and a second check agrees.
     if (permissions.returns === 'auto' && row.fitsRules && rules) {
-      const agrees = await secondOpinion(
+      const agrees = await judge(
         {
           instructions: 'Does this return request clearly fit the shop’s written return rules?',
           criteria: {
@@ -133,6 +133,7 @@ export const startReturnTool = createTool({
           photos: row.photos.length,
           agentJudgment: row.judgment,
         },
+        'returns',
       ).catch(() => false)
       if (agrees) {
         await acceptReturn(db, null, row.id, { name: 'Sales agent' })

@@ -8,7 +8,9 @@
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {
+  aiActivity,
   aiSettings,
+  and,
   approvals,
   clearAiSettingsCache,
   contacts,
@@ -197,6 +199,13 @@ await inShop(shop.id, async () => {
       after?.status === 'pending' && card?.kind === 'order_change',
       `${after?.status} · ${card?.summary ?? 'no card'}`,
     )
+    if (process.env.EVAL_DEBUG) {
+      const stopped = await db
+        .select({ summary: aiActivity.summary, data: aiActivity.data })
+        .from(aiActivity)
+        .where(and(eq(aiActivity.kind, 'reply_stopped'), inArray(aiActivity.conversationId, made.conversations)))
+      for (const r of stopped) console.log('STOPPED', JSON.stringify(r).slice(0, 800))
+    }
   } finally {
     await db.update(aiSettings).set({ business: saved.business, permissions: saved.permissions })
     clearAiSettingsCache()

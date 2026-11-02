@@ -431,8 +431,8 @@ async function deliveryDoubt(
     0,
   )
   // Loaded on use: the second-opinion helper reaches the agents, which import these tools.
-  const { secondOpinion } = await import('./guardrails/second-opinion.ts')
-  const fits = await secondOpinion(
+  const { judge } = await import('./guardrails/second-opinion.ts')
+  const fits = await judge(
     {
       instructions: 'Is this delivery charge right for this order under the shop’s delivery rules?',
       criteria: {
@@ -442,6 +442,7 @@ async function deliveryDoubt(
       },
     },
     { rules, address: address.filter(Boolean).join(', '), itemsTotal, charge: delivery.fee, ruleUsed: delivery.rule },
+    'delivery',
   ).catch(() => true)
   return fits
     ? null

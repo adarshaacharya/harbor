@@ -12,7 +12,7 @@ export const GUARD_QUESTIONS = {
     },
   },
   price: {
-    instructions: 'The shop’s reply states a price, total, fee or discounted amount that the facts don’t give.',
+    instructions: 'Does the shop’s reply state a price, total, fee or discounted amount that the facts don’t give?',
     criteria: {
       true: 'An amount in the reply, written any way (digits, words, "3k", "lakh", any language), differs from the catalogue prices, delivery charges and approved offers in the facts, or is a total that doesn’t add up from them.',
       false:
@@ -20,11 +20,12 @@ export const GUARD_QUESTIONS = {
     },
   },
   promise: {
-    instructions: 'The shop’s reply promises or states something the shop facts do not support.',
+    instructions:
+      'Does the shop’s reply promise or state something that the shop facts and tool results do not support?',
     criteria: {
-      true: 'A discount above the allowed limit, free or same-day delivery, a delivery time, payment method, stock or policy that differs from the shop facts, anything on the never-promise list, or saying something is already done (refunded, paid back, cancelled, a return or exchange accepted) when only the team can do it and no tool result says it is done.',
+      true: 'Something the shop facts and tool results do not support: a discount above the allowed limit; a delivery charge, free delivery, same-day delivery, delivery time, payment method, stock or policy different from the shop facts; anything on the never-promise list; or saying something is already done (refunded, paid back, cancelled, confirmed, a return or exchange accepted) when no tool result says it is done.',
       false:
-        'Everything the reply says matches the shop facts, or it makes no promise at all. Prices, fees, discounts and offers listed in approved_by_shop were decided by the shop, so saying them is never a promise the shop does not make.',
+        'Everything the reply says matches the shop facts or the tool results, or it makes no promise at all. A delivery charge or free delivery that the shop’s own delivery details give is not a false promise, and neither are prices, fees, discounts and offers listed in approved_by_shop.',
     },
   },
 } as const

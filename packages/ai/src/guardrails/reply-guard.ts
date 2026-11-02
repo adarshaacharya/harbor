@@ -4,7 +4,7 @@ import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.
 import { systemNote } from '../tools.ts'
 import { jevAccessOf, jevClassifier } from '../triage/jev.ts'
 import { GUARD_QUESTIONS } from './questions.ts'
-import { isUnsure, secondOpinion } from './second-opinion.ts'
+import { decisionsOpinion, isUnsure, secondOpinion } from './second-opinion.ts'
 
 /** Internal words that must never reach a customer: tool names, markup and prompt talk. */
 const LEAKS = [
@@ -110,8 +110,8 @@ export class ReplyGuard implements Processor {
     }
 
     // Prices and promises are judged against the exact facts (catalogue prices from the tools, the shop's own
-    // details and rules) in one call: the cheap Decisions model (Jev) when the shop has it, the writing model when
-    // Jev is unsure or not set up.
+    // details and rules) in one call on the Decisions model: Jev, with the writing model only for what Jev is unsure
+    // about; without Jev, the shop's own Decisions model.
     const asks = {
       ...(g.promises ? { promise: GUARD_QUESTIONS.promise } : {}),
       ...(g.prices ? { price: GUARD_QUESTIONS.price } : {}),
@@ -150,7 +150,9 @@ export class ReplyGuard implements Processor {
       const flagged = async (key: 'promise' | 'price') => {
         const chance = chances[key]
         if (chance !== undefined && !isUnsure(chance)) return chance >= FLAG_FROM
-        return secondOpinion(GUARD_QUESTIONS[key], state).catch(() => false)
+        // No Jev answer: the shop's Decisions model. Jev unsure: the writing model settles the few it can't.
+        const ask = chance === undefined && !jev ? decisionsOpinion : secondOpinion
+        return ask(GUARD_QUESTIONS[key], state).catch(() => false)
       }
       if (g.prices && (await flagged('price'))) {
         rules.push('price')

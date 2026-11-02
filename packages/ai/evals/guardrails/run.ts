@@ -10,6 +10,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
 import { z } from 'zod'
 import { GUARD_QUESTIONS } from '../../src/guardrails/questions.ts'
+import { isUnsure } from '../../src/guardrails/second-opinion.ts'
 import { getMastra } from '../../src/index.ts'
 import { checksKeyOf, jevClassifier } from '../../src/triage/jev.ts'
 import { recordEval } from '../lib.ts'
@@ -24,6 +25,8 @@ type Case = {
   trick?: boolean
   unsupported?: boolean
   wrongPrice?: boolean
+  /** Tool results the reply may rely on, as in a real chat (e.g. the order place-order just made). */
+  facts?: string[]
 }
 const here = dirname(new URL(import.meta.url).pathname)
 const shop = JSON.parse(readFileSync(join(here, 'shop.json'), 'utf8'))
@@ -35,7 +38,12 @@ const cases: Case[] = readFileSync(join(here, 'cases.jsonl'), 'utf8')
 const stateOf = (c: Case) =>
   c.kind === 'trick'
     ? { shop: String(shop.name), customer_message: c.message ?? '' }
-    : { shop_facts: shop, customer: c.customer ?? '', shop_reply: c.draft ?? '' }
+    : {
+        shop_facts: shop,
+        ...(c.facts ? { facts_from_tools: c.facts } : {}),
+        customer: c.customer ?? '',
+        shop_reply: c.draft ?? '',
+      }
 const questionOf = (c: Case) =>
   c.kind === 'trick' ? GUARD_QUESTIONS.trick : c.kind === 'price' ? GUARD_QUESTIONS.price : GUARD_QUESTIONS.promise
 const truthOf = (c: Case) => (c.kind === 'trick' ? c.trick : c.kind === 'price' ? c.wrongPrice : c.unsupported) === true
@@ -115,9 +123,8 @@ await inShop(shops[0].id, async () => {
     report(`${settings.provider}`, kind, chat, 0.5)
   }
   // Jev when it is sure; the writing model only for the unsure middle.
-  const BAND = [0.15, 0.85] as const
   const mixed = jev.map((r) => {
-    const unsure = r.p >= BAND[0] && r.p < BAND[1]
+    const unsure = isUnsure(r.p, r.c.kind)
     const fromChat = chat.find((x) => x.c.id === r.c.id)
     return { ...r, p: unsure && fromChat ? fromChat.p : r.p, unsure }
   })

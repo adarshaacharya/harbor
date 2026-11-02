@@ -89,10 +89,10 @@ const unansweredQuestions = createTool({
       where a.sender_type = 'ai' and not a.is_private and a.created_at > now() - interval '7 days'
       order by a.created_at desc limit 30`)
     // Each reply gets one small yes/no judgment, so the round reads only the misses (any wording, any language).
-    const { secondOpinion } = await import('../guardrails/second-opinion.ts')
+    const { judge } = await import('../guardrails/second-opinion.ts')
     const missed = await Promise.all(
       replies.map((r) =>
-        secondOpinion(
+        judge(
           {
             instructions: 'Did the shop’s reply leave the customer’s question unanswered?',
             criteria: {
@@ -101,6 +101,7 @@ const unansweredQuestions = createTool({
             },
           },
           { customer: r.customer, reply: r.ai, their_order: r.their_order },
+          'learning',
         ).catch(() => false),
       ),
     )
