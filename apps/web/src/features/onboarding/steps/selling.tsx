@@ -1,11 +1,10 @@
-import type { AiSettings } from '@omni/shared'
+import { type AiSettings, shopExamples, type WorkspaceSettings } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
 import { FieldGroup } from '@/components/ui/field'
-import { BUSINESS } from '@/features/train/ai-profile'
 import { aiSettingsQuery, onboardingQuery, updateAiSettings } from '@/lib/api'
 import { SellingPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
@@ -20,10 +19,15 @@ const sellingForm = z.object({
   contact: z.string().trim().max(500),
 })
 
-const placeholder = (key: string) => BUSINESS.find((b) => b.key === key)?.placeholder
-
 /** What customers ask before they buy: delivery, payment, returns, and where and when to find the shop. */
-export function SellingStep({ ai, onNext, onBack }: StepProps & { ai: AiSettings }) {
+export function SellingStep({
+  ai,
+  workspace,
+  onNext,
+  onBack,
+}: StepProps & { ai: AiSettings; workspace: WorkspaceSettings }) {
+  const examples = shopExamples(workspace)
+  const placeholder = (key: keyof typeof examples) => examples[key]
   const queryClient = useQueryClient()
   const [error, setError] = useState<Error | null>(null)
   const b = ai.business
@@ -90,17 +94,13 @@ export function SellingStep({ ai, onNext, onBack }: StepProps & { ai: AiSettings
                   <field.TextField
                     label={optional('Opening hours')}
                     maxLength={500}
-                    placeholder="e.g. Sun–Fri 10am–7pm"
+                    placeholder="e.g. Mon–Sat 10am–7pm"
                   />
                 )}
               </form.AppField>
               <form.AppField name="location">
                 {(field) => (
-                  <field.TextField
-                    label={optional('Location')}
-                    maxLength={500}
-                    placeholder="e.g. New Road, Kathmandu"
-                  />
+                  <field.TextField label={optional('Location')} maxLength={500} placeholder={examples.location} />
                 )}
               </form.AppField>
             </div>

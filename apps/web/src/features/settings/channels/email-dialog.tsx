@@ -288,7 +288,7 @@ function EmailForm({
             <field.TextField
               label="Sender name"
               maxLength={80}
-              placeholder="e.g. Kathmandu Kurta House"
+              placeholder="e.g. Your shop name"
               description="What customers see as the sender of your replies."
             />
           )}

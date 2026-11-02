@@ -173,10 +173,10 @@ export function ProductForm({
                   {(field) => (
                     <field.TextField
                       label="Category"
-                      placeholder="Kurta, Saree, Shoes…"
+                      placeholder="Shirts, Shoes, Bags…"
                       maxLength={60}
                       className="gap-1.5"
-                      description="Groups what each customer buys, e.g. “loves kurtas”."
+                      description="Groups what each customer buys, e.g. “loves sneakers”."
                     />
                   )}
                 </form.AppField>
@@ -186,7 +186,7 @@ export function ProductForm({
                       label="Description"
                       minRows={5}
                       className="gap-1.5"
-                      description="Fabric, fit and care. The AI uses it to match questions like “cotton kurta for summer”."
+                      description="Fabric, fit and care. The AI uses it to match questions like “cotton shirt for summer”."
                     />
                   )}
                 </form.AppField>

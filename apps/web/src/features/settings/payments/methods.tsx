@@ -73,7 +73,7 @@ export const KIND: Record<
     name: '',
     fields: [
       { key: 'name', label: 'Bank', placeholder: 'e.g. Nabil Bank' },
-      { key: 'holder', label: 'Account name', placeholder: 'e.g. Sita Traders', optional: true },
+      { key: 'holder', label: 'Account name', placeholder: 'e.g. Rivera Traders', optional: true },
       { key: 'account', label: 'Account number', placeholder: 'Account number or IBAN' },
     ],
     add: 'Add another account',
@@ -88,7 +88,7 @@ export const KIND: Record<
     fields: [
       { key: 'name', label: 'Wallet', placeholder: 'e.g. PayPal' },
       { key: 'account', label: 'ID or number', placeholder: 'e.g. 9801234567' },
-      { key: 'holder', label: 'Name on it', placeholder: 'e.g. Sita Traders', optional: true },
+      { key: 'holder', label: 'Name on it', placeholder: 'e.g. Rivera Traders', optional: true },
     ],
     add: 'Add another wallet',
     note: 'e.g. Send us the screenshot after paying.',

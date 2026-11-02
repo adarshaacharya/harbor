@@ -73,7 +73,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
               <field.TextField
                 label="WhatsApp number"
                 type="tel"
-                placeholder="+977 98XXXXXXXX"
+                placeholder="With country code, e.g. +1 555 123 4567"
                 description="With the country code."
               />
             )}

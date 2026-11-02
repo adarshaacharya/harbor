@@ -29,7 +29,7 @@ const ROWS: Row[] = [
   {
     key: 'paymentLinks',
     title: 'Payment links',
-    desc: 'Sending eSewa, Khalti or card payment links for orders.',
+    desc: 'Sending payment links (card or wallet) for orders.',
     modes: ['auto', 'ask', 'never'],
     ask: 'A teammate approves before the link goes out.',
   },

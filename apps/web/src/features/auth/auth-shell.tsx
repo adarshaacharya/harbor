@@ -68,17 +68,17 @@ function Scene() {
     <div aria-hidden="true" className="pointer-events-none relative h-[25rem] w-full max-w-lg select-none">
       <Card className="absolute inset-x-6 top-6">
         <div className="flex items-center gap-2.5 border-b px-4 py-3">
-          <ContactAvatar name="Bikash Shrestha" channel="whatsapp" size="sm" />
-          <span className="text-sm font-medium">Bikash Shrestha</span>
+          <ContactAvatar name="Maya Chen" channel="whatsapp" size="sm" />
+          <span className="text-sm font-medium">Maya Chen</span>
           <span className="text-xs text-faint-foreground tabular-nums">2:14 AM</span>
         </div>
         <div className="flex flex-col gap-2.5 p-4 pb-16 text-[13px] leading-relaxed">
           <p className="max-w-[78%] self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2">
-            Do you have the blue kurta in XL?
+            Do you have the blue hoodie in XL?
           </p>
           <div className="flex max-w-[78%] flex-col items-end gap-1 self-end">
             <p className="rounded-2xl rounded-br-md bg-muted px-3 py-2">
-              Yes! XL is NPR 2,600 and 3 are left. Shall I keep one for you?
+              Yes! XL is $48 and 3 are left. Shall I keep one for you?
             </p>
             <span className="text-[11px] font-medium text-muted-foreground">AI</span>
           </div>
@@ -93,8 +93,8 @@ function Scene() {
             XL
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate text-sm font-medium">Cotton Kurta, Blue</span>
-            <span className="text-xs text-muted-foreground">NPR 2,600 · Bikash</span>
+            <span className="truncate text-sm font-medium">Cotton Hoodie, Blue</span>
+            <span className="text-xs text-muted-foreground">$48 · Maya</span>
           </span>
         </div>
         <div className="mt-3 flex items-center gap-2">
@@ -109,7 +109,7 @@ function Scene() {
       <Card className="absolute bottom-0 -left-2 w-72 -rotate-[1deg] p-1.5">
         <Task icon={MessageCircle} channel="instagram" who="Priya" text="Answering about delivery" />
         <Task icon={Truck} channel="messenger" who="Sam" text="Sharing his tracking link" />
-        <Task icon={PackageCheck} who="Stock" text="Silk Saree is running low" done />
+        <Task icon={PackageCheck} who="Stock" text="Linen Shirt is running low" done />
       </Card>
     </div>
   )

@@ -46,7 +46,7 @@ import { audienceCountQuery, createBroadcast, inboxesQuery, labelsQuery, templat
 import { cn } from '@/lib/utils'
 
 type AudienceType = 'all' | 'group' | 'label'
-const SAMPLE_NAME = 'Sita Sharma'
+const SAMPLE_NAME = 'Lucía Gómez'
 
 function variablesFor(template: MessageTemplate | undefined) {
   const part = (type: string) => template?.components.find((c) => c.type === type)

@@ -90,7 +90,7 @@ export function SetupQuestions({ formId, onProposal }: { formId: string; onPropo
               label="What do you sell, and who buys?"
               rows={2}
               maxLength={600}
-              placeholder="Kurtas and sarees for women, mostly gifts, all over Nepal"
+              placeholder="Handmade clothes for women, mostly bought as gifts, delivered nationwide"
             />
           )}
         </form.AppField>
@@ -100,7 +100,7 @@ export function SetupQuestions({ formId, onProposal }: { formId: string; onPropo
               label="How should the AI sound?"
               rows={2}
               maxLength={400}
-              placeholder="Warm, like my staff in the shop. Nepali if they write Nepali."
+              placeholder="Warm, like my staff in the shop, in the customer’s language."
             />
           )}
         </form.AppField>

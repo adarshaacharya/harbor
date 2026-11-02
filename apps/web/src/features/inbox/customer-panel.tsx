@@ -225,7 +225,7 @@ function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: ()
           <form.AppField name="city">{(field) => <field.TextField label="City" />}</form.AppField>
           <form.AppField name="language">{(field) => <field.TextField label="Language" />}</form.AppField>
           <form.AppField name="sizes">
-            {(field) => <field.TextField label="Sizes" placeholder="kurta: XL, shoes: 42" />}
+            {(field) => <field.TextField label="Sizes" placeholder="shirt: XL, shoes: 42" />}
           </form.AppField>
           <form.AppField name="preferences">
             {(field) => <field.TextareaField label="Preferences" rows={2} description="One per line." />}

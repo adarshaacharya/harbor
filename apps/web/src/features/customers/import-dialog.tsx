@@ -27,7 +27,7 @@ const FIELDS: { field: ImportField; label: string }[] = [
   { field: 'labels', label: 'Labels' },
 ]
 const SAMPLE =
-  'name,phone,email,city,labels\nSita Sharma,9841234567,sita@example.com,Kathmandu,vip\nRam Thapa,+9779801234567,,Pokhara,"wholesale; vip"\n'
+  'name,phone,email,city,labels\nAlex Morgan,+15551234567,alex@example.com,Austin,vip\nPriya Shah,+447700900123,,London,"wholesale; vip"\n'
 
 type Parsed = { fileName: string; header: string[]; rows: string[][] }
 type Result = Awaited<ReturnType<typeof importContacts>>

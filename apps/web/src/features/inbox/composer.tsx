@@ -451,8 +451,7 @@ const REWRITES: { mode: (typeof REWRITE_MODE_IDS)[number]; label: string }[] = [
   { mode: 'shorter', label: 'Make it shorter' },
   { mode: 'formal', label: 'Make it more formal' },
   { mode: 'english', label: 'Translate to English' },
-  { mode: 'nepali', label: 'Translate to Nepali' },
-  { mode: 'romanNepali', label: 'Write in Roman Nepali' },
+  { mode: 'customer', label: 'Write it the way the customer writes' },
 ]
 
 /** AI help while writing: draft the next reply, or rewrite what is typed. The teammate always sends it. */
@@ -471,7 +470,7 @@ function CopilotMenu({
     onError: (err) => toast.error(err.message),
   })
   const rewrite = useMutation({
-    mutationFn: (mode: (typeof REWRITE_MODE_IDS)[number]) => rewriteText(text, mode),
+    mutationFn: (mode: (typeof REWRITE_MODE_IDS)[number]) => rewriteText(text, mode, conversationId),
     onSuccess: (r) => onText(r.text),
     onError: (err) => toast.error(err.message),
   })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
+export * from './examples.ts'
 export * from './sheet.ts'
 
 export const CHANNELS = ['whatsapp', 'instagram', 'messenger', 'email', 'widget'] as const
@@ -2604,16 +2605,13 @@ export type AiToolTestResult = {
   error: string | null
 }
 
-export const REWRITE_MODE_IDS = [
-  'improve',
-  'friendlier',
-  'shorter',
-  'formal',
-  'english',
-  'nepali',
-  'romanNepali',
-] as const
-export const rewriteBody = z.object({ text: z.string().trim().min(1).max(4000), mode: z.enum(REWRITE_MODE_IDS) })
+export const REWRITE_MODE_IDS = ['improve', 'friendlier', 'shorter', 'formal', 'english', 'customer'] as const
+export const rewriteBody = z.object({
+  text: z.string().trim().min(1).max(4000),
+  mode: z.enum(REWRITE_MODE_IDS),
+  /** For "customer": the chat whose customer's language to write in. */
+  conversationId: z.uuid().optional(),
+})
 
 /** One thing the AI did while writing a reply, for the "Why?" inspector. */
 export type AiRunStep =

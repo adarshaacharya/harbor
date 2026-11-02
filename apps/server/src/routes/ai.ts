@@ -34,6 +34,7 @@ import {
   eq,
   getAgent,
   getAiSettings,
+  messages,
   photoKeyOf,
   saveAgent,
   saveAiLimit,
@@ -481,9 +482,21 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   // Teammates' copilot: rewrite a draft before sending.
   app.post('/rewrite', can('create', 'Message'), zValidator('json', rewriteBody), async (c) => {
-    const { text, mode } = c.req.valid('json')
+    const { text, mode, conversationId } = c.req.valid('json')
+    // "The customer's language": their latest few messages show which language and script they write in.
+    const customerWrote =
+      mode === 'customer' && conversationId
+        ? (
+            await db
+              .select({ content: messages.content })
+              .from(messages)
+              .where(and(eq(messages.conversationId, conversationId), eq(messages.direction, 'inbound')))
+              .orderBy(desc(messages.createdAt))
+              .limit(3)
+          ).flatMap((m) => (m.content?.trim() ? [m.content] : []))
+        : []
     try {
-      return c.json({ text: await rewriteDraft(text, mode) })
+      return c.json({ text: await rewriteDraft(text, mode, customerWrote) })
     } catch (err) {
       return c.json({ error: modelError(err) }, 502)
     }

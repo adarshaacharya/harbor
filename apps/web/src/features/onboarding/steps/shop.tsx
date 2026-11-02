@@ -1,4 +1,4 @@
-import { type AiSettings, SHOP_CATEGORIES, type WorkspaceSettings } from '@omni/shared'
+import { type AiSettings, SHOP_CATEGORIES, shopExamples, type WorkspaceSettings } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { guessCountry } from '@/features/settings/shop/country-picker'
 import { CurrencyPicker, guessCurrency } from '@/features/settings/shop/currency-picker'
 import { browserZone, TimezonePicker } from '@/features/settings/shop/timezone-picker'
-import { BUSINESS } from '@/features/train/ai-profile'
 import {
   aiSettingsQuery,
   onboardingQuery,
@@ -171,7 +170,7 @@ export function ShopStep({
                   label={optional('What you sell')}
                   rows={2}
                   maxLength={2000}
-                  placeholder={BUSINESS.find((b) => b.key === 'about')?.placeholder}
+                  placeholder={shopExamples(workspace).about}
                 />
               )}
             </form.AppField>

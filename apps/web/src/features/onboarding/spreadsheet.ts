@@ -8,9 +8,9 @@ export const readProducts = (text: string) => read(text, MAX_IMPORT_PRODUCTS)
 /** A sample sheet to fill in: setup's file import and the Google Sheets connector both read this layout. */
 export const TEMPLATE_CSV = [
   'name,size,price,stock,sku,description,photo',
-  'Cotton Kurta,M,2400,5,KUR-M,Handmade cotton kurta,https://example.com/kurta.jpg',
-  'Cotton Kurta,L,2400,3,KUR-L,,',
-  'Pashmina Shawl,,6500,2,,Pure pashmina,',
+  'Linen Shirt,M,35,5,LIN-M,Breathable linen shirt,https://example.com/shirt.jpg',
+  'Linen Shirt,L,35,3,LIN-L,,',
+  'Wool Scarf,,25,2,,Soft merino wool,',
 ].join('\n')
 
 /** Saves the sample sheet as products.csv. */

@@ -658,11 +658,7 @@ function CreateWidgetDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             <FieldGroup>
               <form.AppField name="name">
                 {(field) => (
-                  <field.TextField
-                    label="Name shown to visitors"
-                    maxLength={80}
-                    placeholder="e.g. Kathmandu Kurta House"
-                  />
+                  <field.TextField label="Name shown to visitors" maxLength={80} placeholder="e.g. Your shop name" />
                 )}
               </form.AppField>
               <form.AppField name="greeting">

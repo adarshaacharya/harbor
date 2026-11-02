@@ -853,8 +853,8 @@ export const suggestReplyFor = (conversationId: string) =>
 export const summarizeConversation = (conversationId: string) =>
   request<{ summary: string }>(`/conversations/${conversationId}/summary`, { method: 'POST' })
 
-export const rewriteText = (text: string, mode: (typeof REWRITE_MODE_IDS)[number]) =>
-  request<{ text: string }>('/ai/rewrite', { method: 'POST', body: JSON.stringify({ text, mode }) })
+export const rewriteText = (text: string, mode: (typeof REWRITE_MODE_IDS)[number], conversationId?: string) =>
+  request<{ text: string }>('/ai/rewrite', { method: 'POST', body: JSON.stringify({ text, mode, conversationId }) })
 
 export const saveAiVoice = (body: AiVoiceBody) =>
   request<AiSettings>('/ai/voice', { method: 'PUT', body: JSON.stringify(body) })

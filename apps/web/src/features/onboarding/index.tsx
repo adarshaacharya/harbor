@@ -273,7 +273,9 @@ export function Onboarding({
               <YouStep key={fresh ? 'new' : 'you'} fresh={fresh} {...props} onNext={fresh ? onAccount : props.onNext} />
             )}
             {ai && workspace && step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
-            {ai && workspace && step === 'selling' && <SellingStep key="selling" ai={ai} {...props} />}
+            {ai && workspace && step === 'selling' && (
+              <SellingStep key="selling" ai={ai} workspace={workspace} {...props} />
+            )}
             {ai && workspace && step === 'ai' && <AiStep key="ai" ai={ai} done={status.done.ai} {...props} />}
             {ai && workspace && step === 'products' && (
               <ProductsStep key="products" currency={workspace.currency} {...props} />

@@ -116,7 +116,7 @@ function ConnectBot() {
           </a>{' '}
           and send <code className="rounded bg-muted px-1 font-mono text-xs">/newbot</code>.
         </li>
-        <li>Give it a name (e.g. “Kathmandu Kurta Assistant”) and a username ending in “bot”.</li>
+        <li>Give it a name (e.g. “Your Shop Assistant”) and a username ending in “bot”.</li>
         <li>Copy the token BotFather sends and paste it here.</li>
       </ol>
       <form.AppForm>

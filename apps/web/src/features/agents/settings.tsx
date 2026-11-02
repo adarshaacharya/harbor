@@ -84,7 +84,7 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
         onChange={(v) => setText(v.slice(0, MAX_WORDS))}
         minRows={6}
         disabled={!canEdit}
-        placeholder="Keep reports short, in bullet points. Show money in NPR. Write in Nepali if I write in Nepali."
+        placeholder="Keep reports short, in bullet points. Reply in the language I write in."
       />
       {canEdit && (
         <SaveRow

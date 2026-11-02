@@ -180,11 +180,11 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
 
   const product = products.find((p) => p.id === values.productId)
   const sample = (() => {
-    if (!product) return { name: 'Sita', product: '{product}', price: '{price}', stock: '{stock}' }
+    if (!product) return { name: 'Lucía', product: '{product}', price: '{price}', stock: '{stock}' }
     const prices = product.variants.map((v) => v.price)
     const stock = product.variants.reduce((n, v) => n + v.stock, 0)
     return {
-      name: 'Sita',
+      name: 'Lucía',
       product: product.name,
       price: prices.length ? formatMoney(Math.min(...prices), product.currency) : '',
       stock: stock > 0 ? `${stock} in stock` : 'out of stock',

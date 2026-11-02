@@ -104,8 +104,8 @@ export function YouPreview({ name, image }: { name: string; image: string | null
     <PreviewFrame caption="Your teammates see">
       <Card>
         <div className="flex items-center gap-2.5 border-b px-4 py-3">
-          <ContactAvatar name="Priya Gurung" channel="instagram" size="sm" />
-          <span className="text-sm font-medium">Priya Gurung</span>
+          <ContactAvatar name="Priya Shah" channel="instagram" size="sm" />
+          <span className="text-sm font-medium">Priya Shah</span>
         </div>
         <Thread lines={[{ from: 'customer', text: 'Can I talk to someone about a bulk order?' }]} />
         <div className="flex items-center justify-center gap-2 px-4 pb-4 text-xs text-muted-foreground">
@@ -176,8 +176,8 @@ export function SellingPreview({
     <PreviewFrame caption="The AI answers with your words">
       <Card>
         <div className="flex items-center gap-2.5 border-b px-4 py-3">
-          <ContactAvatar name="Bikash Shrestha" channel="whatsapp" size="sm" />
-          <span className="text-sm font-medium">Bikash Shrestha</span>
+          <ContactAvatar name="Maya Chen" channel="whatsapp" size="sm" />
+          <span className="text-sm font-medium">Maya Chen</span>
         </div>
         <Thread lines={lines} />
       </Card>
@@ -191,15 +191,15 @@ export function AiPreview({ connected }: { connected: boolean }) {
     <PreviewFrame caption={connected ? 'Your AI is ready' : 'Once connected'}>
       <Card className={cn('transition-opacity', !connected && 'opacity-60')}>
         <div className="flex items-center gap-2.5 border-b px-4 py-3">
-          <ContactAvatar name="Sam Lee" channel="widget" size="sm" />
-          <span className="text-sm font-medium">Sam Lee</span>
+          <ContactAvatar name="Daniel Kim" channel="widget" size="sm" />
+          <span className="text-sm font-medium">Daniel Kim</span>
         </div>
         <Thread
           lines={[
-            { from: 'customer', text: 'Is this shawl real pashmina? 📷' },
+            { from: 'customer', text: 'Is this scarf real cashmere? 📷' },
             {
               from: 'ai',
-              text: connected ? 'Yes, that’s real pashmina, the grey one. Want me to keep one for you?' : undefined,
+              text: connected ? 'Yes, that’s real cashmere, the grey one. Want me to keep one for you?' : undefined,
               empty: 'Connect AI to see it reply',
             },
           ]}
@@ -218,8 +218,8 @@ export function ProductsPreview({ products, currency }: { products: ProductItem[
     <PreviewFrame caption="The AI sells from your list">
       <Card>
         <div className="flex items-center gap-2.5 border-b px-4 py-3">
-          <ContactAvatar name="Anisha Rai" channel="messenger" size="sm" />
-          <span className="text-sm font-medium">Anisha Rai</span>
+          <ContactAvatar name="Alex Morgan" channel="messenger" size="sm" />
+          <span className="text-sm font-medium">Alex Morgan</span>
         </div>
         <Thread
           lines={[
@@ -315,9 +315,9 @@ export function ChannelPreview({ inboxes }: { inboxes: InboxItem[] }) {
 export function TeamPreview({ team }: { team: ShopTeammate[] }) {
   const people = team.slice(0, 3)
   const rows = [
-    { customer: 'Bikash Shrestha', channel: 'whatsapp' as const, text: 'Order confirmed, thank you!', who: null },
-    { customer: 'Priya Gurung', channel: 'instagram' as const, text: 'Bulk order for a wedding', who: people[0] },
-    { customer: 'Sam Lee', channel: 'widget' as const, text: 'Where is my parcel?', who: people[1] ?? null },
+    { customer: 'Maya Chen', channel: 'whatsapp' as const, text: 'Order confirmed, thank you!', who: null },
+    { customer: 'Priya Shah', channel: 'instagram' as const, text: 'Bulk order for a wedding', who: people[0] },
+    { customer: 'Daniel Kim', channel: 'widget' as const, text: 'Where is my parcel?', who: people[1] ?? null },
   ]
   return (
     <PreviewFrame caption="Who's on each chat">

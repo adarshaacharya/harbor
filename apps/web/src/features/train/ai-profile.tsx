@@ -5,6 +5,8 @@ import {
   type BusinessProfile,
   describeAdvance,
   formatMoney,
+  type ShopExamples,
+  shopExamples,
   updateAiSettingsBody,
 } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
@@ -31,39 +33,28 @@ const TONES: Record<AiTone, { label: string; sample: string }> = {
 export const LANGUAGES = [
   { value: 'auto', label: 'Match the customer' },
   { value: 'English', label: 'English' },
-  { value: 'Nepali', label: 'Nepali' },
+  { value: 'Arabic', label: 'Arabic' },
+  { value: 'Bengali', label: 'Bengali' },
+  { value: 'Chinese', label: 'Chinese' },
+  { value: 'French', label: 'French' },
+  { value: 'German', label: 'German' },
   { value: 'Hindi', label: 'Hindi' },
+  { value: 'Indonesian', label: 'Indonesian' },
+  { value: 'Nepali', label: 'Nepali' },
+  { value: 'Portuguese', label: 'Portuguese' },
+  { value: 'Spanish', label: 'Spanish' },
+  { value: 'Urdu', label: 'Urdu' },
 ]
 
-/** The shop basics the owner types. Payment comes from Payments and the delivery charge from Shop settings. */
-export const BUSINESS: { key: keyof BusinessProfile; label: string; placeholder: string; long?: boolean }[] = [
-  {
-    key: 'about',
-    label: 'About the shop',
-    placeholder: 'e.g. Handmade cotton kurtas and sarees, made in Kathmandu since 2015.',
-    long: true,
-  },
-  { key: 'location', label: 'Location', placeholder: 'e.g. New Road, Kathmandu (near Bishal Bazar)' },
-  { key: 'hours', label: 'Shop opening hours', placeholder: 'If customers can visit, e.g. Sun–Fri 10am–7pm' },
-  { key: 'contact', label: 'Contact', placeholder: 'e.g. 01-5555555 · kurtahouse.com.np' },
-  {
-    key: 'delivery',
-    label: 'Delivery areas and times',
-    placeholder: 'e.g. Inside Kathmandu valley 1–2 days. Outside the valley 3–5 days by courier.',
-    long: true,
-  },
-  {
-    key: 'payments',
-    label: 'Payment',
-    placeholder: 'e.g. Cash on delivery, eSewa, Khalti or bank transfer.',
-    long: true,
-  },
-  {
-    key: 'returns',
-    label: 'Returns and exchanges',
-    placeholder: 'e.g. Exchange within 7 days if unused, with the tag on. No refunds on sale items.',
-    long: true,
-  },
+/** The shop basics the owner types; their examples come from shopExamples, in the shop's own currency and city. */
+export const BUSINESS: { key: keyof BusinessProfile & keyof ShopExamples; label: string; long?: boolean }[] = [
+  { key: 'about', label: 'About the shop', long: true },
+  { key: 'location', label: 'Location' },
+  { key: 'hours', label: 'Shop opening hours' },
+  { key: 'contact', label: 'Contact' },
+  { key: 'delivery', label: 'Delivery areas and times', long: true },
+  { key: 'payments', label: 'Payment', long: true },
+  { key: 'returns', label: 'Returns and exchanges', long: true },
 ]
 
 /** Sticky save bar at the bottom of a Train tab: always there, its buttons enabled once something changed. */
@@ -164,7 +155,7 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
                   options={
                     customLanguage ? [...LANGUAGES, { value: draft.language, label: draft.language }] : LANGUAGES
                   }
-                  description="“Match the customer” also covers romanised Nepali and Hindi."
+                  description="“Match the customer” also follows mixes like Hinglish or romanised Nepali."
                 />
               )}
             </form.AppField>
@@ -210,7 +201,7 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
                 label="Always"
                 minRows={4}
                 placeholder={
-                  'Suggest a matching dupatta when someone orders a kurta.\nAsk for their size before quoting stock.'
+                  'Suggest a matching belt when someone orders trousers.\nAsk for their size before quoting stock.'
                 }
                 disabled={!canEdit}
               />
@@ -283,7 +274,8 @@ function ShopBasicsForm({ settings }: { settings: AiSettings }) {
   const draft = useStore(form.store, (s) => s.values)
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
 
-  const currency = workspace?.currency ?? 'NPR'
+  const currency = workspace?.currency ?? ''
+  const examples = shopExamples({ currency, timezone: workspace?.timezone })
   const methods = (payments?.methods ?? [])
     .filter((m) => m.enabled)
     .map((m) => (m.kind === 'cash' && m.advance ? `${m.name} (${describeAdvance(m.advance, currency)})` : m.name))
@@ -319,7 +311,7 @@ function ShopBasicsForm({ settings }: { settings: AiSettings }) {
                         className="sm:col-span-2"
                         rows={2}
                         maxLength={2000}
-                        placeholder={f.placeholder}
+                        placeholder={examples[f.key]}
                         disabled={!canEdit}
                         description={
                           f.key === 'delivery'
@@ -333,7 +325,7 @@ function ShopBasicsForm({ settings }: { settings: AiSettings }) {
                       <field.TextField
                         label={f.label}
                         maxLength={500}
-                        placeholder={f.placeholder}
+                        placeholder={examples[f.key]}
                         disabled={!canEdit}
                       />
                     )
