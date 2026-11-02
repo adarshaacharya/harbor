@@ -9,7 +9,7 @@ Couriers and wallets collect money for your orders and pay you later, minus thei
 
 ## Check a payout
 
-1. Download the statement from the courier's or wallet's dashboard (Excel, CSV or PDF; a photo works too).
+1. Download the statement from the courier's or wallet's dashboard as Excel, CSV or PDF. Photos of a statement aren't read yet.
 2. Attach it in **Ask** and say who sent it: "Pathao sent this week's payout."
 3. The agent reads it and shows what it found:
    - **Will mark paid:** orders on the statement whose amount matches, with the fees taken and what reaches you.

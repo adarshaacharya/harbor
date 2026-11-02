@@ -556,8 +556,8 @@ const matchPayout = createTool({
   id: 'match-payout',
   description:
     'A payout someone sent the shop for its orders: a courier’s cash-on-delivery statement, a wallet’s settlement. ' +
-    'Read the owner’s file in your sandbox (Excel or CSV with pandas, PDF with pdfplumber; a photo you can read ' +
-    'yourself) and write out/payout.csv with the columns ref (the order number or tracking number on each line), ' +
+    'Read the owner’s file in your sandbox (Excel or CSV with pandas, PDF with pdfplumber; photos can’t be read yet: ' +
+    'ask for the Excel, CSV or PDF) and write out/payout.csv with the columns ref (the order number or tracking number on each line), ' +
     'amount (what was collected) and fee (what the payer kept, 0 if none). Preview: confirmed=false with the file and ' +
     'who paid; every line is matched to the orders and the maths checked, and the owner sees what will be marked ' +
     'paid, what differs and which sent orders are still unpaid. Lines that differ, are already paid or match no order ' +

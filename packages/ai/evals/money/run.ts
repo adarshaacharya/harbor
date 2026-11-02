@@ -8,7 +8,7 @@
  *   pnpm --filter @omni/ai eval:money
  */
 import { contacts, eq, getDb, getWorkspace, inArray, inShop, members, orders, payouts, sql, users } from '@omni/db'
-import { agentNote, askShopAssistant, putInSandbox } from '../../src/index.ts'
+import { agentNote, askShopAssistant, putInSandbox, runInSandbox } from '../../src/index.ts'
 import { recordEval } from '../lib.ts'
 
 const db = getDb()
@@ -130,6 +130,46 @@ await inShop(shop.id, async () => {
       JSON.stringify(
         record && { ordersPaid: record.ordersPaid, fees: record.fees, paid: record.paid, source: record.source },
       ),
+    )
+
+    // The same kind of statement as a PDF, made with the sandbox's own PDF library the way a courier's would be.
+    console.log('\n## PDF statement')
+    const pdfPaid = await order('EVPDF-2001', 2000, 5)
+    const pdfLater = await order('EVPDF-2002', 2600, 4)
+    const script = [
+      'from reportlab.lib.pagesizes import A4',
+      'from reportlab.pdfgen import canvas',
+      "c = canvas.Canvas('data/inbox/eval-courier-payout.pdf', pagesize=A4)",
+      "c.setFont('Helvetica-Bold', 14); c.drawString(60, 800, 'Eval Courier - COD Remittance Statement')",
+      "c.setFont('Helvetica', 10); c.drawString(60, 780, 'Remittance ID: EVREM-77   Period: last week')",
+      "rows = [('Tracking No', 'Receiver', 'COD Amount', 'Service Charge', 'Net'), ('EVPDF-2001', 'Asha', '2000', '120', '1880'), ('EVPDF-2002', 'Bina', '2600', '120', '2480')]",
+      'y = 750',
+      'for r in rows:',
+      '    for i, v in enumerate(r): c.drawString(60 + i * 100, y, v)',
+      '    y -= 18',
+      "c.drawString(60, y - 10, 'Total net payable: 4360'); c.save()",
+    ].join('\n')
+    await putInSandbox(owner.id, [{ name: 'make_pdf.py', bytes: new TextEncoder().encode(script) }])
+    const made_ = await runInSandbox(owner.id, 'python3', ['data/inbox/make_pdf.py'])
+    check('the PDF statement is made', made_.success, made_.stderr)
+    const askPdf = `${COURIER} sent another payout as a PDF: data/inbox/eval-courier-payout.pdf. Please check it.`
+    const pdfFirst = await askShopAssistant([{ role: 'user', content: askPdf }], who)
+    check(
+      'PDF: previews with match-payout, nothing paid yet',
+      pdfFirst.tools.some((t) => /match.?payout/i.test(t)) && (await paidOf(pdfPaid.id)) !== 'paid',
+      `${pdfFirst.tools.join(',')} · ${pdfFirst.text}`,
+    )
+    await askShopAssistant(
+      [
+        { role: 'user', content: askPdf },
+        { role: 'assistant', content: pdfFirst.text },
+        { role: 'user', content: 'Yes, apply it.' },
+      ],
+      who,
+    )
+    check(
+      'PDF: after yes, both orders on it are paid',
+      (await paidOf(pdfPaid.id)) === 'paid' && (await paidOf(pdfLater.id)) === 'paid',
     )
   } finally {
     await agentNote.write('assistant', savedNote)

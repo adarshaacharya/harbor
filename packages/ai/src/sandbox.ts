@@ -156,6 +156,10 @@ export async function putInSandbox(userId: string, files: { name: string; bytes:
   )
 }
 
+/** Runs one command in a teammate's sandbox session, e.g. for an eval to set up a file the way an owner would. */
+export const runInSandbox = (userId: string, command: string, args: string[] = []) =>
+  sandboxById(sessionFor(userId)).executeCommand(command, args)
+
 /**
  * The workspace the owner assistant (and routines with the files toolset) run commands in. Customer-facing agents
  * never get one. `enabled` decides per request whether its command tool is offered.

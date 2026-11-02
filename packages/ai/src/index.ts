@@ -73,7 +73,7 @@ export {
   syncShopSchedules,
 } from './routines/run.ts'
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
-export { putInSandbox, sandboxHealth } from './sandbox.ts'
+export { putInSandbox, runInSandbox, sandboxHealth } from './sandbox.ts'
 export { proposeSetup } from './setup.ts'
 export { handOver } from './tools.ts'
 export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
