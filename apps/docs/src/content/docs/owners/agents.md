@@ -58,7 +58,7 @@ What needs you (chats waiting, chats to check, things waiting in Memory), the la
 
 **Your instructions:** plain sentences it follows every time, like "Keep reports short, in bullet points" or "Write in Nepali if I do". The Sales agent also has its tone, language, and **Always** / **Never do or discuss** rules here.
 
-**Built-in instructions** (🔒) shows the text the app gives the agent, with your shop's details filled in, so nothing it reads is hidden. Your instructions come after these and can't override them. The real safety (your lowest prices, reply checks, asking before changes) is enforced by the app itself, not by any text.
+**Built-in instructions** (🔒) shows the text the app gives the agent, with your shop's details filled in, so nothing it reads is hidden. It has two parts: **rules** (safety, like never inventing a price or sharing a customer's address), which your words can't change, and **default habits** (style, like short replies, greeting regulars by name, what to do when something isn't sold), where your own instructions and skills win: write "detailed replies are fine" or "always pass requests we can't find to the team" and the agent follows that. The real safety (your lowest prices, reply checks, asking before changes) is enforced by the app itself, not by any text.
 
 ### Skills
 
