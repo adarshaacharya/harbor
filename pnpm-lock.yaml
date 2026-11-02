@@ -471,12 +471,22 @@ importers:
       '@omni/env':
         specifier: workspace:*
         version: link:../env
+      '@omni/http':
+        specifier: workspace:*
+        version: link:../http
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
       '@omni/storage':
         specifier: workspace:*
         version: link:../storage
+      effect:
+        specifier: ^4.1.2
+        version: 4.1.2
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
 
   packages/db:
     dependencies:
@@ -512,6 +522,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/http:
+    dependencies:
+      effect:
+        specifier: ^4.1.2
+        version: 4.1.2
+
   packages/payments:
     dependencies:
       '@omni/db':
@@ -520,9 +536,19 @@ importers:
       '@omni/env':
         specifier: workspace:*
         version: link:../env
+      '@omni/http':
+        specifier: workspace:*
+        version: link:../http
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
+      effect:
+        specifier: ^4.1.2
+        version: 4.1.2
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
 
   packages/shared:
     dependencies:
@@ -4357,6 +4383,9 @@ packages:
 
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
+
+  effect@4.1.2:
+    resolution: {integrity: sha512-d3Oah1WyKxFLFh19yWheS5IXIVaITzxZ71JkE1rkUozq/6EcJSU5nPk5bF2QrSygZ3SQoiNQB8TsxFriyMeMaQ==}
 
   electron-to-chromium@1.5.464:
     resolution: {integrity: sha512-nRa65aFge40viPAKxMKULIY8tcXKwKboJWNn4RoKwyWXJ6SP7BnrDGKUTzc64818jIciH0PK7LSF8QzZes19GA==}
@@ -9816,6 +9845,8 @@ snapshots:
   ecdsa-sig-formatter@1.0.11:
     dependencies:
       safe-buffer: 5.2.1
+
+  effect@4.1.2: {}
 
   electron-to-chromium@1.5.464: {}
 

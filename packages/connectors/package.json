@@ -7,12 +7,18 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:http": "tsx checks/store-http.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
+    "@omni/http": "workspace:*",
     "@omni/shared": "workspace:*",
-    "@omni/storage": "workspace:*"
+    "@omni/storage": "workspace:*",
+    "effect": "^4.1.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
   }
 }

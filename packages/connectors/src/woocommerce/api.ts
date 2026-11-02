@@ -1,5 +1,7 @@
-import { ConnectorProblem } from '../errors.ts'
-import { assertPublicUrl } from '../net.ts'
+import { decodeBody, problem, retryCall, statusProblem } from '@omni/http'
+import { Effect, Option, Schema } from 'effect'
+import { HttpClientRequest, type HttpMethod } from 'effect/http'
+import { publicUrl, runStore, sendToStore } from '../http.ts'
 
 /** A WooCommerce store's address and REST keys (WooCommerce → Settings → Advanced → REST API). */
 export type WooStore = { url: string; key: string; secret: string }
@@ -13,75 +15,71 @@ export function wooBaseUrl(raw: string) {
   return `${url.protocol}//${url.host}${path}`
 }
 
+/** What WooCommerce sends with an error, e.g. { code: "woocommerce_rest_invalid_coupon", message: "…" }. */
+const ErrorReply = Schema.Struct({ message: Schema.optional(Schema.String) })
+
+const NOT_FOUND = 'No WooCommerce store at that address. Check the address and that WooCommerce is on.'
+/** WordPress sites often redirect (http → https, www); each hop is checked before following it. */
+const MAX_HOPS = 3
+
+/** One REST call, as an Effect: the parsed body and the list's page counts. */
+export const wooRequest = <T>(
+  store: WooStore,
+  path: string,
+  init: { method?: HttpMethod.HttpMethod; body?: unknown } = {},
+) =>
+  Effect.gen(function* () {
+    let url = yield* publicUrl(`${wooBaseUrl(store.url)}/wp-json/wc/v3/${path}`, NOT_FOUND)
+    const auth = `Basic ${Buffer.from(`${store.key}:${store.secret}`).toString('base64')}`
+    for (let hop = 0; hop < MAX_HOPS; hop++) {
+      const res = yield* sendToStore(
+        HttpClientRequest.make(init.method ?? 'GET')(url).pipe(
+          HttpClientRequest.acceptJson,
+          HttpClientRequest.setHeader('authorization', auth),
+          init.body === undefined ? (r) => r : HttpClientRequest.bodyJsonUnsafe(init.body),
+        ),
+      )
+      const next = res.headers.location
+      if (res.status >= 300 && res.status < 400 && next) {
+        url = yield* publicUrl(new URL(next, url).href, NOT_FOUND)
+        continue
+      }
+      if (res.status === 401 || res.status === 403) {
+        return yield* problem('The store refused the keys. Check the consumer key and secret (Read/Write access).', {
+          status: res.status,
+        })
+      }
+      if (res.status === 404) return yield* problem(NOT_FOUND, { status: 404 })
+      if (res.status >= 400) {
+        // The store's own words when it gives them ("Coupon code "x" does not exist!"), else a generic line.
+        const reply = yield* decodeBody(res, ErrorReply, '').pipe(Effect.option)
+        const said = Option.getOrUndefined(reply)
+          ?.message?.replace(/<[^>]+>/g, '')
+          .replace(/&quot;/g, '"')
+          .trim()
+        return yield* statusProblem(
+          res.status,
+          said && res.status < 500 ? said : `The store answered with an error (${res.status}). Try again later.`,
+        )
+      }
+      // Each endpoint's own shape is the caller's: here only that it answered with JSON.
+      const body = yield* decodeBody(res, Schema.Unknown, 'The store didn’t answer like a WooCommerce store.')
+      if (body === null) return yield* problem('The store didn’t answer like a WooCommerce store.')
+      return {
+        data: body as T,
+        totalPages: Number(res.headers['x-wp-totalpages'] ?? 1) || 1,
+        total: Number(res.headers['x-wp-total'] ?? 0) || 0,
+      }
+    }
+    return yield* problem('The store address redirects too many times.')
+  }).pipe(retryCall((init.method ?? 'GET') === 'GET' ? 'safe' : 'once'))
+
 /**
  * One call to the store's REST API (wc/v3) with Basic auth over HTTPS. Only public addresses, redirects checked
  * again; errors say what to fix.
  */
-export async function wooFetch<T>(
+export const wooFetch = <T>(
   store: WooStore,
   path: string,
-  init: { method?: string; body?: unknown } = {},
-): Promise<{ data: T; totalPages: number; total: number }> {
-  let url = await assertPublicUrl(`${wooBaseUrl(store.url)}/wp-json/wc/v3/${path}`, { httpsOnly: true })
-  const auth = `Basic ${Buffer.from(`${store.key}:${store.secret}`).toString('base64')}`
-  for (let hop = 0; hop < 3; hop++) {
-    let res: Response
-    try {
-      res = await fetch(url, {
-        method: init.method ?? 'GET',
-        redirect: 'manual',
-        headers: {
-          authorization: auth,
-          accept: 'application/json',
-          ...(init.body ? { 'content-type': 'application/json' } : {}),
-        },
-        body: init.body ? JSON.stringify(init.body) : undefined,
-        signal: AbortSignal.timeout(30_000),
-      })
-    } catch (err) {
-      const message = err instanceof Error ? err.message : ''
-      throw new ConnectorProblem(
-        /timeout|aborted/i.test(message)
-          ? 'The store took too long to answer. Try again.'
-          : 'Couldn’t reach the store.',
-      )
-    }
-    const next = res.headers.get('location')
-    if (res.status >= 300 && res.status < 400 && next) {
-      url = await assertPublicUrl(new URL(next, url).href, { httpsOnly: true })
-      continue
-    }
-    if (res.status === 401 || res.status === 403) {
-      throw new ConnectorProblem(
-        'The store refused the keys. Check the consumer key and secret (Read/Write access).',
-        res.status,
-      )
-    }
-    if (res.status === 404) {
-      throw new ConnectorProblem(
-        'No WooCommerce store at that address. Check the address and that WooCommerce is on.',
-        404,
-      )
-    }
-    if (!res.ok) {
-      // The store's own words when it gives them ("Coupon code "x" does not exist!"), else a generic line.
-      const body = (await res.json().catch(() => null)) as { message?: string } | null
-      const said = body?.message
-        ?.replace(/<[^>]+>/g, '')
-        .replace(/&quot;/g, '"')
-        .trim()
-      throw new ConnectorProblem(
-        said && res.status < 500 ? said : `The store answered with an error (${res.status}). Try again later.`,
-        res.status,
-      )
-    }
-    const data = (await res.json().catch(() => null)) as T
-    if (data === null) throw new ConnectorProblem('The store didn’t answer like a WooCommerce store.')
-    return {
-      data,
-      totalPages: Number(res.headers.get('x-wp-totalpages') ?? 1) || 1,
-      total: Number(res.headers.get('x-wp-total') ?? 0) || 0,
-    }
-  }
-  throw new ConnectorProblem('The store address redirects too many times.')
-}
+  init: { method?: HttpMethod.HttpMethod; body?: unknown } = {},
+) => runStore(wooRequest<T>(store, path, init))

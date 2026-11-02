@@ -8,11 +8,17 @@
     "./service": "./src/service.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:http": "tsx checks/provider-http.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
-    "@omni/shared": "workspace:*"
+    "@omni/http": "workspace:*",
+    "@omni/shared": "workspace:*",
+    "effect": "^4.1.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
   }
 }

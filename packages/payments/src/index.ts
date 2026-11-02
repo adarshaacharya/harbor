@@ -1,4 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
+import { type CallProblem, decodeBody, fetchLayer, retryCall, send, statusProblem } from '@omni/http'
+import { Effect, ManagedRuntime, Schema } from 'effect'
+import { type HttpClient, HttpClientRequest } from 'effect/http'
 
 /**
  * Payment providers as small plugins: each starts a payment for an amount and later confirms it by asking
@@ -55,24 +58,50 @@ export interface PaymentProvider<Id extends PaymentProviderId = PaymentProviderI
   confirm(input: { providerRef: string; amount: number; query: Record<string, string> }): Promise<Confirmation>
 }
 
-async function json<T>(res: Response, label: string): Promise<T> {
-  const body = (await res.json().catch(() => ({}))) as T & {
-    detail?: string
-    error?: { message?: string }
-    error_message?: string
-  }
-  if (!res.ok) {
-    const reason = body.error?.message ?? body.detail ?? body.error_message ?? `request failed (${res.status})`
-    throw new PaymentError(`${label}: ${reason}`)
-  }
-  return body
-}
+/** What providers send with an error: Khalti's detail (or a lookup's status), eSewa's error_message, Stripe's error. */
+const ErrorReply = Schema.Struct({
+  status: Schema.optional(Schema.String),
+  detail: Schema.optional(Schema.String),
+  error_message: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.Struct({ message: Schema.optional(Schema.String) })),
+})
+
+/**
+ * One call to a provider: a time limit, its answer checked against `schema`, and its own words when it refuses
+ * ("Khalti: Invalid token").
+ */
+const call = <S extends Schema.Top>(name: string, request: HttpClientRequest.HttpClientRequest, schema: S) =>
+  Effect.gen(function* () {
+    const res = yield* send(request, { name })
+    if (res.status >= 400) {
+      const reply = yield* decodeBody(res, ErrorReply, '').pipe(Effect.orElseSucceed(() => null))
+      const reason = reply?.error?.message ?? reply?.status ?? reply?.detail ?? reply?.error_message
+      return yield* statusProblem(res.status, `${name}: ${reason ?? `request failed (${res.status})`}`)
+    }
+    return yield* decodeBody(res, schema, `${name} answered in a way we didn’t expect.`)
+  })
+
+const runtime = ManagedRuntime.make(fetchLayer())
+
+/** Runs a provider call for the rest of the app: its result, or a PaymentError with what went wrong. */
+const runPayment = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
+  runtime.runPromise(effect.pipe(Effect.mapError((p) => new PaymentError(p.message))))
 
 // --- Khalti (ePayment v2) ------------------------------------------------------------------------
 
+const KhaltiStarted = Schema.Struct({ pidx: Schema.String, payment_url: Schema.String })
+const KhaltiLookup = Schema.Struct({
+  status: Schema.String,
+  transaction_id: Schema.optional(Schema.NullOr(Schema.String)),
+})
+
 export function khalti(creds: ProviderCredentials['khalti'], test: boolean): PaymentProvider<'khalti'> {
   const base = test ? 'https://dev.khalti.com/api/v2' : 'https://khalti.com/api/v2'
-  const headers = { Authorization: `Key ${creds.secretKey}`, 'Content-Type': 'application/json' }
+  const post = (path: string, body: unknown) =>
+    HttpClientRequest.post(`${base}${path}`).pipe(
+      HttpClientRequest.setHeader('authorization', `Key ${creds.secretKey}`),
+      HttpClientRequest.bodyJsonUnsafe(body),
+    )
   return {
     id: 'khalti',
     label: 'Khalti',
@@ -80,40 +109,33 @@ export function khalti(creds: ProviderCredentials['khalti'], test: boolean): Pay
     async start(input) {
       const paisa = Math.round(input.amount * 100)
       if (paisa < 1000) throw new PaymentError('Khalti needs at least NPR 10')
-      const body = await json<{ pidx: string; payment_url: string }>(
-        await fetch(`${base}/epayment/initiate/`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            return_url: input.returnUrl,
-            website_url: input.websiteUrl,
-            amount: paisa,
-            purchase_order_id: input.reference,
-            purchase_order_name: input.description.slice(0, 100),
-            customer_info: {
-              name: input.customer?.name ?? undefined,
-              phone: input.customer?.phone ?? undefined,
-              email: input.customer?.email ?? undefined,
-            },
-          }),
-        }),
-        'Khalti',
-      )
+      const request = post('/epayment/initiate/', {
+        return_url: input.returnUrl,
+        website_url: input.websiteUrl,
+        amount: paisa,
+        purchase_order_id: input.reference,
+        purchase_order_name: input.description.slice(0, 100),
+        customer_info: {
+          name: input.customer?.name ?? undefined,
+          phone: input.customer?.phone ?? undefined,
+          email: input.customer?.email ?? undefined,
+        },
+      })
+      // A new payment each time it runs, so it's only sent again when Khalti said it didn't run it.
+      const body = await runPayment(call('Khalti', request, KhaltiStarted).pipe(retryCall('once')))
       return { kind: 'redirect', url: body.payment_url, providerRef: body.pidx }
     },
     async confirm({ providerRef }) {
-      const body = await json<{ status: string; transaction_id?: string | null }>(
-        await fetch(`${base}/epayment/lookup/`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ pidx: providerRef }),
-        }),
-        'Khalti',
-      ).catch((err) => {
-        // Expired and canceled payments come back as HTTP 400.
-        if (err instanceof PaymentError) return { status: err.message, transaction_id: null }
-        throw err
-      })
+      const body = await runPayment(
+        call('Khalti', post('/epayment/lookup/', { pidx: providerRef }), KhaltiLookup).pipe(
+          retryCall('safe'),
+          // Expired and canceled payments come back as HTTP 400; a server error stays an error, not "unpaid".
+          Effect.catchIf(
+            (p) => p.status !== undefined && p.status < 500 && p.status !== 429,
+            (p) => Effect.succeed({ status: p.message, transaction_id: null }),
+          ),
+        ),
+      )
       return {
         paid: body.status === 'Completed',
         status: body.status,
@@ -125,6 +147,8 @@ export function khalti(creds: ProviderCredentials['khalti'], test: boolean): Pay
 }
 
 // --- eSewa (ePay v2) -----------------------------------------------------------------------------
+
+const EsewaStatus = Schema.Struct({ status: Schema.String, ref_id: Schema.optional(Schema.NullOr(Schema.String)) })
 
 const money = (amount: number) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2))
 
@@ -160,7 +184,7 @@ export function esewa(creds: ProviderCredentials['esewa'], test: boolean): Payme
     },
     async confirm({ providerRef, amount }) {
       const url = `${statusUrl}?product_code=${encodeURIComponent(creds.productCode)}&total_amount=${money(amount)}&transaction_uuid=${encodeURIComponent(providerRef)}`
-      const body = await json<{ status: string; ref_id?: string | null }>(await fetch(url), 'eSewa')
+      const body = await runPayment(call('eSewa', HttpClientRequest.get(url), EsewaStatus).pipe(retryCall('safe')))
       return {
         paid: body.status === 'COMPLETE',
         status: body.status,
@@ -193,8 +217,14 @@ const ZERO_DECIMAL = new Set([
   'XPF',
 ])
 
+const StripeSession = Schema.Struct({ id: Schema.String, url: Schema.String })
+const StripeStatus = Schema.Struct({
+  payment_status: Schema.String,
+  payment_intent: Schema.optional(Schema.NullOr(Schema.String)),
+})
+
 export function stripe(creds: ProviderCredentials['stripe']): PaymentProvider<'stripe'> {
-  const headers = { Authorization: `Bearer ${creds.secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' }
+  const auth = HttpClientRequest.setHeader('authorization', `Bearer ${creds.secretKey}`)
   return {
     id: 'stripe',
     label: 'Card (Stripe)',
@@ -202,7 +232,7 @@ export function stripe(creds: ProviderCredentials['stripe']): PaymentProvider<'s
     async start(input) {
       const currency = input.currency.toUpperCase()
       const unit = ZERO_DECIMAL.has(currency) ? Math.round(input.amount) : Math.round(input.amount * 100)
-      const form = new URLSearchParams({
+      const form = {
         mode: 'payment',
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': currency.toLowerCase(),
@@ -212,18 +242,21 @@ export function stripe(creds: ProviderCredentials['stripe']): PaymentProvider<'s
         cancel_url: input.cancelUrl,
         client_reference_id: input.reference,
         ...(input.customer?.email ? { customer_email: input.customer.email } : {}),
-      })
-      const body = await json<{ id: string; url: string }>(
-        await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers, body: form }),
-        'Stripe',
+      }
+      const request = HttpClientRequest.post('https://api.stripe.com/v1/checkout/sessions').pipe(
+        auth,
+        // Stripe runs a request with the same key once, so this attempt is safe to send again.
+        HttpClientRequest.setHeader('idempotency-key', `checkout-${input.reference}`),
+        HttpClientRequest.bodyUrlParams(form),
       )
+      const body = await runPayment(call('Stripe', request, StripeSession).pipe(retryCall('safe')))
       return { kind: 'redirect', url: body.url, providerRef: body.id }
     },
     async confirm({ providerRef }) {
-      const body = await json<{ payment_status: string; payment_intent?: string | null }>(
-        await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(providerRef)}`, { headers }),
-        'Stripe',
-      )
+      const request = HttpClientRequest.get(
+        `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(providerRef)}`,
+      ).pipe(auth)
+      const body = await runPayment(call('Stripe', request, StripeStatus).pipe(retryCall('safe')))
       return {
         paid: body.payment_status === 'paid',
         status: body.payment_status,

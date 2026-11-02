@@ -26,6 +26,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 ## How to work
 
 - Read the surrounding code before changing it, and copy its patterns rather than remembered APIs. Current Mastra docs are in `node_modules/@mastra/core/dist/docs/references/`.
+- Calls to outside services (stores, payments) use Effect through `@omni/http`. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links; for APIs it doesn't cover, search `node_modules/effect/src`.
 - Make the smallest change that does the job. Don't touch changes you didn't make.
 - Run the narrowest check first (one package's typecheck, one eval), then broader ones.
 - Don't reinvent the wheel, always use existing third party packages if possible from (npm to mastra and all the other packages), so always search the web before building your own.
