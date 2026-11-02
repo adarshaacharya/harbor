@@ -121,6 +121,22 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'An order was just cancelled. Look at the order and the customer’s recent chat (find-orders, find-chats) to find the likely reason. Tell the owner in two or three lines: what was cancelled, the likely reason, and one thing they could do (for example offer an alternative).',
   },
   {
+    key: 'money-check',
+    name: 'Money check',
+    description: 'Every Monday: who still owes you for orders that were sent, by courier.',
+    trigger: { type: 'weekly', time: '09:00', days: [1] },
+    followUp: null,
+    toolsets: ['shop'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Goal: no money from sent orders goes uncollected.',
+      'Check: with query-shop-data, find orders sent more than 7 days ago (fulfilled, or delivered) that are still not fully paid, grouped by courier: how many, and how much is due. Also the payouts applied in the last 7 days (the payouts table).',
+      'Report: one line per courier that still owes money (courier, orders, amount, oldest order). Needs attention only when something is owed for over a week; otherwise say everything is collected.',
+    ].join('\n'),
+  },
+  {
     key: 'open-returns-check',
     name: 'Open returns check',
     description: 'Every morning: returns waiting for your decision, or items that haven’t come back.',

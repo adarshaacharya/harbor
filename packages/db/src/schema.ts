@@ -1629,6 +1629,36 @@ export const approvals = pgTable(
   (t) => [index('approvals_conversation_idx').on(t.conversationId, t.status)],
 )
 
+/** One line of a payout statement, as matched to the shop's orders. */
+export type PayoutLine = {
+  ref: string
+  amount: number
+  fee: number
+  orderNumber: number | null
+  status: 'paid' | 'amount differs' | 'already paid' | 'no match'
+}
+
+/**
+ * A payout someone sent the shop for its orders (a courier's cash-on-delivery statement, a wallet's settlement),
+ * applied after the owner's yes: which orders it paid, and the fees taken. Keeps a statement from being applied twice.
+ */
+export const payouts = pgTable('payouts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
+  /** Who paid: "Pathao", "Nepal Can Move", "Khalti". */
+  source: text('source').notNull(),
+  /** The statement's own id or date, when it has one. */
+  reference: text('reference'),
+  currency: text('currency').notNull(),
+  /** What reached the shop: collected minus fees. */
+  paid: numeric('paid', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+  fees: numeric('fees', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+  ordersPaid: integer('orders_paid').notNull(),
+  lines: jsonb('lines').$type<PayoutLine[]>().notNull(),
+  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 /**
  * A return or exchange a customer asked for in a chat. The Sales agent runs it from the shop's own rules (the Returns
  * skill); this row is its memory of where each one stands, and what code checks against (nothing returned twice).

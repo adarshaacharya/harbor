@@ -348,7 +348,8 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
   const key = who.agentKey ?? 'assistant'
   const result = await getMastra()
     .getAgentById('shop-assistant')
-    .generate(history, { requestContext, maxSteps: 8, memory: memoryFor(key) })
+    // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
+    .generate(history, { requestContext, maxSteps: 16, memory: memoryFor(key) })
   await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
   const text = result.steps
     .map((s) => s.text?.trim())
