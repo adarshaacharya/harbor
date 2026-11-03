@@ -13,6 +13,7 @@ import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
 import { CountryPicker } from './country-picker'
 import { CurrencyPicker } from './currency-picker'
+import { ShopPageCard } from './shop-page'
 import { browserZone, TimezonePicker } from './timezone-picker'
 
 const rules = workspaceSettingsBody.shape
@@ -33,9 +34,11 @@ const shopForm = z.object({
 
 export function SettingsShop() {
   const { data } = useQuery(workspaceQuery)
+  const canEdit = useAbility().can('update', 'Workspace')
   return (
     <ContentSection title="Shop" desc="Your shop’s name and the defaults for new products and orders.">
       {data ? <ShopForm key={JSON.stringify(data)} settings={data} /> : <Skeleton className="h-56 w-full" />}
+      {data && <ShopPageCard settings={data} canEdit={canEdit} />}
     </ContentSection>
   )
 }

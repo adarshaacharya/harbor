@@ -743,6 +743,13 @@
       "when": 1793708154734,
       "tag": "0105_courier_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1793731036473,
+      "tag": "0106_shop_page",
+      "breakpoints": true
     }
   ]
 }

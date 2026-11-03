@@ -52,6 +52,7 @@ import type {
   SentTemplate,
   ShopEventData,
   ShopEventType,
+  ShopPage,
   TemplateComponent,
   VoiceProviderId,
 } from '@omni/shared'
@@ -683,6 +684,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
   /** First-run setup: when the test chat got a reply and when the owner finished. */
   onboarding: jsonb('onboarding').$type<OnboardingState>().notNull().default({}),
+  /** The public shop page (/s/<shop>): on or off, intro, featured and hidden products. */
+  shopPage: jsonb('shop_page').$type<Partial<ShopPage>>().notNull().default({}),
   ...timestamps,
 })
 

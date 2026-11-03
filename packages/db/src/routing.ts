@@ -1,4 +1,4 @@
-import type { WorkspaceSettings } from '@omni/shared'
+import { EMPTY_SHOP_PAGE, type WorkspaceSettings } from '@omni/shared'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { organizations, users } from './auth-schema.ts'
 import type { Db } from './index.ts'
@@ -15,7 +15,7 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
   }
   if (!row) throw new Error('workspace_settings row missing')
   const [shop] = await db
-    .select({ logo: organizations.logo })
+    .select({ logo: organizations.logo, slug: organizations.slug })
     .from(organizations)
     .where(sql`${organizations.id} = current_setting('app.shop_id', true)`)
   const {
@@ -30,6 +30,7 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
     maxOpenChats,
     quietHours,
     onboarding,
+    shopPage,
   } = row
   return {
     name,
@@ -44,6 +45,8 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
     maxOpenChats,
     quietHours,
     onboarding,
+    shopPage: { ...EMPTY_SHOP_PAGE, ...shopPage },
+    slug: shop?.slug ?? null,
   }
 }
 

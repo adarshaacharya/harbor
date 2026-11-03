@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_settings" ADD COLUMN "shop_page" jsonb DEFAULT '{}'::jsonb NOT NULL;

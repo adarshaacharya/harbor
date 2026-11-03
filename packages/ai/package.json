@@ -39,7 +39,8 @@
     "eval:photo-drafts": "tsx --env-file-if-exists=../../.env evals/photo-drafts/run.ts",
     "eval:connections": "tsx --env-file-if-exists=../../.env evals/connections/run.ts",
     "eval:country": "tsx --env-file-if-exists=../../.env evals/country/run.ts",
-    "eval:couriers": "tsx --env-file-if-exists=../../.env evals/couriers/run.ts"
+    "eval:couriers": "tsx --env-file-if-exists=../../.env evals/couriers/run.ts",
+    "eval:shop-page": "tsx --env-file-if-exists=../../.env evals/shop-page/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

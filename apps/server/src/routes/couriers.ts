@@ -29,7 +29,9 @@ export function courierRoutes({ db }: { db: Db }) {
     if (!(COURIERS as readonly string[]).includes(courier)) return c.json({ error: 'Unknown courier' }, 404)
     const { enabled, testMode, credentials } = c.req.valid('json')
     // Keys left out keep their saved values, so editing one doesn't drop the others.
-    const [before] = credentials ? await db.select().from(courierAccounts).where(eq(courierAccounts.courier, courier)) : []
+    const [before] = credentials
+      ? await db.select().from(courierAccounts).where(eq(courierAccounts.courier, courier))
+      : []
     const saved = before?.credentialsEncrypted
       ? (JSON.parse(decryptSecret(before.credentialsEncrypted)) as Record<string, string>)
       : {}

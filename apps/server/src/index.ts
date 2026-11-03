@@ -53,6 +53,7 @@ import { returnRoutes } from './routes/returns.ts'
 import { routineRoutes } from './routes/routines.ts'
 import { secretRoutes } from './routes/secrets.ts'
 import { securityRoutes } from './routes/security.ts'
+import { robotsTxt, shopPageRoutes } from './routes/shop-page.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
 import { systemRoutes } from './routes/system.ts'
@@ -148,6 +149,9 @@ app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup(), emai
 // Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
 // Customer-facing payment pages: public, outside /api.
 app.route('/pay', payRoutes({ db, boss }))
+// Shops' public pages, sitemaps and product feeds.
+app.route('/s', shopPageRoutes({ db }))
+app.get('/robots.txt', (c) => c.text(robotsTxt))
 app.route('/api/widget', widgetRoutes({ db, boss, secret: env.BETTER_AUTH_SECRET }))
 const widgetFile = env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))
 app.get('/widget.js', async (c) => {

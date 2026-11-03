@@ -32,11 +32,14 @@ import {
   paymentProviders,
   payouts,
   playbooks,
+  products,
   productVariants,
   returns,
   SYNCED_PRODUCT_ERROR,
+  searchProducts,
   sql,
   syncedVariantIds,
+  workspaceSettings,
 } from '@omni/db'
 import { countryPackFor } from '@omni/payments'
 import {
@@ -1102,6 +1105,198 @@ const returnReceived = changeTool({
   },
 })
 
+const checkListings = createTool({
+  id: 'check-listings',
+  description:
+    'How well the shop’s products read to Google and AI shopping agents (ChatGPT, Gemini, Perplexity): which ' +
+    'products lack a photo, a description, a category or a clear name. Use when the owner asks if people or AI ' +
+    'can find their products. Then propose fixes one product at a time with update-product-details.',
+  inputSchema: z.object({}),
+  execute: async () => {
+    const { shopPage, slug } = await getWorkspace(db())
+    const all = await db()
+      .select({
+        id: products.id,
+        name: products.name,
+        description: products.description,
+        category: products.category,
+        images: products.images,
+        sourceId: products.sourceId,
+      })
+      .from(products)
+      .where(eq(products.active, true))
+    const weak = all
+      .map((p) => {
+        const gaps = [
+          p.images.length === 0 && 'no photo',
+          (p.description ?? '').trim().length < 40 && 'little or no description',
+          !p.category && 'no category',
+          p.name.trim().split(/\s+/).length < 2 && 'a one-word name',
+        ].filter((g): g is string => Boolean(g))
+        return { name: p.name, gaps, editHere: !p.sourceId }
+      })
+      .filter((p) => p.gaps.length)
+    return {
+      products: all.length,
+      readyForSearch: all.length - weak.length,
+      weak: weak.slice(0, 30),
+      shopPage:
+        shopPage.enabled && slug ? `/s/${slug}` : 'off (the shop page carries the product data search engines read)',
+      note: 'Products from a store or sheet (editHere false) are fixed there. For the rest, suggest a clearer name, a short description or a category from what you know (photos: read-photo), one product per card.',
+    }
+  },
+})
+
+const productDetailsInput = z.object({
+  product: z.string().describe('The product’s current name'),
+  name: z.string().min(2).max(120).optional(),
+  description: z.string().max(2000).optional(),
+  category: z.string().max(60).optional(),
+})
+
+async function checkProductDetails(input: z.infer<typeof productDetailsInput>): Promise<ChangeCheck> {
+  const [match] = await searchProducts(db(), input.product, 1)
+  if (!match) return { error: `No product matches “${input.product}”` }
+  const [row] = await db()
+    .select({
+      name: products.name,
+      description: products.description,
+      category: products.category,
+      sourceId: products.sourceId,
+    })
+    .from(products)
+    .where(eq(products.id, match.id))
+  if (!row) return { error: `No product matches “${input.product}”` }
+  if (row.sourceId) return { error: SYNCED_PRODUCT_ERROR }
+  const rows = [
+    ...(input.name && input.name !== row.name ? [{ name: 'Name', from: row.name, to: input.name }] : []),
+    ...(input.category !== undefined && input.category !== row.category
+      ? [{ name: 'Category', from: row.category ?? '—', to: input.category || '—' }]
+      : []),
+    ...(input.description !== undefined && input.description !== row.description
+      ? [
+          {
+            name: 'Description',
+            from: row.description ? `${row.description.slice(0, 80)}…` : '—',
+            to: input.description,
+          },
+        ]
+      : []),
+  ]
+  if (!rows.length) return { error: 'Nothing to change' }
+  return { card: { title: `Update ${row.name}?`, link: `/products?product=${match.id}`, rows } }
+}
+
+const updateProductDetails = changeTool({
+  id: 'update-product-details',
+  description:
+    'Change a product’s name, description or category (not price or stock), e.g. to make it clearer for customers ' +
+    'and search. Products from a store or sheet are changed there instead.',
+  inputSchema: productDetailsInput,
+  check: checkProductDetails,
+  execute: async (input, context) => {
+    if (!allowed(context, 'update', 'Product'))
+      return { ok: false, error: 'You do not have permission to change products' }
+    const checked = await checkProductDetails(input)
+    if ('error' in checked) return { ok: false, error: checked.error }
+    const [match] = await searchProducts(db(), input.product, 1)
+    if (!match) return { ok: false, error: `No product matches “${input.product}”` }
+    await db()
+      .update(products)
+      .set({
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description || null } : {}),
+        ...(input.category !== undefined ? { category: input.category || null } : {}),
+      })
+      .where(eq(products.id, match.id))
+    return { ok: true, done: `Updated ${input.name ?? match.name}.`, link: `/products?product=${match.id}` }
+  },
+})
+
+const shopPageInput = z.object({
+  enabled: z.boolean().optional().describe('Turn the public shop page on or off'),
+  intro: z.string().max(400).optional().describe('A line or two under the shop name; "" removes it'),
+  feature: z
+    .array(z.string())
+    .max(24)
+    .optional()
+    .describe('Product names to show first, in this order (replaces the current featured list)'),
+  hide: z.array(z.string()).max(50).optional().describe('Product names to keep off the page (still sold in chat)'),
+  show: z.array(z.string()).max(50).optional().describe('Hidden product names to put back'),
+})
+
+/** Product names as the owner says them, to catalogue products; names that match nothing come back as missing. */
+async function productsByName(names: string[] = []) {
+  const found: { id: string; name: string }[] = []
+  const missing: string[] = []
+  for (const name of names) {
+    const [match] = await searchProducts(db(), name, 1)
+    if (match) found.push({ id: match.id, name: match.name })
+    else missing.push(name)
+  }
+  return { found, missing }
+}
+
+async function plannedShopPage(input: z.infer<typeof shopPageInput>) {
+  const { shopPage: page, slug } = await getWorkspace(db())
+  const [feature, hide, show] = await Promise.all([
+    productsByName(input.feature),
+    productsByName(input.hide),
+    productsByName(input.show),
+  ])
+  const missing = [...feature.missing, ...hide.missing, ...show.missing]
+  const hidden = new Set(page.hidden)
+  for (const p of hide.found) hidden.add(p.id)
+  for (const p of show.found) hidden.delete(p.id)
+  const next = {
+    enabled: input.enabled ?? page.enabled,
+    intro: input.intro ?? page.intro,
+    featured: input.feature ? feature.found.map((p) => p.id) : page.featured,
+    hidden: [...hidden],
+  }
+  return { page, next, slug, feature, hide, show, missing }
+}
+
+async function checkShopPage(input: z.infer<typeof shopPageInput>): Promise<ChangeCheck> {
+  const plan = await plannedShopPage(input)
+  if (plan.missing.length) return { error: `No product matches: ${plan.missing.join(', ')}` }
+  if (!plan.slug) return { error: 'The shop has no link name yet' }
+  const rows = [
+    ...(input.enabled !== undefined
+      ? [{ name: 'Page', from: plan.page.enabled ? 'On' : 'Off', to: plan.next.enabled ? 'On' : 'Off' }]
+      : []),
+    ...(input.intro !== undefined ? [{ name: 'Intro', from: plan.page.intro || '—', to: plan.next.intro || '—' }] : []),
+    ...(input.feature
+      ? [{ name: 'First', to: plan.feature.found.map((p) => p.name).join(', ') || 'Newest first' }]
+      : []),
+    ...(plan.hide.found.length ? [{ name: 'Hide', to: plan.hide.found.map((p) => p.name).join(', ') }] : []),
+    ...(plan.show.found.length ? [{ name: 'Show again', to: plan.show.found.map((p) => p.name).join(', ') }] : []),
+  ]
+  if (!rows.length) return { error: 'Nothing to change on the shop page' }
+  return { card: { title: 'Change your shop page?', link: '/settings/shop', rows } }
+}
+
+const updateShopPage = changeTool({
+  id: 'update-shop-page',
+  description:
+    'Arrange the shop’s public page (/s/<shop>): turn it on or off, write its intro, choose which products show ' +
+    'first, hide or show products. Prices, photos and stock always come from the catalogue.',
+  inputSchema: shopPageInput,
+  check: checkShopPage,
+  execute: async (input, context) => {
+    if (!allowed(context, 'update', 'Workspace')) return { ok: false, error: 'Only admins can change the shop page' }
+    const checked = await checkShopPage(input)
+    if ('error' in checked) return { ok: false, error: checked.error }
+    const { next, slug } = await plannedShopPage(input)
+    await db().update(workspaceSettings).set({ shopPage: next })
+    return {
+      ok: true,
+      done: next.enabled ? `Shop page updated: /s/${slug}` : 'Shop page is off.',
+      link: '/settings/shop',
+    }
+  },
+})
+
 const skillInput = z.object({
   name: z.string().describe('2–4 words, like "UPI payments"'),
   trigger: z.string().describe('When it applies, one line'),
@@ -1315,6 +1510,7 @@ const setupForCountry = createTool({
 })
 
 const readTools = {
+  checkListings,
   findConnections,
   findDeliveryArea,
   setupForCountry,
@@ -1350,6 +1546,8 @@ const changeTools = {
   createProduct: createProductTool,
   addSkill,
   bookDelivery: bookDeliveryTool,
+  updateShopPage,
+  updateProductDetails,
 }
 
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */
@@ -1384,6 +1582,8 @@ export function shopAssistant(database: Db = getDb()) {
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
         'When the owner sends photos of a new product to sell: draft-product with those photos, take its price and stock (per size or colour) from their words or ask for them, then create-product; they approve it on a card. One message of photos is one product.',
         'To connect an outside service (track parcels, a courier, a wallet), use find-connections and give the owner the setup link of the one that fits; they paste their key there, never in the chat. Tools from services the shop connected appear among your tools.',
+        'When the owner asks whether Google or AI shopping agents can find their products, use check-listings and offer fixes with update-product-details, one product per card.',
+        'For the public shop page ("put the new kurtas first", "hide sale items", "write an intro"), use update-shop-page; the owner approves it on a card. Only suggest the page to shops that sell without a website of their own.',
         'To send an order with a courier ("send order 1042 with Pathao"): find-delivery-area for the couriers set up and, when the courier needs one, the customer’s area or branch by name, then book-delivery; the owner approves it on a card. Never guess an area id.',
         'When the owner asks what to set up or how customers here usually pay, use setup-for-country and answer from it: what is usual in their country and still missing, a few things with their setup links, and the missing skills by name. Add a skill with add-skill only when the owner asks you to.',
         'When the owner sends a payout statement (a courier’s cash-on-delivery payout, a wallet’s settlement) or asks who still owes money: read it in the sandbox, write out/payout.csv (ref, amount, fee) then check-payout and apply-payout with its checkId; they approve it on a card. For “how much do couriers owe me?”, query the orders sent and not paid, by courier.',

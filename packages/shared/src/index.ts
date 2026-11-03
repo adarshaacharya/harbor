@@ -1013,6 +1013,9 @@ export type WorkspaceSettings = {
   /** No messages the AI starts itself (follow-ups) between these local times. */
   quietHours: QuietHours
   onboarding: OnboardingState
+  shopPage: ShopPage
+  /** The shop's short name in links, e.g. /s/kathmandu-kurta-house. */
+  slug: string | null
 }
 
 export type QuietHours = { from: string; to: string }
@@ -1056,6 +1059,21 @@ export function shopStatus(hours: BusinessHours, timezone: string, now = new Dat
   }
   return { open: false, opensAt: null }
 }
+/**
+ * The shop's public page (/s/<shop>): on or off, an intro, and which products lead or stay off it. Products,
+ * prices and stock always come from the catalogue; the Operations agent arranges the rest on request.
+ */
+export const shopPageBody = z.object({
+  enabled: z.boolean(),
+  intro: z.string().trim().max(400),
+  /** Shown first, in this order. */
+  featured: z.array(z.uuid()).max(24),
+  /** Kept off the page (still sold in chat). */
+  hidden: z.array(z.uuid()).max(500),
+})
+export type ShopPage = z.infer<typeof shopPageBody>
+export const EMPTY_SHOP_PAGE: ShopPage = { enabled: false, intro: '', featured: [], hidden: [] }
+
 export const workspaceSettingsBody = z
   .object({
     name: z.string().trim().min(1).max(80),
@@ -1099,6 +1117,7 @@ export const workspaceSettingsBody = z
       from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
       to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
     }),
+    shopPage: shopPageBody,
   })
   .partial()
 
