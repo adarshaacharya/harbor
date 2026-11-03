@@ -977,7 +977,8 @@ async function checkSkill(input: z.infer<typeof skillInput>): Promise<ChangeChec
     .from(playbooks)
     .where(sql`lower(${playbooks.name}) = ${input.name.trim().toLowerCase()}`)
   if (taken) return { error: `There is already a skill called “${input.name}”` }
-  const who = input.agents.map((a) => (a === 'sales' ? 'customer chats' : 'you in Ask')).join(' and ')
+  // The card can be built from the raw call, before the schema fills in the default.
+  const who = (input.agents ?? ['sales']).map((a) => (a === 'sales' ? 'customer chats' : 'you in Ask')).join(' and ')
   return {
     card: {
       title: `Add the skill “${input.name.trim()}”?`,
@@ -1002,13 +1003,15 @@ const addSkill = changeTool({
     if (!allowed(context, 'update', 'Workspace')) return { ok: false, error: 'Only admins can add skills' }
     const checked = await checkSkill(input)
     if ('error' in checked) return { ok: false, error: checked.error }
-    await db().insert(playbooks).values({
-      name: input.name.trim(),
-      trigger: input.trigger.trim(),
-      instructions: input.instructions.trim(),
-      agents: input.agents,
-      enabled: true,
-    })
+    await db()
+      .insert(playbooks)
+      .values({
+        name: input.name.trim(),
+        trigger: input.trigger.trim(),
+        instructions: input.instructions.trim(),
+        agents: input.agents ?? ['sales'],
+        enabled: true,
+      })
     return {
       ok: true,
       done: `Added the skill “${input.name.trim()}”. It applies from the next chat.`,
