@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
+export * from './action-templates.ts'
 export * from './examples.ts'
 export * from './sheet.ts'
 
@@ -2542,7 +2543,7 @@ export const aiToolParam = z.object({
   name: z
     .string()
     .trim()
-    .regex(/^[a-z][a-z0-9_]{0,39}$/, 'Lowercase letters, numbers and _'),
+    .regex(/^[a-z][a-zA-Z0-9_]{0,39}$/, 'Letters, numbers and _, starting with a lowercase letter'),
   description: z.string().trim().min(1).max(200),
   type: z.enum(['string', 'number', 'boolean']),
   required: z.boolean(),
@@ -2550,6 +2551,10 @@ export const aiToolParam = z.object({
 export type AiToolParam = z.infer<typeof aiToolParam>
 
 export const AI_TOOL_AUTH = ['none', 'bearer', 'basic', 'apikey'] as const
+
+/** Who may use a shop's own API tool: the sales agent in customer chats, and/or the operations agent and its jobs. */
+export const AI_TOOL_AGENTS = ['sales', 'assistant'] as const
+export type AiToolAgent = (typeof AI_TOOL_AGENTS)[number]
 
 /**
  * A shop's own API the AI may call. The URL (and API-key header) can use {param} for inputs and
@@ -2568,6 +2573,8 @@ export type AiTool = {
   authHeader: string | null
   hasSecret: boolean
   enabled: boolean
+  agents: AiToolAgent[]
+  templateKey: string | null
   stats: { calls7d: number; failed7d: number; lastAt: string | null }
 }
 
@@ -2583,6 +2590,7 @@ export const aiToolBody = z.object({
   /** Sent only when changing it: the token, "user:password", or the API key. */
   secret: z.string().trim().min(1).max(500).optional(),
   enabled: z.boolean(),
+  agents: z.array(z.enum(AI_TOOL_AGENTS)).min(1).default(['sales']),
 })
 export type AiToolBody = z.infer<typeof aiToolBody>
 

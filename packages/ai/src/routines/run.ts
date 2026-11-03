@@ -35,6 +35,7 @@ import { agentOf, ownerWords, whoYouAre } from '../agents/owner-words.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
 import { connectorToolsets } from '../connectors.ts'
+import { ownerCustomTools } from '../custom-tools.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
@@ -127,7 +128,8 @@ export const routineAgent = new Agent({
     const sets = (requestContext.get('toolsets') as RoutineToolset[] | undefined) ?? []
     // Connectors the owner opened to the agent doing the job, "Auto" tools only: nobody is there to approve.
     const connected = Object.values(await connectorToolsets(agentOf(requestContext), { unattended: true }))
-    return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}), ...connected)
+    const ownTools = await ownerCustomTools(getDb(), { unattended: true })
+    return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}), ...connected, ownTools)
   },
 })
 

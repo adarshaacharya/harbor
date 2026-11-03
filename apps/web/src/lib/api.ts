@@ -1,4 +1,5 @@
 import type {
+  ActionTemplate,
   AddTeammateBody,
   AgentActivityPage,
   AgentId,
@@ -833,6 +834,15 @@ export const aiToolCallsQuery = (id: string) =>
     queryKey: ['ai-tools', id, 'calls'],
     queryFn: () => request<AiToolCall[]>(`/ai-tools/${id}/calls`),
   })
+
+/** Ready-made connections, the shop's country first. */
+export const actionTemplatesQuery = queryOptions({
+  queryKey: ['ai-tools', 'templates'],
+  queryFn: () => request<(ActionTemplate & { fits: boolean; added: boolean })[]>('/ai-tools/templates'),
+})
+
+export const addActionTemplate = (key: string, body: { secret: string; addSkill: boolean }) =>
+  request<AiTool[]>(`/ai-tools/templates/${key}`, { method: 'POST', body: JSON.stringify(body) })
 
 export const saveAiTool = (body: AiToolBody, id?: string) =>
   request<AiTool>(id ? `/ai-tools/${id}` : '/ai-tools', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })

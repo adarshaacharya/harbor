@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsAiTools } from '@/features/settings/ai-tools'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Your own APIs now live on the Connectors page; old links land there.
 export const Route = createFileRoute('/_authenticated/settings/ai-tools')({
-  component: SettingsAiTools,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/connectors' })
+  },
 })

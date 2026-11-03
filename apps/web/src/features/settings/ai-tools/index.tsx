@@ -1,83 +1,26 @@
 import type { AiTool } from '@omni/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Plug, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Code } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { useAbility } from '@/hooks/use-ability'
 import { aiToolsQuery, saveAiTool } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ContentSection, SettingsBox } from '../components/content-section'
-import { bodyOf, EXAMPLES, ToolDialog, type ToolDraft } from './tool-dialog'
+import { bodyOf } from './tool-dialog'
 
-export function SettingsAiTools() {
-  const { data: tools = [], isPending } = useQuery(aiToolsQuery)
-  const canEdit = useAbility().can('update', 'Workspace')
-  const [editing, setEditing] = useState<AiTool | ToolDraft | null>(null)
-
-  return (
-    <ContentSection
-      back={{ to: '/settings/connectors', label: 'Connectors' }}
-      title="Your own APIs"
-      desc="Connect your own systems, like courier tracking, stock or bookings. The AI calls them when a customer’s question fits, and answers from what they return."
-      action={
-        canEdit && (
-          <Button onClick={() => setEditing(EXAMPLES[0].draft)} className="max-md:h-10">
-            <Plus data-icon="inline-start" />
-            New tool
-          </Button>
-        )
-      }
-    >
-      {isPending && <Skeleton className="h-32" />}
-      {tools.length > 0 && (
-        <SettingsBox>
-          {tools.map((t) => (
-            <ToolRow key={t.id} tool={t} canEdit={canEdit} onEdit={() => setEditing(t)} />
-          ))}
-        </SettingsBox>
-      )}
-      {!isPending && canEdit && (
-        <section className="flex flex-col gap-2.5">
-          <h3 className="text-[13px] font-semibold text-foreground">
-            {tools.length ? 'Start from an example' : 'Examples'}
-          </h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {EXAMPLES.map((e) => (
-              <button
-                key={e.draft.name}
-                type="button"
-                onClick={() => setEditing(e.draft)}
-                className="flex flex-col gap-1 rounded-xl border border-dashed px-3.5 py-3 text-start transition-colors hover:bg-accent"
-              >
-                <span className="flex items-center gap-1.5 font-medium text-foreground">
-                  <Plus className="size-3.5 text-muted-foreground" />
-                  {e.draft.name}
-                  {e.draft.kind === 'action' && (
-                    <span className="rounded-full bg-warning/15 px-1.5 text-[10px] font-medium text-warning-foreground">
-                      action
-                    </span>
-                  )}
-                </span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">{e.hint}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <p className="text-xs text-muted-foreground">
-        Tools only call public web addresses, and actions need the customer’s clear yes first. Test one with “Try it” on
-        the Train page.
-      </p>
-      <ToolDialog value={editing} onClose={() => setEditing(null)} />
-    </ContentSection>
-  )
-}
-
-function ToolRow({ tool, canEdit, onEdit }: { tool: AiTool; canEdit: boolean; onEdit: () => void }) {
+/** One of the shop's own APIs (or an app's tool): what it is, how it's going, and a switch. Click to edit. */
+export function ToolRow({
+  tool,
+  canEdit,
+  onEdit,
+  icon,
+}: {
+  tool: AiTool
+  canEdit: boolean
+  onEdit: () => void
+  icon?: ReactNode
+}) {
   const queryClient = useQueryClient()
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => saveAiTool({ ...bodyOf(tool), enabled }, tool.id),
@@ -96,7 +39,7 @@ function ToolRow({ tool, canEdit, onEdit }: { tool: AiTool; canEdit: boolean; on
   return (
     <div className={cn('flex items-start gap-3 border-b px-4 py-3.5 last:border-b-0', !enabled && 'bg-muted/40')}>
       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-        <Plug className="size-4" />
+        {icon ?? <Code className="size-4" />}
       </span>
       <button
         type="button"
@@ -114,7 +57,7 @@ function ToolRow({ tool, canEdit, onEdit }: { tool: AiTool; canEdit: boolean; on
               tool.kind === 'action' ? 'bg-warning/15 text-warning-foreground' : 'bg-muted text-muted-foreground',
             )}
           >
-            {tool.kind}
+            {tool.kind === 'action' ? 'asks first' : 'lookup'}
           </span>
         </span>
         <span className="truncate text-xs text-muted-foreground">

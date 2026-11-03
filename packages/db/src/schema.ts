@@ -8,6 +8,7 @@ import type {
   AiPermissions,
   AiProviderId,
   AiTone,
+  AiToolAgent,
   AiToolParam,
   AiUsageSource,
   ApprovalKind,
@@ -1039,6 +1040,10 @@ export const aiTools = pgTable('ai_tools', {
   authHeader: text('auth_header'),
   secretEncrypted: text('secret_encrypted'),
   enabled: boolean('enabled').notNull().default(true),
+  /** Who may use it: the sales agent in customer chats, the operations agent and its jobs, or both. */
+  agents: text('agents').array().$type<AiToolAgent[]>().notNull().default(sql`'{sales}'::text[]`),
+  /** The template it was made from (an action template's key), when it was. */
+  templateKey: text('template_key'),
   ...timestamps,
 })
 

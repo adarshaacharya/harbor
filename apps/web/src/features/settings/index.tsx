@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from '@tanstack/react-router'
 import {
   Activity,
   Bell,
+  Bot,
   ChartColumn,
   CircleUser,
   Clock,
@@ -75,13 +76,9 @@ export function Settings() {
     {
       title: 'Connect',
       items: [
-        {
-          title: 'Connectors',
-          href: '/settings/connectors',
-          icon: Plug,
-          also: ['/settings/ai-tools', '/settings/ai-apps'],
-        },
+        { title: 'Connectors', href: '/settings/connectors', icon: Plug },
         { title: 'Telegram', href: '/settings/telegram', icon: Send },
+        { title: 'Claude & ChatGPT', href: '/settings/ai-apps', icon: Bot },
       ],
     },
     {

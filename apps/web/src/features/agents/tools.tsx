@@ -60,7 +60,7 @@ function Row({
   )
 }
 
-const setUp = (to: '/settings/connectors' | '/settings/ai-tools', label = 'Set up →') => (
+const setUp = (to: '/settings/connectors', label = 'Set up →') => (
   <Link to={to} className="shrink-0 text-xs font-medium text-primary hover:underline">
     {label}
   </Link>
@@ -93,7 +93,7 @@ export function SalesTools() {
         icon={Webhook}
         title="Your own APIs"
         detail={apis.length ? `${apis.length} added` : 'None yet'}
-        end={setUp('/settings/ai-tools', apis.length ? 'Manage →' : 'Add →')}
+        end={setUp('/settings/connectors', apis.length ? 'Manage →' : 'Add →')}
       />
     </Group>
   )

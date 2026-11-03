@@ -11,7 +11,7 @@ import {
   getPermissions,
   requestApproval,
 } from '@omni/db'
-import type { AiToolParam, AiToolTestResult } from '@omni/shared'
+import type { AiToolAgent, AiToolParam, AiToolTestResult } from '@omni/shared'
 import { z } from 'zod'
 
 const TIMEOUT_MS = 10_000
@@ -24,7 +24,7 @@ export type CustomerFacts = { name?: string | null; phone?: string | null; email
 
 /** Fills {param} and {customer.x}. Inputs are URL-encoded so they cannot change the path or add query keys. */
 function fill(template: string, input: Record<string, unknown>, customer: CustomerFacts, encode: boolean) {
-  return template.replace(/\{([a-z][a-z0-9_.]*)\}/g, (match, key: string) => {
+  return template.replace(/\{([a-z][a-zA-Z0-9_.]*)\}/g, (match, key: string) => {
     const value = key.startsWith('customer.') ? customer[key.slice(9) as keyof CustomerFacts] : input[key]
     if (value === undefined || value === null) return match.startsWith('{customer.') ? '' : match
     if (!encode) return String(value)
@@ -108,13 +108,94 @@ const toolKey = (row: ToolRow) =>
 
 type RunContext = { requestContext?: { get(key: string): unknown } }
 
-/** The shop's enabled custom tools as agent tools, built fresh for each run so edits apply at once. */
-export async function customTools(db: Db = getDb()) {
+/** Calls a tool and logs the call, for the call list and the tool's health on its settings page. */
+async function runAndLog(
+  db: Db,
+  row: ToolRow,
+  params: Record<string, unknown>,
+  customer: CustomerFacts,
+  conversationId: unknown,
+) {
+  const secret = row.secretEncrypted ? decryptSecret(row.secretEncrypted) : null
+  const result = await callTool(row, secret, params, customer)
+  await db.insert(aiToolCalls).values({
+    toolId: row.id,
+    conversationId: typeof conversationId === 'string' ? conversationId : null,
+    input: params,
+    ok: result.ok,
+    status: result.status,
+    durationMs: result.durationMs,
+    error: result.error,
+  })
+  return {
+    ok: result.ok,
+    status: result.status,
+    result: result.body.slice(0, MAX_FOR_AI),
+    ...(result.error ? { error: result.error } : {}),
+  }
+}
+
+const outputSchema = z.object({
+  ok: z.boolean(),
+  status: z.number().nullable(),
+  result: z.string(),
+  error: z.string().optional(),
+})
+
+/** The shop's own API tools this agent may use: the sales agent in customer chats, or the operations agent. */
+async function toolRows(db: Db, agent: AiToolAgent) {
   const permissions = await getPermissions(db)
   const rows = (await db.select().from(aiTools).where(eq(aiTools.enabled, true)).limit(20)).filter(
     // AI permissions: "never" hides the shop's action tools from the AI.
-    (row) => row.kind !== 'action' || permissions.customActions !== 'never',
+    (row) => row.agents.includes(agent) && (row.kind !== 'action' || permissions.customActions !== 'never'),
   )
+  return { rows, permissions }
+}
+
+/**
+ * The operations agent's use of the shop's own API tools: lookups run on their own; an action pauses on a card
+ * for the owner's Approve (Mastra tool approval), showing what it will send.
+ */
+export async function ownerCustomTools(db: Db = getDb(), options: { unattended?: boolean } = {}) {
+  const { rows: all } = await toolRows(db, 'assistant')
+  // An Autopilot job has nobody to approve an action, so it gets the lookups only.
+  const rows = options.unattended ? all.filter((r) => r.kind === 'lookup') : all
+  return Object.fromEntries(
+    rows.map((row) => {
+      const key = toolKey(row)
+      const shape: Record<string, z.ZodType> = Object.fromEntries(row.params.map((p) => [p.name, zodFor(p)]))
+      const tool = createTool({
+        id: key,
+        description: row.description,
+        inputSchema: z.object(shape),
+        outputSchema,
+        ...(row.kind === 'action'
+          ? {
+              requireApproval: true,
+              transform: {
+                display: {
+                  input: ({ input }: { input?: Record<string, unknown> }) =>
+                    input && {
+                      title: `${row.name}?`,
+                      rows: Object.entries(input).map(([k, v]) => ({ name: k.replaceAll('_', ' '), to: String(v) })),
+                    },
+                },
+              },
+            }
+          : {}),
+        execute: async (input: Record<string, unknown>) => runAndLog(db, row, input, {}, null),
+      })
+      return [key, tool]
+    }),
+  )
+}
+
+/**
+ * The sales agent's use of the shop's own API tools in customer chats. An action needs the customer's clear yes,
+ * and, on "Ask me", a teammate's approval.
+ */
+export async function customTools(db: Db = getDb()) {
+  const { rows, permissions } = await toolRows(db, 'sales')
   return Object.fromEntries(
     rows.map((row) => {
       const shape: Record<string, z.ZodType> = Object.fromEntries(row.params.map((p) => [p.name, zodFor(p)]))
@@ -128,12 +209,7 @@ export async function customTools(db: Db = getDb()) {
         id: key,
         description: `${row.description}${row.kind === 'action' ? ' This changes something for the customer: explain what will happen and get their clear yes before calling it.' : ''}`,
         inputSchema: z.object(shape),
-        outputSchema: z.object({
-          ok: z.boolean(),
-          status: z.number().nullable(),
-          result: z.string(),
-          error: z.string().optional(),
-        }),
+        outputSchema,
         execute: async (input: Record<string, unknown>, context: RunContext) => {
           const get = (k: string) => context.requestContext?.get(k)
           const test = get('test') === true
@@ -166,28 +242,7 @@ export async function customTools(db: Db = getDb()) {
           }
           const contactId = get('contactId')
           const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
-          const secret = row.secretEncrypted ? decryptSecret(row.secretEncrypted) : null
-          const result = await callTool(row, secret, params, {
-            name: profile?.name,
-            phone: profile?.phone,
-            email: profile?.email,
-          })
-          const conversationId = get('conversationId')
-          await db.insert(aiToolCalls).values({
-            toolId: row.id,
-            conversationId: typeof conversationId === 'string' ? conversationId : null,
-            input: params,
-            ok: result.ok,
-            status: result.status,
-            durationMs: result.durationMs,
-            error: result.error,
-          })
-          return {
-            ok: result.ok,
-            status: result.status,
-            result: result.body.slice(0, MAX_FOR_AI),
-            ...(result.error ? { error: result.error } : {}),
-          }
+          return runAndLog(db, row, params, { name: profile?.name, phone: profile?.phone, email: profile?.email }, chat)
         },
       })
       return [key, tool]

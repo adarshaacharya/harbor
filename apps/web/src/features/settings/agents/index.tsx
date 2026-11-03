@@ -111,7 +111,6 @@ export function SettingsAgents() {
 
   return (
     <ContentSection
-      back={{ to: '/settings/connectors', label: 'Connectors' }}
       title="Claude & ChatGPT"
       desc="Look up and manage this shop from Claude, ChatGPT and similar apps. They sign in as you and ask before every change."
     >

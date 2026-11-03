@@ -1,7 +1,19 @@
 import { zValidator } from '@hono/zod-validator'
 import { callTool } from '@omni/ai'
-import { aiToolCalls, aiTools, asc, type Db, decryptSecret, desc, encryptSecret, eq, sql } from '@omni/db'
-import { type AiTool, type AiToolCall, aiToolBody } from '@omni/shared'
+import {
+  aiToolCalls,
+  aiTools,
+  asc,
+  type Db,
+  decryptSecret,
+  desc,
+  encryptSecret,
+  eq,
+  getWorkspace,
+  playbooks,
+  sql,
+} from '@omni/db'
+import { ACTION_TEMPLATES, type AiTool, type AiToolCall, aiToolBody, templatesFor } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -21,6 +33,8 @@ const toItem = (row: typeof aiTools.$inferSelect, s?: Stats): AiTool => ({
   authHeader: row.authHeader,
   hasSecret: Boolean(row.secretEncrypted),
   enabled: row.enabled,
+  agents: row.agents,
+  templateKey: row.templateKey,
   stats: {
     calls7d: s?.calls7d ?? 0,
     failed7d: s?.failed7d ?? 0,
@@ -52,6 +66,52 @@ export function aiToolRoutes({ db }: { db: Db }) {
     const byId = new Map(stats.rows.map((s) => [s.tool_id, s]))
     return c.json(rows.map((r) => toItem(r, byId.get(r.id))))
   })
+
+  // Ready-made connections, the shop's country first, each saying whether it's already added.
+  app.get('/templates', can('read', 'Workspace'), async (c) => {
+    const [{ country }, added] = await Promise.all([
+      getWorkspace(db),
+      db.selectDistinct({ key: aiTools.templateKey }).from(aiTools),
+    ])
+    const keys = new Set(added.map((a) => a.key))
+    return c.json(templatesFor(country).map((t) => ({ ...t, added: keys.has(t.key) })))
+  })
+
+  // A template's tools with the shop's key, and (when asked) its skill, so the AI knows when to use them.
+  app.post(
+    '/templates/:key',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ secret: z.string().trim().min(1).max(500), addSkill: z.boolean() })),
+    async (c) => {
+      const template = ACTION_TEMPLATES.find((t) => t.key === c.req.param('key'))
+      if (!template) return c.json({ error: 'No such template' }, 404)
+      const { secret, addSkill } = c.req.valid('json')
+      const secretEncrypted = encryptSecret(`${template.secretPrefix ?? ''}${secret}${template.secretSuffix ?? ''}`)
+      const rows = await db.transaction(async (tx) => {
+        const added = await tx
+          .insert(aiTools)
+          .values(
+            template.tools.map(({ summary: _summary, ...t }) => ({
+              ...t,
+              name: `${t.name} (${template.name})`,
+              secretEncrypted,
+              enabled: true,
+              templateKey: template.key,
+            })),
+          )
+          .returning()
+        if (addSkill) {
+          const { offer: _offer, ...skill } = template.skill
+          await tx.insert(playbooks).values({ ...skill, enabled: true })
+        }
+        return added
+      })
+      return c.json(
+        rows.map((r) => toItem(r)),
+        201,
+      )
+    },
+  )
 
   app.post('/', can('update', 'Workspace'), zValidator('json', aiToolBody), async (c) => {
     const { secret, ...body } = c.req.valid('json')
