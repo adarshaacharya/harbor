@@ -30,7 +30,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAgents } from '@/features/agents/use-agents'
 import { TimezonePicker } from '@/features/settings/shop/timezone-picker'
-import { createRoutine, draftJob, updateRoutine, workspaceQuery } from '@/lib/api'
+import { createRoutine, draftJob, templatesQuery, updateRoutine, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -69,6 +69,8 @@ const formSchema = z
     maxMessages: number,
     giveUpAfterDays: number,
     cooldownDays: number,
+    /** An approved WhatsApp template for chats past the 24-hour window; 'none' when there's none. */
+    template: z.string(),
   })
   .superRefine((v, ctx) => {
     if (v.when === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(v.date)) {
@@ -120,6 +122,7 @@ export function toForm(source?: RoutineItem | RoutineTemplate): FormValues {
     maxMessages: String(f.maxMessages),
     giveUpAfterDays: String(f.giveUpAfterDays),
     cooldownDays: String(f.cooldownDays),
+    template: f.template ?? 'none',
   }
 }
 
@@ -155,6 +158,7 @@ function followUpOf(v: FormValues): RoutineFollowUp {
     maxMessages: Number(v.maxMessages),
     giveUpAfterDays: Number(v.giveUpAfterDays),
     cooldownDays: Number(v.cooldownDays),
+    template: v.template === 'none' ? null : v.template,
     // When it applies and when to stop are the goal's own words now; the AI judges them each time.
     onlyIf: [],
     stopWhen: [],
@@ -367,6 +371,7 @@ export function RoutineForm({
   const mode = source ? (source.followUp || source.trigger.type === 'event' ? 'event' : 'timed') : (asked ?? 'timed')
   const queryClient = useQueryClient()
   const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
+  const approved = (useQuery(templatesQuery).data?.items ?? []).filter((t) => t.status === 'APPROVED')
   // Agents that can run jobs: the operations agent and any the owner made.
   const { agents, nameOf } = useAgents()
   const jobAgents = agents.filter((a) => a.kind === 'owner')
@@ -673,6 +678,20 @@ export function RoutineForm({
                   <CollapsibleContent className="CollapsibleContent">
                     <div className="grid gap-3 pt-3 sm:grid-cols-2">
                       {numberField('cooldownDays', 'Not again for the same customer for', 'days (0: no limit)')}
+                      <form.AppField name="template">
+                        {(field) => (
+                          <field.SelectField
+                            label="After 24 hours on WhatsApp, send"
+                            options={[
+                              {
+                                value: 'none',
+                                label: approved.length ? 'Nothing (tell me instead)' : 'No approved templates yet',
+                              },
+                              ...approved.map((t) => ({ value: t.id, label: `${t.name} (${t.language})` })),
+                            ]}
+                          />
+                        )}
+                      </form.AppField>
                       <form.AppField name="notify">
                         {(field) => (
                           <field.SelectField

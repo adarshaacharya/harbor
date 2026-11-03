@@ -2765,9 +2765,11 @@ export const ROUTINE_EVENTS = {
   'order.cancelled': 'An order is cancelled',
   'order.fulfilled': 'An order is fulfilled',
   'stock.low': 'A product runs low on stock',
+  'stock.back': 'Something sold out is back in stock',
   'chat.waiting': 'A chat waits over an hour for a reply',
   'chat.quiet': 'A customer stops replying',
   'restock.requested': 'A customer asks to hear when something is back',
+  'price.requested': 'A customer asks to hear when something gets cheaper',
 } as const
 export type RoutineEvent = keyof typeof ROUTINE_EVENTS
 
@@ -2792,7 +2794,7 @@ export type HandoverKind = (typeof HANDOVER_KINDS)[number]
  * Everything recorded in shop_events: the events routines can start on, plus the chat events the app's own
  * features listen to (memory and quality checks on `chat.idle` and `chat.busy`; handovers for reports).
  */
-export type ShopEventType = RoutineEvent | 'chat.idle' | 'chat.busy' | 'chat.handover'
+export type ShopEventType = RoutineEvent | 'chat.idle' | 'chat.busy' | 'chat.handover' | 'stock.out'
 export type ShopEventData = { handover?: HandoverKind }
 export const isRoutineEvent = (type: string): type is RoutineEvent => type in ROUTINE_EVENTS
 
@@ -2805,6 +2807,7 @@ export const CUSTOMER_EVENTS = [
   'order.fulfilled',
   'chat.quiet',
   'restock.requested',
+  'price.requested',
 ] as const satisfies readonly RoutineEvent[]
 export type CustomerEvent = (typeof CUSTOMER_EVENTS)[number]
 export const isCustomerEvent = (event: string): event is CustomerEvent =>
@@ -2846,6 +2849,8 @@ export type RoutineFollowUp = {
   stopWhen: FollowUpStop[]
   /** Not again for the same customer within this many days; 0 = no limit. */
   cooldownDays: number
+  /** An approved WhatsApp template (message_templates id) for chats past Meta's 24-hour window; the AI fills it in. */
+  template?: string | null
 }
 
 /** Groups of tools a routine may use; each routine lists the ones it needs. */
@@ -2977,6 +2982,7 @@ export const routineFollowUpSchema = z.object({
   onlyIf: z.array(z.enum(Object.keys(FOLLOW_UP_CONDITIONS) as [FollowUpCondition, ...FollowUpCondition[]])).max(4),
   stopWhen: z.array(z.enum(Object.keys(FOLLOW_UP_STOPS) as [FollowUpStop, ...FollowUpStop[]])).max(4),
   cooldownDays: z.number().int().min(0).max(365),
+  template: z.uuid().nullable().optional(),
 }) satisfies z.ZodType<RoutineFollowUp>
 
 const routineFields = z.object({

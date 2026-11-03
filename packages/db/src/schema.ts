@@ -1402,6 +1402,8 @@ export const goals = pgTable(
     contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
     variantId: uuid('variant_id').references(() => productVariants.id, { onDelete: 'cascade' }),
+    /** A price-drop request: it wakes when the variant's price falls below this (the price the customer saw). */
+    belowPrice: numeric('below_price', { precision: 12, scale: 2, mode: 'number' }),
     /** The follow-up routine that started it. */
     routineId: uuid('routine_id').references((): AnyPgColumn => routines.id, { onDelete: 'set null' }),
     /** What ends it early (the order is paid, the customer writes back…). */

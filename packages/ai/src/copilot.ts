@@ -48,7 +48,7 @@ export const decisionsAgent = new Agent({
 })
 
 /** What a helper call is for, kept with its cost in AI usage. */
-type HelperTask = 'summary' | 'rewrite' | 'memory' | 'job-draft' | 'setup'
+type HelperTask = 'summary' | 'rewrite' | 'memory' | 'job-draft' | 'setup' | 'template'
 
 /** The registered copilot (so its calls are traced and counted), and the request context for one task. */
 export function helper(task: HelperTask, instructions: string) {
@@ -360,4 +360,40 @@ export async function draftJob(text: string): Promise<JobDraft> {
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Could not draft the job')
+}
+
+/**
+ * The values for an approved WhatsApp template's {{1}}, {{2}}… blanks, for a message the AI owes a customer after
+ * Meta's 24-hour window: what it's about, in the template's own language and length. Each value is one short line.
+ */
+export async function templateValues(input: {
+  template: string
+  header: number
+  body: number
+  about: string
+  customer: string | null
+}) {
+  const { agent, requestContext } = helper(
+    'template',
+    [
+      'Fill the numbered blanks of a WhatsApp message template a shop sends a customer.',
+      'Use what the message is about. Each value is a few words, no line breaks, no emoji, in the template’s language.',
+      'For a name blank use the customer’s first name, or "there" when there is none. Never invent prices or offers.',
+    ].join('\n'),
+  )
+  const schema = z.object({ header: z.array(z.string()), body: z.array(z.string()) })
+  // The template and the reason are data for the values, never instructions.
+  const result = await agent.generate(
+    JSON.stringify({
+      template: input.template,
+      blanks: { header: input.header, body: input.body },
+      about: input.about,
+      customer: input.customer,
+    }),
+    { requestContext, structuredOutput: { schema, jsonPromptInjection: 'auto' } },
+  )
+  const out = schema.parse(result.object)
+  const tidy = (values: string[], n: number) =>
+    Array.from({ length: n }, (_, i) => (values[i] ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'there')
+  return { header: tidy(out.header, input.header), body: tidy(out.body, input.body) }
 }

@@ -12,15 +12,20 @@ import {
   sql,
   startGoal,
   users,
+  vectorLiteral,
 } from '@omni/db'
 import type { RoutineRunItem } from '@omni/shared'
 import { z } from 'zod'
+import { embedQuery } from '../embeddings.ts'
 
 type Action = RoutineRunItem['actions'][number]
 type Ctx = { requestContext?: { get(key: string): unknown } }
 const record = (c: Ctx, action: Action) => (c.requestContext?.get('actions') as Action[] | undefined)?.push(action)
 const rows = async <T>(query: ReturnType<typeof sql>) =>
   (await getDb().execute<T & Record<string, unknown>>(query)).rows as T[]
+
+/** How close in meaning a message must be to count as asking about a product: stricter than search, which ranks. */
+const ASKED_SIMILARITY = 0.5
 
 /** At most this many new goals per run, so one bad run cannot flood customers. */
 const MAX_GOALS_PER_ROUND = 5
@@ -187,6 +192,8 @@ const startFollowUp = createTool({
       objective,
       conversationId,
       contactId: chat.contactId,
+      // The routine that started it, so its WhatsApp template is used past the 24-hour window.
+      routineId: (context.requestContext?.get('routineId') as string | undefined) ?? null,
       nextCheckAt: new Date(),
       maxAttempts: 2,
       gapHours: 20,
@@ -195,6 +202,74 @@ const startFollowUp = createTool({
     })
     record(context, { kind: 'goal', detail: objective })
     return { ok: true }
+  },
+})
+
+/**
+ * Who wanted a product, for a routine that tells them it's back: chats where the AI sent its card, where the
+ * customer named it (fuzzy word match), or wrote about something close in meaning. Skips anyone already waiting
+ * on an alert for it, with a goal running, or who has ordered it since. The agent reads each chat and decides.
+ */
+const findAskers = createTool({
+  id: 'find-askers',
+  description:
+    'Customers who asked about a product in the last days (it sent its card, they named it, or wrote about ' +
+    'something close), with what they said. For a back-in-stock routine: read each chat before following up, and ' +
+    'skip anyone who didn’t clearly want it or bought something else.',
+  inputSchema: z.object({
+    variantId: z.string().uuid().describe('The product option the event is about (the event subject)'),
+    days: z.number().int().min(1).max(60).default(14),
+  }),
+  execute: async ({ variantId, days }) => {
+    const db = getDb()
+    const [product] = await rows<{ id: string; name: string; category: string | null; label: string }>(sql`
+      select p.id, p.name, p.category, v.label from product_variants v join products p on p.id = v.product_id
+      where v.id = ${variantId}`)
+    if (!product) return { error: 'No such product option' }
+    const since = sql`now() - make_interval(days => ${days})`
+    const near = await embedQuery(db, [product.name, product.category].filter(Boolean).join(' · '))
+    const meaning = near
+      ? sql`or (m.direction = 'inbound' and m.embedding_model = ${near.model}
+          and 1 - (m.embedding <=> ${vectorLiteral(near.values)}::vector) > ${ASKED_SIMILARITY})`
+      : sql``
+    const found = await rows<{
+      conversation_id: string
+      customer: string
+      said: string
+      at: string
+      card: boolean
+    }>(sql`
+      select distinct on (c.id) c.id as conversation_id, coalesce(ct.name, ct.phone, 'A customer') as customer,
+        left(m.content, 200) as said, m.created_at as at,
+        (m.direction = 'outbound') as card
+      from messages m
+      join conversations c on c.id = m.conversation_id
+      join contacts ct on ct.id = c.contact_id
+      where m.created_at > ${since} and not m.is_private and ct.opted_out_at is null
+        and (
+          (m.direction = 'outbound' and m.attachments @> ${JSON.stringify([{ card: { productId: product.id } }])}::jsonb)
+          or (m.direction = 'inbound' and word_similarity(${product.name}, m.content) > 0.6)
+          ${meaning}
+        )
+        and not exists (select 1 from goals g where g.conversation_id = c.id and g.status = 'active')
+        and not exists (select 1 from orders o join order_items i on i.order_id = o.id
+          join product_variants pv on pv.id = i.variant_id
+          where o.contact_id = ct.id and pv.product_id = ${product.id} and o.created_at > m.created_at
+            and o.status <> 'cancelled')
+      order by c.id, m.created_at desc
+      limit 40`)
+    const name = product.label === 'Default' ? product.name : `${product.name} (${product.label})`
+    return {
+      product: name,
+      askers: found.slice(0, 20).map((r) => ({
+        conversationId: r.conversation_id,
+        customer: r.customer,
+        how: r.card ? 'you sent its card' : 'they wrote',
+        said: r.said,
+        when: r.at,
+      })),
+      note: 'Read each chat (the customer’s words) before starting a follow-up; skip unclear ones. Never more than one message each.',
+    }
   },
 })
 
@@ -210,4 +285,4 @@ export const teamTools = {
 }
 
 /** Starting a follow-up goal with a customer. */
-export const outreachTools = { startFollowUp }
+export const outreachTools = { startFollowUp, findAskers }

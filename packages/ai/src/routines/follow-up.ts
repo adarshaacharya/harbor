@@ -197,15 +197,15 @@ export async function startFollowUp(
   return { started: true, report, goalId: goal.id }
 }
 
-/** The shop's switched-on routine for restock requests, if any. */
-export async function restockRoutine() {
+/** The shop's switched-on routine for a customer's request (to hear about a restock or a price drop), if any. */
+export async function requestRoutine(event: 'restock.requested' | 'price.requested' = 'restock.requested') {
   const [routine] = await getDb()
     .select()
     .from(routines)
     .where(
       and(
         eq(routines.enabled, true),
-        sql`${routines.trigger}->>'event' = 'restock.requested'`,
+        sql`${routines.trigger}->>'event' = ${event}`,
         sql`${routines.followUp} is not null`,
       ),
     )
@@ -213,18 +213,20 @@ export async function restockRoutine() {
     .limit(1)
   return routine
 }
+export const restockRoutine = () => requestRoutine('restock.requested')
 
 /**
- * A customer asked to hear when a product is back: the restock routine's follow-up waits for the restock, then
- * messages them. Returns false when the shop has no such routine switched on.
+ * A customer asked to hear when a product is back, or when it gets cheaper (`belowPrice`): the routine's follow-up
+ * waits for that, then messages them. Returns false when the shop has no such routine switched on.
  */
-export async function startRestockFollowUp(input: {
+export async function startRequestFollowUp(input: {
   conversationId: string
   contactId: string
   variantId: string
   product: string
+  belowPrice?: number
 }) {
-  const routine = await restockRoutine()
+  const routine = await requestRoutine(input.belowPrice === undefined ? 'restock.requested' : 'price.requested')
   const plan = routine?.followUp
   if (!routine || !plan) return false
   const goal = await startGoal(getDb(), {
@@ -234,14 +236,20 @@ export async function startRestockFollowUp(input: {
     conversationId: input.conversationId,
     contactId: input.contactId,
     variantId: input.variantId,
+    belowPrice: input.belowPrice ?? null,
     stopWhen: plan.stopWhen,
-    // Woken when it is back in stock.
+    // Woken when it is back in stock, or cheaper.
     nextCheckAt: null,
     maxAttempts: plan.maxMessages,
     gapHours: plan.gapHours,
     deadlineAt: new Date(Date.now() + plan.giveUpAfterDays * DAY),
     createdBy: 'ai',
   })
-  if (goal) await recordRun(routine, `restock:${goal.id}`, `Will tell the customer when ${input.product} is back`)
+  if (goal) {
+    const what = input.belowPrice === undefined ? 'is back' : 'gets cheaper'
+    await recordRun(routine, `request:${goal.id}`, `Will tell the customer when ${input.product} ${what}`)
+  }
   return true
 }
+export const startRestockFollowUp = (input: Omit<Parameters<typeof startRequestFollowUp>[0], 'belowPrice'>) =>
+  startRequestFollowUp(input)

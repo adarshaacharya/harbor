@@ -71,6 +71,8 @@ What wakes the agent up:
 - **Sales agent:** each channel, set to **Off**, **Drafts** (it writes, a teammate sends) or **Auto**.
 - **Other agents:** **When you ask** (Ask, and Telegram for the Operations agent), and **At set times** (its Autopilot jobs).
 - **When something happens:** reactions to events like a new order, a paid order, low stock or a customer going quiet. Add one with **Add event**, or start from **Examples**. The Sales agent's events message customers, for example chasing an unpaid order.
+- **Alerts customers ask for:** when a customer asks to hear when something sold out is back, or when it gets cheaper, the Sales agent remembers it and messages them once it happens (**Back-in-stock alerts** and **Price-drop alerts**, on by default). After 24 hours WhatsApp only allows approved templates: pick one under **More options → After 24 hours on WhatsApp, send**, and the AI fills it in. Without one, you get a bell instead, so nobody is forgotten.
+- **Tell people who asked** (Operations agent, off until you add it from Examples): when something sold out is back, it finds customers who asked about it lately (it sent them the product, they named it, or wrote about something close), reads each chat, and follows up only with those who clearly wanted it.
 
 ### Tools
 

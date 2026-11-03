@@ -32,6 +32,7 @@ import {
   goalGiveUpTool,
   goalWaitTool,
   notifyWhenBackTool,
+  notifyWhenCheaperTool,
 } from '../goal-tools.ts'
 import { ReplyGuard } from '../guardrails/reply-guard.ts'
 import { describeInsights } from '../insights.ts'
@@ -215,6 +216,7 @@ const toolSearch = new ToolSearchProcessor({
     searchPastChatsTool,
     askOwnerTool,
     notifyWhenBackTool,
+    notifyWhenCheaperTool,
     goalDoneTool,
     storeCheckoutTool,
   },

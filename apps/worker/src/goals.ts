@@ -1,9 +1,10 @@
-import { generateReply } from '@omni/ai'
+import { generateReply, templateValues } from '@omni/ai'
 import {
   addGoalEvent,
   aiLimitCached,
   aiOn,
   and,
+  contacts,
   conversations,
   type Db,
   deliverAiMessage,
@@ -18,11 +19,13 @@ import {
   gt,
   inboxes,
   inShop,
+  messages,
+  messageTemplates,
   notifyTeam,
   routines,
   sql,
 } from '@omni/db'
-import { WINDOWED_CHANNELS } from '@omni/shared'
+import { QUEUES, renderTemplate, type SendMessageJob, templateVariables, WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
 const TICK_MS = 60_000
@@ -65,11 +68,13 @@ function quietUntil(timezone: string, quiet: { from: string; to: string }) {
  * A goal that cannot go on: it ends as failed and the team hears why, in the chat's bell item. A follow-up whose
  * routine says "never tell me" just ends.
  */
-async function fail(db: Db, goal: Goal, reason: string, aiTraceId?: string | null) {
+async function fail(db: Db, goal: Goal, reason: string, aiTraceId?: string | null, options: { tell?: boolean } = {}) {
   const [routine] = goal.routineId
     ? await db.select({ notify: routines.notify }).from(routines).where(eq(routines.id, goal.routineId))
     : []
-  if (routine?.notify === 'never') return void (await endGoal(db, goal.id, 'cancelled', reason, { aiTraceId }))
+  if (routine?.notify === 'never' && !options.tell) {
+    return void (await endGoal(db, goal.id, 'cancelled', reason, { aiTraceId }))
+  }
   const ended = await endGoal(db, goal.id, 'failed', reason, { aiTraceId })
   if (ended) {
     await notifyTeam(db, {
@@ -115,11 +120,15 @@ async function settleByState(db: Db) {
       and exists (select 1 from messages m where m.conversation_id = g.conversation_id
         and m.direction = 'inbound' and m.created_at > g.created_at)`)
   for (const g of replied) await inShop(g.shop_id, () => endGoal(db, g.id, 'done', 'The customer wrote back'))
-  // Back in stock: a goal waiting for it is due now.
+  // Back in stock, or cheaper than when the customer asked: a goal waiting for it is due now.
   await db.execute(sql`
     update goals g set next_check_at = now() from product_variants v
     where g.variant_id = v.id and g.status = 'active' and g.next_check_at is null and g.attempts = 0
-      and v.stock > 0`)
+      and g.below_price is null and v.stock > 0`)
+  await db.execute(sql`
+    update goals g set next_check_at = now() from product_variants v
+    where g.variant_id = v.id and g.status = 'active' and g.next_check_at is null and g.attempts = 0
+      and g.below_price is not null and v.price < g.below_price`)
   const { rows: overdue } = await db.execute<{ id: string; shop_id: string }>(sql`
     select id, shop_id from goals where status = 'active' and deadline_at < now()`)
   for (const g of overdue) {
@@ -129,6 +138,82 @@ async function settleByState(db: Db) {
       const waitedForStock = goal.variantId && goal.attempts === 0
       await fail(db, goal, waitedForStock ? 'It did not come back in time' : 'Ran out of time')
     })
+  }
+}
+
+/**
+ * Past Meta's 24-hour window the AI can't write freely. A routine with an approved WhatsApp template sends that,
+ * its blanks filled by the AI from what the goal is about; otherwise the team is told even if the routine says
+ * "never tell me", because the customer asked for this message and would otherwise never get it.
+ */
+async function pastWindow(
+  db: Db,
+  boss: PgBoss,
+  goal: Goal,
+  conversation: typeof conversations.$inferSelect,
+  channel: string,
+) {
+  const [routine] = goal.routineId
+    ? await db.select({ followUp: routines.followUp }).from(routines).where(eq(routines.id, goal.routineId))
+    : []
+  const templateId = channel === 'whatsapp' ? routine?.followUp?.template : null
+  const [template] = templateId
+    ? await db
+        .select()
+        .from(messageTemplates)
+        .where(and(eq(messageTemplates.id, templateId), eq(messageTemplates.status, 'APPROVED')))
+    : []
+  if (!template) {
+    return fail(
+      db,
+      goal,
+      channel === 'whatsapp'
+        ? 'Over 24 hours since they last wrote, so WhatsApp needs a template. Pick one for this routine in Autopilot, or send one from the chat.'
+        : "Meta's 24-hour window closed, so the AI can't message them here. Reply from the chat when they write again.",
+      null,
+      { tell: true },
+    )
+  }
+  const part = (type: string) => template.components.find((c) => c.type === type)
+  const header = part('HEADER')
+  const headerBlanks = header && (!header.format || header.format === 'TEXT') ? templateVariables(header.text) : 0
+  const bodyBlanks = templateVariables(part('BODY')?.text)
+  const [contact] = await db
+    .select({ name: contacts.name })
+    .from(contacts)
+    .where(eq(contacts.id, conversation.contactId))
+  const params =
+    headerBlanks || bodyBlanks
+      ? await templateValues({
+          template: renderTemplate(template.components, { header: [], body: [] }),
+          header: headerBlanks,
+          body: bodyBlanks,
+          about: goal.objective,
+          customer: contact?.name ?? null,
+        })
+      : { header: [], body: [] }
+  const [message] = await db
+    .insert(messages)
+    .values({
+      conversationId: conversation.id,
+      direction: 'outbound',
+      senderType: 'ai',
+      content: renderTemplate(template.components, params),
+      template: { name: template.name, language: template.language, params },
+      status: 'pending',
+    })
+    .returning({ id: messages.id })
+  if (!message) return
+  await boss.send(QUEUES.sendMessage, { messageId: message.id } satisfies SendMessageJob, { retryLimit: 3 })
+  await addGoalEvent(db, goal.id, 'messaged', `WhatsApp template “${template.name}”`, { messageId: message.id })
+  const sent = goal.attempts + 1
+  await db
+    .update(goals)
+    .set({ attempts: sent, nextCheckAt: new Date(Date.now() + goal.gapHours * HOUR) })
+    .where(eq(goals.id, goal.id))
+  // A template message is the customer's to answer: like any last message, it ends a one-message routine.
+  if (sent >= goal.maxAttempts && goal.stopWhen.length === 0) {
+    await endGoal(db, goal.id, 'done', 'Sent the WhatsApp template')
   }
 }
 
@@ -163,11 +248,7 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
   }
   const windowed = WINDOWED_CHANNELS.includes(channel)
   if (windowed && conversation.windowExpiresAt && conversation.windowExpiresAt < new Date()) {
-    return fail(
-      db,
-      goal,
-      "Meta's 24-hour window closed, so the AI cannot message them. A teammate can send a template.",
-    )
+    return pastWindow(db, boss, goal, conversation, channel)
   }
   // At most one goal message per customer every few hours, whichever goals they have.
   const [recent] = await db

@@ -750,6 +750,13 @@
       "when": 1793731036473,
       "tag": "0106_shop_page",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1793734305549,
+      "tag": "0107_goal_below_price",
+      "breakpoints": true
     }
   ]
 }

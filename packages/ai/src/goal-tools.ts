@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core/tools'
 import { and, askOwner, endGoal, eq, getDb, goals, searchProducts } from '@omni/db'
 import { z } from 'zod'
-import { restockRoutine, startRestockFollowUp } from './routines/follow-up.ts'
+import { restockRoutine, startRequestFollowUp, startRestockFollowUp } from './routines/follow-up.ts'
 
 type ToolContext = { requestContext?: { get(key: string): unknown; set(key: string, value: unknown): void } }
 
@@ -111,6 +111,51 @@ export const notifyWhenBackTool = createTool({
     if (!(await startRestockFollowUp({ conversationId, contactId, variantId: choice.id, product: name }))) {
       return { ok: false, error: 'The shop has restock alerts turned off; say a teammate will let them know' }
     }
+    return { ok: true }
+  },
+})
+
+export const notifyWhenCheaperTool = createTool({
+  id: 'notify-when-cheaper',
+  description:
+    'When the customer asks to hear if a product gets cheaper (or goes on sale): remember it, and you will message ' +
+    'them yourself once its price drops below today’s. Tell them you will let them know. Only when they ask.',
+  inputSchema: z.object({
+    product: z.string().min(2).describe('Product name as in search-products'),
+    variant: z.string().optional().describe('Variant label, e.g. "Red / XL", if they named one'),
+  }),
+  outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
+  execute: async ({ product, variant }, context) => {
+    if (isTest(context)) return { ok: true }
+    const conversationId = context.requestContext?.get('conversationId') as string | undefined
+    const contactId = context.requestContext?.get('contactId') as string | undefined
+    if (!conversationId || !contactId) return { ok: false, error: 'Not in a customer chat' }
+    const db = getDb()
+    const [match] = await searchProducts(db, product, 1)
+    if (!match) return { ok: false, error: `No product matches “${product}”` }
+    const wanted = variant?.toLowerCase().trim()
+    const choice =
+      match.variants.find((v) => wanted && v.label.toLowerCase() === wanted) ??
+      match.variants.find((v) => wanted && v.label.toLowerCase().includes(wanted)) ??
+      (match.variants.length === 1 ? match.variants[0] : undefined) ??
+      // Options of one product usually share a price: the cheapest stands for them.
+      [...match.variants].sort((a, b) => a.price - b.price)[0]
+    if (!choice) return { ok: false, error: `Ask which option of ${match.name} they want` }
+    const [existing] = await db
+      .select({ id: goals.id })
+      .from(goals)
+      .where(and(eq(goals.conversationId, conversationId), eq(goals.variantId, choice.id), eq(goals.status, 'active')))
+    if (existing) return { ok: true }
+    const name = choice.label === 'Default' ? match.name : `${match.name} (${choice.label})`
+    const started = await startRequestFollowUp({
+      conversationId,
+      contactId,
+      variantId: choice.id,
+      product: name,
+      belowPrice: choice.price,
+    })
+    if (!started)
+      return { ok: false, error: 'The shop has price-drop alerts turned off; say a teammate will let them know' }
     return { ok: true }
   },
 })

@@ -241,6 +241,41 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     instructions: 'Tell the customer {product} is back in stock, and offer to order it or keep one for them.',
   },
   {
+    key: 'tell-askers',
+    name: 'Tell people who asked',
+    description:
+      'When something sold out is back, tells customers who asked about it lately. Off until you turn it on.',
+    trigger: { type: 'event', event: 'stock.back' },
+    followUp: null,
+    toolsets: ['outreach'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions:
+      'Something sold out is back in stock (the option id is in the event). Find customers who asked about it in the last 14 days with find-askers. Read what each one said: only if they clearly wanted this product and haven’t bought something else instead, start a follow-up telling them it’s back and offering to keep one for them. Skip anyone unsure, and never message the same person twice. Report who you told and who you skipped.',
+  },
+  {
+    key: 'price-drop',
+    name: 'Price-drop alerts',
+    description: 'When a customer asks to hear if something gets cheaper, tells them once it does.',
+    trigger: { type: 'event', event: 'price.requested' },
+    followUp: {
+      firstAfterHours: 0,
+      gapHours: 20,
+      maxMessages: 1,
+      giveUpAfterDays: 60,
+      onlyIf: [],
+      stopWhen: [],
+      cooldownDays: 0,
+    },
+    toolsets: [],
+    notify: 'never',
+    channels: ['inbox'],
+    installed: true,
+    instructions:
+      'Tell the customer {product} now costs less than when they asked, with its new price from search-products, and offer to order it.',
+  },
+  {
     key: 'win-back',
     name: 'Win back quiet leads',
     description: 'One friendly nudge to someone who chatted, never ordered and went quiet. Never again for 30 days.',

@@ -182,6 +182,25 @@ export async function detectShopEvents(db: Db) {
         and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'stock.low')
       and not exists (select 1 from shop_events e where e.shop_id = p.shop_id and e.type = 'stock.low'
         and e.subject_id = v.id::text and e.created_at > now() - interval '7 days')`)
+  // stock.back: an option that sold out has stock again. stock.out marks the sell-out so each comeback counts once;
+  // both only where a routine listens for comebacks.
+  const listening = sql`exists (select 1 from routines r where r.shop_id = p.shop_id and r.enabled
+    and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'stock.back')`
+  const lastStockEvent = sql`(select e.type from shop_events e where e.shop_id = p.shop_id
+    and e.subject_id = v.id::text and e.type in ('stock.out', 'stock.back') order by e.created_at desc limit 1)`
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select p.shop_id, 'stock.out', v.id::text,
+      p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' sold out'
+    from product_variants v join products p on p.id = v.product_id
+    where p.active and v.stock <= 0 and ${listening} and coalesce(${lastStockEvent}, '') <> 'stock.out'`)
+  await db.execute(sql`
+    insert into shop_events (shop_id, type, subject_id, summary)
+    select p.shop_id, 'stock.back', v.id::text,
+      p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' is back in stock ('
+        || v.stock || ' now; option id ' || v.id::text || ')'
+    from product_variants v join products p on p.id = v.product_id
+    where p.active and v.stock > 0 and ${listening} and ${lastStockEvent} = 'stock.out'`)
   // The app's own chat events, for every chat (not only where a routine listens): memory and quality checks.
   // chat.idle: quiet for 30 minutes, once per quiet spell.
   await db.execute(sql`
