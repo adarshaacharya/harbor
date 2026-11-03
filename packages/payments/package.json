@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "check:http": "tsx checks/provider-http.ts"
+    "check:http": "tsx checks/provider-http.ts",
+    "check:packs": "tsx checks/country-packs.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",

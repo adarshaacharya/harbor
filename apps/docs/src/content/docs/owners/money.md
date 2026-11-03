@@ -7,6 +7,12 @@ sidebar:
 
 Couriers and wallets collect money for your orders and pay you later, minus their fees. The Operations agent checks their statements for you, so you know who paid and who still owes you.
 
+## Online payments
+
+**Settings → Payments → Online payments** lists the payment apps for where you sell first: Khalti and eSewa (Nepal), Razorpay (India), Paystack and Flutterwave (Africa), Xendit (Southeast Asia), Mollie (Europe), plus Stripe and PayPal almost everywhere. Paste the keys from the app's dashboard; test keys take test payments.
+
+The AI sends the customer a payment link, and an order is marked paid only after the payment app confirms the full amount. Paystack and Flutterwave send a receipt by email, so the payment page asks for the customer's email when you don't have it.
+
 ## The Money page
 
 **Money** in the sidebar (owners and admins) shows your cash for this month, last month or the last 3 months:

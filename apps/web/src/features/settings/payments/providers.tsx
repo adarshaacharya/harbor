@@ -3,6 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ExternalLink, Globe, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import esewaLogo from '@/assets/brands/esewa.png'
+import flutterwaveLogo from '@/assets/brands/flutterwave.png'
+import khaltiLogo from '@/assets/brands/khalti.png'
+import mollieLogo from '@/assets/brands/mollie.png'
+import paypalLogo from '@/assets/brands/paypal.svg'
+import paystackLogo from '@/assets/brands/paystack.png'
+import razorpayLogo from '@/assets/brands/razorpay.svg'
+import stripeLogo from '@/assets/brands/stripe.svg'
+import xenditLogo from '@/assets/brands/xendit.svg'
 import { SecretValue } from '@/components/secret-value'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -27,8 +36,6 @@ export const META: Record<
   ProviderId,
   {
     label: string
-    mark: string
-    color: string
     currencies: string
     keys: { name: string; label: string }[]
     help: string
@@ -37,8 +44,6 @@ export const META: Record<
 > = {
   esewa: {
     label: 'eSewa',
-    mark: 'e',
-    color: 'bg-[#60BB46]',
     currencies: 'NPR',
     keys: [
       { name: 'productCode', label: 'Merchant code' },
@@ -49,8 +54,6 @@ export const META: Record<
   },
   khalti: {
     label: 'Khalti',
-    mark: 'K',
-    color: 'bg-[#5C2D91]',
     currencies: 'NPR',
     keys: [{ name: 'secretKey', label: 'Secret key' }],
     help: 'Find the key in your Khalti merchant dashboard (test-admin.khalti.com for test mode). Khalti’s minimum is NPR 10.',
@@ -58,12 +61,58 @@ export const META: Record<
   },
   stripe: {
     label: 'Card (Stripe)',
-    mark: 'S',
-    color: 'bg-[#635BFF]',
     currencies: 'most currencies',
     keys: [{ name: 'secretKey', label: 'Secret key' }],
     help: 'Use a restricted or secret key from the Stripe dashboard. Keys starting with sk_test_ take test payments.',
     url: 'https://dashboard.stripe.com/apikeys',
+  },
+  paypal: {
+    label: 'PayPal',
+    currencies: 'USD, EUR, GBP and 22 more',
+    keys: [
+      { name: 'clientId', label: 'Client ID' },
+      { name: 'secretKey', label: 'Secret' },
+    ],
+    help: 'PayPal Developer → Apps & Credentials. Use the Sandbox app’s keys with test mode on, the Live app’s for real payments.',
+    url: 'https://developer.paypal.com/dashboard/applications',
+  },
+  mollie: {
+    label: 'Mollie',
+    currencies: 'EUR, GBP and more',
+    keys: [{ name: 'secretKey', label: 'API key' }],
+    help: 'Mollie → Developers → API keys. A key starting with test_ takes test payments, live_ real ones.',
+    url: 'https://my.mollie.com/dashboard/developers/api-keys',
+  },
+  razorpay: {
+    label: 'Razorpay',
+    currencies: 'INR and more',
+    keys: [
+      { name: 'keyId', label: 'Key ID' },
+      { name: 'secretKey', label: 'Key secret' },
+    ],
+    help: 'Razorpay → Account & Settings → API keys. Test keys (rzp_test_) take test payments; UPI works only with live keys.',
+    url: 'https://dashboard.razorpay.com/app/website-app-settings/api-keys',
+  },
+  paystack: {
+    label: 'Paystack',
+    currencies: 'NGN, GHS, KES, ZAR, USD',
+    keys: [{ name: 'secretKey', label: 'Secret key' }],
+    help: 'Paystack → Settings → API Keys & Webhooks. Use the test secret key to try it; customers give their email when they pay.',
+    url: 'https://dashboard.paystack.com/#/settings/developers',
+  },
+  flutterwave: {
+    label: 'Flutterwave',
+    currencies: 'NGN, KES, GHS and more',
+    keys: [{ name: 'secretKey', label: 'Secret key' }],
+    help: 'Flutterwave → Settings → API keys. Test keys take test payments; customers give their email when they pay.',
+    url: 'https://app.flutterwave.com/dashboard/settings/apis/live',
+  },
+  xendit: {
+    label: 'Xendit',
+    currencies: 'IDR, PHP, VND, THB, SGD, MYR',
+    keys: [{ name: 'secretKey', label: 'Secret key' }],
+    help: 'Xendit → Settings → API keys. Create a secret key with write access to payments; test keys take test payments.',
+    url: 'https://dashboard.xendit.co/settings/developers#api-keys',
   },
 }
 
@@ -71,18 +120,29 @@ export const META: Record<
 const fitsCountry = (p: PaymentProviderSetting, country: string | null) =>
   !p.countries || (country !== null && p.countries.includes(country))
 
+/** Each provider's logo (from Simple Icons, or the provider's own site). */
+const LOGOS: Record<ProviderId, string> = {
+  khalti: khaltiLogo,
+  esewa: esewaLogo,
+  stripe: stripeLogo,
+  paypal: paypalLogo,
+  mollie: mollieLogo,
+  razorpay: razorpayLogo,
+  paystack: paystackLogo,
+  flutterwave: flutterwaveLogo,
+  xendit: xenditLogo,
+}
+
 export function ProviderMark({ provider, className }: { provider: ProviderId; className?: string }) {
-  const meta = META[provider]
   return (
     <span
       aria-hidden
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-md text-sm font-semibold text-white',
-        meta.color,
+        'grid size-8 shrink-0 place-items-center overflow-hidden rounded-md border bg-white p-1',
         className,
       )}
     >
-      {meta.mark}
+      <img src={LOGOS[provider]} alt="" className="max-h-full max-w-full object-contain" />
     </span>
   )
 }
@@ -213,9 +273,11 @@ function AppRow({ setting, canEdit }: { setting: PaymentProviderSetting; canEdit
     onError: (err) => toast.error(err.message),
   })
   const enabled = toggle.isPending ? Boolean(toggle.variables) : setting.enabled
-  const where = setting.countries
-    ? setting.countries.map((c) => `${flag(c)} ${countryName(c)}`).join(', ')
-    : 'Worldwide'
+  const where = setting.region
+    ? setting.region
+    : setting.countries
+      ? setting.countries.map((c) => `${flag(c)} ${countryName(c)}`).join(', ')
+      : 'Worldwide'
   const usable = setting.hasKeys || typed || (setting.provider === 'esewa' && testMode)
 
   return (

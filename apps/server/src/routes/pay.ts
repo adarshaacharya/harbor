@@ -3,6 +3,7 @@ import { PaymentError } from '@omni/payments'
 import {
   amountsDue,
   confirmAttempt,
+  customerEmail,
   enabledProviders,
   paymentByToken,
   startAttempt,
@@ -19,6 +20,12 @@ const brand: Record<string, { bg: string; fg: string }> = {
   khalti: { bg: '#5C2D91', fg: '#fff' },
   esewa: { bg: '#60BB46', fg: '#fff' },
   stripe: { bg: '#635BFF', fg: '#fff' },
+  paypal: { bg: '#003087', fg: '#fff' },
+  mollie: { bg: '#000000', fg: '#fff' },
+  razorpay: { bg: '#0C2451', fg: '#fff' },
+  paystack: { bg: '#011B33', fg: '#fff' },
+  flutterwave: { bg: '#F5A623', fg: '#111' },
+  xendit: { bg: '#4573FF', fg: '#fff' },
 }
 
 const lineName = (l: OrderView['lines'][number]) =>
@@ -54,6 +61,9 @@ function page(title: string, body: ReturnType<typeof html>) {
           .choice label:has(input:checked) { border-color:var(--fg); }
           .choice input { margin-top:3px; accent-color:var(--fg); }
           .choice span { display:grid; font-weight:600; } .choice small { font-weight:400; color:var(--muted); font-size:13px; }
+          .email { display:grid; gap:6px; font-size:14px; font-weight:600; margin-bottom:4px; }
+          .email input { border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:15px system-ui,sans-serif; }
+          .email small { font-weight:400; color:var(--muted); font-size:13px; }
         </style>
       </head>
       <body><main class="card">${body}</main></body>
@@ -88,6 +98,9 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const canceled = c.req.query('canceled') === '1'
     const { due, advance } = await amountsDue(db, order)
     const money = (n: number) => formatMoney(n, order.currency)
+    // Some providers send a receipt by email; ask only when one of them is offered and we don't have it.
+    const askEmail = providers.some((p) => p.needsEmail) && !(await customerEmail(db, order.contact.id))
+    const needing = providers.filter((p) => p.needsEmail).map((p) => p.label)
     return c.html(
       page(
         `Order #${order.number}`,
@@ -126,6 +139,13 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
                         </fieldset>`
                       : ''
                   }
+                  ${
+                    askEmail
+                      ? html`<label class="email">Your email
+                          <input type="email" name="email" maxlength="254" autocomplete="email" />
+                          <small>Needed for ${needing.join(' and ')}</small></label>`
+                      : ''
+                  }
                   ${providers.map(
                     (p) =>
                       html`<button formaction="/pay/${payment.token}/start/${p.id}" style="background:${brand[p.id]?.bg};color:${brand[p.id]?.fg}">Pay with ${p.label}</button>`,
@@ -146,7 +166,10 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     try {
       const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)
       const part = form.part === 'advance' ? 'advance' : 'full'
-      const started = await startAttempt(db, token, c.req.param('provider'), part)
+      // Typed by the customer: only used when it looks like an email.
+      const typed = typeof form.email === 'string' ? form.email.trim().slice(0, 254) : ''
+      const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed) ? typed : undefined
+      const started = await startAttempt(db, token, c.req.param('provider'), part, email)
       if (started.kind === 'redirect') return c.redirect(started.url, 303)
       // eSewa takes a posted form, so the browser submits it straight away.
       return c.html(

@@ -9,7 +9,7 @@ import {
   paymentMethods,
   paymentProviders,
 } from '@omni/db'
-import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES } from '@omni/payments'
+import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES, PROVIDER_REGIONS } from '@omni/payments'
 import { methodItem, publicBase } from '@omni/payments/service'
 import { type PaymentMethodItem, type PaymentSettings, paymentMethodBody, paymentProviderBody } from '@omni/shared'
 import { deleteUpload } from '@omni/storage'
@@ -39,6 +39,7 @@ export function paymentRoutes({ db }: { db: Db }) {
         return {
           provider,
           countries: countries ? [...countries] : null,
+          region: PROVIDER_REGIONS[provider] ?? null,
           enabled: row?.enabled ?? false,
           testMode: row?.testMode ?? true,
           hasKeys: Boolean(row?.credentialsEncrypted),

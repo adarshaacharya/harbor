@@ -1,4 +1,5 @@
-import { getAiSettings, getDb, inboxes, playbooks, products, routines, sql } from '@omni/db'
+import { getAiSettings, getDb, getWorkspace, inboxes, playbooks, products, routines, sql } from '@omni/db'
+import { countryPackFor } from '@omni/payments'
 import { AI_TONES, type SetupAnswers, type SetupProposal } from '@omni/shared'
 import { z } from 'zod'
 import { isPrivate } from './agent-memory.ts'
@@ -18,6 +19,7 @@ const SETUP_INSTRUCTIONS = [
   '- skills: 2 to 4 step-by-step procedures for situations this shop will meet often (like size questions for clothes, warranty claims for electronics, late deliveries). Each has a name (2–4 words), when it applies (one line), and 3–6 numbered steps. Never promise refunds or money back; those always go to the owner.',
   '- If the shop has a returns policy and no returns skill yet, one skill is "Returns and exchanges" (when: a customer wants to return, exchange or replace something, or it arrived damaged or wrong), turning the policy into steps: 1. check the order with check-return, then the shop’s rules (time, condition, what can’t be returned, swaps, damaged items need a photo), and last: start the return with start-return; the owner refunds.',
   '- If the owner says how upset customers or complaints should be handled, one skill is "When to call a person" (when: the customer is upset, complains, has a money problem or needs someone from the shop) saying when to sort it out yourself and when to hand over. A customer asking for a person always gets one.',
+  '- usualHere lists skills shops in this country usually have (like confirming cash-on-delivery orders, UPI or mobile money payments). Where one fits this shop and isn’t there yet, make it one of your skills, keeping its name and fitting its steps to the shop.',
   '- jobs: 2 to 4 keys from the Autopilot list below that fit what takes the owner’s time. Only keys from the list.',
   'Write in plain English, or in the language the owner wrote in. No technical words.',
 ].join('\n')
@@ -43,7 +45,7 @@ const clean = (text: string, max: number) =>
 /** What the shop already has, so the agent fits it and doesn't suggest it twice. */
 async function shopFacts() {
   const db = getDb()
-  const [ai, catalogue, channels, skills, jobs] = await Promise.all([
+  const [ai, catalogue, channels, skills, jobs, workspace] = await Promise.all([
     getAiSettings(db),
     db
       .select({ name: products.name, category: products.category })
@@ -53,8 +55,16 @@ async function shopFacts() {
     db.select({ channel: inboxes.channel }).from(inboxes).where(sql`${inboxes.config}->>'disconnectedAt' is null`),
     db.select({ name: playbooks.name }).from(playbooks),
     db.select({ key: routines.templateKey }).from(routines).where(sql`${routines.templateKey} is not null`),
+    getWorkspace(db),
   ])
-  return { ai, catalogue, channels, skills: skills.map((s) => s.name), jobs: new Set(jobs.map((j) => j.key)) }
+  return {
+    ai,
+    catalogue,
+    channels,
+    country: workspace.country,
+    skills: skills.map((s) => s.name),
+    jobs: new Set(jobs.map((j) => j.key)),
+  }
 }
 
 export async function proposeSetup(answers: SetupAnswers): Promise<SetupProposal> {
@@ -76,6 +86,7 @@ export async function proposeSetup(answers: SetupAnswers): Promise<SetupProposal
       replyLanguage: facts.ai.language,
       skillsAlreadyThere: facts.skills,
     },
+    usualHere: countryPackFor(facts.country).skills,
     autopilot: offered.map((t) => ({ key: t.key, name: t.name, what: t.description })),
   })
   const { agent, requestContext } = helper('setup', SETUP_INSTRUCTIONS)

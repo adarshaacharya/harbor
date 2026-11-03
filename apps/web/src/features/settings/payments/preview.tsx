@@ -1,9 +1,8 @@
 import { advanceFor, formatMoney, type PaymentSettings } from '@omni/shared'
 import { ImageIcon, Link2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { cn } from '@/lib/utils'
 import { KIND } from './methods'
-import { META } from './providers'
+import { ProviderMark } from './providers'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -79,15 +78,11 @@ export function PaymentPreview({ settings, currency }: { settings: PaymentSettin
                     </span>
                     <span className="flex -space-x-1">
                       {online.map((p) => (
-                        <span
+                        <ProviderMark
                           key={p.provider}
-                          className={cn(
-                            'grid size-5 place-items-center rounded-full text-[10px] font-semibold text-white ring-2 ring-background',
-                            META[p.provider].color,
-                          )}
-                        >
-                          {META[p.provider].mark}
-                        </span>
+                          provider={p.provider}
+                          className="size-5 rounded-full p-0.5 ring-2 ring-background"
+                        />
                       ))}
                     </span>
                   </motion.span>

@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto'
 import {
   and,
   asc,
+  contacts,
   conversations,
   type Db,
   decryptSecret,
   desc,
   eq,
   getOrder,
+  getWorkspace,
   gt,
   inShop,
   isNotNull,
@@ -34,13 +36,19 @@ import {
 import {
   ESEWA_TEST,
   esewa,
+  flutterwave,
   khalti,
+  mollie,
   PAYMENT_PROVIDERS,
   PaymentError,
   type PaymentProvider,
   type PaymentProviderId,
   type ProviderCredentials,
+  paypal,
+  paystack,
+  razorpay,
   stripe,
+  xendit,
 } from './index.ts'
 
 /** Anything with pg-boss's send, so this works from the server and the worker. */
@@ -55,6 +63,12 @@ function build(id: PaymentProviderId, testMode: boolean, creds: Record<string, s
     const c = testMode && !creds.secretKey ? ESEWA_TEST : (creds as ProviderCredentials['esewa'])
     return esewa(c, testMode)
   }
+  if (id === 'paystack') return paystack(creds as ProviderCredentials['paystack'])
+  if (id === 'flutterwave') return flutterwave(creds as ProviderCredentials['flutterwave'])
+  if (id === 'xendit') return xendit(creds as ProviderCredentials['xendit'])
+  if (id === 'paypal') return paypal(creds as ProviderCredentials['paypal'], testMode)
+  if (id === 'mollie') return mollie(creds as ProviderCredentials['mollie'])
+  if (id === 'razorpay') return razorpay(creds as ProviderCredentials['razorpay'])
   return stripe(creds as ProviderCredentials['stripe'])
 }
 
@@ -211,8 +225,23 @@ export async function paymentByToken(db: Db, token: string) {
   return order ? { payment, order } : undefined
 }
 
-/** Starts a try with one provider: the whole amount due, or just the advance when the order asks for one. */
-export async function startAttempt(db: Db, token: string, providerId: string, part: 'full' | 'advance' = 'full') {
+/** The customer's email on their profile, for providers that send a receipt. */
+export async function customerEmail(db: Db, contactId: string) {
+  const [contact] = await db.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, contactId))
+  return contact?.email ?? null
+}
+
+/**
+ * Starts a try with one provider: the whole amount due, or just the advance when the order asks for one. `email`
+ * is what the customer typed on the payment page, for providers that need one.
+ */
+export async function startAttempt(
+  db: Db,
+  token: string,
+  providerId: string,
+  part: 'full' | 'advance' = 'full',
+  typedEmail?: string,
+) {
   const found = await paymentByToken(db, token)
   if (!found) throw new PaymentError('This payment link does not exist')
   const { payment, order } = found
@@ -222,6 +251,9 @@ export async function startAttempt(db: Db, token: string, providerId: string, pa
   if (!provider) throw new PaymentError('That payment method is not available')
   const { due, advance } = await amountsDue(db, order)
   const amount = part === 'advance' && advance ? advance : due
+  const email = typedEmail?.trim() || (await customerEmail(db, order.contact.id))
+  if (provider.needsEmail && !email) throw new PaymentError(`Enter your email to pay with ${provider.label}.`)
+  const { country } = await getWorkspace(db)
 
   const [attempt] = await db
     .insert(paymentAttempts)
@@ -240,7 +272,8 @@ export async function startAttempt(db: Db, token: string, providerId: string, pa
     amount,
     currency: order.currency,
     description: `Order #${order.number}`,
-    customer: { name: order.customerName ?? order.contact.name, phone: order.phone ?? order.contact.phone },
+    customer: { name: order.customerName ?? order.contact.name, phone: order.phone ?? order.contact.phone, email },
+    country,
     returnUrl: `${base}/return/${attempt.id}`,
     cancelUrl: `${base}?canceled=1`,
     websiteUrl: publicBase(),
