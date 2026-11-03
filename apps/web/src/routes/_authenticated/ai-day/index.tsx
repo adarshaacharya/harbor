@@ -5,7 +5,7 @@ import { AiDayPage } from '@/features/ai-day'
 export const Route = createFileRoute('/_authenticated/ai-day/')({
   validateSearch: z.object({
     days: z
-      .union([z.literal(7), z.literal(30)])
+      .union([z.literal(0), z.literal(1), z.literal(30)])
       .optional()
       .catch(undefined),
   }),

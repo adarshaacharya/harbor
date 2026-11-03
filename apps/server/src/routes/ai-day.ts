@@ -106,9 +106,15 @@ function timeline(rows: Row[]): AiDayItem[] {
 export function aiDayRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
-  // From the start of the first day to the end of today, in the owner's time zone.
+  // From the start of the first day to the end of today, in the owner's time zone; 0 days is yesterday alone.
   const bounds = (days: number, tz: string) => {
     const today = sql`date_trunc('day', now() at time zone ${tz})`
+    if (days === 0) {
+      return {
+        from: sql`((${today} - interval '1 day') at time zone ${tz})`,
+        to: sql`(${today} at time zone ${tz})`,
+      }
+    }
     const from = sql`((${today} - make_interval(days => ${days - 1})) at time zone ${tz})`
     const to = sql`((${today} + interval '1 day') at time zone ${tz})`
     return { from, to }

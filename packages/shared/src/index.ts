@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
+export * from './country-packs.ts'
 export * from './examples.ts'
 export * from './sheet.ts'
 
@@ -2083,9 +2084,11 @@ export type SocialPost = {
 }
 
 export type PaymentProviderSetting = {
-  provider: 'khalti' | 'esewa' | 'stripe'
+  provider: 'khalti' | 'esewa' | 'stripe' | 'paypal' | 'mollie' | 'razorpay' | 'paystack' | 'flutterwave' | 'xendit'
   /** Countries shops can use it in; null = most of the world. */
   countries: string[] | null
+  /** Those countries by name when there are many, e.g. "Europe". */
+  region: string | null
   enabled: boolean
   testMode: boolean
   /** Keys are saved (never sent back). */
@@ -3611,7 +3614,8 @@ export type AiActivityData = {
 }
 
 /** Today, the last 7 days or the last 30, in the owner's time zone. */
-export const AI_DAY_RANGES = [1, 7, 30] as const
+/** Days back from today, in the order shown; 0 is yesterday alone. */
+export const AI_DAY_RANGES = [1, 0, 7, 30] as const
 export const aiDayQuery = z.object({
   days: z.coerce
     .number()

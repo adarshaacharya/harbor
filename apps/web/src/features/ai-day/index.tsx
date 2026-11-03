@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { Bot, Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -39,7 +39,8 @@ export function AiDayPage() {
   const { days: picked } = route.useSearch()
   const navigate = useNavigate()
   const wide = useWide()
-  const days = picked ?? 1
+  // The week by default: a single day is often empty for a small shop.
+  const days = picked ?? 7
   const { data, isPending } = useQuery(aiDayQuery(days, tz))
   const [tab, setTab] = useState<Tab>({ key: 'all' })
   const [picked2, setPicked] = useState<string | null>(null)
@@ -68,14 +69,14 @@ export function AiDayPage() {
                 aria-pressed={days === d}
                 onClick={() => {
                   setPicked(null)
-                  void navigate({ to: '/ai-day', search: d === 1 ? {} : { days: d as 7 | 30 } })
+                  void navigate({ to: '/ai-day', search: d === 7 ? {} : { days: d as 0 | 1 | 30 } })
                 }}
                 className={cn(
                   'rounded-md px-2.5 py-1 text-muted-foreground hover:text-foreground',
                   days === d && 'bg-background text-foreground shadow-xs',
                 )}
               >
-                {d === 1 ? 'Today' : `${d} days`}
+                {d === 1 ? 'Today' : d === 0 ? 'Yesterday' : `${d} days`}
               </button>
             ))}
           </fieldset>
@@ -111,6 +112,7 @@ export function AiDayPage() {
 
 const PERIOD: Record<number, { lead: string; empty: string }> = {
   1: { lead: '', empty: 'No new chats yet today.' },
+  0: { lead: 'Yesterday ', empty: 'No chats yesterday.' },
   7: { lead: 'This week ', empty: 'No chats in the last 7 days.' },
   30: { lead: 'In the last 30 days ', empty: 'No chats in the last 30 days.' },
 }
@@ -122,7 +124,16 @@ function Sentence({ day, onTab }: { day: AiDay; onTab: (tab: Tab) => void }) {
   if (day.chats === 0) {
     return (
       <p className="text-[17px] leading-relaxed text-foreground">
-        {period.empty} {cost}
+        {period.empty} {cost}{' '}
+        {day.days === 1 && (
+          <Link
+            to="/ai-day"
+            search={{ days: 0 }}
+            className="text-sm font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground/40"
+          >
+            See yesterday
+          </Link>
+        )}
       </p>
     )
   }
@@ -153,9 +164,14 @@ const TONES = {
   blue: 'bg-[#edf2fc] text-[#3d5a9a] dark:bg-[#1f2a40] dark:text-[#9db6ec]',
 } as const
 
-/** What needs the owner, two cards to a row: the reason, a line, and the fix right there. */
+/**
+ * What needs the owner: chats waiting for a reply as cards (the fix right there), then everything else to look
+ * at as one quiet list, a line each, opening its story. Long lists fold.
+ */
 function Needs({ needs, onStory }: { needs: AiDayNeed[]; onStory: (id: string) => void }) {
   const queryClient = useQueryClient()
+  const [allWaiting, setAllWaiting] = useState(false)
+  const [allOthers, setAllOthers] = useState(false)
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['ai-day'] })
   const fine = useMutation({
     mutationFn: markAiDayReviewed,
@@ -169,30 +185,32 @@ function Needs({ needs, onStory }: { needs: AiDayNeed[]; onStory: (id: string) =
     onError: (e) => toast.error(e.message),
   })
   if (needs.length === 0) return null
+  const waiting = needs.filter((n) => n.kind === 'waiting')
+  const others = needs.filter((n) => n.kind !== 'waiting')
+  const shownWaiting = allWaiting ? waiting : waiting.slice(0, 4)
+  const shownOthers = allOthers ? others : others.slice(0, 5)
+  const ok = (n: AiDayNeed) =>
+    n.kind === 'gap' ? undefined : () => (n.kind === 'flagged' ? verdict.mutate(n.id) : fine.mutate(n.id))
+
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-3">
       <h2 className="text-[11px] font-semibold tracking-[0.04em] text-primary uppercase">Needs you · {needs.length}</h2>
-      <div className="grid gap-2.5 md:grid-cols-2">
-        {needs.map((n) => {
-          const ok =
-            n.kind === 'gap' ? undefined : () => (n.kind === 'flagged' ? verdict.mutate(n.id) : fine.mutate(n.id))
-          return (
-            <article
-              key={n.id}
-              className={cn(
-                'flex flex-col gap-2 rounded-xl border px-3.5 py-3',
-                n.kind === 'waiting' && 'border-primary/25 bg-primary/[0.035]',
-              )}
-            >
-              {n.kind === 'waiting' && (
-                <>
+      {waiting.length > 0 && (
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {shownWaiting.map(
+            (n) =>
+              n.kind === 'waiting' && (
+                <article
+                  key={n.id}
+                  className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/[0.035] px-3.5 py-3"
+                >
                   <Head
                     tone="coral"
                     chip="Waiting"
                     name={n.name}
-                    meta={`Waiting ${waited(n.waitingMinutes)}`}
+                    meta={waited(n.waitingMinutes)}
                     metaTone="text-primary"
-                    onOk={ok}
+                    onOk={ok(n)}
                   />
                   <p className="line-clamp-2 text-pretty text-foreground/85">{n.reason}</p>
                   <div className="flex gap-2">
@@ -201,74 +219,121 @@ function Needs({ needs, onStory }: { needs: AiDayNeed[]; onStory: (id: string) =
                         Reply now
                       </Link>
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => onStory(n.conversationId)}>
+                    <Button size="sm" variant="ghost" onClick={() => onStory(n.conversationId)}>
                       What happened
                     </Button>
                   </div>
-                </>
-              )}
-              {n.kind === 'stopped' && (
-                <>
-                  <Head
-                    tone="red"
-                    chip="Stopped reply"
-                    name={n.name}
-                    meta={format(new Date(n.at), 'HH:mm')}
-                    onOk={ok}
-                  />
-                  <p className="line-clamp-2 text-pretty text-foreground/85">
-                    It wrote <s className="text-destructive decoration-destructive/40">{n.original}</s>
-                    {n.sent ? <> · sent “{n.sent}”</> : ' · rewrote it'}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button asChild size="sm" variant="outline">
-                      <Link to="/agents/$agentId" params={{ agentId: 'sales' }} search={{ tab: 'instructions' }}>
-                        Add a rule
-                      </Link>
-                    </Button>
-                    {n.conversationId && (
-                      <Button size="sm" variant="ghost" onClick={() => onStory(n.conversationId as string)}>
-                        What happened
-                      </Button>
-                    )}
-                  </div>
-                </>
-              )}
-              {n.kind === 'flagged' && (
-                <>
-                  <Head
-                    tone="amber"
-                    chip="May have gone wrong"
-                    name={n.name}
-                    meta={format(new Date(n.at), 'HH:mm')}
-                    onOk={ok}
-                  />
-                  <p className="line-clamp-2 text-pretty text-foreground/85">{n.summary}</p>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => onStory(n.conversationId)}>
-                      What happened
-                    </Button>
-                  </div>
-                </>
-              )}
-              {n.kind === 'gap' && (
-                <>
-                  <Head tone="blue" chip="Didn’t know" name={`Asked ${n.count} times`} />
-                  <p className="line-clamp-2 text-pretty text-foreground/85">“{n.title}”</p>
-                  <div className="flex gap-2">
-                    <Button asChild size="sm">
-                      <Link to="/agents/$agentId" params={{ agentId: 'sales' }} search={{ tab: 'learned' }}>
-                        Teach the answer
-                      </Link>
-                    </Button>
-                  </div>
-                </>
-              )}
-            </article>
-          )
-        })}
-      </div>
+                </article>
+              ),
+          )}
+        </div>
+      )}
+      {waiting.length > 4 && (
+        <More open={allWaiting} count={waiting.length} onToggle={() => setAllWaiting((v) => !v)} />
+      )}
+      {others.length > 0 && (
+        <ul className="divide-y rounded-xl border">
+          {shownOthers.map((n) => {
+            const row = needRow(n)
+            const done = ok(n)
+            return (
+              <li key={n.id} className="group flex items-center gap-2.5 px-3.5 py-2">
+                <button
+                  type="button"
+                  onClick={() => (row.conversationId ? onStory(row.conversationId) : undefined)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
+                >
+                  <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium', TONES[row.tone])}>
+                    {row.chip}
+                  </span>
+                  <span className="shrink-0 font-medium text-foreground">{row.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.text}</span>
+                </button>
+                {row.action}
+                {row.at && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{row.at}</span>}
+                {done && (
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label="Looks fine"
+                    title="Looks fine"
+                    className="-me-1 text-muted-foreground"
+                    onClick={done}
+                  >
+                    <Check />
+                  </Button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {others.length > 5 && <More open={allOthers} count={others.length} onToggle={() => setAllOthers((v) => !v)} />}
     </section>
+  )
+}
+
+/** One line of the quiet list: what kind, who, what happened in a few words, and a fix where there is one. */
+function needRow(n: AiDayNeed): {
+  tone: keyof typeof TONES
+  chip: string
+  name: string
+  text: string
+  at?: string
+  conversationId?: string | null
+  action?: ReactNode
+} {
+  const at = (iso: string) => format(new Date(iso), 'd MMM')
+  switch (n.kind) {
+    case 'stopped':
+      return {
+        tone: 'red',
+        chip: 'Stopped',
+        name: n.name,
+        text: n.sent ? `Sent instead: “${n.sent}”` : `“${n.original}”`,
+        at: at(n.at),
+        conversationId: n.conversationId,
+      }
+    case 'flagged':
+      return {
+        tone: 'amber',
+        chip: 'Check',
+        name: n.name,
+        text: n.summary,
+        at: at(n.at),
+        conversationId: n.conversationId,
+      }
+    case 'gap':
+      return {
+        tone: 'blue',
+        chip: 'Didn’t know',
+        name: `“${n.title}”`,
+        text: `asked ${n.count} ${n.count === 1 ? 'time' : 'times'}`,
+        action: (
+          <Link
+            to="/agents/$agentId"
+            params={{ agentId: 'sales' }}
+            search={{ tab: 'learned' }}
+            className="shrink-0 text-xs font-medium text-primary hover:underline"
+          >
+            Teach it
+          </Link>
+        ),
+      }
+    default:
+      return { tone: 'coral', chip: 'Waiting', name: n.name, text: n.reason, conversationId: n.conversationId }
+  }
+}
+
+function More({ open, count, onToggle }: { open: boolean; count: number; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="self-start text-xs font-medium text-muted-foreground hover:text-foreground"
+    >
+      {open ? 'Show less' : `Show all ${count}`}
+    </button>
   )
 }
 
@@ -386,7 +451,7 @@ function Rows({
   selected: string | null
   onStory: (id: string) => void
 }) {
-  const when = (at: string) => format(new Date(at), days === 1 ? 'HH:mm' : 'd MMM')
+  const when = (at: string) => format(new Date(at), days <= 1 ? 'HH:mm' : 'd MMM')
   if (tab.key === 'autopilot') {
     const runs = routinesOf(day)
     if (runs.length === 0) return <Empty>No routines ran.</Empty>
