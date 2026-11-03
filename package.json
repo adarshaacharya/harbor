@@ -1,5 +1,6 @@
 {
   "name": "omnichannel",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.30.3",

@@ -95,4 +95,4 @@ The web app's layout, sidebar, command menu and settings pages are adapted from 
 
 ## License
 
-To be decided (AGPL-3.0 proposed). No paid tiers, ever.
+[AGPL-3.0](LICENSE). Use it, self-host it and change it freely; if you run a changed version as a service for others, share your changes under the same license. No paid tiers, ever.
