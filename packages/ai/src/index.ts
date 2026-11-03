@@ -369,15 +369,16 @@ function assistantRun(who: AssistantContext) {
  */
 async function assistantReply(key: string, result: Awaited<ReturnType<Agent['generate']>>) {
   await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
+  // Every step's words: an answer often comes before a last tool call ("the links above"), and Telegram shows only this.
   const text = result.steps
     .map((s) => s.text?.trim())
     .filter(Boolean)
-    .at(-1)
+    .join('\n\n')
   const calls = result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload))
   const paused =
     result.finishReason === 'suspended' ? (result.suspendPayload as { toolName?: string; args?: unknown }) : null
   return {
-    text: (text ?? result.text).trim(),
+    text: (text || result.text).trim(),
     tools: calls.map((c) => c.toolName),
     waiting:
       paused && result.runId

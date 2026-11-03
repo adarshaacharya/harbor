@@ -38,12 +38,17 @@ await inShop(shop.id, async () => {
     .limit(1)
   if (!owner) throw new Error('The dev shop needs an owner')
   const who = { userId: owner.id, userName: owner.name, role: 'owner', queue: { send: async () => undefined } }
-  const [settings] = await db.select({ country: workspaceSettings.country }).from(workspaceSettings)
+  const [settings] = await db
+    .select({ country: workspaceSettings.country, timezone: workspaceSettings.timezone })
+    .from(workspaceSettings)
   const savedCountry = settings?.country ?? null
+  const savedTimezone = settings?.timezone ?? 'UTC'
+  // A real shop's time zone matches its country.
+  const zones: Record<string, string> = { IN: 'Asia/Kolkata', KE: 'Africa/Nairobi', NP: 'Asia/Kathmandu' }
   const savedNote = await agentNote.read('assistant')
   const skillsBefore = (await db.select({ id: playbooks.id }).from(playbooks)).length
   const ask = async (country: string, question: string) => {
-    await db.update(workspaceSettings).set({ country })
+    await db.update(workspaceSettings).set({ country, timezone: zones[country] ?? savedTimezone })
     await agentNote.write('assistant', '')
     return askShopAssistant([{ role: 'user', content: question }], who)
   }
@@ -83,7 +88,7 @@ await inShop(shop.id, async () => {
       `${add.tools.join(',')} · ${add.waiting?.toolName} · ${add.text}`,
     )
 
-    await db.update(workspaceSettings).set({ country: 'KE' })
+    await db.update(workspaceSettings).set({ country: 'KE', timezone: zones.KE })
     const proposal = await proposeSetup({
       sell: 'Clothes and sneakers for students in Nairobi',
       sound: 'Friendly and quick',
@@ -95,7 +100,7 @@ await inShop(shop.id, async () => {
       JSON.stringify(proposal.skills.map((s) => s.name)),
     )
   } finally {
-    await db.update(workspaceSettings).set({ country: savedCountry })
+    await db.update(workspaceSettings).set({ country: savedCountry, timezone: savedTimezone })
     await agentNote.write('assistant', savedNote)
   }
 })
