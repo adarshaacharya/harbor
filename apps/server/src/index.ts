@@ -29,6 +29,7 @@ import { catalogRoutes } from './routes/catalog.ts'
 import { commentRoutes } from './routes/comments.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { contactRoutes } from './routes/contacts.ts'
+import { courierRoutes } from './routes/couriers.ts'
 import { goalRoutes } from './routes/goals.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
@@ -228,6 +229,7 @@ app.route('/api/knowledge', knowledgeRoutes({ db }))
 app.route('/api/quality', qualityRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
 app.route('/api/payments', paymentRoutes({ db }))
+app.route('/api/couriers', courierRoutes({ db }))
 app.route('/api/playbooks', playbookRoutes({ db }))
 app.route('/api/comments', commentRoutes({ db }))
 app.route('/api/templates', templateRoutes({ db }))

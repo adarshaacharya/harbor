@@ -1,4 +1,4 @@
-import type { AiTool, ConnectorItem } from '@omni/shared'
+import { type AiTool, COURIER_INFO, type ConnectorItem } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { actionTemplatesQuery, aiToolsQuery, catalogSourceQuery, connectorsQuery } from '@/lib/api'
+import { actionTemplatesQuery, aiToolsQuery, catalogSourceQuery, connectorsQuery, couriersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ToolRow } from '../ai-tools'
 import { AppCards, AppDialog, Logo } from '../ai-tools/templates'
 import { EXAMPLES, ToolDialog, type ToolDraft } from '../ai-tools/tool-dialog'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { CourierLogo } from './couriers'
 import { sheetStatus } from './sheet-page'
 
 export const hostOf = (url: string) => {
@@ -42,13 +43,15 @@ export function SettingsConnectors() {
   const { data: connectors = [], isPending } = useQuery(connectorsQuery)
   const { data: tools = [] } = useQuery(aiToolsQuery)
   const { data: templates = [] } = useQuery(actionTemplatesQuery)
+  const { data: courierSettings = [] } = useQuery(couriersQuery)
+  const couriers = courierSettings.filter((c) => c.hasKeys)
   const { data: catalog, isPending: catalogPending } = useQuery(catalogSourceQuery)
   const source = catalog?.source
   const current = PRODUCT_SOURCES.find((p) => p.kinds.includes(source?.kind ?? ''))
   // Apps from a template show as one row each; the rest are the shop's own APIs.
   const apps = templates.filter((t) => t.added)
   const apis = tools.filter((t) => !t.templateKey)
-  const connected = apps.length + connectors.length + apis.length
+  const connected = apps.length + couriers.length + connectors.length + apis.length
   const [editing, setEditing] = useState<AiTool | ToolDraft | null>(null)
   const [openApp, setOpenApp] = useState<string>()
   const shownApp = apps.find((t) => t.key === openApp)
@@ -157,6 +160,31 @@ export function SettingsConnectors() {
                   </button>
                 )
               })}
+              {couriers.map((c) => (
+                <button
+                  key={c.courier}
+                  type="button"
+                  onClick={() => void navigate({ search: { app: c.courier }, replace: true })}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-accent/60"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background">
+                    <CourierLogo courier={c.courier} className="size-4.5" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center gap-2 font-medium text-foreground">
+                      {COURIER_INFO[c.courier].label}
+                      <span
+                        className={cn('size-1.5 rounded-full', c.enabled ? 'bg-success' : 'bg-faint-foreground')}
+                        title={c.enabled ? 'On' : 'Off'}
+                      />
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      Couriers · books deliveries after you approve{c.testMode ? ' · test mode' : ''}
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              ))}
               {connectors.map((c) => (
                 <ConnectorRow key={c.id} connector={c} />
               ))}

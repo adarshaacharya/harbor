@@ -1,0 +1,23 @@
+{
+  "name": "@omni/couriers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./service": "./src/service.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check:http": "tsx --env-file-if-exists=../../.env checks/courier-http.ts"
+  },
+  "dependencies": {
+    "@omni/db": "workspace:*",
+    "@omni/http": "workspace:*",
+    "@omni/shared": "workspace:*",
+    "effect": "^4.1.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

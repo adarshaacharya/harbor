@@ -1,0 +1,354 @@
+import { type CallProblem, decodeBody, fetchLayer, retryCall, send, statusProblem } from '@omni/http'
+import { type CourierId, type CourierStage, localPhone } from '@omni/shared'
+import { Effect, ManagedRuntime, Schema } from 'effect'
+import { type HttpClient, HttpClientRequest } from 'effect/http'
+
+/**
+ * Couriers as small plugins: each books a delivery for an order and later says where it stands, in the same words
+ * for every courier. A booking is sent once: a failed one is never resent on its own, since a second booking is a
+ * second parcel. Endpoints follow each courier's own docs or official plugin (see the plan doc's Courier plugs tab).
+ */
+export class CourierError extends Error {}
+
+export type Booking = {
+  /** Our order number, unique per shop: the courier's merchant reference. */
+  reference: string
+  name: string
+  /** As saved on the order (standard form); each plug writes it the courier's way. */
+  phone: string
+  address: string
+  city?: string | null
+  country: string | null
+  /** Cash the courier collects from the customer; 0 when it's paid already. */
+  cashToCollect: number
+  weightKg: number
+  items: number
+  description: string
+  note?: string
+  /** For couriers that need one (see COURIER_INFO.area): ids or a branch from areas(). */
+  area?: { cityId?: string; zoneId?: string; areaId?: string; branch?: string }
+}
+export type Booked = { trackingNumber: string; status: string; fee?: number }
+export type Tracked = { status: string; stage: CourierStage }
+export type AreaOption = { id: string; name: string }
+export type AreaLevel = 'city' | 'zone' | 'area' | 'branch'
+
+export interface CourierPlug {
+  id: CourierId
+  book(booking: Booking): Promise<Booked>
+  track(trackingNumber: string): Promise<Tracked>
+  /** The courier's places to deliver to, for a booking that needs one: cities, then zones, then areas, or branches. */
+  areas?(level: AreaLevel, parentId?: string): Promise<AreaOption[]>
+}
+
+const ErrorReply = Schema.Struct({
+  message: Schema.optional(Schema.String),
+  detail: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+  errors: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+})
+
+/** The first message in a courier's error list ({ field: ["The phone is invalid"] }). */
+const firstError = (errors?: Record<string, unknown>) => {
+  const first = errors && Object.values(errors)[0]
+  return Array.isArray(first) ? String(first[0] ?? '') : typeof first === 'string' ? first : undefined
+}
+
+/** One call to a courier: a time limit, its answer checked against `schema`, and its own words when it refuses. */
+const call = <S extends Schema.Top>(name: string, request: HttpClientRequest.HttpClientRequest, schema: S) =>
+  Effect.gen(function* () {
+    const res = yield* send(request, { name })
+    if (res.status >= 400) {
+      const reply = yield* decodeBody(res, ErrorReply, '').pipe(Effect.orElseSucceed(() => null))
+      const reason = firstError(reply?.errors) || reply?.message || reply?.detail || reply?.error
+      return yield* statusProblem(res.status, `${name}: ${reason ?? `request failed (${res.status})`}`)
+    }
+    return yield* decodeBody(res, schema, `${name} answered in a way we didn’t expect.`)
+  })
+
+const runtime = ManagedRuntime.make(fetchLayer())
+
+const runCourier = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
+  runtime.runPromise(effect.pipe(Effect.mapError((p) => new CourierError(p.message))))
+
+const phoneFor = (booking: Booking, name: string) => {
+  const phone = localPhone(booking.phone, booking.country)
+  if (!phone) throw new CourierError(`${name} needs a full phone number on the order.`)
+  return phone
+}
+
+// --- Pathao (Bangladesh, Nepal) --------------------------------------------------------------------
+
+export type PathaoCredentials = {
+  clientId: string
+  clientSecret: string
+  username: string
+  password: string
+  storeId: string
+}
+
+const PathaoToken = Schema.Struct({ access_token: Schema.String, expires_in: Schema.Unknown })
+const PathaoList = <F extends string, N extends string>(id: F, name: N) =>
+  Schema.Struct({
+    data: Schema.Struct({
+      data: Schema.Array(Schema.Struct({ [id]: Schema.Number, [name]: Schema.String } as Record<F | N, never>)),
+    }),
+  })
+const PathaoOrder = Schema.Struct({
+  data: Schema.Struct({ consignment_id: Schema.String, order_status: Schema.String, delivery_fee: Schema.Unknown }),
+})
+const PathaoInfo = Schema.Struct({
+  data: Schema.Struct({ order_status: Schema.String, order_status_slug: Schema.optional(Schema.String) }),
+})
+
+/** Access tokens by account, reused until shortly before they expire. */
+const pathaoTokens = new Map<string, { token: string; until: number }>()
+
+/** Pathao's statuses (its webhook list) in our words. */
+export function pathaoStage(slug: string): CourierStage {
+  const s = slug.toLowerCase()
+  if (s === 'delivered' || s === 'partial_delivery') return 'delivered'
+  if (s.includes('return')) return 'returned'
+  if (s.includes('cancel')) return 'cancelled'
+  if (s === 'pending' || s === 'order_created' || s === 'pickup_requested') return 'booked'
+  return 'moving'
+}
+
+export function pathao(creds: PathaoCredentials, test: boolean): CourierPlug {
+  const base = test ? 'https://courier-api-sandbox.pathao.com' : 'https://api-hermes.pathao.com'
+  const token = async () => {
+    const key = `${base} ${creds.clientId} ${creds.username}`
+    const saved = pathaoTokens.get(key)
+    if (saved && saved.until > Date.now()) return saved.token
+    const request = HttpClientRequest.post(`${base}/aladdin/api/v1/issue-token`).pipe(
+      HttpClientRequest.bodyJsonUnsafe({
+        client_id: creds.clientId,
+        client_secret: creds.clientSecret,
+        username: creds.username,
+        password: creds.password,
+        grant_type: 'password',
+      }),
+    )
+    const body = await runCourier(call('Pathao', request, PathaoToken).pipe(retryCall('safe')))
+    const seconds = Number(body.expires_in)
+    // Kept for its life less a minute, or an hour when Pathao doesn't say.
+    const life = Number.isFinite(seconds) && seconds > 120 ? (seconds - 60) * 1000 : 3_600_000
+    pathaoTokens.set(key, { token: body.access_token, until: Date.now() + life })
+    return body.access_token
+  }
+  const authed = async (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(HttpClientRequest.setHeader('authorization', `Bearer ${await token()}`))
+  const list = async <F extends string, N extends string>(path: string, id: F, name: N) => {
+    const body = await runCourier(
+      call('Pathao', await authed(HttpClientRequest.get(`${base}${path}`)), PathaoList(id, name)).pipe(
+        retryCall('safe'),
+      ),
+    )
+    return body.data.data.map((row) => {
+      const r = row as unknown as Record<string, string | number>
+      return { id: String(r[id]), name: String(r[name]) }
+    })
+  }
+  return {
+    id: 'pathao',
+    async book(b) {
+      const area = b.area ?? {}
+      const request = await authed(
+        HttpClientRequest.post(`${base}/aladdin/api/v1/orders`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            store_id: Number(creds.storeId),
+            merchant_order_id: b.reference,
+            recipient_name: b.name,
+            recipient_phone: phoneFor(b, 'Pathao'),
+            recipient_address: [b.address, b.city].filter(Boolean).join(', '),
+            // Optional: Pathao works the area out from the address when these are left out (never sent empty).
+            ...(area.cityId ? { recipient_city: Number(area.cityId) } : {}),
+            ...(area.zoneId ? { recipient_zone: Number(area.zoneId) } : {}),
+            ...(area.areaId ? { recipient_area: Number(area.areaId) } : {}),
+            delivery_type: 48, // normal delivery
+            item_type: 2, // parcel
+            ...(b.note ? { special_instruction: b.note.slice(0, 250) } : {}),
+            item_quantity: b.items,
+            item_weight: Math.min(10, Math.max(0.5, b.weightKg)),
+            amount_to_collect: Math.round(b.cashToCollect),
+            item_description: b.description.slice(0, 250),
+          }),
+        ),
+      )
+      const body = await runCourier(call('Pathao', request, PathaoOrder))
+      const fee = Number(body.data.delivery_fee)
+      return {
+        trackingNumber: body.data.consignment_id,
+        status: body.data.order_status,
+        ...(Number.isFinite(fee) ? { fee } : {}),
+      }
+    },
+    async track(trackingNumber) {
+      const request = await authed(
+        HttpClientRequest.get(`${base}/aladdin/api/v1/orders/${encodeURIComponent(trackingNumber)}/info`),
+      )
+      const body = await runCourier(call('Pathao', request, PathaoInfo).pipe(retryCall('safe')))
+      const status = body.data.order_status
+      return { status, stage: pathaoStage(body.data.order_status_slug ?? status.replace(/ /g, '_')) }
+    },
+    async areas(level, parentId) {
+      if (level === 'city') return list('/aladdin/api/v1/city-list', 'city_id', 'city_name')
+      if (!parentId) throw new CourierError(`Pick the ${level === 'zone' ? 'city' : 'zone'} first.`)
+      if (level === 'zone')
+        return list(`/aladdin/api/v1/cities/${encodeURIComponent(parentId)}/zone-list`, 'zone_id', 'zone_name')
+      return list(`/aladdin/api/v1/zones/${encodeURIComponent(parentId)}/area-list`, 'area_id', 'area_name')
+    },
+  }
+}
+
+// --- Steadfast (Bangladesh) ------------------------------------------------------------------------
+
+export type SteadfastCredentials = { apiKey: string; secretKey: string }
+
+// Steadfast answers 200 with its own status inside: 200 for done, 400 with field errors.
+const SteadfastOrder = Schema.Struct({
+  status: Schema.Number,
+  consignment: Schema.optional(
+    Schema.Struct({ consignment_id: Schema.Unknown, status: Schema.optional(Schema.String) }),
+  ),
+  errors: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  message: Schema.optional(Schema.String),
+})
+const SteadfastStatus = Schema.Struct({ status: Schema.Unknown, delivery_status: Schema.optional(Schema.String) })
+
+export function steadfastStage(status: string): CourierStage {
+  const s = status.toLowerCase()
+  if (s.includes('delivered')) return 'delivered'
+  if (s.includes('cancel')) return 'returned'
+  if (s === 'pending' || s === 'in_review') return 'booked'
+  return 'moving'
+}
+
+export function steadfast(creds: SteadfastCredentials): CourierPlug {
+  const base = 'https://portal.packzy.com/api/v1'
+  const auth = (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(
+      HttpClientRequest.setHeader('api-key', creds.apiKey),
+      HttpClientRequest.setHeader('secret-key', creds.secretKey),
+    )
+  return {
+    id: 'steadfast',
+    async book(b) {
+      const request = auth(
+        HttpClientRequest.post(`${base}/create_order`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            invoice: b.reference,
+            recipient_name: b.name,
+            recipient_phone: phoneFor(b, 'Steadfast'),
+            recipient_address: [b.address, b.city].filter(Boolean).join(', '),
+            cod_amount: Math.round(b.cashToCollect),
+            ...(b.note ? { note: b.note } : {}),
+          }),
+        ),
+      )
+      const body = await runCourier(call('Steadfast', request, SteadfastOrder))
+      const id = body.consignment?.consignment_id
+      if (body.status !== 200 || id === undefined || id === null) {
+        throw new CourierError(`Steadfast: ${firstError(body.errors) || body.message || 'the booking was refused'}`)
+      }
+      return { trackingNumber: String(id), status: body.consignment?.status ?? 'in_review' }
+    },
+    async track(trackingNumber) {
+      const request = auth(HttpClientRequest.get(`${base}/status_by_cid/${encodeURIComponent(trackingNumber)}`))
+      const body = await runCourier(call('Steadfast', request, SteadfastStatus).pipe(retryCall('safe')))
+      if (String(body.status) !== '200' || !body.delivery_status) {
+        throw new CourierError('Steadfast couldn’t find that delivery.')
+      }
+      return { status: body.delivery_status, stage: steadfastStage(body.delivery_status) }
+    },
+  }
+}
+
+// --- Nepal Can Move (Nepal) ------------------------------------------------------------------------
+
+export type NcmCredentials = { token: string; pickupBranch: string }
+
+const NcmCreated = Schema.Struct({ orderid: Schema.Unknown })
+const NcmOrder = Schema.Struct({ last_delivery_status: Schema.optional(Schema.NullOr(Schema.String)) })
+
+export function ncmStage(status: string): CourierStage {
+  const s = status.toLowerCase()
+  if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
+  if (s.includes('return')) return 'returned'
+  if (s.includes('cancel')) return 'cancelled'
+  if (s.includes('pickup order created') || s === 'pending') return 'booked'
+  return 'moving'
+}
+
+/** Branch names from NCM's list, which comes as names or objects with a name. */
+const branchNames = (data: unknown): string[] => {
+  const rows = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { data?: unknown })?.data)
+      ? (data as { data: unknown[] }).data
+      : []
+  return rows
+    .map((r) =>
+      typeof r === 'string'
+        ? r
+        : typeof (r as { name?: unknown })?.name === 'string'
+          ? (r as { name: string }).name
+          : '',
+    )
+    .filter(Boolean)
+}
+
+export function ncm(creds: NcmCredentials, test: boolean): CourierPlug {
+  const base = test ? 'https://demo.nepalcanmove.com' : 'https://portal.nepalcanmove.com'
+  const auth = (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(
+      HttpClientRequest.setHeader('authorization', `Token ${creds.token}`),
+      HttpClientRequest.setHeader('accept', 'application/json'),
+    )
+  return {
+    id: 'ncm',
+    async book(b) {
+      const branch = b.area?.branch?.trim()
+      if (!branch) throw new CourierError('Nepal Can Move needs the branch nearest the customer: look it up first.')
+      const request = auth(
+        HttpClientRequest.post(`${base}/api/v1/order/create`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            name: b.name,
+            phone: phoneFor(b, 'Nepal Can Move'),
+            cod_charge: b.cashToCollect.toFixed(2),
+            address: [b.address, b.city].filter(Boolean).join(', '),
+            fbranch: creds.pickupBranch,
+            branch,
+            package: b.description.slice(0, 250),
+            vref_id: b.reference,
+            ...(b.note ? { instruction: b.note } : {}),
+            delivery_type: 'Door2Door',
+            weight: String(Math.max(1, Math.round(b.weightKg))),
+          }),
+        ),
+      )
+      const body = await runCourier(call('Nepal Can Move', request, NcmCreated))
+      if (body.orderid === undefined || body.orderid === null)
+        throw new CourierError('Nepal Can Move didn’t send an order id.')
+      return { trackingNumber: String(body.orderid), status: 'Pickup Order Created' }
+    },
+    async track(trackingNumber) {
+      const request = auth(HttpClientRequest.get(`${base}/api/v1/order?id=${encodeURIComponent(trackingNumber)}`))
+      const body = await runCourier(call('Nepal Can Move', request, NcmOrder).pipe(retryCall('safe')))
+      const status = body.last_delivery_status ?? 'Pickup Order Created'
+      return { status, stage: ncmStage(status) }
+    },
+    async areas() {
+      const request = auth(HttpClientRequest.get(`${base}/api/v2/branches`))
+      const data = await runCourier(call('Nepal Can Move', request, Schema.Unknown).pipe(retryCall('safe')))
+      return branchNames(data).map((name) => ({ id: name, name }))
+    },
+  }
+}
+
+/** A plug for a courier with the owner's saved keys. */
+export function courierPlug(id: CourierId, creds: Record<string, string>, test: boolean): CourierPlug {
+  if (id === 'pathao') return pathao(creds as PathaoCredentials, test)
+  if (id === 'steadfast') return steadfast(creds as SteadfastCredentials)
+  return ncm(creds as NcmCredentials, test)
+}

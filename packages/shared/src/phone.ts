@@ -17,6 +17,12 @@ export function standardPhone(raw: string | null | undefined, country?: string |
   return parsed?.isPossible() ? parsed.number : null
 }
 
+/** The number as it's dialled at home (01712345678, 9841234567), for couriers that want local numbers. */
+export function localPhone(raw: string | null | undefined, country?: string | null): string | null {
+  const parsed = parse(raw, country)
+  return parsed?.isPossible() ? parsed.formatNational().replace(/\D/g, '') : null
+}
+
 /**
  * Why a number can't be right, in a line the AI can pass on; null when it can. Only clearly impossible numbers (too
  * short, too long, no country code abroad) are refused, so a real customer's number is never turned away.

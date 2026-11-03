@@ -38,7 +38,8 @@
     "eval:approvals": "tsx --env-file-if-exists=../../.env evals/approvals/run.ts",
     "eval:photo-drafts": "tsx --env-file-if-exists=../../.env evals/photo-drafts/run.ts",
     "eval:connections": "tsx --env-file-if-exists=../../.env evals/connections/run.ts",
-    "eval:country": "tsx --env-file-if-exists=../../.env evals/country/run.ts"
+    "eval:country": "tsx --env-file-if-exists=../../.env evals/country/run.ts",
+    "eval:couriers": "tsx --env-file-if-exists=../../.env evals/couriers/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",
@@ -49,6 +50,7 @@
     "@mastra/observability": "1.18.4",
     "@mastra/pg": "^1.32.0",
     "@omni/connectors": "workspace:*",
+    "@omni/couriers": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
     "@omni/payments": "workspace:*",

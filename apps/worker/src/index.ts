@@ -6,6 +6,7 @@ import {
   createWidgetAdapter,
 } from '@omni/channels'
 import { pushOrder, syncCatalog, syncStoreProduct } from '@omni/connectors'
+import { trackAllDeliveries } from '@omni/couriers/service'
 import {
   broadcasts,
   catalogSources,
@@ -142,6 +143,11 @@ const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
   5 * 60_000,
 )
+// Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team.
+const deliveryCheck = setInterval(
+  () => void trackAllDeliveries(db).catch((err) => console.error('[couriers]', err)),
+  60 * 60_000,
+)
 
 console.info('worker started')
 
@@ -157,6 +163,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopApprovalExpiry()
     stopCatalogSync()
     clearInterval(paymentCheck)
+    clearInterval(deliveryCheck)
     await boss.stop()
     await getMastra().stopWorkers()
     process.exit(0)

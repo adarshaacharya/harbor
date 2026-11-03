@@ -1,4 +1,4 @@
-import type { ActionTemplate, AiTool } from '@omni/shared'
+import { type ActionTemplate, type AiTool, COURIER_INFO, COURIERS, type CourierId } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, Plus, Search, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
@@ -19,8 +19,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PasswordInput } from '@/components/ui/password-input'
 import { Switch } from '@/components/ui/switch'
-import { actionTemplatesQuery, addActionTemplate, deleteAiTool } from '@/lib/api'
+import { actionTemplatesQuery, addActionTemplate, couriersQuery, deleteAiTool, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { CourierDialog, CourierLogo } from '../connectors/couriers'
 import { ToolRow } from '.'
 
 type Template = ActionTemplate & { fits: boolean; added: boolean }
@@ -59,10 +60,33 @@ export function Logo({ template, className }: { template: ActionTemplate; classN
 /** Ready-made apps not yet connected, the shop's country first; each opens its setup box. */
 export function AppCards({ open, onOpen }: { open?: string; onOpen: (key?: string) => void }) {
   const { data: templates = [] } = useQuery(actionTemplatesQuery)
+  const { data: couriers = [] } = useQuery(couriersQuery)
+  const { data: workspace } = useQuery(workspaceQuery)
   const [category, setCategory] = useState<string>()
   const [search, setSearch] = useState('')
   const chosen = templates.find((t) => t.key === open)
-  const left = templates.filter((t) => !t.added)
+  const country = workspace?.country ?? null
+  // Apps and couriers not connected yet, one catalogue, the ones for the shop's country first.
+  const left = [
+    ...templates
+      .filter((t) => !t.added)
+      .map((t) => ({
+        key: t.key,
+        name: t.name,
+        category: t.category as string,
+        description: t.description,
+        logo: <Logo template={t} />,
+        fits: t.fits,
+      })),
+    ...COURIERS.filter((id) => !couriers.find((c) => c.courier === id)?.hasKeys).map((id) => ({
+      key: id,
+      name: COURIER_INFO[id].label,
+      category: 'Couriers',
+      description: COURIER_INFO[id].description,
+      logo: <CourierLogo courier={id} />,
+      fits: Boolean(country && COURIER_INFO[id].countries.includes(country)),
+    })),
+  ].sort((a, b) => Number(b.fits) - Number(a.fits))
   const categories = [...new Set(left.map((t) => t.category))]
   const shown = left.filter(
     (t) =>
@@ -115,7 +139,7 @@ export function AppCards({ open, onOpen }: { open?: string; onOpen: (key?: strin
           >
             <span className="flex items-center justify-between">
               <span className="flex size-9 items-center justify-center rounded-[9px] border bg-background">
-                <Logo template={t} />
+                {t.logo}
               </span>
               <Plus className="size-4 text-faint-foreground transition-colors group-hover:text-foreground" />
             </span>
@@ -130,6 +154,10 @@ export function AppCards({ open, onOpen }: { open?: string; onOpen: (key?: strin
         ))}
       </div>
       <TemplateDialog template={chosen} onClose={() => onOpen(undefined)} />
+      <CourierDialog
+        courier={(COURIERS as readonly string[]).includes(open ?? '') ? (open as CourierId) : undefined}
+        onClose={() => onOpen(undefined)}
+      />
     </>
   )
 }

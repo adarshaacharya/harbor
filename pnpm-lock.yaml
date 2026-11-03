@@ -61,6 +61,9 @@ importers:
       '@omni/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
+      '@omni/couriers':
+        specifier: workspace:*
+        version: link:../../packages/couriers
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -360,6 +363,9 @@ importers:
       '@omni/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
+      '@omni/couriers':
+        specifier: workspace:*
+        version: link:../../packages/couriers
       '@omni/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -412,6 +418,9 @@ importers:
       '@omni/connectors':
         specifier: workspace:*
         version: link:../connectors
+      '@omni/couriers':
+        specifier: workspace:*
+        version: link:../couriers
       '@omni/db':
         specifier: workspace:*
         version: link:../db
@@ -483,6 +492,25 @@ importers:
       '@omni/storage':
         specifier: workspace:*
         version: link:../storage
+      effect:
+        specifier: ^4.1.2
+        version: 4.1.2
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
+  packages/couriers:
+    dependencies:
+      '@omni/db':
+        specifier: workspace:*
+        version: link:../db
+      '@omni/http':
+        specifier: workspace:*
+        version: link:../http
+      '@omni/shared':
+        specifier: workspace:*
+        version: link:../shared
       effect:
         specifier: ^4.1.2
         version: 4.1.2

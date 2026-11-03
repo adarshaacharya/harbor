@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
 import { createTool } from '@mastra/core/tools'
 import { activeStore } from '@omni/connectors'
+import { CourierError } from '@omni/couriers'
+import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers } from '@omni/couriers/service'
 import {
   aiSettings,
   aiTools,
@@ -619,6 +621,122 @@ const orderAction = changeTool({
   },
 })
 
+const courierIds = ['pathao', 'steadfast', 'ncm'] as const
+
+const findDeliveryArea = createTool({
+  id: 'find-delivery-area',
+  description:
+    'The couriers the shop can book with, and a courier’s places to deliver to: Pathao has cities, then zones in a ' +
+    'city (parentId = city id), then areas in a zone (parentId = zone id), all optional; Nepal Can Move needs a ' +
+    'branch. Use search to narrow by name. Steadfast needs none.',
+  inputSchema: z.object({
+    courier: z.enum(courierIds).optional().describe('Leave out to list the couriers the shop has set up'),
+    level: z.enum(['city', 'zone', 'area', 'branch']).optional(),
+    parentId: z.string().optional(),
+    search: z.string().optional().describe('Part of the name, e.g. the customer’s city or area'),
+  }),
+  execute: async ({ courier, level, parentId, search }) => {
+    if (!courier) {
+      const couriers = await enabledCouriers(db())
+      return couriers.length
+        ? { couriers }
+        : { couriers, note: 'No courier is set up yet: the owner adds one in [Connectors](/settings/connectors).' }
+    }
+    const plug = await enabledCourier(db(), courier)
+    if (!plug) return { error: 'That courier isn’t set up: the owner adds its keys in Settings → Connectors' }
+    if (!plug.areas) return { note: 'This courier needs no area: the address is enough.' }
+    try {
+      const all = await plug.areas(level ?? (courier === 'ncm' ? 'branch' : 'city'), parentId)
+      const words = search?.toLowerCase().trim()
+      const found = words ? all.filter((a) => a.name.toLowerCase().includes(words)) : all
+      return { places: found.slice(0, 40), more: Math.max(0, found.length - 40) }
+    } catch (err) {
+      if (err instanceof CourierError) return { error: err.message }
+      throw err
+    }
+  },
+})
+
+const bookDeliveryInput = z.object({
+  orderNumber: z.number().int(),
+  courier: z.enum(courierIds),
+  weightKg: z.number().min(0.1).max(30).optional().describe('Parcel weight; 1 kg when not known'),
+  note: z.string().max(250).optional().describe('For the rider, e.g. "Call before coming"'),
+  cityId: z.string().optional(),
+  zoneId: z.string().optional(),
+  areaId: z.string().optional(),
+  branch: z.string().optional().describe('Nepal Can Move: the branch name from find-delivery-area'),
+})
+
+async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<ChangeCheck> {
+  const [order] = await db().select({ id: orders.id }).from(orders).where(eq(orders.number, input.orderNumber))
+  if (!order) return { error: `No order #${input.orderNumber}` }
+  const plug = await enabledCourier(db(), input.courier)
+  if (!plug) return { error: 'That courier isn’t set up: the owner adds its keys in Settings → Connectors' }
+  if (input.courier === 'ncm' && !input.branch?.trim()) {
+    return { error: 'Nepal Can Move needs the branch nearest the customer: look it up with find-delivery-area' }
+  }
+  const ready = await deliveryFor(db(), order.id)
+  if (ready.error !== undefined) return { error: ready.error }
+  const { booking } = ready
+  const money = (n: number) => formatMoney(n, ready.order.currency)
+  const label = { pathao: 'Pathao', steadfast: 'Steadfast', ncm: 'Nepal Can Move' }[input.courier]
+  return {
+    card: {
+      title: `Book order #${input.orderNumber} with ${label}?`,
+      link: `/orders?order=${input.orderNumber}`,
+      rows: [
+        { name: 'To', to: `${booking.name}, ${booking.phone}` },
+        { name: 'Address', to: [booking.address, booking.city].filter(Boolean).join(', ') },
+        { name: 'Cash to collect', to: booking.cashToCollect ? money(booking.cashToCollect) : 'Nothing (paid)' },
+        { name: 'Parcel', to: `${booking.description} · ${input.weightKg ?? booking.weightKg} kg` },
+        ...(input.branch ? [{ name: 'Branch', to: input.branch }] : []),
+      ],
+      notes: [
+        input.note ? `Note for the rider: ${input.note}` : '',
+        'The order is marked sent with its tracking number.',
+      ].filter(Boolean),
+    },
+  }
+}
+
+const bookDeliveryTool = changeTool({
+  id: 'book-delivery',
+  description:
+    'Book a courier to deliver a confirmed order (find-delivery-area first when the courier needs an area). The ' +
+    'address, phone and cash to collect come from the order. The order is marked sent with the tracking number.',
+  inputSchema: bookDeliveryInput,
+  check: checkBooking,
+  execute: async (input, context) => {
+    if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
+    const checked = await checkBooking(input)
+    if ('error' in checked) return { ok: false, error: checked.error }
+    const [order] = await db().select({ id: orders.id }).from(orders).where(eq(orders.number, input.orderNumber))
+    if (!order) return { ok: false, error: `No order #${input.orderNumber}` }
+    try {
+      const booked = await bookDelivery(
+        db(),
+        order.id,
+        input.courier,
+        {
+          weightKg: input.weightKg,
+          note: input.note,
+          area: { cityId: input.cityId, zoneId: input.zoneId, areaId: input.areaId, branch: input.branch },
+        },
+        who(context),
+      )
+      return {
+        ok: true,
+        done: `Booked with ${booked.courier}: tracking ${booked.trackingNumber}. Order #${booked.orderNumber} is marked sent.`,
+        link: `/orders?order=${input.orderNumber}`,
+      }
+    } catch (err) {
+      if (err instanceof CourierError || err instanceof OrderError) return { ok: false, error: err.message }
+      throw err
+    }
+  },
+})
+
 type HeldPayout = {
   source: string
   reference: string | null
@@ -1173,6 +1291,7 @@ const setupForCountry = createTool({
 
 const readTools = {
   findConnections,
+  findDeliveryArea,
   setupForCountry,
   shopStats,
   findOrders,
@@ -1205,6 +1324,7 @@ const changeTools = {
   applyPayout,
   createProduct: createProductTool,
   addSkill,
+  bookDelivery: bookDeliveryTool,
 }
 
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */
@@ -1239,6 +1359,7 @@ export function shopAssistant(database: Db = getDb()) {
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
         'When the owner sends photos of a new product to sell: draft-product with those photos, take its price and stock (per size or colour) from their words or ask for them, then create-product; they approve it on a card. One message of photos is one product.',
         'To connect an outside service (track parcels, a courier, a wallet), use find-connections and give the owner the setup link of the one that fits; they paste their key there, never in the chat. Tools from services the shop connected appear among your tools.',
+        'To send an order with a courier ("send order 1042 with Pathao"): find-delivery-area for the couriers set up and, when the courier needs one, the customer’s area or branch by name, then book-delivery; the owner approves it on a card. Never guess an area id.',
         'When the owner asks what to set up or how customers here usually pay, use setup-for-country and answer from it: what is usual in their country and still missing, a few things with their setup links, and the missing skills by name. Add a skill with add-skill only when the owner asks you to.',
         'When the owner sends a payout statement (a courier’s cash-on-delivery payout, a wallet’s settlement) or asks who still owes money: read it in the sandbox, write out/payout.csv (ref, amount, fee) then check-payout and apply-payout with its checkId; they approve it on a card. For “how much do couriers owe me?”, query the orders sent and not paid, by courier.',
         await shopDataGuide(database, shop.timezone),

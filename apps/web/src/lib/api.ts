@@ -51,6 +51,7 @@ import type {
   ConversationCounts,
   ConversationFilters,
   ConversationListItem,
+  CourierSetting,
   CreateAgentBody,
   CreateBroadcastBody,
   CreateContactBody,
@@ -783,6 +784,18 @@ export const paymentSettingsQuery = queryOptions({
   queryKey: ['payment-settings'],
   queryFn: () => request<PaymentSettings>('/payments/settings'),
 })
+
+export const couriersQuery = queryOptions({
+  queryKey: ['couriers'],
+  queryFn: () => request<CourierSetting[]>('/couriers'),
+})
+
+export const saveCourier = (
+  courier: string,
+  body: { enabled: boolean; testMode: boolean; credentials?: Record<string, string> },
+) => request<{ ok: true }>(`/couriers/${courier}`, { method: 'PUT', body: JSON.stringify(body) })
+
+export const deleteCourier = (courier: string) => request<{ ok: true }>(`/couriers/${courier}`, { method: 'DELETE' })
 
 export const savePaymentProvider = (
   provider: string,

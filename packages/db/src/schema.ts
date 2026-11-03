@@ -476,6 +476,11 @@ export const orders = pgTable(
     /** The order's id in the shop's store (WooCommerce), once a confirmed chat order was sent there. */
     externalOrderId: text('external_order_id'),
     trackingUrl: text('tracking_url'),
+    /** The courier plug that booked it (packages/couriers), so tracking knows whom to ask; null for typed-in ones. */
+    courierPlug: text('courier_plug'),
+    /** The courier's last status in its own words ("In Transit"), and when it was last asked. */
+    courierStatus: text('courier_status'),
+    courierCheckedAt: timestamp('courier_checked_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelReason: text('cancel_reason'),
     ...timestamps,
@@ -911,6 +916,20 @@ export const paymentProviders = pgTable(
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.shopId, t.provider] })],
+)
+
+/** A courier the shop books deliveries with (packages/couriers): its keys, encrypted, and its own settings. */
+export const courierAccounts = pgTable(
+  'courier_accounts',
+  {
+    shopId: shopId(),
+    courier: text('courier').notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    testMode: boolean('test_mode').notNull().default(true),
+    credentialsEncrypted: text('credentials_encrypted'),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.shopId, t.courier] })],
 )
 
 /** The shop's own ways to get paid (QR code, bank or wallet account, cash), shared by the AI with the total. */
