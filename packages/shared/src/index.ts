@@ -4,6 +4,7 @@ import type { SheetColumn, SheetProduct } from './sheet.ts'
 export * from './action-templates.ts'
 export * from './country-packs.ts'
 export * from './examples.ts'
+export * from './phone.ts'
 export * from './sheet.ts'
 
 export const CHANNELS = ['whatsapp', 'instagram', 'messenger', 'email', 'widget'] as const
@@ -836,17 +837,6 @@ export function normalizePhone(raw: string, countryCode: string) {
   if (digits.startsWith('00')) digits = digits.slice(2)
   else if (!digits.startsWith(countryCode) || digits.length <= 10) digits = countryCode + digits.replace(/^0+/, '')
   return digits.length >= 8 && digits.length <= 15 ? digits : null
-}
-
-/**
- * Whether two phone numbers are the same line, however they were written: "+977 984-1234567", "9841234567" and
- * "09841234567" match. Needs at least 7 digits; the longer may only add a country code (up to 4 digits).
- */
-export function samePhone(a: string | null | undefined, b: string | null | undefined) {
-  const da = (a ?? '').replace(/\D/g, '').replace(/^0+/, '')
-  const db = (b ?? '').replace(/\D/g, '').replace(/^0+/, '')
-  const [short, long] = da.length <= db.length ? [da, db] : [db, da]
-  return short.length >= 7 && long.length - short.length <= 4 && long.endsWith(short)
 }
 
 /** Broadcasts: an approved template to a group of customers on WhatsApp. */

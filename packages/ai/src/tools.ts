@@ -62,6 +62,7 @@ import {
   type HandoverKind,
   MAX_MESSAGE_IMAGES,
   type ProductCard,
+  phoneProblem,
 } from '@omni/shared'
 import { publicLink } from '@omni/storage'
 import { z } from 'zod'
@@ -439,6 +440,11 @@ export const placeOrderTool = createTool({
         if (problem) return { ok: false, error: problem }
       }
       // An exchange: only for this customer's accepted or received return, once (or re-sending its own order).
+      // A courier can't deliver to an impossible number: the agent asks again instead.
+      if (input.phone) {
+        const wrong = phoneProblem(input.phone, (await getWorkspace(db)).country)
+        if (wrong) return { ok: false, error: wrong }
+      }
       const settles = returnId ? await exchangeReturn(db, contactId, returnId) : null
       if (returnId && !settles) return { ok: false, error: 'That return can’t be exchanged now; ask the team.' }
       const order = await placeOrder(db, { ...orderInput, delivery, contactId, conversationId, createdBy: 'ai' })

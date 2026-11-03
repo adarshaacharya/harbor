@@ -1,7 +1,7 @@
-import type { CustomerAttributes, CustomerProfile } from '@omni/shared'
+import { type CustomerAttributes, type CustomerProfile, standardPhone } from '@omni/shared'
 import { and, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { contactIdentities, contacts, conversations, inboxes } from './schema.ts'
+import { contactIdentities, contacts, conversations, inboxes, workspaceSettings } from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -82,6 +82,8 @@ export type ProfileUpdate = Partial<Pick<CustomerProfile, 'name' | 'phone' | 'em
  * forgotten preferences and notes are removed, new ones append without duplicates (latest 12 kept).
  */
 export async function mergeCustomerProfile(db: Db, contactId: string, update: ProfileUpdate) {
+  const [shop] = await db.select({ country: workspaceSettings.country }).from(workspaceSettings)
+  const phone = update.phone ? (standardPhone(update.phone, shop?.country) ?? update.phone) : update.phone
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(contacts).where(eq(contacts.id, contactId)).for('update')
     if (!current) return undefined
@@ -100,7 +102,7 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
       .set({
         attributes: next,
         ...(update.name !== undefined && { name: update.name }),
-        ...(update.phone !== undefined && { phone: update.phone }),
+        ...(update.phone !== undefined && { phone }),
         ...(update.email !== undefined && { email: update.email }),
       })
       .where(eq(contacts.id, contactId))

@@ -4,6 +4,7 @@ import {
   type OrderStatus,
   type OrdersSummary,
   type OrderView,
+  standardPhone,
   type TablePage,
   type TableQuery,
 } from '@omni/shared'
@@ -159,9 +160,11 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
   const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
   const units = lines.reduce((n, l) => n + l.quantity, 0)
 
+  // Saved in the standard form (+9779841234567), so it matches the customer's WhatsApp number and couriers read it.
+  const [shop] = await db.select({ country: workspaceSettings.country }).from(workspaceSettings)
   const details = {
     customerName: input.customerName,
-    phone: input.phone,
+    phone: input.phone ? (standardPhone(input.phone, shop?.country) ?? input.phone) : input.phone,
     address: input.address,
     city: input.city,
     paymentMethod: input.paymentMethod,
