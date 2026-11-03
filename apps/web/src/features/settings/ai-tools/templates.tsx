@@ -129,7 +129,8 @@ export function AppCards({ open, onOpen }: { open?: string; onOpen: (key?: strin
           No app found. Add your own API from the menu at the top.
         </p>
       )}
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* About three rows, then the catalogue scrolls inside itself so the page stays short. */}
+      <div className="-m-1 grid max-h-[27rem] gap-2.5 overflow-y-auto p-1 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((t) => (
           <button
             key={t.key}

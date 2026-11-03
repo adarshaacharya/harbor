@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import ncmLogo from '@/assets/brands/ncm.png'
 import pathaoLogo from '@/assets/brands/pathao.png'
+import redxLogo from '@/assets/brands/redx.png'
+import shiprocketLogo from '@/assets/brands/shiprocket.png'
 import steadfastLogo from '@/assets/brands/steadfast.png'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -17,7 +19,13 @@ import { couriersQuery, deleteCourier, saveCourier } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** Each courier's logo, from its own website. */
-const LOGOS: Record<CourierId, string> = { pathao: pathaoLogo, steadfast: steadfastLogo, ncm: ncmLogo }
+const LOGOS: Record<CourierId, string> = {
+  pathao: pathaoLogo,
+  steadfast: steadfastLogo,
+  ncm: ncmLogo,
+  redx: redxLogo,
+  shiprocket: shiprocketLogo,
+}
 
 export function CourierLogo({ courier, className }: { courier: CourierId; className?: string }) {
   return <img src={LOGOS[courier]} alt="" className={cn('size-5 shrink-0 rounded object-contain', className)} />

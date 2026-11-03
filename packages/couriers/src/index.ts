@@ -26,7 +26,12 @@ export type Booking = {
   description: string
   note?: string
   /** For couriers that need one (see COURIER_INFO.area): ids or a branch from areas(). */
-  area?: { cityId?: string; zoneId?: string; areaId?: string; branch?: string }
+  area?: { cityId?: string; zoneId?: string; areaId?: string; areaName?: string; branch?: string }
+  /** PIN code and state, for couriers that need them (India). */
+  postcode?: string
+  state?: string
+  /** What the order is worth, for couriers that insure by declared value. */
+  value?: number
 }
 export type Booked = { trackingNumber: string; status: string; fee?: number }
 export type Tracked = { status: string; stage: CourierStage }
@@ -346,9 +351,178 @@ export function ncm(creds: NcmCredentials, test: boolean): CourierPlug {
   }
 }
 
+// --- RedX (Bangladesh) -----------------------------------------------------------------------------
+
+export type RedxCredentials = { token: string }
+
+const RedxCreated = Schema.Struct({ tracking_id: Schema.String })
+const RedxInfo = Schema.Struct({ parcel: Schema.Struct({ status: Schema.String }) })
+const RedxAreas = Schema.Struct({
+  areas: Schema.Array(
+    Schema.Struct({ id: Schema.Number, name: Schema.String, post_code: Schema.optional(Schema.Unknown) }),
+  ),
+})
+
+export function redxStage(status: string): CourierStage {
+  const s = status.toLowerCase()
+  if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
+  if (s.includes('return')) return 'returned'
+  if (s.includes('cancel')) return 'cancelled'
+  if (s === 'pickup-pending' || s === 'ready-for-pickup') return 'booked'
+  return 'moving'
+}
+
+export function redx(creds: RedxCredentials, test: boolean): CourierPlug {
+  const base = test ? 'https://sandbox.redx.com.bd/v1.0.0-beta' : 'https://openapi.redx.com.bd/v1.0.0-beta'
+  const auth = (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(HttpClientRequest.setHeader('api-access-token', `Bearer ${creds.token}`))
+  return {
+    id: 'redx',
+    async book(b) {
+      const areaId = b.area?.areaId
+      if (!areaId || !b.area?.areaName) throw new CourierError('RedX needs the delivery area: look it up first.')
+      const request = auth(
+        HttpClientRequest.post(`${base}/parcel`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            customer_name: b.name,
+            customer_phone: phoneFor(b, 'RedX'),
+            delivery_area: b.area.areaName,
+            delivery_area_id: Number(areaId),
+            customer_address: [b.address, b.city].filter(Boolean).join(', '),
+            merchant_invoice_id: b.reference,
+            cash_collection_amount: String(Math.round(b.cashToCollect)),
+            // In grams, as RedX's parcel details show it.
+            parcel_weight: Math.max(1, Math.round(b.weightKg * 1000)),
+            value: String(Math.round(b.value ?? b.cashToCollect)),
+            ...(b.note ? { instruction: b.note } : {}),
+          }),
+        ),
+      )
+      const body = await runCourier(call('RedX', request, RedxCreated))
+      return { trackingNumber: body.tracking_id, status: 'pickup-pending' }
+    },
+    async track(trackingNumber) {
+      const request = auth(HttpClientRequest.get(`${base}/parcel/info/${encodeURIComponent(trackingNumber)}`))
+      const body = await runCourier(call('RedX', request, RedxInfo).pipe(retryCall('safe')))
+      return { status: body.parcel.status, stage: redxStage(body.parcel.status) }
+    },
+    async areas() {
+      const body = await runCourier(
+        call('RedX', auth(HttpClientRequest.get(`${base}/areas`)), RedxAreas).pipe(retryCall('safe')),
+      )
+      return body.areas.map((a) => ({ id: String(a.id), name: a.post_code ? `${a.name} (${a.post_code})` : a.name }))
+    },
+  }
+}
+
+// --- Shiprocket (India) ----------------------------------------------------------------------------
+
+export type ShiprocketCredentials = { email: string; password: string; pickupLocation: string }
+
+// The login answers with the JWT as `token`, valid for 10 days (Shiprocket's API docs).
+const ShiprocketToken = Schema.Struct({ token: Schema.String })
+const ShiprocketShipped = Schema.Struct({
+  status: Schema.optional(Schema.Unknown),
+  payload: Schema.optional(
+    Schema.Struct({
+      awb_code: Schema.optional(Schema.NullOr(Schema.Unknown)),
+      courier_name: Schema.optional(Schema.NullOr(Schema.String)),
+    }),
+  ),
+  message: Schema.optional(Schema.String),
+})
+const ShiprocketTrack = Schema.Struct({
+  tracking_data: Schema.Struct({
+    shipment_track: Schema.optional(Schema.Array(Schema.Struct({ current_status: Schema.optional(Schema.String) }))),
+    track_url: Schema.optional(Schema.String),
+  }),
+})
+
+const shiprocketTokens = new Map<string, { token: string; until: number }>()
+
+export function shiprocketStage(status: string): CourierStage {
+  const s = status.toLowerCase()
+  // "RTO Delivered" is the parcel back at the shop: a return, so it's checked before delivered.
+  if (s.includes('rto') || s.includes('return')) return 'returned'
+  if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
+  if (s.includes('cancel')) return 'cancelled'
+  if (s.includes('awb assigned') || s.includes('pickup')) return 'booked'
+  return 'moving'
+}
+
+export function shiprocket(creds: ShiprocketCredentials): CourierPlug {
+  const base = 'https://apiv2.shiprocket.in/v1/external'
+  const token = async () => {
+    const saved = shiprocketTokens.get(creds.email)
+    if (saved && saved.until > Date.now()) return saved.token
+    const request = HttpClientRequest.post(`${base}/auth/login`).pipe(
+      HttpClientRequest.bodyJsonUnsafe({ email: creds.email, password: creds.password }),
+    )
+    const body = await runCourier(call('Shiprocket', request, ShiprocketToken).pipe(retryCall('safe')))
+    // 10 days, renewed a day early.
+    shiprocketTokens.set(creds.email, { token: body.token, until: Date.now() + 9 * 86_400_000 })
+    return body.token
+  }
+  const authed = async (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(HttpClientRequest.setHeader('authorization', `Bearer ${await token()}`))
+  return {
+    id: 'shiprocket',
+    async book(b) {
+      if (!b.postcode || !b.state) throw new CourierError('Shiprocket needs the PIN code and state of the address.')
+      // The 10-digit number, without the 0 Indians dial at home (Shiprocket's examples: 9999998899).
+      const phone = phoneFor(b, 'Shiprocket').replace(/^0/, '')
+      const total = b.value ?? b.cashToCollect
+      const request = await authed(
+        // One call: makes the order, assigns a courier, asks for pickup and makes the label.
+        HttpClientRequest.post(`${base}/shipments/create/forward-shipment`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            order_id: b.reference,
+            order_date: new Date().toISOString().slice(0, 10),
+            billing_customer_name: b.name,
+            billing_address: b.address,
+            billing_city: b.city ?? '',
+            billing_state: b.state,
+            billing_country: 'India',
+            billing_pincode: b.postcode,
+            billing_phone: phone,
+            shipping_is_billing: true,
+            order_items: [{ name: b.description.slice(0, 250), sku: b.reference, units: 1, selling_price: total }],
+            payment_method: b.cashToCollect > 0 ? 'COD' : 'Prepaid',
+            sub_total: total,
+            weight: Math.max(0.1, b.weightKg),
+            length: 10,
+            breadth: 10,
+            height: 10,
+            pickup_location: creds.pickupLocation,
+          }),
+        ),
+      )
+      const body = await runCourier(call('Shiprocket', request, ShiprocketShipped))
+      const awb = body.payload?.awb_code
+      if (awb === undefined || awb === null || awb === '') {
+        throw new CourierError(`Shiprocket: ${body.message ?? 'no courier could take this order'}`)
+      }
+      return {
+        trackingNumber: String(awb),
+        status: `AWB Assigned${body.payload?.courier_name ? ` (${body.payload.courier_name})` : ''}`,
+      }
+    },
+    async track(trackingNumber) {
+      const request = await authed(
+        HttpClientRequest.get(`${base}/courier/track/awb/${encodeURIComponent(trackingNumber)}`),
+      )
+      const body = await runCourier(call('Shiprocket', request, ShiprocketTrack).pipe(retryCall('safe')))
+      const status = body.tracking_data.shipment_track?.[0]?.current_status ?? 'AWB Assigned'
+      return { status, stage: shiprocketStage(status) }
+    },
+  }
+}
+
 /** A plug for a courier with the owner's saved keys. */
 export function courierPlug(id: CourierId, creds: Record<string, string>, test: boolean): CourierPlug {
   if (id === 'pathao') return pathao(creds as PathaoCredentials, test)
   if (id === 'steadfast') return steadfast(creds as SteadfastCredentials)
+  if (id === 'redx') return redx(creds as RedxCredentials, test)
+  if (id === 'shiprocket') return shiprocket(creds as ShiprocketCredentials)
   return ncm(creds as NcmCredentials, test)
 }

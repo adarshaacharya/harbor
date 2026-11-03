@@ -41,6 +41,8 @@ export type DeliveryDetails = {
   weightKg?: number
   note?: string
   area?: Booking['area']
+  postcode?: string
+  state?: string
 }
 
 /** What a booking would send for an order, or why it can't be booked; read again right before booking. */
@@ -79,6 +81,7 @@ export async function deliveryFor(db: Db, orderId: string): Promise<Ready> {
       weightKg: 1,
       items: order.lines.reduce((n, l) => n + l.quantity, 0),
       description: order.lines.map((l) => `${l.quantity}× ${l.productName}`).join(', '),
+      value: order.total,
     } satisfies Booking,
   }
 }
@@ -103,6 +106,8 @@ export async function bookDelivery(
     ...(details.weightKg ? { weightKg: details.weightKg } : {}),
     ...(details.note ? { note: details.note } : {}),
     ...(details.area ? { area: details.area } : {}),
+    ...(details.postcode ? { postcode: details.postcode } : {}),
+    ...(details.state ? { state: details.state } : {}),
   })
   const label = COURIER_INFO[plug.id].label
   await fulfillOrder(db, orderId, actor, { courier: label, trackingNumber: booked.trackingNumber })

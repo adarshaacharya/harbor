@@ -2,7 +2,7 @@
  * Couriers the shop can book deliveries with from chat (packages/couriers holds each one's calls). What the app and
  * the settings page need: the name, where it works, the keys the owner pastes, and whether a booking needs an area.
  */
-export const COURIERS = ['pathao', 'steadfast', 'ncm'] as const
+export const COURIERS = ['pathao', 'steadfast', 'ncm', 'redx', 'shiprocket'] as const
 export type CourierId = (typeof COURIERS)[number]
 
 export type CourierInfo = {
@@ -13,6 +13,8 @@ export type CourierInfo = {
   fields: { name: string; label: string; secret?: boolean }[]
   /** none: the address is enough; optional: an area helps; required: pick one (a branch) before booking. */
   area: 'none' | 'optional' | 'required'
+  /** Address parts it needs that orders don't keep (India: PIN code and state), taken from the customer's address. */
+  needs?: ('postcode' | 'state')[]
   /** Has a test environment the owner can switch to. */
   testMode: boolean
   help: string
@@ -61,6 +63,31 @@ export const COURIER_INFO: Record<CourierId, CourierInfo> = {
     testMode: true,
     help: 'Nepal Can Move portal → API token. The pickup branch is where they collect from, like TINKUNE.',
     url: 'https://www.nepalcanmove.com',
+  },
+  redx: {
+    label: 'RedX',
+    description: 'Book and track deliveries across Bangladesh.',
+    countries: ['BD'],
+    fields: [{ name: 'token', label: 'API token', secret: true }],
+    area: 'required',
+    testMode: true,
+    help: 'RedX merchant panel → Developer API. Turn test mode on to use the sandbox token shown there.',
+    url: 'https://redx.com.bd/developer-api/',
+  },
+  shiprocket: {
+    label: 'Shiprocket',
+    description: 'Book deliveries across India with many couriers, and track them.',
+    countries: ['IN'],
+    fields: [
+      { name: 'email', label: 'API user email' },
+      { name: 'password', label: 'API user password', secret: true },
+      { name: 'pickupLocation', label: 'Pickup location name' },
+    ],
+    area: 'none',
+    needs: ['postcode', 'state'],
+    testMode: false,
+    help: 'Shiprocket → Settings → API → create an API user. The pickup location is the name saved under Pickup addresses. Bookings are real.',
+    url: 'https://app.shiprocket.in/api-user',
   },
 }
 

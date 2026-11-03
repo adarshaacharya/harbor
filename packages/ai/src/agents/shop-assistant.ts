@@ -41,6 +41,8 @@ import {
 import { countryPackFor } from '@omni/payments'
 import {
   type ApprovalCard,
+  COURIER_INFO,
+  COURIERS,
   formatMoney,
   parseCsv,
   playbookBody,
@@ -621,14 +623,15 @@ const orderAction = changeTool({
   },
 })
 
-const courierIds = ['pathao', 'steadfast', 'ncm'] as const
+const courierIds = COURIERS
 
 const findDeliveryArea = createTool({
   id: 'find-delivery-area',
   description:
     'The couriers the shop can book with, and a courier’s places to deliver to: Pathao has cities, then zones in a ' +
     'city (parentId = city id), then areas in a zone (parentId = zone id), all optional; Nepal Can Move needs a ' +
-    'branch. Use search to narrow by name. Steadfast needs none.',
+    'branch; RedX needs an area (its name shows the postcode). Use search to narrow by name. Steadfast and ' +
+    'Shiprocket need none (Shiprocket needs the PIN code and state instead).',
   inputSchema: z.object({
     courier: z.enum(courierIds).optional().describe('Leave out to list the couriers the shop has set up'),
     level: z.enum(['city', 'zone', 'area', 'branch']).optional(),
@@ -646,7 +649,10 @@ const findDeliveryArea = createTool({
     if (!plug) return { error: 'That courier isn’t set up: the owner adds its keys in Settings → Connectors' }
     if (!plug.areas) return { note: 'This courier needs no area: the address is enough.' }
     try {
-      const all = await plug.areas(level ?? (courier === 'ncm' ? 'branch' : 'city'), parentId)
+      const all = await plug.areas(
+        level ?? (courier === 'ncm' ? 'branch' : courier === 'redx' ? 'area' : 'city'),
+        parentId,
+      )
       const words = search?.toLowerCase().trim()
       const found = words ? all.filter((a) => a.name.toLowerCase().includes(words)) : all
       return { places: found.slice(0, 40), more: Math.max(0, found.length - 40) }
@@ -665,7 +671,10 @@ const bookDeliveryInput = z.object({
   cityId: z.string().optional(),
   zoneId: z.string().optional(),
   areaId: z.string().optional(),
+  areaName: z.string().optional().describe('RedX: the area’s name as find-delivery-area gave it'),
   branch: z.string().optional().describe('Nepal Can Move: the branch name from find-delivery-area'),
+  postcode: z.string().max(12).optional().describe('Shiprocket: the PIN code, from the customer’s address'),
+  state: z.string().max(60).optional().describe('Shiprocket: the state, from the customer’s address'),
 })
 
 async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<ChangeCheck> {
@@ -676,11 +685,17 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
   if (input.courier === 'ncm' && !input.branch?.trim()) {
     return { error: 'Nepal Can Move needs the branch nearest the customer: look it up with find-delivery-area' }
   }
+  if (input.courier === 'redx' && !(input.areaId && input.areaName)) {
+    return { error: 'RedX needs the customer’s area: look it up with find-delivery-area' }
+  }
+  if (input.courier === 'shiprocket' && !(input.postcode?.trim() && input.state?.trim())) {
+    return { error: 'Shiprocket needs the PIN code and state: take them from the customer’s address, or ask' }
+  }
   const ready = await deliveryFor(db(), order.id)
   if (ready.error !== undefined) return { error: ready.error }
   const { booking } = ready
   const money = (n: number) => formatMoney(n, ready.order.currency)
-  const label = { pathao: 'Pathao', steadfast: 'Steadfast', ncm: 'Nepal Can Move' }[input.courier]
+  const label = COURIER_INFO[input.courier].label
   return {
     card: {
       title: `Book order #${input.orderNumber} with ${label}?`,
@@ -691,6 +706,8 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
         { name: 'Cash to collect', to: booking.cashToCollect ? money(booking.cashToCollect) : 'Nothing (paid)' },
         { name: 'Parcel', to: `${booking.description} · ${input.weightKg ?? booking.weightKg} kg` },
         ...(input.branch ? [{ name: 'Branch', to: input.branch }] : []),
+        ...(input.areaName ? [{ name: 'Area', to: input.areaName }] : []),
+        ...(input.postcode ? [{ name: 'PIN code, state', to: `${input.postcode}, ${input.state ?? ''}` }] : []),
       ],
       notes: [
         input.note ? `Note for the rider: ${input.note}` : '',
@@ -721,7 +738,15 @@ const bookDeliveryTool = changeTool({
         {
           weightKg: input.weightKg,
           note: input.note,
-          area: { cityId: input.cityId, zoneId: input.zoneId, areaId: input.areaId, branch: input.branch },
+          area: {
+            cityId: input.cityId,
+            zoneId: input.zoneId,
+            areaId: input.areaId,
+            areaName: input.areaName,
+            branch: input.branch,
+          },
+          postcode: input.postcode,
+          state: input.state,
         },
         who(context),
       )

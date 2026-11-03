@@ -20,7 +20,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   })
 }) as typeof fetch
 
-const { CourierError, ncm, pathao, steadfast } = await import('../src/index.ts')
+const { CourierError, ncm, pathao, redx, shiprocket, steadfast } = await import('../src/index.ts')
 
 const given = (...next: Reply[]) => {
   replies = next
@@ -210,6 +210,95 @@ const n = ncm({ token: 'ncmtoken', pickupBranch: 'TINKUNE' }, true)
   given({ body: [{ name: 'POKHARA', code: 'PKR' }, { name: 'TINKUNE' }] })
   const r = await outcome(n.areas?.('branch') ?? Promise.resolve([]))
   check('Nepal Can Move branches by name', r.value?.map((b) => b.name).join() === 'POKHARA,TINKUNE', JSON.stringify(r))
+}
+
+const rx = redx({ token: 'rxjwt' }, true)
+{
+  given({ body: {} })
+  const r = await outcome(rx.book(bd))
+  check('RedX without an area: asks for one, nothing sent', r.error instanceof CourierError && calls.length === 0)
+}
+{
+  given({ body: { tracking_id: '20A312THJDJ8' } })
+  const r = await outcome(
+    rx.book({ ...bd, weightKg: 0.5, value: 1800, area: { areaId: '2', areaName: 'Dhanmondi (1209)' } }),
+  )
+  const sent = json(0)
+  check(
+    'RedX: token header, area id and name, weight in grams, cash and value as text',
+    calls[0]?.url === 'https://sandbox.redx.com.bd/v1.0.0-beta/parcel' &&
+      calls[0]?.headers.get('api-access-token') === 'Bearer rxjwt' &&
+      sent.delivery_area_id === 2 &&
+      sent.delivery_area === 'Dhanmondi (1209)' &&
+      sent.parcel_weight === 500 &&
+      sent.cash_collection_amount === '1800' &&
+      sent.value === '1800' &&
+      sent.customer_phone === '01712345678' &&
+      r.value?.trackingNumber === '20A312THJDJ8',
+    JSON.stringify({ sent, r }),
+  )
+}
+{
+  given({ body: { parcel: { status: 'delivered' } } })
+  const r = await outcome(rx.track('20A312THJDJ8'))
+  check('RedX delivered: delivered', r.value?.stage === 'delivered', JSON.stringify(r))
+}
+{
+  given({ body: { areas: [{ id: 2, name: 'Dhanmondi', post_code: 1209, division_name: 'Dhaka', zone_id: 1 }] } })
+  const r = await outcome(rx.areas?.('area') ?? Promise.resolve([]))
+  check(
+    'RedX areas with their postcode',
+    r.value?.[0]?.name === 'Dhanmondi (1209)' && r.value[0].id === '2',
+    JSON.stringify(r),
+  )
+}
+
+const sr = shiprocket({ email: 'api@shop.in', password: 'pw', pickupLocation: 'Home' })
+const india = { ...booking, phone: '+919812345678', country: 'IN', city: 'Pune', value: 1800 }
+{
+  given({ body: {} })
+  const r = await outcome(sr.book(india))
+  check(
+    'Shiprocket without PIN code and state: asks for them, nothing sent',
+    r.error instanceof CourierError && calls.length === 0,
+  )
+}
+{
+  given(
+    { body: { token: 'srjwt' } },
+    {
+      body: { status: 1, payload: { awb_code: '14326421307048', courier_name: 'Xpressbees 5kg', order_id: 222521420 } },
+    },
+  )
+  const r = await outcome(sr.book({ ...india, postcode: '411001', state: 'Maharashtra' }))
+  const sent = json(1)
+  check(
+    'Shiprocket: login token, one-call shipment with PIN, state, COD and the pickup location, its AWB back',
+    calls[0]?.url.endsWith('/v1/external/auth/login') &&
+      calls[1]?.url.endsWith('/v1/external/shipments/create/forward-shipment') &&
+      calls[1]?.headers.get('authorization') === 'Bearer srjwt' &&
+      sent.billing_pincode === '411001' &&
+      sent.billing_state === 'Maharashtra' &&
+      sent.payment_method === 'COD' &&
+      sent.pickup_location === 'Home' &&
+      sent.billing_phone === '9812345678' &&
+      r.value?.trackingNumber === '14326421307048',
+    JSON.stringify({ sent, r }),
+  )
+}
+{
+  given({ body: { status: 0, message: 'No courier serviceable for this pincode' } })
+  const r = await outcome(sr.book({ ...india, postcode: '000000', state: 'Maharashtra' }))
+  check(
+    'Shiprocket can’t place it: its reason comes through',
+    r.error?.message === 'Shiprocket: No courier serviceable for this pincode',
+    r.error?.message,
+  )
+}
+{
+  given({ body: { tracking_data: { track_status: 1, shipment_track: [{ current_status: 'RTO Delivered' }] } } })
+  const r = await outcome(sr.track('14326421307048'))
+  check('Shiprocket RTO: returned, not delivered', r.value?.stage === 'returned', JSON.stringify(r))
 }
 
 console.log(`\n${passed}/${total} passed`)
