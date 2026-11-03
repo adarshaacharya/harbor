@@ -13,6 +13,7 @@ import {
   aiLimitCached,
   aiOn,
   and,
+  chatOverLimit,
   contactIdentities,
   conversations,
   type Db,
@@ -88,6 +89,17 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       conversationId,
       'ai-limit',
       'The sales agent reached its monthly limit, so a person needs to reply.',
+    )
+  }
+
+  // One chat can't run up the bill: past its daily AI budget it goes to a person.
+  const overChat = await chatOverLimit(db, conversationId)
+  if (overChat) {
+    return handOver(
+      db,
+      conversationId,
+      'chat-limit',
+      `This chat used its AI budget for today ($${overChat.limit.toFixed(2)}), so a person needs to reply.`,
     )
   }
 

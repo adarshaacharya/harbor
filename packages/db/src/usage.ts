@@ -58,6 +58,7 @@ export async function aiMonthStatus(db: Db, settings?: AiSettingsRow): Promise<A
     atLimit: s.atLimit,
     limitReplies: s.limitReplies,
     paused: limit !== null && s.atLimit === 'pause' && row.spent >= limit,
+    chatLimit: s.chatDailyLimit,
     month: row.month,
   }
 }
@@ -97,13 +98,31 @@ const passedLevels = (spent: number, limit: number) => AI_LIMIT_ALERTS.filter((l
  * Saves the limit. Levels the new limit is already past count as sent, so raising or lowering it mid-month
  * doesn't set off alerts for spend that already happened.
  */
-export async function saveAiLimit(db: Db, values: Pick<AiSettingsRow, 'monthlyLimit' | 'atLimit' | 'limitReplies'>) {
+export async function saveAiLimit(
+  db: Db,
+  values: Pick<AiSettingsRow, 'monthlyLimit' | 'atLimit' | 'limitReplies'> & { chatDailyLimit?: number | null },
+) {
   const status = await aiMonthStatus(db)
   const sent = values.monthlyLimit ? passedLevels(status.spent, values.monthlyLimit) : []
   await getAiSettings(db)
   await db.update(aiSettings).set({ ...values, usageAlerts: { month: status.month, sent } })
   clearAiSettingsCache()
   clearAiLimitCache()
+}
+
+/**
+ * The chat's AI spend in the last 24 hours when it has reached the shop's per-chat cap, or null while it's under
+ * it (or there is no cap). Stops one stuck loop or abusive chat from running up the month's bill.
+ */
+export async function chatOverLimit(db: Db, conversationId: string): Promise<{ spent: number; limit: number } | null> {
+  const { chatDailyLimit: limit } = await getAiSettings(db)
+  if (limit === null || limit === undefined) return null
+  const { rows } = await db.execute<{ spent: number }>(sql`
+    ${withPrices}
+    select coalesce(sum(${cost}), 0)::float8 as spent from ai_usage u, p
+    where u.conversation_id = ${conversationId} and u.created_at > now() - interval '24 hours'`)
+  const spent = rows[0]?.spent ?? 0
+  return spent >= limit ? { spent, limit } : null
 }
 
 /**

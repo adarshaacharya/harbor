@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "chat_daily_limit" double precision DEFAULT 1;

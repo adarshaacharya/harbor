@@ -780,6 +780,8 @@ export const aiSettings = pgTable('ai_settings', {
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
   permissions: jsonb('permissions').$type<AiPermissions>(),
   /** Monthly AI spend limit in US dollars; null = no limit. */
+  /** USD of AI per chat in 24 hours; past it the chat goes to a person. Null: no per-chat cap. */
+  chatDailyLimit: doublePrecision('chat_daily_limit').default(1),
   monthlyLimit: doublePrecision('monthly_limit'),
   atLimit: text('at_limit').$type<AiLimitAction>().notNull().default('pause'),
   limitReplies: text('limit_replies').$type<AiLimitReplies>().notNull().default('keep'),

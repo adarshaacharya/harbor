@@ -4,6 +4,7 @@ import {
   aiLimitCached,
   aiOn,
   and,
+  chatOverLimit,
   contacts,
   conversations,
   type Db,
@@ -245,6 +246,10 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
   if ((await aiLimitCached(db)).paused) {
     await addGoalEvent(db, goal.id, 'waiting', 'Paused: the shop reached its monthly AI limit')
     return later(new Date(Date.now() + goal.gapHours * HOUR))
+  }
+  if (await chatOverLimit(db, conversation.id)) {
+    await addGoalEvent(db, goal.id, 'waiting', 'Paused: this chat used its AI budget for today')
+    return later(new Date(Date.now() + 24 * HOUR))
   }
   const windowed = WINDOWED_CHANNELS.includes(channel)
   if (windowed && conversation.windowExpiresAt && conversation.windowExpiresAt < new Date()) {

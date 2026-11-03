@@ -757,6 +757,13 @@
       "when": 1793734305549,
       "tag": "0107_goal_below_price",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1793735877170,
+      "tag": "0108_chat_daily_limit",
+      "breakpoints": true
     }
   ]
 }

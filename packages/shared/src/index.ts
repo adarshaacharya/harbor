@@ -1773,6 +1773,7 @@ export const aiLimitBody = z.object({
   monthlyLimit: z.number().positive().max(1_000_000).nullable(),
   atLimit: z.enum(['warn', 'pause']),
   limitReplies: z.enum(['keep', 'handover']),
+  chatDailyLimit: z.number().positive().max(10_000).nullable().optional(),
 })
 export type AiLimitBody = z.infer<typeof aiLimitBody>
 
@@ -1798,6 +1799,8 @@ export type AiMonthStatus = {
   limitReplies: AiLimitReplies
   /** The limit is reached and the extras are paused. */
   paused: boolean
+  /** USD of AI one chat may use in 24 hours before it goes to a person; null for no cap. */
+  chatLimit: number | null
 }
 
 export type AiUsageLine = { key: string; label: string; cost: number; calls: number; tokens: number }
@@ -2787,6 +2790,8 @@ export const HANDOVER_KINDS = [
   'approval-expired',
   /** Too many wrong tries opening an order by number and phone. */
   'order-check',
+  /** The chat used its AI budget for the day (a stuck loop or an abusive chat can't run up the bill). */
+  'chat-limit',
 ] as const
 export type HandoverKind = (typeof HANDOVER_KINDS)[number]
 
@@ -3741,6 +3746,7 @@ export const HANDOVER_LABELS: Record<HandoverKind, string> = {
   'ai-limit': 'Monthly AI limit reached',
   'approval-expired': 'Draft not approved in time',
   'order-check': 'Order lookup failed',
+  'chat-limit': 'Chat reached its daily AI budget',
 }
 
 /** One line of the shop's security log. */
