@@ -56,7 +56,18 @@ const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => (
   createdAt: row.createdAt.toISOString(),
   chats30d: stats?.chats30d ?? 0,
   lastMessageAt: stats?.lastMessageAt ? new Date(stats.lastMessageAt).toISOString() : null,
+  problem: problemOf(row),
 })
+
+/** A connected channel that can't work right now: a Meta account that failed to send, a mailbox that can't sign in. */
+function problemOf(row: typeof inboxes.$inferSelect): string | null {
+  if (row.channel === 'email') {
+    const { passwordEncrypted, lastError } = row.config as EmailInboxConfig
+    return passwordEncrypted && lastError ? lastError : null
+  }
+  const config = row.config as MetaInboxConfig
+  return config.disconnectedAt ? null : (config.problem?.message ?? null)
+}
 
 export function inboxRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
@@ -167,7 +178,7 @@ export function inboxRoutes({ db }: { db: Db }) {
       const [row] = existing
         ? await db
             .update(inboxes)
-            .set({ config: { ...existing.config, ...config, disconnectedAt: undefined } })
+            .set({ config: { ...existing.config, ...config, disconnectedAt: undefined, problem: undefined } })
             .where(eq(inboxes.id, existing.id))
             .returning()
         : await db.insert(inboxes).values({ channel, name, externalAccountId: accountId, config }).returning()

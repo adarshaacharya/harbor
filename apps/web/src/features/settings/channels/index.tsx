@@ -493,9 +493,11 @@ function ChannelRow({
     ? `last message ${formatDistanceToNowStrict(new Date(inbox.lastMessageAt), { addSuffix: true })}`
     : 'no messages yet'
   const health: { tone: 'ok' | 'off' | 'error'; text: string } = metaAccount
-    ? metaAccount.connected
-      ? { tone: 'ok', text: `Connected · token …${metaAccount.tokenHint} · ${lastMessage}` }
-      : { tone: 'error', text: 'No access token: replies cannot be sent' }
+    ? inbox.problem
+      ? { tone: 'error', text: `Can’t send · ${inbox.problem}` }
+      : metaAccount.connected
+        ? { tone: 'ok', text: `Connected · token …${metaAccount.tokenHint} · ${lastMessage}` }
+        : { tone: 'error', text: 'No access token: replies cannot be sent' }
     : !email
       ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
       : !email.connected
@@ -559,7 +561,11 @@ function ChannelRow({
       )}
       {metaAccount && canEdit && (
         <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">
-          <Button variant="outline" size="sm" onClick={() => onConnect(inbox.channel as MetaChannel)}>
+          <Button
+            variant={inbox.problem ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => onConnect(inbox.channel as MetaChannel)}
+          >
             {metaAccount.connected ? 'Update token' : 'Add access token'}
           </Button>
           {metaAccount.connected && (

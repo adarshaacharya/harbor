@@ -47,13 +47,19 @@ function RailItem({
       >
         {Icon && <Icon className="size-4.5" />}
         {badge ? (
-          <span className="absolute -end-0.5 -top-0.75 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums ring-2 ring-sidebar">
+          <span
+            className={cn(
+              'absolute -end-0.5 -top-0.75 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums ring-2 ring-sidebar',
+              // A problem turns the count red rather than hiding it.
+              source?.problem ? 'bg-destructive text-white' : 'bg-primary text-primary-foreground',
+            )}
+          >
             {badge > 99 ? '99+' : badge}
             <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>
           </span>
         ) : source?.problem ? (
           <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-destructive ring-2 ring-sidebar">
-            <span className="sr-only">Sync problem</span>
+            <span className="sr-only">Problem</span>
           </span>
         ) : live ? (
           <span className="absolute end-0.5 top-0.5 flex size-2" title="An agent is working">
@@ -61,7 +67,7 @@ function RailItem({
             <span className="relative size-2 rounded-full bg-success ring-2 ring-sidebar" />
           </span>
         ) : null}
-        {source && (
+        {source?.logo && (
           <img
             src={source.logo}
             alt=""

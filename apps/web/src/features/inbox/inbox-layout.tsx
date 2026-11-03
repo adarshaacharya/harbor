@@ -19,7 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRealtimeStatus } from '@/context/realtime-provider'
 import { useAgents } from '@/features/agents/use-agents'
-import { conversationCountsQuery, conversationListQuery, labelsQuery } from '@/lib/api'
+import { conversationCountsQuery, conversationListQuery, inboxesQuery, labelsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { InboxSearch } from '@/routes/_authenticated/inbox/route'
 import { ContactAvatar, channelMeta, contactLabel, shortTime } from './channel'
@@ -103,6 +103,7 @@ export function InboxLayout() {
           )}
           <FilterMenu search={search} onChange={setSearch} activeCount={activeFilters} />
         </header>
+        <BrokenChannels />
 
         <div className="flex shrink-0 flex-col gap-2 border-b p-2">
           <div role="tablist" aria-label="Views" className="flex gap-1">
@@ -449,6 +450,29 @@ export function InboxEmptyState() {
           <EmptyDescription>Chats marked “Needs you” are waiting for a person.</EmptyDescription>
         </EmptyHeader>
       </Empty>
+    </div>
+  )
+}
+
+/** A channel that can't send: one line above the list, so replies don't quietly pile up unsent. */
+function BrokenChannels() {
+  const { data: inboxes = [] } = useQuery(inboxesQuery)
+  const broken = inboxes.filter((i) => i.problem)
+  if (broken.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1 border-b bg-destructive/[0.06] px-3 py-2 text-[13px]">
+      {broken.map((i) => (
+        <p key={i.id} className="flex items-start gap-2 text-destructive">
+          <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-destructive" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{channelMeta[i.channel].label} can’t send replies.</span>{' '}
+            <span className="line-clamp-2 text-destructive/80">{i.problem}</span>
+          </span>
+          <Link to="/settings/channels" className="shrink-0 font-medium underline underline-offset-2">
+            Fix
+          </Link>
+        </p>
+      ))}
     </div>
   )
 }

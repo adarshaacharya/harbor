@@ -169,6 +169,25 @@ async function emailThread(db: Db, conversationId: string, messageId: string) {
 }
 
 /** Delivers one pending outbound message through its channel. */
+/** A send failed because the account can't send: the channel shows why, and Inbox gets a red dot. */
+async function markBroken(db: Db, inbox: typeof inboxes.$inferSelect, message: string) {
+  if (inbox.channel === 'email') return // the mailbox check keeps its own lastError
+  const problem = { message, at: new Date().toISOString() }
+  await db
+    .update(inboxes)
+    .set({ config: sql`${inboxes.config} || ${JSON.stringify({ problem })}::jsonb` })
+    .where(eq(inboxes.id, inbox.id))
+}
+
+/** A send worked, so an earlier problem is over. */
+async function markWorking(db: Db, inbox: typeof inboxes.$inferSelect) {
+  if (!('problem' in inbox.config)) return
+  await db
+    .update(inboxes)
+    .set({ config: sql`${inboxes.config} - 'problem'` })
+    .where(eq(inboxes.id, inbox.id))
+}
+
 export async function processSend(db: Db, adapters: Adapters, messageId: string) {
   const [row] = await db
     .select({ message: messages, inbox: inboxes, conversation: conversations })
@@ -234,6 +253,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
       if (!adapter.sendTemplate) throw new Error(`${row.inbox.channel} does not support templates`)
       const { externalId } = await adapter.sendTemplate({ ...target, ...template })
       await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
+      await markWorking(db, row.inbox)
       return
     }
     const { content, attachments } = row.message
@@ -245,6 +265,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
         .update(messages)
         .set({ status: 'sent', externalId: shown.externalId, error: null })
         .where(eq(messages.id, messageId))
+      await markWorking(db, row.inbox)
       return
     }
     const files = adapter.sendMedia ? attachments.filter((a) => a.url) : []
@@ -269,8 +290,10 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
     // Clients that read files back themselves (the widget) still need an id for an image-only message.
     if (!externalId) externalId = (await adapter.sendText({ ...target, text: content })).externalId
     await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
+    await markWorking(db, row.inbox)
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
+    if (err instanceof ChannelError && err.accountBroken) await markBroken(db, row.inbox, error)
     if (err instanceof ChannelError && err.permanent) {
       await db.update(messages).set({ status: 'failed', error }).where(eq(messages.id, messageId))
       return

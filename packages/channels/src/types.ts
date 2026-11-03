@@ -7,10 +7,20 @@ export class ChannelError extends Error {
   constructor(
     message: string,
     readonly permanent: boolean,
+    /** The account itself can't send (expired token, missing permission, restricted): every message would fail. */
+    readonly accountBroken = false,
   ) {
     super(message)
   }
 }
+
+/**
+ * Meta error codes that mean the whole account or token is broken rather than one message: expired or invalid
+ * token (0, 190), missing permission (3, 10, 200–299, 131005), restricted or disabled account (368, 131031) and
+ * billing (131042). From developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes.
+ */
+export const metaAccountBroken = (code: number | undefined) =>
+  code !== undefined && ([0, 190, 3, 10, 131005, 368, 131031, 131042].includes(code) || (code >= 200 && code <= 299))
 
 export type InboundMessage = {
   kind: 'message'

@@ -984,6 +984,8 @@ export type InboxItem = {
   /** Conversations with a message in the last 30 days. */
   chats30d: number
   lastMessageAt: string | null
+  /** Why this channel can't send or receive right now, in a line; null when it works. */
+  problem: string | null
 }
 
 export const updateInboxBody = z
@@ -1996,6 +1998,8 @@ export type MetaInboxConfig = {
   connectedAt?: string
   /** Set by Disconnect: nothing is sent from this account, not even with the .env token. */
   disconnectedAt?: string
+  /** Set when sending failed because the account can't send (expired token, missing permission); cleared on a send. */
+  problem?: { message: string; at: string }
 }
 
 /** The parts the browser may see. */

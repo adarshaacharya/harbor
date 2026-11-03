@@ -19,3 +19,7 @@ The first time anyone opens a fresh install, setup starts. It takes about ten mi
 10. **Go live.** Turn on AI replies. You can switch them off any time.
 
 Each step counts as done from real data, so anything you set up in Settings counts too. The preview beside each step shows what customers will see.
+
+## When a channel stops working
+
+If WhatsApp, Instagram or Messenger can't send (an expired access token, a removed permission, a restricted account) or a mailbox can't sign in, **Inbox** gets a red dot, the inbox shows which channel and why, and **Fix** opens **Settings → Channels**. Update the token there; the warning clears with the next reply that goes out.

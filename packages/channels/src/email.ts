@@ -244,7 +244,8 @@ export function createEmailAdapter(options: { account: (accountId: string) => Pr
     } catch (err) {
       const code = (err as { responseCode?: number }).responseCode ?? 0
       // 5xx is a refusal (bad address, auth); 4xx and network errors are worth retrying.
-      throw new ChannelError(friendly(err, 'SMTP'), code >= 500 || (err as { code?: string }).code === 'EAUTH')
+      const login = (err as { code?: string }).code === 'EAUTH'
+      throw new ChannelError(friendly(err, 'SMTP'), code >= 500 || login, login)
     }
     return { externalId: messageId }
   }

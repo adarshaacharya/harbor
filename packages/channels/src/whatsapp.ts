@@ -5,6 +5,7 @@ import {
   type ChannelAdapter,
   ChannelError,
   type InboundEvent,
+  metaAccountBroken,
   type OutboundCards,
   type OutboundMedia,
   type OutboundTemplate,
@@ -315,11 +316,15 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       ...init,
       headers: { Authorization: `Bearer ${token()}`, ...init.headers },
     })
-    const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
+    const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } }
     if (!res.ok) {
       // 4xx means WhatsApp refused this message (bad number, closed window, unknown template); retrying won't help.
       const permanent = res.status >= 400 && res.status < 500 && res.status !== 429
-      throw new ChannelError(`WhatsApp: ${body.error?.message ?? `request failed (${res.status})`}`, permanent)
+      throw new ChannelError(
+        `WhatsApp: ${body.error?.message ?? `request failed (${res.status})`}`,
+        permanent,
+        metaAccountBroken(body.error?.code),
+      )
     }
     return body
   }

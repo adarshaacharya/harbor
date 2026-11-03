@@ -5,6 +5,7 @@ import {
   ChannelError,
   type InboundComment,
   type InboundEvent,
+  metaAccountBroken,
   type OutboundMedia,
   type OutboundText,
 } from './types.ts'
@@ -137,11 +138,15 @@ export function createMetaMessagingAdapter(
       ...init,
       headers: { Authorization: `Bearer ${token()}`, ...init.headers },
     })
-    const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
+    const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } }
     if (!res.ok) {
       const permanent = res.status >= 400 && res.status < 500 && res.status !== 429
       const label = channel === 'messenger' ? 'Messenger' : 'Instagram'
-      throw new ChannelError(`${label}: ${body.error?.message ?? `request failed (${res.status})`}`, permanent)
+      throw new ChannelError(
+        `${label}: ${body.error?.message ?? `request failed (${res.status})`}`,
+        permanent,
+        metaAccountBroken(body.error?.code),
+      )
     }
     return body
   }

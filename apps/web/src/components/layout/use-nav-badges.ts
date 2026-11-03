@@ -3,7 +3,14 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import sheetsLogo from '@/assets/brands/google-sheets.svg'
 import shopifyLogo from '@/assets/brands/shopify.svg'
 import wooLogo from '@/assets/brands/woocommerce.svg'
-import { agentsQuery, catalogSourceQuery, conversationCountsQuery, orderCountsQuery } from '@/lib/api'
+import { agentsQuery, catalogSourceQuery, conversationCountsQuery, inboxesQuery, orderCountsQuery } from '@/lib/api'
+
+const CHANNEL_NAMES: Record<string, string> = {
+  whatsapp: 'WhatsApp',
+  messenger: 'Messenger',
+  instagram: 'Instagram',
+  email: 'Email',
+}
 
 /** Unread conversations next to Inbox, orders waiting for approval next to Orders. */
 export function useNavBadges(): Record<string, number> {
@@ -22,7 +29,7 @@ export function useNavLive(): Record<string, boolean> {
 }
 
 /** Where a nav section's data comes from, when it's outside the app: its logo, one line, and whether it's broken. */
-export type NavSource = { logo: string; tip: string; problem: boolean }
+export type NavSource = { logo?: string; tip: string; problem: boolean }
 
 const SOURCES = {
   shopify: { logo: shopifyLogo, name: 'Shopify' },
@@ -34,8 +41,19 @@ const SOURCES = {
 /** Products from a store or sheet: its logo next to Products, and a red dot when syncing is broken. */
 export function useNavSources(): Record<string, NavSource> {
   const { data } = useQuery(catalogSourceQuery)
+  const { data: inboxes = [] } = useQuery(inboxesQuery)
+  // A channel that can't send: a red dot on Inbox, saying which and why.
+  const broken = inboxes.filter((i) => i.problem)
+  const inbox: Record<string, NavSource> = broken.length
+    ? {
+        '/inbox': {
+          tip: broken.map((i) => `${CHANNEL_NAMES[i.channel] ?? i.channel} can’t send: ${i.problem}`).join(' · '),
+          problem: true,
+        },
+      }
+    : {}
   const source = data?.source
-  if (!source) return {}
+  if (!source) return inbox
   const { logo, name } = SOURCES[source.kind]
   const mismatch = data.currencyMismatch
   const tip = source.lastError
@@ -43,5 +61,5 @@ export function useNavSources(): Record<string, NavSource> {
     : mismatch
       ? `${name} prices are in ${mismatch.catalogue}, your shop in ${mismatch.shop}`
       : `From ${name}${source.lastSyncAt ? ` · synced ${formatDistanceToNowStrict(new Date(source.lastSyncAt))} ago` : ''}`
-  return { '/products': { logo, tip, problem: Boolean(source.lastError || mismatch) } }
+  return { ...inbox, '/products': { logo, tip, problem: Boolean(source.lastError || mismatch) } }
 }
