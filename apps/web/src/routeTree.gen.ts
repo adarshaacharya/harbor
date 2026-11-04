@@ -30,8 +30,7 @@ import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentsAgentIdRouteImport } from './routes/_authenticated/agents/$agentId'
 import { Route as AuthenticatedAiDayIndexRouteImport } from './routes/_authenticated/ai-day/index'
 import { Route as AuthenticatedAutopilotIndexRouteImport } from './routes/_authenticated/autopilot/index'
-import { Route as AuthenticatedAutopilotRoutineIdRouteImport } from './routes/_authenticated/autopilot/$routineId'
-import { Route as AuthenticatedAutopilotNewRouteImport } from './routes/_authenticated/autopilot/new'
+import { Route as AuthenticatedAutopilotSplatRouteImport } from './routes/_authenticated/autopilot/$'
 import { Route as AuthenticatedBroadcastsIndexRouteImport } from './routes/_authenticated/broadcasts/index'
 import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authenticated/customers/index'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
@@ -44,6 +43,9 @@ import { Route as AuthenticatedProductsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedProductsProductIdRouteImport } from './routes/_authenticated/products/$productId'
 import { Route as AuthenticatedProductsNewRouteImport } from './routes/_authenticated/products/new'
 import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authenticated/reports/index'
+import { Route as AuthenticatedRoutinesIndexRouteImport } from './routes/_authenticated/routines/index'
+import { Route as AuthenticatedRoutinesRoutineIdRouteImport } from './routes/_authenticated/routines/$routineId'
+import { Route as AuthenticatedRoutinesNewRouteImport } from './routes/_authenticated/routines/new'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedSettingsAgentsRouteImport } from './routes/_authenticated/settings/agents'
 import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authenticated/settings/ai'
@@ -78,7 +80,7 @@ import { Route as AuthenticatedSettingsConnectorsSheetRouteImport } from './rout
 import { Route as AuthenticatedSettingsConnectorsShopifyRouteImport } from './routes/_authenticated/settings/connectors/shopify'
 import { Route as AuthenticatedSettingsConnectorsWoocommerceRouteImport } from './routes/_authenticated/settings/connectors/woocommerce'
 import { Route as AuthenticatedAgentsAgentIdEventsNewRouteImport } from './routes/_authenticated/agents/$agentId_.events.new'
-import { Route as AuthenticatedAutopilotRoutineIdRunsRunIdRouteImport } from './routes/_authenticated/autopilot/$routineId_.runs.$runId'
+import { Route as AuthenticatedRoutinesRoutineIdRunsRunIdRouteImport } from './routes/_authenticated/routines/$routineId_.runs.$runId'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -188,16 +190,10 @@ const AuthenticatedAutopilotIndexRoute =
     path: '/autopilot/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAutopilotRoutineIdRoute =
-  AuthenticatedAutopilotRoutineIdRouteImport.update({
-    id: '/autopilot/$routineId',
-    path: '/autopilot/$routineId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAutopilotNewRoute =
-  AuthenticatedAutopilotNewRouteImport.update({
-    id: '/autopilot/new',
-    path: '/autopilot/new',
+const AuthenticatedAutopilotSplatRoute =
+  AuthenticatedAutopilotSplatRouteImport.update({
+    id: '/autopilot/$',
+    path: '/autopilot/$',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedBroadcastsIndexRoute =
@@ -267,6 +263,24 @@ const AuthenticatedReportsIndexRoute =
   AuthenticatedReportsIndexRouteImport.update({
     id: '/reports/',
     path: '/reports/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRoutinesIndexRoute =
+  AuthenticatedRoutinesIndexRouteImport.update({
+    id: '/routines/',
+    path: '/routines/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRoutinesRoutineIdRoute =
+  AuthenticatedRoutinesRoutineIdRouteImport.update({
+    id: '/routines/$routineId',
+    path: '/routines/$routineId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRoutinesNewRoute =
+  AuthenticatedRoutinesNewRouteImport.update({
+    id: '/routines/new',
+    path: '/routines/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSettingsIndexRoute =
@@ -471,10 +485,10 @@ const AuthenticatedAgentsAgentIdEventsNewRoute =
     path: '/agents/$agentId/events/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAutopilotRoutineIdRunsRunIdRoute =
-  AuthenticatedAutopilotRoutineIdRunsRunIdRouteImport.update({
-    id: '/autopilot/$routineId_/runs/$runId',
-    path: '/autopilot/$routineId/runs/$runId',
+const AuthenticatedRoutinesRoutineIdRunsRunIdRoute =
+  AuthenticatedRoutinesRoutineIdRunsRunIdRouteImport.update({
+    id: '/routines/$routineId_/runs/$runId',
+    path: '/routines/$routineId/runs/$runId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
@@ -496,12 +510,13 @@ export interface FileRoutesByFullPath {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
-  '/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
-  '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
+  '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/products/new': typeof AuthenticatedProductsNewRoute
+  '/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
+  '/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-apps': typeof AuthenticatedSettingsAiAppsRoute
@@ -537,6 +552,7 @@ export interface FileRoutesByFullPath {
   '/posts/': typeof AuthenticatedPostsIndexRoute
   '/products/': typeof AuthenticatedProductsIndexRoute
   '/reports/': typeof AuthenticatedReportsIndexRoute
+  '/routines/': typeof AuthenticatedRoutinesIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/skills/': typeof AuthenticatedSkillsIndexRoute
   '/train/': typeof AuthenticatedTrainIndexRoute
@@ -547,7 +563,7 @@ export interface FileRoutesByFullPath {
   '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
   '/agents/$agentId/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
-  '/autopilot/$routineId/runs/$runId': typeof AuthenticatedAutopilotRoutineIdRunsRunIdRoute
+  '/routines/$routineId/runs/$runId': typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
 export interface FileRoutesByTo {
   '/connect': typeof authConnectRoute
@@ -565,12 +581,13 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
-  '/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
-  '/autopilot/new': typeof AuthenticatedAutopilotNewRoute
+  '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/products/new': typeof AuthenticatedProductsNewRoute
+  '/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
+  '/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-apps': typeof AuthenticatedSettingsAiAppsRoute
@@ -606,6 +623,7 @@ export interface FileRoutesByTo {
   '/posts': typeof AuthenticatedPostsIndexRoute
   '/products': typeof AuthenticatedProductsIndexRoute
   '/reports': typeof AuthenticatedReportsIndexRoute
+  '/routines': typeof AuthenticatedRoutinesIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/skills': typeof AuthenticatedSkillsIndexRoute
   '/train': typeof AuthenticatedTrainIndexRoute
@@ -616,7 +634,7 @@ export interface FileRoutesByTo {
   '/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/settings/connectors': typeof AuthenticatedSettingsConnectorsIndexRoute
   '/agents/$agentId/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
-  '/autopilot/$routineId/runs/$runId': typeof AuthenticatedAutopilotRoutineIdRunsRunIdRoute
+  '/routines/$routineId/runs/$runId': typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -638,12 +656,13 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
-  '/_authenticated/autopilot/$routineId': typeof AuthenticatedAutopilotRoutineIdRoute
-  '/_authenticated/autopilot/new': typeof AuthenticatedAutopilotNewRoute
+  '/_authenticated/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/_authenticated/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/_authenticated/products/new': typeof AuthenticatedProductsNewRoute
+  '/_authenticated/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
+  '/_authenticated/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
   '/_authenticated/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/_authenticated/settings/ai-apps': typeof AuthenticatedSettingsAiAppsRoute
@@ -679,6 +698,7 @@ export interface FileRoutesById {
   '/_authenticated/posts/': typeof AuthenticatedPostsIndexRoute
   '/_authenticated/products/': typeof AuthenticatedProductsIndexRoute
   '/_authenticated/reports/': typeof AuthenticatedReportsIndexRoute
+  '/_authenticated/routines/': typeof AuthenticatedRoutinesIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/skills/': typeof AuthenticatedSkillsIndexRoute
   '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
@@ -689,7 +709,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/connectors/woocommerce': typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   '/_authenticated/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
   '/_authenticated/agents/$agentId_/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
-  '/_authenticated/autopilot/$routineId_/runs/$runId': typeof AuthenticatedAutopilotRoutineIdRunsRunIdRoute
+  '/_authenticated/routines/$routineId_/runs/$runId': typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -711,12 +731,13 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/agents/$agentId'
-    | '/autopilot/$routineId'
-    | '/autopilot/new'
+    | '/autopilot/$'
     | '/errors/$error'
     | '/inbox/$conversationId'
     | '/products/$productId'
     | '/products/new'
+    | '/routines/$routineId'
+    | '/routines/new'
     | '/settings/agents'
     | '/settings/ai'
     | '/settings/ai-apps'
@@ -752,6 +773,7 @@ export interface FileRouteTypes {
     | '/posts/'
     | '/products/'
     | '/reports/'
+    | '/routines/'
     | '/settings/'
     | '/skills/'
     | '/train/'
@@ -762,7 +784,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/woocommerce'
     | '/settings/connectors/'
     | '/agents/$agentId/events/new'
-    | '/autopilot/$routineId/runs/$runId'
+    | '/routines/$routineId/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
@@ -780,12 +802,13 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/agents/$agentId'
-    | '/autopilot/$routineId'
-    | '/autopilot/new'
+    | '/autopilot/$'
     | '/errors/$error'
     | '/inbox/$conversationId'
     | '/products/$productId'
     | '/products/new'
+    | '/routines/$routineId'
+    | '/routines/new'
     | '/settings/agents'
     | '/settings/ai'
     | '/settings/ai-apps'
@@ -821,6 +844,7 @@ export interface FileRouteTypes {
     | '/posts'
     | '/products'
     | '/reports'
+    | '/routines'
     | '/settings'
     | '/skills'
     | '/train'
@@ -831,7 +855,7 @@ export interface FileRouteTypes {
     | '/settings/connectors/woocommerce'
     | '/settings/connectors'
     | '/agents/$agentId/events/new'
-    | '/autopilot/$routineId/runs/$runId'
+    | '/routines/$routineId/runs/$runId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -852,12 +876,13 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/'
     | '/_authenticated/agents/$agentId'
-    | '/_authenticated/autopilot/$routineId'
-    | '/_authenticated/autopilot/new'
+    | '/_authenticated/autopilot/$'
     | '/_authenticated/errors/$error'
     | '/_authenticated/inbox/$conversationId'
     | '/_authenticated/products/$productId'
     | '/_authenticated/products/new'
+    | '/_authenticated/routines/$routineId'
+    | '/_authenticated/routines/new'
     | '/_authenticated/settings/agents'
     | '/_authenticated/settings/ai'
     | '/_authenticated/settings/ai-apps'
@@ -893,6 +918,7 @@ export interface FileRouteTypes {
     | '/_authenticated/posts/'
     | '/_authenticated/products/'
     | '/_authenticated/reports/'
+    | '/_authenticated/routines/'
     | '/_authenticated/settings/'
     | '/_authenticated/skills/'
     | '/_authenticated/train/'
@@ -903,7 +929,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/connectors/woocommerce'
     | '/_authenticated/settings/connectors/'
     | '/_authenticated/agents/$agentId_/events/new'
-    | '/_authenticated/autopilot/$routineId_/runs/$runId'
+    | '/_authenticated/routines/$routineId_/runs/$runId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1072,18 +1098,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAutopilotIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/autopilot/$routineId': {
-      id: '/_authenticated/autopilot/$routineId'
-      path: '/autopilot/$routineId'
-      fullPath: '/autopilot/$routineId'
-      preLoaderRoute: typeof AuthenticatedAutopilotRoutineIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/autopilot/new': {
-      id: '/_authenticated/autopilot/new'
-      path: '/autopilot/new'
-      fullPath: '/autopilot/new'
-      preLoaderRoute: typeof AuthenticatedAutopilotNewRouteImport
+    '/_authenticated/autopilot/$': {
+      id: '/_authenticated/autopilot/$'
+      path: '/autopilot/$'
+      fullPath: '/autopilot/$'
+      preLoaderRoute: typeof AuthenticatedAutopilotSplatRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/broadcasts/': {
@@ -1168,6 +1187,27 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports/'
       preLoaderRoute: typeof AuthenticatedReportsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/routines/': {
+      id: '/_authenticated/routines/'
+      path: '/routines'
+      fullPath: '/routines/'
+      preLoaderRoute: typeof AuthenticatedRoutinesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/routines/$routineId': {
+      id: '/_authenticated/routines/$routineId'
+      path: '/routines/$routineId'
+      fullPath: '/routines/$routineId'
+      preLoaderRoute: typeof AuthenticatedRoutinesRoutineIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/routines/new': {
+      id: '/_authenticated/routines/new'
+      path: '/routines/new'
+      fullPath: '/routines/new'
+      preLoaderRoute: typeof AuthenticatedRoutinesNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings/': {
@@ -1408,11 +1448,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentsAgentIdEventsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/autopilot/$routineId_/runs/$runId': {
-      id: '/_authenticated/autopilot/$routineId_/runs/$runId'
-      path: '/autopilot/$routineId/runs/$runId'
-      fullPath: '/autopilot/$routineId/runs/$runId'
-      preLoaderRoute: typeof AuthenticatedAutopilotRoutineIdRunsRunIdRouteImport
+    '/_authenticated/routines/$routineId_/runs/$runId': {
+      id: '/_authenticated/routines/$routineId_/runs/$runId'
+      path: '/routines/$routineId/runs/$runId'
+      fullPath: '/routines/$routineId/runs/$runId'
+      preLoaderRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
@@ -1523,11 +1563,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAgentsAgentIdRoute: typeof AuthenticatedAgentsAgentIdRoute
-  AuthenticatedAutopilotRoutineIdRoute: typeof AuthenticatedAutopilotRoutineIdRoute
-  AuthenticatedAutopilotNewRoute: typeof AuthenticatedAutopilotNewRoute
+  AuthenticatedAutopilotSplatRoute: typeof AuthenticatedAutopilotSplatRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
   AuthenticatedProductsNewRoute: typeof AuthenticatedProductsNewRoute
+  AuthenticatedRoutinesRoutineIdRoute: typeof AuthenticatedRoutinesRoutineIdRoute
+  AuthenticatedRoutinesNewRoute: typeof AuthenticatedRoutinesNewRoute
   AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
   AuthenticatedAiDayIndexRoute: typeof AuthenticatedAiDayIndexRoute
   AuthenticatedAutopilotIndexRoute: typeof AuthenticatedAutopilotIndexRoute
@@ -1538,10 +1579,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPostsIndexRoute: typeof AuthenticatedPostsIndexRoute
   AuthenticatedProductsIndexRoute: typeof AuthenticatedProductsIndexRoute
   AuthenticatedReportsIndexRoute: typeof AuthenticatedReportsIndexRoute
+  AuthenticatedRoutinesIndexRoute: typeof AuthenticatedRoutinesIndexRoute
   AuthenticatedSkillsIndexRoute: typeof AuthenticatedSkillsIndexRoute
   AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
   AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
-  AuthenticatedAutopilotRoutineIdRunsRunIdRoute: typeof AuthenticatedAutopilotRoutineIdRunsRunIdRoute
+  AuthenticatedRoutinesRoutineIdRunsRunIdRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1549,11 +1591,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAgentsAgentIdRoute: AuthenticatedAgentsAgentIdRoute,
-  AuthenticatedAutopilotRoutineIdRoute: AuthenticatedAutopilotRoutineIdRoute,
-  AuthenticatedAutopilotNewRoute: AuthenticatedAutopilotNewRoute,
+  AuthenticatedAutopilotSplatRoute: AuthenticatedAutopilotSplatRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
   AuthenticatedProductsNewRoute: AuthenticatedProductsNewRoute,
+  AuthenticatedRoutinesRoutineIdRoute: AuthenticatedRoutinesRoutineIdRoute,
+  AuthenticatedRoutinesNewRoute: AuthenticatedRoutinesNewRoute,
   AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,
   AuthenticatedAiDayIndexRoute: AuthenticatedAiDayIndexRoute,
   AuthenticatedAutopilotIndexRoute: AuthenticatedAutopilotIndexRoute,
@@ -1564,12 +1607,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPostsIndexRoute: AuthenticatedPostsIndexRoute,
   AuthenticatedProductsIndexRoute: AuthenticatedProductsIndexRoute,
   AuthenticatedReportsIndexRoute: AuthenticatedReportsIndexRoute,
+  AuthenticatedRoutinesIndexRoute: AuthenticatedRoutinesIndexRoute,
   AuthenticatedSkillsIndexRoute: AuthenticatedSkillsIndexRoute,
   AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
   AuthenticatedAgentsAgentIdEventsNewRoute:
     AuthenticatedAgentsAgentIdEventsNewRoute,
-  AuthenticatedAutopilotRoutineIdRunsRunIdRoute:
-    AuthenticatedAutopilotRoutineIdRunsRunIdRoute,
+  AuthenticatedRoutinesRoutineIdRunsRunIdRoute:
+    AuthenticatedRoutinesRoutineIdRunsRunIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

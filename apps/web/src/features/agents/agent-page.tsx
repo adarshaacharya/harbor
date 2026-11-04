@@ -218,7 +218,7 @@ function SidePanel({ id }: { id: AgentId }) {
           </Button>
           {canEdit && (
             <Button variant="outline" size="sm" asChild>
-              <Link to="/autopilot/new" search={{ agent: id }}>
+              <Link to="/routines/new" search={{ agent: id }}>
                 <Plus data-icon="inline-start" />
                 New job
               </Link>
@@ -233,10 +233,10 @@ function SidePanel({ id }: { id: AgentId }) {
             Telegram
           </Link>
           . It runs your{' '}
-          <Link to="/autopilot" className="font-medium text-primary hover:underline">
-            Autopilot
-          </Link>{' '}
-          jobs.
+          <Link to="/routines" className="font-medium text-primary hover:underline">
+            routines
+          </Link>
+          .
         </p>
       )}
 
@@ -317,7 +317,7 @@ function AgentMenu({ id, name }: { id: AgentId; name: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its Autopilot jobs move to the operations agent. Its skills stay in the library.
+              Its routines move to the operations agent. Its skills stay in the library.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

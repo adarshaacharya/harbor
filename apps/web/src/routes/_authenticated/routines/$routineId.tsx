@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { RoutinePage } from '@/features/routines/routine-page'
 
-export const Route = createFileRoute('/_authenticated/autopilot/$routineId')({
+export const Route = createFileRoute('/_authenticated/routines/$routineId')({
   validateSearch: z.object({
     /** "setup" edits the automation in place; otherwise its runs or customers. */
     view: z.enum(['setup']).optional(),
@@ -11,8 +11,7 @@ export const Route = createFileRoute('/_authenticated/autopilot/$routineId')({
   }),
   // Runs have their own page now; older links named one with ?run=.
   beforeLoad: ({ params, search }) => {
-    if (search.run)
-      throw redirect({ to: '/autopilot/$routineId/runs/$runId', params: { ...params, runId: search.run } })
+    if (search.run) throw redirect({ to: '/routines/$routineId/runs/$runId', params: { ...params, runId: search.run } })
   },
   component: function RoutineRoute() {
     const { routineId } = Route.useParams()

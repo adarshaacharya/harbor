@@ -27,11 +27,11 @@ import {
   toRoutineRunItem,
 } from '@omni/db'
 import {
-  type AutopilotState,
   createRoutineBody,
   draftJobBody,
   isCustomerEvent,
   pauseAgentBody,
+  type RoutinesState,
   type RoutineTemplate,
   routinePatchBody,
   routineRunsParams,
@@ -49,13 +49,13 @@ export function routineRoutes({ db }: { db: Db }) {
 
   app.get('/', async (c) => c.json(await listRoutines(db)))
 
-  // Autopilot paused as a whole: no scheduled or event runs until resumed; a manual run still works.
-  app.get('/state', async (c) => c.json({ paused: (await getAiSettings(db)).autopilotPaused } satisfies AutopilotState))
+  // Routines paused as a whole: no scheduled or event runs until resumed; a manual run still works.
+  app.get('/state', async (c) => c.json({ paused: (await getAiSettings(db)).autopilotPaused } satisfies RoutinesState))
   app.put('/state', can('update', 'Workspace'), zValidator('json', pauseAgentBody), async (c) => {
     await getAiSettings(db)
     await db.update(aiSettings).set({ autopilotPaused: c.req.valid('json').paused })
     clearAiSettingsCache()
-    return c.json({ paused: c.req.valid('json').paused } satisfies AutopilotState)
+    return c.json({ paused: c.req.valid('json').paused } satisfies RoutinesState)
   })
 
   // The gallery, with whether each template is already in this shop.
@@ -66,7 +66,7 @@ export function routineRoutes({ db }: { db: Db }) {
     )
   })
 
-  // "Describe it": a job drafted from the owner's own words, to fill in the New Autopilot job form.
+  // "Describe it": a job drafted from the owner's own words, to fill in the New routine form.
   app.post('/draft', can('update', 'Workspace'), zValidator('json', draftJobBody), async (c) => {
     try {
       return c.json(await draftJob(c.req.valid('json').text))

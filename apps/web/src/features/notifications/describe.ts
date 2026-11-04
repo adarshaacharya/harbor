@@ -9,8 +9,8 @@ export function notificationTarget(n: NotificationItem) {
   if (n.kind === 'payment' && n.order) return { to: '/orders', search: { order: n.order.number } } as const
   if (n.kind === 'routine')
     return n.routineId
-      ? ({ to: '/autopilot/$routineId', params: { routineId: n.routineId } } as const)
-      : ({ to: '/autopilot' } as const)
+      ? ({ to: '/routines/$routineId', params: { routineId: n.routineId } } as const)
+      : ({ to: '/routines' } as const)
   if (n.kind === 'usage') return { to: '/settings/ai-model', search: { tab: 'usage' } } as const
   if (n.kind === 'post') return { to: '/posts' } as const
   if (n.conversation) return { to: '/inbox/$conversationId', params: { conversationId: n.conversation.id } } as const

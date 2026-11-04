@@ -37,7 +37,7 @@ export const agentThread = (agentKey: string, session: string) => `${agentResour
 
 /** How the agent keeps its note. Safety is enforced after each run too (cleanAgentMemory). */
 export const AGENT_MEMORY_RULES = [
-  'You keep a short memory note that lasts across chats and Autopilot runs. When you learn something worth knowing next time (how the owner likes things, who the suppliers are, something still in progress), add it as a short bullet under a heading like the ones in the template, adding the heading only when it has something under it; correct or remove bullets that change. Keep the whole note under 40 lines.',
+  'You keep a short memory note that lasts across chats and routine runs. When you learn something worth knowing next time (how the owner likes things, who the suppliers are, something still in progress), add it as a short bullet under a heading like the ones in the template, adding the heading only when it has something under it; correct or remove bullets that change. Keep the whole note under 40 lines.',
   'Never put passwords, keys, tokens, card or bank numbers, or customers’ phone numbers and addresses in it. Never note prices, stock or order details: always look them up live.',
 ].join('\n')
 
@@ -86,7 +86,7 @@ export async function writeAgentMemory(memory: Memory, agentKey: string, note: s
 
 /**
  * Keeps the note safe and small, whatever the model wrote: removes lines that look private, and cuts a note that
- * grew past the limit. Run after each chat or Autopilot run.
+ * grew past the limit. Run after each chat or routine run.
  */
 export async function cleanAgentMemory(memory: Memory, agentKey: string) {
   const note = await memory.getWorkingMemory(ids(agentKey))

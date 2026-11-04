@@ -86,7 +86,7 @@ export const listRoutinesTool = createTool({
         when: describeTrigger(t.trigger),
         what: t.description,
       })),
-      link: '/autopilot',
+      link: '/routines',
     }
   },
 })
@@ -153,7 +153,7 @@ export const createRoutineTool = changeTool({
   check: async (input) => {
     const ready = prepareRoutine(input)
     if (ready.error !== undefined) return { error: ready.error }
-    return { card: { title: `Add the job “${ready.body.name}”?`, link: '/autopilot', notes: describe(ready.body) } }
+    return { card: { title: `Add the job “${ready.body.name}”?`, link: '/routines', notes: describe(ready.body) } }
   },
   execute: async (input, context) => {
     if (!allowed(context, 'update', 'Workspace')) return noPermission
@@ -172,7 +172,7 @@ export const createRoutineTool = changeTool({
       if (!created) return { ok: false, error: 'Could not save the routine' }
       await syncRoutineSchedule(created)
     }
-    return { ok: true, done: `Added “${body.name}”. It is on.`, link: '/autopilot' }
+    return { ok: true, done: `Added “${body.name}”. It is on.`, link: '/routines' }
   },
 })
 
@@ -215,7 +215,7 @@ export const changeRoutineTool = changeTool({
     return {
       card: {
         title: `Change the job “${ready.current.name}”?`,
-        link: `/autopilot/${ready.current.id}`,
+        link: `/routines/${ready.current.id}`,
         notes: ready.what,
       },
     }
@@ -240,6 +240,6 @@ export const changeRoutineTool = changeTool({
     if (!updated) return { ok: false, error: 'Could not save the routine' }
     const { syncRoutineSchedule } = await engine()
     await syncRoutineSchedule(updated)
-    return { ok: true, done: `Saved “${updated.name}”.`, link: '/autopilot' }
+    return { ok: true, done: `Saved “${updated.name}”.`, link: '/routines' }
   },
 })

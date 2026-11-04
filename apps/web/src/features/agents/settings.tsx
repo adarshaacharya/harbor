@@ -134,7 +134,7 @@ function EditableValue({
   )
 }
 
-/** Model (or the model for Autopilot jobs): the shop's own, or another from its provider. Saves on pick. */
+/** Model (or the model for routines): the shop's own, or another from its provider. Saves on pick. */
 export function ModelValue({ agent, field }: { agent: AgentSummary; field: 'model' | 'cheapModel' }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: ai } = useQuery(aiSettingsQuery)
@@ -232,7 +232,7 @@ function LimitEditor({ agent, close }: { agent: AgentSummary; close: () => void 
       <p className="text-xs text-muted-foreground">
         {agent.kind === 'customer'
           ? 'Past it, chats go to your team.'
-          : 'Past it, its Autopilot jobs pause. Chats still get answers.'}
+          : 'Past it, its routines pause. Chats still get answers.'}
       </p>
       <div className="flex justify-end gap-2">
         <Button

@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { agentsQuery, createAgent } from '@/lib/api'
 
-/** "+ New agent": a helper that works for the team, run by Autopilot jobs or a chat with it. */
+/** "+ New agent": a helper that works for the team, run by routines or a chat with it. */
 export function NewAgentButton() {
   const [open, setOpen] = useState(false)
   return (
@@ -56,7 +56,7 @@ function NewAgentForm({ onDone }: { onDone: () => void }) {
         <DialogHeader>
           <DialogTitle>New agent</DialogTitle>
           <DialogDescription>
-            It works for your team, never with customers. Give it jobs in Autopilot or chat with it.
+            It works for your team, never with customers. Give it routines or chat with it.
           </DialogDescription>
         </DialogHeader>
         <form.AppField name="name">

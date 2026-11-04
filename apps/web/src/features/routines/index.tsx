@@ -41,7 +41,7 @@ export function RoutineList({
   const [agent, setAgent] = useState<string>('all')
   const { agents, nameOf } = useAgents()
   const agentOf = (r: { agentKey: string; followUp: unknown }) => (r.followUp ? 'sales' : r.agentKey)
-  // Autopilot is jobs at set times; reacting to events lives on each agent's Triggers tab.
+  // Routines are jobs at set times; reacting to events lives on each agent's Triggers tab.
   const timed = (routines ?? []).filter((r) => !r.followUp && r.trigger.type !== 'event')
   const shown = timed.filter((r) => agent === 'all' || agentOf(r) === agent)
   const used = agents.filter((a) => timed.some((r) => agentOf(r) === a.id))

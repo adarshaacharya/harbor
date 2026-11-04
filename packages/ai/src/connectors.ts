@@ -188,7 +188,7 @@ async function logCall(db: Db, connectorId: string, tool: string, started: numbe
 }
 
 /**
- * The connectors' tools one agent may use, as Mastra toolsets (one set per connector). Unattended runs (Autopilot
+ * The connectors' tools one agent may use, as Mastra toolsets (one set per connector). Unattended runs (routines
  * jobs) get only tools on "Auto": nobody is there to approve. Every call is logged; results are cleaned before the
  * model reads them.
  */

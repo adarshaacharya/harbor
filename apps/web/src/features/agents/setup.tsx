@@ -178,7 +178,7 @@ export function SetupChoices({
         </Section>
       )}
       {proposal.jobs.length > 0 && (
-        <Section title="Autopilot jobs">
+        <Section title="Routines">
           {proposal.jobs.map((j) => (
             <Row
               key={j.templateKey}

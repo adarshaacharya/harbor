@@ -8,7 +8,7 @@ import { ROUTINE_TEMPLATES } from './routines/templates.ts'
 
 /**
  * The setup agent: a new shop answers three questions, and it suggests the Sales agent's instructions, a few skills
- * and Autopilot jobs for the owner to pick from (OpenClaw's first-run interview, Paperclip's propose-then-approve).
+ * and routines for the owner to pick from (OpenClaw's first-run interview, Paperclip's propose-then-approve).
  * It only suggests: nothing is saved until the owner adds what they kept.
  */
 const SETUP_INSTRUCTIONS = [
@@ -20,7 +20,7 @@ const SETUP_INSTRUCTIONS = [
   '- If the shop has a returns policy and no returns skill yet, one skill is "Returns and exchanges" (when: a customer wants to return, exchange or replace something, or it arrived damaged or wrong), turning the policy into steps: 1. check the order with check-return, then the shop’s rules (time, condition, what can’t be returned, swaps, damaged items need a photo), and last: start the return with start-return; the owner refunds.',
   '- If the owner says how upset customers or complaints should be handled, one skill is "When to call a person" (when: the customer is upset, complains, has a money problem or needs someone from the shop) saying when to sort it out yourself and when to hand over. A customer asking for a person always gets one.',
   '- usualHere lists skills shops in this country usually have (like confirming cash-on-delivery orders, UPI or mobile money payments). Where one fits this shop and isn’t there yet, make it one of your skills, keeping its name and fitting its steps to the shop.',
-  '- jobs: 2 to 4 keys from the Autopilot list below that fit what takes the owner’s time. Only keys from the list.',
+  '- jobs: 2 to 4 keys from the routines list below that fit what takes the owner’s time. Only keys from the list.',
   'Write in plain English, or in the language the owner wrote in. No technical words.',
 ].join('\n')
 
@@ -87,7 +87,7 @@ export async function proposeSetup(answers: SetupAnswers): Promise<SetupProposal
       skillsAlreadyThere: facts.skills,
     },
     usualHere: countryPackFor(facts.country).skills,
-    autopilot: offered.map((t) => ({ key: t.key, name: t.name, what: t.description })),
+    routines: offered.map((t) => ({ key: t.key, name: t.name, what: t.description })),
   })
   const { agent, requestContext } = helper('setup', SETUP_INSTRUCTIONS)
   let lastError: unknown

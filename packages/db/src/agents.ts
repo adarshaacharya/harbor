@@ -12,18 +12,18 @@ const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'job' | 'kind'>> 
   sales: { name: 'Sales agent', job: 'Talks to your customers, answers, bargains and takes orders.', kind: 'customer' },
   assistant: {
     name: 'Operations agent',
-    job: 'Works for you (shop owner and admins): answers questions about your shop, makes changes you approve, and runs your Autopilot jobs.',
+    job: 'Works for you (shop owner and admins): answers questions about your shop, makes changes you approve, and runs your routines.',
     kind: 'owner',
   },
 }
 
 /**
  * Which recorded AI calls (`ai_usage u`) are whose: the sales agent's helpers (photos, checks, memory) count as its,
- * and Autopilot jobs are the operations agent's work.
+ * and routines are the operations agent's work.
  */
 const BUILT_IN_COST: Record<BuiltInAgentId, SQL> = {
   sales: sql`(u.agent in ('sales-agent', 'sales-draft', 'photo-reader', 'decisions', 'model-check') or (u.agent like 'copilot.%' and u.agent not in ('copilot.job-draft', 'copilot.setup', 'copilot.post')) or u.agent like 'quality.%')`,
-  // Drafting an Autopilot job from the owner's words is owner-side work too.
+  // Drafting an routine from the owner's words is owner-side work too.
   assistant: sql`u.agent in ('shop-assistant', 'routine-agent', 'copilot.job-draft', 'copilot.setup', 'copilot.post')`,
 }
 /** Calls made as an agent the owner made are recorded as "agent.<key>" (see the AI usage exporter). */
@@ -55,7 +55,7 @@ export async function getAgent(db: Db, key: AgentId): Promise<AgentRow> {
   return row
 }
 
-/** Whether an agent may run Autopilot jobs and owner chats: one that works for the team. */
+/** Whether an agent may run routines and owner chats: one that works for the team. */
 export async function canRunJobs(db: Db, key: AgentId) {
   return (await getAgents(db)).some((a) => a.key === key && a.kind === 'owner')
 }

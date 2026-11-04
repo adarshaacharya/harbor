@@ -45,7 +45,7 @@ export function GroupRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
         <DialogHeader>
           <DialogTitle>Group rules</DialogTitle>
           <DialogDescription>
-            How customers are grouped from their orders. The AI and autopilot treat each group differently.
+            How customers are grouped from their orders. The AI and routines treat each group differently.
           </DialogDescription>
         </DialogHeader>
         {data ? <RulesForm saved={data} onDone={() => onOpenChange(false)} /> : <Skeleton className="h-40" />}

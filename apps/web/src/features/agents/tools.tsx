@@ -126,7 +126,7 @@ export function TeamTools({ agent }: { agent: AgentSummary }) {
       </Group>
       <Group
         title="Connectors"
-        hint="Outside services. In Autopilot jobs it only gets tools set to Auto."
+        hint="Outside services. In routines it only gets tools set to Auto."
         action={setUp('/settings/connectors', 'Add →')}
       >
         {isPending && (

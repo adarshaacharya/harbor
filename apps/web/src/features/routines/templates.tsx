@@ -50,7 +50,7 @@ export function TemplateGallery({
 }: {
   onCustomize: (template: RoutineTemplate) => void
   onOpenAdded: (templateKey: string) => void
-  /** timed: Autopilot's jobs at set times. event: what an agent can react to (the sales agent's message customers). */
+  /** timed: routines at set times. event: what an agent can react to (the sales agent's message customers). */
   mode?: 'timed' | 'event'
   agent?: string
 }) {
@@ -144,7 +144,7 @@ export function TemplateGallery({
   return (
     <>
       {isPending && (
-        <div className="grid gap-3 @min-[640px]/autopilot:grid-cols-2 @min-[1040px]/autopilot:grid-cols-3">
+        <div className="grid gap-3 @min-[640px]/routines:grid-cols-2 @min-[1040px]/routines:grid-cols-3">
           {['a', 'b', 'c', 'd', 'e', 'f'].map((k) => (
             <Skeleton key={k} className="h-36 rounded-[12px]" />
           ))}
@@ -159,7 +159,7 @@ export function TemplateGallery({
                 <h2 className="text-sm font-semibold text-foreground">{g.title}</h2>
                 <p className="text-muted-foreground">{g.hint}</p>
               </div>
-              <div className="grid gap-3 @min-[640px]/autopilot:grid-cols-2 @min-[1040px]/autopilot:grid-cols-3">
+              <div className="grid gap-3 @min-[640px]/routines:grid-cols-2 @min-[1040px]/routines:grid-cols-3">
                 {g.items.map(renderCard)}
               </div>
             </section>

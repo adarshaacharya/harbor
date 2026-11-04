@@ -53,7 +53,7 @@ Press **Got it back** on the return in the chat's details panel, or tell the Ope
 
 - Each chat's returns show in its details panel, and every step in **Agents → Sales agent → Activity**.
 - Ask the Operations agent: "which returns are open?"
-- The **Open returns check** Autopilot job tells you each morning about returns waiting for you, items that haven't come back after a week, and returns not settled yet.
+- The **Open returns check** routine tells you each morning about returns waiting for you, items that haven't come back after a week, and returns not settled yet.
 
 ## Shopify
 

@@ -81,7 +81,7 @@ const stockRunningOut = createTool({
 
 const goalsOverview = createTool({
   id: 'goals-overview',
-  description: 'What autopilot is working on, and goals that ended needing a teammate in the last day.',
+  description: 'What routines are working on, and goals that ended needing a teammate in the last day.',
   inputSchema: z.object({}),
   execute: async () => ({
     active: await rows<{ objective: string; kind: string }>(
@@ -164,7 +164,7 @@ const assignWaiting = createTool({
 const startFollowUp = createTool({
   id: 'start-follow-up-goal',
   description:
-    'Have the AI follow up with a customer on its own (it keeps to the autopilot limits). Only for chats where a ' +
+    'Have the AI follow up with a customer on its own (it keeps to the follow-up limits). Only for chats where a ' +
     'customer clearly needs something done and no goal is running.',
   inputSchema: z.object({
     conversationId: z.string().uuid(),

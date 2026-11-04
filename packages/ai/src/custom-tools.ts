@@ -158,7 +158,7 @@ async function toolRows(db: Db, agent: AiToolAgent) {
  */
 export async function ownerCustomTools(db: Db = getDb(), options: { unattended?: boolean } = {}) {
   const { rows: all } = await toolRows(db, 'assistant')
-  // An Autopilot job has nobody to approve an action, so it gets the lookups only.
+  // A routine has nobody to approve an action, so it gets the lookups only.
   const rows = options.unattended ? all.filter((r) => r.kind === 'lookup') : all
   return Object.fromEntries(
     rows.map((row) => {

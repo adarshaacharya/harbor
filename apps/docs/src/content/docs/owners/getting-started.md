@@ -14,7 +14,7 @@ The first time anyone opens a fresh install, setup starts. It takes about ten mi
 5. **Products.** Add them one by one, or upload a spreadsheet (CSV). The AI only sells what is here, at these prices.
 6. **Channel.** Connect website chat (a minute), WhatsApp, Instagram, Messenger or email.
 7. **Try it.** Chat as a customer would. Nothing is sent.
-8. **Tailor.** Answer three questions (what you sell, how the AI should sound, what takes your time) and the AI suggests instructions, skills and Autopilot jobs for your shop. Untick what you don't want, edit the text, and **Add**, or skip. See [Suggest setup](/owners/agents/#suggest-setup).
+8. **Tailor.** Answer three questions (what you sell, how the AI should sound, what takes your time) and the AI suggests instructions, skills and routines for your shop. Untick what you don't want, edit the text, and **Add**, or skip. See [Suggest setup](/owners/agents/#suggest-setup).
 9. **Team.** Add teammates, or skip. With email set up they get an invite link.
 10. **Go live.** Turn on AI replies. You can switch them off any time.
 

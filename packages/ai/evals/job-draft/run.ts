@@ -1,5 +1,5 @@
 /**
- * Job draft eval: does "Describe it" on the New Autopilot job page turn an owner's words into the right schedule,
+ * Job draft eval: does "Describe it" on the New routine page turn an owner's words into the right schedule,
  * tools and "tell me" choice, and spot when they really describe reacting to an event? Real model calls; nothing
  * is saved.
  *
@@ -108,7 +108,7 @@ await inShop(shop.id, async () => {
       `${problem ? 'FAIL' : 'PASS'}  ${c.id.padEnd(16)} ${((Date.now() - started) / 1000).toFixed(1)} s${problem ? `\n        ${problem}` : ''}`,
     )
   }
-  recordEval('job-draft', 'autopilot job drafts', passed, CASES.length)
+  recordEval('job-draft', 'routine drafts', passed, CASES.length)
   console.log(`\n${passed}/${CASES.length} passed`)
 })
 process.exit(0)

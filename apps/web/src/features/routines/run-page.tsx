@@ -22,7 +22,7 @@ import { RUN_STATUS, when } from './routine-page'
 const SOURCE = { schedule: 'On schedule', event: 'When it happened', manual: 'You ran it' } as const
 
 /**
- * One Autopilot run, read like a chat: what started it and the runbook it got, what the agent did (its steps
+ * One routine run, read like a chat: what started it and the runbook it got, what the agent did (its steps
  * folded), its report, and a note for next time that goes into the runbook. Stop ends a
  * run that's still going.
  */
@@ -79,7 +79,7 @@ export function RunPage({ runId }: { runId: string }) {
       <div className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-16 md:px-7 md:pt-5">
         <div className="flex flex-col gap-3">
           <Link
-            to="/autopilot/$routineId"
+            to="/routines/$routineId"
             params={{ routineId: routine.id }}
             className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
@@ -118,7 +118,7 @@ export function RunPage({ runId }: { runId: string }) {
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">
-                Autopilot · {run.source === 'manual' ? 'run by you' : describeTrigger(routine.trigger)}
+                Routine · {run.source === 'manual' ? 'run by you' : describeTrigger(routine.trigger)}
               </span>
               <Collapsed text={routine.instructions} />
             </div>

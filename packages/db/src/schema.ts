@@ -727,7 +727,7 @@ export const agents = pgTable(
     builtIn: boolean('built_in').notNull().default(false),
     /** The owner's own words, added to the agent's built-in prompt. */
     instructions: text('instructions').notNull().default(''),
-    /** Models from the shop's provider; empty uses the shop's model. The cheap one runs Autopilot jobs. */
+    /** Models from the shop's provider; empty uses the shop's model. The cheap one runs routines. */
     model: text('model'),
     cheapModel: text('cheap_model'),
     /** USD a month for this agent's AI calls; empty means only the shop's limit applies. */
@@ -743,7 +743,7 @@ export const aiSettings = pgTable('ai_settings', {
   shopId: shopId().primaryKey(),
   /** Master switch: off means no AI replies on any channel (the sales agent paused). */
   enabled: boolean('enabled').notNull().default(true),
-  /** The Autopilot agent paused: no scheduled or event runs; a manual run still works. */
+  /** All routines paused: no scheduled or event runs; a manual run still works. */
   autopilotPaused: boolean('autopilot_paused').notNull().default(false),
   assistantName: text('assistant_name').notNull().default(''),
   tone: text('tone').$type<AiTone>().notNull().default('friendly'),
@@ -1571,7 +1571,7 @@ export const routines = pgTable(
     /** Done by: the agent that runs it (assistant, or one the owner made). */
     agentKey: text('agent_key').notNull().default('assistant'),
     trigger: jsonb('trigger').$type<RoutineTrigger>().notNull(),
-    /** More times an Autopilot job runs, each with its own schedule (slot 1, 2…; `trigger` is slot 0). */
+    /** More times an routine runs, each with its own schedule (slot 1, 2…; `trigger` is slot 0). */
     extraTriggers: jsonb('extra_triggers').$type<RoutineTrigger[]>().notNull().default([]),
     /** Set for a routine that follows up with the customer its event is about. */
     followUp: jsonb('follow_up').$type<RoutineFollowUp>(),

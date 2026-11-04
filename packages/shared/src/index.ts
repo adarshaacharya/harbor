@@ -2276,7 +2276,7 @@ export type SetupProposal = {
   instructions: string
   avoid: string
   skills: { name: string; trigger: string; instructions: string }[]
-  /** Autopilot templates; `picked` is off for ones that message customers, so the owner opts in. */
+  /** Routine templates; `picked` is off for ones that message customers, so the owner opts in. */
   jobs: { templateKey: string; name: string; what: string; picked: boolean; messagesCustomers: boolean }[]
 }
 
@@ -3011,7 +3011,7 @@ export const routineTriggerSchema = z.discriminatedUnion('type', [
     event: z.enum(Object.keys(ROUTINE_EVENTS) as [RoutineEvent, ...RoutineEvent[]]),
   }),
 ]) satisfies z.ZodType<RoutineTrigger>
-/** A job's extra times (Autopilot jobs can have several, each firing on its own); never an event. */
+/** A job's extra times (Routines can have several, each firing on its own); never an event. */
 export const timedTriggerSchema = z.discriminatedUnion('type', [...timedTriggers])
 export const ROUTINE_MAX_TRIGGERS = 5
 
@@ -3037,7 +3037,7 @@ const routineFields = z.object({
   enabled: z.boolean(),
   /** Done by: the agent that runs it; the operations agent when left out. */
   agentKey: z.string().min(1).max(60).optional(),
-  /** More times it runs, beside `trigger` (Autopilot jobs only). */
+  /** More times it runs, beside `trigger` (routines only). */
   extraTriggers: z
     .array(timedTriggerSchema)
     .max(ROUTINE_MAX_TRIGGERS - 1)
@@ -3049,7 +3049,7 @@ const followUpIssue = {
   message: 'A routine that messages customers starts when something happens with a customer',
   path: ['trigger'],
 }
-/** "Describe it": the owner's words for a new Autopilot job. */
+/** "Describe it": the owner's words for a new routine. */
 export const draftJobBody = z.object({ text: z.string().trim().min(5, 'Say what the job should do').max(1000) })
 /** What "Describe it" fills in; the owner checks and saves it like any job. */
 export type JobDraftItem = {
@@ -3177,7 +3177,7 @@ export type PermissionMode = 'auto' | 'ask' | 'never'
 
 /** What the AI may do on its own, what needs a teammate's OK, and what it never does. */
 export type AiPermissions = {
-  /** Follow-ups and autopilot goal messages. */
+  /** Follow-ups and routine goal messages. */
   nudges: PermissionMode
   paymentLinks: PermissionMode
   /** The shop's own "action" tools (bookings, courier pickups…). */
@@ -3721,7 +3721,7 @@ export type AiDayNeed =
     }
 export type AiDayItem = {
   id: string
-  /** `routine`: an Autopilot routine ran (its id in routineId). */
+  /** `routine`: a routine ran (its id in routineId). */
   kind: AiActivityKind | 'routine'
   routineId?: string
   at: string
@@ -3839,7 +3839,7 @@ export type AgentSummary = {
   cheapModel: string | null
   /** Its own monthly cap in US dollars; null when only the shop limit applies. */
   monthlyLimitUsd: number | null
-  /** Doing its job now: AI replies on in at least one channel, or an Autopilot job switched on. */
+  /** Doing its job now: AI replies on in at least one channel, or a routine switched on. */
   on: boolean
   /** Where it works, in words: channel names, "In the app and Telegram", "3 jobs". */
   where: string
@@ -3847,7 +3847,7 @@ export type AgentSummary = {
   week: string
   /** AI cost this calendar month, in US dollars, its helper calls included. */
   costUsd: number
-  /** The owner paused it (only the sales agent can be; Autopilot pauses its jobs on its own page). */
+  /** The owner paused it (only the sales agent can be; routines pause on their own page). */
   paused: boolean
   /** The shop's monthly AI limit in US dollars, shared by all agents; null when none. */
   shopLimitUsd: number | null
@@ -3874,8 +3874,8 @@ export const updateAgentBody = z
     monthlyLimitUsd: z.number().positive().max(1_000_000).nullable(),
   })
   .partial()
-/** Autopilot: whether its jobs are paused, all at once. */
-export type AutopilotState = { paused: boolean }
+/** Routines: whether they are paused, all at once. */
+export type RoutinesState = { paused: boolean }
 
 /** One line of what an agent did. */
 export type AgentActivityItem = { id: string; at: string; text: string; link: string | null }

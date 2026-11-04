@@ -125,7 +125,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
       if (result.status === 'failed') toast.error(result.error ?? 'The run failed')
       else toast.success(result.status === 'quiet' ? 'Done: all calm' : 'Done')
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
-      void navigate({ to: '/autopilot/$routineId/runs/$runId', params: { routineId, runId: result.id } })
+      void navigate({ to: '/routines/$routineId/runs/$runId', params: { routineId, runId: result.id } })
     },
     onError: (err) => toast.error(err.message),
   })
@@ -134,7 +134,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
     onSuccess: () => {
       toast.success('Deleted')
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
-      void navigate({ to: '/autopilot' })
+      void navigate({ to: '/routines' })
     },
     onError: (err) => toast.error(err.message),
   })
@@ -145,7 +145,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] text-muted-foreground">
         This automation was deleted.
         <Button asChild variant="outline" size="sm">
-          <Link to="/autopilot">Back to Autopilot</Link>
+          <Link to="/routines">Back to Routines</Link>
         </Button>
       </div>
     )
@@ -160,7 +160,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <div className="flex w-full max-w-3xl flex-col gap-8 px-4 pt-4 pb-16 md:px-7 md:pt-5">
         <div className="flex flex-col gap-3">
-          {/* An event belongs to its agent; a timed job to Autopilot. */}
+          {/* An event belongs to its agent; a timed job to Routines. */}
           {event ? (
             <Link
               to="/agents/$agentId"
@@ -173,11 +173,11 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
             </Link>
           ) : (
             <Link
-              to="/autopilot"
+              to="/routines"
               className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" />
-              Autopilot
+              Routines
             </Link>
           )}
           <div className="flex flex-wrap items-center gap-3">
@@ -388,7 +388,7 @@ function Runs({ routine }: { routine: RoutineItem }) {
           {runs.map((r) => (
             <li key={r.id}>
               <Link
-                to="/autopilot/$routineId/runs/$runId"
+                to="/routines/$routineId/runs/$runId"
                 params={{ routineId: routine.id, runId: r.id }}
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
               >
@@ -468,7 +468,7 @@ function FollowUpNumbers({ routine }: { routine: RoutineItem }) {
 }
 
 /**
- * An Autopilot job's times, each firing on its own (as in Paperclip): add another, or remove one. The last one
+ * A routine's times, each firing on its own (as in Paperclip): add another, or remove one. The last one
  * stays, since a job needs a time to run.
  */
 function Triggers({ routine, zone, canEdit }: { routine: RoutineItem; zone: string; canEdit: boolean }) {

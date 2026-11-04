@@ -10,7 +10,7 @@ export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; whe
   },
   assistant: {
     name: 'Operations agent',
-    job: 'Works for you (shop owner and admins): answers questions about your shop, makes changes you approve, and runs your Autopilot jobs.',
+    job: 'Works for you (shop owner and admins): answers questions about your shop, makes changes you approve, and runs your routines.',
     when: 'You ask, or a job is due',
     initial: 'O',
   },

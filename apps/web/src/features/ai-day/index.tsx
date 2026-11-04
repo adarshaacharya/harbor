@@ -29,11 +29,11 @@ function useWide() {
   return wide
 }
 
-type Tab = { key: 'all' | 'sold' | 'handed' | 'quiet' | 'autopilot'; handover?: HandoverKind }
+type Tab = { key: 'all' | 'sold' | 'handed' | 'quiet' | 'routines'; handover?: HandoverKind }
 
 /**
  * What the AI did: one sentence, what needs the owner (with the fix on each card), and every chat by how it
- * ended, plus Autopilot's routines. The selected chat's story sits on the right (a sheet on phones).
+ * ended, plus routines that ran. The selected chat's story sits on the right (a sheet on phones).
  */
 export function AiDayPage() {
   const { days: picked } = route.useSearch()
@@ -381,7 +381,7 @@ const TABS: { key: Tab['key']; label: string }[] = [
   { key: 'sold', label: 'Sold' },
   { key: 'handed', label: 'Handed to you' },
   { key: 'quiet', label: 'Quiet' },
-  { key: 'autopilot', label: 'Autopilot' },
+  { key: 'routines', label: 'Routines' },
 ]
 
 const routinesOf = (day: AiDay) => day.timeline.filter((i) => i.kind === 'routine')
@@ -390,7 +390,7 @@ function Tabs({ day, tab, onTab }: { day: AiDay; tab: Tab; onTab: (tab: Tab) => 
   const count = (key: Tab['key']) =>
     key === 'all'
       ? day.chatList.length
-      : key === 'autopilot'
+      : key === 'routines'
         ? routinesOf(day).length
         : day.chatList.filter((c) => c.outcome === key).length
   return (
@@ -452,7 +452,7 @@ function Rows({
   onStory: (id: string) => void
 }) {
   const when = (at: string) => format(new Date(at), days <= 1 ? 'HH:mm' : 'd MMM')
-  if (tab.key === 'autopilot') {
+  if (tab.key === 'routines') {
     const runs = routinesOf(day)
     if (runs.length === 0) return <Empty>No routines ran.</Empty>
     return (
@@ -528,7 +528,7 @@ function ChatRow({
 function RoutineRow({ run, when }: { run: AiDayItem; when: string }) {
   return (
     <Link
-      to="/autopilot/$routineId"
+      to="/routines/$routineId"
       params={{ routineId: run.routineId ?? '' }}
       className={cn(ROW, 'hover:bg-accent/40')}
     >

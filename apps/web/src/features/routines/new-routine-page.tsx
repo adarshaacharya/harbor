@@ -25,7 +25,7 @@ export function NewRoutinePage({
   const back = () =>
     onAgent
       ? navigate({ to: '/agents/$agentId', params: { agentId: agent }, search: { tab: 'wakes' } })
-      : navigate({ to: '/autopilot', search: templateKey ? { tab: 'templates' } : {} })
+      : navigate({ to: '/routines', search: templateKey ? { tab: 'templates' } : {} })
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
@@ -37,12 +37,12 @@ export function NewRoutinePage({
             className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
-            {onAgent ? nameOf(agent) : 'Autopilot'}
+            {onAgent ? nameOf(agent) : 'Routines'}
           </button>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <h1 className="text-xl font-semibold tracking-[-0.015em] text-foreground">
-                {template?.name ?? (mode === 'event' ? 'New event' : 'New Autopilot job')}
+                {template?.name ?? (mode === 'event' ? 'New event' : 'New routine')}
               </h1>
               <p className="text-muted-foreground">
                 {template
@@ -62,7 +62,7 @@ export function NewRoutinePage({
             template={template}
             agent={agent}
             mode={mode}
-            onDone={(saved) => navigate({ to: '/autopilot/$routineId', params: { routineId: saved.id } })}
+            onDone={(saved) => navigate({ to: '/routines/$routineId', params: { routineId: saved.id } })}
             onCancel={back}
           />
         )}

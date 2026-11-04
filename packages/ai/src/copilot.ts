@@ -332,7 +332,7 @@ const JOB_DRAFT_INSTRUCTIONS = [
   'isEvent: true if they describe reacting when something happens (an order is placed, cancelled, paid, stock runs low, a customer stops replying) rather than a time; still fill the rest as a daily job.',
 ].join('\n')
 
-/** A job drafted from the owner's own words, for the New Autopilot job form to fill in. */
+/** A job drafted from the owner's own words, for the New routine form to fill in. */
 export async function draftJob(text: string): Promise<JobDraft> {
   // "Tomorrow" needs today's date on the shop's clock.
   const { timezone } = await getWorkspace(getDb())

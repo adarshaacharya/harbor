@@ -358,7 +358,7 @@ export function RoutineForm({
   /** A new job started from an agent's page: done by that agent. */
   agent?: string
   /**
-   * timed: an Autopilot job (on a schedule). event: an agent reacting when something happens, made from its
+   * timed: a routine (on a schedule). event: an agent reacting when something happens, made from its
    * Triggers tab; the sales agent's events message customers. An existing job keeps what it is.
    */
   mode?: 'timed' | 'event'
@@ -417,7 +417,7 @@ export function RoutineForm({
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
   const { kind, when, event } = values
   const followUp = kind === 'follow_up'
-  // Kind and trigger are set by where it was made: Autopilot (timed) or an agent's events.
+  // Kind and trigger are set by where it was made: Routines (timed) or an agent's events.
   const kindLocked = true
   const pace = paceOf(values)
 
@@ -489,7 +489,7 @@ export function RoutineForm({
                 }}
               />
             )}
-            {/* The agent comes first: Autopilot wakes it, and it does the job. */}
+            {/* The agent comes first: the routine wakes it, and it does the job. */}
             <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
               {mode === 'event' ? (
                 <div className="flex flex-col gap-2">

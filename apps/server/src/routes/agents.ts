@@ -69,7 +69,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 
 /**
  * The Agents page: each agent's status, where it works, its last 7 days and its cost this month, added up from
- * what is already recorded (AI activity, assistant chats, Autopilot runs, AI usage). Owners and admins.
+ * what is already recorded (AI activity, assistant chats, routine runs, AI usage). Owners and admins.
  */
 export function agentRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
@@ -102,7 +102,7 @@ export function agentRoutes({ db }: { db: Db }) {
         link: r.conversation_id ? `/inbox/${r.conversation_id}` : null,
       }))
     } else {
-      // The viewer's own chats with it (teammates' questions are theirs) and the Autopilot jobs it ran.
+      // The viewer's own chats with it (teammates' questions are theirs) and the routines it ran.
       const [chats, runs] = await Promise.all([
         db.execute<{ id: string; at: Date; title: string }>(sql`
           select id, updated_at as at, title from assistant_chats
@@ -124,8 +124,8 @@ export function agentRoutes({ db }: { db: Db }) {
         ...runs.rows.map((r) => ({
           id: r.id,
           at: new Date(r.at).toISOString(),
-          text: `Autopilot · ${r.name}: ${r.status === 'failed' ? `failed${r.error ? ` (${r.error.slice(0, 80)})` : ''}` : r.status === 'running' ? 'running' : 'done'}`,
-          link: '/autopilot',
+          text: `Routine · ${r.name}: ${r.status === 'failed' ? `failed${r.error ? ` (${r.error.slice(0, 80)})` : ''}` : r.status === 'running' ? 'running' : 'done'}`,
+          link: '/routines',
         })),
       ]
         .sort((a, b) => b.at.localeCompare(a.at))
@@ -244,7 +244,7 @@ export function agentRoutes({ db }: { db: Db }) {
           { label: 'Job runs', value: (ran?.n ?? 0).toLocaleString('en') },
           { label: 'Failed runs', value: failed.toLocaleString('en') },
         ],
-        needs: failed ? [{ label: `${plural(failed, 'job')} failed`, link: '/autopilot' }] : [],
+        needs: failed ? [{ label: `${plural(failed, 'job')} failed`, link: '/routines' }] : [],
         where: [builtIn ? 'Ask, Telegram' : 'Ask', jobsOn ? plural(jobsOn, 'job') : ''].filter(Boolean).join(' · '),
         week: [
           plural(asked, builtIn ? 'question' : 'chat'),
@@ -370,7 +370,7 @@ export function agentRoutes({ db }: { db: Db }) {
   })
 
   // Pause or resume the sales agent: the shop's master AI switch (no replies on any channel). The operations agent
-  // acts when asked; Autopilot's jobs pause on the Autopilot page.
+  // acts when asked; routines pause on the Routines page.
   app.post('/:id/pause', can('update', 'Workspace'), zValidator('json', pauseAgentBody), async (c) => {
     const id = c.req.param('id')
     const { paused } = c.req.valid('json')

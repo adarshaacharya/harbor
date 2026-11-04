@@ -55,7 +55,7 @@ function Row({ icon, title, detail, end }: { icon: ReactNode; title: ReactNode; 
 
 const iconBox = 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'
 
-/** What wakes an agent: customer messages for the sales agent; asking it, and its Autopilot jobs, for the others. */
+/** What wakes an agent: customer messages for the sales agent; asking it, and its routines, for the others. */
 export function WakesOn({ agent }: { agent: AgentSummary }) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -152,7 +152,7 @@ function JobRow({ job, canEdit }: { job: RoutineItem; canEdit: boolean }) {
     <li className="flex items-center gap-3 px-4 py-3">
       <TriggerIcon trigger={job.trigger} />
       <Link
-        to="/autopilot/$routineId"
+        to="/routines/$routineId"
         params={{ routineId: job.id }}
         className="flex min-w-0 flex-1 flex-col hover:underline"
       >
@@ -236,7 +236,7 @@ function Events({ agent }: { agent: AgentSummary }) {
           }
           onOpenAdded={(key) => {
             const added = routines?.find((r) => r.templateKey === key)
-            if (added) void navigate({ to: '/autopilot/$routineId', params: { routineId: added.id } })
+            if (added) void navigate({ to: '/routines/$routineId', params: { routineId: added.id } })
           }}
         />
       )}
@@ -244,20 +244,20 @@ function Events({ agent }: { agent: AgentSummary }) {
   )
 }
 
-/** Its Autopilot jobs: what it does at set times. */
+/** Its routines: what it does at set times. */
 function TimedJobs({ agent }: { agent: AgentSummary }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: routines, isPending } = useQuery(routinesQuery)
   const jobs = (routines ?? []).filter((r) => !isEvent(r) && r.agentKey === agent.id)
   return (
     <Group
-      title="At set times (Autopilot)"
+      title="At set times"
       action={
         canEdit && (
           <Button size="sm" variant="outline" className="h-7" asChild>
-            <Link to="/autopilot/new" search={{ agent: agent.id }}>
+            <Link to="/routines/new" search={{ agent: agent.id }}>
               <Plus data-icon="inline-start" />
-              New Autopilot job
+              New routine
             </Link>
           </Button>
         )

@@ -100,7 +100,7 @@ export function goalRoutes({ db }: { db: Db }) {
     },
   )
 
-  // Totals for the Autopilot page: active now, and how the last 30 days ended.
+  // Totals for the Routines page: active now, and how the last 30 days ended.
   // Totals for a follow-up routine (or "none": goals started in a chat): running now, how the last 30 days ended.
   app.get('/stats', zValidator('query', z.object({ routine: z.union([z.uuid(), z.literal('none')]) })), async (c) => {
     const { routine } = c.req.valid('query')

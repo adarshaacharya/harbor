@@ -169,7 +169,7 @@ async function pastWindow(
       db,
       goal,
       channel === 'whatsapp'
-        ? 'Over 24 hours since they last wrote, so WhatsApp needs a template. Pick one for this routine in Autopilot, or send one from the chat.'
+        ? 'Over 24 hours since they last wrote, so WhatsApp needs a template. Pick one for this routine on the Routines page, or send one from the chat.'
         : "Meta's 24-hour window closed, so the AI can't message them here. Reply from the chat when they write again.",
       null,
       { tell: true },

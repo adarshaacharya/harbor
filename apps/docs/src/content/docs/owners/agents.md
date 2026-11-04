@@ -12,7 +12,7 @@ sidebar:
 | Agent | Works for | What it does |
 | --- | --- | --- |
 | **Sales agent** · Built in | Your customers | Answers on WhatsApp, Instagram, Messenger, email and website chat, bargains within your rules, and takes orders. |
-| **Operations agent** · Built in | You (owner and admins) | Answers questions about your shop, makes changes you approve, and runs your Autopilot jobs. Open it with **Ask** at the top or on Telegram. |
+| **Operations agent** · Built in | You (owner and admins) | Answers questions about your shop, makes changes you approve, and runs your routines. Open it with **Ask** at the top or on Telegram. |
 | **Your own agents** | You | Helpers you make, like a "Stock checker". They never talk to customers. |
 
 **Built in** agents come with the app: you can change their instructions, skills, model and limit, but not rename or remove them.
@@ -23,7 +23,7 @@ sidebar:
 2. Give it a name, a line on what it does, and how it should work. For example: *Stock checker* · *Watches stock and drafts supplier orders* · *Flag anything under 5 pieces. Group by supplier.*
 3. Click **Create agent**. Its page opens.
 
-Give it work with **New job** (an [Autopilot](/owners/autopilot/) job it does at set times), or talk to it with **Chat**. To remove it, use **⋯ → Remove agent** on its page: its jobs go to the Operations agent and its skills stay in the library.
+Give it work with **New job** (a [routine](/owners/routines/) it does at set times), or talk to it with **Chat**. To remove it, use **⋯ → Remove agent** on its page: its jobs go to the Operations agent and its skills stay in the library.
 
 ## Suggest setup
 
@@ -31,7 +31,7 @@ Give it work with **New job** (an [Autopilot](/owners/autopilot/) job it does at
 
 - **Sales agent:** a tone, a few instruction lines, and what to avoid or hand to you.
 - **Skills:** 2–4 for things your customers will often ask, including ones usual where you sell (confirming cash-on-delivery orders in South Asia, UPI in India, mobile money in Africa).
-- **Autopilot jobs:** 2–4 from the Autopilot list. Jobs that message customers (like win-back) are suggested unticked; tick them only if you want them.
+- **Routines:** 2–4 from the routines list. Jobs that message customers (like win-back) are suggested unticked; tick them only if you want them.
 
 Nothing changes until you press **Add**. Untick anything, or edit the text first. Instructions are added to yours, not swapped. It never writes prices (the AI reads those from your products) or promises refunds. New shops see the same questions during setup.
 
@@ -43,7 +43,7 @@ The left side shows who it is and how it's doing. Click a value to change it:
 | --- | --- |
 | **Status** | **On**, **Working now** while it replies or runs a job, or **Paused**. Only the Sales agent can be paused (it stops replying on every channel). A green dot on **Agents** in the left bar means one is working now. |
 | **Model** | Which AI model it uses. Leave it on the shop's model, or pick another from the same provider. |
-| **Job model** | The model for its Autopilot jobs. A cheaper one keeps routine work cheap. |
+| **Job model** | The model for its routines. A cheaper one keeps routine work cheap. |
 | **Cost** | What it spent this month, against its own limit or the shop's. |
 | **Limit** | A monthly cap for this agent. Past it, the Sales agent hands chats to your team, and other agents' jobs pause (your own chats with them still work). |
 | **Skills** | The skills it uses. **Attach** adds one from the library. |
@@ -69,7 +69,7 @@ Step-by-step know-how it follows when a chat or job matches, like "Late delivery
 What wakes the agent up:
 
 - **Sales agent:** each channel, set to **Off**, **Drafts** (it writes, a teammate sends) or **Auto**.
-- **Other agents:** **When you ask** (Ask, and Telegram for the Operations agent), and **At set times** (its Autopilot jobs).
+- **Other agents:** **When you ask** (Ask, and Telegram for the Operations agent), and **At set times** (its routines).
 - **When something happens:** reactions to events like a new order, a paid order, low stock or a customer going quiet. Add one with **Add event**, or start from **Examples**. The Sales agent's events message customers, for example chasing an unpaid order.
 - **Alerts customers ask for:** when a customer asks to hear when something sold out is back, or when it gets cheaper, the Sales agent remembers it and messages them once it happens (**Back-in-stock alerts** and **Price-drop alerts**, on by default). After 24 hours WhatsApp only allows approved templates: pick one under **More options → After 24 hours on WhatsApp, send**, and the AI fills it in. Without one, you get a bell instead, so nobody is forgotten.
 - **Tell people who asked** (Operations agent, off until you add it from Examples): when something sold out is back, it finds customers who asked about it lately (it sent them the product, they named it, or wrote about something close), reads each chat, and follows up only with those who clearly wanted it.
@@ -79,7 +79,7 @@ What wakes the agent up:
 What it can use. Rows marked 🔒 **Built in** are part of how the app works:
 
 - **Sales agent:** products and stock, orders and payment links, your online store, and your own APIs. It never gets owner tools or connectors, because it talks to customers.
-- **Other agents:** shop data, changes (always after your yes) and files, plus a switch for each **connector** you added. In Autopilot jobs they only get connector tools set to **Auto**, since nobody is there to approve.
+- **Other agents:** shop data, changes (always after your yes) and files, plus a switch for each **connector** you added. In routines they only get connector tools set to **Auto**, since nobody is there to approve.
 
 The Sales agent's **AI permissions** (what it does on its own, what waits for your OK) are here too.
 

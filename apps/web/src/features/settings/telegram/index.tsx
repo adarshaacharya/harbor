@@ -257,7 +257,7 @@ function BotSettings({
           </span>
         </span>
         <Button variant="outline" size="sm" asChild>
-          <Link to="/autopilot">Routines</Link>
+          <Link to="/routines">Routines</Link>
         </Button>
       </div>
       <div className="flex flex-col gap-2 px-4 py-3">

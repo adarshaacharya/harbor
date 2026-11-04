@@ -26,7 +26,7 @@ import type {
   ApiTokenItem,
   ApprovalItem,
   ApproveLearningBody,
-  AutopilotState,
+  RoutinesState,
   applySetupBody,
   BroadcastItem,
   CancelOrderBody,
@@ -972,7 +972,7 @@ export const resetTeammatePassword = (userId: string, password: string) =>
 export const connectMeta = (body: ConnectMetaBody) =>
   request<InboxItem>('/inboxes/meta', { method: 'POST', body: JSON.stringify(body) })
 
-// --- Autopilot -----------------------------------------------------------------------------------
+// --- Routines ------------------------------------------------------------------------------------
 
 export const goalsQuery = (
   filter: { status?: 'active' | 'ended' | 'all'; conversationId?: string; routine?: string | 'none' } = {},
@@ -1048,7 +1048,7 @@ export const routinesQuery = queryOptions({
   refetchInterval: LIVE_INTERVAL_MS,
 })
 
-/** "Describe it": a job drafted from the owner's words, to fill in the New Autopilot job form. */
+/** "Describe it": a job drafted from the owner's words, to fill in the New routine form. */
 export const draftJob = (text: string) =>
   request<JobDraftItem>('/routines/draft', { method: 'POST', body: JSON.stringify({ text }) })
 export const routineTemplatesQuery = queryOptions({
@@ -1253,13 +1253,13 @@ export const updateAgent = (id: AgentId, body: z.input<typeof updateAgentBody>) 
   request<void>(`/agents/${id}`, { method: 'PUT', body: JSON.stringify(body) })
 export const pauseAgent = (id: AgentId, paused: boolean) =>
   request<void>(`/agents/${id}/pause`, { method: 'POST', body: JSON.stringify({ paused }) })
-/** Autopilot paused as a whole (no scheduled or event runs). */
-export const autopilotStateQuery = queryOptions({
+/** Routines paused as a whole (no scheduled or event runs). */
+export const routinesStateQuery = queryOptions({
   queryKey: ['routines', 'state'],
-  queryFn: () => request<AutopilotState>('/routines/state'),
+  queryFn: () => request<RoutinesState>('/routines/state'),
 })
-export const setAutopilotPaused = (paused: boolean) =>
-  request<AutopilotState>('/routines/state', { method: 'PUT', body: JSON.stringify({ paused }) })
+export const setRoutinesPaused = (paused: boolean) =>
+  request<RoutinesState>('/routines/state', { method: 'PUT', body: JSON.stringify({ paused }) })
 
 export const postsQuery = queryOptions({
   queryKey: ['posts'],

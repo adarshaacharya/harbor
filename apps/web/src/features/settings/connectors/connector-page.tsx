@@ -141,7 +141,7 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
         <div className="flex flex-col gap-0.5">
           <h3 className="text-[13px] font-semibold text-foreground">Agents</h3>
           <p className="text-xs text-muted-foreground">
-            In Autopilot jobs they only get tools on Auto, since nobody is there to approve.
+            In routines they only get tools on Auto, since nobody is there to approve.
           </p>
         </div>
         <SettingsBox className="divide-y">

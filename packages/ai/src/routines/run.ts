@@ -194,7 +194,7 @@ export async function runRoutine(input: {
   if (!routine || (!routine.enabled && input.source !== 'manual')) return undefined
   // A one-time trigger is used up once it fires, whatever happens next.
   if (input.source === 'schedule') await retireOnce(routine, input.slot ?? 0)
-  // The owner paused the Autopilot agent: nothing starts on its own until they resume it.
+  // The owner paused all routines: nothing starts on its own until they resume it.
   if (input.source !== 'manual' && (await getAiSettingsCached(db)).autopilotPaused) return undefined
   if (routine.followUp) return input.event ? runFollowUp(routine, input.key, input.event) : undefined
   // Follow-ups are no AI runs: they don't count towards the cap.

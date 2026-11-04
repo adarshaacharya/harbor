@@ -111,8 +111,7 @@ export function learningRoutes({ db }: { db: Db }) {
 
   app.post('/run', can('update', 'Workspace'), async (c) => {
     const [routine] = await db.select({ id: routines.id }).from(routines).where(eq(routines.templateKey, 'learning'))
-    if (!routine)
-      return c.json({ error: 'Add the “Learn from today’s chats” routine on the Autopilot page first' }, 409)
+    if (!routine) return c.json({ error: 'Add the “Learn from today’s chats” routine on the Routines page first' }, 409)
     const result = await runRoutine({ routineId: routine.id, source: 'manual', key: `manual:${Date.now()}` })
     if (!result) return c.json({ error: 'Could not start the learning run' }, 409)
     if (result.run.status === 'failed') return c.json({ error: result.run.error ?? 'The learning run failed' }, 502)

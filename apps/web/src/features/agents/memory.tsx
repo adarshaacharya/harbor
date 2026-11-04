@@ -11,7 +11,7 @@ import { agentMemoryQuery, saveAgentMemory } from '@/lib/api'
 const MAX = 4000
 
 /**
- * What an agent remembers across chats and Autopilot runs: one short note (like a MEMORY.md) it keeps up to date
+ * What an agent remembers across chats and routine runs: one short note (like a MEMORY.md) it keeps up to date
  * as it learns, and you can edit. It reads it every time.
  */
 export function AgentMemory({ agent }: { agent: AgentSummary }) {

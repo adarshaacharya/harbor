@@ -1,5 +1,5 @@
 /**
- * Setup agent eval: from a new owner's three answers, are the suggestions safe and fitting? Only Autopilot templates
+ * Setup agent eval: from a new owner's three answers, are the suggestions safe and fitting? Only Routine templates
  * that exist, jobs that message customers never ticked for the owner, no prices or private data, 2–4 skills, and
  * the tone the owner asked for. Real model calls; nothing is saved.
  *

@@ -1,11 +1,11 @@
 ---
-title: Autopilot
+title: Routines
 description: Jobs your agents do at set times, from a morning check to a one-time reminder.
 sidebar:
   order: 4
 ---
 
-**Autopilot** is the list of jobs your agents do at set times: a morning check, a weekly sales report, a reminder tomorrow at 10. Each job wakes the agent you pick, which does what the job says and tells you if something needs you.
+**Routines** is the list of jobs your agents do at set times: a morning check, a weekly sales report, a reminder tomorrow at 10. Each job wakes the agent you pick, which does what the job says and tells you if something needs you.
 
 Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → Triggers → When something happens**. See [Agents](/owners/agents/#triggers).
 
@@ -48,11 +48,11 @@ If a run is still going when the next time comes, that time is skipped. A job th
 
 Open a run from **Run history** to read it like a chat:
 
-- **Autopilot:** what started it, and the runbook it was given.
+- **Routine:** what started it, and the runbook it was given.
 - **The agent:** the steps it took (click **Worked for … · used N tools**), its report, and what it did. **Why?** shows exactly what it read and did.
 - **Stop** ends a run that's still going, within seconds. A stopped run doesn't count as a failure.
 - **For next time:** write a note, like "Group items by supplier", and click **Add to runbook**. It goes under **Notes from you** in the runbook, so every later run reads it.
 
 ## Pause everything
 
-**Pause all** at the top of Autopilot stops every job from starting on its own until you resume. **Run now** still works.
+**Pause all** at the top of Routines stops every routine from starting on its own until you resume. **Run now** still works.

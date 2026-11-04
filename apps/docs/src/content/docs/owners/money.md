@@ -39,4 +39,4 @@ Orders are matched by their tracking number or order number, so add the courier 
 ## Who still owes you
 
 - Ask: "How much do couriers owe me?"
-- Turn on the **Money check** Autopilot job: every Monday it tells you which courier still owes money for orders sent more than a week ago.
+- Turn on the **Money check** routine: every Monday it tells you which courier still owes money for orders sent more than a week ago.
