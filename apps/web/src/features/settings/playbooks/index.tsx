@@ -26,6 +26,7 @@ import { deletePlaybook, playbooksQuery, savePlaybook } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
+import { SkillHistory } from './history'
 
 /** Starting points; the owner edits names to match their own team. */
 const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
@@ -344,6 +345,7 @@ function SkillSheet({
             </SheetHeader>
             <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4 text-[13px]">
               <p className="whitespace-pre-wrap leading-relaxed">{playbook.instructions}</p>
+              <SkillHistory playbookId={playbook.id} canEdit={canEdit} />
               <dl className="flex flex-col gap-1.5 text-muted-foreground">
                 <div className="flex gap-2">
                   <dt className="w-20 shrink-0">Used by</dt>
@@ -497,6 +499,7 @@ function PlaybookForm({
             </div>
           ))}
         </fieldset>
+        {existing && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
         <form.FormError error={save.error} />
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onDone}>

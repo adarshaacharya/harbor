@@ -38,6 +38,7 @@ import { connectorToolsets } from '../connectors.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
+import { routinePostTools } from '../post-tools.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
 import { learningTools } from './learning-tools.ts'
@@ -60,6 +61,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   outreach: outreachTools,
   learning: learningTools,
   files: { copyToSandbox, readPhoto, shareSandboxFile },
+  posts: routinePostTools,
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */

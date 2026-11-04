@@ -36,6 +36,9 @@ import type {
   OnboardingState,
   PaymentMethodKind,
   PhotoProviderId,
+  PostChannel,
+  PostResult,
+  PostStatus,
   QuietHours,
   ReturnItem,
   ReturnState,
@@ -1035,6 +1038,28 @@ export const playbooks = pgTable('playbooks', {
   ...timestamps,
 })
 
+/**
+ * Every saved version of a skill's words (name, when, steps), kept by a database trigger whatever saved it: the
+ * owner, the AI's learning, a template or an agent. Restoring one saves it again as the newest.
+ */
+export const playbookVersions = pgTable(
+  'playbook_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    playbookId: uuid('playbook_id')
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    trigger: text('trigger').notNull(),
+    instructions: text('instructions').notNull(),
+    /** Who it came from, as the skill said when saved: 'user' or 'ai' (learned). */
+    source: text('source').$type<'user' | 'ai'>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('playbook_versions_playbook_idx').on(t.playbookId, t.createdAt)],
+)
+
 /** Each time the AI followed a playbook in a chat. */
 export const playbookRuns = pgTable(
   'playbook_runs',
@@ -1280,6 +1305,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'usage',
   'buying',
   'setup',
+  'post',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -1634,6 +1660,37 @@ export const learnings = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('learnings_status_idx').on(t.shopId, t.status, t.createdAt.desc())],
+)
+
+/**
+ * A post for the shop's Facebook Page and Instagram. The owner's own posts are approved as they schedule them; ones
+ * the AI writes wait in 'approval' and never go out until someone approves them. The worker publishes scheduled posts
+ * when they're due, once (a failed account is retried only when someone asks), and reads their results.
+ */
+export const posts = pgTable(
+  'posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    status: text('status').$type<PostStatus>().notNull().default('draft'),
+    caption: text('caption').notNull().default(''),
+    captions: jsonb('captions').$type<Partial<Record<PostChannel, string>>>().notNull().default({}),
+    images: text('images').array().notNull().default(sql`'{}'::text[]`),
+    /** The channels (inboxes) it goes to: a Messenger inbox posts on its Page, an Instagram one on that account. */
+    inboxIds: uuid('inbox_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    productIds: uuid('product_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+    source: text('source').$type<'user' | 'ai'>().notNull().default('user'),
+    note: text('note').notNull().default(''),
+    routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    approvedByUserId: text('approved_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    results: jsonb('results').$type<PostResult[]>().notNull().default([]),
+    statsAt: timestamp('stats_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index('posts_status_idx').on(t.shopId, t.status, t.scheduledAt)],
 )
 
 /** Something the AI wants to do that waits for a teammate (AI permissions set to "Ask me"). */

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { asc, type Db, eq, playbooks, sql } from '@omni/db'
+import { asc, type Db, eq, playbookHistory, playbooks, restorePlaybookVersion, sql } from '@omni/db'
 import { type Playbook, playbookBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -46,6 +46,14 @@ export function playbookRoutes({ db }: { db: Db }) {
       .where(eq(playbooks.id, c.req.param('id')))
       .returning()
     if (!row) return c.json({ error: 'Playbook not found' }, 404)
+    return c.json(toItem(row))
+  })
+
+  app.get('/:id/versions', can('read', 'Workspace'), async (c) => c.json(await playbookHistory(db, c.req.param('id'))))
+
+  app.post('/:id/restore/:versionId', can('update', 'Workspace'), async (c) => {
+    const row = await restorePlaybookVersion(db, c.req.param('id'), c.req.param('versionId'))
+    if (!row) return c.json({ error: 'Version not found' }, 404)
     return c.json(toItem(row))
   })
 

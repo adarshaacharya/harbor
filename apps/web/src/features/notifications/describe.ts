@@ -12,6 +12,7 @@ export function notificationTarget(n: NotificationItem) {
       ? ({ to: '/autopilot/$routineId', params: { routineId: n.routineId } } as const)
       : ({ to: '/autopilot' } as const)
   if (n.kind === 'usage') return { to: '/settings/ai-model', search: { tab: 'usage' } } as const
+  if (n.kind === 'post') return { to: '/posts' } as const
   if (n.conversation) return { to: '/inbox/$conversationId', params: { conversationId: n.conversation.id } } as const
   return { to: '/inbox' } as const
 }

@@ -47,6 +47,7 @@ export {
   suggestReply,
   summarizeChat,
   templateValues,
+  writePostWords,
 } from './copilot.ts'
 export { callTool } from './custom-tools.ts'
 export { handoverSignals } from './default-rules.ts'

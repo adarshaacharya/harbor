@@ -316,6 +316,40 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     installed: false,
     instructions: 'Ask how {order} went, invite a review or a photo, and mention anything that goes well with it.',
   },
+  {
+    key: 'plan-posts',
+    name: 'Plan this week’s posts',
+    description: 'Every Monday: writes this week’s Facebook and Instagram posts for you to approve in Posts.',
+    trigger: { type: 'weekly', time: '09:00', days: [1] },
+    followUp: null,
+    toolsets: ['shop', 'posts'],
+    notify: 'always',
+    channels: ['inbox', 'telegram'],
+    installed: false,
+    instructions: [
+      'Plan this week’s posts for the shop’s Facebook Page and Instagram. Nothing goes out until the owner approves it in Posts.',
+      'Read recent-posts first (what was posted, what got the most likes and comments, what still waits). Then look at the shop: new products, items back in stock, best sellers with stock, what customers asked about this week.',
+      'Write 3 posts by the Brand voice and Posting skills with draft-post, each about real products with their own photos, spread over the week at the times the Posting skill gives. Skip a product posted in the last two weeks. If posts from last week still wait for approval, write fewer.',
+      'Report in 3 short lines: what you planned and why, and that they wait in [Posts](/posts).',
+    ].join('\n'),
+  },
+  {
+    key: 'posts-review',
+    name: 'Learn from posts',
+    description: 'Every Sunday: looks at how posts did and suggests a change to your posting skills.',
+    trigger: { type: 'weekly', time: '20:00', days: [0] },
+    followUp: null,
+    toolsets: ['posts', 'learning'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Help the shop’s posts get better from their results. The owner approves every suggestion.',
+      'Read recent-posts: compare the likes, comments, saves and shares of posts from the last weeks, and what set the best ones apart (products, words, photos, time of day, day of week).',
+      'Only with a clear pattern across at least 4 posted posts, suggest one change with suggest: kind "skill", changes "Brand voice" or "Posting", content = all the skill’s steps with the change made, reason = the numbers behind it (e.g. "Evening posts got 2× the likes of morning ones, 6 posts"). Check already-known first.',
+      'Report in 2 short lines: how posts did this week, and what you suggested, if anything.',
+    ].join('\n'),
+  },
 ]
 
 export const findTemplate = (key: string) => ROUTINE_TEMPLATES.find((t) => t.key === key)

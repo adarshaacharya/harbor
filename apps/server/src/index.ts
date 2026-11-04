@@ -44,6 +44,7 @@ import { orderRoutes } from './routes/orders.ts'
 import { payRoutes } from './routes/pay.ts'
 import { paymentRoutes } from './routes/payments.ts'
 import { playbookRoutes } from './routes/playbooks.ts'
+import { postRoutes } from './routes/posts.ts'
 import { productRoutes } from './routes/products.ts'
 import { pushRoutes } from './routes/push.ts'
 import { qualityRoutes } from './routes/quality.ts'
@@ -234,6 +235,7 @@ app.route('/api/quality', qualityRoutes({ db }))
 app.route('/api/push', pushRoutes({ db }))
 app.route('/api/payments', paymentRoutes({ db }))
 app.route('/api/couriers', courierRoutes({ db }))
+app.route('/api/posts', postRoutes({ db }))
 app.route('/api/playbooks', playbookRoutes({ db }))
 app.route('/api/comments', commentRoutes({ db }))
 app.route('/api/templates', templateRoutes({ db }))

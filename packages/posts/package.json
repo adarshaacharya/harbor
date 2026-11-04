@@ -1,0 +1,26 @@
+{
+  "name": "@omni/posts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./service": "./src/service.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check:http": "tsx --env-file-if-exists=../../.env checks/publish-http.ts",
+    "check:flow": "tsx --env-file-if-exists=../../.env checks/flow.ts"
+  },
+  "dependencies": {
+    "@omni/db": "workspace:*",
+    "@omni/env": "workspace:*",
+    "@omni/http": "workspace:*",
+    "@omni/shared": "workspace:*",
+    "@omni/storage": "workspace:*",
+    "effect": "^4.1.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

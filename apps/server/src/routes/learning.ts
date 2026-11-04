@@ -131,10 +131,17 @@ export function learningRoutes({ db }: { db: Db }) {
     const decided = { status: 'approved' as const, decidedByUserId: c.get('user').id, decidedAt: new Date() }
     if (item.kind === 'skill' || (item.kind === 'gap' && saveAs === 'skill')) {
       if (!trigger) return c.json({ error: 'Say when the skill applies' }, 400)
-      const [playbook] = await db
-        .insert(playbooks)
-        .values({ name: title.slice(0, 80), trigger, instructions: content, source: 'ai', enabled: true })
-        .returning({ id: playbooks.id })
+      // A suggestion for a skill the shop has changes that skill (its old words stay in its history, to undo).
+      const [playbook] = item.playbookId
+        ? await db
+            .update(playbooks)
+            .set({ trigger, instructions: content, source: 'ai', updatedAt: new Date() })
+            .where(eq(playbooks.id, item.playbookId))
+            .returning({ id: playbooks.id })
+        : await db
+            .insert(playbooks)
+            .values({ name: title.slice(0, 80), trigger, instructions: content, source: 'ai', enabled: true })
+            .returning({ id: playbooks.id })
       await db
         .update(learnings)
         .set({ ...decided, playbookId: playbook?.id })

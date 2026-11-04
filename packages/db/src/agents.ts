@@ -22,9 +22,9 @@ const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'job' | 'kind'>> 
  * and Autopilot jobs are the operations agent's work.
  */
 const BUILT_IN_COST: Record<BuiltInAgentId, SQL> = {
-  sales: sql`(u.agent in ('sales-agent', 'sales-draft', 'photo-reader', 'decisions', 'model-check') or (u.agent like 'copilot.%' and u.agent not in ('copilot.job-draft', 'copilot.setup')) or u.agent like 'quality.%')`,
+  sales: sql`(u.agent in ('sales-agent', 'sales-draft', 'photo-reader', 'decisions', 'model-check') or (u.agent like 'copilot.%' and u.agent not in ('copilot.job-draft', 'copilot.setup', 'copilot.post')) or u.agent like 'quality.%')`,
   // Drafting an Autopilot job from the owner's words is owner-side work too.
-  assistant: sql`u.agent in ('shop-assistant', 'routine-agent', 'copilot.job-draft', 'copilot.setup')`,
+  assistant: sql`u.agent in ('shop-assistant', 'routine-agent', 'copilot.job-draft', 'copilot.setup', 'copilot.post')`,
 }
 /** Calls made as an agent the owner made are recorded as "agent.<key>" (see the AI usage exporter). */
 export const agentCost = (key: AgentId) => (isBuiltInAgent(key) ? BUILT_IN_COST[key] : sql`u.agent = ${`agent.${key}`}`)

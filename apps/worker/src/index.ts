@@ -20,6 +20,7 @@ import {
 } from '@omni/db'
 import { env } from '@omni/env'
 import { checkOpenAttempts } from '@omni/payments/service'
+import { runAllPosts } from '@omni/posts/service'
 import {
   type AiReplyJob,
   type BroadcastJob,
@@ -143,6 +144,15 @@ const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
   5 * 60_000,
 )
+// Approved posts go out when due; their likes and comments are read a few hours apart.
+const postPublish = setInterval(
+  () => void runAllPosts(db, 'publish').catch((err) => console.error('[posts]', err)),
+  30_000,
+)
+const postStats = setInterval(
+  () => void runAllPosts(db, 'stats').catch((err) => console.error('[posts]', err)),
+  60 * 60_000,
+)
 // Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team.
 const deliveryCheck = setInterval(
   () => void trackAllDeliveries(db).catch((err) => console.error('[couriers]', err)),
@@ -164,6 +174,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopCatalogSync()
     clearInterval(paymentCheck)
     clearInterval(deliveryCheck)
+    clearInterval(postPublish)
+    clearInterval(postStats)
     await boss.stop()
     await getMastra().stopWorkers()
     process.exit(0)

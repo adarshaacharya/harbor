@@ -73,6 +73,9 @@ importers:
       '@omni/payments':
         specifier: workspace:*
         version: link:../../packages/payments
+      '@omni/posts':
+        specifier: workspace:*
+        version: link:../../packages/posts
       '@omni/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -375,6 +378,9 @@ importers:
       '@omni/payments':
         specifier: workspace:*
         version: link:../../packages/payments
+      '@omni/posts':
+        specifier: workspace:*
+        version: link:../../packages/posts
       '@omni/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -430,6 +436,9 @@ importers:
       '@omni/payments':
         specifier: workspace:*
         version: link:../payments
+      '@omni/posts':
+        specifier: workspace:*
+        version: link:../posts
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
@@ -573,6 +582,31 @@ importers:
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
+      effect:
+        specifier: ^4.1.2
+        version: 4.1.2
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
+  packages/posts:
+    dependencies:
+      '@omni/db':
+        specifier: workspace:*
+        version: link:../db
+      '@omni/env':
+        specifier: workspace:*
+        version: link:../env
+      '@omni/http':
+        specifier: workspace:*
+        version: link:../http
+      '@omni/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@omni/storage':
+        specifier: workspace:*
+        version: link:../storage
       effect:
         specifier: ^4.1.2
         version: 4.1.2

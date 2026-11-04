@@ -6,6 +6,7 @@ export * from './country-packs.ts'
 export * from './couriers.ts'
 export * from './examples.ts'
 export * from './phone.ts'
+export * from './posts.ts'
 export * from './sheet.ts'
 
 export const CHANNELS = ['whatsapp', 'instagram', 'messenger', 'email', 'widget'] as const
@@ -432,6 +433,21 @@ export function declinedBecause(said?: string) {
     : 'The owner declined this, so nothing changed. Don’t say it was done; ask what they want instead.'
 }
 
+/** A post as the composer saves it: `action` says whether it's a draft, scheduled for `scheduledAt`, or going out now. */
+export const postBody = z.object({
+  caption: z.string().trim().max(5000),
+  captions: z
+    .object({ facebook: z.string().trim().max(5000), instagram: z.string().trim().max(2200) })
+    .partial()
+    .default({}),
+  images: z.array(z.string().regex(UPLOAD_PATH)).max(10),
+  inboxIds: z.array(z.string().uuid()).max(10),
+  productIds: z.array(z.string().uuid()).max(20).default([]),
+  scheduledAt: z.string().datetime({ offset: true }).nullable(),
+  action: z.enum(['draft', 'schedule', 'now']),
+})
+export type PostBody = z.infer<typeof postBody>
+
 /** Photos the owner picked, to be sorted into products and drafted (the uploads, 30 at most). */
 export const productDraftsBody = z.object({ images: z.array(z.string().regex(UPLOAD_PATH)).min(1).max(30) })
 
@@ -504,6 +520,8 @@ export const NOTIFICATION_KINDS = [
   'buying',
   /** Something in the shop's setup needs a fix (e.g. the store's currency differs from the shop's). */
   'setup',
+  /** A post waits for approval, or couldn't go out. */
+  'post',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -545,6 +563,11 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: `The AI handed over ${notificationChat(n)}`, body: n.body }
     case 'setup':
       return { title: 'Something in your setup needs a look', body: n.body }
+    case 'post': {
+      // Its first line is the headline ("A post couldn’t go out"), the rest the detail.
+      const [title = 'Posts', ...rest] = n.body.split('\n')
+      return { title, body: rest.join('\n') }
+    }
     case 'buying':
       return {
         title: `${n.conversation?.contactName ?? 'A customer'} is ready to buy`,
@@ -2227,6 +2250,18 @@ export const playbookBody = z.object({
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
 
+/** One saved version of a skill, newest first; `runs` is how often the AI followed it while it was current. */
+export type PlaybookVersion = {
+  id: string
+  name: string
+  trigger: string
+  instructions: string
+  source: 'user' | 'ai'
+  createdAt: string
+  runs: number
+  current: boolean
+}
+
 /** The setup agent's three questions to a new shop owner. */
 export const setupAnswersBody = z.object({
   sell: z.string().trim().min(3, 'Say a few words').max(600),
@@ -2865,6 +2900,7 @@ export const ROUTINE_TOOLSETS = {
   outreach: 'Start a follow-up with a customer',
   learning: 'Study chats and suggest skills and knowledge',
   files: 'Make files: charts, PDFs and Excel',
+  posts: 'Write Facebook and Instagram posts for you to approve',
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 
@@ -3106,7 +3142,8 @@ export type Learning = {
   conversationIds: string[]
   /** How many times customers asked (gaps). */
   count: number
-  /** Once approved: the playbook (skill) or knowledge it became; null if that was deleted. */
+  /** Once approved: the playbook (skill) or knowledge it became; null if that was deleted. A proposed skill with one
+   * changes that skill instead of adding a new one. */
   playbookId: string | null
   knowledgeSourceId: string | null
   createdAt: string

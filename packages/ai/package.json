@@ -41,6 +41,7 @@
     "eval:country": "tsx --env-file-if-exists=../../.env evals/country/run.ts",
     "eval:couriers": "tsx --env-file-if-exists=../../.env evals/couriers/run.ts",
     "eval:shop-page": "tsx --env-file-if-exists=../../.env evals/shop-page/run.ts",
+    "eval:posts": "tsx --env-file-if-exists=../../.env evals/posts/run.ts",
     "eval:alerts": "tsx --env-file-if-exists=../../.env evals/alerts/run.ts"
   },
   "dependencies": {
@@ -53,6 +54,7 @@
     "@mastra/pg": "^1.32.0",
     "@omni/connectors": "workspace:*",
     "@omni/couriers": "workspace:*",
+    "@omni/posts": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
     "@omni/payments": "workspace:*",

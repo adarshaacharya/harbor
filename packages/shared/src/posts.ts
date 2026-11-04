@@ -1,0 +1,128 @@
+/**
+ * Posts the shop puts on its Facebook Page and Instagram from the app: the words people see in each app's rules,
+ * so the composer, the server and the AI check a post the same way before anything goes out. Limits follow Meta's
+ * docs (Instagram media reference: 2,200 characters, 30 hashtags, 20 @ tags, JPEG photos, 4:5 to 1.91:1).
+ */
+export const POST_CHANNELS = ['facebook', 'instagram'] as const
+export type PostChannel = (typeof POST_CHANNELS)[number]
+
+/**
+ * draft: being written. approval: the AI wrote it and it waits for the owner (it never goes out on its own).
+ * scheduled: approved, goes out at its time. publishing, posted, failed: what happened when it went out.
+ */
+export const POST_STATUSES = ['draft', 'approval', 'scheduled', 'publishing', 'posted', 'failed'] as const
+export type PostStatus = (typeof POST_STATUSES)[number]
+
+export type PostStats = { likes: number; comments: number; reach?: number; shares?: number; saves?: number }
+
+/** How a post went on one account. */
+export type PostResult = {
+  inboxId: string
+  channel: PostChannel
+  externalId?: string
+  url?: string
+  error?: string
+  postedAt?: string
+  stats?: PostStats
+}
+
+/** An account posts can go to: the Facebook Page or Instagram account of a connected channel. */
+export type PostAccount = {
+  inboxId: string
+  channel: PostChannel
+  name: string
+  /** Why it can't post now, in the owner's words; absent when it can. */
+  problem?: string
+}
+
+export type Post = {
+  id: string
+  status: PostStatus
+  caption: string
+  /** Words for one app in place of the shared caption. */
+  captions: Partial<Record<PostChannel, string>>
+  images: string[]
+  inboxIds: string[]
+  products: { id: string; name: string }[]
+  scheduledAt: string | null
+  source: 'user' | 'ai'
+  /** The AI's reason for this post, for the owner ("Back in stock, and asked about 6 times this week"). */
+  note: string
+  approvedBy: string | null
+  results: PostResult[]
+  createdAt: string
+  updatedAt: string
+}
+
+type Rule = {
+  label: string
+  maxCaption?: number
+  maxHashtags?: number
+  maxMentions?: number
+  needsPhoto: boolean
+  jpegOnly: boolean
+}
+
+export const POST_RULES: Record<PostChannel, Rule> = {
+  facebook: { label: 'Facebook', needsPhoto: false, jpegOnly: false },
+  instagram: {
+    label: 'Instagram',
+    maxCaption: 2200,
+    maxHashtags: 30,
+    maxMentions: 20,
+    needsPhoto: true,
+    jpegOnly: true,
+  },
+}
+
+/** Photos in one post; Instagram allows more in a carousel, but more than this rarely helps a shop. */
+export const MAX_POST_PHOTOS = 10
+/** Instagram's accepted shapes, width over height: 4:5 to 1.91:1. */
+export const INSTAGRAM_RATIO = [0.8, 1.91] as const
+
+export const captionFor = (post: Pick<Post, 'caption' | 'captions'>, channel: PostChannel) =>
+  post.captions[channel]?.trim() || post.caption.trim()
+
+export const hashtagCount = (text: string) => text.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0
+export const mentionCount = (text: string) => text.match(/(^|\s)@[\w.]+/g)?.length ?? 0
+
+/** What stops a post from going out, in the owner's words; empty when it's fine. */
+export function postProblems(post: Pick<Post, 'caption' | 'captions' | 'images'>, channels: PostChannel[]): string[] {
+  const problems: string[] = []
+  if (!channels.length) problems.push('Pick where to post')
+  if (post.images.length > MAX_POST_PHOTOS) problems.push(`${MAX_POST_PHOTOS} photos at most`)
+  for (const channel of new Set(channels)) {
+    const rule = POST_RULES[channel]
+    const text = captionFor(post, channel)
+    if (rule.needsPhoto && !post.images.length) problems.push(`${rule.label} needs a photo`)
+    if (!text && !post.images.length) problems.push(`${rule.label}: add words or a photo`)
+    if (rule.jpegOnly && post.images.some((p) => !/\.jpe?g$/i.test(p)))
+      problems.push(`${rule.label} takes JPEG photos only`)
+    if (rule.maxCaption && text.length > rule.maxCaption)
+      problems.push(
+        `${rule.label}: ${text.length.toLocaleString()} characters, ${rule.maxCaption.toLocaleString()} at most`,
+      )
+    if (rule.maxHashtags && hashtagCount(text) > rule.maxHashtags)
+      problems.push(`${rule.label}: ${rule.maxHashtags} hashtags at most`)
+    if (rule.maxMentions && mentionCount(text) > rule.maxMentions)
+      problems.push(`${rule.label}: ${rule.maxMentions} @ tags at most`)
+  }
+  return problems
+}
+
+const CURRENCY = String.raw`(?:rs\.?|npr|inr|pkr|bdt|lkr|usd|aud|cad|sgd|nzd|eur|gbp|aed|myr|php|idr|ngn|kes|zar|रु\.?|₹|\$|€|£|৳)`
+const AMOUNT = String.raw`(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)`
+const PRICE = new RegExp(String.raw`${CURRENCY}\s?${AMOUNT}|${AMOUNT}\s?${CURRENCY}(?![\p{L}])`, 'giu')
+
+/** Money amounts written in a caption ("Rs 1,800", "$24.99", "2,200 NPR"). */
+export function captionPrices(text: string): number[] {
+  return [...text.matchAll(PRICE)].map((m) => Number((m[1] ?? m[2] ?? '').replace(/,/g, '')))
+}
+
+/**
+ * Prices in a caption that aren't a price of the products it shows (their sizes' prices and compare-at prices), so
+ * a post never states a price the catalogue doesn't have. A caption with prices but no products can't be checked.
+ */
+export function wrongCaptionPrices(text: string, allowed: number[]): number[] {
+  return captionPrices(text).filter((amount) => !allowed.some((p) => Math.abs(p - amount) < 0.01))
+}

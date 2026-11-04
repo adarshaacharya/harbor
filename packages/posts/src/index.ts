@@ -1,0 +1,232 @@
+import { type CallProblem, decodeBody, fetchLayer, problem, send, statusProblem } from '@omni/http'
+import type { PostChannel, PostStats } from '@omni/shared'
+import { Duration, Effect, ManagedRuntime, Schema } from 'effect'
+import { type HttpClient, HttpClientRequest } from 'effect/http'
+
+/**
+ * Publishing to the shop's own Facebook Page and Instagram account through Meta's Graph API, with the token the shop
+ * saved for that channel. A publish is sent once: a failed one is never resent on its own, since a second try can be a
+ * second post. Calls follow Meta's docs: Pages API posts and photos (multi-photo posts via attached_media), and
+ * Instagram content publishing (a container per photo, a carousel container, then media_publish).
+ */
+export class PublishError extends Error {}
+
+/** A photo to post: its bytes for Facebook (uploaded straight), its public address for Instagram (Meta fetches it). */
+export type PostPhoto = { bytes: Uint8Array; type: string; url?: string }
+export type Published = { externalId: string; url?: string }
+
+export interface PublishPlug {
+  channel: PostChannel
+  publish(post: { caption: string; photos: PostPhoto[] }): Promise<Published>
+  stats(externalId: string): Promise<PostStats>
+}
+
+const MetaError = Schema.Struct({
+  error: Schema.optional(
+    Schema.Struct({ message: Schema.optional(Schema.String), error_user_msg: Schema.optional(Schema.String) }),
+  ),
+})
+const Id = Schema.Struct({ id: Schema.String })
+const PhotoId = Schema.Struct({ id: Schema.String, post_id: Schema.optional(Schema.String) })
+const Count = Schema.Struct({ summary: Schema.Struct({ total_count: Schema.Number }) })
+
+/** One Graph call: a time limit, the answer checked, and Meta's own words when it refuses. */
+const call = <S extends Schema.Top>(name: string, request: HttpClientRequest.HttpClientRequest, schema: S) =>
+  Effect.gen(function* () {
+    const res = yield* send(request, { name, timeout: '60 seconds' })
+    if (res.status >= 400) {
+      const reply = yield* decodeBody(res, MetaError, '').pipe(Effect.orElseSucceed(() => null))
+      const reason = reply?.error?.error_user_msg || reply?.error?.message
+      return yield* statusProblem(res.status, `${name}: ${reason ?? `request failed (${res.status})`}`)
+    }
+    return yield* decodeBody(res, schema, `${name} answered in a way we didn’t expect.`)
+  })
+
+const runtime = ManagedRuntime.make(fetchLayer())
+
+const runPublish = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
+  runtime.runPromise(effect.pipe(Effect.mapError((p) => new PublishError(p.message))))
+
+type Account = { accountId: string; accessToken: string; graphVersion: string }
+
+const graph = (account: Account) => {
+  const base = `https://graph.facebook.com/${account.graphVersion}`
+  const authed = (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(HttpClientRequest.bearerToken(account.accessToken))
+  return {
+    get: (path: string) => authed(HttpClientRequest.get(`${base}/${path}`)),
+    post: (path: string, params: Record<string, string>) =>
+      authed(HttpClientRequest.post(`${base}/${path}`).pipe(HttpClientRequest.bodyUrlParams(params))),
+    upload: (path: string, form: FormData) =>
+      authed(HttpClientRequest.post(`${base}/${path}`).pipe(HttpClientRequest.bodyFormData(form))),
+  }
+}
+
+// --- Facebook Page ----------------------------------------------------------------------------------------------
+
+/** Posts on the Page: words alone on its feed, one photo with its caption, or several photos as one post. */
+export function facebookPage(account: Account): PublishPlug {
+  const g = graph(account)
+  const page = encodeURIComponent(account.accountId)
+  const photoForm = (photo: PostPhoto, fields: Record<string, string>) => {
+    const form = new FormData()
+    for (const [k, v] of Object.entries(fields)) form.set(k, v)
+    form.set('source', new Blob([Uint8Array.from(photo.bytes)], { type: photo.type }), 'photo')
+    return form
+  }
+  const link = (postId: string) =>
+    call(
+      'Facebook',
+      g.get(`${postId}?fields=permalink_url`),
+      Schema.Struct({ permalink_url: Schema.optional(Schema.String) }),
+    ).pipe(
+      Effect.map((r) => r.permalink_url),
+      Effect.orElseSucceed(() => undefined),
+    )
+  return {
+    channel: 'facebook',
+    publish: ({ caption, photos }) =>
+      runPublish(
+        Effect.gen(function* () {
+          let postId: string
+          if (!photos.length) {
+            postId = (yield* call('Facebook', g.post(`${page}/feed`, { message: caption }), Id)).id
+          } else if (photos.length === 1) {
+            const photo = photos[0] as PostPhoto
+            const r = yield* call('Facebook', g.upload(`${page}/photos`, photoForm(photo, { caption })), PhotoId)
+            postId = r.post_id ?? r.id
+          } else {
+            const ids: string[] = []
+            for (const photo of photos) {
+              ids.push(
+                (yield* call('Facebook', g.upload(`${page}/photos`, photoForm(photo, { published: 'false' })), PhotoId))
+                  .id,
+              )
+            }
+            const params: Record<string, string> = { message: caption }
+            ids.forEach((id, i) => {
+              params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id })
+            })
+            postId = (yield* call('Facebook', g.post(`${page}/feed`, params), Id)).id
+          }
+          return { externalId: postId, url: yield* link(postId) }
+        }),
+      ),
+    stats: (postId) =>
+      runPublish(
+        call(
+          'Facebook',
+          g.get(
+            `${encodeURIComponent(postId)}?fields=reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares`,
+          ),
+          Schema.Struct({
+            reactions: Schema.optional(Count),
+            comments: Schema.optional(Count),
+            shares: Schema.optional(Schema.Struct({ count: Schema.Number })),
+          }),
+        ).pipe(
+          Effect.map((r) => ({
+            likes: r.reactions?.summary.total_count ?? 0,
+            comments: r.comments?.summary.total_count ?? 0,
+            shares: r.shares?.count ?? 0,
+          })),
+        ),
+      ),
+  }
+}
+
+// --- Instagram --------------------------------------------------------------------------------------------------
+
+/** How long to wait between checks that Instagram has a container ready; zero in the checks. */
+export const instagramWait = { between: Duration.seconds(5), tries: 6 }
+
+const Status = Schema.Struct({ status_code: Schema.optional(Schema.String) })
+
+/**
+ * Posts on the Instagram account: a container per photo (Meta fetches each photo from its public address), a
+ * carousel container for several, a wait until Instagram has it ready, then media_publish.
+ */
+export function instagramAccount(account: Account): PublishPlug {
+  const g = graph(account)
+  const ig = encodeURIComponent(account.accountId)
+  const ready = (containerId: string) =>
+    Effect.gen(function* () {
+      for (let i = 0; i < instagramWait.tries; i++) {
+        const { status_code } = yield* call('Instagram', g.get(`${containerId}?fields=status_code`), Status)
+        if (!status_code || status_code === 'FINISHED') return
+        if (status_code === 'ERROR' || status_code === 'EXPIRED')
+          return yield* Effect.fail(problem('Instagram couldn’t use this photo. Try a JPEG between 4:5 and 1.91:1.'))
+        yield* Effect.sleep(instagramWait.between)
+      }
+      return yield* Effect.fail(problem('Instagram is still working on this post. Try again in a few minutes.'))
+    })
+  return {
+    channel: 'instagram',
+    publish: ({ caption, photos }) =>
+      runPublish(
+        Effect.gen(function* () {
+          if (!photos.length) return yield* Effect.fail(problem('Instagram needs a photo.'))
+          if (photos.some((p) => !p.url))
+            return yield* Effect.fail(
+              problem('Instagram fetches photos from your app’s public address, and this app isn’t on one yet.'),
+            )
+          let containerId: string
+          if (photos.length === 1) {
+            containerId = (yield* call(
+              'Instagram',
+              g.post(`${ig}/media`, { image_url: photos[0]?.url as string, caption }),
+              Id,
+            )).id
+          } else {
+            const children: string[] = []
+            for (const photo of photos) {
+              children.push(
+                (yield* call(
+                  'Instagram',
+                  g.post(`${ig}/media`, { image_url: photo.url as string, is_carousel_item: 'true' }),
+                  Id,
+                )).id,
+              )
+            }
+            for (const child of children) yield* ready(child)
+            containerId = (yield* call(
+              'Instagram',
+              g.post(`${ig}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption }),
+              Id,
+            )).id
+          }
+          yield* ready(containerId)
+          const { id } = yield* call('Instagram', g.post(`${ig}/media_publish`, { creation_id: containerId }), Id)
+          const url = yield* call(
+            'Instagram',
+            g.get(`${id}?fields=permalink`),
+            Schema.Struct({ permalink: Schema.optional(Schema.String) }),
+          ).pipe(
+            Effect.map((r) => r.permalink),
+            Effect.orElseSucceed(() => undefined),
+          )
+          return { externalId: id, url }
+        }),
+      ),
+    stats: (mediaId) =>
+      runPublish(
+        call(
+          'Instagram',
+          g.get(`${encodeURIComponent(mediaId)}?fields=like_count,comments_count,saved_count,shares_count`),
+          Schema.Struct({
+            like_count: Schema.optional(Schema.Number),
+            comments_count: Schema.optional(Schema.Number),
+            saved_count: Schema.optional(Schema.Number),
+            shares_count: Schema.optional(Schema.Number),
+          }),
+        ).pipe(
+          Effect.map((r) => ({
+            likes: r.like_count ?? 0,
+            comments: r.comments_count ?? 0,
+            saves: r.saved_count,
+            shares: r.shares_count,
+          })),
+        ),
+      ),
+  }
+}

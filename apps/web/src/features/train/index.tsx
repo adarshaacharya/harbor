@@ -259,7 +259,9 @@ function Suggestion({ item }: { item: Learning }) {
                 {item.kind === 'gap' ? item.content : item.title}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {meta.label}
+                {item.kind === 'skill' && item.playbookId && item.status === 'proposed'
+                  ? 'Change to skill'
+                  : meta.label}
                 {item.kind === 'gap' && item.count > 1 && ` · asked ${item.count}×`}
               </span>
             </span>
@@ -383,7 +385,7 @@ function Suggestion({ item }: { item: Learning }) {
                   <div className="flex gap-2">
                     <Button size="sm" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
                       {approve.isPending && <Spinner data-icon="inline-start" />}
-                      {meta.approve}
+                      {item.kind === 'skill' && item.playbookId ? 'Approve change' : meta.approve}
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                       Edit

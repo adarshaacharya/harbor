@@ -64,6 +64,7 @@ import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
 import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
+import { postTools } from '../post-tools.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
 import { copyToSandbox, readPhoto, readSandboxFile, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
@@ -1510,6 +1511,8 @@ const setupForCountry = createTool({
 })
 
 const readTools = {
+  recentPosts: postTools.recentPosts,
+  savePostPhotos: postTools.savePostPhotos,
   checkListings,
   findConnections,
   findDeliveryArea,
@@ -1548,6 +1551,7 @@ const changeTools = {
   bookDelivery: bookDeliveryTool,
   updateShopPage,
   updateProductDetails,
+  schedulePost: postTools.schedulePost,
 }
 
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */
@@ -1585,6 +1589,7 @@ export function shopAssistant(database: Db = getDb()) {
         'When the owner asks whether Google or AI shopping agents can find their products, use check-listings and offer fixes with update-product-details, one product per card.',
         'For the public shop page ("put the new kurtas first", "hide sale items", "write an intro"), use update-shop-page; the owner approves it on a card. Only suggest the page to shops that sell without a website of their own.',
         'To send an order with a courier ("send order 1042 with Pathao"): find-delivery-area for the couriers set up and, when the courier needs one, the customer’s area or branch by name, then book-delivery; the owner approves it on a card. Never guess an area id.',
+        'For posts on the shop’s Facebook Page or Instagram ("post the new kurtas tomorrow evening", "plan this week’s posts"): read recent-posts first, follow the Brand voice and Posting skills, write from real products with their own photos (or photos the owner sent here, after save-post-photos), then schedule-post, one card per post; the owner approves each. Never state a price the catalogue doesn’t have. To have posts planned every week, offer the Plan posts routine in Autopilot.',
         'When the owner asks what to set up or how customers here usually pay, use setup-for-country and answer from it: what is usual in their country and still missing, a few things with their setup links, and the missing skills by name. Add a skill with add-skill only when the owner asks you to.',
         'When the owner sends a payout statement (a courier’s cash-on-delivery payout, a wallet’s settlement) or asks who still owes money: read it in the sandbox, write out/payout.csv (ref, amount, fee) then check-payout and apply-payout with its checkId; they approve it on a card. For “how much do couriers owe me?”, query the orders sent and not paid, by courier.',
         await shopDataGuide(database, shop.timezone),

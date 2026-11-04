@@ -98,6 +98,11 @@ import type {
   PickSheetBody,
   Playbook,
   PlaybookBody,
+  PlaybookVersion,
+  Post,
+  PostAccount,
+  PostBody,
+  PostChannel,
   PracticePersonaId,
   PracticeResult,
   ProductItem,
@@ -837,6 +842,15 @@ export const savePlaybook = (body: PlaybookBody, id?: string) =>
 
 export const deletePlaybook = (id: string) => request<{ ok: true }>(`/playbooks/${id}`, { method: 'DELETE' })
 
+export const playbookVersionsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['playbooks', id, 'versions'],
+    queryFn: () => request<PlaybookVersion[]>(`/playbooks/${id}/versions`),
+  })
+
+export const restorePlaybook = (id: string, versionId: string) =>
+  request<Playbook>(`/playbooks/${id}/restore/${versionId}`, { method: 'POST' })
+
 export const aiToolsQuery = queryOptions({
   queryKey: ['ai-tools'],
   queryFn: () => request<AiTool[]>('/ai-tools'),
@@ -1246,3 +1260,24 @@ export const autopilotStateQuery = queryOptions({
 })
 export const setAutopilotPaused = (paused: boolean) =>
   request<AutopilotState>('/routines/state', { method: 'PUT', body: JSON.stringify({ paused }) })
+
+export const postsQuery = queryOptions({
+  queryKey: ['posts'],
+  queryFn: () => request<{ posts: Post[]; accounts: PostAccount[] }>('/posts'),
+})
+
+export const savePost = (body: PostBody, id?: string) =>
+  request<Post>(id ? `/posts/${id}` : '/posts', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+
+export const approvePost = (id: string, scheduledAt?: string | null) =>
+  request<Post>(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify({ scheduledAt }) })
+
+export const retryPost = (id: string) => request<Post>(`/posts/${id}/retry`, { method: 'POST' })
+
+export const deletePost = (id: string) => request<{ ok: true }>(`/posts/${id}`, { method: 'DELETE' })
+
+export const writePost = (body: { productIds: string[]; channels: PostChannel[]; idea?: string }) =>
+  request<{ caption: string; captions: Partial<Record<PostChannel, string>> }>('/posts/write', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })

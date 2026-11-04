@@ -145,7 +145,8 @@ const suggest = createTool({
     'written as shop knowledge). kind "skill": a procedure the AI should follow (trigger = when it applies, content = ' +
     'numbered steps in plain words a shop owner can read, e.g. "Look up their order", not tool names). kind "gap": a ' +
     'general question customers ask that nobody has answered, where one answer fits every customer, like a policy ' +
-    'or a fact (content = the question as customers ask it, count = how many asked). When the right reply depends ' +
+    'or a fact (content = the question as customers ask it, count = how many asked). To improve a skill the shop ' +
+    'already has, kind "skill" with changes = its name. When the right reply depends ' +
     'on the customer\'s own order, payment or delivery ("can you confirm my order?", "where is my parcel?"), ' +
     'it is not a gap: suggest a skill with the steps to handle it.',
   inputSchema: z.object({
@@ -156,12 +157,29 @@ const suggest = createTool({
     reason: z.string().min(5).max(300).describe('Why, for the owner, e.g. "You answered this for Hannah on Monday"'),
     conversationIds: z.array(z.string().uuid()).max(10),
     count: z.number().int().min(1).optional(),
+    changes: z
+      .string()
+      .max(120)
+      .optional()
+      .describe(
+        'kind "skill" only: the name of a skill the shop already has, to change it (content = all its new steps)',
+      ),
   }),
   execute: async (input, context) => {
     const actions = context.requestContext?.get('actions') as Action[] | undefined
     if ((actions?.filter((a) => a.kind === 'suggested').length ?? 0) >= MAX_SUGGESTIONS)
       return { ok: false, error: 'Enough suggestions for this run' }
     if (input.kind === 'skill' && !input.trigger) return { ok: false, error: 'A skill needs a trigger' }
+    let playbookId: string | null = null
+    if (input.changes) {
+      const [skill] = await rows<{ id: string; instructions: string }>(sql`
+        select id, instructions from playbooks where lower(name) = lower(${input.changes}) limit 1`)
+      if (!skill || input.kind !== 'skill')
+        return { ok: false, error: `The shop has no skill named “${input.changes}”` }
+      if (skill.instructions.trim() === input.content.trim())
+        return { ok: false, error: 'That’s what the skill says already' }
+      playbookId = skill.id
+    }
     const [same] = await rows<{ id: string }>(sql`
       select id from learnings where status = 'proposed' and kind = ${input.kind} and similarity(title, ${input.title}) > 0.5`)
     if (same) return { ok: false, error: 'A similar suggestion is already waiting' }
@@ -175,6 +193,7 @@ const suggest = createTool({
         reason: input.reason,
         conversationIds: input.conversationIds,
         count: input.count ?? 1,
+        playbookId,
       })
     actions?.push({ kind: 'suggested', detail: `${input.kind}: ${input.title}` })
     return { ok: true }
