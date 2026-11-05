@@ -1,6 +1,6 @@
 ---
 title: Ask your shop
-description: "The Operations agent in Ask: questions, files, bulk changes, practice chats and quality checks."
+description: "The Operations agent in Ask: questions, files, bulk changes, plans for big jobs, practice chats and quality checks."
 sidebar:
   order: 5
 ---
@@ -11,7 +11,7 @@ sidebar:
 - **Files:** "Chart my sales by category", "Export orders to Excel for my accountant", "Make a PDF price list". The file shows under the answer.
 - **Your files:** attach a supplier's Excel, a CSV or a PDF with the paperclip. "Compare these prices with mine."
 - **Many changes at once:** "Raise all saree prices 5%, round to 50". You get one card listing every change, old and new, to **Approve** or **Decline** with what to change. Nothing changes until you approve. On Telegram the card comes with the same buttons.
-- **Big jobs:** "Get my shop ready for Eid." It looks at your stock, sales and posts first, then shows a short plan. Tap **Approve plan**, or **Change it** and say what to change ("no discounts") for a new plan. Approving the plan only lets it start: it works through the steps as a checklist, and each change still shows its own card. On Telegram the plan comes with the same buttons.
+- **Big jobs:** "Get my shop ready for Eid." It shows a short plan first, and you approve it before anything starts. See [Plans for big jobs](#plans-for-big-jobs).
 - **New products from photos:** attach 1–4 photos of one product (or tap **From photos** on Products) and say the price and stock: "Kurta, 1800, sizes M L XL, 5 each." It drafts the name and description from the photos, never the price, and shows a card to **Approve** or **Decline** with what to change. Works on Telegram too. Shops whose products come from Shopify or WooCommerce add them in the store.
 - **Your shop page:** for shops without a website. Turn it on in **Settings → Shop** and put the link in your Instagram or Facebook bio. It shows your products with photos, prices and stock; every button opens a chat (WhatsApp with a ready message, Messenger or the website chat), where the AI takes the order. To change it, ask: "put the new kurtas first", "hide sale items", "write an intro"; you approve each change on a card. Shops with WooCommerce or Shopify don't need it: their store is the shop window.
 - **Found by Google and ChatGPT:** the shop page carries the product details search engines and AI shopping agents read, with a sitemap, a Google Merchant Center feed (copy its link from Settings → Shop) and a feed in OpenAI's format. Ask "Can Google and ChatGPT find my products?" and it lists products missing a photo, description, category or clear name, and proposes fixes on cards.
@@ -21,6 +21,28 @@ sidebar:
 - **Jobs:** "Every Sunday, send me a sales PDF on Telegram." It sets up the job; you can edit it on [Routines](/owners/routines/).
 
 It works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: every change (prices, stock, orders, returns, messages to customers, the AI switch, jobs, new products) shows a card first, and nothing happens until you tap **Approve**. **Decline** with a note, like "make it 1900", and it fixes the card.
+
+## Plans for big jobs
+
+Some jobs leave the choices to the agent: "Get my shop ready for Eid", "Clean up my catalogue", "Prepare for the Dashain sale". For these it doesn't start changing things. It looks at your stock, sales, posts and chats first, then shows you a plan to approve.
+
+**When to use it:** when you know the goal but not every step. When you already know exactly what you want ("set the red kurta to 1200", "confirm orders 1042 and 1043"), just say so: you get the change card straight away, with no plan.
+
+**How it works:**
+
+1. Ask for the job in your own words. Saying the date, your budget or what to leave alone helps: "Get ready for Eid on the 12th, no discounts."
+2. A **Plan** card shows what it found in one line, then the steps, each saying what it changes and how much: "Restock 4 kurtas that sold out last Eid", "Draft 3 Eid posts".
+3. Tap **Approve plan**, or **Change it** and say what to change: "skip the posts", "only sarees". You get a new plan to approve.
+4. Once approved, the steps become a checklist that ticks off as it works.
+5. **Every change still asks you first.** Approving the plan only lets it start: prices, stock, orders, posts and messages each come as their own card to **Approve** or **Decline**. Several changes in one step come on one card.
+
+Plans work on Telegram too, with the same **Approve plan** and **Change it** buttons; after **Change it**, reply with what to change.
+
+Tips:
+
+- Keep plans short. If one is too big, ask for part of it: "just the stock and the shop page for now".
+- Ignoring a plan changes nothing. To start over, open a **New chat**.
+- If a plan can't be prepared (for example the sandbox is down), the agent writes it in the chat instead and waits for you to say go.
 
 ## Practice chats
 
