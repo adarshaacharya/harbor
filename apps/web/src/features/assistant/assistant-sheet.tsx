@@ -64,6 +64,7 @@ const TOOL_LABEL: Record<string, string> = {
   updateStock: 'Stock change',
   updatePrice: 'Price change',
   applyChanges: 'Changes to approve',
+  planChanges: 'Changes to approve',
   orderAction: 'Order change',
   setAi: 'AI switch',
   messageCustomer: 'Message to a customer',
@@ -89,6 +90,7 @@ function describeStep(name: string, input: Record<string, unknown>) {
 
 /** Tools that change the shop; each pauses on an approval card before it runs (see ToolApprovals). */
 const CHANGE_TOOLS = new Set([
+  'planChanges',
   'updateStock',
   'updatePrice',
   'applyChanges',

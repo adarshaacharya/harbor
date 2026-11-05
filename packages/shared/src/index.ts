@@ -420,6 +420,8 @@ export type ApprovalCard = {
   /** Each change; `link` opens the product's page. */
   rows?: { name: string; from?: string; to: string; link?: string }[]
   notes?: string[]
+  /** A plan's changes, each its own card, approved together and run in this order. */
+  steps?: ApprovalCard[]
 }
 
 /**

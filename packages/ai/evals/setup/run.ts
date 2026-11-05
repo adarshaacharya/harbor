@@ -5,13 +5,18 @@
  *
  *   pnpm --filter @omni/ai eval:setup
  */
-import { getDb, inShop, sql } from '@omni/db'
+import { getDb, inShop, playbooks, sql } from '@omni/db'
 import type { SetupAnswers, SetupProposal } from '@omni/shared'
 import { isPrivate } from '../../src/agent-memory.ts'
 import { proposeSetup, ROUTINE_TEMPLATES } from '../../src/index.ts'
 import { recordEval } from '../lib.ts'
 
 type Case = { id: string; answers: SetupAnswers; check?: (p: SetupProposal) => string | null }
+
+// The dev shop's own skills: one it already has is rightly not suggested again, so it counts as covered.
+let existing: string[] = []
+const covers = (p: SetupProposal, topic: RegExp) =>
+  p.skills.some((s) => topic.test(`${s.name} ${s.trigger}`)) || existing.some((name) => topic.test(name))
 
 const PRICE = /(?:rs\.?|npr|usd|[$€£₹])\s?\d|\d[\d,.]*\s?(?:rs\b|npr|rupees?|dollars?)/i
 
@@ -28,7 +33,7 @@ const CASES: Case[] = [
         ? `tone ${p.tone}`
         : !/nepali/i.test(p.instructions)
           ? 'instructions miss Nepali'
-          : !p.skills.some((s) => /size/i.test(`${s.name} ${s.trigger}`))
+          : !covers(p, /size/i)
             ? 'no size skill'
             : null,
   },
@@ -93,6 +98,7 @@ const shop = rows[0]
 if (!shop) throw new Error('No shop has a chat model set up')
 
 await inShop(shop.id, async () => {
+  existing = (await db.select({ name: playbooks.name }).from(playbooks)).map((s) => s.name)
   console.log('# Setup agent eval\n')
   let passed = 0
   for (const c of CASES) {

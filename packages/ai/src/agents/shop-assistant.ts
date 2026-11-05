@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
+import { TaskSignalProvider } from '@mastra/core/signals'
 import { createTool } from '@mastra/core/tools'
 import { activeStore } from '@omni/connectors'
 import { CourierError } from '@omni/couriers'
@@ -58,7 +59,7 @@ import { type Action, defineAbilityFor, type Subject } from '@omni/shared/abilit
 import { saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 import { AGENT_MEMORY_RULES, agentMemory } from '../agent-memory.ts'
-import { type ChangeCheck, changeTool, isChangeTool } from '../change-tool.ts'
+import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
 import { describeInsights } from '../insights.ts'
 import { resolveModel } from '../model.ts'
@@ -1534,8 +1535,128 @@ const readTools = {
   draftProduct,
 }
 
+/**
+ * The changes a plan can hold. Payments (apply-payout, marking an order paid) never go in one: money gets its own
+ * card every time.
+ */
+const PLAN_TOOLS: Record<string, ChangeTool> = {
+  updateStock,
+  updatePrice,
+  applyChanges,
+  orderAction,
+  setAi,
+  messageCustomer,
+  createRoutine: createRoutineTool,
+  changeRoutine: changeRoutineTool,
+  returnReceived,
+  createProduct: createProductTool,
+  addSkill,
+  bookDelivery: bookDeliveryTool,
+  updateShopPage,
+  updateProductDetails,
+  schedulePost: postTools.schedulePost,
+}
+const MAX_PLAN_STEPS = 25
+
+const planStep = z.object({
+  tool: z.enum(Object.keys(PLAN_TOOLS) as [string, ...string[]]).describe('The change tool, by its name'),
+  input: z.record(z.string(), z.unknown()).describe('What you would pass that tool'),
+})
+type PlanStep = z.infer<typeof planStep>
+
+/** "Change price: Kurta (M)": a step's card, as one line of the checklist. */
+const stepLabel = (card: ApprovalCard) => {
+  const title = card.title.replace(/\?$/, '')
+  const [only, ...more] = card.rows ?? []
+  return only && more.length === 0 ? `${title}: ${only.name}` : title
+}
+
+/** One step's own input and check, as its tool would run them; or why the plan can't go ahead. */
+async function checkStep(step: PlanStep, i: number): Promise<{ error: string } | { input: never; card: ApprovalCard }> {
+  const tool = PLAN_TOOLS[step.tool]
+  if (!tool) return { error: `Step ${i + 1}: ${step.tool} can’t be part of a plan` }
+  const parsed = tool.schema.safeParse(step.input)
+  if (!parsed.success) return { error: `Step ${i + 1} (${step.tool}): ${z.prettifyError(parsed.error)}` }
+  if (step.tool === 'orderAction' && parsed.data.action === 'mark-paid')
+    return { error: `Step ${i + 1}: marking an order paid gets its own card; call update-order for it on its own` }
+  const checked = await tool.check(parsed.data as never)
+  if ('error' in checked) return { error: `Step ${i + 1} (${step.tool}): ${checked.error}` }
+  return { input: parsed.data as never, card: checked.card }
+}
+
+type StepResult = { label: string; status: 'done' | 'failed' | 'skipped'; note?: string }
+
+/**
+ * Several different changes on one card ("confirm 1042 and 1043, mark 1040 sent"). Each step is checked by its own
+ * tool before the owner sees it; after Approve the steps run in order, each checked again, and the first that fails
+ * stops the rest. The owner watches them tick off (`data-plan-step` parts in the chat).
+ */
+const planChanges = changeTool({
+  id: 'plan-changes',
+  description:
+    `Several different changes at once (2 to ${MAX_PLAN_STEPS}), each a change tool with its input, in the order to ` +
+    'run them. The owner approves them all on one card; they then run in order and the first that fails stops the ' +
+    'rest. Not for payments (apply-payout, update-order mark-paid): those get their own card.',
+  inputSchema: z.object({ steps: z.array(planStep).min(2).max(MAX_PLAN_STEPS) }),
+  check: async ({ steps }) => {
+    const cards: ApprovalCard[] = []
+    for (const [i, step] of steps.entries()) {
+      const checked = await checkStep(step, i)
+      if ('error' in checked) return checked
+      cards.push(checked.card)
+    }
+    return { card: { title: `Make these ${steps.length} changes?`, steps: cards } }
+  },
+  execute: async ({ steps }, context) => {
+    const results: StepResult[] = []
+    const show = (index: number, step: StepResult | { label: string; status: 'running' }) =>
+      context.writer?.custom({
+        type: 'data-plan-step',
+        // One part per step, updated in place as it runs.
+        id: `${context.agent?.toolCallId ?? 'plan'}:${index}`,
+        data: { toolCallId: context.agent?.toolCallId, index, total: steps.length, ...step },
+        transient: true,
+      })
+    for (const [i, step] of steps.entries()) {
+      if (results.some((r) => r.status === 'failed')) {
+        results.push({ label: `Step ${i + 1}`, status: 'skipped' })
+        continue
+      }
+      // Checked again: things change while a card waits.
+      const checked = await checkStep(step, i)
+      if ('error' in checked) {
+        results.push({ label: `Step ${i + 1}`, status: 'failed', note: checked.error })
+        await show(i, results[i] as StepResult)
+        continue
+      }
+      const label = stepLabel(checked.card)
+      await show(i, { label, status: 'running' })
+      const out = (await (PLAN_TOOLS[step.tool] as ChangeTool).run(checked.input, context)) as {
+        ok?: boolean
+        done?: string
+        error?: string
+      }
+      results.push(
+        out.ok === false
+          ? { label, status: 'failed', note: out.error ?? 'It didn’t work' }
+          : { label, status: 'done', note: out.done },
+      )
+      await show(i, results[i] as StepResult)
+    }
+    const done = results.filter((r) => r.status === 'done').length
+    const failed = results.find((r) => r.status === 'failed')
+    return {
+      ok: !failed,
+      done: `${done} of ${steps.length} changes made.`,
+      ...(failed ? { error: `${failed.label} failed: ${failed.note}. The steps after it were not done.` } : {}),
+      steps: results,
+    }
+  },
+})
+
 /** The tools that change the shop: each pauses on a card for the owner's OK (see change-tool.ts). */
 const changeTools = {
+  planChanges,
   updateStock,
   updatePrice,
   applyChanges,
@@ -1583,6 +1704,8 @@ export function shopAssistant(database: Db = getDb()) {
         'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, returns, AI switch, messaging a customer, jobs, products): just call the tool. The owner sees what it will do on a card and approves or declines it there, so don’t ask "Shall I go ahead?" first. A decline says what to change: change it and call again.',
+        'When one message asks for two or more changes ("set the stock to 5 and the price to 900", "confirm 1042 and 1043 and mark 1040 sent", "add these two skills and turn the AI on"), make one plan-changes call holding them all, in the order to run them, never separate change tool calls: the owner approves them on one card. Many price or stock changes from a sheet go through check-changes instead, and payments always get their own card.',
+        'For a job of several steps (a sandbox report, setting up a few things), keep a short task list with task_write and mark each task done with task_update as you go; the owner sees it as a checklist. Skip it for one or two steps.',
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
         'When the owner sends photos of a new product to sell: draft-product with those photos, take its price and stock (per size or colour) from their words or ask for them, then create-product; they approve it on a card. One message of photos is one product.',
         'To connect an outside service (track parcels, a courier, a wallet), use find-connections and give the owner the setup link of the one that fits; they paste their key there, never in the chat. Tools from services the shop connected appear among your tools.',
@@ -1609,6 +1732,8 @@ export function shopAssistant(database: Db = getDb()) {
     workspace: shopWorkspace(),
     // What it keeps across chats and runs (one memory per agent per shop; see agent-memory.ts).
     memory: agentMemory,
+    // A task list for longer jobs (task_write, task_update…), kept with the chat; the app shows it as a checklist.
+    signals: [new TaskSignalProvider()],
     // Skills attached to the operations agent in the library (it also follows them in routines).
     skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
     // The shop's own connected services come in per request, so a template added in Settings works at once.

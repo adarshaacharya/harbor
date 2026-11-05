@@ -2,7 +2,8 @@
  * Approval cards eval: the Operations agent's changes pause on a card for the owner (Mastra tool approval) instead
  * of asking for a typed yes. A stock change shows the variant's old and new count and happens only after Approve;
  * a price change declined with "make it …" comes back as a new card; the AI switch declined changes nothing; a
- * change that can't happen (a synced product) is never put to the owner; a weekly job shows its settings.
+ * change that can't happen (a synced product) is never put to the owner; a weekly job shows its settings; two
+ * different changes asked at once come as one plan card and both happen after one Approve.
  *
  * The variant's stock and price and the assistant's memory note are put back, and any job it made is removed.
  *
@@ -104,6 +105,26 @@ await inShop(shop.id, async () => {
     if (off.waiting) await answerShopAssistant(who, { runId: off.waiting.runId, approved: false })
     const [aiNow] = await db.select({ enabled: aiSettings.enabled }).from(aiSettings).limit(1)
     check('declined: the AI switch is unchanged', aiNow?.enabled === ai?.enabled)
+
+    const planStock = variant.stock + 3
+    const beforePlan = await current()
+    const plan = await ask(`Set the stock of ${name} to ${planStock} and change its price to ${target}.`)
+    check(
+      'two different changes: one plan card with both steps, nothing changed yet',
+      plan.waiting?.toolName === 'planChanges' &&
+        plan.waiting.card?.steps?.length === 2 &&
+        (await current())?.stock === beforePlan?.stock,
+      show(plan),
+    )
+    if (plan.waiting) {
+      await answerShopAssistant(who, { runId: plan.waiting.runId, approved: true })
+      const after = await current()
+      check(
+        'after one Approve: both changes made',
+        after?.stock === planStock && after.price === target,
+        JSON.stringify(after),
+      )
+    }
 
     if (synced[0]) {
       const blocked = await ask(`Set the stock of ${synced[0].name} (${synced[0].label}) to 3.`)

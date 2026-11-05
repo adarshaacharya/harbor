@@ -185,7 +185,7 @@ const DECLINE_RUN = 'rd'
 /** What the paused tool call would do, as the owner reads it before tapping Approve. */
 function approvalText(waiting: NonNullable<AssistantReply['waiting']>) {
   if (waiting.card) {
-    const { title, link, rows = [], notes = [] } = waiting.card
+    const { title, link, rows = [], notes = [], steps = [] } = waiting.card
     const shown = rows
       .slice(0, 20)
       .map((r) => `• ${escapeTelegram(r.name)}: ${r.from ? `${escapeTelegram(r.from)} → ` : ''}${escapeTelegram(r.to)}`)
@@ -193,7 +193,20 @@ function approvalText(waiting: NonNullable<AssistantReply['waiting']>) {
     const heading = link
       ? `<a href="${escapeTelegram(`${publicUrl()}${link}`)}"><b>${escapeTelegram(title)}</b></a>`
       : `<b>${escapeTelegram(title)}</b>`
-    return [heading, ...notes.map(escapeTelegram), ...shown, ...more].join('\n')
+    // A plan: each change in the order it runs, with its own details.
+    const planned = steps.map((step, i) =>
+      [
+        `${i + 1}. ${escapeTelegram(step.title.replace(/\?$/, ''))}`,
+        ...(step.notes ?? []).map((n) => `   ${escapeTelegram(n)}`),
+        ...(step.rows ?? [])
+          .slice(0, 5)
+          .map(
+            (r) =>
+              `   • ${escapeTelegram(r.name)}: ${r.from ? `${escapeTelegram(r.from)} → ` : ''}${escapeTelegram(r.to)}`,
+          ),
+      ].join('\n'),
+    )
+    return [heading, ...notes.map(escapeTelegram), ...shown, ...more, ...planned].join('\n')
   }
   const [connector, ...rest] = waiting.toolName.split('_')
   return `Allow ${escapeTelegram(connector ?? '')} to ${escapeTelegram(rest.join(' '))}?`

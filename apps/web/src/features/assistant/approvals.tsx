@@ -36,7 +36,7 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
 const isCard = (input: unknown): input is ApprovalCard =>
   typeof input === 'object' && input !== null && typeof (input as ApprovalCard).title === 'string'
 
-/** What will happen: a title, photos, short notes, and each change old → new. */
+/** What will happen: a title, photos, short notes, and each change old → new; a plan lists its changes in order. */
 function Card({ card }: { card: ApprovalCard }) {
   const rows = card.rows ?? []
   return (
@@ -44,6 +44,19 @@ function Card({ card }: { card: ApprovalCard }) {
       <p className="text-[13px] font-medium text-foreground">
         <PageLink href={card.link}>{card.title}</PageLink>
       </p>
+      {card.steps?.length ? (
+        <ol className="flex max-h-80 flex-col gap-2.5 overflow-y-auto">
+          {card.steps.map((step, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: steps run in this order
+            <li key={i} className="flex gap-2">
+              <span className="w-4 shrink-0 text-[13px] text-muted-foreground tabular-nums">{i + 1}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Card card={{ ...step, title: step.title.replace(/\?$/, '') }} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       {card.images?.length ? (
         <div className="flex gap-1.5 overflow-x-auto">
           {card.images.map((src) => (

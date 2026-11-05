@@ -1,5 +1,5 @@
 import { DefaultChatTransport, type UIMessage } from 'ai'
-import { CircleAlert, CircleCheck, CircleDashed, Lightbulb, LoaderCircle } from 'lucide-react'
+import { Circle, CircleAlert, CircleCheck, CircleDashed, Lightbulb, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import {
   Trace,
@@ -74,6 +74,68 @@ function ToolRow({ part, label, streaming }: { part: ToolPart; label: string; st
   )
 }
 
+type ChecklistItem = { label: string; status: 'pending' | 'running' | 'done' | 'failed' | 'skipped' }
+
+/** Steps ticked off as they happen: a plan's changes, or the agent's task list for a longer job. */
+function Checklist({ items }: { items: ChecklistItem[] }) {
+  return (
+    <Trace className="gap-1.5 pl-6">
+      {items.map((item, i) => (
+        <TraceLine
+          // biome-ignore lint/suspicious/noArrayIndexKey: steps keep their order
+          key={i}
+          status={item.status === 'failed' ? 'error' : item.status === 'running' ? 'running' : undefined}
+        >
+          <TraceIcon>
+            {item.status === 'done' ? (
+              <CircleCheck />
+            ) : item.status === 'failed' ? (
+              <CircleAlert />
+            ) : item.status === 'running' ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <Circle className={item.status === 'skipped' ? 'opacity-50' : undefined} />
+            )}
+          </TraceIcon>
+          <TraceTitle className={item.status === 'skipped' ? 'whitespace-normal line-through' : 'whitespace-normal'}>
+            {item.label}
+          </TraceTitle>
+        </TraceLine>
+      ))}
+    </Trace>
+  )
+}
+
+type PlanStep = ChecklistItem & { index: number }
+
+/** A plan's steps: from its result once it ran, live from its progress parts while it runs. */
+function planSteps(message: UIMessage, part: ToolPart): ChecklistItem[] {
+  if (part.state === 'output-available') {
+    const steps = (part.output as { steps?: ChecklistItem[] } | undefined)?.steps
+    if (steps) return steps
+  }
+  const live = message.parts.flatMap((p) => (p.type === 'data-plan-step' ? [p.data as PlanStep] : []))
+  return live.sort((a, b) => a.index - b.index)
+}
+
+/** The agent's task list (Mastra's task tools), as it last left it in this turn. */
+const TASK_TOOLS = new Set(['task_write', 'task_update', 'task_complete', 'task_check'])
+type Task = { content: string; activeForm?: string; status: 'pending' | 'in_progress' | 'completed' }
+function taskList(message: UIMessage): ChecklistItem[] {
+  const last = message.parts.findLast(
+    (p) =>
+      isToolPart(p) &&
+      TASK_TOOLS.has(toolName(p)) &&
+      p.state === 'output-available' &&
+      Array.isArray((p.output as { tasks?: unknown } | undefined)?.tasks),
+  )
+  const tasks = last && isToolPart(last) ? (last.output as { tasks: Task[] }).tasks : []
+  return tasks.map((t) => ({
+    label: t.status === 'in_progress' ? (t.activeForm ?? t.content) : t.content,
+    status: t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'pending',
+  }))
+}
+
 /**
  * The steps of one agent turn (thinking and tools), as Trace rows. `labels` turns tool names into words
  * ("Checked stock"); `describe` can use the tool's input for a fuller line.
@@ -89,8 +151,9 @@ export function AgentSteps({
   labels: Record<string, string>
   describe?: (name: string, input: Record<string, unknown>) => string | undefined
 }) {
-  const steps = message.parts.filter((p) => p.type === 'reasoning' || isToolPart(p))
-  if (steps.length === 0) return null
+  const steps = message.parts.filter((p) => p.type === 'reasoning' || (isToolPart(p) && !TASK_TOOLS.has(toolName(p))))
+  const tasks = taskList(message)
+  if (steps.length === 0 && tasks.length === 0) return null
   return (
     <Trace>
       {steps.map((part, i) => {
@@ -104,8 +167,17 @@ export function AgentSteps({
           describe?.(name, (part.input ?? {}) as Record<string, unknown>) ??
           labels[name] ??
           (name.startsWith('custom-') ? `Called ${name.slice(7).replaceAll('-', ' ')}` : name)
-        return <ToolRow key={part.toolCallId} part={part} label={label} streaming={streaming} />
+        const row = <ToolRow key={part.toolCallId} part={part} label={label} streaming={streaming} />
+        const plan = name === 'planChanges' ? planSteps(message, part) : []
+        if (plan.length === 0) return row
+        return (
+          <div key={part.toolCallId} className="flex flex-col gap-1.5">
+            {row}
+            <Checklist items={plan} />
+          </div>
+        )
       })}
+      {tasks.length > 0 && <Checklist items={tasks} />}
     </Trace>
   )
 }

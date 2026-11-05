@@ -1,11 +1,11 @@
-import { createTool } from '@mastra/core/tools'
+import { createTool, type ToolStream } from '@mastra/core/tools'
 import type { ApprovalCard } from '@omni/shared'
 import type { z } from 'zod'
 
 /** What a change would do, as the owner's card; or why it can't be done, which only the agent hears. */
 export type ChangeCheck = { card: ApprovalCard } | { error: string }
 
-type Ctx = { requestContext?: { get(key: string): unknown } }
+type Ctx = { requestContext?: { get(key: string): unknown }; writer?: ToolStream; agent?: { toolCallId: string } }
 
 /**
  * A tool that changes the shop, on Mastra's tool approval. `check` runs first: a change that can't happen goes back
@@ -42,10 +42,15 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
     },
     execute: (input, context) => spec.execute(input as In, context),
   })
-  return Object.assign(tool, { check: spec.check })
+  // `run` makes the change without asking again: only for a plan the owner approved as a whole (plan-changes).
+  return Object.assign(tool, { check: spec.check, run: spec.execute, schema: spec.inputSchema })
 }
 
-export type ChangeTool = { check: (input: never) => Promise<ChangeCheck> }
+export type ChangeTool = {
+  check: (input: never) => Promise<ChangeCheck>
+  run: (input: never, context: Ctx) => Promise<unknown>
+  schema: z.ZodObject
+}
 
 export const isChangeTool = (tool: unknown): tool is ChangeTool =>
   typeof (tool as Partial<ChangeTool> | null)?.check === 'function'
