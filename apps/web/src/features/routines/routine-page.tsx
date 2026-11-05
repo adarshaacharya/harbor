@@ -86,7 +86,7 @@ export const when = (iso: string) => {
 }
 
 /** The first line of a report as plain text, for the run list. */
-const preview = (run: RoutineRunItem) =>
+export const preview = (run: RoutineRunItem) =>
   (run.report || run.error || '')
     .split('\n')
     .find((l) => l.trim())
@@ -134,7 +134,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
     onSuccess: () => {
       toast.success('Deleted')
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
-      void navigate({ to: '/routines' })
+      void navigate({ to: '/routines', search: { tab: 'routines' } })
     },
     onError: (err) => toast.error(err.message),
   })

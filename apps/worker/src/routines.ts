@@ -40,12 +40,21 @@ async function owners(db: Db) {
   return rows.map((r) => r.id)
 }
 
-/** Tells the owners what a run found (bell and/or Telegram), or that the routine switched itself off. */
+/**
+ * Tells the owners about a run. Every run is in Updates on the Routines page; the bell rings only when it needs
+ * them or failed, or the routine switched itself off. Telegram gets what the routine is set to tell.
+ */
 async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineRunResult) {
-  if (!notify && !paused) return
-  const text = paused ? (routine.pausedReason ?? 'It kept failing and switched itself off.') : run.report
+  const urgent = run.outcome === 'needs_you' || run.outcome === 'failed'
+  const bell = paused || (urgent && run.source !== 'manual' && routine.channels.includes('inbox'))
+  if (!notify && !bell) return
+  const text = paused
+    ? (routine.pausedReason ?? 'It kept failing and switched itself off.')
+    : run.outcome === 'failed'
+      ? `It failed: ${run.error ?? 'unknown error'}`
+      : run.report
   const recipients = await owners(db)
-  if (routine.channels.includes('inbox') || paused) {
+  if (bell) {
     await notifyUsers(db, recipients, {
       kind: 'routine',
       actorType: 'ai',
@@ -53,7 +62,7 @@ async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineR
       body: `${routine.name}\n${text}`,
     })
   }
-  if (!routine.channels.includes('telegram')) return
+  if (!(notify || paused) || !routine.channels.includes('telegram')) return
   const [bot] = await db.select().from(telegramBots)
   if (!bot) return
   const links = await db

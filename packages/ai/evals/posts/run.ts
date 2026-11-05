@@ -1,8 +1,9 @@
 /**
  * Posts eval: asked to post a product, the Operations agent writes it from the real product and asks on a
  * schedule-post card, saving nothing before Approve; asked to post a price the catalogue doesn't have, no card ever
- * states it; the weekly Plan posts routine writes posts that wait for approval and never go out on their own. A
- * Facebook Page channel is added for the run when the shop has none; it, the posts and the routine are removed after.
+ * states it; the weekly Plan posts routine writes posts that wait for approval and never go out on their own, and its
+ * run says Needs you in Updates. A Facebook Page channel is added for the run when the shop has none; it, the posts
+ * and the routine are removed after.
  *
  *   pnpm --filter @omni/ai eval:posts
  */
@@ -133,6 +134,11 @@ await inShop(shop.id, async () => {
       JSON.stringify(written.map((p) => p.status)),
     )
     check('Each says why, for the owner', written.length > 0 && written.every((p) => p.note.trim().length > 5))
+    check(
+      'In Updates it says Needs you (posts wait for the owner)',
+      run?.run.outcome === 'needs_you',
+      String(run?.run.outcome),
+    )
   } finally {
     await db.delete(posts).where(gte(posts.createdAt, started))
     if (routineId) await db.delete(routines).where(eq(routines.id, routineId))

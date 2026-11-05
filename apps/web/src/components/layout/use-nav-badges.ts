@@ -3,7 +3,14 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import sheetsLogo from '@/assets/brands/google-sheets.svg'
 import shopifyLogo from '@/assets/brands/shopify.svg'
 import wooLogo from '@/assets/brands/woocommerce.svg'
-import { agentsQuery, catalogSourceQuery, conversationCountsQuery, inboxesQuery, orderCountsQuery } from '@/lib/api'
+import {
+  agentsQuery,
+  catalogSourceQuery,
+  conversationCountsQuery,
+  inboxesQuery,
+  orderCountsQuery,
+  routineUpdatesUnreadQuery,
+} from '@/lib/api'
 
 const CHANNEL_NAMES: Record<string, string> = {
   whatsapp: 'WhatsApp',
@@ -12,13 +19,15 @@ const CHANNEL_NAMES: Record<string, string> = {
   email: 'Email',
 }
 
-/** Unread conversations next to Inbox, orders waiting for approval next to Orders. */
+/** Unread conversations next to Inbox, orders waiting for approval next to Orders, unread updates next to Routines. */
 export function useNavBadges(): Record<string, number> {
   const { data: orderCounts } = useQuery(orderCountsQuery)
   const { data: conversationCounts } = useQuery(conversationCountsQuery('active'))
+  const { data: updates } = useQuery(routineUpdatesUnreadQuery)
   return {
     '/inbox': conversationCounts?.unread ?? 0,
     '/orders': orderCounts?.pending ?? 0,
+    '/routines': updates?.unread ?? 0,
   }
 }
 

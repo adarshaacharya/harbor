@@ -4,7 +4,7 @@ import { RoutinesPage } from '@/features/routines/routines-page'
 
 export const Route = createFileRoute('/_authenticated/routines/')({
   validateSearch: z.object({
-    tab: z.enum(['routines', 'templates']).optional(),
+    tab: z.enum(['updates', 'routines', 'templates']).optional(),
     /** Older links opened an automation in a side panel; it has its own page now. */
     routine: z.string().optional(),
     goal: z.string().optional(),

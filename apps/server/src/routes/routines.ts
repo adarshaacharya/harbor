@@ -19,10 +19,13 @@ import {
   desc,
   eq,
   getAiSettings,
+  isNotNull,
+  isNull,
   listRoutines,
   lt,
   routineRuns,
   routines,
+  sql,
   toRoutineItem,
   toRoutineRunItem,
 } from '@omni/db'
@@ -33,6 +36,7 @@ import {
   pauseAgentBody,
   type RoutinesState,
   type RoutineTemplate,
+  type RoutineUpdateItem,
   routinePatchBody,
   routineRunsParams,
   runbookNoteBody,
@@ -169,6 +173,54 @@ export function routineRoutes({ db }: { db: Db }) {
       rows.flatMap((r) => (r.aiTraceId ? [r.aiTraceId] : [])),
     )
     return c.json(rows.map((r) => toRoutineRunItem(r, costs.get(r.aiTraceId ?? '') ?? null)))
+  })
+
+  // Updates: every routine's finished runs in one list, newest first, a page at a time.
+  app.get('/updates', zValidator('query', routineRunsParams), async (c) => {
+    const { before, limit } = c.req.valid('query')
+    const rows = await db
+      .select({ run: routineRuns, routineName: routines.name })
+      .from(routineRuns)
+      .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+      .where(and(isNotNull(routineRuns.outcome), before ? lt(routineRuns.startedAt, new Date(before)) : undefined))
+      .orderBy(desc(routineRuns.startedAt))
+      .limit(limit)
+    return c.json(
+      rows.map(
+        (r): RoutineUpdateItem => ({
+          routineId: r.run.routineId,
+          routineName: r.routineName,
+          run: toRoutineRunItem(r.run),
+        }),
+      ),
+    )
+  })
+
+  // How many updates nobody has opened yet, for the count next to Routines.
+  app.get('/updates/unread', async (c) => {
+    const [row] = await db
+      .select({ unread: sql<number>`count(*)::int` })
+      .from(routineRuns)
+      .where(and(isNotNull(routineRuns.outcome), isNull(routineRuns.seenAt)))
+    return c.json({ unread: row?.unread ?? 0 })
+  })
+
+  // Mark all as read.
+  app.post('/updates/seen', async (c) => {
+    await db
+      .update(routineRuns)
+      .set({ seenAt: new Date() })
+      .where(and(isNotNull(routineRuns.outcome), isNull(routineRuns.seenAt)))
+    return c.body(null, 204)
+  })
+
+  // Opened: read from now on.
+  app.post('/runs/:runId/seen', async (c) => {
+    await db
+      .update(routineRuns)
+      .set({ seenAt: new Date() })
+      .where(and(eq(routineRuns.id, c.req.param('runId')), isNull(routineRuns.seenAt)))
+    return c.body(null, 204)
   })
 
   // One run with its job, for the run page.

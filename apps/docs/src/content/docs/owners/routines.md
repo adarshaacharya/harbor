@@ -9,6 +9,19 @@ sidebar:
 
 Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → Triggers → When something happens**. See [Agents](/owners/agents/#triggers).
 
+## Updates
+
+**Updates**, the first tab, is every run of every job in one list, newest first. A dot marks the ones you haven't opened, and the number next to **Routines** in the menu counts them. Each run says how it went:
+
+| | |
+| --- | --- |
+| **Needs you** | It left something for you, like posts to approve or a suggestion to look at. |
+| **Found something** | It has something to tell you. |
+| **Nothing to do** | All calm. |
+| **Failed** | It couldn't finish. |
+
+Open a run to read it; **Ask about this** opens the agent with that run's report, so you can carry on from it. **Mark all read** clears the dots. The bell rings only for **Needs you** and **Failed**; everything else waits in Updates.
+
 ## Make a job
 
 Click **New job**.

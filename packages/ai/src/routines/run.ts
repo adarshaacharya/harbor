@@ -23,6 +23,7 @@ import {
 import {
   ROUTINE_MAX_TRIGGERS,
   type RoutineEvent,
+  type RoutineOutcome,
   type RoutineRunItem,
   type RoutineRunJob,
   type RoutineTemplate,
@@ -170,6 +171,11 @@ async function runFollowUp(routine: Routine, key: string, event: RoutineRunEvent
     .returning()
   return run ? { routine, run, notify: false, paused: false } : undefined
 }
+
+/** What the run left waiting for the owner (posts to approve, skill suggestions) makes it "needs you". */
+const WAITS_FOR_OWNER = new Set(['drafted', 'suggested'])
+const outcomeOf = (actions: Action[], needsAttention: boolean): RoutineOutcome =>
+  actions.some((a) => WAITS_FOR_OWNER.has(a.kind)) ? 'needs_you' : needsAttention ? 'found' : 'nothing'
 
 class StoppedByOwner extends Error {
   constructor() {
@@ -320,6 +326,9 @@ export async function runRoutine(input: {
       report: withFiles,
       actions,
       aiTraceId: result.traceId ?? null,
+      outcome: outcomeOf(actions, needsAttention),
+      // "Run now": the owner watched it finish, so it isn't news in Updates.
+      seenAt: input.source === 'manual' ? new Date() : null,
     })
     if (routine.failures > 0) await db.update(routines).set({ failures: 0 }).where(eq(routines.id, routine.id))
     return { routine, run: done, notify: tell && Boolean(report), paused: false, files: sharedFiles }
@@ -334,7 +343,12 @@ export async function runRoutine(input: {
       return { routine, run: done, notify: false, paused: false }
     }
     const message = err instanceof Error ? err.message.slice(0, 300) : 'The run failed'
-    const failed = await finish({ status: 'failed', error: message })
+    const failed = await finish({
+      status: 'failed',
+      error: message,
+      outcome: 'failed',
+      seenAt: input.source === 'manual' ? new Date() : null,
+    })
     const failures = routine.failures + 1
     const paused = failures >= ROUTINE_MAX_FAILURES && routine.enabled
     const [updated] = await db

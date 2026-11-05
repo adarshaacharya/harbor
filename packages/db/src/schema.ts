@@ -46,6 +46,7 @@ import type {
   RoutineChannel,
   RoutineFollowUp,
   RoutineNotify,
+  RoutineOutcome,
   RoutineRunItem,
   RoutineRunSource,
   RoutineRunStatus,
@@ -1605,6 +1606,10 @@ export const routineRuns = pgTable(
     actions: jsonb('actions').$type<RoutineRunItem['actions']>().notNull().default([]),
     error: text('error'),
     aiTraceId: text('ai_trace_id'),
+    /** How it went, for the owner's Updates: needs them, found something, nothing to do, or failed. */
+    outcome: text('outcome').$type<RoutineOutcome>(),
+    /** When an owner opened it in Updates; unread until then. */
+    seenAt: timestamp('seen_at', { withTimezone: true }),
     /** The owner pressed Stop; the running job notices within seconds and ends. */
     stopRequestedAt: timestamp('stop_requested_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),

@@ -2,8 +2,8 @@ import { describeTrigger, formatUsd } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { differenceInSeconds } from 'date-fns'
-import { ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, Square, Zap } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, MessageSquare, Square, Zap } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
 import { Badge } from '@/components/ui/badge'
@@ -13,11 +13,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { initialOf } from '@/features/agents/meta'
 import { useAgents } from '@/features/agents/use-agents'
+import { openAssistant } from '@/features/assistant/open'
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
 import { useAbility } from '@/hooks/use-ability'
-import { addRunbookNote, explainRoutineRunQuery, routineRunQuery, routinesQuery, stopRoutineRun } from '@/lib/api'
+import {
+  addRunbookNote,
+  explainRoutineRunQuery,
+  markRoutineRunSeen,
+  routineRunQuery,
+  routinesQuery,
+  stopRoutineRun,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { RUN_STATUS, when } from './routine-page'
+import { OUTCOME } from './updates'
 
 const SOURCE = { schedule: 'On schedule', event: 'When it happened', manual: 'You ran it' } as const
 
@@ -44,6 +53,12 @@ export function RunPage({ runId }: { runId: string }) {
   const [steps, setSteps] = useState(false)
   const [note, setNote] = useState('')
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['routines'] })
+  // Opened: it no longer counts as unread in Updates.
+  const unseen = run && !run.seen && run.outcome !== null
+  useEffect(() => {
+    if (!unseen) return
+    void markRoutineRunSeen(runId).then(() => queryClient.invalidateQueries({ queryKey: ['routines', 'updates'] }))
+  }, [unseen, runId, queryClient])
   const stop = useMutation({
     mutationFn: () => stopRoutineRun(runId),
     onSuccess: () => {
@@ -70,7 +85,8 @@ export function RunPage({ runId }: { runId: string }) {
 
   const agentKey = routine.followUp ? 'sales' : routine.agentKey
   const agent = nameOf(agentKey)
-  const status = RUN_STATUS[run.status]
+  // How it went when it has an outcome; otherwise whether it's running, skipped and so on.
+  const status = run.outcome ? OUTCOME[run.outcome] : RUN_STATUS[run.status]
   const took = run.finishedAt ? differenceInSeconds(new Date(run.finishedAt), new Date(run.startedAt)) : null
   const tools = explained?.steps.filter((s) => s.kind === 'tool') ?? []
 
@@ -91,6 +107,21 @@ export function RunPage({ runId }: { runId: string }) {
               Run · {when(run.startedAt)}
             </h1>
             <Badge variant={status.tone}>{run.stopping ? 'Stopping' : status.label}</Badge>
+            {!running && (run.report || run.error) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  openAssistant(
+                    `About the “${routine.name}” run (${when(run.startedAt)}), which said:\n\n${(run.report || run.error || '').slice(0, 1500)}\n\n`,
+                    routine.followUp ? undefined : routine.agentKey,
+                  )
+                }
+              >
+                <MessageSquare data-icon="inline-start" />
+                Ask about this
+              </Button>
+            )}
             {running && canEdit && (
               <Button
                 size="sm"

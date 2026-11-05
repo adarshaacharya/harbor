@@ -24,6 +24,8 @@ export function toRoutineRunItem(r: RoutineRun, cost: number | null = null): Rou
     startedAt: r.startedAt.toISOString(),
     finishedAt: r.finishedAt?.toISOString() ?? null,
     stopping: Boolean(r.stopRequestedAt) && r.status === 'running',
+    outcome: r.outcome,
+    seen: Boolean(r.seenAt),
   }
 }
 

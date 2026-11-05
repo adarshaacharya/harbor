@@ -2922,6 +2922,12 @@ export type RoutineNotify = 'always' | 'needed' | 'never'
 export type RoutineChannel = 'inbox' | 'telegram'
 export type RoutineRunSource = 'schedule' | 'event' | 'manual'
 export type RoutineRunStatus = 'running' | 'done' | 'quiet' | 'failed' | 'skipped'
+/**
+ * How a finished run went, for the owner's Updates. Code sets needs_you (it left something waiting for the owner)
+ * and failed; the AI's report picks found or nothing.
+ */
+export const ROUTINE_OUTCOMES = ['needs_you', 'found', 'nothing', 'failed'] as const
+export type RoutineOutcome = (typeof ROUTINE_OUTCOMES)[number]
 /** A page of a job's runs, newest first; `before` is the start time of the last run already shown. */
 export const routineRunsParams = z.object({
   before: z.iso.datetime({ offset: true }).optional(),
@@ -2942,7 +2948,14 @@ export type RoutineRunItem = {
   finishedAt: string | null
   /** Stop was pressed and the run is ending. */
   stopping: boolean
+  /** How it went, once finished; none for follow-ups and skipped runs. */
+  outcome: RoutineOutcome | null
+  /** Opened in Updates (or run by hand). */
+  seen: boolean
 }
+
+/** A run in the owner's Updates: which routine it was, and the run. */
+export type RoutineUpdateItem = { routineId: string; routineName: string; run: RoutineRunItem }
 /** A note from the owner after a run, added to the job's runbook for next time. */
 export const runbookNoteBody = z.object({ text: z.string().trim().min(3, 'Say what to do next time').max(500) })
 

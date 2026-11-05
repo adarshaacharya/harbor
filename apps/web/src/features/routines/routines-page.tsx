@@ -17,26 +17,29 @@ import {
 import { Button } from '@/components/ui/button'
 import { GoalSheet } from '@/features/goals/goal-sheet'
 import { useAbility } from '@/hooks/use-ability'
-import { routinesQuery, routinesStateQuery, setRoutinesPaused } from '@/lib/api'
+import { routinesQuery, routinesStateQuery, routineUpdatesUnreadQuery, setRoutinesPaused } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { RoutineList, TemplateGallery } from '.'
+import { RoutineUpdates } from './updates'
 
-type Tab = 'routines' | 'templates'
+type Tab = 'updates' | 'routines' | 'templates'
 
 /**
- * Routines: the jobs the AI does by itself (reports for the owner, or messaging customers until something
- * is settled), and ready-made ones to install.
+ * Routines: what they reported (Updates, every run in one list), the jobs the AI does by itself (reports for the
+ * owner, or messaging customers until something is settled), and ready-made ones to install.
  */
 export function RoutinesPage() {
   const search = useSearch({ from: '/_authenticated/routines/' })
   const navigate = useNavigate()
-  const tab = search.tab ?? 'routines'
+  const tab = search.tab ?? 'updates'
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: routines } = useQuery(routinesQuery)
+  const { data: updates } = useQuery(routineUpdatesUnreadQuery)
 
   const show = (next: Tab) =>
-    navigate({ to: '/routines', search: { tab: next === 'routines' ? undefined : next }, replace: true })
+    navigate({ to: '/routines', search: { tab: next === 'updates' ? undefined : next }, replace: true })
   const tabs: { value: Tab; label: string; count?: number }[] = [
+    { value: 'updates', label: 'Updates', count: updates?.unread },
     { value: 'routines', label: 'Yours', count: routines?.length },
     { value: 'templates', label: 'Templates' },
   ]
@@ -86,6 +89,7 @@ export function RoutinesPage() {
         })}
       </div>
       <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-7">
+        {tab === 'updates' && <RoutineUpdates onBrowse={() => show('routines')} />}
         {tab === 'routines' && (
           <RoutineList
             onOpen={(routineId) => navigate({ to: '/routines/$routineId', params: { routineId } })}

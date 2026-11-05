@@ -25,7 +25,7 @@ export function NewRoutinePage({
   const back = () =>
     onAgent
       ? navigate({ to: '/agents/$agentId', params: { agentId: agent }, search: { tab: 'wakes' } })
-      : navigate({ to: '/routines', search: templateKey ? { tab: 'templates' } : {} })
+      : navigate({ to: '/routines', search: { tab: templateKey ? 'templates' : 'routines' } })
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
