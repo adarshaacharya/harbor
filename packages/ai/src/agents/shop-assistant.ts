@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
 import { TaskSignalProvider } from '@mastra/core/signals'
-import { createTool } from '@mastra/core/tools'
+import { createTool, submitPlanTool } from '@mastra/core/tools'
 import { activeStore } from '@omni/connectors'
 import { CourierError } from '@omni/couriers'
 import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers } from '@omni/couriers/service'
@@ -1263,16 +1263,25 @@ async function checkShopPage(input: z.infer<typeof shopPageInput>): Promise<Chan
   const plan = await plannedShopPage(input)
   if (plan.missing.length) return { error: `No product matches: ${plan.missing.join(', ')}` }
   if (!plan.slug) return { error: 'The shop has no link name yet' }
+  // A long list reads as a wall of names on a phone: the first few, then how many more.
+  const few = (products: { name: string }[]) =>
+    products.length > 3
+      ? `${products
+          .slice(0, 3)
+          .map((p) => p.name)
+          .join(', ')} and ${products.length - 3} more`
+      : products.map((p) => p.name).join(', ')
   const rows = [
-    ...(input.enabled !== undefined
+    // Only what changes: "On → On" says nothing.
+    ...(input.enabled !== undefined && input.enabled !== Boolean(plan.page.enabled)
       ? [{ name: 'Page', from: plan.page.enabled ? 'On' : 'Off', to: plan.next.enabled ? 'On' : 'Off' }]
       : []),
-    ...(input.intro !== undefined ? [{ name: 'Intro', from: plan.page.intro || '—', to: plan.next.intro || '—' }] : []),
-    ...(input.feature
-      ? [{ name: 'First', to: plan.feature.found.map((p) => p.name).join(', ') || 'Newest first' }]
+    ...(input.intro !== undefined && input.intro !== plan.page.intro
+      ? [{ name: 'Intro', ...(plan.page.intro ? { from: plan.page.intro } : {}), to: plan.next.intro || 'No intro' }]
       : []),
-    ...(plan.hide.found.length ? [{ name: 'Hide', to: plan.hide.found.map((p) => p.name).join(', ') }] : []),
-    ...(plan.show.found.length ? [{ name: 'Show again', to: plan.show.found.map((p) => p.name).join(', ') }] : []),
+    ...(input.feature ? [{ name: 'First', to: few(plan.feature.found) || 'Newest first' }] : []),
+    ...(plan.hide.found.length ? [{ name: `Hide ${plan.hide.found.length}`, to: few(plan.hide.found) }] : []),
+    ...(plan.show.found.length ? [{ name: `Show ${plan.show.found.length} again`, to: few(plan.show.found) }] : []),
   ]
   if (!rows.length) return { error: 'Nothing to change on the shop page' }
   return { card: { title: 'Change your shop page?', link: '/settings/shop', rows } }
@@ -1654,6 +1663,57 @@ const planChanges = changeTool({
   },
 })
 
+const PLAN_FILE = /^plans\/[\w-]{1,80}\.md$/
+const MAX_PLAN_CHARS = 6000
+
+/** A plan file's `# Heading` as its title, and the rest as its body. */
+export function readPlan(path: string, text: string) {
+  const lines = text.trim().split('\n')
+  const heading = lines[0]?.match(/^#\s+(.+)/)?.[1]?.trim()
+  const title =
+    heading ??
+    path
+      .replace(/^plans\//, '')
+      .replace(/\.md$/, '')
+      .replaceAll('-', ' ')
+  return { title, plan: (heading ? lines.slice(1) : lines).join('\n').trim().slice(0, MAX_PLAN_CHARS) }
+}
+
+/**
+ * A plan for a big or vague job ("get my shop ready for Eid"), approved before any work starts. Mastra's
+ * submitPlanTool does the pausing and the approve / revise answers; this only reads the plan file from the
+ * teammate's sandbox and puts its title and body in the pause, so the chat and Telegram can show it.
+ */
+const submitPlan = createTool({
+  id: 'submit_plan',
+  description:
+    'Ask the owner to approve your plan for a big or vague job before starting it. Write the plan first to ' +
+    'plans/<short-name>.md in your sandbox: a "# Title" line, at most one short line of what you found, then 3–8 ' +
+    'numbered steps in plain words, one line each, naming what it changes and how many (e.g. "2. 10% off sarees ' +
+    'until Eid (12 items)"). No other paragraphs: the owner reads it on a phone. Pass its path; don’t paste the ' +
+    'plan here. Keep the same file when revising.',
+  inputSchema: submitPlanTool.inputSchema,
+  suspendSchema: submitPlanTool.suspendSchema,
+  resumeSchema: submitPlanTool.resumeSchema,
+  execute: async (input, context) => {
+    const run = submitPlanTool.execute as NonNullable<typeof submitPlanTool.execute>
+    const suspend = context.agent?.suspend
+    // Answered (approved or revise): Mastra's tool tells the agent what to do next.
+    if (context.agent?.resumeData !== undefined || !suspend) return run(input, context)
+    if (!PLAN_FILE.test(input.path)) return { ok: false, error: 'Save the plan as plans/<short-name>.md' }
+    if (!context.requestContext) return { ok: false, error: 'No sandbox for this chat' }
+    const text = await readSandboxFile(context.requestContext, input.path)
+      .then((b) => b.toString('utf8'))
+      .catch(() => null)
+    if (!text?.trim()) return { ok: false, error: `${input.path} is missing or empty: write the plan there first` }
+    const { title, plan } = readPlan(input.path, text)
+    return run(input, {
+      ...context,
+      agent: { ...context.agent, suspend: (payload, options) => suspend({ ...payload, title, plan }, options) },
+    } as typeof context)
+  },
+})
+
 /** The tools that change the shop: each pauses on a card for the owner's OK (see change-tool.ts). */
 const changeTools = {
   planChanges,
@@ -1705,6 +1765,7 @@ export function shopAssistant(database: Db = getDb()) {
         'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
         'Changes (stock, price, orders, returns, AI switch, messaging a customer, jobs, products): just call the tool. The owner sees what it will do on a card and approves or declines it there, so don’t ask "Shall I go ahead?" first. A decline says what to change: change it and call again.',
         'When one message asks for two or more changes ("set the stock to 5 and the price to 900", "confirm 1042 and 1043 and mark 1040 sent", "add these two skills and turn the AI on"), make one plan-changes call holding them all, in the order to run them, never separate change tool calls: the owner approves them on one card. Many price or stock changes from a sheet go through check-changes instead, and payments always get their own card.',
+        'For a big or vague job that leaves the choices to you ("get my shop ready for Eid", "clean up my catalogue", "prepare for the sale"): look first with a few read tools (3–5 lookups is plenty; one query-shop-data answers most), without changing anything, then at once write a short plan to plans/<short-name>.md in your sandbox and call submit-plan, and wait. Approving the plan is not approving its changes: once approved, keep its steps as a task list and make each change with its tool or plan-changes, so the owner still approves each on a card. If they ask for changes, revise the same file and submit it again. If the plan can’t be saved, write it in your reply and ask them to say go. A clear request, even of several changes, needs no plan.',
         'For a job of several steps (a sandbox report, setting up a few things), keep a short task list with task_write and mark each task done with task_update as you go; the owner sees it as a checklist. Skip it for one or two steps.',
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in data/inbox/; their messages say which. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
         'When the owner sends photos of a new product to sell: draft-product with those photos, take its price and stock (per size or colour) from their words or ask for them, then create-product; they approve it on a card. One message of photos is one product.',
@@ -1737,7 +1798,7 @@ export function shopAssistant(database: Db = getDb()) {
     // Skills attached to the operations agent in the library (it also follows them in routines).
     skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
     // The shop's own connected services come in per request, so a template added in Settings works at once.
-    tools: async () => ({ ...readTools, ...changeTools, ...(await ownerCustomTools(database)) }),
+    tools: async () => ({ ...readTools, ...changeTools, submitPlan, ...(await ownerCustomTools(database)) }),
   })
 }
 

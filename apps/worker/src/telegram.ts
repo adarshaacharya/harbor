@@ -169,7 +169,17 @@ async function sendReply(db: Db, bot: Bot, chatId: string, userId: string, reply
     await db.insert(assistantTurns).values({ userId, role: 'assistant', content })
     await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
   }
-  if (reply.waiting) {
+  if (reply.waiting?.plan) {
+    // Kept with the chat, so "skip the discount" next message is read against this plan.
+    const { title, notes = [] } = reply.waiting.card ?? { title: 'Plan' }
+    await db.insert(assistantTurns).values({ userId, role: 'assistant', content: [title, ...notes].join('\n') })
+    await telegram.sendMessage(bot.token, chatId, approvalText(reply.waiting), [
+      [
+        { text: 'Approve plan', data: `${APPROVE_PLAN}:${reply.waiting.runId}` },
+        { text: 'Change it', data: `${CHANGE_PLAN}:${reply.waiting.runId}` },
+      ],
+    ])
+  } else if (reply.waiting) {
     await telegram.sendMessage(bot.token, chatId, approvalText(reply.waiting), [
       [
         { text: 'Approve', data: `${APPROVE_RUN}:${reply.waiting.runId}` },
@@ -181,6 +191,8 @@ async function sendReply(db: Db, bot: Bot, chatId: string, userId: string, reply
 
 const APPROVE_RUN = 'ra'
 const DECLINE_RUN = 'rd'
+const APPROVE_PLAN = 'pa'
+const CHANGE_PLAN = 'pc'
 
 /** What the paused tool call would do, as the owner reads it before tapping Approve. */
 function approvalText(waiting: NonNullable<AssistantReply['waiting']>) {
@@ -206,7 +218,9 @@ function approvalText(waiting: NonNullable<AssistantReply['waiting']>) {
           ),
       ].join('\n'),
     )
-    return [heading, ...notes.map(escapeTelegram), ...shown, ...more, ...planned].join('\n')
+    // Telegram takes 4096 characters a message; a long plan is cut short.
+    const said = notes.map((n) => escapeTelegram(n.length > 3000 ? `${n.slice(0, 3000)}…` : n))
+    return [heading, ...said, ...shown, ...more, ...planned].join('\n')
   }
   const [connector, ...rest] = waiting.toolName.split('_')
   return `Allow ${escapeTelegram(connector ?? '')} to ${escapeTelegram(rest.join(' '))}?`
@@ -265,6 +279,31 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
         update.id,
         err instanceof ApprovalError ? err.message : 'Could not do that',
       )
+    }
+    return
+  }
+  if (action === APPROVE_PLAN || action === CHANGE_PLAN) {
+    const approved = action === APPROVE_PLAN
+    await telegram.answerCallback(bot.token, update.id, approved ? 'Approved' : 'Tell me what to change')
+    if (update.message) {
+      await telegram.editMessage(
+        bot.token,
+        chatId,
+        update.message.message_id,
+        approved ? `✅ Plan approved by ${escapeTelegram(teammate.name)}.` : '✏️ What should I change in the plan?',
+      )
+    }
+    if (approved) void telegram.typing(bot.token, chatId)
+    try {
+      const reply = await answerShopAssistant(
+        { userId: teammate.id, userName: teammate.name, role: teammate.role, queue: boss },
+        { runId: id, approved, plan: true },
+      )
+      // On "Change it" the agent waits for the owner's next message, so nothing more is sent.
+      if (approved) await sendReply(db, bot, chatId, teammate.id, reply)
+    } catch (err) {
+      console.warn('[telegram] plan not resumed:', err instanceof Error ? err.message : err)
+      await telegram.sendMessage(bot.token, chatId, 'That plan has expired. Ask again.')
     }
     return
   }

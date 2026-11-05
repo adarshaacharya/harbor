@@ -43,7 +43,8 @@
     "eval:shop-page": "tsx --env-file-if-exists=../../.env evals/shop-page/run.ts",
     "eval:posts": "tsx --env-file-if-exists=../../.env evals/posts/run.ts",
     "eval:alerts": "tsx --env-file-if-exists=../../.env evals/alerts/run.ts",
-    "eval:updates": "tsx --env-file-if-exists=../../.env evals/updates/run.ts"
+    "eval:updates": "tsx --env-file-if-exists=../../.env evals/updates/run.ts",
+    "eval:plans": "tsx --env-file-if-exists=../../.env evals/plans/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

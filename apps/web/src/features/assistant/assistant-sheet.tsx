@@ -13,6 +13,7 @@ import {
   Square,
   SquarePen,
   Trash2,
+  X,
 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -37,7 +38,8 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { useAgents } from '@/features/agents/use-agents'
 import { assistantChatsQuery, deleteAssistantChat, fetchAssistantChat, uploadAssistantFile } from '@/lib/api'
@@ -45,6 +47,7 @@ import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { onOpenAssistant } from './open'
+import { type PlanAnswer, PlanCards } from './plan'
 
 const STARTERS = [
   'How were sales this week?',
@@ -61,6 +64,9 @@ const TOOL_LABEL: Record<string, string> = {
   findCustomers: 'Looked up customers',
   findChats: 'Looked through chats',
   stockLevels: 'Checked stock',
+  checkListings: 'Checked product listings',
+  recentPosts: 'Looked at recent posts',
+  whoToMessage: 'Looked at who to message',
   updateStock: 'Stock change',
   updatePrice: 'Price change',
   applyChanges: 'Changes to approve',
@@ -75,6 +81,23 @@ const TOOL_LABEL: Record<string, string> = {
   copyToSandbox: 'Copied shop data to work on',
   shareSandboxFile: 'Prepared a file',
   mastra_workspace_execute_command: 'Ran a script',
+  savePostPhotos: 'Saved photos for posts',
+  findConnections: 'Looked for a service to connect',
+  findDeliveryArea: 'Looked up the delivery area',
+  setupForCountry: 'Checked what shops here use',
+  customerInsightsTool: 'Looked at customers',
+  readPhoto: 'Read a photo',
+  checkChanges: 'Checked the changes',
+  checkPayout: 'Checked the payout',
+  draftProduct: 'Drafted a product',
+  returnReceived: 'Return received',
+  applyPayout: 'Payout',
+  createProduct: 'New product',
+  addSkill: 'New skill',
+  bookDelivery: 'Courier booking',
+  updateShopPage: 'Shop page change',
+  updateProductDetails: 'Product details change',
+  schedulePost: 'Post to schedule',
 }
 
 /** "Ran make_chart.py" rather than the whole command. */
@@ -102,6 +125,11 @@ const CHANGE_TOOLS = new Set([
   'returnReceived',
   'applyPayout',
   'createProduct',
+  'addSkill',
+  'bookDelivery',
+  'updateShopPage',
+  'updateProductDetails',
+  'schedulePost',
 ])
 
 /** "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. */
@@ -166,6 +194,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     }
   }
   const busy = status === 'submitted' || status === 'streaming'
+  const title = chat.agent === 'assistant' ? 'Ask your shop' : nameOf(chat.agent)
 
   function send(message = text) {
     const content = message.trim()
@@ -180,6 +209,12 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       },
       { body: { agent: chat.agent } },
     )
+  }
+
+  // A plan's Approve or what to change: the paused run carries on in the same reply.
+  const answerPlan = ({ runId, resumeData }: PlanAnswer) => {
+    if (busy) return
+    void sendMessage(undefined, { body: { agent: chat.agent, runId, resumeData } })
   }
 
   async function attach(list: FileList | null) {
@@ -209,23 +244,19 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="border-b px-4 py-3.5">
-          <div className="flex items-center gap-2 pe-8">
-            <SheetTitle className="flex flex-1 items-center gap-2">
-              <MessageSquareText className="size-4 text-muted-foreground" />
-              {chat.agent === 'assistant' ? 'Ask your shop' : nameOf(chat.agent)}
-            </SheetTitle>
-            <ChatHistory current={chat.id} onOpen={openChat} onNew={newChat} />
-            {messages.length === 0 && teamAgents.length > 1 && (
+      <SheetContent showCloseButton={false} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        {/* One row: who you're talking to, then History, New chat and Close as matching icon buttons. */}
+        <SheetHeader className="h-12 shrink-0 flex-row items-center gap-1 border-b py-0 ps-4 pe-2">
+          <SheetTitle className="min-w-0 flex-1 text-sm">
+            {messages.length === 0 && teamAgents.length > 1 ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-7">
-                    {nameOf(chat.agent)}
-                    <ChevronDown data-icon="inline-end" />
+                  <Button variant="ghost" size="sm" className="-ms-2 h-8 max-w-full gap-1 px-2 text-sm font-semibold">
+                    <span className="truncate">{title}</span>
+                    <ChevronDown className="size-3.5 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="start">
                   {teamAgents.map((a) => (
                     <DropdownMenuItem key={a.id} onClick={() => newChat(a.id)}>
                       {a.name}
@@ -233,17 +264,20 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : (
+              <span className="block truncate">{title}</span>
             )}
-            {messages.length > 0 && (
-              <Button variant="outline" size="sm" className="h-7" onClick={() => newChat()}>
-                <SquarePen data-icon="inline-start" />
-                New chat
-              </Button>
-            )}
-          </div>
-          <SheetDescription>
-            Questions, charts, exports and spreadsheets. It asks before changing anything.
-          </SheetDescription>
+          </SheetTitle>
+          <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
+          <ChatHistory current={chat.id} onOpen={openChat} onNew={newChat} />
+          <HeaderButton label="New chat" disabled={messages.length === 0} onClick={() => newChat()}>
+            <SquarePen />
+          </HeaderButton>
+          <SheetClose asChild>
+            <HeaderButton label="Close">
+              <X />
+            </HeaderButton>
+          </SheetClose>
         </SheetHeader>
 
         <div className="min-h-0 flex-1">
@@ -257,7 +291,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                         <MessageSquareText className="size-5" />
                       </span>
                       <p className="text-[13px] text-muted-foreground">
-                        Ask about your shop, or tell it what to change. Try one of these:
+                        Ask about your shop, or tell it what to change. It asks before changing anything.
                       </p>
                     </div>
                   )}
@@ -293,6 +327,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                                 labels={TOOL_LABEL}
                                 describe={describeStep}
                               />
+                              <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
                               <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
                               {messageText(message) && (
                                 <div className="text-[13px] leading-relaxed text-foreground">
@@ -429,6 +464,18 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 }
 
 /** Past chats with the assistant, newest first: open one to carry on, or delete it. Saved for you only. */
+/** A small icon button in the header, named by its tooltip. */
+function HeaderButton({ label, ...props }: { label: string } & React.ComponentProps<typeof Button>) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={label} className="text-muted-foreground" {...props} />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id: string) => void; onNew: () => void }) {
   const queryClient = useQueryClient()
   const { data: chats = [] } = useQuery(assistantChatsQuery)
@@ -440,14 +487,12 @@ function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id:
     },
     onError: (err) => toast.error(err.message),
   })
-  if (chats.length === 0) return null
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-7 text-muted-foreground">
-          <History data-icon="inline-start" />
-          History
-        </Button>
+      <DropdownMenuTrigger asChild disabled={chats.length === 0}>
+        <HeaderButton label="History">
+          <History />
+        </HeaderButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="text-xs text-muted-foreground">Your chats</DropdownMenuLabel>

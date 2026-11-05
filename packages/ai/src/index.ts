@@ -378,7 +378,16 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
     .join('\n\n')
   const calls = result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload))
   const paused =
-    result.finishReason === 'suspended' ? (result.suspendPayload as { toolName?: string; args?: unknown }) : null
+    result.finishReason === 'suspended'
+      ? (result.suspendPayload as {
+          toolName?: string
+          args?: unknown
+          suspendPayload?: { toolId?: string; title?: string; plan?: string }
+        })
+      : null
+  // A plan the agent submitted (submit_plan) waits for the same Approve, with its steps as the card.
+  const submitted = paused?.suspendPayload?.toolId === 'submit_plan' ? paused.suspendPayload : null
+  const plan = Boolean(submitted)
   return {
     text: (text || result.text).trim(),
     tools: calls.map((c) => c.toolName),
@@ -386,9 +395,12 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
       paused && result.runId
         ? {
             runId: result.runId,
-            toolName: paused.toolName ?? '',
+            toolName: plan ? 'submit_plan' : (paused.toolName ?? ''),
             args: paused.args,
-            card: await approvalCard(paused.toolName ?? '', paused.args),
+            plan,
+            card: plan
+              ? { title: `Plan: ${submitted?.title ?? ''}`, notes: [submitted?.plan ?? ''] }
+              : await approvalCard(paused.toolName ?? '', paused.args),
           }
         : null,
   }
@@ -404,10 +416,16 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
 /** The owner's Approve or Decline (with what to change) on a tool call a run paused for; the run carries on. */
 export async function answerShopAssistant(
   who: AssistantContext,
-  answer: { runId: string; approved: boolean; reason?: string },
+  answer: { runId: string; approved: boolean; reason?: string; plan?: boolean },
 ) {
   const { key, options } = assistantRun(who)
   const agent = getMastra().getAgentById('shop-assistant')
+  if (answer.plan) {
+    const decision = answer.approved
+      ? { action: 'approved' as const }
+      : { action: 'rejected' as const, feedback: answer.reason?.trim() || undefined }
+    return assistantReply(key, await agent.resumeGenerate(decision, { ...options, runId: answer.runId }))
+  }
   const result = answer.approved
     ? await agent.approveToolCallGenerate({ ...options, runId: answer.runId })
     : await agent.declineToolCallGenerate({ ...options, runId: answer.runId, reason: declinedBecause(answer.reason) })
@@ -432,7 +450,8 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
 
 /**
  * The assistant chat in the app, through Mastra's chat handler: it streams AI SDK UI messages and, when a
- * connector tool on "Ask me" paused for approval, resumes the run from the owner's Approve or Decline.
+ * connector tool on "Ask me" paused for approval, resumes the run from the owner’s Approve or Decline; a plan
+ * (submit_plan) resumes with the owner’s Approve or what to change.
  */
 /** The memory an owner chat reads and writes: that agent's, in this shop. */
 const memoryFor = (agentKey: string) => ({ thread: agentThread(agentKey, 'chat'), resource: agentResource(agentKey) })
@@ -441,6 +460,8 @@ export async function streamShopAssistantChat(
   messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
   who: AssistantContext,
   trigger?: 'submit-message' | 'regenerate-message',
+  /** The owner's answer to a plan the run paused on (Approve, or what to change). */
+  resume?: { runId: string; resumeData: { action: 'approved' | 'rejected'; feedback?: string } },
 ) {
   const requestContext = new RequestContext<AssistantContext>()
   requestContext.set('userId', who.userId)
@@ -458,6 +479,7 @@ export async function streamShopAssistantChat(
     params: {
       messages,
       trigger,
+      ...resume,
       requestContext,
       maxSteps: 16,
       memory: memoryFor(who.agentKey ?? 'assistant'),

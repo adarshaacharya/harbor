@@ -8,6 +8,7 @@ import { isToolPart, toolName } from './chat-parts'
 type Answer = { id: string; approved: boolean; reason?: string }
 
 const SHOWN_ROWS = 30
+const LONG_VALUE = 32
 
 /** Tool calls waiting for the owner's OK in this message, each as a card with Approve and Decline. */
 export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAnswer: (answer: Answer) => void }) {
@@ -71,15 +72,26 @@ function Card({ card }: { card: ApprovalCard }) {
       ))}
       {rows.length > 0 && (
         <ul className="max-h-64 divide-y overflow-y-auto text-[13px]">
-          {rows.slice(0, SHOWN_ROWS).map((r) => (
-            <li key={r.name} className="flex items-baseline gap-2 py-1.5">
-              <span className="min-w-0 flex-1 truncate">
-                <PageLink href={r.link}>{r.name}</PageLink>
-              </span>
-              {r.from && <span className="text-muted-foreground tabular-nums line-through">{r.from}</span>}
-              <span className="font-medium tabular-nums">{r.to}</span>
-            </li>
-          ))}
+          {rows.slice(0, SHOWN_ROWS).map((r) =>
+            // Words (an intro, a list of products) go under their label; numbers stay on the same line.
+            r.to.length > LONG_VALUE || (r.from?.length ?? 0) > LONG_VALUE ? (
+              <li key={r.name} className="flex flex-col gap-0.5 py-1.5">
+                <span className="text-xs text-muted-foreground">
+                  <PageLink href={r.link}>{r.name}</PageLink>
+                </span>
+                {r.from && <span className="text-muted-foreground line-through">{r.from}</span>}
+                <span className="text-foreground">{r.to}</span>
+              </li>
+            ) : (
+              <li key={r.name} className="flex items-baseline gap-2 py-1.5">
+                <span className="min-w-0 flex-1 truncate">
+                  <PageLink href={r.link}>{r.name}</PageLink>
+                </span>
+                {r.from && <span className="text-muted-foreground tabular-nums line-through">{r.from}</span>}
+                <span className="font-medium tabular-nums">{r.to}</span>
+              </li>
+            ),
+          )}
           {rows.length > SHOWN_ROWS && (
             <li className="py-1.5 text-muted-foreground">and {rows.length - SHOWN_ROWS} more</li>
           )}

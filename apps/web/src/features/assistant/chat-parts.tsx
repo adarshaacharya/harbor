@@ -11,6 +11,7 @@ import {
   TraceTitle,
 } from '@/components/ui/trace'
 import { getShopId } from '@/lib/shop'
+import { cn } from '@/lib/utils'
 
 /** The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. */
 export const agentTransport = (api: string) =>
@@ -97,7 +98,8 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
               <Circle className={item.status === 'skipped' ? 'opacity-50' : undefined} />
             )}
           </TraceIcon>
-          <TraceTitle className={item.status === 'skipped' ? 'whitespace-normal line-through' : 'whitespace-normal'}>
+          {/* No shimmer here: on wrapped text it paints nothing; the spinner shows it's running. */}
+          <TraceTitle className={cn('whitespace-normal shimmer-none', item.status === 'skipped' && 'line-through')}>
             {item.label}
           </TraceTitle>
         </TraceLine>
@@ -131,7 +133,7 @@ function taskList(message: UIMessage): ChecklistItem[] {
   )
   const tasks = last && isToolPart(last) ? (last.output as { tasks: Task[] }).tasks : []
   return tasks.map((t) => ({
-    label: t.status === 'in_progress' ? (t.activeForm ?? t.content) : t.content,
+    label: t.status === 'in_progress' ? t.activeForm || t.content : t.content,
     status: t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'pending',
   }))
 }
@@ -151,7 +153,10 @@ export function AgentSteps({
   labels: Record<string, string>
   describe?: (name: string, input: Record<string, unknown>) => string | undefined
 }) {
-  const steps = message.parts.filter((p) => p.type === 'reasoning' || (isToolPart(p) && !TASK_TOOLS.has(toolName(p))))
+  // Task tools show as the checklist and a submitted plan as its own card, so neither gets a row.
+  const steps = message.parts.filter(
+    (p) => p.type === 'reasoning' || (isToolPart(p) && !TASK_TOOLS.has(toolName(p)) && toolName(p) !== 'submitPlan'),
+  )
   const tasks = taskList(message)
   if (steps.length === 0 && tasks.length === 0) return null
   return (

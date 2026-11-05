@@ -557,7 +557,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
             ),
           },
     )
-    const { id: chatId, trigger, agent } = c.req.valid('json')
+    const { id: chatId, trigger, agent, runId, resumeData } = c.req.valid('json')
     // Which agent: the one picked for a new chat, else the one this chat was started with.
     const [saved] = chatId
       ? await db
@@ -577,6 +577,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         agentKey,
       },
       trigger,
+      runId && resumeData ? { runId, resumeData } : undefined,
     )
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({
@@ -653,6 +654,11 @@ const uiChatBody = z.object({
   /** Which agent to talk to (assistant chat only); a saved chat keeps the one it started with. */
   agent: z.string().min(1).max(60).optional(),
   trigger: z.enum(['submit-message', 'regenerate-message']).optional(),
+  /** The owner's answer to a plan the run paused on: the run carries on from where it stopped. */
+  runId: z.string().min(1).max(100).optional(),
+  resumeData: z
+    .object({ action: z.enum(['approved', 'rejected']), feedback: z.string().trim().max(1000).optional() })
+    .optional(),
   messages: z
     .array(
       z.object({ id: z.string(), role: z.enum(['user', 'assistant', 'system']), parts: z.array(z.unknown()) }).loose(),
