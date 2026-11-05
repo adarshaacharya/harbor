@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import {
   decideWithJev,
   embedderFor,
+  NotYourRunError,
   putInSandbox,
   resolveModel,
   rewriteDraft,
@@ -36,6 +37,7 @@ import {
   getAiSettings,
   messages,
   photoKeyOf,
+  requireShopId,
   saveAgent,
   saveAiLimit,
   sql,
@@ -66,6 +68,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
+import { remindIfAskWaits } from '../ask-reminders.ts'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { markTried } from './onboarding.ts'
@@ -567,18 +570,25 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       : []
     const agentKey = saved?.agentKey ?? agent ?? 'assistant'
     if (!(await canRunJobs(db, agentKey))) return c.json({ error: 'That agent isn’t available' }, 400)
-    const stream = await streamShopAssistantChat(
-      forModel as never,
-      {
-        userId: user.id,
-        userName: user.name,
-        role: user.role,
-        queue: boss,
-        agentKey,
-      },
-      trigger,
-      runId && resumeData ? { runId, resumeData } : undefined,
-    )
+    const shopId = requireShopId()
+    let stream: Awaited<ReturnType<typeof streamShopAssistantChat>>
+    try {
+      stream = await streamShopAssistantChat(
+        forModel as never,
+        {
+          userId: user.id,
+          userName: user.name,
+          role: user.role,
+          queue: boss,
+          agentKey,
+        },
+        trigger,
+        runId && resumeData ? { runId, resumeData } : undefined,
+      )
+    } catch (err) {
+      if (err instanceof NotYourRunError) return c.json({ error: err.message }, 409)
+      throw err
+    }
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({
         originalMessages: messages,
@@ -598,6 +608,7 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
               setWhere: eq(assistantChats.userId, user.id),
             })
             .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
+          remindIfAskWaits(db, { shopId, userId: user.id, agentKey, chatId, messages: all })
         },
       }),
     })

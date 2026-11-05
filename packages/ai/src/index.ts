@@ -362,7 +362,7 @@ function assistantRun(who: AssistantContext) {
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const key = who.agentKey ?? 'assistant'
   // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
-  return { key, options: { requestContext, maxSteps: 16, memory: memoryFor(key) } }
+  return { key, options: { requestContext, maxSteps: 16, memory: memoryFor(key, who.userId) } }
 }
 
 /**
@@ -419,6 +419,7 @@ export async function answerShopAssistant(
   answer: { runId: string; approved: boolean; reason?: string; plan?: boolean },
 ) {
   const { key, options } = assistantRun(who)
+  await assertOwnRuns(key, who.userId, [answer.runId])
   const agent = getMastra().getAgentById('shop-assistant')
   if (answer.plan) {
     const decision = answer.approved
@@ -445,7 +446,7 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
   return getMastra()
     .getAgentById('shop-assistant')
-    .stream(history, { requestContext, maxSteps: 16, memory: memoryFor(key) })
+    .stream(history, { requestContext, maxSteps: 16, memory: memoryFor(key, who.userId) })
 }
 
 /**
@@ -453,8 +454,58 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
  * connector tool on "Ask me" paused for approval, resumes the run from the owner’s Approve or Decline; a plan
  * (submit_plan) resumes with the owner’s Approve or what to change.
  */
-/** The memory an owner chat reads and writes: that agent's, in this shop. */
-const memoryFor = (agentKey: string) => ({ thread: agentThread(agentKey, 'chat'), resource: agentResource(agentKey) })
+/**
+ * The memory an owner chat reads and writes: that agent's note in this shop, in a thread of the teammate's own, so
+ * the runs it pauses (cards, plans) are theirs to answer and no one else's.
+ */
+const memoryFor = (agentKey: string, userId: string) => ({
+  thread: agentThread(agentKey, `chat:${userId}`),
+  resource: agentResource(agentKey),
+})
+
+export class NotYourRunError extends Error {
+  constructor() {
+    super('That request is no longer waiting. Ask again.')
+  }
+}
+
+/**
+ * Checks that every paused run a reply would carry on belongs to this teammate's own chat thread. Runs that aren't
+ * paused any more are left alone: Mastra skips them.
+ */
+async function assertOwnRuns(agentKey: string, userId: string, runIds: string[]) {
+  if (runIds.length === 0) return
+  const { runs } = await getMastra()
+    .getAgentById('shop-assistant')
+    .listSuspendedRuns({ resourceId: agentResource(agentKey) })
+  const mine = agentThread(agentKey, `chat:${userId}`)
+  for (const id of runIds) {
+    const run = runs.find((r) => r.runId === id)
+    if (run && run.threadId !== mine) throw new NotYourRunError()
+  }
+}
+
+/** Whether a run this teammate's chat paused still waits for them (for the reminder on their phone). */
+export async function askIsWaiting(who: { userId: string; agentKey?: string }, runId: string) {
+  const key = who.agentKey ?? 'assistant'
+  const { runs } = await getMastra()
+    .getAgentById('shop-assistant')
+    .listSuspendedRuns({ threadId: agentThread(key, `chat:${who.userId}`), resourceId: agentResource(key) })
+  return runs.some((r) => r.runId === runId)
+}
+
+/** The paused runs an Approve, Decline or plan answer in the chat would carry on (Mastra's `<runId>::<toolCallId>`). */
+function runsAnswered(messages: { role: string; parts?: unknown[] }[]) {
+  return messages.flatMap((m) =>
+    m.role !== 'assistant'
+      ? []
+      : (m.parts ?? []).flatMap((p) => {
+          const part = p as { state?: string; approval?: { id?: string } }
+          const id = part.state === 'approval-responded' ? part.approval?.id : undefined
+          return id?.includes('::') ? [id.slice(0, id.lastIndexOf('::'))] : []
+        }),
+  )
+}
 
 export async function streamShopAssistantChat(
   messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
@@ -469,6 +520,11 @@ export async function streamShopAssistantChat(
   requestContext.set('role', who.role)
   requestContext.set('queue', who.queue)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
+  // Only the teammate whose chat paused a run may answer it.
+  await assertOwnRuns(who.agentKey ?? 'assistant', who.userId, [
+    ...(resume ? [resume.runId] : []),
+    ...runsAnswered(messages as { role: string; parts?: unknown[] }[]),
+  ])
   // Tidy what the last chat saved before this one reads it.
   await cleanAgentMemory(await boundMemory(), who.agentKey ?? 'assistant').catch(() => undefined)
   return handleChatStream({
@@ -482,7 +538,7 @@ export async function streamShopAssistantChat(
       ...resume,
       requestContext,
       maxSteps: 16,
-      memory: memoryFor(who.agentKey ?? 'assistant'),
+      memory: memoryFor(who.agentKey ?? 'assistant', who.userId),
       toolsets: (await connectorToolsets(who.agentKey ?? 'assistant')) as never,
     },
   })

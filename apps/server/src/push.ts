@@ -1,6 +1,9 @@
 import {
+  and,
+  approvals,
   type Db,
   decryptSecret,
+  desc,
   encryptSecret,
   eq,
   inArray,
@@ -11,10 +14,17 @@ import {
   sql,
 } from '@omni/db'
 import { env } from '@omni/env'
-import { describeNotification, notificationPath } from '@omni/shared'
+import { describeNotification, notificationPath, ONE_TAP_APPROVALS } from '@omni/shared'
 import webpush from 'web-push'
 
-export type PushPayload = { title: string; body: string; url: string; tag?: string }
+export type PushPayload = {
+  title: string
+  body: string
+  url: string
+  tag?: string
+  /** A held draft: the notification gets Approve (only for kinds safe in one tap) and opens the approve screen. */
+  approval?: { id: string; shopId: string; oneTap: boolean }
+}
 
 let keys: { publicKey: string; privateKey: string; subject: string } | undefined
 
@@ -76,5 +86,24 @@ export async function pushNotification(db: Db, notificationId: string) {
     .where(eq(notifications.id, notificationId))
   if (!item || !owner || item.read) return
   const { title, body } = describeNotification(item)
+  // Something held for approval opens its own approve screen; a draft reply can be approved from the notification.
+  if (item.kind === 'approval' && item.conversation) {
+    const [pending] = await db
+      .select({ id: approvals.id, kind: approvals.kind, text: approvals.text, shopId: approvals.shopId })
+      .from(approvals)
+      .where(and(eq(approvals.conversationId, item.conversation.id), eq(approvals.status, 'pending')))
+      .orderBy(desc(approvals.createdAt))
+      .limit(1)
+    if (pending) {
+      await pushToUser(db, owner.userId, {
+        title,
+        body: pending.text?.slice(0, 200) || body,
+        url: `/approve/${pending.id}`,
+        tag: item.id,
+        approval: { id: pending.id, shopId: pending.shopId, oneTap: ONE_TAP_APPROVALS.includes(pending.kind) },
+      })
+      return
+    }
+  }
   await pushToUser(db, owner.userId, { title, body, url: notificationPath(item), tag: item.id })
 }

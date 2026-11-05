@@ -3322,6 +3322,18 @@ export type ApprovalItem = {
   createdAt: string
 }
 
+/** Kinds a teammate may approve in one tap from a phone notification; anything with money opens the app first. */
+export const ONE_TAP_APPROVALS: ApprovalKind[] = ['reply', 'nudge']
+
+/** One held item with what the phone's approve screen shows around it. */
+export type ApprovalDetail = ApprovalItem & {
+  contactName: string | null
+  channel: Channel | null
+  /** The customer's last message, so the owner knows what the draft answers. */
+  lastMessage: string | null
+  decidedBy: string | null
+}
+
 export const approveBody = z.object({ text: z.string().trim().min(1).max(4000).optional() })
 
 // --- Outside AI agents (MCP) ---------------------------------------------------------------------

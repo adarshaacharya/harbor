@@ -34,7 +34,7 @@ export function ApprovalBar({ conversationId }: { conversationId: string }) {
   )
 }
 
-function ApprovalCard({
+export function ApprovalCard({
   item,
   conversationId,
   canDecide,

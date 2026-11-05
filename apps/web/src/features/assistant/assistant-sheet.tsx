@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from '@tanstack/react-router'
+import { useRouter, useRouterState } from '@tanstack/react-router'
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
 import { formatDistanceToNowStrict } from 'date-fns'
 import {
@@ -193,6 +193,16 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       toast.error(err instanceof Error ? err.message : 'Could not open that chat')
     }
   }
+  // A link with ?ask=<chat> (the phone reminder that a card waits) opens that chat here, then drops the param.
+  const askFor = useRouterState({ select: (s) => (s.location.search as { ask?: unknown }).ask })
+  const openChatRef = useRef(openChat)
+  openChatRef.current = openChat
+  useEffect(() => {
+    if (typeof askFor !== 'string' || !askFor) return
+    onOpenChange(true)
+    void openChatRef.current(askFor)
+    void router.navigate({ to: '.', search: (prev) => ({ ...prev, ask: undefined }) as never, replace: true })
+  }, [askFor, onOpenChange, router])
   const busy = status === 'submitted' || status === 'streaming'
   const title = chat.agent === 'assistant' ? 'Ask your shop' : nameOf(chat.agent)
 

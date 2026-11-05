@@ -44,7 +44,8 @@
     "eval:posts": "tsx --env-file-if-exists=../../.env evals/posts/run.ts",
     "eval:alerts": "tsx --env-file-if-exists=../../.env evals/alerts/run.ts",
     "eval:updates": "tsx --env-file-if-exists=../../.env evals/updates/run.ts",
-    "eval:plans": "tsx --env-file-if-exists=../../.env evals/plans/run.ts"
+    "eval:plans": "tsx --env-file-if-exists=../../.env evals/plans/run.ts",
+    "eval:phone-approvals": "tsx --env-file-if-exists=../../.env evals/phone-approvals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

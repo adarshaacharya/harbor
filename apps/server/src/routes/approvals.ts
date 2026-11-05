@@ -1,7 +1,21 @@
 import { zValidator } from '@hono/zod-validator'
 import { ApprovalError, decideApproval } from '@omni/ai'
-import { aiSettings, and, approvals, type Db, desc, eq, getAiSettings, getPermissions } from '@omni/db'
-import { type ApprovalItem, aiPermissionsBody, approveBody } from '@omni/shared'
+import {
+  aiSettings,
+  and,
+  approvals,
+  contacts,
+  conversations,
+  type Db,
+  desc,
+  eq,
+  getAiSettings,
+  getPermissions,
+  inboxes,
+  messages,
+  users,
+} from '@omni/db'
+import { type ApprovalDetail, type ApprovalItem, aiPermissionsBody, approveBody } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -43,6 +57,38 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .orderBy(desc(approvals.createdAt))
       .limit(100)
     return c.json(rows.map(toItem))
+  })
+
+  // One held item for the phone's approve screen, including ones already decided ("Already sent by …").
+  app.get('/:id', zValidator('param', z.object({ id: z.uuid() })), async (c) => {
+    const [row] = await db
+      .select({ a: approvals, contactName: contacts.name, channel: inboxes.channel, decidedBy: users.name })
+      .from(approvals)
+      .innerJoin(conversations, eq(conversations.id, approvals.conversationId))
+      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+      .leftJoin(users, eq(users.id, approvals.decidedByUserId))
+      .where(eq(approvals.id, c.req.valid('param').id))
+    if (!row) return c.json({ error: 'Not found' }, 404)
+    const [last] = await db
+      .select({ content: messages.content })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, row.a.conversationId),
+          eq(messages.direction, 'inbound'),
+          eq(messages.isPrivate, false),
+        ),
+      )
+      .orderBy(desc(messages.createdAt))
+      .limit(1)
+    return c.json({
+      ...toItem(row.a),
+      contactName: row.contactName,
+      channel: row.channel,
+      lastMessage: last?.content ?? null,
+      decidedBy: row.decidedBy,
+    } satisfies ApprovalDetail)
   })
 
   const decide = (approve: boolean) => async (c: Context<AuthEnv>) => {

@@ -24,6 +24,7 @@ import type {
   AiUsageReport,
   AiVoiceBody,
   ApiTokenItem,
+  ApprovalDetail,
   ApprovalItem,
   ApproveLearningBody,
   applySetupBody,
@@ -1164,6 +1165,12 @@ export const approvalsQuery = (conversationId?: string) =>
     queryKey: ['approvals', conversationId ?? 'all'],
     queryFn: () => request<ApprovalItem[]>(`/approvals${conversationId ? `?conversationId=${conversationId}` : ''}`),
     refetchInterval: LIVE_INTERVAL_MS,
+  })
+
+export const approvalQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['approvals', 'one', id],
+    queryFn: () => request<ApprovalDetail>(`/approvals/${id}`),
   })
 
 export const decideApproval = (id: string, approve: boolean, text?: string) =>

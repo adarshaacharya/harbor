@@ -29,6 +29,7 @@ import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authen
 import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenticated/agents/index'
 import { Route as AuthenticatedAgentsAgentIdRouteImport } from './routes/_authenticated/agents/$agentId'
 import { Route as AuthenticatedAiDayIndexRouteImport } from './routes/_authenticated/ai-day/index'
+import { Route as AuthenticatedApproveApprovalIdRouteImport } from './routes/_authenticated/approve/$approvalId'
 import { Route as AuthenticatedAutopilotIndexRouteImport } from './routes/_authenticated/autopilot/index'
 import { Route as AuthenticatedAutopilotSplatRouteImport } from './routes/_authenticated/autopilot/$'
 import { Route as AuthenticatedBroadcastsIndexRouteImport } from './routes/_authenticated/broadcasts/index'
@@ -184,6 +185,12 @@ const AuthenticatedAiDayIndexRoute = AuthenticatedAiDayIndexRouteImport.update({
   path: '/ai-day/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedApproveApprovalIdRoute =
+  AuthenticatedApproveApprovalIdRouteImport.update({
+    id: '/approve/$approvalId',
+    path: '/approve/$approvalId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAutopilotIndexRoute =
   AuthenticatedAutopilotIndexRouteImport.update({
     id: '/autopilot/',
@@ -510,6 +517,7 @@ export interface FileRoutesByFullPath {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
+  '/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
   '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
@@ -581,6 +589,7 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
+  '/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
   '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
@@ -656,6 +665,7 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
+  '/_authenticated/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
   '/_authenticated/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
@@ -731,6 +741,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/agents/$agentId'
+    | '/approve/$approvalId'
     | '/autopilot/$'
     | '/errors/$error'
     | '/inbox/$conversationId'
@@ -802,6 +813,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/agents/$agentId'
+    | '/approve/$approvalId'
     | '/autopilot/$'
     | '/errors/$error'
     | '/inbox/$conversationId'
@@ -876,6 +888,7 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/'
     | '/_authenticated/agents/$agentId'
+    | '/_authenticated/approve/$approvalId'
     | '/_authenticated/autopilot/$'
     | '/_authenticated/errors/$error'
     | '/_authenticated/inbox/$conversationId'
@@ -1089,6 +1102,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-day'
       fullPath: '/ai-day/'
       preLoaderRoute: typeof AuthenticatedAiDayIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/approve/$approvalId': {
+      id: '/_authenticated/approve/$approvalId'
+      path: '/approve/$approvalId'
+      fullPath: '/approve/$approvalId'
+      preLoaderRoute: typeof AuthenticatedApproveApprovalIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/autopilot/': {
@@ -1563,6 +1583,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAgentsAgentIdRoute: typeof AuthenticatedAgentsAgentIdRoute
+  AuthenticatedApproveApprovalIdRoute: typeof AuthenticatedApproveApprovalIdRoute
   AuthenticatedAutopilotSplatRoute: typeof AuthenticatedAutopilotSplatRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
@@ -1591,6 +1612,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAgentsAgentIdRoute: AuthenticatedAgentsAgentIdRoute,
+  AuthenticatedApproveApprovalIdRoute: AuthenticatedApproveApprovalIdRoute,
   AuthenticatedAutopilotSplatRoute: AuthenticatedAutopilotSplatRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
