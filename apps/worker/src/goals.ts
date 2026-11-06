@@ -290,7 +290,9 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
     },
   })
   const decision = result.goalDecision
-  if (decision?.type === 'done')
+  // Done with nothing to say ends it here. Done with a message (a one-time reminder it just wrote, or "thanks for
+  // paying") sends the message first, then ends: it used to be dropped while the goal said it was sent.
+  if (decision?.type === 'done' && !result.text.trim())
     return void (await endGoal(db, goal.id, 'done', decision.outcome, { aiTraceId: result.traceId }))
   if (decision?.type === 'give_up') return fail(db, goal, decision.reason, result.traceId)
   if (decision?.type === 'wait') {
@@ -325,6 +327,10 @@ export async function runGoalStep(db: Db, boss: PgBoss, goal: Goal) {
   }
 
   const sent = goal.attempts + 1
+  if (decision?.type === 'done') {
+    await db.update(goals).set({ attempts: sent }).where(eq(goals.id, goal.id))
+    return void (await endGoal(db, goal.id, 'done', decision.outcome, { aiTraceId: result.traceId }))
+  }
   if (sent >= goal.maxAttempts) {
     // The last message. A follow-up with nothing to wait for is done; one with stop conditions waits for them
     // until its deadline. Goals from teammates check once more, then hand back.

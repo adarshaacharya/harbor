@@ -316,7 +316,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox'],
     installed: false,
     instructions:
-      'They started a checkout on the website and left without paying: {cart}. Remind them kindly, once: help with anything that may have stopped them (size, delivery, how to pay) and share the link to finish. No discount unless the shop’s rules offer one. Done if they already ordered or wrote back.',
+      'They started a checkout on the website and left without paying: {cart}. Remind them kindly, once: help with anything that may have stopped them (size, delivery, how to pay) and share the link to finish. No discount unless the shop’s rules offer one. Their earlier messages in this chat came before the checkout and don’t count as a reply: only skip it if they ordered, or wrote again after leaving the checkout.',
   },
   {
     key: 'after-delivery',

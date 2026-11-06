@@ -31,7 +31,9 @@ const ownPrice = sql`p.prices -> (u.provider || '/' || u.model)`
 const cost = sql`coalesce(
   (u.input_tokens * (${ownPrice} ->> 'input')::float8 + u.output_tokens * (${ownPrice} ->> 'output')::float8) / 1e6,
   u.cost_usd)`
-const unpriced = sql`(u.cost_usd is null and ${ownPrice} is null)`
+// A call that used no tokens (cut off before the model answered) cost nothing, whatever the price list knows.
+const unpriced = sql`(u.cost_usd is null and ${ownPrice} is null
+  and coalesce(u.input_tokens, 0) + coalesce(u.output_tokens, 0) + coalesce(u.audio_seconds, 0) > 0)`
 
 /** Start of this month in the shop's time zone. */
 const monthStart = (tz: string) => sql`(date_trunc('month', now() at time zone ${tz}) at time zone ${tz})`
