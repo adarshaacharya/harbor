@@ -41,6 +41,7 @@ import { moneyRoutes } from './routes/money.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { onboardingRoutes } from './routes/onboarding.ts'
 import { orderRoutes } from './routes/orders.ts'
+import { outgoingWebhookRoutes } from './routes/outgoing-webhooks.ts'
 import { payRoutes } from './routes/pay.ts'
 import { paymentRoutes } from './routes/payments.ts'
 import { playbookRoutes } from './routes/playbooks.ts'
@@ -209,6 +210,8 @@ app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))
 app.route('/api/learning', learningRoutes({ db }))
 app.route('/api/routines', routineRoutes({ db }))
+// Outgoing: where the shop sends its events. (Incoming channel webhooks live under /webhooks.)
+app.route('/api/webhooks', outgoingWebhookRoutes({ db, boss }))
 app.route('/api/approvals', approvalRoutes({ db, boss }))
 app.route('/api/returns', returnRoutes({ db, boss }))
 app.route('/api/agent-tokens', apiTokenRoutes({ db }))

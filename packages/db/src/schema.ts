@@ -1278,6 +1278,53 @@ export const connectorCalls = pgTable(
   (t) => [index('connector_calls_connector_idx').on(t.connectorId, t.createdAt)],
 )
 
+/**
+ * Where the shop sends its events (Zapier, n8n, Make, its own system): an address and the events it wants, signed
+ * the Standard Webhooks way with its own secret. Switched off, never deleted, when it keeps failing.
+ */
+export const webhooks = pgTable('webhooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
+  /** Public https only; it can carry a key, so it is kept encrypted too. */
+  url: text('url').notNull(),
+  urlEncrypted: text('url_encrypted').notNull(),
+  events: text('events').array().notNull().default(sql`'{}'::text[]`),
+  /** The signing secret ("whsec_…"), encrypted. */
+  secretEncrypted: text('secret_encrypted').notNull(),
+  /** An optional header sent with each delivery (n8n's header auth), its value encrypted. */
+  headerName: text('header_name'),
+  headerValueEncrypted: text('header_value_encrypted'),
+  enabled: boolean('enabled').notNull().default(true),
+  /** Why it was switched off on its own (it kept failing, or the address said it's gone). */
+  offReason: text('off_reason'),
+  ...timestamps,
+})
+
+/** Each event sent to a webhook: kept 30 days, retried on failure, resent with the same id on request. */
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    webhookId: uuid('webhook_id')
+      .notNull()
+      .references(() => webhooks.id, { onDelete: 'cascade' }),
+    /** The Standard Webhooks message id, the same on every retry and resend, for the receiver to drop repeats. */
+    messageId: text('message_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    status: text('status').$type<'pending' | 'delivered' | 'failed'>().notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    /** The last answer's HTTP status, or null when it couldn't connect. */
+    responseCode: integer('response_code'),
+    error: text('error'),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('webhook_deliveries_webhook_idx').on(t.webhookId, t.createdAt)],
+)
+
 /** Every call the AI (or a test) made to a custom tool. */
 export const aiToolCalls = pgTable(
   'ai_tool_calls',

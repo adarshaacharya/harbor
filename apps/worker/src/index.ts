@@ -35,6 +35,7 @@ import {
   type ReturnJob,
   type RoutineRunJob,
   type SendMessageJob,
+  type WebhookSendJob,
 } from '@omni/shared'
 import { PgBoss } from 'pg-boss'
 import { startApprovalExpiry } from './approval-expiry.ts'
@@ -51,6 +52,7 @@ import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { startTelegram } from './telegram.ts'
+import { sendDelivery, startWebhookCleanup } from './webhooks.ts'
 
 const databaseUrl = env.DATABASE_URL
 
@@ -114,6 +116,10 @@ await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
   if (job) await processChatEvent(db, job.data)
 })
+// Webhook deliveries: sent, retried on their schedule, and resent on request.
+await boss.work<WebhookSendJob>(QUEUES.webhookSend, async ([job]) => {
+  if (job) await inShop(job.data.shopId, () => sendDelivery(db, boss, job.data.deliveryId))
+})
 // The shop's sheet, mirrored into its products: on "Sync now" and every 15 minutes.
 await boss.work<CatalogSyncJob>(QUEUES.catalogSync, async ([job]) => {
   const shop = job && (await shopOf(db, catalogSources, job.data.sourceId))
@@ -140,6 +146,7 @@ const stopRoutines = startRoutines(db, boss)
 const stopApprovalExpiry = startApprovalExpiry(db)
 const stopCatalogSync = startCatalogSync(db, boss)
 const stopLeftCarts = startLeftCartChecks(db)
+const stopWebhookCleanup = startWebhookCleanup(db)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -174,6 +181,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopApprovalExpiry()
     stopCatalogSync()
     stopLeftCarts()
+    stopWebhookCleanup()
     clearInterval(paymentCheck)
     clearInterval(deliveryCheck)
     clearInterval(postPublish)

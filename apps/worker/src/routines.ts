@@ -26,6 +26,7 @@ import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
 import { hasChatListeners } from './chat-events.ts'
+import { fanOutToWebhooks } from './webhooks.ts'
 
 const ROUTE_MS = 15_000
 const DETECT_MS = 5 * 60_000
@@ -141,6 +142,10 @@ async function routeEvents(db: Db, boss: PgBoss) {
           { retryLimit: 3, retryDelay: 60 },
         )
       }
+      // The shop's webhooks that want it; one failing never holds up its routines.
+      await inShop(event.shopId, () => fanOutToWebhooks(db, boss, event)).catch((err) =>
+        console.error('[webhooks] fan out', err instanceof Error ? err.message : err),
+      )
       const matching = await inShop(event.shopId, () => routinesForEvent(db, event.type))
       for (const { id } of matching) {
         await boss.send(QUEUES.routineRun, {

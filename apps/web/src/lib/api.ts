@@ -150,8 +150,12 @@ import type {
   UsageRange,
   updateAgentBody,
   VariantInput,
+  WebhookBody,
+  WebhookDeliveryItem,
+  WebhookItem,
   WooConnectBody,
   WorkspaceSettings,
+  webhookSettingsBody,
 } from '@omni/shared'
 import { infiniteQueryOptions, keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
@@ -390,6 +394,30 @@ export const changeConnector = (id: string, body: z.input<typeof connectorSettin
   request<ConnectorItem>(`/connectors/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 export const refreshConnector = (id: string) => request<ConnectorItem>(`/connectors/${id}/refresh`, { method: 'POST' })
 export const deleteConnector = (id: string) => request<void>(`/connectors/${id}`, { method: 'DELETE' })
+
+/** Where the shop sends its events (outgoing webhooks), each with its delivery log. */
+export const webhooksQuery = queryOptions({
+  queryKey: ['webhooks'],
+  queryFn: () => request<WebhookItem[]>('/webhooks'),
+})
+export const webhookDeliveriesQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['webhooks', id, 'deliveries'],
+    queryFn: () => request<WebhookDeliveryItem[]>(`/webhooks/${id}/deliveries`),
+    // Retries and a test land within seconds; keep the log fresh while it's open.
+    refetchInterval: 5000,
+  })
+export const createWebhook = (body: WebhookBody) =>
+  request<WebhookItem>('/webhooks', { method: 'POST', body: JSON.stringify(body) })
+export const updateWebhook = (id: string, body: WebhookBody) =>
+  request<WebhookItem>(`/webhooks/${id}`, { method: 'PUT', body: JSON.stringify(body) })
+export const changeWebhook = (id: string, body: z.input<typeof webhookSettingsBody>) =>
+  request<WebhookItem>(`/webhooks/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+export const deleteWebhook = (id: string) => request<void>(`/webhooks/${id}`, { method: 'DELETE' })
+export const webhookSecret = (id: string) => request<{ secret: string }>(`/webhooks/${id}/secret`)
+export const testWebhook = (id: string) => request<WebhookDeliveryItem>(`/webhooks/${id}/test`, { method: 'POST' })
+export const resendDelivery = (id: string, deliveryId: string) =>
+  request<WebhookDeliveryItem>(`/webhooks/${id}/deliveries/${deliveryId}/resend`, { method: 'POST' })
 
 /** The Products connector (Google Sheets): whether it can connect, and the shop's connection. Polled while syncing. */
 export const catalogSourceQuery = queryOptions({

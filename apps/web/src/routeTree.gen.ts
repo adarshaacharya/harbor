@@ -82,6 +82,8 @@ import { Route as AuthenticatedSettingsConnectorsShopifyRouteImport } from './ro
 import { Route as AuthenticatedSettingsConnectorsWoocommerceRouteImport } from './routes/_authenticated/settings/connectors/woocommerce'
 import { Route as AuthenticatedAgentsAgentIdEventsNewRouteImport } from './routes/_authenticated/agents/$agentId_.events.new'
 import { Route as AuthenticatedRoutinesRoutineIdRunsRunIdRouteImport } from './routes/_authenticated/routines/$routineId_.runs.$runId'
+import { Route as AuthenticatedSettingsConnectorsWebhooksWebhookIdRouteImport } from './routes/_authenticated/settings/connectors/webhooks/$webhookId'
+import { Route as AuthenticatedSettingsConnectorsWebhooksNewRouteImport } from './routes/_authenticated/settings/connectors/webhooks/new'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -498,6 +500,18 @@ const AuthenticatedRoutinesRoutineIdRunsRunIdRoute =
     path: '/routines/$routineId/runs/$runId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute =
+  AuthenticatedSettingsConnectorsWebhooksWebhookIdRouteImport.update({
+    id: '/connectors/webhooks/$webhookId',
+    path: '/connectors/webhooks/$webhookId',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
+const AuthenticatedSettingsConnectorsWebhooksNewRoute =
+  AuthenticatedSettingsConnectorsWebhooksNewRouteImport.update({
+    id: '/connectors/webhooks/new',
+    path: '/connectors/webhooks/new',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -572,6 +586,8 @@ export interface FileRoutesByFullPath {
   '/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
   '/agents/$agentId/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
   '/routines/$routineId/runs/$runId': typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
+  '/settings/connectors/webhooks/$webhookId': typeof AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute
+  '/settings/connectors/webhooks/new': typeof AuthenticatedSettingsConnectorsWebhooksNewRoute
 }
 export interface FileRoutesByTo {
   '/connect': typeof authConnectRoute
@@ -644,6 +660,8 @@ export interface FileRoutesByTo {
   '/settings/connectors': typeof AuthenticatedSettingsConnectorsIndexRoute
   '/agents/$agentId/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
   '/routines/$routineId/runs/$runId': typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
+  '/settings/connectors/webhooks/$webhookId': typeof AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute
+  '/settings/connectors/webhooks/new': typeof AuthenticatedSettingsConnectorsWebhooksNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -720,6 +738,8 @@ export interface FileRoutesById {
   '/_authenticated/settings/connectors/': typeof AuthenticatedSettingsConnectorsIndexRoute
   '/_authenticated/agents/$agentId_/events/new': typeof AuthenticatedAgentsAgentIdEventsNewRoute
   '/_authenticated/routines/$routineId_/runs/$runId': typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
+  '/_authenticated/settings/connectors/webhooks/$webhookId': typeof AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute
+  '/_authenticated/settings/connectors/webhooks/new': typeof AuthenticatedSettingsConnectorsWebhooksNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -796,6 +816,8 @@ export interface FileRouteTypes {
     | '/settings/connectors/'
     | '/agents/$agentId/events/new'
     | '/routines/$routineId/runs/$runId'
+    | '/settings/connectors/webhooks/$webhookId'
+    | '/settings/connectors/webhooks/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
@@ -868,6 +890,8 @@ export interface FileRouteTypes {
     | '/settings/connectors'
     | '/agents/$agentId/events/new'
     | '/routines/$routineId/runs/$runId'
+    | '/settings/connectors/webhooks/$webhookId'
+    | '/settings/connectors/webhooks/new'
   id:
     | '__root__'
     | '/_authenticated'
@@ -943,6 +967,8 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/connectors/'
     | '/_authenticated/agents/$agentId_/events/new'
     | '/_authenticated/routines/$routineId_/runs/$runId'
+    | '/_authenticated/settings/connectors/webhooks/$webhookId'
+    | '/_authenticated/settings/connectors/webhooks/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1475,6 +1501,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/settings/connectors/webhooks/$webhookId': {
+      id: '/_authenticated/settings/connectors/webhooks/$webhookId'
+      path: '/connectors/webhooks/$webhookId'
+      fullPath: '/settings/connectors/webhooks/$webhookId'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsWebhooksWebhookIdRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
+    '/_authenticated/settings/connectors/webhooks/new': {
+      id: '/_authenticated/settings/connectors/webhooks/new'
+      path: '/connectors/webhooks/new'
+      fullPath: '/settings/connectors/webhooks/new'
+      preLoaderRoute: typeof AuthenticatedSettingsConnectorsWebhooksNewRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
   }
 }
 
@@ -1527,6 +1567,8 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsConnectorsShopifyRoute: typeof AuthenticatedSettingsConnectorsShopifyRoute
   AuthenticatedSettingsConnectorsWoocommerceRoute: typeof AuthenticatedSettingsConnectorsWoocommerceRoute
   AuthenticatedSettingsConnectorsIndexRoute: typeof AuthenticatedSettingsConnectorsIndexRoute
+  AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute: typeof AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute
+  AuthenticatedSettingsConnectorsWebhooksNewRoute: typeof AuthenticatedSettingsConnectorsWebhooksNewRoute
 }
 
 const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteChildren =
@@ -1571,6 +1613,10 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
       AuthenticatedSettingsConnectorsWoocommerceRoute,
     AuthenticatedSettingsConnectorsIndexRoute:
       AuthenticatedSettingsConnectorsIndexRoute,
+    AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute:
+      AuthenticatedSettingsConnectorsWebhooksWebhookIdRoute,
+    AuthenticatedSettingsConnectorsWebhooksNewRoute:
+      AuthenticatedSettingsConnectorsWebhooksNewRoute,
   }
 
 const AuthenticatedSettingsRouteRouteWithChildren =

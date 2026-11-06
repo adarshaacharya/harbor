@@ -19,6 +19,7 @@ import { EXAMPLES, ToolDialog, type ToolDraft } from '../ai-tools/tool-dialog'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { CourierLogo } from './couriers'
 import { sheetStatus } from './sheet-page'
+import { WebhooksSection } from './webhooks'
 
 export const hostOf = (url: string) => {
   try {
@@ -207,6 +208,8 @@ export function SettingsConnectors() {
         onClose={() => setOpenApp(undefined)}
       />
       <ToolDialog value={editing} onClose={() => setEditing(null)} />
+
+      <WebhooksSection canEdit={canEdit} />
 
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <ShieldCheck className="mt-px size-3.5 shrink-0" />

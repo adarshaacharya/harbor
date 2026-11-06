@@ -1,5 +1,5 @@
 import type { RoutineItem, RoutineRunItem, ShopEventData, ShopEventType } from '@omni/shared'
-import { and, eq, getTableColumns, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, isNotNull, lte, type SQL, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
 import { aiSettings, goals, routineRuns, routines, shopEvents } from './schema.ts'
@@ -138,6 +138,11 @@ export async function claimShopEvents(db: Db, limit = 50) {
   }))
 }
 
+/** Whether anything in the shop wants this event: a switched-on routine, or a webhook. */
+const listens = (shop: SQL, event: string) => sql`(exists (select 1 from routines r where r.shop_id = ${shop}
+    and r.enabled and r.trigger->>'type' = 'event' and r.trigger->>'event' = ${event})
+  or exists (select 1 from webhooks w where w.shop_id = ${shop} and w.enabled and ${event} = any(w.events)))`
+
 /**
  * Notices the events no single write announces, in every shop: chats waiting over an hour since the
  * customer's last message, customers who stopped replying, products that ran low (once a week per variant),
@@ -154,8 +159,7 @@ export async function detectShopEvents(db: Db) {
       and not m.is_private order by m.created_at desc limit 1) m on true
     where c.status <> 'resolved' and m.direction = 'inbound'
       and m.created_at < now() - interval '1 hour' and m.created_at > now() - interval '2 days'
-      and exists (select 1 from routines r where r.shop_id = c.shop_id and r.enabled
-        and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'chat.waiting')
+      and ${listens(sql`c.shop_id`, 'chat.waiting')}
       and not exists (select 1 from shop_events e where e.shop_id = c.shop_id and e.type = 'chat.waiting'
         and e.subject_id = c.id::text and e.created_at > m.created_at)`)
   // A customer who chatted stopped replying: the shop spoke last, over an hour ago.
@@ -180,14 +184,12 @@ export async function detectShopEvents(db: Db) {
       p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' has ' || v.stock || ' left'
     from product_variants v join products p on p.id = v.product_id
     where p.active and v.stock <= ${LOW_STOCK}
-      and exists (select 1 from routines r where r.shop_id = p.shop_id and r.enabled
-        and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'stock.low')
+      and ${listens(sql`p.shop_id`, 'stock.low')}
       and not exists (select 1 from shop_events e where e.shop_id = p.shop_id and e.type = 'stock.low'
         and e.subject_id = v.id::text and e.created_at > now() - interval '7 days')`)
   // stock.back: an option that sold out has stock again. stock.out marks the sell-out so each comeback counts once;
   // both only where a routine listens for comebacks.
-  const listening = sql`exists (select 1 from routines r where r.shop_id = p.shop_id and r.enabled
-    and r.trigger->>'type' = 'event' and r.trigger->>'event' = 'stock.back')`
+  const listening = listens(sql`p.shop_id`, 'stock.back')
   const lastStockEvent = sql`(select e.type from shop_events e where e.shop_id = p.shop_id
     and e.subject_id = v.id::text and e.type in ('stock.out', 'stock.back') order by e.created_at desc limit 1)`
   await db.execute(sql`

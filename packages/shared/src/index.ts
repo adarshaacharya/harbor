@@ -28,6 +28,7 @@ export const QUEUES = {
   catalogSync: 'catalog.sync',
   catalogPush: 'catalog.push',
   catalogProduct: 'catalog.product',
+  webhookSend: 'webhook.send',
 } as const
 
 /** Queues that need more than pg-boss's standard policy: one sync per sheet queued or running at a time. */
@@ -36,6 +37,8 @@ export const QUEUE_POLICIES: Partial<Record<(typeof QUEUES)[keyof typeof QUEUES]
 }
 
 export type InboundWebhookJob = { eventId: string }
+/** Send (or retry) one delivery to a shop's webhook. */
+export type WebhookSendJob = { shopId: string; deliveryId: string }
 /** Read the shop's catalogue source (a sheet) and mirror its products. */
 export type CatalogSyncJob = { sourceId: string; trigger: 'schedule' | 'manual' }
 /** An order changed: update its row in the sheet, and the sheet's stock when it was confirmed or cancelled. */
@@ -2298,6 +2301,66 @@ export type ApplySetupBody = z.infer<typeof applySetupBody>
 /** A connector tool's mode: runs on its own, waits for the owner's OK in the assistant chat, or never offered. */
 export const CONNECTOR_MODES = ['auto', 'ask', 'never'] as const
 export type ConnectorMode = (typeof CONNECTOR_MODES)[number]
+
+/** Shop events a webhook can get, in the owner's words. Sent as `type` in each delivery. */
+export const WEBHOOK_EVENTS = {
+  'order.placed': 'New order',
+  'order.confirmed': 'Order confirmed',
+  'order.paid': 'Order paid',
+  'order.cancelled': 'Order cancelled',
+  'order.fulfilled': 'Order sent',
+  'stock.low': 'Running low on stock',
+  'stock.back': 'Back in stock',
+  'chat.waiting': 'Chat waiting over an hour',
+  'chat.handover': 'Chat handed to a person',
+} as const
+export type WebhookEvent = keyof typeof WEBHOOK_EVENTS
+export const isWebhookEvent = (type: string): type is WebhookEvent => type in WEBHOOK_EVENTS
+
+/** A shop's webhook as Settings shows it. The secret is fetched on its own, by owners and admins. */
+export type WebhookItem = {
+  id: string
+  url: string
+  events: WebhookEvent[]
+  headerName: string | null
+  hasHeaderValue: boolean
+  enabled: boolean
+  offReason: string | null
+  createdAt: string
+  stats: { sent7d: number; failed7d: number; lastAt: string | null }
+}
+
+/** One delivery, for the webhook's log. */
+export type WebhookDeliveryItem = {
+  id: string
+  messageId: string
+  type: string
+  status: 'pending' | 'delivered' | 'failed'
+  attempts: number
+  responseCode: number | null
+  error: string | null
+  nextAttemptAt: string | null
+  createdAt: string
+}
+
+const webhookEvents = z
+  .array(z.enum(Object.keys(WEBHOOK_EVENTS) as [WebhookEvent, ...WebhookEvent[]]))
+  .min(1, 'Pick at least one event')
+export const webhookBody = z.object({
+  url: z.url('Paste the https address').max(1000).startsWith('https://', 'Use an https address'),
+  events: webhookEvents,
+  headerName: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^[A-Za-z0-9-]*$/, 'Letters, numbers and dashes only')
+    .nullable()
+    .optional(),
+  /** Only sent when set or changed; kept encrypted. */
+  headerValue: z.string().trim().max(500).optional(),
+})
+export type WebhookBody = z.infer<typeof webhookBody>
+export const webhookSettingsBody = z.object({ enabled: z.boolean(), events: webhookEvents }).partial()
 
 /** An MCP server the shop connected, as Settings shows it. Secrets never leave the server. */
 export type ConnectorItem = {
