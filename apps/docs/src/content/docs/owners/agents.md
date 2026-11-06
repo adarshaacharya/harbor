@@ -91,8 +91,9 @@ The Sales agent's **AI permissions** (what it does on its own, what waits for yo
 
 - **Sales agent:** what it picked up from your chats (new skills, knowledge, answers to questions customers keep asking), waiting for your OK. **Approve** or **Dismiss** each one; approved ones show under **Remembers**.
 - **Other agents:** one short note of what it remembers between chats and jobs, like who your suppliers are or how you like reports. It keeps the note up to date as it learns, and reads it every time. Edit anything and **Save**.
+- **Tidied as it goes:** each time it changes the note, a quick check folds repeated lines into one, keeps the newer of two that disagree, and drops what's done or out of date. It never adds anything. Under the note, **Tidied 2 hours ago · Undo** puts it back as it was. Your own edits aren't tidied.
 
-Memory never keeps passwords, keys, or card, bank or phone numbers: lines that look like them are taken out.
+Memory never keeps passwords, keys, card, bank or phone numbers, or a customer's address: they're taken out.
 
 ## Chat with an agent
 

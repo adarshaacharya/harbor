@@ -118,6 +118,7 @@ import type {
   ReturnSummary,
   RevealSecretBody,
   RoutineBody,
+  RoutineHealth,
   RoutineItem,
   RoutineRunItem,
   RoutinesState,
@@ -1126,6 +1127,13 @@ export const routineRunsQuery = (routineId: string) =>
     getNextPageParam: (last) => (last.length === RUNS_PAGE ? last.at(-1)?.startedAt : undefined),
   })
 
+/** Why a routine may be doing nothing: setup it needs, what it waits for, runs it skipped lately. */
+export const routineHealthQuery = (routineId: string) =>
+  queryOptions({
+    queryKey: ['routines', routineId, 'health'],
+    queryFn: () => request<RoutineHealth>(`/routines/${routineId}/health`),
+  })
+
 /** Updates: every routine's finished runs, newest first, a page at a time. */
 export const routineUpdatesQuery = infiniteQueryOptions({
   queryKey: ['routines', 'updates'],
@@ -1326,7 +1334,13 @@ export const agentActivityQuery = (id: AgentId) =>
   })
 /** An agent's memory note (agents that work for the team): one Markdown note it keeps across chats and runs. */
 export const agentMemoryQuery = (id: AgentId) =>
-  queryOptions({ queryKey: ['agents', id, 'memory'], queryFn: () => request<{ text: string }>(`/agents/${id}/memory`) })
+  queryOptions({
+    queryKey: ['agents', id, 'memory'],
+    queryFn: () =>
+      request<{ text: string; tidied: { at: string; merged: number; removed: number } | null }>(`/agents/${id}/memory`),
+  })
+/** Puts an agent's memory back as it was before the AI last tidied it. */
+export const undoMemoryTidy = (id: AgentId) => request<void>(`/agents/${id}/memory/undo-tidy`, { method: 'POST' })
 export const saveAgentMemory = (id: AgentId, text: string) =>
   request<void>(`/agents/${id}/memory`, { method: 'PUT', body: JSON.stringify({ text }) })
 /** The built-in instructions an agent reads (without the owner's own words). */

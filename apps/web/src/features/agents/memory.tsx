@@ -1,12 +1,13 @@
 import type { AgentSummary } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { MarkdownEditor } from '@/components/markdown-editor'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { agentMemoryQuery, saveAgentMemory } from '@/lib/api'
+import { agentMemoryQuery, saveAgentMemory, undoMemoryTidy } from '@/lib/api'
 
 const MAX = 4000
 
@@ -17,10 +18,18 @@ const MAX = 4000
 export function AgentMemory({ agent }: { agent: AgentSummary }) {
   const { data, isPending } = useQuery(agentMemoryQuery(agent.id))
   if (isPending || !data) return <Skeleton className="h-64 max-w-3xl rounded-xl" />
-  return <MemoryNote key={data.text} agent={agent} saved={data.text} />
+  return <MemoryNote key={data.text} agent={agent} saved={data.text} tidied={data.tidied} />
 }
 
-function MemoryNote({ agent, saved }: { agent: AgentSummary; saved: string }) {
+type Tidied = { at: string; merged: number; removed: number }
+
+/** "Tidied 2 hours ago · 3 merged, 2 removed": what the AI folded or dropped, by kind, leaving out what's 0. */
+function tidiedLine(t: Tidied) {
+  const parts = [t.merged && `${t.merged} merged`, t.removed && `${t.removed} removed`].filter(Boolean)
+  return `Tidied ${formatDistanceToNowStrict(new Date(t.at), { addSuffix: true })}${parts.length ? ` · ${parts.join(', ')}` : ''}`
+}
+
+function MemoryNote({ agent, saved, tidied }: { agent: AgentSummary; saved: string; tidied: Tidied | null }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const [text, setText] = useState(saved)
@@ -31,6 +40,14 @@ function MemoryNote({ agent, saved }: { agent: AgentSummary; saved: string }) {
     mutationFn: () => saveAgentMemory(agent.id, text),
     onSuccess: () => {
       toast.success('Saved. It reads this every time.')
+      void queryClient.invalidateQueries({ queryKey: agentMemoryQuery(agent.id).queryKey })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const undo = useMutation({
+    mutationFn: () => undoMemoryTidy(agent.id),
+    onSuccess: () => {
+      toast.success('Put back as it was')
       void queryClient.invalidateQueries({ queryKey: agentMemoryQuery(agent.id).queryKey })
     },
     onError: (err) => toast.error(err.message),
@@ -51,6 +68,24 @@ function MemoryNote({ agent, saved }: { agent: AgentSummary; saved: string }) {
         placeholder="Nothing yet. It adds things here as it learns, or write your own: who your suppliers are, how you like reports…"
       />
       <div className="flex items-center gap-2">
+        {tidied && !dirty && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {tidiedLine(tidied)}
+            {canEdit && (
+              <>
+                {' ·'}
+                <button
+                  type="button"
+                  disabled={undo.isPending}
+                  onClick={() => undo.mutate()}
+                  className="font-medium text-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  Undo
+                </button>
+              </>
+            )}
+          </span>
+        )}
         {/* Only near the limit. */}
         {text.length > MAX * 0.8 && (
           <span

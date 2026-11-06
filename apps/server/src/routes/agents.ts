@@ -385,7 +385,19 @@ export function agentRoutes({ db }: { db: Db }) {
   const teamAgent = async (id: string) => (await getAgents(db)).find((a) => a.key === id && a.kind === 'owner')
   app.get('/:id/memory', can('read', 'Workspace'), async (c) => {
     if (!(await teamAgent(c.req.param('id')))) return c.notFound()
-    return c.json({ text: await agentNote.read(c.req.param('id')) })
+    const id = c.req.param('id')
+    const [text, tidied] = await Promise.all([agentNote.read(id), agentNote.lastTidy(id).catch(() => null)])
+    return c.json({ text, tidied })
+  })
+  // Puts the note back as it was before the AI last tidied it.
+  app.post('/:id/memory/undo-tidy', can('update', 'Workspace'), async (c) => {
+    if (!(await teamAgent(c.req.param('id')))) return c.notFound()
+    try {
+      await agentNote.undoTidy(c.req.param('id'))
+      return c.body(null, 204)
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Could not undo' }, 409)
+    }
   })
   app.put('/:id/memory', can('update', 'Workspace'), zValidator('json', agentMemoryBody), async (c) => {
     if (!(await teamAgent(c.req.param('id')))) return c.notFound()

@@ -159,12 +159,36 @@ export type RoutineRunResult = {
 export type RoutineRunEvent = { id: string; type: RoutineEvent; subjectId: string; summary: string }
 
 /**
- * Starts a follow-up routine's follow-up with the event's customer. Only a started follow-up is recorded as a run,
- * so orders that don't match (paid by cash, say) leave no trace.
+ * A run that didn't happen, recorded with why ("They asked not to be messaged", "All routines are paused"), so the
+ * owner can see why a routine did nothing. Folded together on the routine's page; cleared after 30 days.
  */
+async function recordSkip(
+  routine: Routine,
+  input: { source: RoutineRunItem['source']; key: string },
+  why: string,
+  /** Who or what it was about, e.g. the customer. */
+  about = '',
+) {
+  const [run] = await getDb()
+    .insert(routineRuns)
+    .values({
+      routineId: routine.id,
+      source: input.source,
+      key: input.key,
+      status: 'skipped',
+      error: why,
+      report: about,
+      finishedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning()
+  return run ? { routine, run, notify: false, paused: false } : undefined
+}
+
+/** Starts a follow-up routine's follow-up with the event's customer; one that doesn't start is a skip, with why. */
 async function runFollowUp(routine: Routine, key: string, event: RoutineRunEvent) {
   const result = await startFollowUp(routine, event)
-  if (!result.started) return undefined
+  if (!result.started) return recordSkip(routine, { source: 'event', key }, result.reason, result.customer)
   const [run] = await getDb()
     .insert(routineRuns)
     .values({
@@ -199,7 +223,7 @@ const handBackReport = (tried: string[]) =>
 
 /**
  * Runs a routine in the current shop once per `key` (a schedule fire, an event, a manual run) and records it.
- * Returns nothing when the run was not started: unknown or switched-off routine, or a key already run.
+ * Returns nothing for an unknown or switched-off routine, or a key already run; a run that can't start now is a skip.
  */
 export async function runRoutine(input: {
   routineId: string
@@ -215,7 +239,8 @@ export async function runRoutine(input: {
   // A one-time trigger is used up once it fires, whatever happens next.
   if (input.source === 'schedule') await retireOnce(routine, input.slot ?? 0)
   // The owner paused all routines: nothing starts on its own until they resume it.
-  if (input.source !== 'manual' && (await getAiSettingsCached(db)).autopilotPaused) return undefined
+  if (input.source !== 'manual' && (await getAiSettingsCached(db)).autopilotPaused)
+    return recordSkip(routine, input, 'All routines are paused')
   if (routine.followUp) return input.event ? runFollowUp(routine, input.key, input.event) : undefined
   // Follow-ups are no AI runs: they don't count towards the cap.
   const [{ recent = 0 } = {}] = await db
@@ -242,7 +267,7 @@ export async function runRoutine(input: {
         ),
       )
       .limit(1)
-    if (busy) return undefined
+    if (busy) return recordSkip(routine, input, 'The last run was still going')
   }
   const [run] = await db
     .insert(routineRuns)

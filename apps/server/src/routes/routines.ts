@@ -9,6 +9,7 @@ import {
   runRoutine,
   syncRoutineSchedule,
 } from '@omni/ai'
+import { activeStore } from '@omni/connectors'
 import {
   aiSettings,
   and,
@@ -23,6 +24,7 @@ import {
   isNull,
   listRoutines,
   lt,
+  routineHealth,
   routineRuns,
   routines,
   sql,
@@ -155,6 +157,19 @@ export function routineRoutes({ db }: { db: Db }) {
   })
 
   // Newest first, a page at a time: `before` is the start time of the last run already shown.
+  // Why it may be doing nothing: setup it needs, what it waits for, and runs it skipped lately.
+  app.get('/:id/health', async (c) => {
+    const [routine] = await db
+      .select()
+      .from(routines)
+      .where(eq(routines.id, c.req.param('id')))
+    if (!routine) return c.notFound()
+    const store = await activeStore(db).catch(() => null)
+    return c.json(
+      await routineHealth(db, routine, store ? { kind: store.kind, lastError: store.source.lastError } : null),
+    )
+  })
+
   app.get('/:id/runs', zValidator('query', routineRunsParams), async (c) => {
     const { before, limit } = c.req.valid('query')
     const rows = await db

@@ -11,8 +11,8 @@ import {
 } from '@omni/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { format, isThisYear, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { format, formatDistanceToNowStrict, isThisYear, isToday, isYesterday } from 'date-fns'
+import { ArrowLeft, ChevronRight, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
@@ -40,6 +40,7 @@ import { useAbility } from '@/hooks/use-ability'
 import {
   deleteRoutine,
   goalStatsQuery,
+  routineHealthQuery,
   routineRunsQuery,
   routinesQuery,
   runRoutineNow,
@@ -85,9 +86,9 @@ export const when = (iso: string) => {
   return format(d, isThisYear(d) ? 'd MMM, HH:mm' : 'd MMM yyyy, HH:mm')
 }
 
-/** The first line of a report as plain text, for the run list. */
+/** The first line of a report as plain text, for the run list; a skip says who it was about and why. */
 export const preview = (run: RoutineRunItem) =>
-  (run.report || run.error || '')
+  (run.status === 'skipped' && run.report && run.error ? `${run.report}: ${run.error}` : run.report || run.error || '')
     .split('\n')
     .find((l) => l.trim())
     ?.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -213,6 +214,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
               <span className="text-pretty">{routine.pausedReason} Turn it back on once fixed.</span>
             </div>
           )}
+          {enabled && !routine.pausedReason && <Health routineId={routine.id} />}
         </div>
 
         <Section title="Properties">
@@ -269,6 +271,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
           <Section title="Customers">
             <FollowUpNumbers routine={routine} />
             <FollowUps routine={routine.id} onOpen={setGoal} hideStats />
+            <Skipped routineId={routine.id} />
           </Section>
         ) : (
           <Runs routine={routine} />
@@ -385,35 +388,15 @@ function Runs({ routine }: { routine: RoutineItem }) {
         </div>
       ) : (
         <ul className="flex flex-col divide-y rounded-xl border">
-          {runs.map((r) => (
-            <li key={r.id}>
-              <Link
-                to="/routines/$routineId/runs/$runId"
-                params={{ routineId: routine.id, runId: r.id }}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
-              >
-                <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[r.status])} />
-                <span
-                  className={cn(
-                    'w-20 shrink-0 text-xs font-medium',
-                    r.status === 'failed' ? 'text-destructive' : 'text-foreground',
-                  )}
-                >
-                  {RUN_STATUS[r.status].label}
-                </span>
-                <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">{SOURCE[r.source]}</span>
-                <span
-                  className={cn(
-                    'min-w-0 flex-1 truncate text-xs',
-                    r.status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
-                  )}
-                >
-                  {preview(r)}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(r.startedAt)}</span>
-              </Link>
-            </li>
-          ))}
+          {foldSkips(runs).map((item) =>
+            'skips' in item ? (
+              <SkipGroup key={item.skips[0]?.id} routineId={routine.id} skips={item.skips} />
+            ) : (
+              <li key={item.id}>
+                <RunRow routineId={routine.id} run={item} />
+              </li>
+            ),
+          )}
           {hasNextPage && (
             <li>
               <button
@@ -429,6 +412,134 @@ function Runs({ routine }: { routine: RoutineItem }) {
         </ul>
       )}
     </Section>
+  )
+}
+
+/** One run in the history: its status, how it started, the first line of its report, and when. */
+function RunRow({ routineId, run: r }: { routineId: string; run: RoutineRunItem }) {
+  return (
+    <Link
+      to="/routines/$routineId/runs/$runId"
+      params={{ routineId, runId: r.id }}
+      className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
+    >
+      <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[r.status])} />
+      <span
+        className={cn(
+          'w-20 shrink-0 text-xs font-medium',
+          r.status === 'failed' ? 'text-destructive' : 'text-foreground',
+        )}
+      >
+        {RUN_STATUS[r.status].label}
+      </span>
+      <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">{SOURCE[r.source]}</span>
+      <span
+        className={cn(
+          'min-w-0 flex-1 truncate text-xs',
+          r.status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        {preview(r)}
+      </span>
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(r.startedAt)}</span>
+    </Link>
+  )
+}
+
+/** Skips in a row become one line, so a busy day of "nothing to do" doesn't push real runs off the page. */
+function foldSkips(runs: RoutineRunItem[]) {
+  const out: (RoutineRunItem | { skips: RoutineRunItem[] })[] = []
+  for (const run of runs) {
+    const last = out.at(-1)
+    if (run.status === 'skipped' && last && 'skips' in last) last.skips.push(run)
+    else if (run.status === 'skipped') out.push({ skips: [run] })
+    else out.push(run)
+  }
+  // A single skip reads fine as a row of its own.
+  return out.map((item) => ('skips' in item && item.skips.length === 1 ? (item.skips[0] as RoutineRunItem) : item))
+}
+
+/** "5 skipped · already reminded (3), paid by cash (2)", opening to the runs. */
+function SkipGroup({ routineId, skips }: { routineId: string; skips: RoutineRunItem[] }) {
+  const [open, setOpen] = useState(false)
+  const counts = new Map<string, number>()
+  for (const s of skips) counts.set(s.error ?? 'Skipped', (counts.get(s.error ?? 'Skipped') ?? 0) + 1)
+  const why = [...counts].map(([reason, n]) => (counts.size > 1 ? `${reason} (${n})` : reason)).join(', ')
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
+      >
+        <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT.skipped)} />
+        <span className="w-20 shrink-0 text-xs font-medium text-foreground">{skips.length} skipped</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{why}</span>
+        <ChevronRight className={cn('size-3.5 text-muted-foreground transition-transform', open && 'rotate-90')} />
+      </button>
+      {open && (
+        <ul className="divide-y border-t bg-muted/30">
+          {skips.map((r) => (
+            <li key={r.id}>
+              <RunRow routineId={routineId} run={r} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+/**
+ * Why it may be doing nothing: setup it still needs (a warning), or what it waits for and when that last happened.
+ * Nothing shows for a scheduled routine with all it needs.
+ */
+function Health({ routineId }: { routineId: string }) {
+  const { data } = useQuery(routineHealthQuery(routineId))
+  if (!data) return null
+  if (data.needs)
+    return (
+      <div className="flex gap-2 rounded-[10px] bg-warning/10 px-3 py-2.5 text-warning-foreground">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+        <span className="text-pretty">{data.needs}</span>
+      </div>
+    )
+  if (!data.waitingFor) return null
+  const { event, lastAt } = data.waitingFor
+  return (
+    <p className="text-muted-foreground">
+      Waiting for: {event.charAt(0).toLowerCase() + event.slice(1)} ·{' '}
+      {lastAt ? `last ${formatDistanceToNowStrict(new Date(lastAt), { addSuffix: true })}` : 'hasn’t happened yet'}
+    </p>
+  )
+}
+
+/** A follow-up's skipped customers in the last 7 days, by why, folded. */
+function Skipped({ routineId }: { routineId: string }) {
+  const [open, setOpen] = useState(false)
+  const { data } = useQuery(routineHealthQuery(routineId))
+  if (!data?.skipped.total) return null
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
+        {data.skipped.total} skipped in the last 7 days
+        <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
+      </button>
+      {open && (
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {data.skipped.reasons.map((r) => (
+            <li key={r.reason} className="flex gap-2">
+              <span className="w-6 text-end text-foreground tabular-nums">{r.count}</span>
+              {r.reason}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

@@ -1,8 +1,15 @@
-import type { RoutineItem, RoutineRunItem, ShopEventData, ShopEventType } from '@omni/shared'
-import { and, eq, getTableColumns, inArray, isNotNull, lte, type SQL, sql } from 'drizzle-orm'
+import {
+  ROUTINE_EVENTS,
+  type RoutineHealth,
+  type RoutineItem,
+  type RoutineRunItem,
+  type ShopEventData,
+  type ShopEventType,
+} from '@omni/shared'
+import { and, desc, eq, getTableColumns, gte, inArray, isNotNull, lte, type SQL, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'
-import { aiSettings, goals, routineRuns, routines, shopEvents } from './schema.ts'
+import { aiSettings, goals, inboxes, products, routineRuns, routines, shopEvents, telegramBots } from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Routine = typeof routines.$inferSelect
@@ -241,4 +248,72 @@ export async function routinesForEvent(db: Db, event: ShopEventType) {
         sql`${routines.trigger}->>'event' = ${event}`,
       ),
     )
+}
+
+const SKIPS_SHOWN_DAYS = 7
+
+/** What a routine's event needs set up before it can ever happen. */
+const EVENT_NEEDS: Partial<Record<keyof typeof ROUTINE_EVENTS, 'shopify' | 'products' | 'channel'>> = {
+  'checkout.abandoned': 'shopify',
+  'stock.low': 'products',
+  'stock.back': 'products',
+  'chat.waiting': 'channel',
+  'chat.quiet': 'channel',
+  'restock.requested': 'channel',
+  'price.requested': 'channel',
+}
+
+/**
+ * Why a routine may be doing nothing, from facts the shop already has: setup it needs (a Shopify store for left
+ * checkouts, a channel for chat events, Telegram for reports sent only there), when its event last happened, and
+ * the runs it skipped lately with why. `store` is the shop's online store, if any.
+ */
+export async function routineHealth(
+  db: Db,
+  routine: Routine,
+  store: { kind: string; lastError: string | null } | null,
+): Promise<RoutineHealth> {
+  const event = routine.trigger.type === 'event' ? routine.trigger.event : null
+  const need = event ? EVENT_NEEDS[event] : undefined
+  let needs: string | null = null
+  if (need === 'shopify') {
+    if (store?.kind !== 'shopify') needs = 'Connect your Shopify store (Settings → Connectors)'
+    else if (store.lastError) needs = `Your Shopify store has a problem: ${store.lastError}`
+  } else if (need === 'products') {
+    const [one] = await db.select({ id: products.id }).from(products).limit(1)
+    if (!one) needs = 'Add your products first'
+  } else if (need === 'channel') {
+    const [one] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
+    if (!one) needs = 'Connect a chat channel first (Settings → Channels)'
+  }
+  if (!needs && !routine.followUp && routine.notify !== 'never' && routine.channels.every((c) => c === 'telegram')) {
+    const [bot] = await db.select({ id: telegramBots.botId }).from(telegramBots).limit(1)
+    if (!bot) needs = 'Connect Telegram to get its reports (Settings → Telegram)'
+  }
+
+  const [last] = event
+    ? await db
+        .select({ at: shopEvents.createdAt })
+        .from(shopEvents)
+        .where(eq(shopEvents.type, event))
+        .orderBy(desc(shopEvents.createdAt))
+        .limit(1)
+    : []
+  const reasons = await db
+    .select({ reason: sql<string>`coalesce(${routineRuns.error}, 'Skipped')`, count: sql<number>`count(*)::int` })
+    .from(routineRuns)
+    .where(
+      and(
+        eq(routineRuns.routineId, routine.id),
+        eq(routineRuns.status, 'skipped'),
+        gte(routineRuns.startedAt, new Date(Date.now() - SKIPS_SHOWN_DAYS * 86_400_000)),
+      ),
+    )
+    .groupBy(sql`1`)
+    .orderBy(sql`2 desc`)
+  return {
+    needs,
+    waitingFor: event ? { event: ROUTINE_EVENTS[event], lastAt: last?.at.toISOString() ?? null } : null,
+    skipped: { total: reasons.reduce((n, r) => n + r.count, 0), reasons },
+  }
 }

@@ -3083,6 +3083,16 @@ export type RoutineItem = {
   createdAt: string
 }
 
+/** Why a routine may be doing nothing: what it still needs, what it waits for, and the runs it skipped. */
+export type RoutineHealth = {
+  /** Setup it can't run without, as what to do: "Connect your Shopify store". */
+  needs: string | null
+  /** For one that starts on an event: the event, and when it last happened in this shop. */
+  waitingFor: { event: string; lastAt: string | null } | null
+  /** Runs skipped in the last 7 days, by why, most first. */
+  skipped: { total: number; reasons: { reason: string; count: number }[] }
+}
+
 /** A ready-made routine in the gallery; adding it copies it into the shop as an ordinary routine. */
 export type RoutineTemplate = {
   key: string

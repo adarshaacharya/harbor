@@ -1,5 +1,6 @@
 import { installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules } from '@omni/ai'
 import { telegram, toTelegramHtml } from '@omni/channels'
+import { activeStore } from '@omni/connectors'
 import {
   and,
   catalogSources,
@@ -11,12 +12,18 @@ import {
   inArray,
   inShop,
   isNotNull,
+  lt,
   members,
+  notifications,
   notifyUsers,
   organizations,
   requireShopId,
+  routineHealth,
+  routineRuns,
+  routines,
   routinesForEvent,
   shopEvents,
+  sql,
   telegramBots,
   telegramLinks,
 } from '@omni/db'
@@ -30,6 +37,12 @@ import { fanOutToWebhooks } from './webhooks.ts'
 
 const ROUTE_MS = 15_000
 const DETECT_MS = 5 * 60_000
+const DAY_MS = 86_400_000
+/** A routine with nothing to do for this long gets one note to the owner, at most once a month. */
+const IDLE_DAYS = 14
+const NUDGE_EVERY_DAYS = 30
+/** Skipped runs are kept this long, for "why did it do nothing?". */
+const KEEP_SKIPS_DAYS = 30
 const publicUrl = () => base
 
 /** Owners and admins of the current shop: they hear about routines. */
@@ -170,6 +183,72 @@ export async function prepareRoutines(db: Db) {
       await syncShopSchedules()
     }).catch((err) => console.error(`[routines] shop ${id}`, err))
   }
+}
+
+/**
+ * A routine that's on but has had nothing to do for two weeks (a checkout never left, Shopify not connected, every
+ * customer skipped) gets one quiet note in the bell saying so and why, at most once a month.
+ */
+export async function nudgeIdleRoutines(db: Db) {
+  const since = new Date(Date.now() - IDLE_DAYS * DAY_MS)
+  const idle = await db
+    .select()
+    .from(routines)
+    .where(
+      and(
+        eq(routines.enabled, true),
+        lt(routines.createdAt, since),
+        sql`not exists (select 1 from ${routineRuns} r where r.routine_id = ${routines.id}
+          and r.status <> 'skipped' and r.started_at >= ${since})`,
+        sql`not exists (select 1 from ${notifications} n where n.routine_id = ${routines.id}
+          and n.body like ${'%anything to do%'} and n.created_at >= ${new Date(Date.now() - NUDGE_EVERY_DAYS * DAY_MS)})`,
+      ),
+    )
+  if (!idle.length) return
+  const store = await activeStore(db).catch(() => null)
+  const recipients = await owners(db)
+  for (const routine of idle) {
+    const health = await routineHealth(
+      db,
+      routine,
+      store ? { kind: store.kind, lastError: store.source.lastError } : null,
+    )
+    const top = health.skipped.reasons[0]
+    const why =
+      health.needs ??
+      (top
+        ? `Skipped ${health.skipped.total} times, mostly: ${top.reason}.`
+        : health.waitingFor
+          ? `${health.waitingFor.event} hasn’t happened.`
+          : '')
+    await notifyUsers(db, recipients, {
+      kind: 'routine',
+      actorType: 'system',
+      routineId: routine.id,
+      body: `${routine.name}\nHasn’t had anything to do in ${IDLE_DAYS} days.${why ? ` ${why}` : ''}`,
+    })
+  }
+}
+
+/** Once a day in every shop: the idle-routine notes, and skipped runs older than 30 days cleared. */
+export function startRoutineChecks(db: Db) {
+  const check = async () => {
+    for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
+      await inShop(shop.id, async () => {
+        await db
+          .delete(routineRuns)
+          .where(
+            and(
+              eq(routineRuns.status, 'skipped'),
+              lt(routineRuns.startedAt, new Date(Date.now() - KEEP_SKIPS_DAYS * DAY_MS)),
+            ),
+          )
+        await nudgeIdleRoutines(db)
+      }).catch((err) => console.error('[routines] daily check', shop.id, err instanceof Error ? err.message : err))
+    }
+  }
+  const timer = setInterval(() => void check(), DAY_MS)
+  return () => clearInterval(timer)
 }
 
 export function startRoutines(db: Db, boss: PgBoss) {

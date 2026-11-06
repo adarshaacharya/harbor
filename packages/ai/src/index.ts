@@ -13,7 +13,10 @@ import {
   agentResource,
   agentThread,
   cleanAgentMemory,
+  lastMemoryTidy,
   readAgentMemory,
+  tidyAgentMemory,
+  undoMemoryTidy,
   writeAgentMemory,
 } from './agent-memory.ts'
 import { ownerWords } from './agents/owner-words.ts'
@@ -565,4 +568,7 @@ const boundMemory = async () => (await getMastra().getAgentById('shop-assistant'
 export const agentNote = {
   read: async (agentKey: string) => readAgentMemory(await boundMemory(), agentKey),
   write: async (agentKey: string, note: string) => writeAgentMemory(await boundMemory(), agentKey, note),
+  lastTidy: async (agentKey: string) => lastMemoryTidy(await boundMemory(), agentKey),
+  undoTidy: async (agentKey: string) => undoMemoryTidy(await boundMemory(), agentKey),
+  tidy: async (agentKey: string) => tidyAgentMemory(await boundMemory(), agentKey),
 }

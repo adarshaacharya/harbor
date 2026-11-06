@@ -51,7 +51,7 @@ import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
 import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
-import { prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
+import { prepareRoutines, processRoutineRun, startRoutineChecks, startRoutines } from './routines.ts'
 import { startTelegram } from './telegram.ts'
 import { sendDelivery, startWebhookCleanup } from './webhooks.ts'
 
@@ -144,6 +144,7 @@ const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
 const stopRoutines = startRoutines(db, boss)
+const stopRoutineChecks = startRoutineChecks(db)
 const stopApprovalExpiry = startApprovalExpiry(db)
 const stopCatalogSync = startCatalogSync(db, boss)
 const stopLeftCarts = startLeftCartChecks(db)
@@ -180,6 +181,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopInsights()
     stopTelegram()
     stopRoutines()
+    stopRoutineChecks()
     stopApprovalExpiry()
     stopCatalogSync()
     stopLeftCarts()

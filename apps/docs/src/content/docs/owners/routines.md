@@ -57,6 +57,12 @@ You can also ask the Operations agent: "Every Sunday, send me a sales PDF on Tel
 
 If a run is still going when the next time comes, that time is skipped. A job that fails three times in a row switches itself off and says why.
 
+## Why did it do nothing?
+
+- **Skipped runs say why**, like "Sita: already followed up with them in the last 7 days", "All routines are paused" or "The last run was still going". Several in a row fold into one line, like **5 skipped · already reminded (3), paid by cash (2)**; click it to see each one. On a follow-up, **N skipped in the last 7 days** under Customers lists them by why. Skips are kept 30 days.
+- **At the top of its page**, a job that starts on an event says what it waits for and when that last happened ("Waiting for: a customer stops replying · last 3 days ago"). If it needs setup first, like a Shopify store for left checkouts, a warning says what to do.
+- **Nothing for two weeks:** a job that's on but hasn't had anything to do in 14 days rings the bell once, saying why. At most once a month.
+
 ## A run
 
 Open a run from **Run history** to read it like a chat:

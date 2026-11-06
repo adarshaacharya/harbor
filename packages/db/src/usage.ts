@@ -185,6 +185,7 @@ const HELPER_LABELS: Record<string, string> = {
   'copilot.summary': 'Chat summaries',
   'copilot.rewrite': 'Rewrites',
   'copilot.memory': 'Customer memory',
+  'copilot.agent-memory': 'Agent memory',
   'copilot.guardrail': 'Guardrail checks',
   'copilot.practice': 'Practice chats',
   'copilot.practice-judge': 'Practice chats',

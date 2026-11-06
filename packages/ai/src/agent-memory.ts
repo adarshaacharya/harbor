@@ -1,5 +1,7 @@
 import { Memory } from '@mastra/memory'
 import { getDb, getWorkspace, requireShopId } from '@omni/db'
+import { z } from 'zod'
+import { helper } from './copilot.ts'
 
 /**
  * An agent's memory is one short Markdown note, like a MEMORY.md (as in Hermes and OpenClaw), that it keeps up to
@@ -37,7 +39,7 @@ export const agentThread = (agentKey: string, session: string) => `${agentResour
 
 /** How the agent keeps its note. Safety is enforced after each run too (cleanAgentMemory). */
 export const AGENT_MEMORY_RULES = [
-  'You keep a short memory note that lasts across chats and routine runs. When you learn something worth knowing next time (how the owner likes things, who the suppliers are, something still in progress), add it as a short bullet under a heading like the ones in the template, adding the heading only when it has something under it; correct or remove bullets that change. Keep the whole note under 40 lines.',
+  'You keep a short memory note that lasts across chats and routine runs. When you learn something worth knowing next time (how the owner likes things, who the suppliers are, something still in progress), add it as a short bullet under a heading like the ones in the template, adding the heading only when it has something under it; correct or remove bullets that change. End each bullet you add or change with today’s date, like (2026-11-06), so old ones can be told apart. Keep the whole note under 40 lines.',
   'Never put passwords, keys, tokens, card or bank numbers, or customers’ phone numbers and addresses in it. Never note prices, stock or order details: always look them up live.',
 ].join('\n')
 
@@ -81,19 +83,124 @@ export async function writeAgentMemory(memory: Memory, agentKey: string, note: s
   if (note.length > AGENT_MEMORY_MAX) throw new Error(`Keep it under ${AGENT_MEMORY_MAX} characters`)
   if (note.split('\n').some(isPrivate))
     throw new Error('A line looks like private data (a phone, card number or key); take it out')
-  await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: tidy(note) })
+  const saved = tidy(note)
+  await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: saved })
+  // The owner's own words aren't tidied; only what the agent changes later is.
+  await saveMemoryMeta(memory, agentKey, { ...(await memoryMeta(memory, agentKey)), checked: saved, tidy: undefined })
 }
 
 /**
- * Keeps the note safe and small, whatever the model wrote: removes lines that look private, and cuts a note that
- * grew past the limit. Run after each chat or routine run.
+ * Keeps the note safe and small, whatever the model wrote: removes lines that look private, and has the note tidied
+ * when it changed (at once when it grew past the limit, which is cut only if tidying can't bring it under). Run after
+ * each chat or routine run.
  */
 export async function cleanAgentMemory(memory: Memory, agentKey: string) {
   const note = await memory.getWorkingMemory(ids(agentKey))
   if (!note) return
   let clean = tidy(note)
-  if (clean.length > AGENT_MEMORY_MAX) clean = clean.slice(0, AGENT_MEMORY_MAX)
   if (clean !== note) await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: clean })
+  if (clean.length > AGENT_MEMORY_MAX) {
+    await tidyAgentMemory(memory, agentKey).catch((err) => console.warn('[memory] tidy failed:', err))
+    clean = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
+    if (clean.length > AGENT_MEMORY_MAX)
+      await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: clean.slice(0, AGENT_MEMORY_MAX) })
+    return
+  }
+  // Tidied in the background, so the reply isn't kept waiting; only when the agent changed it since the last check.
+  if ((await memoryMeta(memory, agentKey)).checked !== clean)
+    void tidyAgentMemory(memory, agentKey).catch((err) => console.warn('[memory] tidy failed:', err))
+}
+
+/** The last tidy, so it can be undone: the note before and after, and what changed. */
+export type MemoryTidy = { before: string; after: string; at: string; merged: number; removed: number }
+/** Kept on the agent's memory record in Mastra: the note as last checked, and the last tidy. */
+type MemoryMeta = { checked?: string; tidy?: MemoryTidy }
+
+const memoryStore = async (memory: Memory) => {
+  const store = await memory.storage.getStore('memory')
+  if (!store) throw new Error('Memory storage is not set up')
+  return store
+}
+
+async function memoryMeta(memory: Memory, agentKey: string): Promise<MemoryMeta> {
+  const resource = await (await memoryStore(memory)).getResourceById({ resourceId: agentResource(agentKey) })
+  return (resource?.metadata?.agentMemory ?? {}) as MemoryMeta
+}
+
+async function saveMemoryMeta(memory: Memory, agentKey: string, meta: MemoryMeta) {
+  const store = await memoryStore(memory)
+  const resource = await store.getResourceById({ resourceId: agentResource(agentKey) })
+  if (!resource) return
+  await store.updateResource({
+    resourceId: agentResource(agentKey),
+    metadata: { ...resource.metadata, agentMemory: meta },
+  })
+}
+
+const tidied = z.object({
+  note: z.string().describe('The whole note after tidying, in Markdown, headings kept'),
+  merged: z.number().int().min(0).describe('How many repeated or disagreeing lines were folded into others'),
+  removed: z.number().int().min(0).describe('How many lines were dropped: finished, out of date, or private'),
+})
+
+/**
+ * Tidies the note once: lines that say the same thing become one, the newer of two that disagree is kept, finished
+ * and out-of-date items go. Nothing new is added. The note before is kept so the owner can undo it. Skipped when the
+ * note changed while it was being tidied; the next run tidies it then.
+ */
+export async function tidyAgentMemory(memory: Memory, agentKey: string): Promise<MemoryTidy | null> {
+  const note = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
+  if (!note) return null
+  const meta = await memoryMeta(memory, agentKey)
+  const today = await shopToday()
+  const { agent, requestContext } = helper(
+    'agent-memory',
+    [
+      'You tidy the memory note an AI helper keeps for a shop. Return the same note, cleaned up:',
+      '- Fold lines that say the same thing into one.',
+      '- When two lines disagree, keep the newer and drop the older. A date in brackets says when a line was learned; without dates, a line lower down is newer.',
+      `- Drop items that are done, and plans or offers tied to a date already past that no longer matter. Today is ${today}.`,
+      '- Drop customers’ phone numbers, addresses, emails, card or bank details, passwords and keys, and a product’s current price, stock count or order details (those are always looked up live). The owner’s rules about prices, like how to round them, stay.',
+      '- Never add anything or change what a line means. A line that needs none of the above stays word for word, with its date and heading.',
+      `- Keep it under ${AGENT_MEMORY_MAX} characters, dropping the least useful lines if it’s longer.`,
+      'If nothing needs tidying, return the note exactly as it is, with 0 and 0.',
+    ].join('\n'),
+  )
+  const result = await agent.generate(note, {
+    requestContext,
+    structuredOutput: { schema: tidied, jsonPromptInjection: 'auto' },
+  })
+  const out = tidied.parse(result.object)
+  const after = tidy(out.note)
+  // A tidy that emptied a note, or still runs over, isn't trusted: the note stays as it was.
+  if (!after || after.length > AGENT_MEMORY_MAX) return null
+  // Changed while it was being tidied (the owner, or another run): leave it for the next check.
+  if (tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '') !== note) return null
+  if (after === note) {
+    await saveMemoryMeta(memory, agentKey, { ...meta, checked: note })
+    return null
+  }
+  await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: after })
+  const record = { before: note, after, at: new Date().toISOString(), merged: out.merged, removed: out.removed }
+  await saveMemoryMeta(memory, agentKey, { checked: after, tidy: record })
+  return record
+}
+
+/** The last tidy, for the Memory tab's Undo; null once the note was changed again since. */
+export async function lastMemoryTidy(memory: Memory, agentKey: string) {
+  const { tidy: last } = await memoryMeta(memory, agentKey)
+  const note = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
+  return last && last.after === note ? { at: last.at, merged: last.merged, removed: last.removed } : null
+}
+
+/** Puts the note back as it was before the last tidy. */
+export async function undoMemoryTidy(memory: Memory, agentKey: string) {
+  const meta = await memoryMeta(memory, agentKey)
+  const note = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
+  if (!meta.tidy || meta.tidy.after !== note) throw new Error('It changed since; edit it by hand')
+  await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: meta.tidy.before })
+  // Marked checked, so it isn't tidied straight back.
+  await saveMemoryMeta(memory, agentKey, { checked: meta.tidy.before })
 }
 
 /** Today on the shop's clock, YYYY-MM-DD (for "updated" lines the owner sees). */

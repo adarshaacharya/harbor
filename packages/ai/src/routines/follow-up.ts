@@ -19,7 +19,9 @@ type Subject = {
   cart?: string
 }
 
-export type FollowUpResult = { started: false; reason: string } | { started: true; report: string; goalId: string }
+export type FollowUpResult =
+  | { started: false; reason: string /** Who it was about, when known. */; customer?: string }
+  | { started: true; report: string; goalId: string }
 
 async function orderSubject(orderId: string): Promise<Subject | undefined> {
   const { rows } = await getDb().execute<{
@@ -157,10 +159,11 @@ export async function startFollowUp(
         ? await cartSubject(event.id)
         : undefined
   if (!subject) return skip('It is not about a customer')
-  if (!subject.conversationId) return skip('There is no chat to message them in')
-  if (subject.optedOut) return skip('They asked not to be messaged')
+  const skipFor = (reason: string): FollowUpResult => ({ started: false, reason, customer: subject.customer })
+  if (!subject.conversationId) return skipFor('There is no chat to message them in')
+  if (subject.optedOut) return skipFor('They asked not to be messaged')
   const failed = plan.onlyIf.find((c) => !CHECKS[c](subject))
-  if (failed) return skip(FAILED_CHECK[failed])
+  if (failed) return skipFor(FAILED_CHECK[failed])
 
   const db = getDb()
   const [running] = await db
@@ -176,7 +179,7 @@ export async function startFollowUp(
       ),
     )
     .limit(1)
-  if (running) return skip('A follow-up is already running in this chat')
+  if (running) return skipFor('A follow-up is already running in this chat')
   if (plan.cooldownDays > 0) {
     const [recent] = await db
       .select({ id: goals.id })
@@ -189,7 +192,7 @@ export async function startFollowUp(
         ),
       )
       .limit(1)
-    if (recent) return skip(`Already followed up with them in the last ${plan.cooldownDays} days`)
+    if (recent) return skipFor(`Already followed up with them in the last ${plan.cooldownDays} days`)
   }
 
   // Safety stops, whatever the job says: a cancelled order, and the money arriving when it was unpaid at the start.
@@ -214,7 +217,7 @@ export async function startFollowUp(
     deadlineAt: new Date(first.getTime() + plan.giveUpAfterDays * DAY),
     createdBy: 'system',
   })
-  if (!goal) return skip('Already following up on this order')
+  if (!goal) return skipFor('Already following up on this order')
   const report = `Following up with ${subject.customer}${subject.order ? ` about order #${subject.order.number}` : ''}`
   return { started: true, report, goalId: goal.id }
 }
