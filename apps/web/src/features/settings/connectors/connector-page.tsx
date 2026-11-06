@@ -191,6 +191,7 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
                     )}
                   </span>
                   {t.description && <span className="line-clamp-2 text-xs text-muted-foreground">{t.description}</span>}
+                  {t.alwaysAsks && <span className="text-xs text-muted-foreground">Money always asks you.</span>}
                 </span>
                 <fieldset aria-label={t.name} className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5">
                   {CONNECTOR_MODES.map((mode) => (
@@ -198,8 +199,8 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
                       key={mode}
                       type="button"
                       aria-pressed={t.mode === mode}
-                      title={MODE[mode].hint}
-                      disabled={!canEdit || change.isPending}
+                      title={mode === 'auto' && t.alwaysAsks ? 'Money always asks you' : MODE[mode].hint}
+                      disabled={!canEdit || change.isPending || (mode === 'auto' && t.alwaysAsks)}
                       onClick={() => t.mode !== mode && change.mutate({ modes: { [t.name]: mode } })}
                       className={cn(
                         'h-7 rounded-md px-2.5 text-xs font-medium transition-colors disabled:opacity-60',

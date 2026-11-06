@@ -42,6 +42,7 @@ import { playbookSkills } from '../playbooks.ts'
 import { routinePostTools } from '../post-tools.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
+import { ROUTINE_MAX_BLOCKS, routineAsksFor } from './guard.ts'
 import { learningTools } from './learning-tools.ts'
 import { outreachTools, teamTools } from './team-tools.ts'
 import { ROUTINE_TEMPLATES } from './templates.ts'
@@ -129,8 +130,15 @@ export const routineAgent = new Agent({
   workspace: shopWorkspace((get) => ((get('toolsets') as RoutineToolset[] | undefined) ?? []).includes('files')),
   tools: async ({ requestContext }) => {
     const sets = (requestContext.get('toolsets') as RoutineToolset[] | undefined) ?? []
-    // Connectors the owner opened to the agent doing the job, "Auto" tools only: nobody is there to approve.
+    // Connectors the owner opened to the agent doing the job, "Auto" tools only: nobody is there to approve. Each
+    // call is checked against the routine first (see the run's hooks).
     const connected = Object.values(await connectorToolsets(agentOf(requestContext), { unattended: true }))
+    const guarded = requestContext.get('guarded') as Map<string, string> | undefined
+    for (const set of connected) {
+      for (const [name, tool] of Object.entries(set)) {
+        guarded?.set(name, String((tool as { description?: string }).description ?? ''))
+      }
+    }
     const ownTools = await ownerCustomTools(getDb(), { unattended: true })
     return Object.assign({ report: reportTool }, ...sets.map((s) => TOOLSETS[s] ?? {}), ...connected, ownTools)
   },
@@ -182,6 +190,12 @@ class StoppedByOwner extends Error {
     super('Stopped by you')
   }
 }
+
+/** What a run that kept trying actions its routine doesn't ask for tells the owner. */
+const handBackReport = (tried: string[]) =>
+  `Stopped: it tried things this routine doesn’t ask for, so nothing was done. Check the routine, or run it again.\n${tried
+    .map((t) => `• ${t}`)
+    .join('\n')}`
 
 /**
  * Runs a routine in the current shop once per `key` (a schedule fire, an event, a manual run) and records it.
@@ -263,8 +277,16 @@ export async function runRoutine(input: {
     return { routine, run: skipped, notify: false, paused: false }
   }
 
+  const actions: Action[] = []
+  // Actions the routine doesn't ask for, blocked before they ran (see the hooks below).
+  const tried: string[] = []
+  const handBack = new AbortController()
+  // Too many blocked actions: the run stops and lands in Updates as "needs you", and the owner hears about it.
+  const handedBack = async (): Promise<RoutineRunResult> => {
+    const done = await finish({ status: 'done', report: handBackReport(tried), actions, outcome: 'needs_you' })
+    return { routine, run: done, notify: true, paused: false }
+  }
   try {
-    const actions: Action[] = []
     const outcome: Outcome = {}
     const requestContext = new RequestContext()
     requestContext.set('routineId', routine.id)
@@ -278,6 +300,9 @@ export async function runRoutine(input: {
     requestContext.set('userId', `routine-${routine.id}`)
     const sharedFiles: { url: string; name: string }[] = []
     requestContext.set('sharedFiles', sharedFiles)
+    // Outside services' tools (name → what it does), checked before each call.
+    const guarded = new Map<string, string>()
+    requestContext.set('guarded', guarded)
     const prompt = input.event
       ? `It started because: ${input.event.summary}\nDo the routine now.`
       : 'Do the routine now.'
@@ -297,7 +322,27 @@ export async function runRoutine(input: {
       .generate(prompt, {
         requestContext,
         maxSteps: 16,
-        abortSignal: stop.signal,
+        abortSignal: AbortSignal.any([stop.signal, handBack.signal]),
+        hooks: {
+          beforeToolCall: async ({ toolName, input: args }) => {
+            if (!guarded.has(toolName)) return
+            const asked = {
+              routineName: routine.name,
+              instructions: routine.instructions,
+              startedBecause: input.event?.summary,
+            }
+            if (await routineAsksFor(asked, { tool: toolName, description: guarded.get(toolName), input: args })) return
+            tried.push(`${toolName.replaceAll('_', ' ')}: ${JSON.stringify(args).slice(0, 160)}`)
+            if (tried.length >= ROUTINE_MAX_BLOCKS) handBack.abort()
+            return {
+              proceed: false,
+              output: {
+                ok: false,
+                error: 'Not done: this routine doesn’t ask for that. Do only what the routine says.',
+              },
+            }
+          },
+        },
         memory: { thread: agentThread(routine.agentKey, 'jobs'), resource: agentResource(routine.agentKey) },
       })
       .finally(() => clearInterval(watch))
@@ -307,6 +352,7 @@ export async function runRoutine(input: {
       routine.agentKey,
     ).catch((err) => console.warn('[memory] clean failed:', err))
     if (stop.signal.aborted) throw new StoppedByOwner()
+    if (handBack.signal.aborted) return await handedBack()
     const report =
       outcome.report?.trim() ||
       result.steps
@@ -333,6 +379,7 @@ export async function runRoutine(input: {
     if (routine.failures > 0) await db.update(routines).set({ failures: 0 }).where(eq(routines.id, routine.id))
     return { routine, run: done, notify: tell && Boolean(report), paused: false, files: sharedFiles }
   } catch (err) {
+    if (handBack.signal.aborted) return handedBack()
     // Stopped by the owner: not a failure, nothing to tell.
     const [stopped] = await db
       .select({ at: routineRuns.stopRequestedAt })

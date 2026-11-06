@@ -1,6 +1,7 @@
 import { MCPClient, type SerializableMCPToolCatalog, type SerializableMCPToolDefinition } from '@mastra/mcp'
 import { assertPublicUrl } from '@omni/connectors'
 import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } from '@omni/db'
+import { moneyToolsOf } from './connector-money.ts'
 
 /**
  * Connectors: MCP servers a shop connects, through Mastra's MCPClient. Their tools go to the owner's assistant
@@ -11,6 +12,12 @@ import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } fr
 
 type ConnectorRow = typeof connectors.$inferSelect
 export type ConnectorMode = 'auto' | 'ask' | 'never'
+
+/** A tool's mode as it applies: a tool that moves money is never on Auto, whatever was saved. */
+export function modeOf(row: Pick<ConnectorRow, 'modes' | 'moneyTools'>, tool: string): ConnectorMode {
+  const mode = row.modes[tool] ?? 'ask'
+  return mode === 'auto' && row.moneyTools?.includes(tool) ? 'ask' : mode
+}
 
 /** Each client holds one server under this name. */
 const SERVER = 'server'
@@ -83,7 +90,10 @@ function headersOf(row: Pick<ConnectorRow, 'auth' | 'authHeader' | 'secretEncryp
 }
 
 function makeClient(
-  row: Pick<ConnectorRow, 'id' | 'url' | 'auth' | 'authHeader' | 'secretEncrypted' | 'modes' | 'protocol'>,
+  row: Pick<
+    ConnectorRow,
+    'id' | 'url' | 'auth' | 'authHeader' | 'secretEncrypted' | 'modes' | 'moneyTools' | 'protocol'
+  >,
   key: string,
 ) {
   // `row.url` here is the real address (callers decrypt it first).
@@ -100,7 +110,7 @@ function makeClient(
         fetch: publicFetch,
         allowedHosts: [new URL(row.url).host],
         // "Ask me" tools pause for the owner's OK (Mastra's tool approval, resumed by the chat stream).
-        requireToolApproval: ({ toolName }) => row.modes[toolName] !== 'auto',
+        requireToolApproval: ({ toolName }) => modeOf(row, toolName) !== 'auto',
       },
     },
   })
@@ -130,7 +140,8 @@ export class ConnectorError extends Error {}
 /**
  * Connects once and lists the server's tools, with a starting mode for each: tools the server marks read-only
  * run on their own, everything else asks first. Annotations are only hints (the MCP spec says to treat them as
- * untrusted), so this is a default the owner reviews, never a safety boundary.
+ * untrusted), so this is a default the owner reviews, never a safety boundary; the boundary is `moneyTools`, the
+ * tools the shop's cheap model judges to move money, which never run on Auto.
  */
 export async function discoverConnector(
   row: Pick<ConnectorRow, 'url' | 'auth' | 'authHeader' | 'secretEncrypted'> & { modes?: ConnectorRow['modes'] },
@@ -142,7 +153,10 @@ export async function discoverConnector(
   // get a second try with "legacy" (Mastra's protocolVersion option), and the one that worked is saved.
   let failure = ''
   for (const protocol of [null, 'legacy'] as const) {
-    const client = makeClient({ id: 'discover', modes: {}, protocol, ...row }, `discover-${crypto.randomUUID()}`)
+    const client = makeClient(
+      { id: 'discover', modes: {}, moneyTools: null, protocol, ...row },
+      `discover-${crypto.randomUUID()}`,
+    )
     try {
       const { definitions, errors } = await client.listToolDefinitionsWithErrors({ perServerTimeoutMs: 45_000 })
       if (errors[SERVER]) {
@@ -150,13 +164,20 @@ export async function discoverConnector(
         continue
       }
       const tools = definitions[SERVER] ?? {}
+      const moneyTools = await moneyToolsOf(tools)
       const modes = Object.fromEntries(
         Object.entries(tools).map(([name, def]) => [
           name,
-          row.modes?.[name] ?? ((def.annotations?.readOnlyHint ? 'auto' : 'ask') as ConnectorMode),
+          modeOf(
+            {
+              modes: { [name]: row.modes?.[name] ?? (def.annotations?.readOnlyHint ? 'auto' : 'ask') },
+              moneyTools,
+            },
+            name,
+          ),
         ]),
       )
-      return { definitions: tools, modes, protocol }
+      return { definitions: tools, modes, moneyTools, protocol }
     } finally {
       await client.disconnect().catch(() => undefined)
     }
@@ -188,6 +209,19 @@ async function logCall(db: Db, connectorId: string, tool: string, started: numbe
 }
 
 /**
+ * A connector saved before the money check (or when it couldn't run) is checked now, once. If the check still
+ * can't run, its tools keep their modes and it is tried again next time.
+ */
+async function withMoneyChecked(db: Db, row: ConnectorRow): Promise<ConnectorRow> {
+  if (row.moneyTools) return row
+  const moneyTools = await moneyToolsOf(row.definitions as Record<string, SerializableMCPToolDefinition>)
+  if (!moneyTools) return row
+  // A new updated_at also gives it a fresh client, whose approvals then know these tools.
+  const [saved] = await db.update(connectors).set({ moneyTools }).where(eq(connectors.id, row.id)).returning()
+  return saved ?? { ...row, moneyTools }
+}
+
+/**
  * The connectors' tools one agent may use, as Mastra toolsets (one set per connector). Unattended runs (routines
  * jobs) get only tools on "Auto": nobody is there to approve. Every call is logged; results are cleaned before the
  * model reads them.
@@ -198,11 +232,12 @@ export async function connectorToolsets(agentKey: string, { unattended = false }
     .from(connectors)
     .where(and(eq(connectors.enabled, true)))
   const sets: Record<string, Record<string, unknown>> = {}
-  for (const row of rows) {
-    if (!row.agents.includes(agentKey)) continue
+  for (const found of rows) {
+    if (!found.agents.includes(agentKey)) continue
+    const row = await withMoneyChecked(db, found)
     const allowed = Object.entries(row.definitions as Record<string, SerializableMCPToolDefinition>).filter(
       ([name]) => {
-        const mode = row.modes[name] ?? 'ask'
+        const mode = modeOf(row, name)
         return mode === 'auto' || (mode === 'ask' && !unattended)
       },
     )

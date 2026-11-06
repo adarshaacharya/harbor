@@ -2310,7 +2310,15 @@ export type ConnectorItem = {
   enabled: boolean
   /** The agents that may use its tools (agent keys). */
   agents: string[]
-  tools: { name: string; title: string | null; description: string; mode: ConnectorMode; readOnly: boolean }[]
+  /** `alwaysAsks`: it moves money, so it is never on Auto. */
+  tools: {
+    name: string
+    title: string | null
+    description: string
+    mode: ConnectorMode
+    readOnly: boolean
+    alwaysAsks: boolean
+  }[]
   lastError: string | null
   checkedAt: string | null
   stats: { calls7d: number; failed7d: number; lastAt: string | null }

@@ -1120,6 +1120,11 @@ export const connectors = pgTable('connectors', {
   definitions: jsonb('definitions').$type<Record<string, unknown>>().notNull().default({}),
   /** Per tool: run on its own, ask first, or never offered. */
   modes: jsonb('modes').$type<Record<string, 'auto' | 'ask' | 'never'>>().notNull().default({}),
+  /**
+   * Tools the AI judged to move money when the tool list was saved: never on Auto, whatever `modes` says. Null until
+   * checked (older connectors are checked the next time they're used).
+   */
+  moneyTools: text('money_tools').array(),
   /** The MCP revision that worked when connecting: unset probes, "legacy" for servers not yet on 2026-07-28. */
   protocol: text('protocol').$type<'2026-07-28' | 'legacy'>(),
   lastError: text('last_error'),

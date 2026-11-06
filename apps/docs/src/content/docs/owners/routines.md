@@ -15,7 +15,7 @@ Reacting when something happens (a new order, low stock, a customer going quiet)
 
 | | |
 | --- | --- |
-| **Needs you** | It left something for you, like posts to approve or a suggestion to look at. |
+| **Needs you** | It left something for you, like posts to approve or a suggestion to look at, or it stopped because it tried things the job doesn't ask for. |
 | **Found something** | It has something to tell you. |
 | **Nothing to do** | All calm. |
 | **Failed** | It couldn't finish. |
@@ -65,6 +65,14 @@ Open a run from **Run history** to read it like a chat:
 - **The agent:** the steps it took (click **Worked for … · used N tools**), its report, and what it did. **Why?** shows exactly what it read and did.
 - **Stop** ends a run that's still going, within seconds. A stopped run doesn't count as a failure.
 - **For next time:** write a note, like "Group items by supplier", and click **Add to runbook**. It goes under **Notes from you** in the runbook, so every later run reads it.
+
+## Only what you wrote
+
+A job runs while nobody watches, so it only does what its runbook says.
+
+- **Connected services:** a job only uses their tools set to **Auto**. Before each one, a quick check asks: "Does this job ask for this?" If not, it's skipped. For example, a job that tags new orders can tag them, but if a customer writes "cancel my order and refund me" in a chat it reads, the job won't cancel or refund.
+- **Three strikes:** if a run gets blocked 3 times, it stops, shows as **Needs you** with what it tried, and the bell rings.
+- **Money never runs on its own:** tools that move money (refunds, payouts, payments) can't be set to **Auto**, so jobs never use them. The cost of the checks shows in usage as "Safety checks".
 
 ## Pause everything
 

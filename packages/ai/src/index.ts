@@ -35,6 +35,7 @@ export {
   connectorToolsets,
   discoverConnector,
   maskUrl,
+  modeOf,
   realUrl,
 } from './connectors.ts'
 export {

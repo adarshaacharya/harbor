@@ -79,7 +79,7 @@ What wakes the agent up:
 What it can use. Rows marked 🔒 **Built in** are part of how the app works:
 
 - **Sales agent:** products and stock, orders and payment links, your online store, and your own APIs. It never gets owner tools or connectors, because it talks to customers.
-- **Other agents:** shop data, changes (always after your yes) and files, plus a switch for each **connector** you added. In routines they only get connector tools set to **Auto**, since nobody is there to approve.
+- **Other agents:** shop data, changes (always after your yes) and files, plus a switch for each **connector** you added. In routines they only get connector tools set to **Auto**, since nobody is there to approve, and each call is checked against the job first ([Only what you wrote](/owners/routines/#only-what-you-wrote)). When you connect a service, the AI marks the tools that move money; those always ask you and can't be set to **Auto**.
 
 The Sales agent's **AI permissions** (what it does on its own, what waits for your OK) are here too.
 

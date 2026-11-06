@@ -188,6 +188,8 @@ const HELPER_LABELS: Record<string, string> = {
   'copilot.practice-judge': 'Practice chats',
   'copilot.quality': 'Quality checks',
   'quality.jev': 'Quality checks',
+  'connector-check.jev': 'Safety checks',
+  'routine-check.jev': 'Safety checks',
   observer: 'Chat memory',
 }
 

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { ConnectorError, discoverConnector, maskUrl, realUrl } from '@omni/ai'
+import { ConnectorError, discoverConnector, maskUrl, modeOf, realUrl } from '@omni/ai'
 import { asc, connectorCalls, connectors, type Db, desc, encryptSecret, eq, getAgents, sql } from '@omni/db'
 import { type ConnectorCall, type ConnectorItem, connectorBody, connectorSettingsBody } from '@omni/shared'
 import { Hono } from 'hono'
@@ -23,8 +23,9 @@ const toItem = (row: Row, s?: Stats): ConnectorItem => ({
     name,
     title: d.title ?? d.annotations?.title ?? null,
     description: (d.description ?? '').slice(0, 500),
-    mode: row.modes[name] ?? 'ask',
+    mode: modeOf(row, name),
     readOnly: Boolean(d.annotations?.readOnlyHint),
+    alwaysAsks: Boolean(row.moneyTools?.includes(name)),
   })),
   lastError: row.lastError,
   checkedAt: row.checkedAt?.toISOString() ?? null,
@@ -72,6 +73,7 @@ export function connectorRoutes({ db }: { db: Db }) {
           secretEncrypted,
           definitions: found.definitions as Record<string, unknown>,
           modes: found.modes,
+          moneyTools: found.moneyTools,
           protocol: found.protocol,
           checkedAt: new Date(),
         })
@@ -113,6 +115,7 @@ export function connectorRoutes({ db }: { db: Db }) {
           secretEncrypted,
           definitions: found.definitions as Record<string, unknown>,
           modes: found.modes,
+          moneyTools: found.moneyTools,
           protocol: found.protocol,
           lastError: null,
           checkedAt: new Date(),
@@ -140,6 +143,7 @@ export function connectorRoutes({ db }: { db: Db }) {
         .set({
           definitions: found.definitions as Record<string, unknown>,
           modes: found.modes,
+          moneyTools: found.moneyTools,
           protocol: found.protocol,
           lastError: null,
           checkedAt: new Date(),
@@ -171,6 +175,8 @@ export function connectorRoutes({ db }: { db: Db }) {
       if (rest.agents.some((a) => !team.has(a))) return c.json({ error: 'Pick agents that work for you' }, 400)
     }
     const known = Object.keys(current.definitions)
+    if (modes && Object.entries(modes).some(([name, mode]) => mode === 'auto' && current.moneyTools?.includes(name)))
+      return c.json({ error: 'Money always asks you' }, 400)
     const [row] = await db
       .update(connectors)
       .set({
