@@ -1,4 +1,5 @@
 export { logCatalogEvent } from './activity.ts'
+export { findLeftCarts, recordLeftCarts } from './carts.ts'
 /**
  * Connectors that bring a shop's data in from where it already lives (Google Sheets today; WooCommerce and Shopify
  * next) and keep it in sync both ways. MCP servers, which give the assistant extra tools, live in @omni/ai instead.
@@ -18,6 +19,7 @@ export { fetchImage, fetchImages } from './images.ts'
 export { assertPublicUrl, fetchPublic, isPrivateAddress, UnsafeUrlError } from './net.ts'
 export { fetchSheetLink } from './sheet-link.ts'
 export { SHOPIFY_API_VERSION, type ShopifyStore, shopifyDomain, shopifyQuery, shopifyShop } from './shopify/api.ts'
+export type { LeftCart } from './shopify/carts.ts'
 export { previewShopifyStore, readShopifyCatalog } from './shopify/catalog.ts'
 export { shopifyCheckout, shopifyCoupon } from './shopify/checkout.ts'
 export { findShopifyOrder, pushShopifyOrder } from './shopify/orders.ts'

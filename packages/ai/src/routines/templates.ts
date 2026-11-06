@@ -297,6 +297,28 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Only for someone who has never ordered; otherwise give up. Gently follow up on what the customer was interested in, once, and help them decide. Done if they already wrote back. Give up if they were not shopping.',
   },
   {
+    key: 'finish-order',
+    name: 'Finish your order',
+    description:
+      'When someone who chatted with you leaves a checkout on your website unpaid, one friendly reminder with the link. Never twice in 7 days.',
+    trigger: { type: 'event', event: 'checkout.abandoned' },
+    followUp: {
+      firstAfterHours: 0,
+      gapHours: 20,
+      maxMessages: 1,
+      giveUpAfterDays: 2,
+      onlyIf: [],
+      stopWhen: [],
+      cooldownDays: 7,
+    },
+    toolsets: [],
+    notify: 'never',
+    channels: ['inbox'],
+    installed: false,
+    instructions:
+      'They started a checkout on the website and left without paying: {cart}. Remind them kindly, once: help with anything that may have stopped them (size, delivery, how to pay) and share the link to finish. No discount unless the shop’s rules offer one. Done if they already ordered or wrote back.',
+  },
+  {
     key: 'after-delivery',
     name: 'Follow up after delivery',
     description: 'Asks how the order went, invites a review or photo, and mentions what goes with it.',

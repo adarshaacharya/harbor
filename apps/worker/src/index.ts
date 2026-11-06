@@ -39,7 +39,7 @@ import {
 import { PgBoss } from 'pg-boss'
 import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
-import { startCatalogSync } from './catalog-sync.ts'
+import { startCatalogSync, startLeftCartChecks } from './catalog-sync.ts'
 import { processChatEvent } from './chat-events.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
@@ -139,6 +139,7 @@ const stopTelegram = startTelegram(db, boss)
 const stopRoutines = startRoutines(db, boss)
 const stopApprovalExpiry = startApprovalExpiry(db)
 const stopCatalogSync = startCatalogSync(db, boss)
+const stopLeftCarts = startLeftCartChecks(db)
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -172,6 +173,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopRoutines()
     stopApprovalExpiry()
     stopCatalogSync()
+    stopLeftCarts()
     clearInterval(paymentCheck)
     clearInterval(deliveryCheck)
     clearInterval(postPublish)

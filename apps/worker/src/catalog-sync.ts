@@ -1,4 +1,18 @@
-import { and, catalogSources, type Db, eq, inShop, isNotNull, isNull, lt, or, organizations } from '@omni/db'
+import { findLeftCarts } from '@omni/connectors'
+import {
+  and,
+  catalogSources,
+  type Db,
+  eq,
+  inShop,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  organizations,
+  routines,
+  sql,
+} from '@omni/db'
 import { type CatalogSyncJob, QUEUES } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
@@ -34,5 +48,26 @@ export function startCatalogSync(db: Db, boss: PgBoss) {
   const timer = setInterval(() => {
     queueDue(db, boss).catch((err) => console.error('[catalog-sync] check failed', err))
   }, CHECK_MS)
+  return () => clearInterval(timer)
+}
+
+/**
+ * Every 15 minutes, in shops with a Shopify store and the "Finish your order" routine on: checkouts left unpaid
+ * become events for it. Each checkout is recorded once, so a customer gets one reminder, not one per check.
+ */
+export function startLeftCartChecks(db: Db) {
+  const check = async () => {
+    for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
+      await inShop(shop.id, async () => {
+        const [listening] = await db
+          .select({ id: routines.id })
+          .from(routines)
+          .where(and(eq(routines.enabled, true), sql`${routines.trigger}->>'event' = 'checkout.abandoned'`))
+          .limit(1)
+        if (listening) await findLeftCarts(db)
+      }).catch((err) => console.error('[carts]', shop.id, err instanceof Error ? err.message : err))
+    }
+  }
+  const timer = setInterval(() => void check().catch((err) => console.error('[carts] check failed', err)), EVERY_MS)
   return () => clearInterval(timer)
 }

@@ -2820,6 +2820,7 @@ export const ROUTINE_EVENTS = {
   'chat.quiet': 'A customer stops replying',
   'restock.requested': 'A customer asks to hear when something is back',
   'price.requested': 'A customer asks to hear when something gets cheaper',
+  'checkout.abandoned': 'A customer who chatted leaves a checkout on your website unpaid',
 } as const
 export type RoutineEvent = keyof typeof ROUTINE_EVENTS
 
@@ -2847,7 +2848,11 @@ export type HandoverKind = (typeof HANDOVER_KINDS)[number]
  * features listen to (memory and quality checks on `chat.idle` and `chat.busy`; handovers for reports).
  */
 export type ShopEventType = RoutineEvent | 'chat.idle' | 'chat.busy' | 'chat.handover' | 'stock.out'
-export type ShopEventData = { handover?: HandoverKind }
+export type ShopEventData = {
+  handover?: HandoverKind
+  /** A checkout left on the online store, matched to the customer's chat. */
+  cart?: { conversationId: string; contactId: string; url: string; items: string[]; total: string }
+}
 export const isRoutineEvent = (type: string): type is RoutineEvent => type in ROUTINE_EVENTS
 
 /** Events about one customer: a routine on one of these can follow up with that customer. */
@@ -2860,6 +2865,7 @@ export const CUSTOMER_EVENTS = [
   'chat.quiet',
   'restock.requested',
   'price.requested',
+  'checkout.abandoned',
 ] as const satisfies readonly RoutineEvent[]
 export type CustomerEvent = (typeof CUSTOMER_EVENTS)[number]
 export const isCustomerEvent = (event: string): event is CustomerEvent =>

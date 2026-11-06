@@ -1,4 +1,4 @@
-import { and, eq, getDb, goals, gt, routineRuns, routines, sql, startGoal } from '@omni/db'
+import { and, eq, getDb, goals, gt, routineRuns, routines, shopEvents, sql, startGoal } from '@omni/db'
 import { type FollowUpCondition, type FollowUpStop, isOrderEvent, type RoutineEvent } from '@omni/shared'
 
 type Routine = typeof routines.$inferSelect
@@ -15,6 +15,8 @@ type Subject = {
   /** Has an order (another one, for an order event). */
   ordered: boolean
   order?: { id: string; number: number; unpaid: boolean; cod: boolean; paysOnline: boolean }
+  /** A checkout they left on the online store, in words for the AI, with its link. */
+  cart?: string
 }
 
 export type FollowUpResult = { started: false; reason: string } | { started: true; report: string; goalId: string }
@@ -79,6 +81,15 @@ async function chatSubject(conversationId: string): Promise<Subject | undefined>
   return { conversationId, contactId: c.contact_id, customer: c.customer, optedOut: c.opted_out, ordered: c.ordered }
 }
 
+/** The customer whose left checkout the event is about (matched to their chat when it was found). */
+async function cartSubject(eventId: string): Promise<Subject | undefined> {
+  const [event] = await getDb().select({ data: shopEvents.data }).from(shopEvents).where(eq(shopEvents.id, eventId))
+  const cart = event?.data?.cart
+  if (!cart) return undefined
+  const subject = await chatSubject(cart.conversationId)
+  return subject && { ...subject, cart: `${cart.items.join(', ')} (${cart.total}); link to finish: ${cart.url}` }
+}
+
 /** Stops code keeps for every order follow-up: nobody is chased about a cancelled order, or for money already paid. */
 const autoStops = (order: NonNullable<Subject['order']>): FollowUpStop[] => [
   'cancelled',
@@ -104,12 +115,17 @@ const FAILED_CHECK: Record<FollowUpCondition, string> = {
  * The goal's objective: the routine's instructions with {customer}, {order} and {product} filled in. An order the
  * instructions don't mention is added at the end, so the AI knows which one it is about.
  */
-export function fillObjective(instructions: string, fill: { customer?: string; order?: number; product?: string }) {
+export function fillObjective(
+  instructions: string,
+  fill: { customer?: string; order?: number; product?: string; cart?: string },
+) {
   let text = instructions
     .replaceAll('{customer}', fill.customer ?? 'the customer')
     .replaceAll('{order}', fill.order ? `order #${fill.order}` : 'the order')
     .replaceAll('{product}', fill.product ?? 'the product')
+    .replaceAll('{cart}', fill.cart ?? 'their cart')
   if (fill.order && !instructions.includes('{order}')) text = `${text} (order #${fill.order})`
+  if (fill.cart && !instructions.includes('{cart}')) text = `${text} (their cart: ${fill.cart})`
   return text.slice(0, 1000)
 }
 
@@ -137,7 +153,9 @@ export async function startFollowUp(
     ? await orderSubject(event.subjectId)
     : event.type === 'chat.quiet'
       ? await chatSubject(event.subjectId)
-      : undefined
+      : event.type === 'checkout.abandoned'
+        ? await cartSubject(event.id)
+        : undefined
   if (!subject) return skip('It is not about a customer')
   if (!subject.conversationId) return skip('There is no chat to message them in')
   if (subject.optedOut) return skip('They asked not to be messaged')
@@ -181,7 +199,11 @@ export async function startFollowUp(
   const goal = await startGoal(db, {
     kind: 'routine',
     routineId: routine.id,
-    objective: fillObjective(routine.instructions, { customer: subject.customer, order: subject.order?.number }),
+    objective: fillObjective(routine.instructions, {
+      customer: subject.customer,
+      order: subject.order?.number,
+      cart: subject.cart,
+    }),
     conversationId: subject.conversationId,
     contactId: subject.contactId,
     orderId: subject.order?.id ?? null,

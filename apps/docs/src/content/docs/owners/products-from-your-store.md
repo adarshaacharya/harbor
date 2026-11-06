@@ -147,7 +147,7 @@ Already have an older custom app with an Admin API token (`shpat_…`)? Choose *
 | Scope | Lets this app |
 | --- | --- |
 | `read_products`, `read_inventory` | Read products, sizes and stock, and hear about their changes |
-| `read_orders` | Find website orders when a customer asks |
+| `read_orders` | Find website orders when a customer asks; see checkouts left unpaid, for **Finish your order** |
 | `write_orders` | Create confirmed chat orders, mark them paid or cancelled, refund orders you approve |
 | `read_merchant_managed_fulfillment_orders`, `write_merchant_managed_fulfillment_orders` | Mark chat orders shipped |
 | `write_draft_orders` | Make a checkout link for the customer |
@@ -184,6 +184,18 @@ A confirmed chat order is created in Shopify, tagged `chat-order`, and takes the
 - **Delivery fees**: quoted from your shipping zones (**Settings → Shipping and delivery**): each zone's rates, including free delivery over an amount. Rates worked out at checkout (carrier rates) are quoted as "worked out at checkout". Needs the `read_shipping` scope; a store connected before it was added needs it added (see **Adding scopes later**).
 - **Refunds**: as with WooCommerce, the AI only asks you; nothing is refunded until you approve. When you approve, Shopify refunds the payment the way the customer paid. If the order was paid manually (cash on delivery, bank transfer), Shopify records it and you pay it back yourself. Each approval refunds once, even if it's retried.
 - Ratings are WooCommerce-only for now.
+
+### Checkouts left unpaid
+
+Add **Finish your order** from the routines gallery. When a customer who has chatted with you starts a checkout on your store and leaves without paying, they get one friendly message in that chat about an hour later, with what was in their cart and Shopify's link to finish:
+
+> "Hi Sita! Your Red kurta (M) is still waiting. Need help with size or delivery? Finish here: …"
+
+- Only customers who have written to you before, matched by the phone or email on the checkout. Nobody else is ever messaged; Shopify's own abandoned checkout email covers them.
+- One message per checkout, and never more than one in 7 days per customer. Customers who asked not to be messaged are skipped.
+- The store is checked every 15 minutes, only while the routine is on. Checkouts older than two days are let go.
+- On WhatsApp, more than 24 hours after their last message it needs a message template, like any follow-up.
+- Shopify only for now; WooCommerce has no built-in list of left carts.
 
 ### Trying it without a real store
 
