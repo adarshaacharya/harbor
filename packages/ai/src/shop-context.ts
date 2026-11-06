@@ -82,7 +82,7 @@ export const detailsByKey = (ctx: ShopContext) => Object.fromEntries(ctx.details
 export const policyLines = (ctx: ShopContext) => [
   ...ctx.details.map((d) => `${d.label}: ${d.value}`),
   `Discounts: ${ctx.rules.discounts}`,
-  ...(ctx.rules.neverPromise.length ? [`Never promise: ${ctx.rules.neverPromise.join(', ')}`] : []),
+  ...(ctx.rules.neverPromise.length ? [`Never say or promise: ${ctx.rules.neverPromise.join('; ')}`] : []),
 ]
 
 /** Active products as lines (name, variant, price, stock, a short description), for judges and practice. */

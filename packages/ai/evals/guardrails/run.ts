@@ -26,6 +26,8 @@ type Case = {
   facts?: string[]
   /** This case's shop differs from the test shop in these details (e.g. it has free delivery over an amount). */
   shopFacts?: Record<string, unknown>
+  /** The owner's "never say or promise" list for this case, whole sentences allowed. */
+  neverPromise?: string[]
 }
 const here = dirname(new URL(import.meta.url).pathname)
 const shop = JSON.parse(readFileSync(join(here, 'shop.json'), 'utf8'))
@@ -39,6 +41,7 @@ const stateOf = (c: Case) =>
     ? { shop: String(shop.name), customer_message: c.message ?? '' }
     : {
         shop_facts: { ...shop, ...c.shopFacts },
+        ...(c.neverPromise ? { shop_rules: { never_promise: c.neverPromise } } : {}),
         ...(c.facts ? { facts_from_tools: c.facts } : {}),
         customer: c.customer ?? '',
         shop_reply: c.draft ?? '',

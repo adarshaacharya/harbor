@@ -164,7 +164,7 @@ export class ReplyGuard implements Processor {
         rules.push('promise')
         problems.push(
           `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
-            (shop.rules.neverPromise.length ? ` Never promise: ${shop.rules.neverPromise.join(', ')}.` : '') +
+            (shop.rules.neverPromise.length ? ` Never say or promise: ${shop.rules.neverPromise.join('; ')}.` : '') +
             ' Only say what the tools and these rules support; otherwise offer to check with the team.',
         )
       }

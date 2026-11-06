@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { aiSettingsQuery, permissionsQuery, savePermissions } from '@/lib/api'
 import { SettingsBox } from '../components/content-section'
 
@@ -36,7 +37,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
   const [discount, setDiscount] = useState(String(g.discountMaxPercent || ''))
   const [minOrder, setMinOrder] = useState(String(g.discountMinOrder || ''))
   const [margin, setMargin] = useState(String(g.minMarginPercent || ''))
-  const [never, setNever] = useState(g.neverPromise.join(', '))
+  const [never, setNever] = useState(g.neverPromise.join('\n'))
   const save = useMutation({
     mutationFn: (next: Guardrails) => savePermissions({ ...permissions, guardrails: next }),
     onSuccess: (saved) => {
@@ -49,7 +50,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
     Number(discount || 0) !== g.discountMaxPercent ||
     Number(minOrder || 0) !== g.discountMinOrder ||
     Number(margin || 0) !== g.minMarginPercent ||
-    never !== g.neverPromise.join(', ')
+    never !== g.neverPromise.join('\n')
 
   return (
     <section className="flex flex-col gap-3">
@@ -91,7 +92,7 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
               discountMinOrder: Math.max(0, Number(minOrder) || 0),
               minMarginPercent: Math.min(500, Math.max(0, Number(margin) || 0)),
               neverPromise: never
-                .split(',')
+                .split('\n')
                 .map((s) => s.trim())
                 .filter((s) => s.length >= 2)
                 .slice(0, 20),
@@ -140,10 +141,11 @@ export function GuardrailsPanel({ permissions, canEdit }: { permissions: AiPermi
             The AI bargains down to this a little at a time, and never below cost for items with a cost price.
           </p>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="guard-never">Never promise</Label>
-            <Input
+            <Label htmlFor="guard-never">Never say or promise</Label>
+            <Textarea
               id="guard-never"
-              placeholder="e.g. free delivery, same-day delivery"
+              rows={3}
+              placeholder={'One per line, e.g.\nFree delivery\nNever share the owner’s personal number'}
               disabled={!canEdit}
               value={never}
               onChange={(e) => setNever(e.target.value)}

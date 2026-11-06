@@ -3299,7 +3299,7 @@ export type Guardrails = {
   discountMinOrder: number
   /** Bargaining never goes below cost plus this percent, for sizes with a cost price; 0 = cost itself. */
   minMarginPercent: number
-  /** Things the AI must never promise, in the owner's words, e.g. "free delivery". */
+  /** Things the AI must never say or promise, in the owner's words, one each: "free delivery", "Never share my phone number". */
   neverPromise: string[]
 }
 
@@ -3340,7 +3340,7 @@ export const aiPermissionsBody = z.object({
     discountMaxPercent: z.number().min(0).max(90),
     discountMinOrder: z.number().min(0).max(100_000_000),
     minMarginPercent: z.number().min(0).max(500).default(0),
-    neverPromise: z.array(z.string().trim().min(2).max(80)).max(20),
+    neverPromise: z.array(z.string().trim().min(2).max(200)).max(20),
   }),
 })
 
