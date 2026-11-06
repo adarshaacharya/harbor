@@ -36,6 +36,8 @@ import type {
   CatalogActivity,
   CatalogState,
   CatalogSyncRun,
+  ChangeBatch,
+  ChangeItem,
   ChatReview,
   CommentRule,
   CommentRuleBody,
@@ -141,6 +143,7 @@ import type {
   TelegramStatus,
   ToCollectOrder,
   TrackingBody,
+  UndoResult,
   UpdateAiSettingsBody,
   UpdateContactBody,
   UpdateConversationBody,
@@ -350,19 +353,41 @@ export const draftProductsFromPhotos = (images: string[]) =>
 export const createProduct = (body: CreateProductBody) =>
   request<ProductItem>('/products', { method: 'POST', body: JSON.stringify(body) })
 
+/** A saved product, with the save's batch for its Undo when anything changed. */
+type SavedProduct = ProductItem & { changeId?: string }
+
 export const updateVariant = (productId: string, variantId: string, body: UpdateVariantBody) =>
-  request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(body) })
+  request<SavedProduct>(`/products/${productId}/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteProduct = (productId: string) => request<void>(`/products/${productId}`, { method: 'DELETE' })
 
 export const updateProduct = (productId: string, body: UpdateProductBody) =>
-  request<ProductItem>(`/products/${productId}`, { method: 'PATCH', body: JSON.stringify(body) })
+  request<SavedProduct>(`/products/${productId}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const createVariant = (productId: string, body: VariantInput) =>
   request<ProductItem>(`/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(body) })
 
 export const deleteVariant = (productId: string, variantId: string) =>
   request<ProductItem>(`/products/${productId}/variants/${variantId}`, { method: 'DELETE' })
+/** One approval's or one save's changes: whether it's undone, for its Undo or Redo. */
+export const changeBatchQuery = (batchId: string) =>
+  queryOptions({
+    queryKey: ['changes', 'batch', batchId],
+    queryFn: () => request<ChangeBatch>(`/changes/${batchId}`),
+    retry: false,
+  })
+
+/** A product's changes in the last 7 days, newest first. */
+export const productChangesQuery = (productId: string) =>
+  queryOptions({
+    queryKey: ['changes', 'product', productId],
+    queryFn: () => request<ChangeItem[]>(`/changes?product=${productId}`),
+  })
+
+/** Puts a batch back as it was (or only `ids` of it); undoing an undo is Redo. */
+export const undoChange = (batchId: string, ids?: string[]) =>
+  request<UndoResult>(`/changes/${batchId}/undo`, { method: 'POST', body: JSON.stringify({ ids }) })
+
 /** What each size cost the shop, by variant id (owners and admins). */
 export const variantCostsQuery = (productId: string) =>
   queryOptions({

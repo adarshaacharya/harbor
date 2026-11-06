@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/trace'
 import { getShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
+import { UndoLink } from '../changes/undo'
 
 /** The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. */
 export const agentTransport = (api: string) =>
@@ -57,6 +58,7 @@ function ToolRow({ part, label, streaming }: { part: ToolPart; label: string; st
   const waiting = state === 'approval-requested' || state === 'approval-responded'
   const declined = state === 'output-denied'
   const failed = state === 'output-error' || (!done && !waiting && !declined && !streaming)
+  const undo = done ? undoBatch(part.output) : undefined
   return (
     <TraceLine status={failed ? 'error' : done || declined ? undefined : waiting ? 'pending' : 'running'}>
       <TraceIcon>
@@ -71,8 +73,15 @@ function ToolRow({ part, label, streaming }: { part: ToolPart; label: string; st
         )}
       </TraceIcon>
       <TraceTitle className="whitespace-normal">{label}</TraceTitle>
+      {undo && <UndoLink batchId={undo} />}
     </TraceLine>
   )
+}
+
+/** The batch a finished change can be undone by (prices, stock, product details, the shop page). */
+const undoBatch = (output: unknown) => {
+  const undo = (output as { undo?: unknown } | undefined)?.undo
+  return typeof undo === 'string' ? undo : undefined
 }
 
 type ChecklistItem = { label: string; status: 'pending' | 'running' | 'done' | 'failed' | 'skipped' }

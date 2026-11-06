@@ -510,6 +510,27 @@ export type ProductItem = {
   synced: boolean
 }
 
+/** One field the owner or the AI changed, as its history shows it. */
+export type ChangeItem = {
+  id: string
+  batchId: string
+  kind: 'variant' | 'product' | 'shop_page'
+  /** `option` is the variant's, like "M". */
+  shown: { name: string; option?: string; field: string; from: string; to: string }
+  via: 'ask' | 'app' | 'undo'
+  /** Set while it's undone: undo this batch to Redo. */
+  undoneBy: string | null
+  /** Who made it; null for a teammate since removed. */
+  by: string | null
+  at: string
+}
+
+/** One approval's or one save's changes, for its Undo. */
+export type ChangeBatch = { batchId: string; changes: number; undoneBy: string | null }
+
+/** What Undo did: the batch that undid it (for Redo), and fields left alone because they changed since. */
+export type UndoResult = { batchId: string; undone: number; skipped: string[] }
+
 export const NOTIFICATION_KINDS = [
   'mention',
   'assigned',

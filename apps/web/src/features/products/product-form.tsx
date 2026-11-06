@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { catalogSourceQuery, createProduct, updateProduct, workspaceQuery } from '@/lib/api'
+import { savedToast } from '../changes/undo'
 import { sourceWord } from '../settings/connectors/sheet-page'
 import { PhotoPicker } from './photo-picker'
 
@@ -99,7 +100,8 @@ export function ProductForm({
             })
           : createProduct(body),
     onSuccess: (saved) => {
-      toast.success(editing ? `Saved ${saved.name}` : `Added ${saved.name} · the AI can offer it now`)
+      if (editing) savedToast(queryClient, `Saved ${saved.name}`, (saved as { changeId?: string }).changeId)
+      else toast.success(`Added ${saved.name} · the AI can offer it now`)
       void queryClient.invalidateQueries({ queryKey: ['products'] })
       onDone(saved)
     },

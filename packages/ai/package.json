@@ -48,7 +48,8 @@
     "eval:phone-approvals": "tsx --env-file-if-exists=../../.env evals/phone-approvals/run.ts",
     "eval:routine-guard": "tsx --env-file-if-exists=../../.env evals/routine-guard/run.ts",
     "eval:left-carts": "tsx --env-file-if-exists=../../.env evals/left-carts/run.ts",
-    "eval:webhooks": "tsx --env-file-if-exists=../../.env evals/webhooks/run.ts"
+    "eval:webhooks": "tsx --env-file-if-exists=../../.env evals/webhooks/run.ts",
+    "eval:undo": "tsx --env-file-if-exists=../../.env evals/undo/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

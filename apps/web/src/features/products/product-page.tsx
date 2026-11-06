@@ -31,6 +31,7 @@ import {
   updateVariant,
   variantCostsQuery,
 } from '@/lib/api'
+import { ChangeHistory, savedToast } from '../changes/undo'
 import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
 import { ProductForm } from './product-form'
@@ -53,7 +54,7 @@ export function ProductPage({ productId }: { productId?: string }) {
   const toggle = useMutation({
     mutationFn: (active: boolean) => updateProduct(productId ?? '', { active }),
     onSuccess: (saved) => {
-      toast.success(saved.active ? 'The AI offers it again' : 'Hidden from the AI')
+      savedToast(queryClient, saved.active ? 'The AI offers it again' : 'Hidden from the AI', saved.changeId)
       refresh()
     },
     onError: (err) => toast.error(err.message),
@@ -131,6 +132,7 @@ export function ProductPage({ productId }: { productId?: string }) {
             {product && <VariantsEditor product={product} />}
             {product && <CostPrices product={product} />}
             <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />
+            {product && <ChangeHistory productId={product.id} />}
           </>
         )}
       </div>
@@ -277,7 +279,10 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['products'] })
   const save = useMutation({
     mutationFn: (body: { label?: string; sku?: string; price?: number }) => updateVariant(product.id, variant.id, body),
-    onSuccess: refresh,
+    onSuccess: (saved) => {
+      savedToast(queryClient, 'Saved', saved.changeId)
+      refresh()
+    },
     onError: (err) => toast.error(err.message),
   })
   const remove = useMutation({
@@ -288,6 +293,8 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
 
   const field = (key: 'label' | 'sku' | 'price', initial: string, extra: { className?: string; numeric?: boolean }) => (
     <Input
+      // Keyed by its value, so an Undo (or a change from Ask) shows here.
+      key={initial}
       aria-label={`${variant.label} ${key}`}
       defaultValue={initial}
       disabled={!canEdit}

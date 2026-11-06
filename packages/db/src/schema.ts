@@ -1325,6 +1325,35 @@ export const webhookDeliveries = pgTable(
   (t) => [index('webhook_deliveries_webhook_idx').on(t.webhookId, t.createdAt)],
 )
 
+/**
+ * What the owner or the AI changed in the shop (a price, stock, a product's details, the shop page), before and
+ * after, so it can be undone. One approval or one save is one batch. Kept 7 days.
+ */
+export const changeLog = pgTable(
+  'change_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    batchId: uuid('batch_id').notNull(),
+    kind: text('kind').$type<'variant' | 'product' | 'shop_page'>().notNull(),
+    /** The variant or product; null for the shop page. */
+    targetId: uuid('target_id'),
+    /** The product it belongs to, for the product's history. */
+    productId: uuid('product_id'),
+    field: text('field').notNull(),
+    before: jsonb('before'),
+    after: jsonb('after'),
+    /** As the owner reads it: "Red kurta (M)", "Rs 1,800" → "Rs 2,000". */
+    shown: jsonb('shown').$type<{ name: string; option?: string; field: string; from: string; to: string }>().notNull(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    via: text('via').$type<'ask' | 'app' | 'undo'>().notNull(),
+    /** Set while it's undone: the batch that undid it (undoing that batch is Redo). */
+    undoneBy: uuid('undone_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('change_log_batch_idx').on(t.batchId), index('change_log_product_idx').on(t.productId, t.createdAt)],
+)
+
 /** Every call the AI (or a test) made to a custom tool. */
 export const aiToolCalls = pgTable(
   'ai_tool_calls',

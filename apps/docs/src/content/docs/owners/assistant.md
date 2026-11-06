@@ -22,6 +22,17 @@ sidebar:
 
 It works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: every change (prices, stock, orders, returns, messages to customers, the AI switch, jobs, new products) shows a card first, and nothing happens until you tap **Approve**. **Decline** with a note, like "make it 1900", and it fixes the card.
 
+## Undo
+
+Changes to prices, stock, product details and the shop page can be undone for 7 days:
+
+- **In Ask:** a card that ran shows **Undo** next to it. One tap puts back everything that card changed, even 50 prices. Then it shows **Redo**.
+- **On Products:** after a save, the message at the bottom has **Undo**.
+- **On a product's page:** **History** lists each change, who made it and when, with **Undo** for that one line.
+- **By asking:** "undo this morning's price change". You get a card listing what goes back.
+
+If something changed again since (a sale took one off stock), that item is left as it is and you're told. Messages already sent, payments, orders and courier bookings can't be undone; their cards say so before you approve.
+
 ## Plans for big jobs
 
 Some jobs leave the choices to the agent: "Get my shop ready for Eid", "Clean up my catalogue", "Prepare for the Dashain sale". For these it doesn't start changing things. It looks at your stock, sales, posts and chats first, then shows you a plan to approve.

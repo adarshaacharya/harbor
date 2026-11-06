@@ -98,6 +98,8 @@ const TOOL_LABEL: Record<string, string> = {
   updateShopPage: 'Shop page change',
   updateProductDetails: 'Product details change',
   schedulePost: 'Post to schedule',
+  recentChanges: 'Looked at recent changes',
+  undoChanges: 'Undo',
 }
 
 /** "Ran make_chart.py" rather than the whole command. */
@@ -130,6 +132,7 @@ const CHANGE_TOOLS = new Set([
   'updateShopPage',
   'updateProductDetails',
   'schedulePost',
+  'undoChanges',
 ])
 
 /** "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. */

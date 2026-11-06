@@ -9,6 +9,7 @@ import {
   aiSettings,
   aiTools,
   and,
+  batchChanges,
   cancelOrder,
   clearAiSettingsCache,
   confirmOrder,
@@ -23,6 +24,7 @@ import {
   getDb,
   getWorkspace,
   listOrders,
+  makeChanges,
   markOrderPaid,
   messages,
   OrderError,
@@ -34,13 +36,13 @@ import {
   payouts,
   playbooks,
   products,
-  productVariants,
+  recentChanges,
   returns,
   SYNCED_PRODUCT_ERROR,
   searchProducts,
   sql,
   syncedVariantIds,
-  workspaceSettings,
+  undoChanges,
 } from '@omni/db'
 import { countryPackFor } from '@omni/payments'
 import {
@@ -82,12 +84,16 @@ export type AssistantContext = {
   agentKey?: string
 }
 
-type Ctx = { requestContext?: { get(key: string): unknown } }
+type Ctx = { requestContext?: { get(key: string): unknown }; changeBatch?: string }
 const who = (c: Ctx) => ({
   id: String(c.requestContext?.get('userId') ?? ''),
   name: String(c.requestContext?.get('userName') ?? 'A teammate'),
   role: String(c.requestContext?.get('role') ?? 'agent'),
 })
+/** Changes made from Ask, recorded for Undo; a plan's steps share one batch, so one Undo puts them all back. */
+const changedBy = (c: Ctx) => ({ userId: who(c).id || null, via: 'ask' as const, batchId: c.changeBatch })
+/** The tool result's `undo`: the batch Ask shows an Undo for, when anything changed. */
+const undoOf = (made: { batchId: string; changed: number }) => (made.changed ? { undo: made.batchId } : {})
 const allowed = (c: Ctx, action: Action, subject: Subject) => {
   const u = who(c)
   return defineAbilityFor({ id: u.id, role: u.role }).can(action, subject)
@@ -376,8 +382,8 @@ const updateStock = changeTool({
       return { ok: false, error: 'You do not have permission to change stock' }
     const found = await variantToChange(variantId)
     if (!('variant' in found)) return { ok: false, error: found.error }
-    await db().update(productVariants).set({ stock }).where(eq(productVariants.id, variantId))
-    return { ok: true, done: `${found.variant.name} stock is now ${stock}.` }
+    const made = await makeChanges(db(), [{ kind: 'variant', id: variantId, set: { stock } }], changedBy(context))
+    return { ok: true, done: `${found.variant.name} stock is now ${stock}.`, ...undoOf(made) }
   },
 })
 
@@ -408,8 +414,12 @@ const updatePrice = changeTool({
       return { ok: false, error: 'You do not have permission to change prices' }
     const found = await variantToChange(variantId)
     if (!('variant' in found)) return { ok: false, error: found.error }
-    await db().update(productVariants).set({ price }).where(eq(productVariants.id, variantId))
-    return { ok: true, done: `${found.variant.name} now costs ${formatMoney(price, found.variant.currency)}.` }
+    const made = await makeChanges(db(), [{ kind: 'variant', id: variantId, set: { price } }], changedBy(context))
+    return {
+      ok: true,
+      done: `${found.variant.name} now costs ${formatMoney(price, found.variant.currency)}.`,
+      ...undoOf(made),
+    }
   },
 })
 
@@ -560,18 +570,20 @@ const applyChanges = changeTool({
       return { ok: false, error: 'You do not have permission to change products' }
     const held = takeChecked<{ kind: 'price' | 'stock'; changes: BulkChange[] }>(checkId, who(context).id)
     if (!held) return { ok: false, error: 'That check expired. Check the changes again.' }
-    await db().transaction(async (tx) => {
-      for (const c of held.changes) {
-        await tx
-          .update(productVariants)
-          .set(held.kind === 'price' ? { price: c.to } : { stock: c.to })
-          .where(eq(productVariants.id, c.id))
-      }
-    })
+    const made = await makeChanges(
+      db(),
+      held.changes.map((c) => ({
+        kind: 'variant' as const,
+        id: c.id,
+        set: held.kind === 'price' ? { price: c.to } : { stock: c.to },
+      })),
+      changedBy(context),
+    )
     return {
       ok: true,
       done: `${held.changes.length} ${held.kind === 'price' ? 'prices' : 'stock counts'} changed.`,
       link: '/products',
+      ...undoOf(made),
     }
   },
 })
@@ -1203,15 +1215,27 @@ const updateProductDetails = changeTool({
     if ('error' in checked) return { ok: false, error: checked.error }
     const [match] = await searchProducts(db(), input.product, 1)
     if (!match) return { ok: false, error: `No product matches “${input.product}”` }
-    await db()
-      .update(products)
-      .set({
-        ...(input.name ? { name: input.name } : {}),
-        ...(input.description !== undefined ? { description: input.description || null } : {}),
-        ...(input.category !== undefined ? { category: input.category || null } : {}),
-      })
-      .where(eq(products.id, match.id))
-    return { ok: true, done: `Updated ${input.name ?? match.name}.`, link: `/products?product=${match.id}` }
+    const made = await makeChanges(
+      db(),
+      [
+        {
+          kind: 'product',
+          id: match.id,
+          set: {
+            ...(input.name ? { name: input.name } : {}),
+            ...(input.description !== undefined ? { description: input.description || null } : {}),
+            ...(input.category !== undefined ? { category: input.category || null } : {}),
+          },
+        },
+      ],
+      changedBy(context),
+    )
+    return {
+      ok: true,
+      done: `Updated ${input.name ?? match.name}.`,
+      link: `/products?product=${match.id}`,
+      ...undoOf(made),
+    }
   },
 })
 
@@ -1299,11 +1323,65 @@ const updateShopPage = changeTool({
     const checked = await checkShopPage(input)
     if ('error' in checked) return { ok: false, error: checked.error }
     const { next, slug } = await plannedShopPage(input)
-    await db().update(workspaceSettings).set({ shopPage: next })
+    const made = await makeChanges(db(), [{ kind: 'shop_page', set: next }], changedBy(context))
     return {
       ok: true,
       done: next.enabled ? `Shop page updated: /s/${slug}` : 'Shop page is off.',
       link: '/settings/shop',
+      ...undoOf(made),
+    }
+  },
+})
+
+const recentChangesTool = createTool({
+  id: 'recent-changes',
+  description:
+    'The latest changes to prices, stock, product details and the shop page (last 7 days, newest first), each with ' +
+    'its batchId: one approval or one save is one batch. Use it to find what to undo.',
+  inputSchema: z.object({}),
+  execute: async () =>
+    (await recentChanges(db())).map((c) => ({
+      batchId: c.batchId,
+      what: `${c.shown.name}: ${c.shown.field} ${c.shown.from} → ${c.shown.to}`,
+      by: c.by ?? 'a teammate',
+      via: c.via === 'ask' ? 'Ask' : 'the app',
+      at: c.at,
+    })),
+})
+
+async function checkUndo({ batchIds }: { batchIds: string[] }): Promise<ChangeCheck> {
+  const items = (await batchChanges(db(), batchIds)).filter((c) => !c.undoneBy && c.via !== 'undo')
+  if (!items.length) return { error: 'Nothing to undo there: it was undone already, or is over 7 days old' }
+  return {
+    card: {
+      title: `Undo ${items.length} ${items.length === 1 ? 'change' : 'changes'}?`,
+      rows: items.map((c) => ({ name: `${c.shown.name}: ${c.shown.field}`, from: c.shown.to, to: c.shown.from })),
+      notes: ['Anything changed again since stays as it is.'],
+    },
+  }
+}
+
+const undoChangesTool = changeTool({
+  id: 'undo-changes',
+  description:
+    'Put back changes from recent-changes, by their batchIds ("undo the price change from this morning"). Only ' +
+    'prices, stock, product details and the shop page can be undone; sent messages, payments and orders can’t.',
+  inputSchema: z.object({ batchIds: z.array(z.uuid()).min(1).max(20) }),
+  check: checkUndo,
+  execute: async ({ batchIds }, context) => {
+    if (!allowed(context, 'update', 'Product'))
+      return { ok: false, error: 'You do not have permission to change products' }
+    let undone = 0
+    const skipped: string[] = []
+    for (const id of batchIds) {
+      const result = await undoChanges(db(), id, who(context).id || null)
+      undone += result?.undone ?? 0
+      skipped.push(...(result?.skipped ?? []))
+    }
+    return {
+      ok: true,
+      done: `Put back ${undone} ${undone === 1 ? 'change' : 'changes'}.`,
+      ...(skipped.length ? { notUndone: `Changed since, so left as they are: ${skipped.join('; ')}` } : {}),
     }
   },
 })
@@ -1538,6 +1616,7 @@ const readTools = {
   whoToMessage,
   findChats,
   stockLevels,
+  recentChanges: recentChangesTool,
   checkChanges,
   listRoutines: listRoutinesTool,
   checkPayout,
@@ -1618,6 +1697,9 @@ const planChanges = changeTool({
   },
   execute: async ({ steps }, context) => {
     const results: StepResult[] = []
+    // One batch for the whole plan, so its Undo puts back every change it made.
+    const changeBatch = randomUUID()
+    let undo: string | undefined
     const show = (index: number, step: StepResult | { label: string; status: 'running' }) =>
       context.writer?.custom({
         type: 'data-plan-step',
@@ -1640,11 +1722,13 @@ const planChanges = changeTool({
       }
       const label = stepLabel(checked.card)
       await show(i, { label, status: 'running' })
-      const out = (await (PLAN_TOOLS[step.tool] as ChangeTool).run(checked.input, context)) as {
+      const out = (await (PLAN_TOOLS[step.tool] as ChangeTool).run(checked.input, { ...context, changeBatch })) as {
         ok?: boolean
         done?: string
         error?: string
+        undo?: string
       }
+      undo ??= out.undo
       results.push(
         out.ok === false
           ? { label, status: 'failed', note: out.error ?? 'It didn’t work' }
@@ -1659,6 +1743,7 @@ const planChanges = changeTool({
       done: `${done} of ${steps.length} changes made.`,
       ...(failed ? { error: `${failed.label} failed: ${failed.note}. The steps after it were not done.` } : {}),
       steps: results,
+      ...(undo ? { undo } : {}),
     }
   },
 })
@@ -1733,6 +1818,7 @@ const changeTools = {
   updateShopPage,
   updateProductDetails,
   schedulePost: postTools.schedulePost,
+  undoChanges: undoChangesTool,
 }
 
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */

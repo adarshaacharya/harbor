@@ -76,6 +76,7 @@ import {
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
 import { cn } from '@/lib/utils'
+import { savedToast } from '../changes/undo'
 import { PhotoDrafts } from './photo-drafts'
 import { ProductThumb } from './product-thumb'
 
@@ -459,7 +460,10 @@ function PriceCell({ product, variant }: { product: ProductItem; variant: Varian
   const [draft, setDraft] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: (price: number) => updateVariant(product.id, variant.id, { price }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['products'] }),
+    onSuccess: (saved) => {
+      savedToast(queryClient, `${variant.label} price saved`, saved.changeId)
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+    },
     onError: (err) => toast.error(err.message),
     onSettled: () => setDraft(null),
   })
@@ -627,7 +631,11 @@ function ProductMenu({ product, onEdit }: { product: ProductItem; onEdit: () => 
   const visibility = useMutation({
     mutationFn: () => updateProduct(product.id, { active: !product.active }),
     onSuccess: (p) => {
-      toast.success(p.active ? `The AI can offer ${p.name} again` : `${p.name} is hidden from the AI`)
+      savedToast(
+        queryClient,
+        p.active ? `The AI can offer ${p.name} again` : `${p.name} is hidden from the AI`,
+        p.changeId,
+      )
       refresh()
     },
   })
@@ -723,7 +731,10 @@ export function StockStepper({
   const [draft, setDraft] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: (stock: number) => updateVariant(product.id, variant.id, { stock }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['products'] }),
+    onSuccess: (saved) => {
+      savedToast(queryClient, `${variant.label} stock saved`, saved.changeId)
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+    },
     onError: (err) => toast.error(err.message),
     onSettled: () => setDraft(null),
   })

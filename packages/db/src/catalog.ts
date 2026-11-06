@@ -34,7 +34,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
         rows.map((r) => r.id),
       ),
     )
-    .orderBy(productVariants.createdAt)
+    .orderBy(productVariants.createdAt, productVariants.id)
   return rows.map((p) => ({
     id: p.id,
     name: p.name,

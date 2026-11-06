@@ -26,6 +26,7 @@ import { approvalRoutes } from './routes/approvals.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { catalogRoutes } from './routes/catalog.ts'
+import { changeRoutes } from './routes/changes.ts'
 import { commentRoutes } from './routes/comments.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { contactRoutes } from './routes/contacts.ts'
@@ -218,6 +219,7 @@ app.route('/api/agent-tokens', apiTokenRoutes({ db }))
 app.route('/api/telegram', telegramRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
+app.route('/api/changes', changeRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))
 app.route('/api/inboxes', inboxRoutes({ db }))
 app.route('/api/orders', orderRoutes({ db, boss }))

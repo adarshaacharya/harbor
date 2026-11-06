@@ -11,6 +11,7 @@ import {
   isNotNull,
   isSyncedProduct,
   listProducts,
+  makeChanges,
   products,
   productsSummary,
   productVariants,
@@ -131,13 +132,12 @@ export function productRoutes({ db }: { db: Db }) {
     const sheetOwned = Object.keys(body).some((k) => k !== 'active' && k !== 'images')
     if (sheetOwned && (await isSyncedProduct(db, c.req.param('id'))))
       return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
-    const [updated] = await db
-      .update(products)
-      .set(body)
-      .where(eq(products.id, c.req.param('id')))
-      .returning({ id: products.id })
-    if (!updated) return c.json({ error: 'Product not found' }, 404)
-    return c.json(await getProduct(db, updated.id))
+    const id = c.req.param('id')
+    const made = await makeChanges(db, [{ kind: 'product', id, set: body }], { userId: c.get('user').id, via: 'app' })
+    const product = await getProduct(db, id)
+    if (!product) return c.json({ error: 'Product not found' }, 404)
+    // The save's batch, for its Undo.
+    return c.json({ ...product, ...(made.changed ? { changeId: made.batchId } : {}) })
   })
 
   app.delete('/:id', can('delete', 'Product'), async (c) => {
@@ -162,13 +162,17 @@ export function productRoutes({ db }: { db: Db }) {
   app.patch('/:id/variants/:variantId', can('update', 'Product'), zValidator('json', updateVariantBody), async (c) => {
     const productId = c.req.param('id')
     if (await isSyncedProduct(db, productId)) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
-    const [updated] = await db
-      .update(productVariants)
-      .set(c.req.valid('json'))
-      .where(and(eq(productVariants.id, c.req.param('variantId')), eq(productVariants.productId, productId)))
-      .returning({ id: productVariants.id })
-    if (!updated) return c.json({ error: 'Variant not found' }, 404)
-    return c.json(await getProduct(db, productId))
+    const variantId = c.req.param('variantId')
+    const [found] = await db
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId)))
+    if (!found) return c.json({ error: 'Variant not found' }, 404)
+    const made = await makeChanges(db, [{ kind: 'variant', id: variantId, set: c.req.valid('json') }], {
+      userId: c.get('user').id,
+      via: 'app',
+    })
+    return c.json({ ...(await getProduct(db, productId)), ...(made.changed ? { changeId: made.batchId } : {}) })
   })
 
   // Cost prices: the owner's own numbers, so they stay editable on products synced from a store or sheet.

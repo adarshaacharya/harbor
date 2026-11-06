@@ -5,7 +5,13 @@ import type { z } from 'zod'
 /** What a change would do, as the owner's card; or why it can't be done, which only the agent hears. */
 export type ChangeCheck = { card: ApprovalCard } | { error: string }
 
-type Ctx = { requestContext?: { get(key: string): unknown }; writer?: ToolStream; agent?: { toolCallId: string } }
+type Ctx = {
+  requestContext?: { get(key: string): unknown }
+  writer?: ToolStream
+  agent?: { toolCallId: string }
+  /** Set by a plan, so all its steps' changes are one batch to undo. */
+  changeBatch?: string
+}
 
 /**
  * A tool that changes the shop, on Mastra's tool approval. `check` runs first: a change that can't happen goes back
