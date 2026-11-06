@@ -15,7 +15,14 @@ import {
   messages,
   users,
 } from '@omni/db'
-import { type ApprovalDetail, type ApprovalItem, aiPermissionsBody, approveBody } from '@omni/shared'
+import {
+  type ApprovalDetail,
+  type ApprovalItem,
+  aiPermissionsBody,
+  alwaysAllowKeyOf,
+  approveBody,
+  permissionModeBody,
+} from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
@@ -43,6 +50,14 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.put('/permissions', can('update', 'Workspace'), zValidator('json', aiPermissionsBody), async (c) => {
     await getAiSettings(db)
     await db.update(aiSettings).set({ permissions: c.req.valid('json') })
+    return c.json(await getPermissions(db))
+  })
+
+  // One permission on its own: "Always allow" on a held item, and its Undo.
+  app.put('/permissions/one', can('update', 'Workspace'), zValidator('json', permissionModeBody), async (c) => {
+    const { key, mode } = c.req.valid('json')
+    const current = await getPermissions(db)
+    await db.update(aiSettings).set({ permissions: { ...current, [key]: mode } })
     return c.json(await getPermissions(db))
   })
 
@@ -104,6 +119,21 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
   }
   app.post('/:id/approve', decide(true))
+  // Approves it and turns its kind to Auto, so the next ones go ahead on their own. Never for money.
+  app.post('/:id/always-allow', can('update', 'Workspace'), async (c) => {
+    const [row] = await db
+      .select({ kind: approvals.kind })
+      .from(approvals)
+      .where(eq(approvals.id, c.req.param('id')))
+    const key = row && alwaysAllowKeyOf(row.kind)
+    if (!key) return c.json({ error: 'This one always asks you' }, 400)
+    const res = await decide(true)(c)
+    if (!res.ok) return res
+    const current = await getPermissions(db)
+    await db.update(aiSettings).set({ permissions: { ...current, [key]: 'auto' } })
+    const { done } = (await res.json()) as { done: string }
+    return c.json({ ok: true, done, key, was: current[key] })
+  })
   app.post('/:id/reject', decide(false))
 
   return app

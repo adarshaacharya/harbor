@@ -1,8 +1,12 @@
-import { type ApprovalCard, declinedBecause } from '@omni/shared'
+import { type ApprovalCard, type ConnectorItem, declinedBecause } from '@omni/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAbility } from '@/hooks/use-ability'
+import { changeConnector, connectorsQuery } from '@/lib/api'
 import { isToolPart, toolName } from './chat-parts'
 
 type Answer = { id: string; approved: boolean; reason?: string }
@@ -16,6 +20,8 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
     (p): p is Extract<typeof p, { state: 'approval-requested' }> =>
       isToolPart(p) && (p as { state?: string }).state === 'approval-requested',
   )
+  const canChangeSettings = useAbility().can('update', 'Workspace')
+  const { data: connectors = [] } = useQuery({ ...connectorsQuery, enabled: waiting.length > 0 && canChangeSettings })
   if (waiting.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
@@ -26,7 +32,15 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
           ) : (
             <ConnectorCall name={toolName(part as Parameters<typeof toolName>[0])} input={part.input} />
           )}
-          <Answers id={part.approval.id} onAnswer={onAnswer} />
+          <Answers
+            id={part.approval.id}
+            onAnswer={onAnswer}
+            allowable={
+              isCard(part.input)
+                ? undefined
+                : allowableTool(connectors, toolName(part as Parameters<typeof toolName>[0]))
+            }
+          />
         </div>
       ))}
     </div>
@@ -111,10 +125,46 @@ function PageLink({ href, children }: { href?: string; children: React.ReactNode
   )
 }
 
-/** Approve, or Decline with an optional note the agent reads ("price is 2000"). */
-function Answers({ id, onAnswer }: { id: string; onAnswer: (a: Answer) => void }) {
+type Allowable = { connector: ConnectorItem; tool: string }
+
+/** A connected service's tool on "Ask me" that can be set to Auto (never one that moves money). */
+function allowableTool(connectors: ConnectorItem[], key: string): Allowable | undefined {
+  for (const connector of connectors) {
+    const tool = connector.tools.find((t) => t.key === key)
+    if (tool) return tool.mode === 'ask' && !tool.alwaysAsks ? { connector, tool: tool.name } : undefined
+  }
+  return undefined
+}
+
+/**
+ * Approve, or Decline with an optional note the agent reads ("price is 2000"). A connected service's tool also gets
+ * Always allow: approved, and set to Auto on the connector, with Undo.
+ */
+function Answers({ id, onAnswer, allowable }: { id: string; onAnswer: (a: Answer) => void; allowable?: Allowable }) {
+  const queryClient = useQueryClient()
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')
+  const setMode = (a: Allowable, mode: 'auto' | 'ask') =>
+    changeConnector(a.connector.id, { modes: { [a.tool]: mode } }).then(() =>
+      queryClient.invalidateQueries({ queryKey: ['connectors'] }),
+    )
+  const allow = useMutation({
+    mutationFn: (a: Allowable) => setMode(a, 'auto'),
+    onSuccess: (_, a) => {
+      onAnswer({ id, approved: true })
+      toast.success(`${a.connector.name} now does this on its own`, {
+        action: {
+          label: 'Undo',
+          onClick: () =>
+            void setMode(a, 'ask').then(
+              () => toast.success('It asks you again'),
+              (err: Error) => toast.error(err.message),
+            ),
+        },
+      })
+    },
+    onError: (err) => toast.error(err.message),
+  })
   if (declining) {
     return (
       <form
@@ -139,10 +189,21 @@ function Answers({ id, onAnswer }: { id: string; onAnswer: (a: Answer) => void }
   }
   return (
     <div className="flex gap-2">
-      <Button size="sm" onClick={() => onAnswer({ id, approved: true })}>
+      <Button size="sm" disabled={allow.isPending} onClick={() => onAnswer({ id, approved: true })}>
         Approve
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setDeclining(true)}>
+      {allowable && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={allow.isPending}
+          title="Approve, and stop asking for this"
+          onClick={() => allow.mutate(allowable)}
+        >
+          Always allow
+        </Button>
+      )}
+      <Button size="sm" variant="ghost" disabled={allow.isPending} onClick={() => setDeclining(true)}>
         Decline
       </Button>
     </div>

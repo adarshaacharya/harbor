@@ -193,6 +193,9 @@ const slug = (name: string) =>
     .replace(/^_|_$/g, '')
     .slice(0, 24) || 'connector'
 
+/** A connector tool's name as the AI calls it, e.g. "google_sheets_append_row". */
+export const connectorToolKey = (connectorName: string, tool: string) => `${slug(connectorName)}_${tool}`
+
 /** Strips hidden characters and caps size: tool results are untrusted model input. */
 function clean(value: unknown): unknown {
   const text = typeof value === 'string' ? value : JSON.stringify(value ?? null)
@@ -262,7 +265,7 @@ export async function connectorToolsets(agentKey: string, { unattended = false }
           return { ok: false, error: `${row.name} failed: ${message.slice(0, 200)}` }
         }
       }) as typeof tool.execute
-      set[`${prefix}_${name}`] = tool
+      set[connectorToolKey(row.name, name)] = tool
     }
     sets[prefix] = set
   }

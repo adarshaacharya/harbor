@@ -32,6 +32,7 @@ export { ApprovalError, decideApproval } from './approvals.ts'
 export {
   ConnectorError,
   type ConnectorMode,
+  connectorToolKey,
   connectorToolsets,
   discoverConnector,
   maskUrl,

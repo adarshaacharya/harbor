@@ -1,4 +1,4 @@
-import type { ApprovalItem } from '@omni/shared'
+import { type AlwaysAllowKey, type ApprovalItem, alwaysAllowKeyOf } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
-import { approvalsQuery, decideApproval } from '@/lib/api'
+import { alwaysAllowApproval, approvalsQuery, decideApproval, setPermission } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const TITLE: Record<ApprovalItem['kind'], string> = {
@@ -18,6 +18,14 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
   refund: 'The AI asks to refund an order',
   return: 'Return request',
   order_change: 'The AI asks to change an order',
+}
+
+/** What "Always allow" turns on, said after it's done. */
+const ALLOWED: Record<AlwaysAllowKey, string> = {
+  nudges: 'Follow-ups now go out on their own.',
+  orderChanges: 'The AI now confirms and cancels orders on its own.',
+  returns: 'The AI now accepts returns that fit your rules.',
+  customActions: 'Your custom actions now run on their own.',
 }
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
@@ -44,6 +52,8 @@ export function ApprovalCard({
   canDecide: boolean
 }) {
   const queryClient = useQueryClient()
+  const canChangeSettings = useAbility().can('update', 'Workspace')
+  const allowKey = alwaysAllowKeyOf(item.kind)
   const draft = item.kind === 'reply' || item.kind === 'nudge'
   const paid = item.kind === 'payment_check'
   const isReturn = item.kind === 'return'
@@ -51,6 +61,11 @@ export function ApprovalCard({
   // Declining a return asks why first (optional), so the agent can tell the customer.
   const [declining, setDeclining] = useState(false)
   const [why, setWhy] = useState('')
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+    void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
+    void queryClient.invalidateQueries({ queryKey: ['returns', conversationId] })
+  }
   const decide = useMutation({
     mutationFn: (approve: boolean) =>
       decideApproval(
@@ -60,12 +75,34 @@ export function ApprovalCard({
       ),
     onSuccess: ({ done }) => {
       toast.success(done)
-      void queryClient.invalidateQueries({ queryKey: ['approvals'] })
-      void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
-      void queryClient.invalidateQueries({ queryKey: ['returns', conversationId] })
+      refresh()
     },
     onError: (err) => toast.error(err.message),
   })
+  // Approves this one and turns its kind to Auto, with Undo for the setting (this one stays approved).
+  const allow = useMutation({
+    mutationFn: () => alwaysAllowApproval(item.id, draft && text !== item.text ? text : undefined),
+    onSuccess: ({ done, key, was }) => {
+      toast.success(done, {
+        description: ALLOWED[key],
+        action: {
+          label: 'Undo',
+          onClick: () =>
+            void setPermission(key, was).then(
+              () => {
+                toast.success('It asks you again')
+                void queryClient.invalidateQueries({ queryKey: ['ai-permissions'] })
+              },
+              (err: Error) => toast.error(err.message),
+            ),
+        },
+      })
+      refresh()
+      void queryClient.invalidateQueries({ queryKey: ['ai-permissions'] })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const busy = decide.isPending || allow.isPending
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-ai-border bg-ai-soft px-3 py-2.5 text-xs text-foreground">
       <span className="flex items-center gap-2">
@@ -106,20 +143,16 @@ export function ApprovalCard({
         <div className="flex gap-2">
           {declining ? (
             <>
-              <Button size="sm" variant="destructive" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+              <Button size="sm" variant="destructive" disabled={busy} onClick={() => decide.mutate(false)}>
                 Decline
               </Button>
-              <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => setDeclining(false)}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeclining(false)}>
                 Back
               </Button>
             </>
           ) : (
             <>
-              <Button
-                size="sm"
-                disabled={decide.isPending || (draft && !text.trim())}
-                onClick={() => decide.mutate(true)}
-              >
+              <Button size="sm" disabled={busy || (draft && !text.trim())} onClick={() => decide.mutate(true)}>
                 {draft
                   ? 'Send'
                   : paid
@@ -130,10 +163,23 @@ export function ApprovalCard({
                         ? 'Accept'
                         : 'Approve'}
               </Button>
+              {allowKey && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy || !canChangeSettings || (draft && !text.trim())}
+                  title={
+                    canChangeSettings ? 'Approve, and stop asking for these' : 'Only owners and admins can change this'
+                  }
+                  onClick={() => allow.mutate()}
+                >
+                  Always allow
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={decide.isPending}
+                disabled={busy}
                 onClick={() => (isReturn ? setDeclining(true) : decide.mutate(false))}
               >
                 {draft ? 'Discard' : paid ? 'Not received' : 'Decline'}

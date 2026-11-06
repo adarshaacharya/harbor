@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { ConnectorError, discoverConnector, maskUrl, modeOf, realUrl } from '@omni/ai'
+import { ConnectorError, connectorToolKey, discoverConnector, maskUrl, modeOf, realUrl } from '@omni/ai'
 import { asc, connectorCalls, connectors, type Db, desc, encryptSecret, eq, getAgents, sql } from '@omni/db'
 import { type ConnectorCall, type ConnectorItem, connectorBody, connectorSettingsBody } from '@omni/shared'
 import { Hono } from 'hono'
@@ -26,6 +26,7 @@ const toItem = (row: Row, s?: Stats): ConnectorItem => ({
     mode: modeOf(row, name),
     readOnly: Boolean(d.annotations?.readOnlyHint),
     alwaysAsks: Boolean(row.moneyTools?.includes(name)),
+    key: connectorToolKey(row.name, name),
   })),
   lastError: row.lastError,
   checkedAt: row.checkedAt?.toISOString() ?? null,

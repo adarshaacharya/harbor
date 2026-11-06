@@ -2318,6 +2318,8 @@ export type ConnectorItem = {
     mode: ConnectorMode
     readOnly: boolean
     alwaysAsks: boolean
+    /** The tool's name as the AI calls it ("courier_add_tracking"), to match an approval card. */
+    key: string
   }[]
   lastError: string | null
   checkedAt: string | null
@@ -3315,6 +3317,25 @@ export type ReturnItem = {
   storeLineId?: string
 }
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number]
+
+/**
+ * Held items with "Always allow": approving one that way also turns this AI permission to Auto. Money (payment
+ * links, payment checks, refunds) always asks, and reply drafts follow each chat's own setting, so they have none.
+ */
+export const ALWAYS_ALLOW = {
+  nudge: 'nudges',
+  order_change: 'orderChanges',
+  return: 'returns',
+  custom_action: 'customActions',
+} as const satisfies Partial<Record<ApprovalKind, keyof AiPermissions>>
+export type AlwaysAllowKey = (typeof ALWAYS_ALLOW)[keyof typeof ALWAYS_ALLOW]
+export const alwaysAllowKeyOf = (kind: ApprovalKind): AlwaysAllowKey | undefined =>
+  (ALWAYS_ALLOW as Partial<Record<ApprovalKind, AlwaysAllowKey>>)[kind]
+/** One permission set on its own (Always allow, and its Undo). */
+export const permissionModeBody = z.object({
+  key: z.enum(['nudges', 'orderChanges', 'returns', 'customActions']),
+  mode: z.enum(['auto', 'ask', 'never']),
+})
 
 /** Something the AI wants to do that waits for a teammate: a draft reply, a payment link, a custom action. */
 export type ApprovalItem = {

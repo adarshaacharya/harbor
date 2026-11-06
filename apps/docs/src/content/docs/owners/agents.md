@@ -83,6 +83,8 @@ What it can use. Rows marked 🔒 **Built in** are part of how the app works:
 
 The Sales agent's **AI permissions** (what it does on its own, what waits for your OK) are here too.
 
+**Always allow.** Tired of approving the same thing? Cards for follow-ups, confirming or cancelling orders, returns, your custom actions, and a connected service's tools in Ask have **Always allow** next to **Approve**. It approves this one and turns that switch to **Auto**, so the next ones go ahead on their own. **Undo** right after, or switch it back here or on the connector's page any time. Refunds, payment links, marking paid and tools that move money never get it: money always asks you. Only owners and admins can use it.
+
 **Orders.** The Sales agent places orders, then follows your **Orders** skill: for example, confirm small orders straight away and leave bigger ones for you. **Confirming and cancelling orders** in AI permissions decides how far it goes: **Ask me** (default) sends you a card for each, **Auto** lets it act, **Never** leaves it all to you. It cancels only before an order is sent and never marks an order paid. When a customer says their order arrived, it notes the date, and returns count from there. **Delivery charges** come from your own words in **How you sell** (for example "Rs 100 inside the valley, Rs 200 outside, free over Rs 5,000"): the agent puts the right charge on each order and names the rule, which you see when you confirm. When it confirms an order by itself, a second check looks at the charge first; if it doubts it, the order comes to you. You can also tell the Operations agent "mark #1024 sent" or "cancel #1024".
 
 ### Memory

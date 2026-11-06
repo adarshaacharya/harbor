@@ -23,6 +23,7 @@ import type {
   AiToolTestResult,
   AiUsageReport,
   AiVoiceBody,
+  AlwaysAllowKey,
   ApiTokenItem,
   ApprovalDetail,
   ApprovalItem,
@@ -94,6 +95,7 @@ import type {
   PaymentMethodInput,
   PaymentSettings,
   PayoutDetail,
+  PermissionMode,
   PhotoProductDraft,
   PickSheetBody,
   Playbook,
@@ -1178,6 +1180,15 @@ export const decideApproval = (id: string, approve: boolean, text?: string) =>
     method: 'POST',
     body: JSON.stringify(text ? { text } : {}),
   })
+
+/** Approves it and turns its kind to Auto; `was` is the setting before, for Undo. */
+export const alwaysAllowApproval = (id: string, text?: string) =>
+  request<{ ok: true; done: string; key: AlwaysAllowKey; was: PermissionMode }>(`/approvals/${id}/always-allow`, {
+    method: 'POST',
+    body: JSON.stringify(text ? { text } : {}),
+  })
+export const setPermission = (key: AlwaysAllowKey, mode: PermissionMode) =>
+  request<AiPermissions>('/approvals/permissions/one', { method: 'PUT', body: JSON.stringify({ key, mode }) })
 
 // --- Outside AI agents (MCP) ---------------------------------------------------------------------
 
