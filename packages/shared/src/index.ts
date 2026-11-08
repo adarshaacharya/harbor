@@ -1757,7 +1757,14 @@ export const PHOTO_PROVIDERS = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
-    models: ['openai/gpt-5.4-mini', 'google/gemini-3.1-flash-lite', 'anthropic/claude-haiku-4.5'],
+    // DeepSeek V4.1 Flash reads payment amounts as well as gpt-5.4-mini (18/20 in eval:photos, 2026-11-08) at
+    // about a twentieth of the price, and is the writing model too.
+    models: [
+      'deepseek/deepseek-v4.1-flash',
+      'openai/gpt-5.4-mini',
+      'google/gemini-3.1-flash-lite',
+      'anthropic/claude-haiku-4.5',
+    ],
     keyUrl: 'https://openrouter.ai/keys',
   },
   {
@@ -3635,7 +3642,7 @@ export const AI_QUICK_SETUPS = [
     note: 'One key for everything. About 5% extra.',
     keyUrl: 'https://openrouter.ai/keys',
     writing: 'deepseek/deepseek-v4.1-flash',
-    photos: 'openai/gpt-5.4-mini',
+    photos: 'deepseek/deepseek-v4.1-flash',
     search: 'openai/text-embedding-3-small',
     /** The gateway serves TypeSafe's Jev on the same key. */
     decisions: GATEWAY_JEV.openrouter ?? null,
