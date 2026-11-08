@@ -5,10 +5,10 @@ import type {
   AgentId,
   AgentSummary,
   AiChecksBody,
-  AiEachBody,
   AiDay,
   AiDayStory,
   AiDecisionsBody,
+  AiEachBody,
   AiEmbeddingBody,
   AiLimitBody,
   AiModelBody,
@@ -84,6 +84,7 @@ import type {
   LabelItem,
   LearnedSkill,
   Learning,
+  LearningTrial,
   MessageItem,
   MessageTemplate,
   ModelPriceBody,
@@ -1227,6 +1228,9 @@ export const approveLearning = (id: string, body: ApproveLearningBody) =>
   request<{ ok: true }>(`/learning/${id}/approve`, { method: 'POST', body: JSON.stringify(body) })
 
 export const rejectLearning = (id: string) => request<{ ok: true }>(`/learning/${id}/reject`, { method: 'POST' })
+
+export const tryLearning = (id: string, body: ApproveLearningBody) =>
+  request<LearningTrial>(`/learning/${id}/try`, { method: 'POST', body: JSON.stringify(body) })
 
 // --- AI permissions and approvals ----------------------------------------------------------------
 

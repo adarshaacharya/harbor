@@ -60,6 +60,7 @@ export { type Embedder, embedderFor, embedQuery, embedWith, testEmbedder } from 
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
+export { tryLearning } from './learning-trial.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
 export {

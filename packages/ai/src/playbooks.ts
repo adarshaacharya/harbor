@@ -40,20 +40,47 @@ export async function playbookList(db: Db) {
 }
 
 /**
- * The shop's playbooks as Mastra agent skills: the model sees each name and when to use it, and loads the steps
- * with the skill tool when a chat matches. Read per run, so edits apply to the next reply.
+ * A suggested skill or knowledge, used for one test run only ("Try it" on a suggestion): it changes the skill or
+ * knowledge it names (`replaces`), or comes on top. Nothing is saved.
  */
-export async function playbookSkills(agent: AgentId = 'sales') {
-  return (await playbookList(getDb()))
-    .filter((p) => p.agents.includes(agent))
-    .map((p) =>
-      createSkill({
-        name: p.skill,
-        description: `${p.name}. Use when: ${p.trigger}`,
-        instructions: p.instructions,
-        metadata: { playbookId: p.id },
-      }),
-    )
+export type TrialChange = {
+  kind: 'skill' | 'knowledge'
+  name: string
+  trigger?: string
+  content: string
+  /** The playbook (skill) or knowledge source it changes. */
+  replaces?: string | null
+}
+
+/**
+ * The shop's playbooks as Mastra agent skills: the model sees each name and when to use it, and loads the steps
+ * with the skill tool when a chat matches. Read per run, so edits apply to the next reply. A trial skill changes
+ * the one it replaces, or is added.
+ */
+export async function playbookSkills(agent: AgentId = 'sales', trial?: TrialChange) {
+  const list = (await playbookList(getDb())).filter((p) => p.agents.includes(agent))
+  const skill = trial?.kind === 'skill' ? trial : undefined
+  const changed = list.map((p) =>
+    skill && p.id === skill.replaces ? { ...p, trigger: skill.trigger ?? p.trigger, instructions: skill.content } : p,
+  )
+  if (skill && !list.some((p) => p.id === skill.replaces))
+    changed.push({
+      id: 'trial',
+      name: skill.name,
+      skill: slug(skill.name),
+      trigger: skill.trigger ?? '',
+      instructions: skill.content,
+      agents: [agent],
+      checks: [],
+    })
+  return changed.map((p) =>
+    createSkill({
+      name: p.skill,
+      description: `${p.name}. Use when: ${p.trigger}`,
+      instructions: p.instructions,
+      metadata: { playbookId: p.id },
+    }),
+  )
 }
 
 type StepWithCalls = { toolCalls: { payload?: { toolName?: string; args?: unknown } }[] }

@@ -3386,6 +3386,14 @@ export const approveLearningBody = z.object({
 })
 export type ApproveLearningBody = z.infer<typeof approveLearningBody>
 
+/**
+ * "Try it" on a suggestion: each chat it came from replayed with the change, the customer's message, what the AI said
+ * then, and what it would say now ('' when the reply checks would stop it).
+ */
+export type LearningTrial = {
+  chats: { conversationId: string; customer: string; before: string; after: string }[]
+}
+
 /** A learned skill (a playbook the AI wrote) with how it has worked out. */
 export type LearnedSkill = {
   id: string

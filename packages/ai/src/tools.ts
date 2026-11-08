@@ -642,7 +642,8 @@ export const checkOrdersTool = createTool({
   inputSchema: z.object({}),
   outputSchema: z.object({ orders: z.array(orderView) }),
   execute: async (_input, context) => {
-    if (isTest(context)) return { orders: [] }
+    // A practice chat's customer is made up, so they have no orders; a replayed real chat ("Try it") reads theirs.
+    if (isTest(context) && typeof context.requestContext?.get('contactId') !== 'string') return { orders: [] }
     const found = await ordersForChat(getDb(), {
       conversationId: conversationIdFrom(context),
       contactId: fromContext(context, 'contactId'),

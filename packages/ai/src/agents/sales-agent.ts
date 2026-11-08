@@ -39,7 +39,7 @@ import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
 import { cancelOrderTool, changeOrderTool, confirmOrderTool, markDeliveredTool } from '../order-tools.ts'
-import { playbookSkills } from '../playbooks.ts'
+import { playbookSkills, type TrialChange } from '../playbooks.ts'
 import { checkReturnTool, returnStatusTool, startReturnTool } from '../returns-tools.ts'
 import { getShopContext } from '../shop-context.ts'
 import { beforeSkillAction } from '../skill-checks.ts'
@@ -122,10 +122,11 @@ const TONES: Record<AiTone, string> = {
 }
 
 /** The parts of the prompt the shop owner controls on the sales agent’s Instructions tab (personality, rules, shop basics). */
-async function shopInstructions(settings: AiSettingsRow) {
+async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange) {
   const db = getDb()
   const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
-  const knowledge = await knowledgeForPrompt(db)
+  const tried = trial?.kind === 'knowledge' ? trial : undefined
+  const knowledge = await knowledgeForPrompt(db, tried?.replaces)
   const [{ activePlaybooks = 0 } = {}] = await db
     .select({ activePlaybooks: sql<number>`count(*)::int` })
     .from(playbooks)
@@ -193,6 +194,8 @@ async function shopInstructions(settings: AiSettingsRow) {
           : ''),
     )
   }
+  // A suggestion being tried: read first, in place of the knowledge it changes.
+  if (tried) parts.push(`Shop knowledge (answer from this):\n## ${tried.name}\n${tried.content.trim()}`)
   if (knowledge.inline) parts.push(`Shop knowledge (answer from this):\n${knowledge.inline}`)
   else if (knowledge.titles.length) {
     parts.push(
@@ -324,7 +327,7 @@ const salesConfig = {
     // Stable parts first (shop, rules, then this customer's memory) so the provider's prompt cache keeps
     // working across turns; what changes per run (comment, follow-up, goal, the team's answer) goes last.
     return [
-      await shopInstructions(settings),
+      await shopInstructions(settings, requestContext.get('trial') as TrialChange | undefined),
       BASE_INSTRUCTIONS,
       email,
       limits,
@@ -344,7 +347,8 @@ const salesConfig = {
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb()), (await getAgentCached(getDb(), 'sales')).model),
   // The shop's playbooks as agent skills: names and when to use them up front, steps loaded on demand.
-  skills: () => playbookSkills('sales'),
+  // A suggestion being tried ("Try it") changes or adds one for that run only.
+  skills: ({ requestContext }) => playbookSkills('sales', requestContext.get('trial') as TrialChange | undefined),
   // A skill's "must happen before" lines hold back its actions (placing an order…) until the chat shows them.
   hooks: { beforeToolCall: beforeSkillAction },
   // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text

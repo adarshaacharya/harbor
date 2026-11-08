@@ -230,11 +230,21 @@ const INLINE_CHARS = 8_000
  * What the agent is told about the knowledge base. Small ones (the usual FAQ page and a few policies)
  * are included whole, which answers better than search; large ones are listed by title.
  */
-export async function knowledgeForPrompt(db: Db): Promise<{ inline: string | null; titles: string[] }> {
+export async function knowledgeForPrompt(
+  db: Db,
+  /** A source to leave out: one a test run replaces with its own words. */
+  without?: string | null,
+): Promise<{ inline: string | null; titles: string[] }> {
   const sources = await db
     .select({ title: knowledgeSources.title, content: knowledgeSources.content })
     .from(knowledgeSources)
-    .where(and(eq(knowledgeSources.enabled, true), sql`${knowledgeSources.content} <> ''`))
+    .where(
+      and(
+        eq(knowledgeSources.enabled, true),
+        sql`${knowledgeSources.content} <> ''`,
+        without ? sql`${knowledgeSources.id} <> ${without}` : undefined,
+      ),
+    )
     .orderBy(asc(knowledgeSources.createdAt))
   const total = sources.reduce((n, s) => n + s.content.length, 0)
   if (sources.length === 0) return { inline: null, titles: [] }

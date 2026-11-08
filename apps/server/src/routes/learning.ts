@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { runRoutine } from '@omni/ai'
+import { runRoutine, tryLearning } from '@omni/ai'
 import {
   and,
   clearAiSettingsCache,
@@ -112,7 +112,8 @@ export function learningRoutes({ db }: { db: Db }) {
 
   app.post('/run', can('update', 'Workspace'), async (c) => {
     const [routine] = await db.select({ id: routines.id }).from(routines).where(eq(routines.templateKey, 'learning'))
-    if (!routine) return c.json({ error: 'Add the “Learn from this week’s chats” routine on the Routines page first' }, 409)
+    if (!routine)
+      return c.json({ error: 'Add the “Learn from this week’s chats” routine on the Routines page first' }, 409)
     const result = await runRoutine({ routineId: routine.id, source: 'manual', key: `manual:${Date.now()}` })
     if (!result) return c.json({ error: 'Could not start the learning run' }, 409)
     if (result.run.status === 'failed') return c.json({ error: result.run.error ?? 'The learning run failed' }, 502)
@@ -168,6 +169,11 @@ export function learningRoutes({ db }: { db: Db }) {
     clearAiSettingsCache()
     return c.json({ ok: true })
   })
+
+  // Replays the suggestion's chats with the change in place, in test mode: nothing is sent or saved.
+  app.post('/:id/try', can('update', 'Workspace'), zValidator('json', approveLearningBody), async (c) =>
+    c.json(await tryLearning(c.req.param('id'), c.req.valid('json'))),
+  )
 
   app.post('/:id/reject', can('update', 'Workspace'), async (c) => {
     await db

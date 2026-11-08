@@ -19,6 +19,7 @@
     "eval:orders": "tsx --env-file-if-exists=../../.env evals/orders/run.ts",
     "eval:payments": "tsx --env-file-if-exists=../../.env evals/payments/run.ts",
     "eval:learning": "tsx --env-file-if-exists=../../.env evals/learning/run.ts",
+    "eval:learning-trial": "tsx --env-file-if-exists=../../.env evals/learning-trial/run.ts",
     "eval:connectors": "tsx --env-file-if-exists=../../.env evals/connectors/run.ts",
     "eval:catalog": "tsx --env-file-if-exists=../../.env evals/catalog/run.ts",
     "eval:bargain": "tsx --env-file-if-exists=../../.env evals/bargain/run.ts",

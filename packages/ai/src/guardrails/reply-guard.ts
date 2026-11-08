@@ -1,5 +1,6 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
 import { getAiSettingsCached, getDb, getPermissions, logAiActivity } from '@omni/db'
+import type { TrialChange } from '../playbooks.ts'
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
 import { jevAccessOf, jevClassifier } from '../triage/jev.ts'
@@ -105,7 +106,9 @@ export class ReplyGuard implements Processor {
     const { facts, approved } = toolFacts(steps ?? [])
     // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
     const shop = await getShopContext(db)
-    const shopFacts = detailsByKey(shop)
+    // A suggestion being tried ("Try it") counts as the shop's own words for that test run.
+    const trial = requestContext?.get('trial') as TrialChange | undefined
+    const shopFacts = trial ? { ...detailsByKey(shop), [trial.name]: trial.content } : detailsByKey(shop)
     const problems: string[] = []
     const rules: ('price' | 'promise' | 'leak')[] = []
 
@@ -178,7 +181,8 @@ export class ReplyGuard implements Processor {
 
     if (!problems.length) return messages
     if (retryCount < 1) {
-      if (conversationId) {
+      // A test run (practice, "Try it" on a real chat) leaves no note or record on the chat.
+      if (conversationId && requestContext?.get('test') !== true) {
         await systemNote(conversationId, `Guardrail asked the AI to fix its reply: ${problems.join(' ')}`)
         await logAiActivity(db, {
           conversationId,

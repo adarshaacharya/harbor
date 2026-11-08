@@ -1,4 +1,4 @@
-import { approveLearningBody, type Learning } from '@omni/shared'
+import { approveLearningBody, type Learning, type LearningTrial } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -26,6 +26,7 @@ import {
   playbooksQuery,
   rejectLearning,
   runLearning,
+  tryLearning,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -238,6 +239,19 @@ function Suggestion({ item }: { item: Learning }) {
     },
   })
   const reject = useMutation({ mutationFn: () => rejectLearning(item.id), onSuccess: refresh })
+  // "Try it": the suggestion's chats replayed with what the form says now, before anything is saved.
+  const trial = useMutation({
+    mutationFn: () => {
+      const v = form.state.values
+      return tryLearning(item.id, {
+        title: v.title.trim() || item.title,
+        trigger: asSkill ? v.trigger : undefined,
+        content: v.content,
+        saveAs: item.kind === 'gap' ? answerAs : undefined,
+      })
+    },
+    onError: (err) => toast.error(err.message),
+  })
   const form = useAppForm({
     // An unanswered question is approved with the team's answer; the question becomes the title.
     defaultValues: {
@@ -248,6 +262,22 @@ function Suggestion({ item }: { item: Learning }) {
     validators: { onSubmit: suggestionForm },
     onSubmit: ({ value }) => approve.mutateAsync(value),
   })
+  const tryButton = item.conversationIds.length > 0 && (
+    <form.Subscribe selector={(f) => f.values.content.trim().length >= 3}>
+      {(ready) => (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!ready || trial.isPending}
+          onClick={() => trial.mutate()}
+        >
+          {trial.isPending && <Spinner data-icon="inline-start" />}
+          {trial.isPending ? 'Trying…' : 'Try it'}
+        </Button>
+      )}
+    </form.Subscribe>
+  )
   const rejectButton = (
     <Button type="button" variant="ghost" size="sm" disabled={reject.isPending} onClick={() => reject.mutate()}>
       {item.kind === 'gap' ? 'Not needed' : 'Dismiss'}
@@ -355,12 +385,14 @@ function Suggestion({ item }: { item: Learning }) {
                       )}
                     </form.AppField>
                   </FieldGroup>
+                  {trial.data && <TrialResults trial={trial.data} />}
                   <form.FormError error={approve.error} />
                   {canDecide && (
                     <div className="flex gap-2">
                       <form.SubmitButton size="sm">
                         {item.kind === 'gap' && asSkill ? 'Save as skill' : meta.save}
                       </form.SubmitButton>
+                      {tryButton}
                       {item.kind === 'gap' ? (
                         rejectButton
                       ) : (
@@ -387,6 +419,7 @@ function Suggestion({ item }: { item: Learning }) {
                     <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
                   )}
                 </div>
+                {trial.data && <TrialResults trial={trial.data} />}
                 <form.FormError error={approve.error} />
                 {canDecide && (
                   <div className="flex gap-2">
@@ -397,6 +430,7 @@ function Suggestion({ item }: { item: Learning }) {
                     <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                       Edit
                     </Button>
+                    {tryButton}
                     {rejectButton}
                   </div>
                 )}
@@ -437,5 +471,42 @@ function ChangeView({ item }: { item: Learning }) {
         ),
       )}
     </p>
+  )
+}
+
+/** Each chat the suggestion came from: what the customer said, what the AI said then, and what it would say now. */
+function TrialResults({ trial }: { trial: LearningTrial }) {
+  if (trial.chats.length === 0)
+    return <p className="text-xs text-muted-foreground">Those chats have no customer message to try it on.</p>
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">Replayed with today’s orders and stock.</p>
+      <ul className="flex flex-col divide-y">
+        {trial.chats.map((c) => (
+          <li key={c.conversationId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-foreground">“{c.customer}”</p>
+              <Link
+                to="/inbox/$conversationId"
+                params={{ conversationId: c.conversationId }}
+                className="shrink-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Open chat
+              </Link>
+            </div>
+            {c.before && (
+              <p className="text-muted-foreground">
+                <span className="text-xs">Then it said: </span>
+                {c.before}
+              </p>
+            )}
+            <p className="rounded-md bg-success/8 px-2.5 py-1.5 text-foreground">
+              <span className="text-xs text-muted-foreground">Now it says: </span>
+              {c.after || 'The reply checks would stop this answer, so a person would take over.'}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
