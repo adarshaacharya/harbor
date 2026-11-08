@@ -64,6 +64,7 @@ import type {
   CreateProductBody,
   CreateShopBody,
   CreateTemplateBody,
+  CreateTestChatBody,
   CreateWidgetInboxBody,
   CustomerInsights,
   CustomerProfile,
@@ -147,6 +148,8 @@ import type {
   TableQueryInput,
   TeamMember,
   TelegramStatus,
+  TestChat,
+  TestChatRunSummary,
   ToCollectOrder,
   TrackingBody,
   UndoResult,
@@ -1228,6 +1231,24 @@ export const approveLearning = (id: string, body: ApproveLearningBody) =>
   request<{ ok: true }>(`/learning/${id}/approve`, { method: 'POST', body: JSON.stringify(body) })
 
 export const rejectLearning = (id: string) => request<{ ok: true }>(`/learning/${id}/reject`, { method: 'POST' })
+
+export const testChatsQuery = queryOptions({
+  queryKey: ['learning', 'tests'],
+  queryFn: () => request<TestChat[]>('/learning/tests'),
+})
+
+export const createTestChat = (body: CreateTestChatBody) =>
+  request<{ id: string }>('/learning/tests', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateTestChat = (id: string, body: { name?: string; expect?: string }) =>
+  request<{ ok: true }>(`/learning/tests/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteTestChat = (id: string) => request<{ ok: true }>(`/learning/tests/${id}`, { method: 'DELETE' })
+
+export const runTestChats = () => request<TestChatRunSummary>('/learning/tests/run', { method: 'POST' })
+
+export const runTestChatsWith = (id: string, body: ApproveLearningBody) =>
+  request<TestChatRunSummary>(`/learning/${id}/run-tests`, { method: 'POST', body: JSON.stringify(body) })
 
 export const tryLearning = (id: string, body: ApproveLearningBody) =>
   request<LearningTrial>(`/learning/${id}/try`, { method: 'POST', body: JSON.stringify(body) })

@@ -82,7 +82,8 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Then look back: for each item in approved-lately, judge from this week’s chats (ai-answered for what the AI handled itself, plus the handovers and unanswered questions) whether it helped, and record it with report-outcome. If that kind of question didn’t come up, record nothing; it is checked again next week. If it hasn’t helped, you may suggest a fix to it.',
       '- retire: in ai-skill-use, a learned skill unused for 60 days, or one that says the same as another skill (then suggest the fix to the one to keep, and retire the copy).',
       'Never suggest changing prices, discounts, refunds or payments: those stay with the owner. Never include customers’ personal details or anything already known or waiting for review.',
-      'Report in one or two sentences: what you looked at, what you suggested, and what helped. Needs attention: you suggested something to review.',
+      'First, run-test-chats once. A test that got worse is the most important thing to report; you may suggest a fix for it.',
+      'Report in one or two sentences: tests (how many still pass, which got worse), what you looked at, what you suggested, and what helped. Needs attention: a test got worse, or you suggested something to review.',
     ].join('\n'),
   },
   {

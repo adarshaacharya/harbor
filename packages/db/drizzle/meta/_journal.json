@@ -869,6 +869,13 @@
       "when": 1794154363590,
       "tag": "0123_noisy_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1794156822431,
+      "tag": "0124_wide_sugar_man",
+      "breakpoints": true
     }
   ]
 }

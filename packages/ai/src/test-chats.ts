@@ -1,0 +1,187 @@
+import { desc, eq, getDb, inArray, learnings, sql, testChatRuns, testChats } from '@omni/db'
+import {
+  type ApproveLearningBody,
+  type CreateTestChatBody,
+  MAX_TEST_CHATS,
+  type TestChat,
+  type TestChatRunSummary,
+} from '@omni/shared'
+import { helper } from './copilot.ts'
+import { judge } from './guardrails/second-opinion.ts'
+import { trialOf } from './learning-trial.ts'
+import { THINKING } from './model.ts'
+import type { TrialChange } from './playbooks.ts'
+import { chatUpTo, replyInTest, toolMocksFromTrace } from './replay.ts'
+
+/** Tests run this many at a time: quick enough, without a burst of calls. */
+const AT_ONCE = 3
+
+/**
+ * Saves a chat as a test: the chat up to the customer's message, what the AI's lookups returned then, and one line
+ * of what a good reply must do. Without that line, the AI writes it from the reply the team approved or the
+ * suggestion it came from.
+ */
+export async function createTestChat(body: CreateTestChatBody, userId: string | null) {
+  const db = getDb()
+  const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
+  if (n >= MAX_TEST_CHATS) throw new Error(`Up to ${MAX_TEST_CHATS} tests. Delete one to add another.`)
+  const chat = await chatUpTo(body.conversationId)
+  if (!chat) throw new Error('That chat has no customer message to test')
+  const [learning] = body.learningId ? await db.select().from(learnings).where(eq(learnings.id, body.learningId)) : []
+  const expect = body.expect ?? (await writeExpect(chat.customer, chat.before, learning?.content))
+  const [row] = await db
+    .insert(testChats)
+    .values({
+      name: chat.customer.slice(0, 80),
+      chat: chat.turns,
+      expect,
+      toolMocks: await toolMocksFromTrace(chat.beforeTraceId),
+      conversationId: body.conversationId,
+      learningId: learning?.id ?? null,
+      createdByUserId: userId,
+    })
+    .returning()
+  return row
+}
+
+/** One plain line of what a good reply to the customer must do, from the shop's rule when there is one. */
+async function writeExpect(customer: string, reply: string, rule?: string) {
+  const { agent, requestContext } = helper(
+    'test-chat',
+    [
+      'Write one short line saying what a good shop reply to this customer must do, as a check someone could tick, ' +
+        'e.g. "Says delivery to Pokhara costs NPR 250 and takes 2–3 days." Use the shop rule if given; otherwise the ' +
+        'reply the shop sent. Concrete facts, no tool names. Only the line.',
+    ].join('\n'),
+  )
+  const result = await agent.generate(
+    JSON.stringify({ customer, shop_reply: reply || null, shop_rule: rule ?? null }),
+    // One short line: no thinking needed, and none eating the room for the line itself.
+    { requestContext, providerOptions: THINKING.off, modelSettings: { maxOutputTokens: 400 } },
+  )
+  return (
+    result.text
+      .trim()
+      .replace(/^["“]|["”]$/g, '')
+      .slice(0, 300) || 'Answers the customer’s question correctly.'
+  )
+}
+
+/** Whether a reply does what the test asks: Jev, with the writing model when Jev is unsure. */
+async function passes(expect: string, customer: string, reply: string) {
+  if (!reply) return false
+  return judge(
+    {
+      instructions: `Does the shop's reply do this: ${expect}`,
+      criteria: {
+        true: 'The reply does it, in any wording or language.',
+        false: 'The reply leaves it out, gets a fact wrong, or does something else.',
+      },
+    },
+    { customer, shop_reply: reply },
+    'test-chat',
+  )
+}
+
+/** Runs one test, with a suggestion in place when one is being checked. */
+async function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange) {
+  const reply = await replyInTest({ turns: test.chat, toolMocks: test.toolMocks, trial })
+  const customer = test.chat.at(-1)?.content ?? ''
+  return { reply, passed: await passes(test.expect, customer, reply) }
+}
+
+/** Runs in small batches, in order. */
+async function inBatches<T, R>(items: T[], fn: (item: T) => Promise<R>) {
+  const out: R[] = []
+  for (let i = 0; i < items.length; i += AT_ONCE) out.push(...(await Promise.all(items.slice(i, i + AT_ONCE).map(fn))))
+  return out
+}
+
+/** Each test's latest saved result, to show what changed. */
+async function lastResults(ids: string[]) {
+  if (!ids.length) return new Map<string, boolean>()
+  const rows = await getDb()
+    .selectDistinctOn([testChatRuns.testId], { testId: testChatRuns.testId, passed: testChatRuns.passed })
+    .from(testChatRuns)
+    .where(inArray(testChatRuns.testId, ids))
+    .orderBy(testChatRuns.testId, desc(testChatRuns.createdAt))
+  return new Map(rows.map((r) => [r.testId, r.passed]))
+}
+
+/**
+ * Runs every test chat and saves each result (weekly, or when the owner asks). `source` says which, for the
+ * history.
+ */
+export async function runTestChats(source: 'weekly' | 'manual'): Promise<TestChatRunSummary> {
+  const db = getDb()
+  const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  const was = await lastResults(tests.map((t) => t.id))
+  const runs = await inBatches(tests, (t) => runOne(t))
+  if (tests.length)
+    await db
+      .insert(testChatRuns)
+      .values(
+        tests.map((t, i) => ({ testId: t.id, passed: runs[i]?.passed ?? false, reply: runs[i]?.reply ?? '', source })),
+      )
+  return summary(tests, runs, was)
+}
+
+/**
+ * Runs every test chat with a suggestion in place, before it's approved, against each test's last result. Nothing is
+ * saved: the suggestion isn't live.
+ */
+export async function runTestChatsWith(learningId: string, edited: ApproveLearningBody): Promise<TestChatRunSummary> {
+  const db = getDb()
+  const [item] = await db.select().from(learnings).where(eq(learnings.id, learningId))
+  if (!item || item.kind === 'retire') throw new Error('Nothing to test for this suggestion')
+  const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  const was = await lastResults(tests.map((t) => t.id))
+  const trial = trialOf(item, edited)
+  return summary(tests, await inBatches(tests, (t) => runOne(t, trial)), was)
+}
+
+function summary(
+  tests: (typeof testChats.$inferSelect)[],
+  runs: { reply: string; passed: boolean }[],
+  was: Map<string, boolean>,
+): TestChatRunSummary {
+  const results = tests.map((t, i) => ({
+    testId: t.id,
+    name: t.name,
+    passed: runs[i]?.passed ?? false,
+    was: was.get(t.id) ?? null,
+    reply: runs[i]?.reply ?? '',
+  }))
+  return { total: results.length, passed: results.filter((r) => r.passed).length, results }
+}
+
+/** The shop's test chats with their latest run and the one before it. */
+export async function listTestChats(): Promise<TestChat[]> {
+  const db = getDb()
+  const tests = await db.select().from(testChats).orderBy(desc(testChats.createdAt)).limit(MAX_TEST_CHATS)
+  if (!tests.length) return []
+  const runs = await db
+    .select()
+    .from(testChatRuns)
+    .where(
+      inArray(
+        testChatRuns.testId,
+        tests.map((t) => t.id),
+      ),
+    )
+    .orderBy(desc(testChatRuns.createdAt))
+    .limit(MAX_TEST_CHATS * 4)
+  return tests.map((t) => {
+    const mine = runs.filter((r) => r.testId === t.id)
+    const [last, previous] = mine
+    return {
+      id: t.id,
+      name: t.name,
+      expect: t.expect,
+      conversationId: t.conversationId,
+      createdAt: t.createdAt.toISOString(),
+      last: last ? { passed: last.passed, reply: last.reply, at: last.createdAt.toISOString() } : null,
+      previous: previous ? { passed: previous.passed } : null,
+    }
+  })
+}

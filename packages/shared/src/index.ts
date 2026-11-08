@@ -3390,6 +3390,51 @@ export const approveLearningBody = z.object({
 })
 export type ApproveLearningBody = z.infer<typeof approveLearningBody>
 
+// --- Test chats: saved chats rerun to catch a reply getting worse ------------------------------------
+
+/** One turn of a saved test chat, oldest first; the last is the customer's message the AI answers. */
+export type TestChatTurn = { role: 'user' | 'assistant'; content: string }
+
+/**
+ * What one of the AI's lookups returned when the chat happened, served back during the test instead of running it
+ * (Mastra's tool mocks, kept in our own walled table). `args` are matched first, then the tool name alone.
+ */
+export type TestToolMock = { toolName: string; args: unknown; output: unknown }
+
+/** At most this many test chats per shop: each run costs one AI reply and one check per test. */
+export const MAX_TEST_CHATS = 30
+
+export type TestChat = {
+  id: string
+  name: string
+  expect: string
+  conversationId: string | null
+  createdAt: string
+  /** The latest run, and the one before it, to show what changed. */
+  last: { passed: boolean; reply: string; at: string } | null
+  previous: { passed: boolean } | null
+}
+
+export const createTestChatBody = z.object({
+  conversationId: z.string().uuid(),
+  /** The suggestion it came from: its words help write what a good reply must do. */
+  learningId: z.string().uuid().optional(),
+  expect: z.string().trim().min(5).max(300).optional(),
+})
+export type CreateTestChatBody = z.infer<typeof createTestChatBody>
+
+export const updateTestChatBody = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  expect: z.string().trim().min(5).max(300).optional(),
+})
+
+/** A run of every test chat, with or without a suggestion in place. */
+export type TestChatRunSummary = {
+  total: number
+  passed: number
+  results: { testId: string; name: string; passed: boolean; was: boolean | null; reply: string }[]
+}
+
 /**
  * "Try it" on a suggestion: each chat it came from replayed with the change, the customer's message, what the AI said
  * then, and what it would say now ('' when the reply checks would stop it).

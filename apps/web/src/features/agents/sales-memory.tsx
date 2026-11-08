@@ -1,4 +1,10 @@
-import { approveLearningBody, type Learning, type LearningTrial } from '@omni/shared'
+import {
+  approveLearningBody,
+  type Learning,
+  type LearningTrial,
+  type TestChat,
+  type TestChatRunSummary,
+} from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -13,11 +19,14 @@ import { Rich } from '@/components/rich-text'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FieldGroup } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import {
   approveLearning,
+  createTestChat,
+  deleteTestChat,
   knowledgeQuery,
   knowledgeSourceQuery,
   learnedSkillsQuery,
@@ -26,7 +35,11 @@ import {
   playbooksQuery,
   rejectLearning,
   runLearning,
+  runTestChats,
+  runTestChatsWith,
+  testChatsQuery,
   tryLearning,
+  updateTestChat,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -113,6 +126,8 @@ export function SalesMemory() {
           <p className="text-muted-foreground">Nothing yet. What you approve becomes a skill or knowledge it uses.</p>
         )}
       </section>
+
+      <TestChatsSection />
 
       {rejected.length > 0 && (
         <section className="flex flex-col gap-2.5">
@@ -285,6 +300,36 @@ function Suggestion({ item }: { item: Learning }) {
     validators: { onSubmit: suggestionForm },
     onSubmit: ({ value }) => approve.mutateAsync(value),
   })
+  const { data: tests = [] } = useQuery(testChatsQuery)
+  // "Run tests": every saved test chat with this suggestion in place, before it's approved.
+  const testRun = useMutation({
+    mutationFn: () => {
+      const v = form.state.values
+      return runTestChatsWith(item.id, {
+        title: v.title.trim() || item.title,
+        trigger: asSkill ? v.trigger : undefined,
+        content: v.content,
+        saveAs: item.kind === 'gap' ? answerAs : undefined,
+      })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const testsButton = tests.length > 0 && (
+    <form.Subscribe selector={(f) => f.values.content.trim().length >= 3}>
+      {(ready) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={!ready || testRun.isPending}
+          onClick={() => testRun.mutate()}
+        >
+          {testRun.isPending && <Spinner data-icon="inline-start" />}
+          {testRun.isPending ? 'Running tests…' : 'Run tests'}
+        </Button>
+      )}
+    </form.Subscribe>
+  )
   const tryButton = item.conversationIds.length > 0 && (
     <form.Subscribe selector={(f) => f.values.content.trim().length >= 3}>
       {(ready) => (
@@ -408,7 +453,8 @@ function Suggestion({ item }: { item: Learning }) {
                       )}
                     </form.AppField>
                   </FieldGroup>
-                  {trial.data && <TrialResults trial={trial.data} />}
+                  {trial.data && <TrialResults trial={trial.data} learningId={item.id} />}
+                  {testRun.data && <TestRunResults run={testRun.data} />}
                   <form.FormError error={approve.error} />
                   {canDecide && (
                     <div className="flex gap-2">
@@ -416,6 +462,7 @@ function Suggestion({ item }: { item: Learning }) {
                         {item.kind === 'gap' && asSkill ? 'Save as skill' : meta.save}
                       </form.SubmitButton>
                       {tryButton}
+                      {testsButton}
                       {item.kind === 'gap' ? (
                         rejectButton
                       ) : (
@@ -442,7 +489,8 @@ function Suggestion({ item }: { item: Learning }) {
                     <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
                   )}
                 </div>
-                {trial.data && <TrialResults trial={trial.data} />}
+                {trial.data && <TrialResults trial={trial.data} learningId={item.id} />}
+                {testRun.data && <TestRunResults run={testRun.data} />}
                 <form.FormError error={approve.error} />
                 {canDecide && (
                   <div className="flex gap-2">
@@ -456,6 +504,7 @@ function Suggestion({ item }: { item: Learning }) {
                           Edit
                         </Button>
                         {tryButton}
+                        {testsButton}
                       </>
                     )}
                     {rejectButton}
@@ -502,7 +551,7 @@ function ChangeView({ item }: { item: Learning }) {
 }
 
 /** Each chat the suggestion came from: what the customer said, what the AI said then, and what it would say now. */
-function TrialResults({ trial }: { trial: LearningTrial }) {
+function TrialResults({ trial, learningId }: { trial: LearningTrial; learningId: string }) {
   if (trial.chats.length === 0)
     return <p className="text-xs text-muted-foreground">Those chats have no customer message to try it on.</p>
   return (
@@ -513,13 +562,16 @@ function TrialResults({ trial }: { trial: LearningTrial }) {
           <li key={c.conversationId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
             <div className="flex items-start justify-between gap-3">
               <p className="text-foreground">“{c.customer}”</p>
-              <Link
-                to="/inbox/$conversationId"
-                params={{ conversationId: c.conversationId }}
-                className="shrink-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-              >
-                Open chat
-              </Link>
+              <span className="flex shrink-0 items-center gap-3 text-xs">
+                <KeepAsTest conversationId={c.conversationId} learningId={learningId} />
+                <Link
+                  to="/inbox/$conversationId"
+                  params={{ conversationId: c.conversationId }}
+                  className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                >
+                  Open chat
+                </Link>
+              </span>
             </div>
             {c.before && (
               <p className="text-muted-foreground">
@@ -535,5 +587,183 @@ function TrialResults({ trial }: { trial: LearningTrial }) {
         ))}
       </ul>
     </div>
+  )
+}
+
+/** Saves a tried chat as a test chat: the AI writes what a good reply must do from the suggestion. */
+function KeepAsTest({ conversationId, learningId }: { conversationId: string; learningId: string }) {
+  const queryClient = useQueryClient()
+  const keep = useMutation({
+    mutationFn: () => createTestChat({ conversationId, learningId }),
+    onSuccess: () => {
+      toast.success('Kept as a test. It reruns every week.')
+      void queryClient.invalidateQueries({ queryKey: testChatsQuery.queryKey })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (keep.isSuccess) return <span className="text-muted-foreground">Kept as a test</span>
+  return (
+    <button
+      type="button"
+      disabled={keep.isPending}
+      onClick={() => keep.mutate()}
+      className="text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-60"
+    >
+      {keep.isPending ? 'Saving…' : 'Keep as a test'}
+    </button>
+  )
+}
+
+/** A run of every test chat with a suggestion in place: how many still pass, and the ones that don't. */
+function TestRunResults({ run }: { run: TestChatRunSummary }) {
+  const failing = run.results.filter((r) => !r.passed)
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">
+        {failing.length === 0
+          ? `All ${run.total} tests still pass with this change.`
+          : `${run.passed} of ${run.total} tests pass with this change.`}
+      </p>
+      {failing.length > 0 && (
+        <ul className="flex flex-col divide-y">
+          {failing.map((r) => (
+            <li key={r.testId} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
+              <p className="text-foreground">
+                “{r.name}”
+                {r.was === true && <span className="ms-2 text-xs font-medium text-destructive">Got worse</span>}
+              </p>
+              <p className="text-muted-foreground">
+                <span className="text-xs">Now it says: </span>
+                {r.reply || 'The reply checks would stop this answer, so a person would take over.'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Saved test chats: each one's latest result (with a mark when it changed since the run before), what a good reply
+ * must do, and Run all. They also rerun every week with the review.
+ */
+function TestChatsSection() {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const { data: tests = [] } = useQuery(testChatsQuery)
+  const runAll = useMutation({
+    mutationFn: runTestChats,
+    onSuccess: (run) => {
+      toast.success(`${run.passed} of ${run.total} tests pass`)
+      void queryClient.invalidateQueries({ queryKey: testChatsQuery.queryKey })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (tests.length === 0) return null
+  const passing = tests.filter((t) => t.last?.passed).length
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h3 className="font-semibold text-foreground">
+          Tests
+          <span className="ms-1.5 text-muted-foreground tabular-nums">
+            {passing}/{tests.length}
+          </span>
+        </h3>
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2"
+            disabled={runAll.isPending}
+            onClick={() => runAll.mutate()}
+          >
+            {runAll.isPending && <Spinner data-icon="inline-start" />}
+            {runAll.isPending ? 'Running…' : 'Run all'}
+          </Button>
+        )}
+      </div>
+      <ul className="flex flex-col divide-y rounded-xl border">
+        {tests.map((t) => (
+          <TestChatRow key={t.id} test={t} canEdit={canEdit} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function TestChatRow({ test, canEdit }: { test: TestChat; canEdit: boolean }) {
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [expect, setExpect] = useState(test.expect)
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: testChatsQuery.queryKey })
+  const save = useMutation({
+    mutationFn: () => updateTestChat(test.id, { expect: expect.trim() }),
+    onSuccess: () => {
+      toast.success('Saved')
+      refresh()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const remove = useMutation({ mutationFn: () => deleteTestChat(test.id), onSuccess: refresh })
+  const changed = test.last && test.previous && test.last.passed !== test.previous.passed
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 px-4 py-3 text-start"
+      >
+        <span
+          className={cn(
+            'w-4 shrink-0 text-center text-sm font-medium',
+            !test.last ? 'text-muted-foreground' : test.last.passed ? 'text-success' : 'text-destructive',
+          )}
+          aria-label={!test.last ? 'Not run yet' : test.last.passed ? 'Passes' : 'Fails'}
+        >
+          {!test.last ? '·' : test.last.passed ? '✓' : '✗'}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-medium text-foreground">“{test.name}”</span>
+          <span className="truncate text-xs text-muted-foreground">{test.expect}</span>
+        </span>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {changed && (test.last?.passed ? 'Fixed · ' : 'Got worse · ')}
+          {test.last ? formatDistanceToNowStrict(new Date(test.last.at), { addSuffix: true }) : 'Not run yet'}
+        </span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 px-4 pb-4 ps-11">
+          {test.last && (
+            <p className="text-muted-foreground">
+              <span className="text-xs">Last time it said: </span>
+              {test.last.reply || 'The reply checks stopped the answer, so a person would take over.'}
+            </p>
+          )}
+          {canEdit && (
+            <div className="flex flex-col gap-2">
+              <label htmlFor={`expect-${test.id}`} className="text-xs text-muted-foreground">
+                A good reply must
+              </label>
+              <Input id={`expect-${test.id}`} value={expect} onChange={(e) => setExpect(e.target.value)} />
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  disabled={save.isPending || expect.trim().length < 5 || expect.trim() === test.expect}
+                  onClick={() => save.mutate()}
+                >
+                  Save
+                </Button>
+                <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                  Delete test
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
   )
 }

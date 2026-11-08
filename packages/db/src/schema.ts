@@ -33,6 +33,8 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
+  TestChatTurn,
+  TestToolMock,
   MessageChecks,
   ModelPrice,
   OnboardingState,
@@ -1812,6 +1814,46 @@ export const learnings = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('learnings_status_idx').on(t.shopId, t.status, t.createdAt.desc())],
+)
+
+/**
+ * A saved test chat: a customer chat up to their message, one line of what a good reply must do, and what the AI's
+ * lookups returned at the time (served back when the test runs, so it doesn't break when orders or stock change).
+ * Rerun weekly and before a suggestion is approved.
+ */
+export const testChats = pgTable(
+  'test_chats',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    name: text('name').notNull(),
+    chat: jsonb('chat').$type<TestChatTurn[]>().notNull(),
+    /** What a good reply must do, in plain words. */
+    expect: text('expect').notNull(),
+    toolMocks: jsonb('tool_mocks').$type<TestToolMock[]>().notNull().default([]),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    learningId: uuid('learning_id').references(() => learnings.id, { onDelete: 'set null' }),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('test_chats_shop_idx').on(t.shopId, t.createdAt)],
+)
+
+/** One run of a test chat: whether the reply did what the test asks, the reply, and what ran it. */
+export const testChatRuns = pgTable(
+  'test_chat_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    testId: uuid('test_id')
+      .notNull()
+      .references(() => testChats.id, { onDelete: 'cascade' }),
+    passed: boolean('passed').notNull(),
+    reply: text('reply').notNull().default(''),
+    source: text('source').$type<'weekly' | 'manual'>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('test_chat_runs_test_idx').on(t.testId, t.createdAt)],
 )
 
 /**

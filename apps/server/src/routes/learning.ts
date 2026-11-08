@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { runRoutine, tryLearning } from '@omni/ai'
+import { createTestChat, listTestChats, runRoutine, runTestChats, runTestChatsWith, tryLearning } from '@omni/ai'
 import {
   and,
   clearAiSettingsCache,
@@ -14,8 +14,15 @@ import {
   routineRuns,
   routines,
   sql,
+  testChats,
 } from '@omni/db'
-import { approveLearningBody, type LearnedSkill, type Learning } from '@omni/shared'
+import {
+  approveLearningBody,
+  createTestChatBody,
+  type LearnedSkill,
+  type Learning,
+  updateTestChatBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -179,6 +186,40 @@ export function learningRoutes({ db }: { db: Db }) {
     clearAiSettingsCache()
     return c.json({ ok: true })
   })
+
+  // Test chats: saved chats rerun weekly and before a suggestion is approved (see test-chats.ts).
+  app.get('/tests', can('read', 'Workspace'), async (c) => c.json(await listTestChats()))
+
+  app.post('/tests', can('update', 'Workspace'), zValidator('json', createTestChatBody), async (c) => {
+    try {
+      const row = await createTestChat(c.req.valid('json'), c.get('user').id)
+      return c.json({ id: row?.id }, 201)
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Could not save the test' }, 400)
+    }
+  })
+
+  app.patch('/tests/:id', can('update', 'Workspace'), zValidator('json', updateTestChatBody), async (c) => {
+    const [row] = await db
+      .update(testChats)
+      .set({ ...c.req.valid('json'), updatedAt: new Date() })
+      .where(eq(testChats.id, c.req.param('id')))
+      .returning({ id: testChats.id })
+    if (!row) return c.json({ error: 'Not found' }, 404)
+    return c.json({ ok: true })
+  })
+
+  app.delete('/tests/:id', can('update', 'Workspace'), async (c) => {
+    await db.delete(testChats).where(eq(testChats.id, c.req.param('id')))
+    return c.json({ ok: true })
+  })
+
+  app.post('/tests/run', can('update', 'Workspace'), async (c) => c.json(await runTestChats('manual')))
+
+  // Every test with the suggestion in place, before it's approved; nothing is saved.
+  app.post('/:id/run-tests', can('update', 'Workspace'), zValidator('json', approveLearningBody), async (c) =>
+    c.json(await runTestChatsWith(c.req.param('id'), c.req.valid('json'))),
+  )
 
   // Replays the suggestion's chats with the change in place, in test mode: nothing is sent or saved.
   app.post('/:id/try', can('update', 'Workspace'), zValidator('json', approveLearningBody), async (c) =>

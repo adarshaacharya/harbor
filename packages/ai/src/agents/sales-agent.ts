@@ -40,6 +40,7 @@ import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
 import { cancelOrderTool, changeOrderTool, confirmOrderTool, markDeliveredTool } from '../order-tools.ts'
 import { playbookSkills, type TrialChange } from '../playbooks.ts'
+import { mockedTool } from '../replay.ts'
 import { checkReturnTool, returnStatusTool, startReturnTool } from '../returns-tools.ts'
 import { getShopContext } from '../shop-context.ts'
 import { beforeSkillAction } from '../skill-checks.ts'
@@ -350,7 +351,8 @@ const salesConfig = {
   // A suggestion being tried ("Try it") changes or adds one for that run only.
   skills: ({ requestContext }) => playbookSkills('sales', requestContext.get('trial') as TrialChange | undefined),
   // A skill's "must happen before" lines hold back its actions (placing an order…) until the chat shows them.
-  hooks: { beforeToolCall: beforeSkillAction },
+  // A replayed test chat serves its saved lookups first; otherwise a skill's "must happen before" lines apply.
+  hooks: { beforeToolCall: async (hook) => mockedTool(hook) ?? beforeSkillAction(hook) },
   // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text
   // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
   // Checks each finished reply's prices and promises before it is sent; one retry, then the chat is handed over.

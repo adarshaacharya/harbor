@@ -60,6 +60,7 @@ type HelperTask =
   | 'template'
   | 'post'
   | 'skill-checks'
+  | 'test-chat'
 
 /** The registered copilot (so its calls are traced and counted), and the request context for one task. */
 export function helper(task: HelperTask, instructions: string) {

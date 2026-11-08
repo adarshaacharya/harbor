@@ -273,6 +273,25 @@ const aiSkillUse = createTool({
       from playbooks p where p.enabled and p.source = 'ai' order by p.created_at limit 40`),
 })
 
+const runTests = createTool({
+  id: 'run-test-chats',
+  description:
+    "Reruns the shop's saved test chats against the AI as it is now and saves the results: which still do what " +
+    'they should, and which got worse since last time (was passing, now failing), with the reply.',
+  inputSchema: z.object({}),
+  execute: async () => {
+    const { runTestChats } = await import('../test-chats.ts')
+    const run = await runTestChats('weekly')
+    return {
+      total: run.total,
+      passed: run.passed,
+      failing: run.results
+        .filter((r) => !r.passed)
+        .map((r) => ({ test: r.name, gotWorse: r.was === true, reply: r.reply.slice(0, 300) })),
+    }
+  },
+})
+
 const alreadyKnown = createTool({
   id: 'already-known',
   description: 'What the AI already knows and does: knowledge titles, playbooks, and suggestions waiting for review.',
@@ -373,6 +392,7 @@ export const learningTools = {
   rulesInFull,
   approvedLately,
   aiAnswered,
+  runTests,
   reportOutcome,
   aiSkillUse,
   alreadyKnown,
