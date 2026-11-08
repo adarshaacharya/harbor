@@ -22,6 +22,10 @@ export type TelegramUpdate = {
     document?: TelegramFile & { file_name?: string }
     /** One photo in several sizes, smallest first. */
     photo?: TelegramFile[]
+    /** A voice note recorded in Telegram (OGG/Opus). */
+    voice?: TelegramFile & { duration?: number; mime_type?: string }
+    /** An audio file sent as music, e.g. a recording shared from another app. */
+    audio?: TelegramFile & { duration?: number; mime_type?: string; file_name?: string }
     /** Shared by the photos and files sent together as one album; each comes as its own message. */
     media_group_id?: string
     /** Set when they used Telegram's Reply on one of the bot's messages. */

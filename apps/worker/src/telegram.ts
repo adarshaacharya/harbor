@@ -1,8 +1,16 @@
-import { ApprovalError, answerShopAssistant, askShopAssistant, decideApproval, putInSandbox } from '@omni/ai'
+import {
+  ApprovalError,
+  answerShopAssistant,
+  askShopAssistant,
+  decideApproval,
+  putInSandbox,
+  transcribe,
+} from '@omni/ai'
 import {
   escapeTelegram,
   TELEGRAM_MAX_DOWNLOAD,
   TelegramError,
+  type TelegramFile,
   type TelegramUpdate,
   telegram,
   toTelegramHtml,
@@ -16,6 +24,7 @@ import {
   decryptSecret,
   desc,
   eq,
+  getAiSettingsCached,
   getOrder,
   getWorkspace,
   gt,
@@ -42,6 +51,8 @@ const HISTORY_TURNS = 12
 const HISTORY_HOURS = 6
 /** An album's parts arrive within moments; one still this fresh at the end of a batch may have more coming. */
 const ALBUM_WAIT_S = 3
+/** Longer voice notes are refused: a spoken request rarely needs more, and each minute costs transcription. */
+const MAX_VOICE_SECONDS = 5 * 60
 
 type Bot = typeof telegramBots.$inferSelect & { token: string }
 
@@ -158,6 +169,41 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: str
   })
   await db.insert(assistantTurns).values({ userId: teammate.id, role: 'user', content: text })
   await sendReply(db, bot, chatId, teammate.id, reply)
+}
+
+/**
+ * A voice note from a teammate: turned into words with the shop's Voice model (the same one customers' voice notes
+ * use, so Nepali, English and a mix work alike), shown back so they can see what was heard, then answered like a
+ * typed message. Only a linked teammate's note is transcribed, so a stranger can't run up the cost.
+ */
+async function heard(
+  db: Db,
+  boss: PgBoss,
+  bot: Bot,
+  chatId: string,
+  voice: TelegramFile & { duration?: number; mime_type?: string },
+  caption: string,
+) {
+  if (!(await linkedTeammate(db, chatId))) return answer(db, boss, bot, chatId, '')
+  const say = (text: string) => telegram.sendMessage(bot.token, chatId, escapeTelegram(text))
+  if ((voice.duration ?? 0) > MAX_VOICE_SECONDS)
+    return say('Voice notes can be up to 5 minutes. Send a shorter one or type it.')
+  if ((voice.file_size ?? 0) > TELEGRAM_MAX_DOWNLOAD)
+    return say('That recording is too big. Send a shorter one or type it.')
+  if (!(await getAiSettingsCached(db)).voiceProvider) {
+    return say('Voice notes need a Voice model. Choose one in Settings → Models, keys & usage, or type your message.')
+  }
+  void telegram.typing(bot.token, chatId)
+  let words: string | undefined
+  try {
+    const bytes = await telegram.download(bot.token, voice.file_id)
+    words = (await transcribe(db, { bytes, mimeType: voice.mime_type ?? 'audio/ogg', name: 'voice.ogg' }))?.trim()
+  } catch (err) {
+    console.warn('[telegram] voice note not taken:', err instanceof Error ? err.message : err)
+  }
+  if (!words) return say('I couldn’t make out that voice note. Try again or type it.')
+  await say(`🎙️ Heard: “${words.slice(0, 500)}${words.length > 500 ? '…' : ''}”`)
+  return answer(db, boss, bot, chatId, [words, caption].filter(Boolean).join('\n').slice(0, 4000))
 }
 
 type AssistantReply = Awaited<ReturnType<typeof askShopAssistant>>
@@ -375,6 +421,8 @@ async function handle(db: Db, boss: PgBoss, bot: Bot, [update, ...rest]: Telegra
   if (message?.chat.type !== 'private') return
   const chatId = String(message.chat.id)
   const messages = [message, ...rest.flatMap((u) => (u.message ? [u.message] : []))]
+  const voice = message.voice ?? message.audio
+  if (voice) return heard(db, boss, bot, chatId, voice, message.caption ?? '')
   const files = messages.flatMap((m) => attachmentOf(m) ?? [])
   if (files.length) {
     // An album's caption sits on one of its messages.
