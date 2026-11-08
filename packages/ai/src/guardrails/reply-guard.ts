@@ -157,7 +157,8 @@ export class ReplyGuard implements Processor {
         if (chance !== undefined && !isUnsure(chance)) return chance >= FLAG_FROM
         // No Jev answer: the shop's Decisions model. Jev unsure: the writing model settles the few it can't.
         const ask = chance === undefined && !jev ? decisionsOpinion : secondOpinion
-        return ask(GUARD_QUESTIONS[key], state).catch(() => false)
+        // Prices keep thinking: without it, wrong totals slipped through in eval:guardrails.
+        return ask(GUARD_QUESTIONS[key], state, { think: key === 'price' }).catch(() => false)
       }
       if (g.prices && (await flagged('price'))) {
         rules.push('price')

@@ -8,6 +8,7 @@ import type {
   AiPermissions,
   AiProviderId,
   AiRouting,
+  AiThinking,
   AiTone,
   AiToolAgent,
   AiToolParam,
@@ -823,6 +824,8 @@ export const aiSettings = pgTable('ai_settings', {
   eachSetup: jsonb('each_setup').$type<AiEachSetup>(),
   /** On OpenRouter: who runs the model (see AI_ROUTINGS). */
   routing: text('routing').$type<AiRouting>().notNull().default('balanced'),
+  /** How much the model thinks before answering (see AI_THINKING). */
+  thinking: text('thinking').$type<AiThinking>().notNull().default('low'),
   monthlyLimit: doublePrecision('monthly_limit'),
   atLimit: text('at_limit').$type<AiLimitAction>().notNull().default('pause'),
   limitReplies: text('limit_replies').$type<AiLimitReplies>().notNull().default('keep'),

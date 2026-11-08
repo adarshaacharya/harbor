@@ -17,7 +17,7 @@ import { FooterContext, type FooterForm } from './footer-form'
 import type { SlotChoice } from './model-dialog'
 import { type Job, ModelList, SavedKeys } from './model-list'
 import { OneKeyConnect, OneKeyPanel, oneKeyService } from './one-key'
-import { RoutingChoice } from './routing'
+import { ModelTuning } from './routing'
 
 type Mode = 'one' | 'each'
 
@@ -121,7 +121,7 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
         {mode === 'each' && !restoring && (
           <>
             <ModelList settings={settings} jobs={['writing', 'photos', 'decisions', 'search', 'voice']} />
-            {settings.provider === 'openrouter' && <RoutingChoice settings={settings} canEdit={canEdit} />}
+            <ModelTuning settings={settings} canEdit={canEdit} />
             {/* Spare keys only matter here: one key for everything has no other keys to switch to. */}
             <SavedKeys settings={settings} canEdit={canEdit} />
           </>

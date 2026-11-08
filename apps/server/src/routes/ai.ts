@@ -107,6 +107,7 @@ const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
   modelReady: aiModelReady(row),
   savedKeys: Object.entries(row.savedKeys).map(([provider, k]) => ({ provider, hint: k.hint })),
   routing: row.routing,
+  thinking: row.thinking,
   eachSetup: row.eachSetup
     ? {
         provider: row.eachSetup.provider,

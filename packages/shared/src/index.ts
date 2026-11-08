@@ -1635,6 +1635,8 @@ export type AiSettings = {
   savedKeys: { provider: string; hint: string }[]
   /** How OpenRouter picks who runs the model; only used on OpenRouter. */
   routing: AiRouting
+  /** How much the model thinks before answering (see AI_THINKING). */
+  thinking: AiThinking
   /** The separate-keys setup kept from before one key took over (no keys), to switch back to; null when none. */
   eachSetup: {
     provider: AiProviderId | null
@@ -1810,8 +1812,17 @@ export type AiDecisionsBody = z.infer<typeof aiDecisionsBody>
 export const AI_ROUTINGS = ['balanced', 'cheapest', 'fastest'] as const
 export type AiRouting = (typeof AI_ROUTINGS)[number]
 
+/**
+ * How much the model thinks before it answers: low by default, high for harder shops, off for the cheapest. Yes/no
+ * checks never think. Only providers that let you set it (THINKING_PROVIDERS); others think their own way.
+ */
+export const AI_THINKING = ['low', 'high', 'off'] as const
+export type AiThinking = (typeof AI_THINKING)[number]
+export const THINKING_PROVIDERS: readonly string[] = ['deepseek', 'openrouter']
+
 export const updateAiSettingsBody = z.object({
   routing: z.enum(AI_ROUTINGS).optional(),
+  thinking: z.enum(AI_THINKING).optional(),
   enabled: z.boolean().optional(),
   assistantName: z.string().trim().max(40).optional(),
   tone: z.enum(AI_TONES).optional(),

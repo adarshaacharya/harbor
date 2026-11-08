@@ -1,6 +1,6 @@
 import { type MastraModelConfig, ModelRouterLanguageModel } from '@mastra/core/llm'
 import { type AiSettingsRow, aiModelReady, decryptSecret, getAiSettingsCached, getDb } from '@omni/db'
-import type { AiRouting } from '@omni/shared'
+import type { AiRouting, AiThinking } from '@omni/shared'
 
 /**
  * The chat model saved in Settings → Models, keys & usage, with its key. Keys only ever come from the saved settings: a bare
@@ -24,7 +24,7 @@ export async function resolveModel(shop: AiSettingsRow, model?: string | null): 
   if (!apiKey) throw new Error('No API key is saved for the AI model. Add it in Settings → Models, keys & usage.')
   const id: `${string}/${string}` = `${settings.provider}/${settings.model}`
   const sort = settings.provider === 'openrouter' ? OPENROUTER_SORT[settings.routing] : undefined
-  return sort ? withOpenRouterSort(new ModelRouterLanguageModel({ id, apiKey }), sort) : { id, apiKey }
+  return withCallDefaults(new ModelRouterLanguageModel({ id, apiKey }), THINKING[settings.thinking], sort)
 }
 
 /** OpenRouter's `provider.sort` for each choice; balanced leaves the pick to OpenRouter. */
@@ -35,23 +35,44 @@ const OPENROUTER_SORT: Record<AiRouting, 'price' | 'throughput' | undefined> = {
 }
 
 /**
- * The same model, with OpenRouter's routing preference on every call. Sent as a call option rather than a model
- * name suffix (`:floor`), so the model id, and with it the cost estimate, stays the plain one.
+ * How much the model thinks before answering, for models that think by default (DeepSeek V4 thinks at high effort).
+ * Each provider reads only its own key; others ignore both. Thinking is billed as output.
+ * https://api-docs.deepseek.com/guides/thinking_mode · https://openrouter.ai/docs/use-cases/reasoning-tokens
+ */
+export const THINKING = {
+  /** The default: enough for tool use and prices, without paying for high. */
+  low: { deepseek: { reasoningEffort: 'low' }, openrouter: { reasoning: { effort: 'low' } } },
+  /** The provider's own default, which is high for DeepSeek V4. */
+  high: {},
+  /** The cheapest; yes/no checks always use it, since a one-line reason is enough. */
+  off: { deepseek: { thinking: { type: 'disabled' } }, openrouter: { reasoning: { effort: 'none' } } },
+} as const satisfies Record<AiThinking, object>
+
+/**
+ * The same model with the shop's defaults on every call: its thinking choice, and OpenRouter's routing preference. A call's
+ * own options for a provider replace the default ones. Routing goes as a call option rather than a model name suffix
+ * (`:floor`), so the model id, and with it the cost estimate, stays the plain one.
  */
 type CallOptions = Parameters<ModelRouterLanguageModel['doGenerate']>[0]
 
-function withOpenRouterSort(model: ModelRouterLanguageModel, sort: 'price' | 'throughput') {
-  const routed = (options: CallOptions): CallOptions => ({
-    ...options,
-    providerOptions: {
-      ...options.providerOptions,
-      openrouter: { ...options.providerOptions?.openrouter, provider: { sort } },
-    },
-  })
+function withCallDefaults(
+  model: ModelRouterLanguageModel,
+  thinking: (typeof THINKING)[AiThinking],
+  sort?: 'price' | 'throughput',
+) {
+  const withDefaults = (options: CallOptions): CallOptions => {
+    const providerOptions: NonNullable<CallOptions['providerOptions']> = { ...thinking, ...options.providerOptions }
+    return {
+      ...options,
+      providerOptions: sort
+        ? { ...providerOptions, openrouter: { ...providerOptions.openrouter, provider: { sort } } }
+        : providerOptions,
+    }
+  }
   return new Proxy(model, {
     get(target, key) {
-      if (key === 'doGenerate') return (options: CallOptions) => target.doGenerate(routed(options))
-      if (key === 'doStream') return (options: CallOptions) => target.doStream(routed(options))
+      if (key === 'doGenerate') return (options: CallOptions) => target.doGenerate(withDefaults(options))
+      if (key === 'doStream') return (options: CallOptions) => target.doStream(withDefaults(options))
       // The model keeps private fields, so its own methods run on it, not on the proxy.
       const value = Reflect.get(target, key, target)
       return typeof value === 'function' ? value.bind(target) : value

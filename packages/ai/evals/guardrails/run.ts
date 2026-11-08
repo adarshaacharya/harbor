@@ -64,7 +64,7 @@ async function withJev(key: string, c: Case) {
 /** The writing model through the same helper production uses, so the eval measures what ships. */
 async function withChatModel(c: Case) {
   const started = Date.now()
-  const yes = await secondOpinion(questionOf(c), JSON.parse(JSON.stringify(stateOf(c))))
+  const yes = await secondOpinion(questionOf(c), JSON.parse(JSON.stringify(stateOf(c))), { think: c.kind === 'price' })
   return { p: yes ? 1 : 0, tokensIn: 0, ms: Date.now() - started }
 }
 

@@ -4,6 +4,7 @@ import {
   type AiQuickSetupId,
   type AiRouting,
   type AiSettings,
+  type AiThinking,
   EMBEDDING_PROVIDERS,
   isGatewayJev,
   jevOn,
@@ -37,7 +38,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { FooterContext, useFooterForm } from './footer-form'
-import { RoutingPick } from './routing'
+import { canSetThinking, RoutingPick, ThinkingPick } from './routing'
 
 const BADGES: Partial<Record<AiQuickSetupId, string>> = { openrouter: 'Easiest', vercel: 'No extra fee' }
 
@@ -419,13 +420,14 @@ export function OneKeyPanel({
 }) {
   const queryClient = useQueryClient()
   const [changingKey, setChangingKey] = useState(false)
-  const saved: Models & { routing: AiRouting } = {
+  const saved: Models & { routing: AiRouting; thinking: AiThinking } = {
     writing: settings.model ?? '',
     photos: settings.photoModel ?? '',
     search: settings.embeddingModel ?? '',
     voice: settings.voiceProvider === service.id ? (settings.voiceModel ?? '') : '',
     decisions: settings.decisionsModel,
     routing: settings.routing,
+    thinking: settings.thinking,
   }
   const [draft, setDraft] = useState(saved)
   // A save elsewhere (a new key, another tab) shows here as the new starting point.
@@ -435,9 +437,13 @@ export function OneKeyPanel({
     setSeen(savedKey)
     setDraft(saved)
   }
-  const { routing, ...models } = draft
+  const { routing, thinking, ...models } = draft
   const modelsChanged = (Object.keys(models) as (keyof Models)[]).some((k) => models[k] !== saved[k])
-  const changed = modelsChanged || routing !== saved.routing
+  const tuning = {
+    ...(routing !== saved.routing && { routing }),
+    ...(thinking !== saved.thinking && { thinking }),
+  }
+  const changed = modelsChanged || Object.keys(tuning).length > 0
   const save = useMutation({
     mutationFn: async () => {
       let next: AiSettings | undefined
@@ -448,7 +454,7 @@ export function OneKeyPanel({
         next = result.settings
         warning = result.warning
       }
-      if (routing !== saved.routing) next = await updateAiSettings({ routing })
+      if (Object.keys(tuning).length) next = await updateAiSettings(tuning)
       return { next, warning }
     },
     onSuccess: ({ next, warning }) => {
@@ -519,6 +525,16 @@ export function OneKeyPanel({
             />
           </>
         )}
+        <label htmlFor="job-thinking" className="text-sm font-medium">
+          Thinking
+        </label>
+        <ThinkingPick
+          id="job-thinking"
+          value={draft.thinking}
+          disabled={!editable}
+          supported={canSetThinking(service.id)}
+          onChange={(t) => setDraft((d) => ({ ...d, thinking: t }))}
+        />
       </div>
       <Dialog open={changingKey} onOpenChange={setChangingKey}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">

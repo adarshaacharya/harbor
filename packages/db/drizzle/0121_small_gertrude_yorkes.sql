@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "thinking" text DEFAULT 'low' NOT NULL;
