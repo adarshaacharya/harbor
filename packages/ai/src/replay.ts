@@ -5,6 +5,7 @@ import type { TestChatTurn, TestToolMock } from '@omni/shared'
 import { getMastra } from './index.ts'
 import type { TrialChange } from './playbooks.ts'
 import { type CheckChat, checkChat } from './skill-checks.ts'
+import { stable } from './stable.ts'
 
 type ChatMessage = { role: 'user'; content: string } | { role: 'assistant'; content: string }
 
@@ -74,17 +75,6 @@ export async function toolMocksFromTrace(traceId: string | null): Promise<TestTo
     .slice(0, 20)
     .map((s) => ({ toolName: s.entityName as string, args: s.input ?? {}, output: s.output }))
 }
-
-/** Arguments compared the way Mastra's tool mocks do: the same keys and values, key order ignored. */
-const stable = (v: unknown): string =>
-  Array.isArray(v)
-    ? `[${v.map(stable).join(',')}]`
-    : v && typeof v === 'object'
-      ? `{${Object.keys(v)
-          .sort()
-          .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`)
-          .join(',')}}`
-      : JSON.stringify(v)
 
 /**
  * In a replayed test, a lookup with a saved result returns it instead of running: first one called with the same

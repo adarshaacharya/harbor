@@ -2,6 +2,7 @@ import {
   chatHistory,
   decideOnMessage,
   generateReply,
+  goingInCircles,
   handOver,
   handoverSignals,
   SKIP_REPLY_BELOW,
@@ -112,6 +113,15 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (checks?.trick !== undefined && checks.trick >= TRICK_FROM) {
     return handOver(db, conversationId, 'trick', 'The customer’s message looks like an attempt to trick the AI.')
   }
+  // Two replies in a row that didn't move the customer forward: a person takes it rather than a third round.
+  if (await goingInCircles(history)) {
+    return handOver(
+      db,
+      conversationId,
+      'stuck',
+      'The AI got stuck: it kept answering without helping the customer further.',
+    )
+  }
   // Upset, money back, a damaged item: signals for the agent, which follows the shop's own rules on when to call a
   // person (and its Returns skill). Only tricks go straight to the team.
   const signals = handoverSignals({
@@ -133,13 +143,14 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
-  const { text, photos, cards, traceId, memoryMessageId, blocked } = await generateReply({
+  const { text, photos, cards, traceId, memoryMessageId, blocked, stuck } = await generateReply({
     conversationId,
     contactId: conversation.contactId,
     channel: inbox?.channel,
     note: signals,
   })
 
+  if (stuck) return handOver(db, conversationId, 'stuck', blocked ?? 'The AI got stuck.')
   if (blocked) {
     return handOver(
       db,

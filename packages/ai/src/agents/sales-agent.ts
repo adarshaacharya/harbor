@@ -34,6 +34,7 @@ import {
   notifyWhenBackTool,
   notifyWhenCheaperTool,
 } from '../goal-tools.ts'
+import { LoopGuard } from '../guardrails/loop-guard.ts'
 import { ReplyGuard } from '../guardrails/reply-guard.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
@@ -361,7 +362,8 @@ const salesConfig = {
     new RegexFilterProcessor({ presets: ['secrets'], strategy: 'redact', phase: 'output' }),
   ],
   maxProcessorRetries: 1,
-  inputProcessors: [toolSearch, new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' })],
+  // The loop guard nudges the AI off a repeated lookup, then stops the run so a person takes over.
+  inputProcessors: [toolSearch, new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' }), new LoopGuard()],
   // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
   // The tools used in most chats, plus goal tools during a goal and the shop's own API tools. The rest are found
   // with search_tools when needed (toolSearch below), so the prompt stays small as shops add tools.

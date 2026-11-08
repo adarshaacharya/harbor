@@ -58,6 +58,7 @@ export { callTool } from './custom-tools.ts'
 export { handoverSignals } from './default-rules.ts'
 export { type Embedder, embedderFor, embedQuery, embedWith, testEmbedder } from './embeddings.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
+export { goingInCircles } from './guardrails/loop-guard.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { tryLearning } from './learning-trial.ts'
@@ -252,6 +253,8 @@ export async function generateReply({
       cards: {},
       traceId: result.traceId,
       blocked: result.tripwire.reason,
+      // Stopped for repeating itself rather than for a wrong price or promise.
+      stuck: result.tripwire.processorId === 'loop-guard',
       goalDecision: undefined,
       memoryMessageId: undefined,
     }
@@ -268,6 +271,7 @@ export async function generateReply({
     cards,
     traceId: result.traceId,
     blocked: undefined,
+    stuck: false,
     goalDecision: requestContext.get('goalDecision'),
     memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
   }

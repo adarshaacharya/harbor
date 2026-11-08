@@ -21,6 +21,7 @@
     "eval:learning": "tsx --env-file-if-exists=../../.env evals/learning/run.ts",
     "eval:learning-trial": "tsx --env-file-if-exists=../../.env evals/learning-trial/run.ts",
     "eval:test-chats": "tsx --env-file-if-exists=../../.env evals/test-chats/run.ts",
+    "eval:loop-guard": "tsx --env-file-if-exists=../../.env evals/loop-guard/run.ts",
     "eval:connectors": "tsx --env-file-if-exists=../../.env evals/connectors/run.ts",
     "eval:catalog": "tsx --env-file-if-exists=../../.env evals/catalog/run.ts",
     "eval:bargain": "tsx --env-file-if-exists=../../.env evals/bargain/run.ts",
