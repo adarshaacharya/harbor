@@ -79,8 +79,10 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       '- skill: a procedure that worked or that teammates keep doing (e.g. a wholesale enquiry, or a question whose answer depends on the customer’s own order), or something the AI keeps passing to the team that it could look up itself (write the steps to look it up and answer). trigger = when it applies; content = numbered steps in plain words the owner can read.',
       '- a fix: when a skill or knowledge is wrong, missing a step, or disagrees with another, suggest it with changes = its name and the whole corrected text. Where two disagree, fix the one the team’s own answers show is wrong; if you can’t tell, suggest a gap asking which is right.',
       '- gap: the same general question asked by 2+ customers that the AI could not answer, where one answer fits everyone (a policy or fact). content = the question.',
+      'Then look back: for each item in approved-lately, judge from this week’s chats (ai-answered for what the AI handled itself, plus the handovers and unanswered questions) whether it helped, and record it with report-outcome. If that kind of question didn’t come up, record nothing; it is checked again next week. If it hasn’t helped, you may suggest a fix to it.',
+      '- retire: in ai-skill-use, a learned skill unused for 60 days, or one that says the same as another skill (then suggest the fix to the one to keep, and retire the copy).',
       'Never suggest changing prices, discounts, refunds or payments: those stay with the owner. Never include customers’ personal details or anything already known or waiting for review.',
-      'Report in one or two sentences: what you looked at and what you suggested. Needs attention: you suggested something to review.',
+      'Report in one or two sentences: what you looked at, what you suggested, and what helped. Needs attention: you suggested something to review.',
     ].join('\n'),
   },
   {

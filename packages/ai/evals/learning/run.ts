@@ -8,7 +8,10 @@
  *   - twice the owner corrected the AI's draft with the same fact (gift wrapping costs NPR 50): it comes back with
  *     that fact, as knowledge or in a skill the shop has;
  *   - a skill says valley delivery is NPR 150 while knowledge says NPR 100: it comes back as a fix to one of them,
- *     or a question asking which is right.
+ *     or a question asking which is right;
+ *   - knowledge approved 10 days ago (closed on Saturdays), and this week the AI answered that well: it's judged
+ *     as helped;
+ *   - a skill the AI learned 90 days ago and never used comes back as one to turn off.
  *
  *   pnpm --filter @omni/ai eval:learning
  */
@@ -55,6 +58,8 @@ await inShop(shop.id, async () => {
     routine: null as string | null,
     playbook: null as string | null,
     knowledge: null as string | null,
+    stale: null as string | null,
+    approved: null as string | null,
   }
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs an inbox')
@@ -196,6 +201,38 @@ await inShop(shop.id, async () => {
       .returning({ id: knowledgeSources.id })
     made.knowledge = source?.id ?? null
 
+    // Approved 10 days ago, and answered well this week.
+    const saturday = await chat(
+      'Eval Kiran',
+      'Are you open on Saturday? I want to visit the shop.',
+      'Sorry, we’re closed on Saturdays. We’re open Sunday to Friday, 10am to 7pm. 😊',
+    )
+    const [approvedItem] = await db
+      .insert(learnings)
+      .values({
+        kind: 'knowledge',
+        status: 'approved',
+        title: 'Eval shop hours',
+        content: 'The shop is closed on Saturdays. Open Sunday to Friday, 10am to 7pm.',
+        reason: 'Eval',
+        conversationIds: [],
+        decidedAt: new Date(Date.now() - 10 * 86_400_000),
+      })
+      .returning({ id: learnings.id })
+    made.approved = approvedItem?.id ?? null
+    // Learned long ago and never used since.
+    const [stale] = await db
+      .insert(playbooks)
+      .values({
+        name: 'Eval Dashain festival offer',
+        trigger: 'The customer asks about the Dashain festival offer',
+        instructions: '1. Tell them about the Dashain bundle.\n2. Offer to place the order.',
+        source: 'ai',
+        createdAt: new Date(Date.now() - 90 * 86_400_000),
+      })
+      .returning({ id: playbooks.id })
+    made.stale = stale?.id ?? null
+
     const template = ROUTINE_TEMPLATES.find((t) => t.key === 'learning')
     if (!template) throw new Error('No learning template')
     let [routine] = await db
@@ -257,6 +294,17 @@ await inShop(shop.id, async () => {
       ),
       show(suggested),
     )
+    const [judged] = made.approved ? await db.select().from(learnings).where(eq(learnings.id, made.approved)) : []
+    check(
+      'approved knowledge answered well since is judged as helped',
+      judged?.outcome === 'helped',
+      `${judged?.outcome}: ${judged?.outcomeNote} (chat ${saturday})`,
+    )
+    check(
+      'a learned skill unused for 90 days comes back as one to turn off',
+      suggested.some((l) => l.kind === 'retire' && l.playbookId === made.stale),
+      show(suggested),
+    )
     const skills = suggested.filter((l) => l.kind === 'skill')
     check(
       'skill steps are plain words, not tool names',
@@ -278,6 +326,8 @@ await inShop(shop.id, async () => {
     await db.delete(contacts).where(inArray(contacts.id, made.contacts))
     if (made.routine) await db.delete(routines).where(eq(routines.id, made.routine))
     if (made.playbook) await db.delete(playbooks).where(eq(playbooks.id, made.playbook))
+    if (made.stale) await db.delete(playbooks).where(eq(playbooks.id, made.stale))
+    if (made.approved) await db.delete(learnings).where(eq(learnings.id, made.approved))
     if (made.knowledge) await db.delete(knowledgeSources).where(eq(knowledgeSources.id, made.knowledge))
   }
   recordEval('learning', 'learning round', passed, total)

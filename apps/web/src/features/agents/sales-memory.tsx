@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { diffWordsWithSpace } from 'diff'
-import { BookOpen, ChevronDown, CircleHelp, Workflow } from 'lucide-react'
+import { BookOpen, ChevronDown, CircleHelp, PowerOff, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -46,6 +46,14 @@ const KIND = {
     hint: 'A fact the AI knows',
     approve: 'Add to knowledge',
     save: 'Save to knowledge',
+  },
+  retire: {
+    label: 'Turn off skill',
+    plural: 'Skills to turn off',
+    icon: PowerOff,
+    hint: 'Switches the skill off; you can turn it back on in Skills',
+    approve: 'Turn off',
+    save: 'Turn off',
   },
   gap: {
     label: 'Question',
@@ -151,6 +159,14 @@ function DecidedList({ items, learned }: { items: Learning[]; learned: { id: str
                   </Link>
                 )}
               </span>
+              {d.outcome && (
+                <span className="text-xs text-muted-foreground">
+                  <span className={cn('font-medium', d.outcome === 'helped' ? 'text-success' : 'text-foreground')}>
+                    {d.outcome === 'helped' ? 'Helped' : 'Not yet'}:
+                  </span>{' '}
+                  {d.outcomeNote}
+                </span>
+              )}
             </div>
             {d.status === 'approved' &&
               (goesTo ? (
@@ -220,7 +236,8 @@ function Suggestion({ item }: { item: Learning }) {
   const asSkill = item.kind === 'skill' || (item.kind === 'gap' && answerAs === 'skill')
   const meta = KIND[item.kind]
   // A change to a skill or knowledge the shop has, shown against what it says now.
-  const changes = item.status === 'proposed' && Boolean(item.playbookId || item.knowledgeSourceId)
+  const changes =
+    item.kind !== 'retire' && item.status === 'proposed' && Boolean(item.playbookId || item.knowledgeSourceId)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['learning'] })
     void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
@@ -234,7 +251,13 @@ function Suggestion({ item }: { item: Learning }) {
         saveAs: item.kind === 'gap' ? answerAs : undefined,
       }),
     onSuccess: () => {
-      toast.success(asSkill ? 'Skill learned. The AI follows it from now on.' : 'Added to the AI’s knowledge')
+      toast.success(
+        item.kind === 'retire'
+          ? 'Skill turned off. Turn it back on in Skills.'
+          : asSkill
+            ? 'Skill learned. The AI follows it from now on.'
+            : 'Added to the AI’s knowledge',
+      )
       refresh()
     },
   })
@@ -427,10 +450,14 @@ function Suggestion({ item }: { item: Learning }) {
                       {approve.isPending && <Spinner data-icon="inline-start" />}
                       {changes ? 'Approve change' : meta.approve}
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                      Edit
-                    </Button>
-                    {tryButton}
+                    {item.kind !== 'retire' && (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                          Edit
+                        </Button>
+                        {tryButton}
+                      </>
+                    )}
                     {rejectButton}
                   </div>
                 )}

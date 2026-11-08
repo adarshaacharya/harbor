@@ -3349,12 +3349,13 @@ export function describeTrigger(trigger: RoutineTrigger): string {
 
 // --- Learning: skills and knowledge the AI suggests from experience ---------------------------------
 
-export const LEARNING_KINDS = ['skill', 'knowledge', 'gap'] as const
+export const LEARNING_KINDS = ['skill', 'knowledge', 'gap', 'retire'] as const
 export type LearningKind = (typeof LEARNING_KINDS)[number]
 
 /**
- * Something the AI learned and suggests: a skill (a playbook it would follow), a piece of knowledge, or a
- * question customers keep asking that nobody has answered yet. Nothing is used until a teammate approves.
+ * Something the AI learned and suggests: a skill (a playbook it would follow), a piece of knowledge, a question
+ * customers keep asking that nobody has answered yet, or an AI-made skill to turn off (unused, or a copy of
+ * another). Nothing changes until a teammate approves.
  */
 export type Learning = {
   id: string
@@ -3374,6 +3375,9 @@ export type Learning = {
    * changes that skill or knowledge instead of adding a new one. */
   playbookId: string | null
   knowledgeSourceId: string | null
+  /** A week or more after approval, whether it helped (the weekly review judges it), and one line why. */
+  outcome: 'helped' | 'not_yet' | null
+  outcomeNote: string | null
   createdAt: string
 }
 

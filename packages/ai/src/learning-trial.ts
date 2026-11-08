@@ -19,6 +19,7 @@ export async function tryLearning(id: string, edited: ApproveLearningBody): Prom
   const db = getDb()
   const [item] = await db.select().from(learnings).where(eq(learnings.id, id))
   if (!item) throw new Error('Suggestion not found')
+  if (item.kind === 'retire') throw new Error('Turning a skill off has nothing to try')
   const asSkill = item.kind === 'skill' || (item.kind === 'gap' && edited.saveAs === 'skill')
   const trial: TrialChange = {
     kind: asSkill ? 'skill' : 'knowledge',

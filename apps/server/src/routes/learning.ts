@@ -33,6 +33,8 @@ const toItem = (r: typeof learnings.$inferSelect): Learning => ({
   count: r.count,
   playbookId: r.playbookId,
   knowledgeSourceId: r.knowledgeSourceId,
+  outcome: r.outcome,
+  outcomeNote: r.outcomeNote,
   createdAt: r.createdAt.toISOString(),
 })
 
@@ -130,7 +132,15 @@ export function learningRoutes({ db }: { db: Db }) {
     if (!item) return c.json({ error: 'Already decided' }, 409)
     const { title, trigger, content, saveAs } = c.req.valid('json')
     const decided = { status: 'approved' as const, decidedByUserId: c.get('user').id, decidedAt: new Date() }
-    if (item.kind === 'skill' || (item.kind === 'gap' && saveAs === 'skill')) {
+    if (item.kind === 'retire') {
+      // Turned off, not deleted: it can be turned back on in Skills.
+      if (item.playbookId)
+        await db
+          .update(playbooks)
+          .set({ enabled: false, updatedAt: new Date() })
+          .where(eq(playbooks.id, item.playbookId))
+      await db.update(learnings).set(decided).where(eq(learnings.id, item.id))
+    } else if (item.kind === 'skill' || (item.kind === 'gap' && saveAs === 'skill')) {
       if (!trigger) return c.json({ error: 'Say when the skill applies' }, 400)
       // A suggestion for a skill the shop has changes that skill (its old words stay in its history, to undo).
       const [playbook] = item.playbookId

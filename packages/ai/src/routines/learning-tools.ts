@@ -1,5 +1,5 @@
 import { createTool } from '@mastra/core/tools'
-import { getDb, learnings, sql } from '@omni/db'
+import { and, eq, getDb, learnings, sql } from '@omni/db'
 import type { RoutineRunItem } from '@omni/shared'
 import { z } from 'zod'
 
@@ -187,6 +187,92 @@ const rulesInFull = createTool({
   }),
 })
 
+const approvedLately = createTool({
+  id: 'approved-lately',
+  description:
+    "What the owner approved 1 to 5 weeks ago that hasn't been judged yet, with how often each skill was used since. " +
+    "Compare with this week's handovers and unanswered questions to judge whether it helped, then record it with " +
+    'report-outcome.',
+  inputSchema: z.object({}),
+  execute: async () =>
+    rows<{
+      id: string
+      kind: string
+      title: string
+      trigger: string | null
+      content: string
+      approved: string
+      uses: number | null
+    }>(sql`
+      select l.id, l.kind, l.title, l.trigger, left(l.content, 600) as content, l.decided_at::text as approved,
+        (select count(*) from playbook_runs r where r.playbook_id = l.playbook_id and r.created_at > l.decided_at)::int as uses
+      from learnings l
+      where l.status = 'approved' and l.kind <> 'retire' and l.outcome is null
+        and l.decided_at < now() - interval '7 days' and l.decided_at > now() - interval '35 days'
+      order by l.decided_at limit 10`),
+})
+
+const aiAnswered = createTool({
+  id: 'ai-answered',
+  description:
+    'Customer questions the AI answered itself, with its reply: to see whether something approved is working (the ' +
+    'same kind of question now answered well).',
+  inputSchema: window,
+  execute: async ({ days }) =>
+    rows<{ conversation_id: string; customer: string; ai: string }>(sql`
+      select a.conversation_id, left(q.content, 200) as customer, left(a.content, 300) as ai
+      from messages a join lateral (select content from messages q where q.conversation_id = a.conversation_id
+        and q.direction = 'inbound' and q.created_at < a.created_at order by q.created_at desc limit 1) q on true
+      where a.sender_type = 'ai' and not a.is_private and a.created_at > now() - make_interval(days => ${days})
+      order by a.created_at desc limit 40`),
+})
+
+const reportOutcome = createTool({
+  id: 'report-outcome',
+  description:
+    'Record whether something the owner approved helped: helped = the same kind of question was answered by the AI ' +
+    'since (or the skill was used and those chats went well); not yet = it was still handed over or left unanswered. ' +
+    "If that kind of question didn't come up, record nothing: it is checked again next week. " +
+    'note = one plain line for the owner, e.g. "4 asked about Pokhara this week; the AI answered all of them".',
+  inputSchema: z.object({
+    learningId: z.string().uuid(),
+    helped: z.boolean(),
+    note: z.string().min(5).max(200),
+  }),
+  execute: async ({ learningId, helped, note }, context) => {
+    const done = await getDb()
+      .update(learnings)
+      .set({ outcome: helped ? 'helped' : 'not_yet', outcomeNote: note, outcomeAt: new Date() })
+      .where(and(eq(learnings.id, learningId), eq(learnings.status, 'approved')))
+      .returning({ id: learnings.id })
+    if (!done.length) return { ok: false, error: 'No approved suggestion with that id' }
+    const actions = context.requestContext?.get('actions') as Action[] | undefined
+    actions?.push({ kind: 'outcome', detail: `${helped ? 'helped' : 'not yet'}: ${note}` })
+    return { ok: true }
+  },
+})
+
+const aiSkillUse = createTool({
+  id: 'ai-skill-use',
+  description:
+    'Skills the AI learned (approved by the owner), with when each was added, how often it was used in the last ' +
+    '60 days and when last. One unused for 60 days, or one that says the same as another skill, is worth turning off.',
+  inputSchema: z.object({}),
+  execute: async () =>
+    rows<{
+      name: string
+      trigger: string
+      steps: string
+      added: string
+      uses_60_days: number
+      last_used: string | null
+    }>(sql`
+      select p.name, p.trigger, left(p.instructions, 600) as steps, p.created_at::text as added,
+        (select count(*) from playbook_runs r where r.playbook_id = p.id and r.created_at > now() - interval '60 days')::int as uses_60_days,
+        (select max(r.created_at)::text from playbook_runs r where r.playbook_id = p.id) as last_used
+      from playbooks p where p.enabled and p.source = 'ai' order by p.created_at limit 40`),
+})
+
 const alreadyKnown = createTool({
   id: 'already-known',
   description: 'What the AI already knows and does: knowledge titles, playbooks, and suggestions waiting for review.',
@@ -211,11 +297,12 @@ const suggest = createTool({
     'general question customers ask that nobody has answered, where one answer fits every customer, like a policy ' +
     'or a fact (content = the question as customers ask it). To improve a skill or fix a piece of knowledge the shop ' +
     'already has (wrong, missing something, or disagreeing with another), kind "skill" or "knowledge" with changes = ' +
-    'its name and content = all its new text. When the right reply depends ' +
+    'its name and content = all its new text. To turn off a skill the AI learned that is unused or a copy of another, ' +
+    'kind "retire" with changes = its name and content = why, in one line. When the right reply depends ' +
     'on the customer\'s own order, payment or delivery ("can you confirm my order?", "where is my parcel?"), ' +
     'it is not a gap: suggest a skill with the steps to handle it.',
   inputSchema: z.object({
-    kind: z.enum(['knowledge', 'skill', 'gap']),
+    kind: z.enum(['knowledge', 'skill', 'gap', 'retire']),
     title: z.string().min(3).max(120),
     trigger: z.string().max(500).optional(),
     content: z.string().min(3).max(3000),
@@ -227,7 +314,7 @@ const suggest = createTool({
       .max(120)
       .optional()
       .describe(
-        'The name of a skill (kind "skill") or knowledge (kind "knowledge") the shop already has, to change it (content = all its new text)',
+        'The name of a skill (kind "skill" or "retire") or knowledge (kind "knowledge") the shop already has, to change or turn it off',
       ),
   }),
   execute: async (input, context) => {
@@ -237,18 +324,20 @@ const suggest = createTool({
     if (input.kind === 'skill' && !input.trigger) return { ok: false, error: 'A skill needs a trigger' }
     let playbookId: string | null = null
     let knowledgeSourceId: string | null = null
+    if (input.kind === 'retire' && !input.changes) return { ok: false, error: 'Name the skill to turn off' }
     if (input.changes) {
       if (input.kind === 'gap') return { ok: false, error: 'Only a skill or knowledge can be changed' }
       const [existing] =
-        input.kind === 'skill'
+        input.kind === 'skill' || input.kind === 'retire'
           ? await rows<{ id: string; text: string }>(sql`
               select id, instructions as text from playbooks where lower(name) = lower(${input.changes}) limit 1`)
           : await rows<{ id: string; text: string }>(sql`
               select id, content as text from knowledge_sources
               where kind = 'text' and lower(title) = lower(${input.changes}) limit 1`)
       if (!existing) return { ok: false, error: `The shop has no ${input.kind} named “${input.changes}”` }
-      if (existing.text.trim() === input.content.trim()) return { ok: false, error: 'That’s what it says already' }
-      if (input.kind === 'skill') playbookId = existing.id
+      if (input.kind !== 'retire' && existing.text.trim() === input.content.trim())
+        return { ok: false, error: 'That’s what it says already' }
+      if (input.kind === 'skill' || input.kind === 'retire') playbookId = existing.id
       else knowledgeSourceId = existing.id
     }
     const [same] = await rows<{ id: string }>(sql`
@@ -282,6 +371,10 @@ export const learningTools = {
   lowScoredChats,
   ordersAfterLongChats,
   rulesInFull,
+  approvedLately,
+  aiAnswered,
+  reportOutcome,
+  aiSkillUse,
   alreadyKnown,
   suggest,
 }

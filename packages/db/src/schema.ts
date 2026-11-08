@@ -1805,6 +1805,10 @@ export const learnings = pgTable(
     knowledgeSourceId: uuid('knowledge_source_id').references(() => knowledgeSources.id, { onDelete: 'set null' }),
     decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** A week or more after approval, whether it helped, judged by the weekly review, with one line why. */
+    outcome: text('outcome').$type<NonNullable<Learning['outcome']>>(),
+    outcomeNote: text('outcome_note'),
+    outcomeAt: timestamp('outcome_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('learnings_status_idx').on(t.shopId, t.status, t.createdAt.desc())],
