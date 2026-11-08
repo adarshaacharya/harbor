@@ -7,6 +7,7 @@ import type {
   AiLimitReplies,
   AiPermissions,
   AiProviderId,
+  AiRouting,
   AiTone,
   AiToolAgent,
   AiToolParam,
@@ -792,6 +793,8 @@ export const aiSettings = pgTable('ai_settings', {
   /** Monthly AI spend limit in US dollars; null = no limit. */
   /** USD of AI per chat in 24 hours; past it the chat goes to a person. Null: no per-chat cap. */
   chatDailyLimit: doublePrecision('chat_daily_limit').default(1),
+  /** On OpenRouter: who runs the model (see AI_ROUTINGS). */
+  routing: text('routing').$type<AiRouting>().notNull().default('balanced'),
   monthlyLimit: doublePrecision('monthly_limit'),
   atLimit: text('at_limit').$type<AiLimitAction>().notNull().default('pause'),
   limitReplies: text('limit_replies').$type<AiLimitReplies>().notNull().default('keep'),

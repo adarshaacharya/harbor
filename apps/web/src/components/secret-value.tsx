@@ -197,7 +197,7 @@ export function SecretValue({
   )
   // Shown, the whole key wraps onto as many lines as it needs, so none of it is cut off.
   return (
-    <InputGroup className={cn(value && 'h-auto items-start', className)}>
+    <InputGroup className={cn(value ? 'h-auto items-start' : 'h-10', className)}>
       {value ? (
         <output
           aria-label={label}

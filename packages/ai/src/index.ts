@@ -103,6 +103,9 @@ import type { AgentContext, ReplyCards, ReplyPhotos } from './tools.ts'
 let instance: Mastra | undefined
 let runsSchedules = false
 
+/** A key check that hasn't answered by then fails, instead of leaving Settings waiting (a busy free queue). */
+const CHECK_TIMEOUT_MS = 45_000
+
 /** Checks a provider, model and key before they are saved; registered so its tiny cost is counted too. */
 const modelCheckAgent = new Agent({
   id: 'model-check',
@@ -293,7 +296,7 @@ export async function testPhotoModel(model: MastraModelConfig) {
           ],
         },
       ],
-      { requestContext },
+      { requestContext, abortSignal: AbortSignal.timeout(CHECK_TIMEOUT_MS) },
     )
   return result.text.trim().slice(0, 100)
 }
@@ -330,7 +333,9 @@ export async function agentPrompt(key: string) {
 export async function testModel(model: MastraModelConfig) {
   const requestContext = new RequestContext<{ model: MastraModelConfig }>()
   requestContext.set('model', model)
-  const result = await getMastra().getAgentById('model-check').generate('Say OK', { requestContext })
+  const result = await getMastra()
+    .getAgentById('model-check')
+    .generate('Say OK', { requestContext, abortSignal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
   return result.text.trim().slice(0, 100)
 }
 

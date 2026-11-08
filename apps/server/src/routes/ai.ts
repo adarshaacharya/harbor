@@ -102,6 +102,7 @@ const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
   photoReady: aiPhotoReady(row),
   modelReady: aiModelReady(row),
   savedKeys: Object.entries(row.savedKeys).map(([provider, k]) => ({ provider, hint: k.hint })),
+  routing: row.routing,
 })
 
 type JobKey = { provider: string | null; encrypted: string | null; hint: string | null }
@@ -129,12 +130,17 @@ const typedKey = (provider: string | null, key: string): JobKey => ({
 export function modelError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err)
   const status = (err as { statusCode?: number } | null)?.statusCode
+  // A plan or balance limit is the provider's own words, not a bad key (Vercel's free tier answers 403).
+  if (/free tier|do not have access to this model|insufficient (credits|balance)|requires more credits/i.test(message))
+    return message.split('\n')[0]?.slice(0, 200) ?? 'Your plan doesn’t include this model'
   // OpenRouter says "User not found" for a key it doesn't know.
   if (status === 401 || status === 403) return 'The API key was not accepted'
   if (/401|unauthori[sz]ed|authentication failed|user not found|invalid.*key|incorrect api key/i.test(message))
     return 'The API key was not accepted'
   if (/404|not.?found|does not exist/i.test(message)) return 'The provider does not know that model'
   if (/ECONNREFUSED|ENOTFOUND|fetch failed/i.test(message)) return 'Could not reach the provider'
+  if ((err as { name?: string } | null)?.name === 'TimeoutError' || /aborted|timed? ?out/i.test(message))
+    return 'The model took too long to answer. It may be busy; try again later'
   return message.split('\n')[0]?.slice(0, 200) ?? 'The model did not answer'
 }
 

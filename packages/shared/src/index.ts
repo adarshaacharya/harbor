@@ -1633,6 +1633,8 @@ export type AiSettings = {
   decisionsModel: string | null
   /** Keys kept by provider (last four characters only), so switching back needs no new paste. */
   savedKeys: { provider: string; hint: string }[]
+  /** How OpenRouter picks who runs the model; only used on OpenRouter. */
+  routing: AiRouting
 }
 
 /** Embedding models for search by meaning, through Mastra's embedding router. */
@@ -1781,7 +1783,16 @@ const modelIdSchema = z
 export const aiDecisionsBody = z.object({ model: modelIdSchema.nullable() })
 export type AiDecisionsBody = z.infer<typeof aiDecisionsBody>
 
+/**
+ * How OpenRouter picks the company that runs the model: its own weighing of price, speed and reliability (keeping a
+ * chat on one company so cached input stays cheap), always the cheapest, or always the fastest. Source: OpenRouter's
+ * provider routing docs (`provider.sort`), checked 2026-11-08.
+ */
+export const AI_ROUTINGS = ['balanced', 'cheapest', 'fastest'] as const
+export type AiRouting = (typeof AI_ROUTINGS)[number]
+
 export const updateAiSettingsBody = z.object({
+  routing: z.enum(AI_ROUTINGS).optional(),
   enabled: z.boolean().optional(),
   assistantName: z.string().trim().max(40).optional(),
   tone: z.enum(AI_TONES).optional(),

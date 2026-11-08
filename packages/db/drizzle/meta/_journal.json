@@ -834,6 +834,13 @@
       "when": 1794110686392,
       "tag": "0118_certain_devos",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1794112119538,
+      "tag": "0119_stormy_katie_power",
+      "breakpoints": true
     }
   ]
 }

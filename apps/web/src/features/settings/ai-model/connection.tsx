@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { ModelList, SavedKeys } from './model-list'
 import { OneKeyConnect, OneKeyPanel, oneKeyService } from './one-key'
+import { RoutingChoice } from './routing'
 
 type Mode = 'one' | 'each'
 
@@ -62,6 +63,8 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
       {mode === 'each' && (
         <ModelList settings={settings} jobs={['writing', 'photos', 'decisions', 'search', 'voice']} />
       )}
+
+      {settings.provider === 'openrouter' && <RoutingChoice settings={settings} canEdit={canEdit} />}
 
       {settings.savedKeys.length > 0 && <SavedKeys settings={settings} canEdit={canEdit} />}
     </div>

@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "routing" text DEFAULT 'balanced' NOT NULL;
