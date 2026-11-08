@@ -100,6 +100,7 @@ async function addLabel(conversationId: string, label: string) {
 
 export const addLabelTool = createTool({
   id: 'add-label',
+  outputValidation: 'warn',
   description:
     'Add a short label to the customer in this chat, e.g. "lead", "wholesale", "complaint", "price-question".',
   inputSchema: z.object({
@@ -115,6 +116,7 @@ export const addLabelTool = createTool({
 
 export const handoverTool = createTool({
   id: 'handover-to-human',
+  outputValidation: 'warn',
   description:
     'Hand the conversation to a human teammate. Use when the customer asks for a person, is upset, ' +
     'or when you cannot answer confidently. Stops AI replies on this conversation.',
@@ -301,6 +303,7 @@ export const sendProductCardsTool = createTool({
 
 export const updateCustomerProfileTool = createTool({
   id: 'update-customer-profile',
+  outputValidation: 'warn',
   description:
     'Save details the customer has clearly shared about themselves, so you remember them next time: ' +
     'name, email, phone, delivery address, city, preferred language, sizes, preferences or useful notes. ' +
@@ -364,6 +367,9 @@ export const searchPastChatsTool = createTool({
 
 export const placeOrderTool = createTool({
   id: 'place-order',
+  // It has side effects: a result that misses outputSchema is logged and returned as is, so the model doesn't
+  // read it as a failure and run it again (Mastra's tools guide). The same goes for every tool here that writes.
+  outputValidation: 'warn',
   description:
     'Place the order once the customer has confirmed the items, quantities and total. The order waits for a ' +
     'teammate to approve it. Calling this again before approval replaces the pending order with the new one, ' +
@@ -726,6 +732,7 @@ export const searchKnowledgeTool = createTool({
 
 export const sendPaymentLinkTool = createTool({
   id: 'send-payment-link',
+  outputValidation: 'warn',
   description:
     "Get the ways to pay one of this customer's orders, to share in your reply when they want to pay: an online " +
     "payment link (marked paid automatically) and the shop's own methods (QR code, bank or wallet details, cash). " +
@@ -810,6 +817,7 @@ const MAX_UNANSWERED_NUDGES = 2
 
 export const scheduleFollowUpTool = createTool({
   id: 'schedule-follow-up',
+  outputValidation: 'warn',
   description:
     'Plan one short nudge if the customer does not reply, e.g. after sending a payment link or when they went quiet ' +
     'while choosing. It is cancelled automatically if they write first. Calling again replaces the planned one.',
@@ -886,6 +894,7 @@ export const systemNote = (conversationId: string, content: string) =>
 
 export const assignChatTool = createTool({
   id: 'assign-chat',
+  outputValidation: 'warn',
   description:
     "Give this chat to a teammate (by name) or, without a name, to whoever is online, when a playbook or the shop's " +
     'instructions say so. Unlike handover-to-human, you keep replying unless told otherwise.',
@@ -912,6 +921,7 @@ export const assignChatTool = createTool({
 
 export const addNoteTool = createTool({
   id: 'add-team-note',
+  outputValidation: 'warn',
   description:
     'Leave a private note in this chat for the team (the customer never sees it), e.g. a summary of a bulk enquiry. ' +
     'Name a teammate to @mention and notify them.',
@@ -975,6 +985,7 @@ export const checkCouponTool = createTool({
 
 export const storeCheckoutTool = createTool({
   id: 'store-checkout',
+  outputValidation: 'warn',
   description:
     'When the customer wants to pay online on the shop’s website, create their order in the online store (with ' +
     'their coupon, if any) and get the store’s payment link and final total. Send the link as is and quote the ' +
@@ -1073,6 +1084,7 @@ export const deliveryFeeTool = createTool({
 
 export const requestRefundTool = createTool({
   id: 'request-refund',
+  outputValidation: 'warn',
   description:
     'Ask the team to refund an online-store order when the customer wants their money back. Only for an order ' +
     'this chat has opened (find-order or check-orders). A teammate decides; never say it is refunded.',
@@ -1136,6 +1148,7 @@ const OFFER_TRIES = 3
 
 export const offerPriceTool = createTool({
   id: 'offer-price',
+  outputValidation: 'warn',
   description:
     'When the customer bargains, offer a lower price for one of an item: you choose the price, following the ' +
     'shop’s bargaining skill if it has one. The shop approves it or says it’s too low (it never says how low it ' +

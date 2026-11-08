@@ -86,6 +86,7 @@ const reportTool = createTool({
 /** Runs one routine at a time with the tools its toolsets allow. */
 export const routineAgent = new Agent({
   id: 'routine-agent',
+  durable: false,
   name: 'Routine agent',
   // The skills of the agent the job is done by (the operations agent unless the owner picked another).
   skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),

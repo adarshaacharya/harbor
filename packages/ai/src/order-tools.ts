@@ -62,6 +62,7 @@ const result = z.object({
 
 export const confirmOrderTool = createTool({
   id: 'confirm-order',
+  outputValidation: 'warn',
   description:
     'Confirm one of this customer’s pending orders when the shop’s Orders skill says you may (for example a ' +
     'small order). Takes the items off stock. It tells you whether it is confirmed or waiting for the team; ' +
@@ -157,6 +158,7 @@ export const confirmOrderTool = createTool({
 
 export const cancelOrderTool = createTool({
   id: 'cancel-order',
+  outputValidation: 'warn',
   description:
     'Cancel one of this customer’s orders when they ask, before it is sent. A sent order cannot be cancelled ' +
     'here: hand over. It tells you whether it is cancelled or waiting for the team; never say cancelled unless it says so.',
@@ -217,6 +219,7 @@ export const cancelOrderTool = createTool({
 
 export const markDeliveredTool = createTool({
   id: 'mark-delivered',
+  outputValidation: 'warn',
   description:
     'Note that the customer got one of their orders, when they say it arrived. Returns then count days from today.',
   inputSchema: z.object({
@@ -257,6 +260,7 @@ const planText = (plan: OrderChangePlan) => plan.changes.join('; ')
 
 export const changeOrderTool = createTool({
   id: 'change-order',
+  outputValidation: 'warn',
   description:
     'Change one of this customer’s orders already placed and not yet sent: swap a size or colour, change how many, ' +
     'add or remove items (send the whole new item list), change the address, phone or name, or switch to cash on ' +

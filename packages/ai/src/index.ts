@@ -139,6 +139,7 @@ const CHECK_TIMEOUT_MS = 45_000
 /** Checks a provider, model and key before they are saved; registered so its tiny cost is counted too. */
 const modelCheckAgent = new Agent({
   id: 'model-check',
+  durable: false,
   name: 'Model check',
   instructions: 'Reply with the single word OK.',
   model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,

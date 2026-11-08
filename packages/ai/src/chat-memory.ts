@@ -16,7 +16,10 @@ export const chatMemory = new Memory({
       // The shop's own model and saved key. Left on "auto", the observer picks a model by id and its key from env.
       model: shopModel,
       // Shop chats are short next to coding sessions; start observing well before the 30k-token default.
-      observation: { messageTokens: 6_000 },
+      // If the note-taking model fails after its retries, the customer's reply still goes out and the unread
+      // messages wait for the next turn; the default ('abort') would cancel the reply.
+      observation: { messageTokens: 6_000, failurePolicy: 'continue' },
+      reflection: { failurePolicy: 'continue' },
     },
   },
 })

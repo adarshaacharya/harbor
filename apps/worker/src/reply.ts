@@ -145,12 +145,26 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
-  const { text, photos, cards, traceId, memoryMessageId, blocked, stuck } = await generateReply({
-    conversationId,
-    contactId: conversation.contactId,
-    channel: inbox?.channel,
-    note: signals,
-  })
+  let reply: Awaited<ReturnType<typeof generateReply>>
+  try {
+    reply = await generateReply({
+      conversationId,
+      contactId: conversation.contactId,
+      channel: inbox?.channel,
+      note: signals,
+    })
+  } catch (err) {
+    // Every model in the agent's fallback list failed (provider down, key out of credit): a person replies instead
+    // of the customer hearing nothing, and the job isn't retried, which would run the AI's actions again.
+    console.error('[ai] reply failed', conversationId, err instanceof Error ? err.message : err)
+    return handOver(
+      db,
+      conversationId,
+      'ai-error',
+      'The AI couldn’t reply just now (its model didn’t answer), so a person needs to reply.',
+    )
+  }
+  const { text, photos, cards, traceId, memoryMessageId, blocked, stuck } = reply
 
   if (stuck) return handOver(db, conversationId, 'stuck', blocked ?? 'The AI got stuck.')
   if (blocked) {
@@ -161,8 +175,18 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       'The AI’s reply failed a guardrail even after a fix, so a person needs to reply.',
     )
   }
-  // The agent may have handed over during the run; a handover reply is still sent to the customer.
-  if (!text.trim() && photos.length === 0) return
+  // The agent may have handed over during the run; a handover reply is still sent to the customer. An empty reply
+  // with the AI still on means it ran out of steps without answering: a person takes it rather than silence.
+  if (!text.trim() && photos.length === 0) {
+    const [now] = await db
+      .select({ aiEnabled: conversations.aiEnabled })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId))
+    if (now?.aiEnabled) {
+      return handOver(db, conversationId, 'ai-error', 'The AI couldn’t finish a reply, so a person needs to reply.')
+    }
+    return
+  }
   // The customer wrote again while the AI was thinking; that message's job answers everything.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 

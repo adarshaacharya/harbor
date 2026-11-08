@@ -23,6 +23,7 @@ const decide = (context: ToolContext, decision: GoalDecision) => context.request
 
 export const goalWaitTool = createTool({
   id: 'goal-wait',
+  outputValidation: 'warn',
   description:
     'Goal steps only: send nothing now and look again later, e.g. when the customer said they will pay tonight ' +
     'or a teammate is handling it.',
@@ -39,6 +40,7 @@ export const goalWaitTool = createTool({
 
 export const goalGiveUpTool = createTool({
   id: 'goal-give-up',
+  outputValidation: 'warn',
   description:
     'Goal steps only: stop working on the goal and tell the team, when it cannot be reached (the customer ' +
     'declined, wants something you cannot do, or asked not to be contacted).',
@@ -52,6 +54,7 @@ export const goalGiveUpTool = createTool({
 
 export const goalDoneTool = createTool({
   id: 'goal-done',
+  outputValidation: 'warn',
   description:
     'Mark a goal reached or no longer needed, e.g. the customer paid, chose cash on delivery, or cancelled. ' +
     'In live chat pass the goal number from the list of active goals.',
@@ -76,6 +79,7 @@ export const goalDoneTool = createTool({
 
 export const notifyWhenBackTool = createTool({
   id: 'notify-when-back-in-stock',
+  outputValidation: 'warn',
   description:
     'When the customer wants a product or size that is out of stock: remember it, and you will message them ' +
     'yourself as soon as it is restocked. Tell them you will let them know.',
@@ -117,6 +121,7 @@ export const notifyWhenBackTool = createTool({
 
 export const notifyWhenCheaperTool = createTool({
   id: 'notify-when-cheaper',
+  outputValidation: 'warn',
   description:
     'When the customer asks to hear if a product gets cheaper (or goes on sale): remember it, and you will message ' +
     'them yourself once its price drops below today’s. Tell them you will let them know. Only when they ask.',
@@ -162,6 +167,7 @@ export const notifyWhenCheaperTool = createTool({
 
 export const askOwnerTool = createTool({
   id: 'ask-owner',
+  outputValidation: 'warn',
   description:
     'Ask the shop team something only they can decide or know: a special or wholesale price, a discount, a custom ' +
     'order, delivery somewhere unusual, a stock question not in the catalogue. They get it on their phone; when ' +

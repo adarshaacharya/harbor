@@ -3063,6 +3063,8 @@ export const HANDOVER_KINDS = [
   'chat-limit',
   /** The AI tried the same action 3 times without what a skill needs first. */
   'stuck',
+  /** The AI's model didn't answer (provider down, key out of credit), or the reply came back empty. */
+  'ai-error',
 ] as const
 export type HandoverKind = (typeof HANDOVER_KINDS)[number]
 
@@ -4140,6 +4142,7 @@ export const HANDOVER_LABELS: Record<HandoverKind, string> = {
   'order-check': 'Order lookup failed',
   'chat-limit': 'Chat reached its daily AI budget',
   stuck: 'Stuck on a skill step',
+  'ai-error': 'The AI couldn’t reply',
 }
 
 /** One line of the shop's security log. */

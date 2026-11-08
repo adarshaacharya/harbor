@@ -175,6 +175,8 @@ export function ModelValue({ agent, field }: { agent: AgentSummary; field: 'mode
               Models & keys
             </Link>
             .
+            {field === 'model' &&
+              (current ? ' If it fails, the shop’s model answers.' : ' If it fails, a teammate takes the chat.')}
           </p>
         </div>
       )}

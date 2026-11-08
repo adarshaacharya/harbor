@@ -30,6 +30,7 @@ import { isTrivial } from './triage/decide.ts'
 /** A plain helper agent on the shop's model, without the sales tools. Instructions come with each call. */
 export const copilotAgent = new Agent({
   id: 'copilot',
+  durable: false,
   name: 'Copilot',
   instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? ''),
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
@@ -41,6 +42,7 @@ export const copilotAgent = new Agent({
  */
 export const decisionsAgent = new Agent({
   id: 'decisions',
+  durable: false,
   name: 'Decisions',
   instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? ''),
   model: async () => {
