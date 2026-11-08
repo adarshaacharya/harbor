@@ -1635,6 +1635,18 @@ export type AiSettings = {
   savedKeys: { provider: string; hint: string }[]
   /** How OpenRouter picks who runs the model; only used on OpenRouter. */
   routing: AiRouting
+  /** The separate-keys setup kept from before one key took over (no keys), to switch back to; null when none. */
+  eachSetup: {
+    provider: AiProviderId | null
+    model: string | null
+    photoProvider: PhotoProviderId | null
+    photoModel: string | null
+    embeddingProvider: EmbeddingProviderId | null
+    embeddingModel: string | null
+    voiceProvider: VoiceProviderId | null
+    voiceModel: string | null
+    decisionsModel: string | null
+  } | null
 }
 
 /** Embedding models for search by meaning, through Mastra's embedding router. */
@@ -1814,6 +1826,19 @@ export const aiModelBody = z
   .refine((b) => b.provider === null || b.model, { message: 'Pick a model', path: ['model'] })
   .refine((b) => b.provider !== 'custom' || b.baseUrl, { message: 'Enter the server URL', path: ['baseUrl'] })
 export type AiModelBody = z.infer<typeof aiModelBody>
+
+/** Back to separate keys, with any jobs changed before saving (each as its own settings take it). */
+export const aiEachBody = z.object({
+  writing: aiModelBody.optional(),
+  photos: aiPhotoBody.optional(),
+  search: aiEmbeddingBody.optional(),
+  voice: aiVoiceBody.optional(),
+  /** A model on the writing key, or null for Jev with a TypeSafe key (typed here, or the one saved). */
+  decisions: z
+    .object({ model: modelIdSchema.nullable(), typesafeKey: z.string().trim().min(8).max(400).optional() })
+    .optional(),
+})
+export type AiEachBody = z.infer<typeof aiEachBody>
 
 // --- AI usage and costs --------------------------------------------------------------------------
 
@@ -3589,6 +3614,9 @@ export const SHOP_CATEGORIES = [
  * TypeSafe's Jev as each gateway serves it, on the gateway's own key, so Decisions need no TypeSafe account.
  * Sources: OpenRouter's Jev guide and Vercel AI Gateway's TypeSafe API page (checked 2026-10-29).
  */
+/** Services where one key reaches every company's models, so every job can run on it. */
+export const ONE_KEY_GATEWAYS = ['openrouter', 'vercel'] as const
+
 export const GATEWAY_JEV: Record<string, string> = { openrouter: '~typesafe/jev-latest', vercel: 'typesafe-ai/jev' }
 /** The Jev model a provider's key can run, or null when it needs a TypeSafe key. */
 export const jevOn = (provider: string | null) => (provider && GATEWAY_JEV[provider]) || null

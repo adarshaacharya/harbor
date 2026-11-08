@@ -44,6 +44,8 @@ export type ModelSlot = {
   secret: SecretName
   /** Saved keys of other models this one can reuse, by provider, with whose key it is ("writing model"). */
   sharedKeys: { provider: string; from: string }[]
+  /** Saving only changes the page's draft (the page's own Save applies it), so the cached settings stay. */
+  local?: boolean
   /** Search and voice notes can be turned off; replies can't. */
   canTurnOff: boolean
   test: (choice: SlotChoice) => Promise<{ ok: true } | { ok: false; error: string }>
@@ -104,8 +106,10 @@ function SlotForm({ slot, onDone }: { slot: ModelSlot; onDone: () => void }) {
     })
 
   const finish = (next: AiSettings, message: string) => {
-    queryClient.setQueryData(aiSettingsQuery.queryKey, next)
-    toast.success(message)
+    if (!slot.local) {
+      queryClient.setQueryData(aiSettingsQuery.queryKey, next)
+      toast.success(message)
+    }
     onDone()
   }
   const single = slot.providers.length === 1

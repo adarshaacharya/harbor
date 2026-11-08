@@ -53,7 +53,16 @@ export type Job = 'writing' | 'photos' | 'decisions' | 'search' | 'voice'
 type Row = { job: Job; slot: ModelSlot; icon: LucideIcon; use: string; value: string; missing?: boolean }
 
 /** The models the AI uses, each named by its job, edited in a dialog. `jobs` limits which rows show. */
-export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: Job[] }) {
+export function ModelList({
+  settings: s,
+  jobs,
+  onDraft,
+}: {
+  settings: AiSettings
+  jobs?: Job[]
+  /** Edits go to the page's draft instead of being saved: given a job's choice, returns the draft settings. */
+  onDraft?: (job: Job, choice: SlotChoice | null) => AiSettings
+}) {
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<ModelSlot | null>(null)
   // Search, voice notes and photos reuse a saved key when they use the same provider.
@@ -233,7 +242,25 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
     },
   ]
 
-  const shown = jobs ? rows.filter((row) => jobs.includes(row.job)) : rows
+  const listed = jobs ? rows.filter((row) => jobs.includes(row.job)) : rows
+  // In a draft, each dialog's Save hands its choice to the page; the key and model are still checked first.
+  const shown = onDraft
+    ? listed.map((row) => ({
+        ...row,
+        slot: {
+          ...row.slot,
+          local: true,
+          save: async (c: SlotChoice | null) => onDraft(row.job, c),
+          // Decisions on the draft's writing provider: checked as that provider's model, not the live writing key.
+          ...(row.job === 'decisions' && {
+            test: (c: SlotChoice) =>
+              c.provider === 'typesafe'
+                ? testAiChecks({ provider: 'typesafe', ...keyOf(c) })
+                : testAiModel({ provider: c.provider as AiProviderId, model: c.model, baseUrl: null }),
+          }),
+        },
+      }))
+    : listed
 
   return (
     <>
@@ -288,7 +315,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
 
 const ALL_PROVIDERS = [...AI_PROVIDERS, ...PHOTO_PROVIDERS, ...EMBEDDING_PROVIDERS, ...VOICE_PROVIDERS]
 
-/** Keys kept by provider. One a model still runs on can't be removed until that model moves. */
+/** Keys kept from providers no model uses now, for switching back without a new paste. Hidden when none. */
 export function SavedKeys({ settings: s, canEdit }: { settings: AiSettings; canEdit: boolean }) {
   const queryClient = useQueryClient()
   const forget = useMutation({
@@ -296,12 +323,15 @@ export function SavedKeys({ settings: s, canEdit }: { settings: AiSettings; canE
     onSuccess: (next) => queryClient.setQueryData(aiSettingsQuery.queryKey, next),
     onError: (err) => toast.error(err.message),
   })
-  const inUse = new Set([s.provider, s.photoProvider, s.voiceProvider, s.embeddingProvider])
+  // Keys in use already show with their model, so only the spare ones are listed.
+  const inUse = new Set<string | null>([s.provider, s.photoProvider, s.voiceProvider, s.embeddingProvider])
+  const spare = s.savedKeys.filter((k) => !inUse.has(k.provider))
+  if (spare.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium text-foreground">Saved keys</h3>
       <SettingsBox>
-        {s.savedKeys.map((k, i) => (
+        {spare.map((k, i) => (
           <div key={k.provider} className={cn('flex items-center gap-3 px-4 py-2.5 text-sm', i > 0 && 'border-t')}>
             <KeyRound className="size-4 shrink-0 text-muted-foreground" />
             <span className="flex-1 truncate text-foreground">{labelOf(ALL_PROVIDERS, k.provider)}</span>
@@ -312,8 +342,7 @@ export function SavedKeys({ settings: s, canEdit }: { settings: AiSettings; canE
                 size="sm"
                 variant="ghost"
                 className="h-7 px-2 text-xs text-muted-foreground"
-                disabled={inUse.has(k.provider as never) || forget.isPending}
-                title={inUse.has(k.provider as never) ? 'In use' : undefined}
+                disabled={forget.isPending}
                 onClick={() => forget.mutate(k.provider)}
               >
                 Remove

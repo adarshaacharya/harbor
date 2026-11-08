@@ -841,6 +841,13 @@
       "when": 1794112119538,
       "tag": "0119_stormy_katie_power",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1794116475491,
+      "tag": "0120_sturdy_scarlet_witch",
+      "breakpoints": true
     }
   ]
 }

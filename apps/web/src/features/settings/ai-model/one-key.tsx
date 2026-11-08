@@ -2,6 +2,7 @@ import {
   AI_PROVIDERS,
   AI_QUICK_SETUPS,
   type AiQuickSetupId,
+  type AiRouting,
   type AiSettings,
   EMBEDDING_PROVIDERS,
   isGatewayJev,
@@ -9,7 +10,7 @@ import {
   PHOTO_PROVIDERS,
   VOICE_PROVIDERS,
 } from '@omni/shared'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, KeyRound, Minus, Zap } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
@@ -32,8 +33,11 @@ import {
   saveAiDecisions,
   testAiChecks,
   testAiDecisions,
+  updateAiSettings,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { FooterContext, useFooterForm } from './footer-form'
+import { RoutingPick } from './routing'
 
 const BADGES: Partial<Record<AiQuickSetupId, string>> = { openrouter: 'Easiest', vercel: 'No extra fee' }
 
@@ -141,19 +145,23 @@ function ModelPick({
   id,
   service,
   job,
+  items,
   value,
   onChange,
   disabled,
 }: {
   id: string
   service: AiQuickSetupId
-  job: (typeof JOBS)[number]
+  /** The job whose suggested models are listed, or `items` with their own labels (Decisions). */
+  job?: (typeof JOBS)[number]
+  items?: { value: string; label: string }[]
   value: string
   onChange: (model: string) => void
   disabled?: boolean
 }) {
-  const suggested = [...((job.providers.find((p) => p.id === service)?.models ?? []) as readonly string[])]
-  const options = suggested.includes(value) || !value ? suggested : [value, ...suggested]
+  const suggested = [...((job?.providers.find((p) => p.id === service)?.models ?? []) as readonly string[])]
+  const listed = items ?? suggested.map((m) => ({ value: m, label: m }))
+  const options = !value || listed.some((o) => o.value === value) ? listed : [{ value, label: value }, ...listed]
   const [typing, setTyping] = useState(false)
   if (typing) {
     return (
@@ -182,9 +190,9 @@ function ModelPick({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {options.map((m) => (
-          <SelectItem key={m} value={m}>
-            {m}
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
           </SelectItem>
         ))}
         {isGateway(service) && <SelectItem value={OTHER}>Other model…</SelectItem>}
@@ -210,11 +218,16 @@ export function OneKeyConnect({
   extra?: { id: string; label: string; note: string; content: React.ReactNode }
 }) {
   const queryClient = useQueryClient()
+  const savedKeys = useQuery(aiSettingsQuery).data?.savedKeys ?? []
   const [choice, setChoice] = useState<string>(initial)
   const [apiKey, setApiKey] = useState('')
   const [models, setModels] = useState<Models>(() => presetModels(initial))
   const [picking, setPicking] = useState(false)
   const preset = AI_QUICK_SETUPS.find((p) => p.id === choice)
+  const submit = () => {
+    if (!preset || !ready) return
+    connect.mutate({ provider: preset.id, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}), models: filled(models) })
+  }
   const connect = useMutation({
     mutationFn: aiQuickSetup,
     onSuccess: async (result) => {
@@ -226,7 +239,21 @@ export function OneKeyConnect({
     },
   })
   const failed = connect.data && !connect.data.ok ? connect.data.error : connect.error?.message
-  const ready = apiKey.trim().length >= 8
+  // A key saved for this service before connects without a new paste; a pasted one replaces it.
+  const saved = savedKeys.find((k) => k.provider === choice)
+  const ready = apiKey.trim().length >= 8 || (Boolean(saved) && !apiKey.trim())
+  // On the settings page the footer connects; in setup and the key dialog, the button here does.
+  const inFooter = useFooterForm({
+    dirty: Boolean(preset) && ready,
+    busy: connect.isPending,
+    save: submit,
+    discard: () => {
+      setApiKey('')
+      setChoice(initial)
+      setModels(presetModels(initial))
+      connect.reset()
+    },
+  })
 
   const option = (p: { id: string; label: string; note: string }) => (
     <label
@@ -274,7 +301,7 @@ export function OneKeyConnect({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (ready) connect.mutate({ provider: preset.id, apiKey: apiKey.trim(), models: filled(models) })
+            submit()
           }}
         >
           <div className="flex flex-col gap-2 rounded-lg bg-muted/50 px-4 py-3 text-sm">
@@ -352,14 +379,16 @@ export function OneKeyConnect({
                 onChange={(e) => setApiKey(e.target.value)}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Paste your key"
+                placeholder={saved ? `Uses your saved key ••••${saved.hint}` : 'Paste your key'}
                 aria-invalid={Boolean(failed)}
                 className="flex-1"
               />
-              <Button type="submit" disabled={!ready || connect.isPending}>
-                {connect.isPending ? <Spinner data-icon="inline-start" /> : <KeyRound data-icon="inline-start" />}
-                {connect.isPending ? 'Checking…' : 'Connect'}
-              </Button>
+              {!inFooter && (
+                <Button type="submit" disabled={!ready || connect.isPending}>
+                  {connect.isPending ? <Spinner data-icon="inline-start" /> : <KeyRound data-icon="inline-start" />}
+                  {connect.isPending ? 'Checking…' : 'Connect'}
+                </Button>
+              )}
             </div>
           </Field>
           {failed && (
@@ -375,7 +404,10 @@ export function OneKeyConnect({
   )
 }
 
-/** Settings, once on one key: the service and key, and each job's model, changed in place on the same key. */
+/**
+ * Settings, once on one key: the service and key, and each job's model and the speed, saved together by the page's
+ * footer. Changing the key keeps its own dialog.
+ */
 export function OneKeyPanel({
   settings,
   service,
@@ -387,25 +419,47 @@ export function OneKeyPanel({
 }) {
   const queryClient = useQueryClient()
   const [changingKey, setChangingKey] = useState(false)
-  const current: Models = {
+  const saved: Models & { routing: AiRouting } = {
     writing: settings.model ?? '',
     photos: settings.photoModel ?? '',
     search: settings.embeddingModel ?? '',
     voice: settings.voiceProvider === service.id ? (settings.voiceModel ?? '') : '',
     decisions: settings.decisionsModel,
+    routing: settings.routing,
   }
+  const [draft, setDraft] = useState(saved)
+  // A save elsewhere (a new key, another tab) shows here as the new starting point.
+  const savedKey = JSON.stringify(saved)
+  const [seen, setSeen] = useState(savedKey)
+  if (seen !== savedKey) {
+    setSeen(savedKey)
+    setDraft(saved)
+  }
+  const { routing, ...models } = draft
+  const modelsChanged = (Object.keys(models) as (keyof Models)[]).some((k) => models[k] !== saved[k])
+  const changed = modelsChanged || routing !== saved.routing
   const save = useMutation({
-    mutationFn: (models: Partial<Models>) =>
-      aiQuickSetup({ provider: service.id, models: filled({ ...current, ...models }) }),
-    onSuccess: (result) => {
-      if (result.ok) {
-        queryClient.setQueryData(aiSettingsQuery.queryKey, result.settings)
-        if (result.warning) toast.warning(result.warning)
-        else toast.success('Model changed')
-      } else toast.error(result.error)
+    mutationFn: async () => {
+      let next: AiSettings | undefined
+      let warning: string | undefined
+      if (modelsChanged) {
+        const result = await aiQuickSetup({ provider: service.id, models: filled(models) })
+        if (!result.ok) throw new Error(result.error)
+        next = result.settings
+        warning = result.warning
+      }
+      if (routing !== saved.routing) next = await updateAiSettings({ routing })
+      return { next, warning }
+    },
+    onSuccess: ({ next, warning }) => {
+      if (next) queryClient.setQueryData(aiSettingsQuery.queryKey, next)
+      if (warning) toast.warning(warning)
+      else toast.success('Saved')
     },
     onError: (err) => toast.error(err.message),
   })
+  const editable = canEdit && !save.isPending
+  useFooterForm({ dirty: changed, busy: save.isPending, save: () => save.mutate(), discard: () => setDraft(saved) })
 
   return (
     <div className="overflow-hidden rounded-xl border">
@@ -417,9 +471,8 @@ export function OneKeyPanel({
           <span className="font-medium">{service.label}</span>
           <span className="truncate text-sm text-muted-foreground">One key for every job</span>
         </span>
-        {save.isPending && <Spinner className="text-muted-foreground" />}
         {canEdit && (
-          <Button variant="outline" size="sm" onClick={() => setChangingKey(true)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setChangingKey(true)}>
             Change
           </Button>
         )}
@@ -436,16 +489,36 @@ export function OneKeyPanel({
               id={`job-${job.job}`}
               service={service.id}
               job={job}
-              value={current[job.job]}
-              disabled={!canEdit || save.isPending}
-              onChange={(m) => m !== current[job.job] && save.mutate({ [job.job]: m })}
+              value={draft[job.job]}
+              disabled={!editable}
+              onChange={(m) => setDraft((d) => ({ ...d, [job.job]: m }))}
             />
           </Fragment>
         ))}
-        <label htmlFor="job-decisions" className="self-start pt-2 text-sm font-medium">
+        <label htmlFor="job-decisions" className="text-sm font-medium">
           Decisions
         </label>
-        <DecisionsPick id="job-decisions" settings={settings} canEdit={canEdit} />
+        <ModelPick
+          id="job-decisions"
+          service={service.id}
+          items={decisionOptions(service.id, draft.writing, draft.decisions).items}
+          value={draft.decisions ?? decisionOptions(service.id, draft.writing, null).jev}
+          disabled={!editable}
+          onChange={(m) => setDraft((d) => ({ ...d, decisions: m }))}
+        />
+        {service.id === 'openrouter' && (
+          <>
+            <label htmlFor="job-speed" className="text-sm font-medium">
+              Speed
+            </label>
+            <RoutingPick
+              id="job-speed"
+              value={draft.routing}
+              disabled={!editable}
+              onChange={(r) => setDraft((d) => ({ ...d, routing: r }))}
+            />
+          </>
+        )}
       </div>
       <Dialog open={changingKey} onOpenChange={setChangingKey}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
@@ -453,7 +526,9 @@ export function OneKeyPanel({
             <DialogTitle>Change your key</DialogTitle>
             <DialogDescription>Writing, photos and search run on this key.</DialogDescription>
           </DialogHeader>
-          <OneKeyConnect initial={service.id} onConnected={() => setChangingKey(false)} />
+          <FooterContext.Provider value={null}>
+            <OneKeyConnect initial={service.id} onConnected={() => setChangingKey(false)} />
+          </FooterContext.Provider>
         </DialogContent>
       </Dialog>
     </div>
@@ -535,7 +610,7 @@ export function DecisionsPick({
 }) {
   const queryClient = useQueryClient()
   const provider = settings.provider ?? ''
-  const { jev, items } = decisionOptions(provider, settings.model, settings.decisionsModel)
+  const { items } = decisionOptions(provider, settings.model, settings.decisionsModel)
   const current = settings.decisionsModel ?? (settings.checksKeyHint ? JEV : (settings.model ?? ''))
   const [wantJev, setWantJev] = useState(false)
   const value = wantJev ? JEV : current
@@ -598,13 +673,6 @@ export function DecisionsPick({
           </SelectContent>
         </Select>
       )}
-      <p className="text-sm text-muted-foreground">
-        {value === jev && jev !== JEV
-          ? 'Fast and very cheap, on the same key. No extra account.'
-          : value === JEV
-            ? 'Fast and very cheap, so messages like “ok” skip your costlier model.'
-            : 'Runs on your key. A small model is cheapest; Jev is faster and cheaper still.'}
-      </p>
       {value === JEV && settings.checksKeyHint && (
         <SecretValue secret={{ name: 'ai.decisions' }} hint={settings.checksKeyHint} label="Decisions key" />
       )}

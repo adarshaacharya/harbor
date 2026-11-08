@@ -1,6 +1,7 @@
+import { ONE_KEY_GATEWAYS } from '@omni/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { aiSettings, knowledgeChunks, knowledgeSources } from './schema.ts'
+import { type AiEachSetup, aiSettings, knowledgeChunks, knowledgeSources } from './schema.ts'
 import { requireShopId } from './tenant.ts'
 
 // --- Settings ------------------------------------------------------------------------------------
@@ -31,6 +32,44 @@ export function photoKeyOf(s: AiSettingsRow) {
   if (s.embeddingProvider === p && s.embeddingKeyEncrypted) return s.embeddingKeyEncrypted
   return savedKeyOf(s, p)
 }
+
+/**
+ * Whether one gateway key (OpenRouter, Vercel) runs every job: writing on it, and photos and search on the same key
+ * with no keys of their own. Otherwise each job is set up on its own.
+ */
+export const onOneKey = (s: AiSettingsRow) =>
+  Boolean(
+    s.provider &&
+      (ONE_KEY_GATEWAYS as readonly string[]).includes(s.provider) &&
+      s.apiKeyEncrypted &&
+      s.photoProvider === s.provider &&
+      !s.photoKeyEncrypted &&
+      s.embeddingProvider === s.provider &&
+      !s.embeddingKeyEncrypted,
+  )
+
+/** The job columns as they are now, kept before one key takes over (see eachSetup). */
+export const eachSetupOf = (s: AiSettingsRow): AiEachSetup => ({
+  provider: s.provider,
+  model: s.model,
+  baseUrl: s.baseUrl,
+  apiKeyEncrypted: s.apiKeyEncrypted,
+  apiKeyHint: s.apiKeyHint,
+  photoProvider: s.photoProvider,
+  photoModel: s.photoModel,
+  photoKeyEncrypted: s.photoKeyEncrypted,
+  photoKeyHint: s.photoKeyHint,
+  embeddingProvider: s.embeddingProvider,
+  embeddingModel: s.embeddingModel,
+  embeddingBaseUrl: s.embeddingBaseUrl,
+  embeddingKeyEncrypted: s.embeddingKeyEncrypted,
+  embeddingKeyHint: s.embeddingKeyHint,
+  voiceProvider: s.voiceProvider,
+  voiceModel: s.voiceModel,
+  voiceKeyEncrypted: s.voiceKeyEncrypted,
+  voiceKeyHint: s.voiceKeyHint,
+  decisionsModel: s.decisionsModel,
+})
 
 /** Whether photos are read: a vision model is chosen and a key fits it. */
 export const aiPhotoReady = (s: AiSettingsRow) => Boolean(s.photoProvider && s.photoModel && photoKeyOf(s))

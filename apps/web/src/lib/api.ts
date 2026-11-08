@@ -5,6 +5,7 @@ import type {
   AgentId,
   AgentSummary,
   AiChecksBody,
+  AiEachBody,
   AiDay,
   AiDayStory,
   AiDecisionsBody,
@@ -961,6 +962,10 @@ export const saveAiVoice = (body: AiVoiceBody) =>
 
 export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
+
+/** Back to separate keys: each job as it was before one key took over. */
+export const restoreAiEach = (body: AiEachBody) =>
+  request<AiSettings>('/ai/each', { method: 'POST', body: JSON.stringify(body) })
 
 /** Forgets a key kept for a provider no model uses any more. */
 export const forgetAiKey = (provider: string) =>

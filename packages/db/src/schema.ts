@@ -742,6 +742,29 @@ export const agents = pgTable(
 )
 
 /** How the AI assistant talks, what it knows about the shop and which model it runs on. One row per shop. */
+/** The job columns of ai_settings kept while one key runs every job (see eachSetup). */
+export type AiEachSetup = {
+  provider: AiProviderId | null
+  model: string | null
+  baseUrl: string | null
+  apiKeyEncrypted: string | null
+  apiKeyHint: string | null
+  photoProvider: PhotoProviderId | null
+  photoModel: string | null
+  photoKeyEncrypted: string | null
+  photoKeyHint: string | null
+  embeddingProvider: EmbeddingProviderId | null
+  embeddingModel: string | null
+  embeddingBaseUrl: string | null
+  embeddingKeyEncrypted: string | null
+  embeddingKeyHint: string | null
+  voiceProvider: VoiceProviderId | null
+  voiceModel: string | null
+  voiceKeyEncrypted: string | null
+  voiceKeyHint: string | null
+  decisionsModel: string | null
+}
+
 export const aiSettings = pgTable('ai_settings', {
   shopId: shopId().primaryKey(),
   /** Master switch: off means no AI replies on any channel (the sales agent paused). */
@@ -793,6 +816,11 @@ export const aiSettings = pgTable('ai_settings', {
   /** Monthly AI spend limit in US dollars; null = no limit. */
   /** USD of AI per chat in 24 hours; past it the chat goes to a person. Null: no per-chat cap. */
   chatDailyLimit: doublePrecision('chat_daily_limit').default(1),
+  /**
+   * Each job's provider, model and key from before one key (OpenRouter, Vercel) took over every job, so switching
+   * back to separate keys restores them. Keys stay encrypted, as in their own columns.
+   */
+  eachSetup: jsonb('each_setup').$type<AiEachSetup>(),
   /** On OpenRouter: who runs the model (see AI_ROUTINGS). */
   routing: text('routing').$type<AiRouting>().notNull().default('balanced'),
   monthlyLimit: doublePrecision('monthly_limit'),

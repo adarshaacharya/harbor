@@ -17,6 +17,7 @@ import {
   transcribeWith,
 } from '@omni/ai'
 import {
+  type AiEachSetup,
   type AiSettingsRow,
   aiModelReady,
   aiMonthStatus,
@@ -31,16 +32,18 @@ import {
   type Db,
   decryptSecret,
   desc,
+  eachSetupOf,
   encryptSecret,
   eq,
   getAgent,
   getAiSettings,
   messages,
+  onOneKey,
   photoKeyOf,
   requireShopId,
-  savedKeyOf,
   saveAgent,
   saveAiLimit,
+  savedKeyOf,
   sql,
 } from '@omni/db'
 import {
@@ -48,6 +51,7 @@ import {
   type AiSettings,
   aiChecksBody,
   aiDecisionsBody,
+  aiEachBody,
   aiEmbeddingBody,
   aiLimitBody,
   aiModelBody,
@@ -103,6 +107,19 @@ const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
   modelReady: aiModelReady(row),
   savedKeys: Object.entries(row.savedKeys).map(([provider, k]) => ({ provider, hint: k.hint })),
   routing: row.routing,
+  eachSetup: row.eachSetup
+    ? {
+        provider: row.eachSetup.provider,
+        model: row.eachSetup.model,
+        photoProvider: row.eachSetup.photoProvider,
+        photoModel: row.eachSetup.photoModel,
+        embeddingProvider: row.eachSetup.embeddingProvider,
+        embeddingModel: row.eachSetup.embeddingModel,
+        voiceProvider: row.eachSetup.voiceProvider,
+        voiceModel: row.eachSetup.voiceModel,
+        decisionsModel: row.eachSetup.decisionsModel,
+      }
+    : null,
 })
 
 type JobKey = { provider: string | null; encrypted: string | null; hint: string | null }
@@ -406,6 +423,8 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         embeddingBaseUrl: null,
         embeddingKeyEncrypted: null,
         embeddingKeyHint: null,
+        // Moving from separate keys to one: that setup is kept, so switching back restores it as it was.
+        ...(!onOneKey(saved) && saved.provider ? { eachSetup: eachSetupOf(saved) } : {}),
         // Every key these jobs had stays kept, so moving back to one of their providers needs no new paste.
         savedKeys: keepKeys(
           saved,
@@ -433,6 +452,110 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const warning =
       chosen.voice && !voiceWorks ? 'Voice notes didn’t work with this key, so they weren’t changed.' : undefined
     return c.json({ ok: true, settings: await view(row), ...(warning ? { warning } : {}) })
+  })
+
+  // Back to separate keys: each job as it was before one key took over (or as it is now, if never), with any jobs
+  // changed before saving on top. A job's key: the one typed, its own for the same provider, else (writing) the one
+  // kept for the provider; photos, search and voice notes then fall back to the writing or kept key by themselves.
+  app.post('/each', can('update', 'Workspace'), zValidator('json', aiEachBody), async (c) => {
+    const jobs = c.req.valid('json')
+    const saved = await getAiSettings(db)
+    const next: AiEachSetup = { ...(saved.eachSetup ?? eachSetupOf(saved)) }
+    const typed: JobKey[] = []
+    const own = (provider: string | null, apiKey: string | null | undefined, same: JobKey) => {
+      if (apiKey) {
+        const k = typedKey(provider, apiKey)
+        typed.push(k)
+        return k
+      }
+      return provider === same.provider ? same : { provider, encrypted: null, hint: null }
+    }
+    if (jobs.writing) {
+      const { provider, model, baseUrl, apiKey } = jobs.writing
+      const k = own(provider, apiKey, {
+        provider: next.provider,
+        encrypted: next.apiKeyEncrypted,
+        hint: next.apiKeyHint,
+      })
+      const encrypted = k.encrypted ?? savedKeyOf(saved, provider)
+      if (provider && provider !== 'custom' && !encrypted) return c.json({ error: 'Writing: paste your API key' }, 400)
+      Object.assign(next, {
+        provider,
+        model: provider ? model : null,
+        baseUrl: provider === 'custom' ? (baseUrl ?? null) : null,
+        apiKeyEncrypted: encrypted,
+        apiKeyHint: k.hint ?? (provider ? (saved.savedKeys[provider]?.hint ?? null) : null),
+      })
+    }
+    if (jobs.photos) {
+      const { provider, model, apiKey } = jobs.photos
+      const k = own(provider, apiKey, {
+        provider: next.photoProvider,
+        encrypted: next.photoKeyEncrypted,
+        hint: next.photoKeyHint,
+      })
+      Object.assign(next, {
+        photoProvider: provider,
+        photoModel: provider ? model : null,
+        photoKeyEncrypted: k.encrypted,
+        photoKeyHint: k.hint,
+      })
+    }
+    if (jobs.search) {
+      const { provider, model, baseUrl, apiKey } = jobs.search
+      const k = own(provider, apiKey, {
+        provider: next.embeddingProvider,
+        encrypted: next.embeddingKeyEncrypted,
+        hint: next.embeddingKeyHint,
+      })
+      Object.assign(next, {
+        embeddingProvider: provider,
+        embeddingModel: provider ? model : null,
+        embeddingBaseUrl: provider === 'custom' ? (baseUrl ?? null) : null,
+        embeddingKeyEncrypted: k.encrypted,
+        embeddingKeyHint: k.hint,
+      })
+    }
+    if (jobs.voice) {
+      const { provider, model, apiKey } = jobs.voice
+      const k = own(provider, apiKey, {
+        provider: next.voiceProvider,
+        encrypted: next.voiceKeyEncrypted,
+        hint: next.voiceKeyHint,
+      })
+      Object.assign(next, {
+        voiceProvider: provider,
+        voiceModel: provider ? model : null,
+        voiceKeyEncrypted: k.encrypted,
+        voiceKeyHint: k.hint,
+      })
+    }
+    if (jobs.decisions) next.decisionsModel = jobs.decisions.model
+    const typesafeKey = jobs.decisions?.typesafeKey
+    if (jobs.decisions && !jobs.decisions.model && !typesafeKey && !saved.checksKeyEncrypted) {
+      return c.json({ error: 'Decisions: paste your TypeSafe key' }, 400)
+    }
+    const savedKeys = keepKeys(
+      saved,
+      { provider: saved.provider, encrypted: saved.apiKeyEncrypted, hint: saved.apiKeyHint },
+      ...typed,
+    )
+    if (next.photoProvider && !photoKeyOf({ ...saved, ...next, savedKeys })) {
+      return c.json({ error: 'Photos: paste your API key' }, 400)
+    }
+    const [row] = await db
+      .update(aiSettings)
+      .set({
+        ...next,
+        savedKeys,
+        ...(typesafeKey
+          ? { checksKeyEncrypted: encryptSecret(typesafeKey), checksKeyHint: typesafeKey.slice(-4) }
+          : {}),
+      })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(await view(row))
   })
 
   // Forgets a kept key. One a job still runs on stays: that job needs moving first.
