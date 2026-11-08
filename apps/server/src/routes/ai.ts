@@ -38,6 +38,7 @@ import {
   messages,
   photoKeyOf,
   requireShopId,
+  savedKeyOf,
   saveAgent,
   saveAiLimit,
   sql,
@@ -100,6 +101,28 @@ const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
   photoKeyHint: row.photoKeyHint,
   photoReady: aiPhotoReady(row),
   modelReady: aiModelReady(row),
+  savedKeys: Object.entries(row.savedKeys).map(([provider, k]) => ({ provider, hint: k.hint })),
+})
+
+type JobKey = { provider: string | null; encrypted: string | null; hint: string | null }
+
+/**
+ * Keeps every key by provider, so switching back to one needs no new paste: the job's current key and a newly
+ * typed one are both added. A custom server's key belongs to its address, so it isn't kept.
+ */
+function keepKeys(saved: AiSettingsRow, ...keys: JobKey[]) {
+  const next = { ...saved.savedKeys }
+  for (const k of keys)
+    if (k.provider && k.provider !== 'custom' && k.encrypted)
+      next[k.provider] = { encrypted: k.encrypted, hint: k.hint ?? '' }
+  return next
+}
+
+/** A typed key, encrypted, as a job stores it. */
+const typedKey = (provider: string | null, key: string): JobKey => ({
+  provider,
+  encrypted: encryptSecret(key),
+  hint: key.slice(-4),
 })
 
 /** Provider errors can be long JSON; the first readable line is enough for the settings page. */
@@ -162,9 +185,18 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.put('/model', can('update', 'Workspace'), zValidator('json', aiModelBody), async (c) => {
     const { provider, model, baseUrl, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
-    // A new provider never inherits the old provider's key, and keys are never read from env: it needs its own.
-    const key = apiKey !== undefined ? apiKey : provider === saved.provider ? undefined : null
-    if (provider && provider !== 'custom' && apiKey === undefined && key === null) {
+    const current: JobKey = { provider: saved.provider, encrypted: saved.apiKeyEncrypted, hint: saved.apiKeyHint }
+    // A new provider never inherits the old provider's key, and keys are never read from env: it takes the key
+    // typed, or the one kept for that provider.
+    const kept = savedKeyOf(saved, provider)
+    const next: JobKey | undefined = apiKey
+      ? typedKey(provider, apiKey)
+      : apiKey === null
+        ? { provider, encrypted: null, hint: null }
+        : provider === saved.provider
+          ? undefined
+          : { provider, encrypted: kept, hint: kept && provider ? (saved.savedKeys[provider]?.hint ?? null) : null }
+    if (provider && provider !== 'custom' && next && !next.encrypted && apiKey === undefined) {
       return c.json({ error: 'Enter the API key for this provider' }, 400)
     }
     const [row] = await db
@@ -173,9 +205,8 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         provider,
         model: provider ? model : null,
         baseUrl: provider === 'custom' ? (baseUrl ?? null) : null,
-        ...(key !== undefined
-          ? { apiKeyEncrypted: key ? encryptSecret(key) : null, apiKeyHint: key ? key.slice(-4) : null }
-          : {}),
+        ...(next ? { apiKeyEncrypted: next.encrypted, apiKeyHint: next.hint } : {}),
+        savedKeys: keepKeys(saved, current, ...(next ? [next] : [])),
       })
       .returning()
     if (!row) throw new Error('ai_settings update failed')
@@ -193,7 +224,11 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       provider,
       model,
       baseUrl: baseUrl ?? null,
-      apiKeyEncrypted: apiKey ? encryptSecret(apiKey) : sameProvider ? saved.apiKeyEncrypted : null,
+      apiKeyEncrypted: apiKey
+        ? encryptSecret(apiKey)
+        : sameProvider
+          ? saved.apiKeyEncrypted
+          : savedKeyOf(saved, provider),
     }
     try {
       const reply = await testModel(await resolveModel(candidate))
@@ -206,16 +241,21 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.put('/voice', can('update', 'Workspace'), zValidator('json', aiVoiceBody), async (c) => {
     const { provider, model, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
-    // Switching provider drops the old provider's key.
-    const key = apiKey ?? (provider === saved.voiceProvider ? undefined : null)
+    const current: JobKey = {
+      provider: saved.voiceProvider,
+      encrypted: saved.voiceKeyEncrypted,
+      hint: saved.voiceKeyHint,
+    }
+    // Switching provider drops the old provider's own key here (it stays kept, as does a typed one); without a
+    // typed key, voice notes use the writing key or the one kept for the provider.
+    const next = apiKey ? typedKey(provider, apiKey) : provider === saved.voiceProvider ? undefined : null
     const [row] = await db
       .update(aiSettings)
       .set({
         voiceProvider: provider,
         voiceModel: provider ? model : null,
-        ...(key !== undefined
-          ? { voiceKeyEncrypted: key ? encryptSecret(key) : null, voiceKeyHint: key ? key.slice(-4) : null }
-          : {}),
+        ...(next !== undefined ? { voiceKeyEncrypted: next?.encrypted ?? null, voiceKeyHint: next?.hint ?? null } : {}),
+        savedKeys: keepKeys(saved, current, ...(next ? [next] : [])),
       })
       .returning()
     if (!row) throw new Error('ai_settings update failed')
@@ -235,7 +275,9 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         ? decryptSecret(saved.voiceKeyEncrypted)
         : saved.provider === provider && saved.apiKeyEncrypted
           ? decryptSecret(saved.apiKeyEncrypted)
-          : undefined)
+          : savedKeyOf(saved, provider)
+            ? decryptSecret(savedKeyOf(saved, provider) as string)
+            : undefined)
     if (!key) return c.json({ ok: false, error: 'Enter an API key' })
     try {
       await transcribeWith(provider, model ?? '', key, silentWav())
@@ -249,17 +291,28 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   app.put('/embedding', can('update', 'Workspace'), zValidator('json', aiEmbeddingBody), async (c) => {
     const { provider, model, baseUrl, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
-    // A new provider never inherits the old provider's key.
-    const key = apiKey !== undefined ? apiKey : provider === saved.embeddingProvider ? undefined : null
+    const current: JobKey = {
+      provider: saved.embeddingProvider,
+      encrypted: saved.embeddingKeyEncrypted,
+      hint: saved.embeddingKeyHint,
+    }
+    // A new provider never inherits the old provider's own key; without a typed one, search uses the writing key
+    // or the one kept for the provider.
+    const next = apiKey
+      ? typedKey(provider, apiKey)
+      : apiKey === null || provider !== saved.embeddingProvider
+        ? null
+        : undefined
     const [row] = await db
       .update(aiSettings)
       .set({
         embeddingProvider: provider,
         embeddingModel: provider ? model : null,
         embeddingBaseUrl: provider === 'custom' ? (baseUrl ?? null) : null,
-        ...(key !== undefined
-          ? { embeddingKeyEncrypted: key ? encryptSecret(key) : null, embeddingKeyHint: key ? key.slice(-4) : null }
+        ...(next !== undefined
+          ? { embeddingKeyEncrypted: next?.encrypted ?? null, embeddingKeyHint: next?.hint ?? null }
           : {}),
+        savedKeys: keepKeys(saved, current, ...(next ? [next] : [])),
       })
       .returning()
     if (!row) throw new Error('ai_settings update failed')
@@ -298,8 +351,9 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!preset) return c.json({ ok: false, error: 'Pick a provider' }, 400)
     // Changing only the models keeps the key already saved for this service.
     const saved = await getAiSettings(db)
-    const apiKey =
-      typed ?? (saved.provider === provider && saved.apiKeyEncrypted ? decryptSecret(saved.apiKeyEncrypted) : null)
+    const stored =
+      saved.provider === provider && saved.apiKeyEncrypted ? saved.apiKeyEncrypted : savedKeyOf(saved, provider)
+    const apiKey = typed ?? (stored ? decryptSecret(stored) : null)
     if (!apiKey) return c.json({ ok: false, error: 'Paste your key' })
     const chosen = {
       writing: models?.writing ?? preset.writing,
@@ -346,6 +400,15 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         embeddingBaseUrl: null,
         embeddingKeyEncrypted: null,
         embeddingKeyHint: null,
+        // Every key these jobs had stays kept, so moving back to one of their providers needs no new paste.
+        savedKeys: keepKeys(
+          saved,
+          { provider: saved.voiceProvider, encrypted: saved.voiceKeyEncrypted, hint: saved.voiceKeyHint },
+          { provider: saved.embeddingProvider, encrypted: saved.embeddingKeyEncrypted, hint: saved.embeddingKeyHint },
+          { provider: saved.photoProvider, encrypted: saved.photoKeyEncrypted, hint: saved.photoKeyHint },
+          { provider: saved.provider, encrypted: saved.apiKeyEncrypted, hint: saved.apiKeyHint },
+          typedKey(provider, apiKey),
+        ),
         ...(voiceWorks
           ? {
               voiceProvider: provider as VoiceProviderId,
@@ -366,20 +429,43 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json({ ok: true, settings: await view(row), ...(warning ? { warning } : {}) })
   })
 
+  // Forgets a kept key. One a job still runs on stays: that job needs moving first.
+  app.delete('/keys/:provider', can('update', 'Workspace'), async (c) => {
+    const provider = c.req.param('provider')
+    const saved = await getAiSettings(db)
+    const inUse = [saved.provider, saved.photoProvider, saved.voiceProvider, saved.embeddingProvider].includes(
+      provider as never,
+    )
+    if (inUse) return c.json({ error: 'A model still uses this key' }, 400)
+    const [row] = await db
+      .update(aiSettings)
+      .set({ savedKeys: sql`${aiSettings.savedKeys} - ${provider}::text` })
+      .returning()
+    if (!row) throw new Error('ai_settings update failed')
+    clearAiSettingsCache()
+    return c.json(await view(row))
+  })
+
   // Photos: the vision model. A key typed here is saved; otherwise a saved key of the same provider is reused.
   app.put('/photos', can('update', 'Workspace'), zValidator('json', aiPhotoBody), async (c) => {
     const { provider, model, apiKey } = c.req.valid('json')
     const saved = await getAiSettings(db)
-    const ownKey = apiKey
-      ? { photoKeyEncrypted: encryptSecret(apiKey), photoKeyHint: apiKey.slice(-4) }
+    const typed = apiKey ? typedKey(provider, apiKey) : undefined
+    const ownKey = typed
+      ? { photoKeyEncrypted: typed.encrypted, photoKeyHint: typed.hint }
       : provider === saved.photoProvider
         ? {}
         : { photoKeyEncrypted: null, photoKeyHint: null }
-    const next = { ...saved, photoProvider: provider, photoModel: provider ? model : null, ...ownKey }
+    const savedKeys = keepKeys(
+      saved,
+      { provider: saved.photoProvider, encrypted: saved.photoKeyEncrypted, hint: saved.photoKeyHint },
+      ...(typed ? [typed] : []),
+    )
+    const next = { ...saved, photoProvider: provider, photoModel: provider ? model : null, ...ownKey, savedKeys }
     if (provider && !photoKeyOf(next)) return c.json({ error: 'Paste your API key' }, 400)
     const [row] = await db
       .update(aiSettings)
-      .set({ photoProvider: next.photoProvider, photoModel: next.photoModel, ...ownKey })
+      .set({ photoProvider: next.photoProvider, photoModel: next.photoModel, ...ownKey, savedKeys })
       .returning()
     if (!row) throw new Error('ai_settings update failed')
     clearAiSettingsCache()

@@ -88,6 +88,7 @@ export {
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
 export { putInSandbox, runInSandbox, sandboxHealth } from './sandbox.ts'
 export { proposeSetup } from './setup.ts'
+export { suggestSkillChecks } from './skill-checks.ts'
 export { handOver } from './tools.ts'
 export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
 export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
@@ -96,6 +97,7 @@ export { decideWithJev } from './triage/jev.ts'
 import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
+import { type CheckChat, checkChat } from './skill-checks.ts'
 import type { AgentContext, ReplyCards, ReplyPhotos } from './tools.ts'
 
 let instance: Mastra | undefined
@@ -107,6 +109,9 @@ const modelCheckAgent = new Agent({
   name: 'Model check',
   instructions: 'Reply with the single word OK.',
   model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+  // Gateways hold the model's whole output limit against the balance; a small cap lets a low balance pass the check.
+  // Room for a thinking model's reasoning before its "OK".
+  defaultOptions: { modelSettings: { maxOutputTokens: 1000 } },
 })
 
 /**
@@ -554,10 +559,12 @@ export async function streamShopAssistantChat(
  * AI picks are filled in as it runs, for the route to send once the stream ends.
  */
 export async function streamTestReply(history: ChatTurn[]) {
-  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos }>()
+  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos; chat: CheckChat }>()
   const photos: ReplyPhotos = []
   requestContext.set('test', true)
   requestContext.set('photos', photos)
+  // For skill checks: the chat isn't in the messages table.
+  requestContext.set('chat', checkChat(history))
   const stream = await getMastra().getAgentById('sales-draft').stream(history, { requestContext })
   return { stream, photos }
 }

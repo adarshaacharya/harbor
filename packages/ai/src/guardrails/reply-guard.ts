@@ -20,7 +20,7 @@ const FLAG_FROM = 0.5
  * Tools whose answers are the shop's own decisions (an offer, a fee, a code, a checkout total, its return rules and
  * whether a return was accepted, an order confirmed or cancelled), said as given.
  */
-const SHOP_DECIDED = new Set([
+const SHOP_DECIDED_IDS = [
   'offer-price',
   'delivery-fee',
   'check-coupon',
@@ -29,9 +29,14 @@ const SHOP_DECIDED = new Set([
   'start-return',
   'confirm-order',
   'cancel-order',
-])
+  'change-order',
+]
+/** Steps name a tool by its key in the agent's tool list (`offerPriceTool`), so both forms count. */
+const SHOP_DECIDED = new Set(
+  SHOP_DECIDED_IDS.flatMap((id) => [id, `${id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())}Tool`]),
+)
 
-function toolFacts(steps: unknown[]) {
+export function toolFacts(steps: unknown[]) {
   const facts: string[] = []
   const approved: string[] = []
   // Only what tools returned (never what the AI passed in): Mastra's chunks carry it as payload.result, the

@@ -5,6 +5,7 @@ import {
   and,
   approvals,
   cancelOrder,
+  changeOrder,
   confirmOrder,
   conversations,
   type Db,
@@ -16,6 +17,7 @@ import {
   logAiActivity,
   markOrderPaid,
   messages,
+  type OrderChange,
   OrderError,
   ownerQuestions,
   type Queue,
@@ -107,10 +109,31 @@ export async function decideApproval(
 
   // The agent asked to confirm or cancel a customer's order: done as the teammate who approved it.
   if (item.kind === 'order_change') {
-    const p = item.payload as { orderId: string; action: 'confirm' | 'cancel'; reason?: string }
+    const p = item.payload as {
+      orderId: string
+      action: 'confirm' | 'cancel' | 'change'
+      reason?: string
+      change?: OrderChange
+    }
     try {
       const order = await getOrder(db, p.orderId)
       if (!order) throw new ApprovalError('That order is gone')
+      // A change is checked again against stock and prices now: things move while a card waits.
+      if (p.action === 'change' && p.change) {
+        const plan = await changeOrder(db, p.orderId, teammate, p.change)
+        const money = (n: number) => formatMoney(n, plan.currency)
+        await sendAiMessage(db, queue, {
+          conversationId: item.conversationId,
+          text: `Your order #${plan.number} is updated: ${plan.changes.join('; ')}.${
+            plan.refundOwed
+              ? ` ${money(plan.refundOwed)} will come back to you; a teammate will send it.`
+              : plan.balanceDue
+                ? ` ${money(plan.balanceDue)} is still to pay.`
+                : ''
+          }`,
+        })
+        return plan.refundOwed ? `Order changed; send back ${money(plan.refundOwed)}` : 'Order changed'
+      }
       if (p.action === 'confirm') {
         const deliveryFee = order.deliveryFeeRule
           ? order.deliveryFee

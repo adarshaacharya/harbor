@@ -57,6 +57,7 @@ import type {
   ShopEventData,
   ShopEventType,
   ShopPage,
+  SkillCheck,
   TemplateComponent,
   VoiceProviderId,
 } from '@omni/shared'
@@ -777,6 +778,11 @@ export const aiSettings = pgTable('ai_settings', {
   /** TypeSafe key for the quick checks (Jev) run on each customer message; optional. */
   checksKeyEncrypted: text('checks_key_encrypted'),
   checksKeyHint: text('checks_key_hint'),
+  /**
+   * Every key pasted for a job, by provider (encrypted like the rest), so switching back to a provider needs no
+   * new paste and jobs on that provider keep working. Not a custom server's key, which belongs to its address.
+   */
+  savedKeys: jsonb('saved_keys').$type<Record<string, { encrypted: string; hint: string }>>().notNull().default({}),
   /** A model on the writing provider's key that runs decisions instead of Jev; null means Jev when its key is saved, else the writing model. */
   decisionsModel: text('decisions_model'),
   /** Ready-made routines already added to this shop, so each is added once (deleted ones stay deleted). */
@@ -1036,6 +1042,8 @@ export const playbooks = pgTable('playbooks', {
   agents: text('agents').array().$type<AgentId[]>().notNull().default(sql`'{sales}'::text[]`),
   /** 'ai' for skills the AI learned (approved by a teammate on the Skills page). */
   source: text('source').$type<'user' | 'ai'>().notNull().default('user'),
+  /** What must have happened in the chat before the AI takes an action, checked in code before the tool runs. */
+  checks: jsonb('checks').$type<SkillCheck[]>().notNull().default([]),
   ...timestamps,
 })
 

@@ -135,8 +135,10 @@ import type {
   ShopSummary,
   ShopTeammate,
   SignIn,
+  SkillCheck,
   SocialCommentItem,
   SocialPost,
+  SuggestChecksBody,
   SystemCheck,
   TablePage,
   TableQueryInput,
@@ -898,6 +900,9 @@ export const playbooksQuery = queryOptions({
 export const savePlaybook = (body: PlaybookBody, id?: string) =>
   request<Playbook>(id ? `/playbooks/${id}` : '/playbooks', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
 
+export const suggestSkillChecks = (skill: SuggestChecksBody) =>
+  request<{ checks: SkillCheck[] }>('/playbooks/suggest-checks', { method: 'POST', body: JSON.stringify(skill) })
+
 export const deletePlaybook = (id: string) => request<{ ok: true }>(`/playbooks/${id}`, { method: 'DELETE' })
 
 export const playbookVersionsQuery = (id: string) =>
@@ -956,6 +961,10 @@ export const saveAiVoice = (body: AiVoiceBody) =>
 
 export const testAiVoice = (body: AiVoiceBody) =>
   request<{ ok: true } | { ok: false; error: string }>('/ai/voice/test', { method: 'POST', body: JSON.stringify(body) })
+
+/** Forgets a key kept for a provider no model uses any more. */
+export const forgetAiKey = (provider: string) =>
+  request<AiSettings>(`/ai/keys/${encodeURIComponent(provider)}`, { method: 'DELETE' })
 
 export const saveAiPhotos = (body: AiPhotoBody) =>
   request<AiSettings>('/ai/photos', { method: 'PUT', body: JSON.stringify(body) })

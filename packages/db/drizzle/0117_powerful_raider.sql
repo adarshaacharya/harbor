@@ -1,0 +1,2 @@
+ALTER TABLE "playbooks" ADD COLUMN "checks" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+COMMENT ON COLUMN public.playbooks.checks IS 'What must have happened in the chat before the AI takes an action, as [{action, needs[]}]: action is the tool (place-order, confirm-order, change-order, send-payment-link, start-return, request-refund), needs are plain-word lines checked against the chat before it runs.';

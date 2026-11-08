@@ -1,8 +1,11 @@
 import { createTool } from '@mastra/core/tools'
 import {
+  aiOrderChanges,
   and,
   cancelOrder,
+  changeOrder,
   confirmOrder,
+  desc,
   eq,
   getAiSettings,
   getDb,
@@ -10,13 +13,20 @@ import {
   getWorkspace,
   logAiActivity,
   markDelivered,
+  messages,
+  notifyTeam,
+  type OrderChange,
+  type OrderChangePlan,
   OrderError,
+  orderItems,
   orders,
+  previewOrderChange,
   requestApproval,
 } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { formatMoney, phoneProblem } from '@omni/shared'
 import { z } from 'zod'
 import { judge } from './guardrails/second-opinion.ts'
+import { deliveryDoubt } from './tools.ts'
 
 /**
  * The Sales agent moving a customer's own order on: confirming it, cancelling it, or noting that it arrived. When
@@ -226,5 +236,179 @@ export const markDeliveredTool = createTool({
       throw err
     }
     return { ok: true, status: 'delivered', note: `Noted that order #${orderNumber} arrived.` }
+  },
+})
+
+/** The AI changes an order this many times; the next change goes to the team (a loop, or a customer who can't decide). */
+const MAX_AI_CHANGES = 3
+
+/** The last few messages of the chat, oldest first, so the check sees what the AI asked and what the customer said. */
+async function recentChat(conversationId: string) {
+  const rows = await getDb()
+    .select({ from: messages.senderType, text: messages.content })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.isPrivate, false)))
+    .orderBy(desc(messages.createdAt))
+    .limit(4)
+  return rows.reverse().map((m) => ({ from: m.from === 'contact' ? 'customer' : 'shop', text: m.text.slice(0, 400) }))
+}
+
+const planText = (plan: OrderChangePlan) => plan.changes.join('; ')
+
+export const changeOrderTool = createTool({
+  id: 'change-order',
+  description:
+    'Change one of this customer’s orders already placed and not yet sent: swap a size or colour, change how many, ' +
+    'add or remove items (send the whole new item list), change the address, phone or name, or switch to cash on ' +
+    'delivery. When the address changes, send the delivery charge for the new address from the shop’s delivery ' +
+    'details. First call it to see what would change, tell the customer exactly that (new items, new total) and ask ' +
+    'them to confirm; call it again once they say yes. It tells you whether it changed or is waiting for the team; ' +
+    'never say changed unless it says so.',
+  inputSchema: z.object({
+    orderNumber: z.number().int().min(1),
+    items: z
+      .array(
+        z.object({
+          variantId: z.string().describe('variantId from search-products'),
+          quantity: z.number().int().min(1).max(99),
+        }),
+      )
+      .min(1)
+      .max(20)
+      .optional()
+      .describe('The whole new item list, only when items change'),
+    customerName: z.string().max(200).optional(),
+    phone: z.string().max(40).optional(),
+    address: z.string().max(300).optional(),
+    city: z.string().max(80).optional(),
+    paysOnDelivery: z.boolean().optional().describe('true to pay cash on delivery, false to pay first'),
+    deliveryFee: z.number().min(0).optional().describe('The charge for the new address, when it changes'),
+    deliveryRule: z.string().max(120).optional().describe('Which delivery rule gave that charge'),
+  }),
+  outputSchema: result.extend({ changes: z.array(z.string()).optional() }),
+  execute: async (input, context) => {
+    if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
+    const db = getDb()
+    const order = await ownOrder(context, input.orderNumber)
+    if (!order) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const conversationId = fromContext(context, 'conversationId')
+    const { orderNumber, deliveryFee, deliveryRule, ...fields } = input
+    const addressChanged =
+      (fields.address !== undefined && fields.address !== order.address) ||
+      (fields.city !== undefined && fields.city !== order.city)
+    if (addressChanged && deliveryFee === undefined)
+      return {
+        ok: false,
+        note: 'The address changes, so work out the delivery charge for the new address from the shop’s delivery details and send it.',
+      }
+    if (fields.phone) {
+      const wrong = phoneProblem(fields.phone, (await getWorkspace(db)).country)
+      if (wrong) return { ok: false, note: wrong }
+    }
+    const change: OrderChange = {
+      ...fields,
+      ...(deliveryFee !== undefined
+        ? { delivery: { fee: deliveryFee, rule: deliveryRule?.trim() || 'From the delivery details' } }
+        : {}),
+    }
+    if (change.delivery) {
+      const items =
+        change.items ??
+        (await db.select().from(orderItems).where(eq(orderItems.orderId, order.id))).flatMap((l) =>
+          l.variantId ? [{ variantId: l.variantId, quantity: l.quantity }] : [],
+        )
+      const doubt = await deliveryDoubt(db, change.delivery, items, [
+        change.address ?? order.address ?? undefined,
+        change.city ?? order.city ?? undefined,
+      ])
+      if (doubt) return { ok: false, note: doubt }
+    }
+
+    let plan: OrderChangePlan
+    try {
+      plan = await previewOrderChange(db, order.id, change)
+    } catch (err) {
+      if (err instanceof OrderError)
+        return { ok: false, note: `${err.message}. Tell the customer a teammate will help.` }
+      throw err
+    }
+    if (plan.changes.length === 0) return { ok: false, note: 'Nothing would change.' }
+    if ((await aiOrderChanges(db, order.id)) >= MAX_AI_CHANGES)
+      return {
+        ok: false,
+        note: `Order #${orderNumber} has been changed ${MAX_AI_CHANGES} times; hand over so a teammate can help.`,
+      }
+
+    // The customer agrees to exactly this change first: judged from the chat, not taken from the agent's word.
+    const agreed = await judge(
+      {
+        instructions: 'Has the customer agreed to exactly this change to their order?',
+        criteria: {
+          true: 'Their latest message says yes to this change (in any words or language) after seeing it, or asks for exactly this change with nothing left to settle.',
+          false: 'They have not seen it yet, said no, want something different or more, or are unsure.',
+        },
+      },
+      { change: plan.changes, chat: await recentChat(conversationId) },
+      'order-change',
+    ).catch(() => false)
+    const money = (n: number) => formatMoney(n, plan.currency)
+    const owed = plan.refundOwed
+      ? ` ${money(plan.refundOwed)} of what they paid goes back to them (the team does that).`
+      : plan.balanceDue
+        ? ` ${money(plan.balanceDue)} is still to pay.`
+        : ''
+    if (!agreed)
+      return {
+        ok: false,
+        status: 'needs the customer’s yes',
+        changes: plan.changes,
+        total: money(plan.total),
+        note: `Not changed yet. Tell the customer exactly this and ask them to confirm: ${planText(plan)}.${owed}`,
+      }
+
+    // Money going back is always the owner's; otherwise the shop's "Confirming and cancelling orders" setting.
+    if (plan.refundOwed > 0 || (await getPermissions(db)).orderChanges !== 'auto') {
+      await requestApproval(db, {
+        kind: 'order_change',
+        conversationId,
+        summary: `Change order #${orderNumber}: ${planText(plan)}${plan.refundOwed ? ` · refund ${money(plan.refundOwed)}` : ''}`,
+        payload: { orderId: order.id, action: 'change', change },
+      })
+      return {
+        ok: true,
+        status: 'waiting for the team',
+        changes: plan.changes,
+        total: money(plan.total),
+        note: 'Sent to the team. Tell the customer a teammate will update the order shortly.',
+      }
+    }
+    try {
+      await changeOrder(db, order.id, AGENT, change)
+    } catch (err) {
+      if (err instanceof OrderError)
+        return { ok: false, note: `${err.message}. Tell the customer a teammate will check.` }
+      throw err
+    }
+    await logAiActivity(db, {
+      conversationId,
+      kind: 'order_changed',
+      summary: `Changed order #${orderNumber}: ${planText(plan)}`,
+    })
+    // A confirmed order may already be packed: the team hears about it.
+    if (plan.status === 'confirmed')
+      await notifyTeam(db, {
+        kind: 'order',
+        conversationId,
+        orderId: order.id,
+        actorType: 'ai',
+        body: `Order #${orderNumber} changed after confirming: ${planText(plan)}`,
+      })
+    return {
+      ok: true,
+      status: 'changed',
+      changes: plan.changes,
+      total: money(plan.total),
+      note: `Order #${orderNumber} is changed.${owed}`,
+    }
   },
 })

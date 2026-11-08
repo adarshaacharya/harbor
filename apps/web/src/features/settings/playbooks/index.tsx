@@ -1,4 +1,5 @@
-import { type AgentId, type Playbook, type PlaybookBody, playbookBody } from '@omni/shared'
+import { type AgentId, type Playbook, type PlaybookBody, playbookBody, SKILL_CHECK_ACTIONS } from '@omni/shared'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -26,10 +27,11 @@ import { deletePlaybook, playbooksQuery, savePlaybook } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
+import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
 import { SkillHistory } from './history'
 
 /** Starting points; the owner edits names to match their own team. */
-const EXAMPLES: Omit<PlaybookBody, 'enabled' | 'agents'>[] = [
+const EXAMPLES: Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'>[] = [
   {
     name: 'Bargaining',
     trigger: 'The customer asks for a lower price, a discount, or a better deal on an item.',
@@ -235,6 +237,7 @@ export function PlaybookRow({
     onError: (err) => toast.error(err.message),
   })
   const enabled = toggle.isPending ? Boolean(toggle.variables) : playbook.enabled
+  const checkCount = playbook.checks.reduce((n, c) => n + c.needs.length, 0)
 
   return (
     <div className={cn('flex items-start gap-3 border-b px-4 py-3.5 last:border-b-0', !enabled && 'bg-muted/40')}>
@@ -256,6 +259,7 @@ export function PlaybookRow({
           {playbook.runs.total
             ? `Followed ${playbook.runs.last7d} times this week · last ${formatDistanceToNowStrict(new Date(playbook.runs.lastAt ?? Date.now()), { addSuffix: true })}`
             : 'Not used yet'}
+          {checkCount > 0 && ` · ${checkCount} ${checkCount === 1 ? 'check' : 'checks'}`}
           {!agent && (
             <>
               {' · '}
@@ -309,7 +313,7 @@ export function PlaybookRow({
   )
 }
 
-type Editing = Playbook | Omit<PlaybookBody, 'enabled' | 'agents'> | 'new' | null
+type Editing = Playbook | Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'> | 'new' | null
 
 /** A skill as an agent's page shows it: the whole thing, read-only, with the way to the library to edit it. */
 function SkillSheet({
@@ -345,6 +349,18 @@ function SkillSheet({
             </SheetHeader>
             <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4 text-[13px]">
               <p className="whitespace-pre-wrap leading-relaxed">{playbook.instructions}</p>
+              {playbook.checks.map((c) => (
+                <div key={c.action} className="flex flex-col gap-1">
+                  <span className="font-medium text-foreground">
+                    Before the AI can {SKILL_CHECK_ACTIONS[c.action].toLowerCase()}
+                  </span>
+                  <ul className="list-disc ps-5 text-muted-foreground">
+                    {c.needs.map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <SkillHistory playbookId={playbook.id} canEdit={canEdit} />
               <dl className="flex flex-col gap-1.5 text-muted-foreground">
                 <div className="flex gap-2">
@@ -428,6 +444,7 @@ function PlaybookForm({
   const { agents: allAgents, nameOf } = useAgents()
   const existing = typeof value === 'object' && 'id' in value ? value : undefined
   const [agents, setAgents] = useState<AgentId[]>(existing?.agents ?? [agent ?? 'sales'])
+  const [checks, setChecks] = useState<DraftCheck[]>(toDraft(existing?.checks ?? []))
   // Opened from one agent's page: the other agents this skill reaches.
   const shared = agent && existing ? existing.agents.filter((a) => a !== agent) : []
   const start = typeof value === 'object' ? value : { name: '', trigger: '', instructions: '' }
@@ -449,8 +466,10 @@ function PlaybookForm({
         instructions: value.instructions.trim(),
         enabled: existing?.enabled ?? true,
         agents,
+        checks: fromDraft(checks),
       }),
   })
+  const words = useStore(form.store, (s) => s.values)
 
   return (
     <form.AppForm>
@@ -499,6 +518,8 @@ function PlaybookForm({
             </div>
           ))}
         </fieldset>
+        {/* Checked before the sales agent's actions, so only offered when it uses the skill. */}
+        {agents.includes('sales') && <SkillChecks value={checks} onChange={setChecks} skill={words} />}
         {existing && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
         <form.FormError error={save.error} />
         <DialogFooter>

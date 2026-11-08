@@ -51,7 +51,9 @@
     "eval:webhooks": "tsx --env-file-if-exists=../../.env evals/webhooks/run.ts",
     "eval:undo": "tsx --env-file-if-exists=../../.env evals/undo/run.ts",
     "eval:memory-tidy": "tsx --env-file-if-exists=../../.env evals/memory-tidy/run.ts",
-    "eval:routine-skips": "tsx --env-file-if-exists=../../.env evals/routine-skips/run.ts"
+    "eval:routine-skips": "tsx --env-file-if-exists=../../.env evals/routine-skips/run.ts",
+    "eval:order-changes": "tsx --env-file-if-exists=../../.env evals/order-changes/run.ts",
+    "eval:skill-checks": "tsx --env-file-if-exists=../../.env evals/skill-checks/run.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

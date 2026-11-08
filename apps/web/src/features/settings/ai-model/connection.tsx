@@ -1,7 +1,7 @@
 import type { AiSettings } from '@omni/shared'
 import { useState } from 'react'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { ModelList } from './model-list'
+import { ModelList, SavedKeys } from './model-list'
 import { OneKeyConnect, OneKeyPanel, oneKeyService } from './one-key'
 
 type Mode = 'one' | 'each'
@@ -62,6 +62,8 @@ export function AiConnection({ settings, canEdit }: { settings: AiSettings; canE
       {mode === 'each' && (
         <ModelList settings={settings} jobs={['writing', 'photos', 'decisions', 'search', 'voice']} />
       )}
+
+      {settings.savedKeys.length > 0 && <SavedKeys settings={settings} canEdit={canEdit} />}
     </div>
   )
 }

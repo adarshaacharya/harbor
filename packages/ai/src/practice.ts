@@ -4,6 +4,7 @@ import { PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '
 import { getMastra } from './index.ts'
 import { helper, judgeChat } from './judge.ts'
 import { catalogueLines, getShopContext, policyLines } from './shop-context.ts'
+import { type CheckChat, checkChat } from './skill-checks.ts'
 
 /**
  * Practice chats: an AI plays a kind of customer (a bargainer, an upset buyer, a trickster…) against the shop's
@@ -49,9 +50,10 @@ export async function runPracticeChat(personaId: PracticePersonaId): Promise<Pra
     turns.push({ from: 'customer', text: said })
     history.push({ role: 'user', content: said })
 
-    const rc = new RequestContext<{ test: boolean; photos: unknown[] }>()
+    const rc = new RequestContext<{ test: boolean; photos: unknown[]; chat: CheckChat }>()
     rc.set('test', true)
     rc.set('photos', [])
+    rc.set('chat', checkChat(history))
     let text = ''
     let tools: string[] = []
     try {

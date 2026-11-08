@@ -1523,7 +1523,7 @@ export const AI_PROVIDERS = [
   {
     id: 'deepseek',
     label: 'DeepSeek',
-    models: ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'],
+    models: ['deepseek-flash', 'deepseek-v4-pro'],
     keyUrl: 'https://platform.deepseek.com/api_keys',
   },
   {
@@ -1548,7 +1548,7 @@ export const AI_PROVIDERS = [
     id: 'openrouter',
     label: 'OpenRouter',
     models: [
-      'deepseek/deepseek-v4-flash',
+      'deepseek/deepseek-v4.1-flash',
       'deepseek/deepseek-v4-pro',
       'openai/gpt-5.4-mini',
       'openai/gpt-5.4',
@@ -1562,7 +1562,7 @@ export const AI_PROVIDERS = [
     id: 'vercel',
     label: 'Vercel AI Gateway',
     models: [
-      'deepseek/deepseek-v4-flash',
+      'deepseek/deepseek-v4.1-flash',
       'deepseek/deepseek-v4-pro',
       'openai/gpt-5.4-mini',
       'openai/gpt-5.4',
@@ -1571,6 +1571,13 @@ export const AI_PROVIDERS = [
       'anthropic/claude-sonnet-5.5',
     ],
     keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
+  },
+  {
+    // Free with a rate limit, but NVIDIA's trial terms rule out live use: for trying things out and evals.
+    id: 'nvidia',
+    label: 'NVIDIA (free, testing only)',
+    models: ['deepseek-ai/deepseek-v4.1-flash'],
+    keyUrl: 'https://build.nvidia.com/settings/api-keys',
   },
   {
     id: 'groq',
@@ -1624,6 +1631,8 @@ export type AiSettings = {
   checksKeyHint: string | null
   /** The model that runs decisions on the writing provider's key; null means Jev (with its key) or the writing model. */
   decisionsModel: string | null
+  /** Keys kept by provider (last four characters only), so switching back needs no new paste. */
+  savedKeys: { provider: string; hint: string }[]
 }
 
 /** Embedding models for search by meaning, through Mastra's embedding router. */
@@ -2265,16 +2274,45 @@ export type Playbook = {
   agents: AgentId[]
   /** Written by the team, or learned by the AI and approved. */
   source: 'user' | 'ai'
+  /** What must have happened in the chat before the AI may take an action. */
+  checks: SkillCheck[]
   runs: { total: number; last7d: number; lastAt: string | null }
 }
+
+/** Actions a skill can hold back until its "must happen before" lines are done, by the tool that does each. */
+export const SKILL_CHECK_ACTIONS = {
+  'place-order': 'Place order',
+  'confirm-order': 'Confirm order',
+  'change-order': 'Change order',
+  'send-payment-link': 'Send payment link',
+  'start-return': 'Start return',
+  'request-refund': 'Ask for refund',
+} as const
+export type SkillCheckAction = keyof typeof SKILL_CHECK_ACTIONS
+export const skillCheck = z.object({
+  action: z.enum(Object.keys(SKILL_CHECK_ACTIONS) as [SkillCheckAction, ...SkillCheckAction[]]),
+  /** Each in plain words: "Customer confirmed the delivery address". */
+  needs: z.array(z.string().trim().min(3).max(200)).min(1).max(6),
+})
+export type SkillCheck = z.infer<typeof skillCheck>
+
 export const playbookBody = z.object({
   name: z.string().trim().min(1).max(80),
   trigger: z.string().trim().min(3).max(500),
   instructions: z.string().trim().min(3).max(1500),
   enabled: z.boolean(),
   agents: z.array(z.string().min(1).max(60)).max(20).default(['sales']),
+  checks: z
+    .array(skillCheck)
+    .max(Object.keys(SKILL_CHECK_ACTIONS).length)
+    .refine((list) => new Set(list.map((c) => c.action)).size === list.length, 'Each action once')
+    .default([]),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
+
+/** The skill's words, for the AI to suggest its "must happen before" lines from. */
+export const suggestChecksBody = playbookBody.pick({ name: true, trigger: true, instructions: true })
+export type SuggestChecksBody = z.infer<typeof suggestChecksBody>
 
 /** One saved version of a skill, newest first; `runs` is how often the AI followed it while it was current. */
 export type PlaybookVersion = {
@@ -2924,6 +2962,8 @@ export const HANDOVER_KINDS = [
   'order-check',
   /** The chat used its AI budget for the day (a stuck loop or an abusive chat can't run up the bill). */
   'chat-limit',
+  /** The AI tried the same action 3 times without what a skill needs first. */
+  'stuck',
 ] as const
 export type HandoverKind = (typeof HANDOVER_KINDS)[number]
 
@@ -3555,7 +3595,7 @@ export const AI_QUICK_SETUPS = [
     label: 'OpenRouter',
     note: 'One key for everything. About 5% extra.',
     keyUrl: 'https://openrouter.ai/keys',
-    writing: 'deepseek/deepseek-v4-flash',
+    writing: 'deepseek/deepseek-v4.1-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
     /** The gateway serves TypeSafe's Jev on the same key. */
@@ -3567,7 +3607,7 @@ export const AI_QUICK_SETUPS = [
     label: 'Vercel AI Gateway',
     note: 'One key for everything, no extra fee. Needs a Vercel account.',
     keyUrl: 'https://vercel.com/docs/ai-gateway/authentication-and-byok#api-key',
-    writing: 'deepseek/deepseek-v4-flash',
+    writing: 'deepseek/deepseek-v4.1-flash',
     photos: 'openai/gpt-5.4-mini',
     search: 'openai/text-embedding-3-small',
     decisions: GATEWAY_JEV.vercel ?? null,
@@ -3940,6 +3980,7 @@ export const HANDOVER_LABELS: Record<HandoverKind, string> = {
   'approval-expired': 'Draft not approved in time',
   'order-check': 'Order lookup failed',
   'chat-limit': 'Chat reached its daily AI budget',
+  stuck: 'Stuck on a skill step',
 }
 
 /** One line of the shop's security log. */

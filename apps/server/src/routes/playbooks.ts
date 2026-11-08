@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
+import { suggestSkillChecks } from '@omni/ai'
 import { asc, type Db, eq, playbookHistory, playbooks, restorePlaybookVersion, sql } from '@omni/db'
-import { type Playbook, playbookBody } from '@omni/shared'
+import { type Playbook, playbookBody, suggestChecksBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -15,6 +16,7 @@ const toItem = (row: typeof playbooks.$inferSelect, s?: Stats): Playbook => ({
   enabled: row.enabled,
   agents: row.agents,
   source: row.source,
+  checks: row.checks,
   runs: { total: s?.total ?? 0, last7d: s?.last7d ?? 0, lastAt: s?.last_at ? new Date(s.last_at).toISOString() : null },
 })
 
@@ -48,6 +50,11 @@ export function playbookRoutes({ db }: { db: Db }) {
     if (!row) return c.json({ error: 'Playbook not found' }, 404)
     return c.json(toItem(row))
   })
+
+  // The skill's "must happen before" lines, drafted from its words for the owner to keep or drop.
+  app.post('/suggest-checks', can('update', 'Workspace'), zValidator('json', suggestChecksBody), async (c) =>
+    c.json({ checks: await suggestSkillChecks(c.req.valid('json')) }),
+  )
 
   app.get('/:id/versions', can('read', 'Workspace'), async (c) => c.json(await playbookHistory(db, c.req.param('id'))))
 

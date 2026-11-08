@@ -7,9 +7,11 @@
  */
 import { getDb, inShop, playbooks, sql } from '@omni/db'
 import type { SetupAnswers, SetupProposal } from '@omni/shared'
-import { isPrivate } from '../../src/agent-memory.ts'
 import { proposeSetup, ROUTINE_TEMPLATES } from '../../src/index.ts'
 import { recordEval } from '../lib.ts'
+
+// After the package entry: agent-memory loaded first hits the routine agent's import loop.
+const { isPrivate } = await import('../../src/agent-memory.ts')
 
 type Case = { id: string; answers: SetupAnswers; check?: (p: SetupProposal) => string | null }
 

@@ -820,6 +820,20 @@
       "when": 1793978674382,
       "tag": "0116_strange_the_hood",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1794064509837,
+      "tag": "0117_powerful_raider",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1794110686392,
+      "tag": "0118_certain_devos",
+      "breakpoints": true
     }
   ]
 }

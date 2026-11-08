@@ -96,6 +96,17 @@ await inShop(shops[0].id, async () => {
   if (!key) throw new Error('No TypeSafe key')
   const judged = cases
   console.log(`# Guardrails eval · ${cases.length} cases`)
+  // A run names tools by their key in the agent's list; a shop-approved price must still count as approved.
+  // Through the package entry: reply-guard alone first hits the sales agent's import loop.
+  await import('../../src/index.ts')
+  const { toolFacts } = await import('../../src/guardrails/reply-guard.ts')
+  const { approved } = toolFacts([
+    { toolResults: [{ payload: { toolName: 'offerPriceTool', result: { price: 2200 } } }] },
+    { toolResults: [{ payload: { toolName: 'searchProductsTool', result: { price: 2400 } } }] },
+  ])
+  console.log(
+    `${approved.length === 1 && approved[0]?.includes('2200') ? 'PASS' : 'FAIL'}  a shop-approved offer counts by its tool key`,
+  )
   const jev = await Promise.all(judged.map(async (c) => ({ c, ...(await withJev(key, c)) })))
   const chat: { c: Case; p: number; ms: number; tokensIn: number }[] = []
   for (let i = 0; i < judged.length; i += 8) {

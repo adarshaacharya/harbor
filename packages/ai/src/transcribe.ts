@@ -1,4 +1,4 @@
-import { type Db, decryptSecret, getAiSettingsCached } from '@omni/db'
+import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@omni/db'
 import { VOICE_PROVIDERS, type VoiceProviderId } from '@omni/shared'
 import { recordDirectCall } from './usage.ts'
 
@@ -18,13 +18,16 @@ type VoiceSettings = {
   voiceKeyEncrypted: string | null
 }
 
-/** The key: the one saved for voice, else the AI model's key when it is the same provider. */
-function keyFor(s: VoiceSettings & { provider: string | null; apiKeyEncrypted: string | null }) {
+/** The key: the one saved for voice, else the AI model's key when it is the same provider, else the one kept for it. */
+function keyFor(
+  s: VoiceSettings & Pick<AiSettingsRow, 'savedKeys'> & { provider: string | null; apiKeyEncrypted: string | null },
+) {
   const provider = s.voiceProvider
   if (!provider) return undefined
   if (s.voiceKeyEncrypted) return decryptSecret(s.voiceKeyEncrypted)
   if (s.provider === provider && s.apiKeyEncrypted) return decryptSecret(s.apiKeyEncrypted)
-  return undefined
+  const kept = savedKeyOf(s, provider)
+  return kept ? decryptSecret(kept) : undefined
 }
 
 type TranscriptionBody = {

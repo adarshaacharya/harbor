@@ -1,5 +1,5 @@
 import { ModelRouterEmbeddingModel } from '@mastra/core/llm'
-import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached } from '@omni/db'
+import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@omni/db'
 import { recordDirectCall } from './usage.ts'
 
 /** Inputs are cut to this many characters; well inside every provider's token limit. */
@@ -9,7 +9,7 @@ export type Embedder = { id: string; model: ModelRouterEmbeddingModel }
 
 /**
  * The shop's embedding model, or undefined when none is set up (then search falls back to words).
- * Key: the saved embedding key, else the chat key when it is the same provider. Never an env var: without a
+ * Key: the saved embedding key, else the chat key when it is the same provider, else the one kept for it. Never an env var: without a
  * key the model router would read one, so a provider other than a custom server needs a saved key.
  */
 /** Mastra's registry has no address for Vercel AI Gateway's embeddings; its OpenAI-compatible API serves them. */
@@ -18,7 +18,10 @@ const VERCEL_GATEWAY = 'https://ai-gateway.vercel.sh/v1'
 export function embedderFor(settings: AiSettingsRow): Embedder | undefined {
   const provider = settings.embeddingProvider
   if (!provider || !settings.embeddingModel) return undefined
-  const saved = settings.embeddingKeyEncrypted ?? (settings.provider === provider ? settings.apiKeyEncrypted : null)
+  const saved =
+    settings.embeddingKeyEncrypted ??
+    (settings.provider === provider ? settings.apiKeyEncrypted : null) ??
+    savedKeyOf(settings, provider)
   if (!saved && provider !== 'custom') return undefined
   const apiKey = saved ? decryptSecret(saved) : undefined
   return {

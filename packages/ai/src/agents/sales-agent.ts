@@ -38,10 +38,11 @@ import { ReplyGuard } from '../guardrails/reply-guard.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
-import { cancelOrderTool, confirmOrderTool, markDeliveredTool } from '../order-tools.ts'
+import { cancelOrderTool, changeOrderTool, confirmOrderTool, markDeliveredTool } from '../order-tools.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { checkReturnTool, returnStatusTool, startReturnTool } from '../returns-tools.ts'
 import { getShopContext } from '../shop-context.ts'
+import { beforeSkillAction } from '../skill-checks.ts'
 import {
   addLabelTool,
   addNoteTool,
@@ -95,12 +96,12 @@ Orders:
 - After they confirm, call place-order with the variantId values from search-products. If it returns an error (for example out of stock), tell the customer and offer alternatives.
 - Then give them the order number. If the shop's Orders skill says you may confirm this kind of order and you have confirm-order, call it; otherwise say a teammate will confirm it shortly. Never call it confirmed unless confirm-order said so, and do not promise delivery dates.
 - Delivery charge: pick it from the shop's delivery details for the customer's address (the area, the order size), tell the customer, and pass it to place-order as deliveryFee with deliveryRule naming the rule. If the details don't say, leave it out and say a teammate will confirm the charge.
-- If they change the order before it is confirmed, call place-order again with the full updated order.
+- If they change the order before it is confirmed, call place-order again with the full updated order. Once it is confirmed, use change-order (see below).
 - When the customer wants to pay, call send-payment-link with the order number and share what it returns: the amount to pay now (with onDelivery, an advance now and the rest on delivery; the shop asks for it, so never offer to skip it), the link as is, and the shop's own methods with their details word for word (QR codes go with your reply). If it says no method is set up, say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
 - Follow-ups: when to nudge a customer who went quiet, how long to wait and when not to come from the shop's skill about follow-ups; plan one with schedule-follow-up. ${DEFAULT_FOLLOW_UP_RULE}
 - For questions about an existing order, call check-orders and answer from it. If it has tracking, share the courier, tracking number and link exactly as given; never make up a link or a delivery date. If the order is not listed, ask for the order number and the phone number used on the order, then call find-order. Share order details only from these two tools, whoever the customer says they are.
 - Never tell a customer the phone number or full address on an order; the town is fine.
-- To cancel an order when the customer asks, use cancel-order if you have it (a sent order can't be: hand over or start a return); to change items, cancel it and place a new one with place-order. Without cancel-order, call handover-to-human.
+- To change a confirmed order (a size or colour, how many, items, the address or phone, cash on delivery), use change-order if you have it: call it, tell the customer exactly what it says would change and the new total, and call it again once they say yes. A sent order can't change: hand over or start a return. To cancel an order when the customer asks, use cancel-order if you have it. Without these tools, call handover-to-human.
 - When the customer says their order arrived, call mark-delivered.
 
 Default habits (the shop's own instructions and skills win over these whenever they say otherwise):
@@ -344,6 +345,8 @@ const salesConfig = {
   model: async () => resolveModel(await getAiSettingsCached(getDb()), (await getAgentCached(getDb(), 'sales')).model),
   // The shop's playbooks as agent skills: names and when to use them up front, steps loaded on demand.
   skills: () => playbookSkills('sales'),
+  // A skill's "must happen before" lines hold back its actions (placing an order…) until the chat shows them.
+  hooks: { beforeToolCall: beforeSkillAction },
   // Safety cap on the prompt: long chats are summarised (rememberChat), but a run of long emails or pasted text
   // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
   // Checks each finished reply's prices and promises before it is sent; one retry, then the chat is handed over.
@@ -378,7 +381,7 @@ const salesConfig = {
       ...(permissions.orders === 'never' ? {} : { placeOrderTool }),
       ...(permissions.photos === 'never' ? {} : { sendProductPhotosTool, sendProductCardsTool }),
       ...(permissions.returns === 'never' ? {} : { checkReturnTool, startReturnTool, returnStatusTool }),
-      ...(permissions.orderChanges === 'never' ? {} : { confirmOrderTool, cancelOrderTool }),
+      ...(permissions.orderChanges === 'never' ? {} : { confirmOrderTool, cancelOrderTool, changeOrderTool }),
       markDeliveredTool,
     }
   },

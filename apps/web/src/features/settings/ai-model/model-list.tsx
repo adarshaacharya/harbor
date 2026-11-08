@@ -11,10 +11,15 @@ import {
   VOICE_PROVIDERS,
   type VoiceProviderId,
 } from '@omni/shared'
-import { ChevronRight, ImageIcon, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ChevronRight, ImageIcon, KeyRound, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { useAbility } from '@/hooks/use-ability'
 import {
+  aiSettingsQuery,
+  forgetAiKey,
   saveAiChecks,
   saveAiDecisions,
   saveAiEmbedding,
@@ -54,9 +59,12 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
   // Search, voice notes and photos reuse a saved key when they use the same provider.
   const repliesKey = s.apiKeyHint ? s.provider : null
   const searchKey = s.embeddingKeyHint ? s.embeddingProvider : null
+  // Keys kept from before, by provider: picking that provider again needs no new paste.
+  const kept = s.savedKeys.map((k) => ({ provider: k.provider, from: 'saved' }))
   const photoShared = [
     ...(repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : []),
     ...(searchKey ? [{ provider: searchKey, from: 'search' }] : []),
+    ...kept,
   ]
 
   const rows: Row[] = [
@@ -72,7 +80,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
         providers: AI_PROVIDERS,
         saved: { provider: s.provider, model: s.model, baseUrl: s.baseUrl, keyHint: s.apiKeyHint },
         secret: 'ai.writing',
-        sharedKeys: [],
+        sharedKeys: kept,
         canTurnOff: false,
         test: (c) =>
           testAiModel({ provider: c.provider as AiProviderId, model: c.model, baseUrl: c.baseUrl, ...keyOf(c) }),
@@ -183,7 +191,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
           keyHint: s.embeddingKeyHint,
         },
         secret: 'ai.search',
-        sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
+        sharedKeys: [...(repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : []), ...kept],
         canTurnOff: true,
         test: (c) =>
           testAiEmbedding({
@@ -212,7 +220,7 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
         providers: VOICE_PROVIDERS,
         saved: { provider: s.voiceProvider, model: s.voiceModel, baseUrl: null, keyHint: s.voiceKeyHint },
         secret: 'ai.voice',
-        sharedKeys: repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : [],
+        sharedKeys: [...(repliesKey ? [{ provider: repliesKey, from: 'writing model' }] : []), ...kept],
         canTurnOff: true,
         test: (c) => testAiVoice({ provider: c.provider as VoiceProviderId, model: c.model, ...keyOf(c) }),
         save: (c) =>
@@ -275,5 +283,45 @@ export function ModelList({ settings: s, jobs }: { settings: AiSettings; jobs?: 
       </SettingsBox>
       <ModelDialog slot={editing} onClose={() => setEditing(null)} />
     </>
+  )
+}
+
+const ALL_PROVIDERS = [...AI_PROVIDERS, ...PHOTO_PROVIDERS, ...EMBEDDING_PROVIDERS, ...VOICE_PROVIDERS]
+
+/** Keys kept by provider. One a model still runs on can't be removed until that model moves. */
+export function SavedKeys({ settings: s, canEdit }: { settings: AiSettings; canEdit: boolean }) {
+  const queryClient = useQueryClient()
+  const forget = useMutation({
+    mutationFn: forgetAiKey,
+    onSuccess: (next) => queryClient.setQueryData(aiSettingsQuery.queryKey, next),
+    onError: (err) => toast.error(err.message),
+  })
+  const inUse = new Set([s.provider, s.photoProvider, s.voiceProvider, s.embeddingProvider])
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium text-foreground">Saved keys</h3>
+      <SettingsBox>
+        {s.savedKeys.map((k, i) => (
+          <div key={k.provider} className={cn('flex items-center gap-3 px-4 py-2.5 text-sm', i > 0 && 'border-t')}>
+            <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+            <span className="flex-1 truncate text-foreground">{labelOf(ALL_PROVIDERS, k.provider)}</span>
+            <span className="font-mono text-xs text-muted-foreground">••••{k.hint}</span>
+            {canEdit && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs text-muted-foreground"
+                disabled={inUse.has(k.provider as never) || forget.isPending}
+                title={inUse.has(k.provider as never) ? 'In use' : undefined}
+                onClick={() => forget.mutate(k.provider)}
+              >
+                Remove
+              </Button>
+            )}
+          </div>
+        ))}
+      </SettingsBox>
+    </div>
   )
 }

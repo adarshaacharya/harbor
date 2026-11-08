@@ -14,9 +14,14 @@ export type AiSettingsRow = typeof aiSettings.$inferSelect
 export const aiModelReady = (s: AiSettingsRow) =>
   Boolean(s.provider && s.model && (s.provider === 'custom' || s.apiKeyEncrypted))
 
+/** The key last pasted for a provider in any job (encrypted), or null. A custom server's key isn't kept. */
+export const savedKeyOf = (s: Pick<AiSettingsRow, 'savedKeys'>, provider: string | null) =>
+  (provider && provider !== 'custom' && s.savedKeys[provider]?.encrypted) || null
+
 /**
  * The saved key the photo model uses: its own, else the writing or search key when it is the same provider (a
- * shop with an OpenAI or Gemini key needs nothing new). Encrypted; null when none fits.
+ * shop with an OpenAI or Gemini key needs nothing new), else the one kept for that provider. Encrypted; null when
+ * none fits.
  */
 export function photoKeyOf(s: AiSettingsRow) {
   const p = s.photoProvider
@@ -24,7 +29,7 @@ export function photoKeyOf(s: AiSettingsRow) {
   if (s.photoKeyEncrypted) return s.photoKeyEncrypted
   if (s.provider === p && s.apiKeyEncrypted) return s.apiKeyEncrypted
   if (s.embeddingProvider === p && s.embeddingKeyEncrypted) return s.embeddingKeyEncrypted
-  return null
+  return savedKeyOf(s, p)
 }
 
 /** Whether photos are read: a vision model is chosen and a key fits it. */

@@ -728,3 +728,230 @@ export async function markOrderPaid(
     return order.id
   })
 }
+
+/**
+ * A change to an order already placed: its whole new item list (swap a size, add or drop items, change how many),
+ * delivery details, how they pay, or the delivery charge for a new address. Fields left out stay as they are.
+ */
+export type OrderChange = {
+  items?: { variantId: string; quantity: number }[]
+  customerName?: string
+  phone?: string
+  address?: string
+  city?: string
+  paysOnDelivery?: boolean
+  paymentMethod?: string
+  /** The charge for the new address from the shop's delivery rules, and which rule; checked by the caller. */
+  delivery?: { fee: number; rule: string }
+}
+
+/** What a change does, as the customer and the team read it, and what it means for money already paid. */
+export type OrderChangePlan = {
+  orderId: string
+  number: number
+  status: OrderStatus
+  currency: string
+  /** One line per thing that changes: "Items: Red kurta (M) ×1 → Red kurta (L) ×1". */
+  changes: string[]
+  total: number
+  totalBefore: number
+  /** Paid more than the new total: this much goes back to the customer (always the owner's call). */
+  refundOwed: number
+  /** Paid something, but less than the new total: this much is still to pay. */
+  balanceDue: number
+}
+
+/** Orders that can't change here: the team handles them (sent, with a courier, or from the shop's own store). */
+function changeBlocker(order: typeof orders.$inferSelect) {
+  if (order.status !== 'pending' && order.status !== 'confirmed')
+    return `Order #${order.number} is ${order.status}, so it can’t be changed`
+  if (order.trackingNumber || order.courier) return `Order #${order.number} is already booked with a courier`
+  if (order.externalOrderId) return `Order #${order.number} is from the shop’s website, so the team changes it there`
+  return null
+}
+
+/**
+ * Works out a change against the catalogue and stock as they are now, without saving it. Prices come from the
+ * catalogue; an item that was already on the order keeps its price if that was lower (a bargain stays agreed).
+ * Stock a confirmed order already holds counts as available to it.
+ */
+async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change: OrderChange) {
+  const blocked = changeBlocker(order)
+  if (blocked) throw new OrderError(blocked)
+  const oldLines = await tx.select().from(orderItems).where(eq(orderItems.orderId, order.id))
+  const fmt = (n: number) => formatMoney(n, order.currency)
+  const changes: string[] = []
+  let lines = oldLines.map((l) => ({
+    variantId: l.variantId,
+    productName: l.productName,
+    variantLabel: l.variantLabel,
+    unitPrice: l.unitPrice,
+    quantity: l.quantity,
+  }))
+
+  if (change.items) {
+    const quantities = new Map<string, number>()
+    for (const item of change.items)
+      quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + item.quantity)
+    if (quantities.size === 0) throw new OrderError('An order needs at least one item')
+    const variants = await tx
+      .select({
+        id: productVariants.id,
+        label: productVariants.label,
+        price: productVariants.price,
+        stock: productVariants.stock,
+        productName: products.name,
+        currency: products.currency,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(and(inArray(productVariants.id, [...quantities.keys()]), eq(products.active, true)))
+    if (variants.length !== quantities.size) throw new OrderError('One or more items are not in the catalogue')
+    if (variants.some((v) => v.currency !== order.currency))
+      throw new OrderError('All items in one order must share a currency')
+    const held = new Map<string, { quantity: number; unitPrice: number }>()
+    for (const l of oldLines)
+      if (l.variantId)
+        held.set(l.variantId, {
+          quantity: (held.get(l.variantId)?.quantity ?? 0) + l.quantity,
+          unitPrice: Math.min(held.get(l.variantId)?.unitPrice ?? l.unitPrice, l.unitPrice),
+        })
+    lines = variants.map((v) => {
+      const quantity = quantities.get(v.id) ?? 0
+      const name = itemName(v.productName, v.label)
+      const had = held.get(v.id)
+      // A confirmed order already took its own items off stock.
+      const available = v.stock + (order.status === 'confirmed' ? (had?.quantity ?? 0) : 0)
+      if (available <= 0) throw new OrderError(`${name} is out of stock`)
+      if (quantity > available) throw new OrderError(`Only ${available} left of ${name}`)
+      const unitPrice = had && had.unitPrice < v.price ? had.unitPrice : v.price
+      return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity }
+    })
+    const describe = (ls: { productName: string; variantLabel: string; quantity: number }[]) =>
+      ls.map((l) => `${itemName(l.productName, l.variantLabel)} ×${l.quantity}`).join(', ')
+    const before = describe(oldLines)
+    const after = describe(lines)
+    if (before !== after) changes.push(`Items: ${before} → ${after}`)
+  }
+
+  const [shop] = await tx.select({ country: workspaceSettings.country }).from(workspaceSettings)
+  const fields = {
+    customerName: change.customerName,
+    phone: change.phone ? (standardPhone(change.phone, shop?.country) ?? change.phone) : undefined,
+    address: change.address,
+    city: change.city,
+    paymentMethod: change.paymentMethod,
+    paysOnDelivery: change.paysOnDelivery,
+  }
+  const LABELS = {
+    customerName: 'Name',
+    phone: 'Phone',
+    address: 'Address',
+    city: 'City',
+    paymentMethod: 'Payment',
+    paysOnDelivery: 'Cash on delivery',
+  } as const
+  const set: Partial<typeof orders.$inferInsert> = {}
+  for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string | boolean | undefined][]) {
+    if (value === undefined || value === order[key]) continue
+    Object.assign(set, { [key]: value })
+    const show = (v: unknown) => (typeof v === 'boolean' ? (v ? 'yes' : 'no') : v ? String(v) : 'none')
+    changes.push(`${LABELS[key]}: ${show(order[key])} → ${show(value)}`)
+  }
+
+  const deliveryFee = change.delivery ? change.delivery.fee : order.deliveryFee
+  if (deliveryFee !== order.deliveryFee) changes.push(`Delivery: ${fmt(order.deliveryFee)} → ${fmt(deliveryFee)}`)
+  const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
+  const total = money(subtotal + deliveryFee)
+  if (total !== order.total) changes.push(`Total: ${fmt(order.total)} → ${fmt(total)}`)
+  const plan: OrderChangePlan = {
+    orderId: order.id,
+    number: order.number,
+    status: order.status,
+    currency: order.currency,
+    changes,
+    total,
+    totalBefore: order.total,
+    refundOwed: money(Math.max(0, order.amountPaid - total)),
+    balanceDue: order.amountPaid > 0 ? money(Math.max(0, total - order.amountPaid)) : 0,
+  }
+  return { plan, lines, oldLines, set, subtotal, deliveryFee }
+}
+
+/** What a change would do to the order, checked against the catalogue and stock now; nothing is saved. */
+export async function previewOrderChange(db: Db, id: string, change: OrderChange): Promise<OrderChangePlan> {
+  const [order] = await db.select().from(orders).where(eq(orders.id, id))
+  if (!order) throw new OrderError('Order not found')
+  return (await planChange(db, order, change)).plan
+}
+
+/** How many times the Sales agent has changed this order already (a loop goes to the team). */
+export async function aiOrderChanges(db: Db, id: string) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.orderId, id), eq(orderEvents.kind, 'updated'), eq(orderEvents.actorType, 'ai')))
+  return row?.count ?? 0
+}
+
+/**
+ * Changes a pending or confirmed order, all at once or not at all: a confirmed order puts its old items back on
+ * stock and takes the new ones, so nothing is double-counted. Money already paid stays; the payment status
+ * follows the new total. Recorded in the order's history with the customer's own words when the AI made it.
+ */
+export async function changeOrder(db: Db, id: string, actor: OrderActor, change: OrderChange) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['pending', 'confirmed'], 'changed')
+    if (!order) throw new OrderError('Order not found')
+    const { plan, lines, oldLines, set, subtotal, deliveryFee } = await planChange(tx, order, change)
+    if (plan.changes.length === 0) throw new OrderError('Nothing would change')
+
+    if (change.items) {
+      if (order.status === 'confirmed') {
+        for (const l of oldLines) {
+          if (!l.variantId) continue
+          await tx
+            .update(productVariants)
+            .set({ stock: sql`${productVariants.stock} + ${l.quantity}` })
+            .where(eq(productVariants.id, l.variantId))
+        }
+        for (const l of lines) {
+          const [taken] = await tx
+            .update(productVariants)
+            .set({ stock: sql`${productVariants.stock} - ${l.quantity}` })
+            .where(and(eq(productVariants.id, l.variantId as string), gte(productVariants.stock, l.quantity)))
+            .returning({ id: productVariants.id })
+          if (!taken) throw new OrderError(`Not enough left of ${itemName(l.productName, l.variantLabel)}`)
+        }
+      }
+      await tx.delete(orderItems).where(eq(orderItems.orderId, id))
+      await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: id })))
+    }
+    const paymentStatus =
+      order.amountPaid <= 0 ? 'unpaid' : order.amountPaid >= plan.total ? 'paid' : ('partial' as const)
+    await tx
+      .update(orders)
+      .set({
+        ...set,
+        subtotal,
+        total: plan.total,
+        deliveryFee,
+        ...(change.delivery ? { deliveryFeeRule: change.delivery.rule } : {}),
+        paymentStatus,
+      })
+      .where(eq(orders.id, id))
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'updated',
+      ...actorOf(actor),
+      detail: plan.changes.join(' · ').slice(0, 500),
+      quote: 'ai' in actor ? await lastCustomerMessage(tx, order.conversationId) : null,
+    })
+    await addNote(
+      tx,
+      order.conversationId,
+      `Order #${order.number} changed by ${actor.name}: ${plan.changes.join('; ')}`,
+    )
+    return plan
+  })
+}

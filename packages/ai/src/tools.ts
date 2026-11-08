@@ -489,7 +489,7 @@ export const placeOrderTool = createTool({
 })
 
 /** Why a delivery charge doesn't fit the shop's rules for this order, or nothing when it does. */
-async function deliveryDoubt(
+export async function deliveryDoubt(
   db: Db,
   delivery: { fee: number; rule: string },
   items: { variantId: string; quantity: number }[],

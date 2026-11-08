@@ -6,7 +6,7 @@ A self-hostable, open-source shop inbox (WhatsApp, Instagram, Messenger, email, 
 
 We're building an e-commerce agent harness and a full agentic application on it: the AI sells, supports and helps run the shop, while the owner stays in control. The harness is the product: context, memory, tools, routines, approvals, guardrails, evals and cost control.
 
-- **Research first, then borrow what works.** Before building a feature, look at how others solve it today: leading products (Intercom Fin, Decagon, Sierra, Shopify Sidekick), open-source harnesses (Hermes, OpenClaw, Multica, Paperclip) and Mastra's own guides. Copying proven patterns is good, not shameful. Check they're current, prefer primary sources (docs, code) over blog posts, and record what we took, from whom and why in the plan doc.
+- **Research first, then borrow what works.** Before building a feature, look at how others solve it today: leading products (Intercom Fin, Decagon, Sierra, Shopify Sidekick), open-source harnesses (Hermes, OpenClaw, Multica, Paperclip, Goose) and Mastra's own guides. Copying proven patterns is good, not shameful. Check they're current, prefer primary sources (docs, code) over blog posts, and record what we took, from whom and why in the plan doc.
 - **Then use our own judgment.** Others' choices can be legacy (built before newer tools existed) or made for different users. Adopt what fits a small shop and self-hosting, and say where we differ.
 
 ## Principles
@@ -22,6 +22,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 - **Measure AI changes.** A change to prompts or AI behavior comes with an eval case and a run.
 - **Every AI call has a cost**, recorded and capped by the shop's limit.
 - **Built for shop owners, not developers.** Plain words, few settings, nothing shown twice.
+- **Clean code patterns.** Always strive for using clean code patterns, writing composable functions and modules, follow best practices and coding standards, always try to refactor the existing code to make it more readable and maintainable, rather than blindly adding new code or referring to old code or ignoring existing code.
 
 ## How to work
 

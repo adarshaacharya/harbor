@@ -16,7 +16,7 @@ function slug(name: string) {
 }
 
 /** The shop's enabled playbooks with the skill name each one gets (suffixed when two names collide). */
-async function playbookList(db: Db) {
+export async function playbookList(db: Db) {
   const rows = await db
     .select({
       id: playbooks.id,
@@ -24,6 +24,7 @@ async function playbookList(db: Db) {
       trigger: playbooks.trigger,
       instructions: playbooks.instructions,
       agents: playbooks.agents,
+      checks: playbooks.checks,
     })
     .from(playbooks)
     .where(eq(playbooks.enabled, true))

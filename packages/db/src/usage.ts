@@ -193,6 +193,8 @@ const HELPER_LABELS: Record<string, string> = {
   'quality.jev': 'Quality checks',
   'connector-check.jev': 'Safety checks',
   'routine-check.jev': 'Safety checks',
+  'skill-check.jev': 'Safety checks',
+  'copilot.skill-checks': 'Skill suggestions',
   observer: 'Chat memory',
 }
 

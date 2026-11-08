@@ -50,7 +50,16 @@ export const decisionsAgent = new Agent({
 })
 
 /** What a helper call is for, kept with its cost in AI usage. */
-type HelperTask = 'summary' | 'rewrite' | 'memory' | 'agent-memory' | 'job-draft' | 'setup' | 'template' | 'post'
+type HelperTask =
+  | 'summary'
+  | 'rewrite'
+  | 'memory'
+  | 'agent-memory'
+  | 'job-draft'
+  | 'setup'
+  | 'template'
+  | 'post'
+  | 'skill-checks'
 
 /** The registered copilot (so its calls are traced and counted), and the request context for one task. */
 export function helper(task: HelperTask, instructions: string) {
