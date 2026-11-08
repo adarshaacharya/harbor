@@ -3,6 +3,7 @@ import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
+import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
 import { getAgentCached, getDb } from '@omni/db'
@@ -64,6 +65,32 @@ export { explainTrace } from './inspect.ts'
 export { tryLearning } from './learning-trial.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
+
+/**
+ * How long Mastra's growth tables are kept (cleared by `pruneAiLogs`): AI logs, scores, finished eval runs and
+ * schedule history for AI_LOG_DAYS. Workflow records get longer, since a paused routine (waiting on a follow-up or an
+ * approval) lives there. Chat memory is never pruned: it is what the AI remembers about customers.
+ */
+function logRetention(): RetentionConfig {
+  const days = `${env.AI_LOG_DAYS}d` as const
+  return {
+    observability: { spans: { maxAge: days } },
+    scores: { scorers: { maxAge: days } },
+    experiments: { experiments: { maxAge: days } },
+    schedules: { triggers: { maxAge: days } },
+    workflows: { workflowSnapshot: { maxAge: `${Math.max(90, env.AI_LOG_DAYS)}d` } },
+  }
+}
+
+/**
+ * Clears AI logs older than the retention above, a batch at a time so live replies aren't slowed. Returns what was
+ * deleted per table; `done: false` means more is left for the next run.
+ */
+export async function pruneAiLogs() {
+  const storage = getMastra().getStorage()
+  if (!storage) return []
+  return storage.prune({ maxRows: 50_000, pauseMs: 50 })
+}
 export {
   draftProductFromPhotos,
   groupProductPhotos,
@@ -152,7 +179,12 @@ export function getMastra(): Mastra {
         triageJev: triageJevWorkflow,
         triageChatModel: triageChatModelWorkflow,
       },
-      storage: new PostgresStore({ id: 'mastra-storage', connectionString, schemaName: 'mastra' }),
+      storage: new PostgresStore({
+        id: 'mastra-storage',
+        connectionString,
+        schemaName: 'mastra',
+        retention: logRetention(),
+      }),
       // Poll for due schedules from startup (schedules are created by the server process).
       ...(runsSchedules ? { scheduler: { enabled: true } } : {}),
       // Every AI run is traced into the same Postgres (mastra schema) for the "Why?" inspector, and each model

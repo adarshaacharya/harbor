@@ -49,6 +49,7 @@ import { startFollowUps } from './follow-ups.ts'
 import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
+import { startLogCleanup } from './log-cleanup.ts'
 import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { prepareRoutines, processRoutineRun, startRoutineChecks, startRoutines } from './routines.ts'
@@ -150,6 +151,7 @@ const stopCatalogSync = startCatalogSync(db, boss)
 const stopLeftCarts = startLeftCartChecks(db)
 const stopWebhookCleanup = startWebhookCleanup(db)
 const stopChangeCleanup = startChangeCleanup(db)
+const stopLogCleanup = startLogCleanup()
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
   () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
@@ -187,6 +189,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopLeftCarts()
     stopWebhookCleanup()
     stopChangeCleanup()
+    stopLogCleanup()
     clearInterval(paymentCheck)
     clearInterval(deliveryCheck)
     clearInterval(postPublish)
