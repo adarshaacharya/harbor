@@ -558,6 +558,13 @@ export function uploadImage(file: File) {
   return request<{ path: string }>('/uploads', { method: 'POST', body })
 }
 
+/** Uploads a document, audio or video a teammate sends in a reply. */
+export function uploadFile(file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return request<{ path: string; name: string; kind: string }>('/uploads/file', { method: 'POST', body })
+}
+
 export const templatesQuery = queryOptions({
   queryKey: ['templates'],
   queryFn: () => request<{ connected: boolean; items: MessageTemplate[] }>('/templates'),

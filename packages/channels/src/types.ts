@@ -101,7 +101,7 @@ export type OutboundText = {
 export type OutboundMedia = {
   accountId: string
   to: string
-  type: 'image' | 'document'
+  type: 'image' | 'audio' | 'video' | 'document'
   file: { bytes: Uint8Array; mimeType: string; name?: string }
   /** Where the file is served, e.g. "/uploads/ab12.jpg", for channels that fetch it by link. */
   path: string

@@ -1,6 +1,14 @@
-import { fillTemplate, MAX_MESSAGE_IMAGES, MAX_UPLOAD_BYTES, type REWRITE_MODE_IDS, UPLOAD_TYPES } from '@omni/shared'
+import {
+  FILE_EXTENSIONS,
+  fillTemplate,
+  MAX_FILE_BYTES,
+  MAX_MESSAGE_IMAGES,
+  MAX_UPLOAD_BYTES,
+  type REWRITE_MODE_IDS,
+  UPLOAD_TYPES,
+} from '@omni/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowUp, Clock, FileText, ImagePlus, Lock, MessageSquare, PenLine, X, Zap } from 'lucide-react'
+import { ArrowUp, Clock, FileText, Lock, MessageSquare, Paperclip, PenLine, X, Zap } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,7 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cannedResponsesQuery, rewriteText, suggestReplyFor, uploadImage, usersQuery } from '@/lib/api'
+import { cannedResponsesQuery, rewriteText, suggestReplyFor, uploadFile, uploadImage, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContactAvatar } from './channel'
 
@@ -35,35 +43,47 @@ function tokenAt(text: string, caret: number) {
   }
 }
 
-type Draft = { id: string; preview: string; path?: string }
+/** A photo (shown as a thumbnail) or a document, audio or video (shown by name) attached to the reply. */
+type Draft = { id: string; name: string; kind: 'image' | 'file'; preview?: string; path?: string }
 
-/** Photos attached to the message being written. Each uploads as soon as it is added. */
-function useImageDrafts() {
+const FILE_ACCEPT = [...UPLOAD_TYPES, ...FILE_EXTENSIONS.map((e) => `.${e}`)].join(',')
+const isPhoto = (file: File) => UPLOAD_TYPES.includes(file.type as (typeof UPLOAD_TYPES)[number])
+const isSendableFile = (file: File) =>
+  FILE_EXTENSIONS.includes(file.name.split('.').pop()?.toLowerCase() as (typeof FILE_EXTENSIONS)[number])
+
+/** Photos and files attached to the message being written. Each uploads as soon as it is added. */
+function useAttachmentDrafts() {
   const [drafts, setDrafts] = useState<Draft[]>([])
   const live = useRef(drafts)
   live.current = drafts
   useEffect(
     () => () => {
-      for (const d of live.current) URL.revokeObjectURL(d.preview)
+      for (const d of live.current) if (d.preview) URL.revokeObjectURL(d.preview)
     },
     [],
   )
 
   function add(files: File[]) {
     const room = MAX_MESSAGE_IMAGES - live.current.length
-    if (files.length > room) toast.error(`Up to ${MAX_MESSAGE_IMAGES} photos per message`)
+    if (files.length > room) toast.error(`Up to ${MAX_MESSAGE_IMAGES} files per message`)
     for (const file of files.slice(0, Math.max(room, 0))) {
-      if (!UPLOAD_TYPES.includes(file.type as (typeof UPLOAD_TYPES)[number])) {
-        toast.error(`${file.name}: use a JPG, PNG, WebP or GIF image`)
+      const photo = isPhoto(file)
+      if (!photo && !isSendableFile(file)) {
+        toast.error(`${file.name}: send a photo, PDF, Word, Excel, CSV, audio or video file`)
         continue
       }
-      if (file.size > MAX_UPLOAD_BYTES) {
-        toast.error(`${file.name} is over 5 MB`)
+      if (file.size > (photo ? MAX_UPLOAD_BYTES : MAX_FILE_BYTES)) {
+        toast.error(`${file.name} is over ${photo ? '5' : '16'} MB`)
         continue
       }
-      const draft: Draft = { id: crypto.randomUUID(), preview: URL.createObjectURL(file) }
+      const draft: Draft = {
+        id: crypto.randomUUID(),
+        name: file.name,
+        kind: photo ? 'image' : 'file',
+        preview: photo ? URL.createObjectURL(file) : undefined,
+      }
       setDrafts((d) => [...d, draft])
-      uploadImage(file)
+      ;(photo ? uploadImage(file) : uploadFile(file))
         .then(({ path }) => setDrafts((d) => d.map((x) => (x.id === draft.id ? { ...x, path } : x))))
         .catch((err: Error) => {
           toast.error(`${file.name}: ${err.message}`)
@@ -75,13 +95,13 @@ function useImageDrafts() {
   function remove(id: string) {
     setDrafts((d) => {
       const gone = d.find((x) => x.id === id)
-      if (gone) URL.revokeObjectURL(gone.preview)
+      if (gone?.preview) URL.revokeObjectURL(gone.preview)
       return d.filter((x) => x.id !== id)
     })
   }
 
   function clear() {
-    for (const d of live.current) URL.revokeObjectURL(d.preview)
+    for (const d of live.current) if (d.preview) URL.revokeObjectURL(d.preview)
     setDrafts([])
   }
 
@@ -116,7 +136,10 @@ export function Composer({
   channelLabel?: string
   /** Enables the AI copilot (suggest a reply). */
   conversationId?: string
-  onSend: (text: string, options: { private: boolean; mentions: string[]; images: string[] }) => Promise<unknown>
+  onSend: (
+    text: string,
+    options: { private: boolean; mentions: string[]; images: string[]; files: { path: string; name: string }[] },
+  ) => Promise<unknown>
 }) {
   const [mode, setMode] = useState<ComposerMode>('reply')
   const [text, setText] = useState('')
@@ -125,7 +148,7 @@ export function Composer({
   const mentioned = useRef(new Map<string, string>())
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const photos = useImageDrafts()
+  const photos = useAttachmentDrafts()
   const [dragging, setDragging] = useState(false)
   const { data: canned = [] } = useQuery(cannedResponsesQuery)
   const { data: users = [] } = useQuery(usersQuery)
@@ -177,11 +200,12 @@ export function Composer({
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     const body = text.trim()
-    const images = photos.drafts.flatMap((d) => (d.path ? [d.path] : []))
-    if ((!body && images.length === 0) || pending || photos.uploading) return
+    const images = photos.drafts.flatMap((d) => (d.kind === 'image' && d.path ? [d.path] : []))
+    const files = photos.drafts.flatMap((d) => (d.kind === 'file' && d.path ? [{ path: d.path, name: d.name }] : []))
+    if ((!body && images.length === 0 && files.length === 0) || pending || photos.uploading) return
     // Only people still @named in the final text count as mentioned.
     const mentions = note ? [...mentioned.current].filter(([, n]) => body.includes(`@${n}`)).map(([id]) => id) : []
-    await onSend(body, { private: note, mentions, images })
+    await onSend(body, { private: note, mentions, images, files })
     setText('')
     photos.clear()
     mentioned.current.clear()
@@ -226,7 +250,7 @@ export function Composer({
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        photos.add(imagesIn(e.dataTransfer.files))
+        photos.add([...e.dataTransfer.files])
       }}
       className="relative mx-auto w-full max-w-3xl shrink-0 px-4 pb-4"
     >
@@ -273,8 +297,8 @@ export function Composer({
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-lg bg-background/90 text-sm font-medium text-muted-foreground">
-            <ImagePlus className="size-4" />
-            Drop photos to attach
+            <Paperclip className="size-4" />
+            Drop files to attach
           </div>
         )}
         <div className="flex items-center gap-1 px-2 pt-2" role="tablist" aria-label="Message type">
@@ -324,10 +348,23 @@ export function Composer({
         ) : (
           <>
             {photos.drafts.length > 0 && (
-              <ul aria-label="Attached photos" className="flex flex-wrap gap-2 px-3 pt-2.5">
+              <ul aria-label="Attached files" className="flex flex-wrap gap-2 px-3 pt-2.5">
                 {photos.drafts.map((d, i) => (
-                  <li key={d.id} className="group relative size-16 overflow-hidden rounded-md border bg-muted">
-                    <img src={d.preview} alt={`Attachment ${i + 1}`} className="size-full object-cover" />
+                  <li
+                    key={d.id}
+                    className={cn(
+                      'group relative h-16 overflow-hidden rounded-md border bg-muted',
+                      d.kind === 'image' ? 'w-16' : 'flex w-44 items-center gap-2 px-2.5',
+                    )}
+                  >
+                    {d.kind === 'image' ? (
+                      <img src={d.preview} alt={`Attachment ${i + 1}`} className="size-full object-cover" />
+                    ) : (
+                      <>
+                        <FileText className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="line-clamp-2 min-w-0 text-xs break-all text-foreground">{d.name}</span>
+                      </>
+                    )}
                     {!d.path && (
                       <span className="absolute inset-0 flex items-center justify-center bg-background/60">
                         <Spinner className="size-4" />
@@ -335,7 +372,7 @@ export function Composer({
                     )}
                     <button
                       type="button"
-                      aria-label={`Remove photo ${i + 1}`}
+                      aria-label={`Remove ${d.name}`}
                       onClick={() => photos.remove(d.id)}
                       className="absolute end-1 top-1 flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
                     >
@@ -371,7 +408,7 @@ export function Composer({
           <input
             ref={fileInput}
             type="file"
-            accept={UPLOAD_TYPES.join(',')}
+            accept={FILE_ACCEPT}
             multiple
             hidden
             onChange={(e) => {
@@ -385,15 +422,15 @@ export function Composer({
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                aria-label="Attach photos"
+                aria-label="Attach files"
                 disabled={photos.drafts.length >= MAX_MESSAGE_IMAGES}
                 onClick={() => fileInput.current?.click()}
                 className="shrink-0 text-muted-foreground"
               >
-                <ImagePlus />
+                <Paperclip />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Attach photos · or paste and drop them here</TooltipContent>
+            <TooltipContent>Attach photos, PDFs, audio or video · or drop them here</TooltipContent>
           </Tooltip>
           {!note && (
             <CopilotMenu

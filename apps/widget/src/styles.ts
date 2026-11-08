@@ -147,6 +147,9 @@ header {
 .photos a { display: block; }
 .photos img { display: block; width: 100%; max-height: 240px; object-fit: cover; background: rgba(0, 0, 0, 0.06); }
 .photos.many img { aspect-ratio: 1; }
+.files { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+.files audio, .files video { width: 100%; max-width: 260px; border-radius: 10px; }
+.files .file { display: block; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.05); color: inherit; text-decoration: none; word-break: break-all; }
 .msg.has-media .caption { padding: 5px 9px 4px; }
 .msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
 .msg.typing span {

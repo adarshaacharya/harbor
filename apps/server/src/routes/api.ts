@@ -42,13 +42,12 @@ import {
   templateVariables,
   updateConversationBody,
 } from '@omni/shared'
-import { mimeTypeOf } from '@omni/storage'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { forbidden } from '../authorize.ts'
-import { queueTeammateMessage } from '../outbound.ts'
+import { messageAttachments, queueTeammateMessage } from '../outbound.ts'
 import { modelError } from './ai.ts'
 
 const escapeLike = (value: string) => value.replace(/[%_\\]/g, '\\$&')
@@ -244,7 +243,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // A teammate replies (queued and sent by the worker) or writes a private note (stored only).
   app.post('/conversations/:id/messages', zValidator('json', sendMessageBody), async (c) => {
     const conversationId = c.req.param('id')
-    const { text, images, private: isPrivate, mentions = [] } = c.req.valid('json')
+    const { text, images, files, private: isPrivate, mentions = [] } = c.req.valid('json')
     const user = c.get('user')
     if (!c.get('ability').can('create', 'Message')) return forbidden(c)
 
@@ -271,7 +270,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           senderType: 'user',
           senderUserId: user.id,
           content: text,
-          attachments: images.map((url) => ({ type: 'image', url, mimeType: mimeTypeOf(url) })),
+          attachments: messageAttachments(images, files),
           status: 'sent',
           isPrivate: true,
           mentions: known,
@@ -287,7 +286,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       return c.json({ id: note?.id }, 201)
     }
 
-    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id, { images })
+    const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id, { images, files })
     return c.json({ id: message.id }, 201)
   })
 

@@ -264,7 +264,7 @@ export function createMetaMessagingAdapter(
     sendText: ({ accountId, to, text }: OutboundText) => send(accountId, to, { text }),
 
     async sendMedia({ accountId, to, type, file, path, caption }: OutboundMedia) {
-      const kind = type === 'image' ? 'image' : 'file'
+      const kind = type === 'document' ? 'file' : type
       let sent: { externalId: string }
       if (channel === 'messenger') {
         // Messenger takes the file itself, so this works before the server is public.

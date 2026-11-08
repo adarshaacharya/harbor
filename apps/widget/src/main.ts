@@ -15,6 +15,8 @@ const OPEN_POLL_MS = 2000
 const CLOSED_POLL_MS = 10_000
 const TYPING_TIMEOUT_MS = 45_000
 
+/** A document, audio or video the shop sent, shown in the chat. */
+type SentFile = { type: string; url: string; name?: string }
 const script = document.currentScript as HTMLScriptElement | null
 
 const icons = {
@@ -281,14 +283,25 @@ class OmnichannelWidget extends HTMLElement {
     })
   }
 
-  private bubble(from: 'visitor' | 'business', text: string, extraClass = '', images: string[] = []) {
+  private bubble(
+    from: 'visitor' | 'business',
+    text: string,
+    extraClass = '',
+    images: string[] = [],
+    files: SentFile[] = [],
+  ) {
     const li = document.createElement('li')
     li.className = `msg ${from} ${extraClass}`.trim()
-    if (images.length === 0) {
+    if (images.length === 0 && files.length === 0) {
       li.textContent = text
       return li
     }
     li.classList.add('has-media')
+    if (files.length) li.append(this.fileList(files))
+    if (images.length === 0) {
+      if (text) li.append(Object.assign(document.createElement('div'), { className: 'caption', textContent: text }))
+      return li
+    }
     const grid = document.createElement('div')
     grid.className = `photos${images.length > 1 ? ' many' : ''}`
     for (const src of images) {
@@ -314,6 +327,30 @@ class OmnichannelWidget extends HTMLElement {
     return li
   }
 
+  /** Audio and video play in place; a document is a link with its name. */
+  private fileList(files: SentFile[]) {
+    const box = document.createElement('div')
+    box.className = 'files'
+    for (const f of files) {
+      if (f.type === 'audio' || f.type === 'video') {
+        const player = document.createElement(f.type)
+        player.controls = true
+        player.preload = 'metadata'
+        player.src = f.url
+        box.append(player)
+        continue
+      }
+      const link = document.createElement('a')
+      link.className = 'file'
+      link.href = f.url
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = `📄 ${f.name ?? 'File'}`
+      box.append(link)
+    }
+    return box
+  }
+
   /** Server paths ("/uploads/…") resolved against the inbox server, since the widget runs on another site. */
   private fileUrls(m: WidgetMessage) {
     return m.attachments
@@ -321,11 +358,18 @@ class OmnichannelWidget extends HTMLElement {
       .map((a) => `${this.api}${a.url}`)
   }
 
+  /** Documents, audio and video the shop sent, with their full addresses. */
+  private sentFiles(m: WidgetMessage): SentFile[] {
+    return m.attachments
+      .filter((a) => a.url && (a.type === 'audio' || a.type === 'video' || a.type === 'document'))
+      .map((a) => ({ type: a.type, url: `${this.api}${a.url}`, name: a.name }))
+  }
+
   private renderMessages() {
     const list = this.$('.messages')
     list.replaceChildren(
       this.bubble('business', this.config.greeting),
-      ...this.messages.map((m) => this.bubble(m.from, m.content, '', this.fileUrls(m))),
+      ...this.messages.map((m) => this.bubble(m.from, m.content, '', this.fileUrls(m), this.sentFiles(m))),
       ...this.pending.map((p) => this.bubble('visitor', p.content, 'sending', p.previews)),
     )
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {

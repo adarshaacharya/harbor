@@ -23,6 +23,9 @@ const EXTENSIONS: Record<string, string> = {
   'text/csv': 'csv',
   'application/vnd.ms-excel': 'xls',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'text/plain': 'txt',
 }
 const TYPES = Object.fromEntries(Object.entries(EXTENSIONS).map(([type, ext]) => [ext, type]))
 
@@ -80,6 +83,44 @@ export function assistantFileType(bytes: Uint8Array, name: string) {
     return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   if (starts(0xd0, 0xcf, 0x11, 0xe0) && /\.xls$/i.test(name)) return 'application/vnd.ms-excel'
   if (/\.(csv|txt)$/i.test(name) && !bytes.subarray(0, 4096).includes(0)) return 'text/csv'
+  return null
+}
+
+/**
+ * What a file a teammate sends really is, from its first bytes (and name, where formats share a container):
+ * a photo, a document (PDF, Word, Excel, CSV, text), audio (MP3, M4A, OGG, AAC, AMR) or video (MP4, 3GP).
+ * Null for anything else, so a renamed program can't pass as a document.
+ */
+export function sniffFile(bytes: Uint8Array, name: string) {
+  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b)
+  const ext = name.split('.').pop()?.toLowerCase() ?? ''
+  const image = sniffImage(bytes)
+  if (image) return image
+  if (starts(0x25, 0x50, 0x44, 0x46)) return 'application/pdf'
+  if (starts(0x50, 0x4b, 0x03, 0x04)) {
+    if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    return null
+  }
+  if (starts(0xd0, 0xcf, 0x11, 0xe0)) {
+    if (ext === 'doc') return 'application/msword'
+    if (ext === 'xls') return 'application/vnd.ms-excel'
+    return null
+  }
+  if (starts(0x49, 0x44, 0x33) || starts(0xff, 0xfb) || starts(0xff, 0xf3) || starts(0xff, 0xf2)) return 'audio/mpeg'
+  if (starts(0xff, 0xf1) || starts(0xff, 0xf9)) return 'audio/aac'
+  if (starts(0x4f, 0x67, 0x67, 0x53)) return 'audio/ogg'
+  if (starts(0x23, 0x21, 0x41, 0x4d, 0x52)) return 'audio/amr'
+  // MP4-family files say what they are in an "ftyp" box at byte 4.
+  if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    const brand = String.fromCharCode(...bytes.subarray(8, 12))
+    if (brand.startsWith('M4A')) return 'audio/mp4'
+    if (brand.startsWith('3g')) return 'video/3gpp'
+    return 'video/mp4'
+  }
+  const text = !bytes.subarray(0, 4096).includes(0)
+  if (text && ext === 'csv') return 'text/csv'
+  if (text && ext === 'txt') return 'text/plain'
   return null
 }
 

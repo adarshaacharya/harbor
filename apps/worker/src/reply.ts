@@ -39,6 +39,8 @@ import type { Adapters } from './inbound.ts'
 
 // WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
 const MAX_CAPTION = 1024
+/** How a channel shows a sent file; anything else goes as a document. */
+const MEDIA_TYPES = ['image', 'audio', 'video'] as const
 
 /** A product card sent as a plain photo: its name, price and page, as a person would caption it. */
 const cardCaption = (card: ProductCard) => [`${card.title} · ${card.price}`, card.link].filter(Boolean).join('\n')
@@ -294,13 +296,15 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
     const files = adapter.sendMedia ? attachments.filter((a) => a.url) : []
     // Photos first, the text as the caption of the last one when it fits, like a person sharing photos. A card
     // that can't be shown as one goes as its photo, captioned with its name, price and page.
-    const caption = content && content.length <= MAX_CAPTION ? content : undefined
+    // Audio can't carry a caption on WhatsApp, so a reply ending in a voice file sends its words on their own.
+    const captioned = files.at(-1)?.type !== 'audio'
+    const caption = content && content.length <= MAX_CAPTION && captioned ? content : undefined
     let externalId = ''
     for (const [i, file] of files.entries()) {
       const last = i === files.length - 1
       const sent = await adapter.sendMedia?.({
         ...target,
-        type: file.type === 'image' ? 'image' : 'document',
+        type: MEDIA_TYPES.find((t) => t === file.type) ?? 'document',
         file: { ...(await readUpload(file.url ?? '')), name: file.name },
         path: file.url ?? '',
         caption: file.card ? cardCaption(file.card) : last ? caption : undefined,

@@ -72,6 +72,36 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 export const MAX_MESSAGE_IMAGES = 4
 
+/** Files a teammate can send besides photos: documents, audio and video, in the sizes WhatsApp accepts. */
+export const FILE_EXTENSIONS = [
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'csv',
+  'txt',
+  'mp3',
+  'm4a',
+  'ogg',
+  'aac',
+  'amr',
+  'mp4',
+  '3gp',
+] as const
+export const MAX_FILE_BYTES = 16 * 1024 * 1024
+/** A sent file stored under /uploads, e.g. "/uploads/2f1c….pdf". */
+export const FILE_PATH = new RegExp(`^/uploads/[a-zA-Z0-9_-]+\\.(?:${FILE_EXTENSIONS.join('|')})$`)
+/** How a channel shows a file: as a photo, a voice/audio message, a video or a document. */
+export const fileKind = (mimeType: string): 'image' | 'audio' | 'video' | 'document' =>
+  mimeType.startsWith('image/')
+    ? 'image'
+    : mimeType.startsWith('audio/')
+      ? 'audio'
+      : mimeType.startsWith('video/')
+        ? 'video'
+        : 'document'
+
 /**
  * A file on a message. `url` is our /uploads path once the file is stored; a file the channel
  * could not hand over keeps only its channel-side `mediaId`. `type` follows WhatsApp's names.
@@ -149,18 +179,24 @@ const attachmentNames: Record<string, string> = {
 export const attachmentLabel = (type: string) => attachmentNames[type] ?? 'File'
 
 const messageImages = z.array(z.string().regex(UPLOAD_PATH)).max(MAX_MESSAGE_IMAGES).default([])
+const messageFiles = z
+  .array(z.object({ path: z.string().regex(FILE_PATH), name: z.string().trim().min(1).max(120) }))
+  .max(MAX_MESSAGE_IMAGES)
+  .default([])
 
 export const sendMessageBody = z
   .object({
     text: z.string().trim().max(4096).default(''),
     /** Uploaded image paths sent with the message, from POST /api/uploads. */
     images: messageImages,
+    /** Documents, audio and video sent with the message, from POST /api/uploads/file. */
+    files: messageFiles,
     /** A private note for teammates instead of a reply to the customer. */
     private: z.boolean().optional(),
     /** User ids @mentioned in a note. */
     mentions: z.array(z.string().max(64)).max(20).optional(),
   })
-  .refine((b) => b.text || b.images.length > 0, 'Write a message or attach a photo')
+  .refine((b) => b.text || b.images.length > 0 || b.files.length > 0, 'Write a message or attach a file')
 export type SendMessageBody = z.input<typeof sendMessageBody>
 
 /** Inbox list filters. "active" = open or pending. */

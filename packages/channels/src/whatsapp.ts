@@ -260,7 +260,11 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       const uploaded = await graph<{ id?: string }>(`${accountId}/media`, { method: 'POST', body: form })
       if (!uploaded.id) throw new Error('WhatsApp media upload returned no id')
       const body =
-        type === 'document' ? { id: uploaded.id, caption, filename: file.name } : { id: uploaded.id, caption }
+        type === 'document'
+          ? { id: uploaded.id, caption, filename: file.name }
+          : type === 'audio'
+            ? { id: uploaded.id }
+            : { id: uploaded.id, caption }
       return sendMessage(accountId, { ...address(to), type, [type]: body })
     },
 
