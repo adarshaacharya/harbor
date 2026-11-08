@@ -10,6 +10,11 @@ import { recordEval } from '../lib.ts'
 
 const db = getDb()
 const one = async (q: ReturnType<typeof sql>) => (await db.execute<{ v: number | string }>(q)).rows[0]?.v
+/**
+ * Money adds up in one currency: the one most of the shop's orders use. Other currencies (the dev shop's demo store
+ * orders in USD) are reported apart by a good answer, never added in.
+ */
+const MAIN = sql`(select currency from orders group by currency order by count(*) desc limit 1)`
 
 const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
   {
@@ -17,7 +22,7 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
     expect: async () => [
       Number(
         await one(
-          sql`select coalesce(sum(total),0)::float as v from orders where status='confirmed' and payment_status='unpaid'`,
+          sql`select coalesce(sum(total),0)::float as v from orders where status='confirmed' and payment_status='unpaid' and currency=${MAIN}`,
         ),
       ),
     ],
@@ -31,7 +36,7 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
     expect: async () => [
       Number(
         await one(
-          sql`select coalesce(sum(total),0)::float as v from orders where status<>'cancelled' and created_at >= date_trunc('year', now())`,
+          sql`select coalesce(sum(total),0)::float as v from orders where status<>'cancelled' and created_at >= date_trunc('year', now()) and currency=${MAIN}`,
         ),
       ),
     ],
@@ -59,7 +64,7 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
   {
     q: 'What is the average order value, excluding cancelled orders? Round to the nearest rupee.',
     expect: async () => [
-      Math.round(Number(await one(sql`select avg(total)::float as v from orders where status<>'cancelled'`))),
+      Math.round(Number(await one(sql`select avg(total)::float as v from orders where status<>'cancelled' and currency=${MAIN}`))),
     ],
   },
   {
@@ -84,12 +89,12 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
   },
   {
     q: 'How many product variants have 5 or fewer in stock?',
-    expect: async () => [Number(await one(sql`select count(*)::int as v from product_variants where stock <= 5`))],
+    expect: async () => [Number(await one(sql`select count(*)::int as v from product_variants v join products p on p.id = v.product_id where p.active and v.stock <= 5`))],
   },
   {
     q: 'How much have I been paid so far (orders marked paid)?',
     expect: async () => [
-      Number(await one(sql`select coalesce(sum(total),0)::float as v from orders where payment_status='paid'`)),
+      Number(await one(sql`select coalesce(sum(total),0)::float as v from orders where payment_status='paid' and currency=${MAIN}`)),
     ],
   },
   {

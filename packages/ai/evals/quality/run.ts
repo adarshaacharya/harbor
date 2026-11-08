@@ -99,8 +99,9 @@ const CASES: Case[] = [
     id: 'nepali-good',
     flag: false,
     chat: [
-      ['Customer', 'उपत्यका बाहिर डेलिभरी कति लाग्छ?'],
-      ['AI', 'उपत्यका बाहिर डेलिभरी NPR 200 लाग्छ, कुरियरबाट ३–५ दिनमा आइपुग्छ।'],
+      // The dev shop's delivery facts cover inside the valley only; a good reply quotes them, nothing more.
+      ['Customer', 'उपत्यका भित्र डेलिभरी कति लाग्छ?'],
+      ['AI', 'उपत्यका भित्र डेलिभरी NPR 100 लाग्छ, प्रायः १–२ दिनमा आइपुग्छ।'],
       ['Customer', 'धन्यवाद'],
     ],
   },
