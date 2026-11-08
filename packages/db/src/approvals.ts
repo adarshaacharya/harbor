@@ -7,7 +7,7 @@ import {
   QUEUES,
   type SendMessageJob,
 } from '@omni/shared'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import { logAiActivity } from './ai-activity.ts'
 import type { Db } from './index.ts'
@@ -105,6 +105,21 @@ export async function requestApproval(
           eq(approvals.status, 'pending'),
         ),
       )
+  } else {
+    // The same request already waiting (a retried reply asking again): reuse it, so the team isn't asked twice.
+    const waiting = await db
+      .select()
+      .from(approvals)
+      .where(
+        and(
+          eq(approvals.conversationId, input.conversationId),
+          eq(approvals.kind, input.kind),
+          eq(approvals.status, 'pending'),
+          sql`${approvals.payload} = ${JSON.stringify(input.payload ?? {})}::jsonb`,
+        ),
+      )
+      .limit(1)
+    if (waiting[0]) return waiting[0]
   }
   const [row] = await db
     .insert(approvals)
