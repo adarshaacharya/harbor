@@ -9,3 +9,7 @@ dist
 .DS_Store
 .mastra
 .astro
+
+# Local research (not part of the code)
+reports/
+research_notes/

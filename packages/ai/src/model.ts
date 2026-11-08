@@ -48,13 +48,19 @@ export const THINKING = {
   off: { deepseek: { thinking: { type: 'disabled' } }, openrouter: { reasoning: { effort: 'none' } } },
 } as const satisfies Record<AiThinking, object>
 
-/**
- * The same model with the shop's defaults on every call: its thinking choice, and OpenRouter's routing preference. A call's
- * own options for a provider replace the default ones. Routing goes as a call option rather than a model name suffix
- * (`:floor`), so the model id, and with it the cost estimate, stays the plain one.
- */
 type CallOptions = Parameters<ModelRouterLanguageModel['doGenerate']>[0]
 
+/**
+ * A model can get stuck repeating itself until the provider's own limit (once 131k tokens on a yes/no check). The
+ * longest real answers are ~17k (tidying memory, with thinking), so this never cuts one off. A call may set its own.
+ */
+const MAX_OUTPUT_TOKENS = 32_000
+
+/**
+ * The same model with the shop's defaults on every call: its thinking choice, an output cap, and OpenRouter's routing
+ * preference. A call's own options replace the defaults. Routing goes as a call option rather than a model name suffix
+ * (`:floor`), so the model id, and with it the cost estimate, stays the plain one.
+ */
 function withCallDefaults(
   model: ModelRouterLanguageModel,
   thinking: (typeof THINKING)[AiThinking],
@@ -64,6 +70,7 @@ function withCallDefaults(
     const providerOptions: NonNullable<CallOptions['providerOptions']> = { ...thinking, ...options.providerOptions }
     return {
       ...options,
+      maxOutputTokens: options.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
       providerOptions: sort
         ? { ...providerOptions, openrouter: { ...providerOptions.openrouter, provider: { sort } } }
         : providerOptions,
