@@ -49,7 +49,8 @@ export function learningRoutes({ db }: { db: Db }) {
         .select()
         .from(learnings)
         .where(decided ? inArray(learnings.status, ['approved', 'rejected']) : eq(learnings.status, 'proposed'))
-        .orderBy(desc(learnings.createdAt))
+        // Waiting ones biggest first: how many chats each would have helped.
+        .orderBy(...(decided ? [] : [desc(learnings.count)]), desc(learnings.createdAt))
         .limit(100)
       return c.json(rows.map(toItem))
     },
@@ -111,7 +112,7 @@ export function learningRoutes({ db }: { db: Db }) {
 
   app.post('/run', can('update', 'Workspace'), async (c) => {
     const [routine] = await db.select({ id: routines.id }).from(routines).where(eq(routines.templateKey, 'learning'))
-    if (!routine) return c.json({ error: 'Add the “Learn from today’s chats” routine on the Routines page first' }, 409)
+    if (!routine) return c.json({ error: 'Add the “Learn from this week’s chats” routine on the Routines page first' }, 409)
     const result = await runRoutine({ routineId: routine.id, source: 'manual', key: `manual:${Date.now()}` })
     if (!result) return c.json({ error: 'Could not start the learning run' }, 409)
     if (result.run.status === 'failed') return c.json({ error: result.run.error ?? 'The learning run failed' }, 502)
@@ -146,11 +147,18 @@ export function learningRoutes({ db }: { db: Db }) {
         .set({ ...decided, playbookId: playbook?.id })
         .where(eq(learnings.id, item.id))
     } else {
-      // A gap is approved with the team's answer: the question is the title, the answer the knowledge.
-      const [source] = await db
-        .insert(knowledgeSources)
-        .values({ kind: 'text', title, content, createdByUserId: c.get('user').id })
-        .returning()
+      // A gap is approved with the team's answer: the question is the title, the answer the knowledge. A suggestion
+      // for knowledge the shop has changes that knowledge instead.
+      const [source] = item.knowledgeSourceId
+        ? await db
+            .update(knowledgeSources)
+            .set({ title, content, updatedAt: new Date() })
+            .where(eq(knowledgeSources.id, item.knowledgeSourceId))
+            .returning()
+        : await db
+            .insert(knowledgeSources)
+            .values({ kind: 'text', title, content, createdByUserId: c.get('user').id })
+            .returning()
       if (source) await rebuildChunks(db, source.id, content, title)
       await db
         .update(learnings)

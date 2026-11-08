@@ -2,6 +2,7 @@ import { approveLearningBody, type Learning } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
+import { diffWordsWithSpace } from 'diff'
 import { BookOpen, ChevronDown, CircleHelp, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -18,6 +19,7 @@ import { useAbility } from '@/hooks/use-ability'
 import {
   approveLearning,
   knowledgeQuery,
+  knowledgeSourceQuery,
   learnedSkillsQuery,
   learningRoundQuery,
   learningsQuery,
@@ -86,7 +88,7 @@ export function MemoryTab() {
           </ul>
         ) : (
           <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
-            Nothing to review. Each evening it reads the day’s chats; what it picks up shows here.
+            Nothing to review. It reads your chats each week; what it picks up shows here.
           </p>
         )}
       </section>
@@ -176,7 +178,7 @@ function NightlyRun() {
   const run = useMutation({
     mutationFn: runLearning,
     onSuccess: ({ suggested }) => {
-      toast.success(suggested ? `${suggested} new to review` : 'Nothing new today')
+      toast.success(suggested ? `${suggested} new to review` : 'Nothing new to learn')
       void queryClient.invalidateQueries({ queryKey: ['learning'] })
     },
     onError: (err) => toast.error(err.message),
@@ -184,8 +186,9 @@ function NightlyRun() {
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <span>
-        Reads your chats every evening
-        {round && ` · ${formatDistanceToNowStrict(new Date(round.createdAt), { addSuffix: true })}`}
+        {round
+          ? `Read your chats ${formatDistanceToNowStrict(new Date(round.createdAt), { addSuffix: true })}`
+          : 'Reads your chats each week'}
       </span>
       {canRun && (
         <Button variant="ghost" size="sm" className="h-7 px-2" disabled={run.isPending} onClick={() => run.mutate()}>
@@ -215,6 +218,8 @@ function Suggestion({ item }: { item: Learning }) {
   )
   const asSkill = item.kind === 'skill' || (item.kind === 'gap' && answerAs === 'skill')
   const meta = KIND[item.kind]
+  // A change to a skill or knowledge the shop has, shown against what it says now.
+  const changes = item.status === 'proposed' && Boolean(item.playbookId || item.knowledgeSourceId)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['learning'] })
     void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
@@ -259,10 +264,8 @@ function Suggestion({ item }: { item: Learning }) {
                 {item.kind === 'gap' ? item.content : item.title}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {item.kind === 'skill' && item.playbookId && item.status === 'proposed'
-                  ? 'Change to skill'
-                  : meta.label}
-                {item.kind === 'gap' && item.count > 1 && ` · asked ${item.count}×`}
+                {changes ? `Change to ${meta.label.toLowerCase()}` : meta.label}
+                {item.count > 1 && (item.kind === 'gap' ? ` · asked ${item.count}×` : ` · ${item.count} chats`)}
               </span>
             </span>
             <span className="line-clamp-1 text-xs text-muted-foreground group-data-[state=open]/card:line-clamp-none">
@@ -378,14 +381,18 @@ function Suggestion({ item }: { item: Learning }) {
                       {item.trigger}
                     </p>
                   )}
-                  <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
+                  {changes ? (
+                    open && <ChangeView item={item} />
+                  ) : (
+                    <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
+                  )}
                 </div>
                 <form.FormError error={approve.error} />
                 {canDecide && (
                   <div className="flex gap-2">
                     <Button size="sm" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
                       {approve.isPending && <Spinner data-icon="inline-start" />}
-                      {item.kind === 'skill' && item.playbookId ? 'Approve change' : meta.approve}
+                      {changes ? 'Approve change' : meta.approve}
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                       Edit
@@ -399,5 +406,36 @@ function Suggestion({ item }: { item: Learning }) {
         </CollapsibleContent>
       </li>
     </Collapsible>
+  )
+}
+
+/** The suggested change against what the skill or knowledge says now: removed words in red, added in green. */
+function ChangeView({ item }: { item: Learning }) {
+  const { data: skills } = useQuery({ ...playbooksQuery, enabled: Boolean(item.playbookId) })
+  const { data: source } = useQuery({
+    ...knowledgeSourceQuery(item.knowledgeSourceId ?? ''),
+    enabled: Boolean(item.knowledgeSourceId),
+  })
+  const now = item.playbookId ? skills?.find((p) => p.id === item.playbookId)?.instructions : source?.content
+  if (now === undefined) return <Skeleton className="h-16 rounded-md" />
+  return (
+    <p className="whitespace-pre-wrap">
+      {diffWordsWithSpace(now, item.content).map((part, i) =>
+        part.removed ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts are fixed for this text
+          <del key={i} className="rounded-sm bg-destructive/10 text-destructive line-through decoration-destructive/60">
+            {part.value}
+          </del>
+        ) : part.added ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts are fixed for this text
+          <ins key={i} className="rounded-sm bg-success/15 text-success no-underline">
+            {part.value}
+          </ins>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts are fixed for this text
+          <span key={i}>{part.value}</span>
+        ),
+      )}
+    </p>
   )
 }

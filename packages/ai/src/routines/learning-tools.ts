@@ -8,8 +8,11 @@ type Action = RoutineRunItem['actions'][number]
 const rows = async <T>(query: ReturnType<typeof sql>) =>
   (await getDb().execute<T & Record<string, unknown>>(query)).rows as T[]
 
-/** At most this many suggestions per run: the owner reviews each one. */
-const MAX_SUGGESTIONS = 5
+/** At most this many suggestions per run, the biggest first: the owner reviews each one. */
+const MAX_SUGGESTIONS = 8
+
+/** How far back each tool looks: a week by default, so patterns across chats show (a run may ask for less). */
+const window = z.object({ days: z.number().int().min(1).max(30).default(7) })
 
 /** The last messages of a chat as plain lines, for the agent to read. */
 async function transcript(conversationId: string, limit = 14) {
@@ -26,26 +29,27 @@ async function transcript(conversationId: string, limit = 14) {
 
 const answeredQuestions = createTool({
   id: 'answered-questions',
-  description: 'Questions the AI asked the team in the last 3 days, with the answers they gave.',
-  inputSchema: z.object({}),
-  execute: async () =>
+  description: 'Questions the AI asked the team, with the answers they gave.',
+  inputSchema: window,
+  execute: async ({ days }) =>
     rows<{ conversation_id: string; question: string; answer: string }>(sql`
       select conversation_id, question, answer from owner_questions
-      where status = 'answered' and answered_at > now() - interval '3 days' order by answered_at desc limit 15`),
+      where status = 'answered' and answered_at > now() - make_interval(days => ${days})
+      order by answered_at desc limit 20`),
 })
 
 const teammateTakeovers = createTool({
   id: 'teammate-takeovers',
   description:
-    'Chats from the last 3 days where the AI handed over and a teammate then answered the customer: what was asked and what the teammate said.',
-  inputSchema: z.object({}),
-  execute: async () => {
+    'Chats where the AI handed over and a teammate then answered the customer: what was asked and what the teammate said.',
+  inputSchema: window,
+  execute: async ({ days }) => {
     const chats = await rows<{ conversation_id: string; reason: string }>(sql`
       select distinct on (n.conversation_id) n.conversation_id, n.body as reason from notifications n
-      where n.kind = 'handover' and n.created_at > now() - interval '3 days' and n.conversation_id is not null
+      where n.kind = 'handover' and n.created_at > now() - make_interval(days => ${days}) and n.conversation_id is not null
         and exists (select 1 from messages m where m.conversation_id = n.conversation_id and m.sender_type = 'user'
           and not m.is_private and m.created_at > n.created_at)
-      order by n.conversation_id, n.created_at desc limit 8`)
+      order by n.conversation_id, n.created_at desc limit 10`)
     return Promise.all(chats.map(async (c) => ({ ...c, chat: await transcript(c.conversation_id) })))
   },
 })
@@ -111,16 +115,76 @@ const unansweredQuestions = createTool({
 
 const ordersAfterLongChats = createTool({
   id: 'orders-after-long-chats',
-  description: 'Orders the AI placed in the last 3 days after a long chat (8+ messages): how the sale went.',
-  inputSchema: z.object({}),
-  execute: async () => {
+  description: 'Orders the AI placed after a long chat (8+ messages): how the sale went.',
+  inputSchema: window,
+  execute: async ({ days }) => {
     const chats = await rows<{ conversation_id: string; number: number }>(sql`
       select o.conversation_id, o.number from orders o where o.created_by = 'ai' and o.conversation_id is not null
-        and o.created_at > now() - interval '3 days'
+        and o.created_at > now() - make_interval(days => ${days})
         and (select count(*) from messages m where m.conversation_id = o.conversation_id) >= 8
       order by o.created_at desc limit 5`)
     return Promise.all(chats.map(async (c) => ({ ...c, chat: await transcript(c.conversation_id, 20) })))
   },
+})
+
+const ownerEdits = createTool({
+  id: 'owner-edits',
+  description:
+    'Replies the AI drafted that a teammate changed before sending, or turned down: what the AI wrote and what was ' +
+    'sent instead. What the teammate added or fixed is what the AI should have known or done.',
+  inputSchema: window,
+  execute: async ({ days }) =>
+    rows<{ conversation_id: string; customer: string | null; ai_draft: string; sent: string | null }>(sql`
+      select a.conversation_id, left(q.content, 300) as customer, left(a.summary, 600) as ai_draft,
+        case when a.kind = 'draft_edited' then left(a.data->>'sentText', 600) end as sent
+      from ai_activity a left join lateral (select content from messages q where q.conversation_id = a.conversation_id
+        and q.direction = 'inbound' and q.created_at <= a.created_at order by q.created_at desc limit 1) q on true
+      where a.kind in ('draft_edited', 'draft_rejected') and a.created_at > now() - make_interval(days => ${days})
+      order by a.created_at desc limit 20`),
+})
+
+const stoppedReplies = createTool({
+  id: 'stopped-replies',
+  description:
+    'Replies the checks stopped before they reached the customer (a price, total or promise the shop’s facts don’t ' +
+    'support): what the AI wrote and what was wrong. The same mistake again and again means a missing fact or step.',
+  inputSchema: window,
+  execute: async ({ days }) =>
+    rows<{ conversation_id: string; rules: string; wrote: string; problem: string }>(sql`
+      select conversation_id, data->>'rules' as rules, left(data->>'original', 500) as wrote,
+        left(data->>'problems', 300) as problem
+      from ai_activity where kind = 'reply_stopped' and created_at > now() - make_interval(days => ${days})
+      order by created_at desc limit 20`),
+})
+
+const lowScoredChats = createTool({
+  id: 'low-scored-chats',
+  description:
+    'Finished chats the quality review scored low (unhappy customer, question left unanswered, a missed sale, wrong ' +
+    'information), with what went wrong. Ones the team marked "not a problem" are left out.',
+  inputSchema: window,
+  execute: async ({ days }) =>
+    rows<{ conversation_id: string; score: number | null; summary: string; issues: unknown }>(sql`
+      select distinct on (conversation_id) conversation_id, score, left(summary, 400) as summary, issues
+      from chat_reviews where flagged and verdict is distinct from 'wrong'
+        and created_at > now() - make_interval(days => ${days})
+      order by conversation_id, created_at desc limit 15`),
+})
+
+const rulesInFull = createTool({
+  id: 'rules-in-full',
+  description:
+    'The full text of the shop’s knowledge and skills, to find where two of them disagree (a delivery charge, a ' +
+    'price, a policy, a time) or say the same thing twice.',
+  inputSchema: z.object({}),
+  execute: async () => ({
+    knowledge: await rows<{ title: string; content: string }>(sql`
+      select title, left(content, 1500) as content from knowledge_sources where enabled and kind = 'text'
+      order by updated_at desc limit 40`),
+    skills: await rows<{ name: string; trigger: string; steps: string }>(sql`
+      select name, trigger, left(instructions, 1500) as steps from playbooks where enabled
+      order by updated_at desc limit 40`),
+  }),
 })
 
 const alreadyKnown = createTool({
@@ -145,8 +209,9 @@ const suggest = createTool({
     'written as shop knowledge). kind "skill": a procedure the AI should follow (trigger = when it applies, content = ' +
     'numbered steps in plain words a shop owner can read, e.g. "Look up their order", not tool names). kind "gap": a ' +
     'general question customers ask that nobody has answered, where one answer fits every customer, like a policy ' +
-    'or a fact (content = the question as customers ask it, count = how many asked). To improve a skill the shop ' +
-    'already has, kind "skill" with changes = its name. When the right reply depends ' +
+    'or a fact (content = the question as customers ask it). To improve a skill or fix a piece of knowledge the shop ' +
+    'already has (wrong, missing something, or disagreeing with another), kind "skill" or "knowledge" with changes = ' +
+    'its name and content = all its new text. When the right reply depends ' +
     'on the customer\'s own order, payment or delivery ("can you confirm my order?", "where is my parcel?"), ' +
     'it is not a gap: suggest a skill with the steps to handle it.',
   inputSchema: z.object({
@@ -156,13 +221,13 @@ const suggest = createTool({
     content: z.string().min(3).max(3000),
     reason: z.string().min(5).max(300).describe('Why, for the owner, e.g. "You answered this for Hannah on Monday"'),
     conversationIds: z.array(z.string().uuid()).max(10),
-    count: z.number().int().min(1).optional(),
+    count: z.number().int().min(1).optional().describe('How many chats this would have helped; ranks it for the owner'),
     changes: z
       .string()
       .max(120)
       .optional()
       .describe(
-        'kind "skill" only: the name of a skill the shop already has, to change it (content = all its new steps)',
+        'The name of a skill (kind "skill") or knowledge (kind "knowledge") the shop already has, to change it (content = all its new text)',
       ),
   }),
   execute: async (input, context) => {
@@ -171,14 +236,20 @@ const suggest = createTool({
       return { ok: false, error: 'Enough suggestions for this run' }
     if (input.kind === 'skill' && !input.trigger) return { ok: false, error: 'A skill needs a trigger' }
     let playbookId: string | null = null
+    let knowledgeSourceId: string | null = null
     if (input.changes) {
-      const [skill] = await rows<{ id: string; instructions: string }>(sql`
-        select id, instructions from playbooks where lower(name) = lower(${input.changes}) limit 1`)
-      if (!skill || input.kind !== 'skill')
-        return { ok: false, error: `The shop has no skill named “${input.changes}”` }
-      if (skill.instructions.trim() === input.content.trim())
-        return { ok: false, error: 'That’s what the skill says already' }
-      playbookId = skill.id
+      if (input.kind === 'gap') return { ok: false, error: 'Only a skill or knowledge can be changed' }
+      const [existing] =
+        input.kind === 'skill'
+          ? await rows<{ id: string; text: string }>(sql`
+              select id, instructions as text from playbooks where lower(name) = lower(${input.changes}) limit 1`)
+          : await rows<{ id: string; text: string }>(sql`
+              select id, content as text from knowledge_sources
+              where kind = 'text' and lower(title) = lower(${input.changes}) limit 1`)
+      if (!existing) return { ok: false, error: `The shop has no ${input.kind} named “${input.changes}”` }
+      if (existing.text.trim() === input.content.trim()) return { ok: false, error: 'That’s what it says already' }
+      if (input.kind === 'skill') playbookId = existing.id
+      else knowledgeSourceId = existing.id
     }
     const [same] = await rows<{ id: string }>(sql`
       select id from learnings where status = 'proposed' and kind = ${input.kind} and similarity(title, ${input.title}) > 0.5`)
@@ -192,8 +263,9 @@ const suggest = createTool({
         content: input.content,
         reason: input.reason,
         conversationIds: input.conversationIds,
-        count: input.count ?? 1,
+        count: input.count ?? Math.max(1, input.conversationIds.length),
         playbookId,
+        knowledgeSourceId,
       })
     actions?.push({ kind: 'suggested', detail: `${input.kind}: ${input.title}` })
     return { ok: true }
@@ -205,7 +277,11 @@ export const learningTools = {
   answeredQuestions,
   teammateTakeovers,
   unansweredQuestions,
+  ownerEdits,
+  stoppedReplies,
+  lowScoredChats,
   ordersAfterLongChats,
+  rulesInFull,
   alreadyKnown,
   suggest,
 }

@@ -3359,10 +3359,10 @@ export type Learning = {
   /** Why the AI suggests it, e.g. "You answered this for Hannah on 27 Oct". */
   reason: string
   conversationIds: string[]
-  /** How many times customers asked (gaps). */
+  /** How many chats it would have helped (for a gap, how many customers asked); waiting ones are ranked by it. */
   count: number
-  /** Once approved: the playbook (skill) or knowledge it became; null if that was deleted. A proposed skill with one
-   * changes that skill instead of adding a new one. */
+  /** Once approved: the playbook (skill) or knowledge it became; null if that was deleted. A proposed one with either
+   * changes that skill or knowledge instead of adding a new one. */
   playbookId: string | null
   knowledgeSourceId: string | null
   createdAt: string

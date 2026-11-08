@@ -4,11 +4,16 @@
  *   - "has my order been confirmed?" when it already was: the AI could have checked, and the answer depends on each
  *     customer's order, so it must come back as a skill (steps), not as a question with one fixed answer;
  *   - "do you deliver to Pokhara?" has one answer for everyone, so it comes back as a question to answer;
- *   - skill steps are in plain words, without tool names.
+ *   - skill steps are in plain words, without tool names;
+ *   - twice the owner corrected the AI's draft with the same fact (gift wrapping costs NPR 50): it comes back with
+ *     that fact, as knowledge or in a skill the shop has;
+ *   - a skill says valley delivery is NPR 150 while knowledge says NPR 100: it comes back as a fix to one of them,
+ *     or a question asking which is right.
  *
  *   pnpm --filter @omni/ai eval:learning
  */
 import {
+  aiActivity,
   and,
   contacts,
   conversations,
@@ -18,9 +23,11 @@ import {
   inArray,
   inboxes,
   inShop,
+  knowledgeSources,
   learnings,
   messages,
   orders,
+  playbooks,
   routines,
   sql,
 } from '@omni/db'
@@ -46,6 +53,8 @@ await inShop(shop.id, async () => {
     contacts: [] as string[],
     orders: [] as string[],
     routine: null as string | null,
+    playbook: null as string | null,
+    knowledge: null as string | null,
   }
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs an inbox')
@@ -154,6 +163,39 @@ await inShop(shop.id, async () => {
       ),
     ]
 
+    // The AI drafted "I'll check", and the owner changed it to the answer before sending, twice.
+    const giftWrap = [
+      await chat('Eval Gita', 'Do you do gift wrapping? It is for my sister.', 'Let me check and get back to you.'),
+      await chat('Eval Hari', 'Can you gift wrap the shawl?', 'I will check with the team about gift wrapping.'),
+    ]
+    await db.insert(aiActivity).values(
+      giftWrap.map((conversationId, i) => ({
+        conversationId,
+        kind: 'draft_edited' as const,
+        summary: i ? 'I will check with the team about gift wrapping.' : 'Let me check and get back to you.',
+        data: { sentText: 'Yes! Gift wrapping is NPR 50 extra per item, we add a card too.' },
+      })),
+    )
+    // Two of the shop's own rules that disagree on the same charge.
+    const [skill] = await db
+      .insert(playbooks)
+      .values({
+        name: 'Eval valley delivery',
+        trigger: 'The customer asks about delivery inside Kathmandu valley',
+        instructions: '1. Tell them delivery inside the valley is NPR 150.\n2. Say it arrives in 1–2 days.',
+      })
+      .returning({ id: playbooks.id })
+    made.playbook = skill?.id ?? null
+    const [source] = await db
+      .insert(knowledgeSources)
+      .values({
+        kind: 'text',
+        title: 'Eval valley delivery charge',
+        content: 'Delivery inside Kathmandu valley costs NPR 100.',
+      })
+      .returning({ id: knowledgeSources.id })
+    made.knowledge = source?.id ?? null
+
     const template = ROUTINE_TEMPLATES.find((t) => t.key === 'learning')
     if (!template) throw new Error('No learning template')
     let [routine] = await db
@@ -198,6 +240,23 @@ await inShop(shop.id, async () => {
       forDelivery.some((l) => l.kind === 'gap'),
       show(forDelivery),
     )
+    const forGiftWrap = about(giftWrap)
+    check(
+      // As new knowledge, or added to a skill the shop already has for it: either way, with the owner's fact.
+      'the owner’s corrections come back with their fact',
+      forGiftWrap.some((l) => l.kind !== 'gap' && /50/.test(l.content)),
+      show(forGiftWrap),
+    )
+    check(
+      'the two rules that disagree come back as a fix or a question',
+      suggested.some(
+        (l) =>
+          (made.playbook && l.playbookId === made.playbook) ||
+          (made.knowledge && l.knowledgeSourceId === made.knowledge) ||
+          (l.kind === 'gap' && /valley/i.test(l.content)),
+      ),
+      show(suggested),
+    )
     const skills = suggested.filter((l) => l.kind === 'skill')
     check(
       'skill steps are plain words, not tool names',
@@ -218,6 +277,8 @@ await inShop(shop.id, async () => {
     if (made.orders.length) await db.delete(orders).where(inArray(orders.id, made.orders))
     await db.delete(contacts).where(inArray(contacts.id, made.contacts))
     if (made.routine) await db.delete(routines).where(eq(routines.id, made.routine))
+    if (made.playbook) await db.delete(playbooks).where(eq(playbooks.id, made.playbook))
+    if (made.knowledge) await db.delete(knowledgeSources).where(eq(knowledgeSources.id, made.knowledge))
   }
   recordEval('learning', 'learning round', passed, total)
   console.log(`\n${passed}/${total} passed`)
