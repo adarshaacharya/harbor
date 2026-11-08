@@ -1,5 +1,5 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
-import { getAiSettingsCached, getDb, getPermissions, logAiActivity } from '@omni/db'
+import { getAiSettingsCached, getDb, getPermissions, knowledgeForPrompt, logAiActivity } from '@omni/db'
 import type { TrialChange } from '../playbooks.ts'
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
@@ -106,9 +106,16 @@ export class ReplyGuard implements Processor {
     const { facts, approved } = toolFacts(steps ?? [])
     // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
     const shop = await getShopContext(db)
-    // A suggestion being tried ("Try it") counts as the shop's own words for that test run.
+    // The shop's written knowledge is its own words too (a delivery charge written there may be quoted). When the
+    // knowledge is too long to read whole, the AI searches it and the passages arrive as tool facts instead. A
+    // suggestion being tried ("Try it", test chats) counts as well, in place of what it changes.
     const trial = requestContext?.get('trial') as TrialChange | undefined
-    const shopFacts = trial ? { ...detailsByKey(shop), [trial.name]: trial.content } : detailsByKey(shop)
+    const knowledge = await knowledgeForPrompt(db, trial?.kind === 'knowledge' ? trial.replaces : undefined)
+    const shopFacts = {
+      ...detailsByKey(shop),
+      ...(knowledge.inline ? { knowledge: knowledge.inline } : {}),
+      ...(trial ? { [trial.name]: trial.content } : {}),
+    }
     const problems: string[] = []
     const rules: ('price' | 'promise' | 'leak')[] = []
 
