@@ -1,6 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
-import { type Db, desc, eq, knowledgeSources, rebuildChunks } from '@omni/db'
+import { type Db, desc, eq, knowledgeHistory, knowledgeSources, rebuildChunks, restoreKnowledgeVersion } from '@omni/db'
 import {
   KNOWLEDGE_FILE_TYPES,
   type KnowledgeSource,
@@ -198,6 +198,14 @@ export function knowledgeRoutes({ db }: { db: Db }) {
       .returning()
     if (!row) return c.json({ error: 'Not found' }, 404)
     if (body.content !== undefined || body.title !== undefined) await rebuildChunks(db, row.id, row.content, row.title)
+    return c.json(toItem(row))
+  })
+
+  app.get('/:id/versions', can('read', 'Workspace'), async (c) => c.json(await knowledgeHistory(db, c.req.param('id'))))
+
+  app.post('/:id/restore/:versionId', can('update', 'Workspace'), async (c) => {
+    const row = await restoreKnowledgeVersion(db, c.req.param('id'), c.req.param('versionId'))
+    if (!row) return c.json({ error: 'Version not found' }, 404)
     return c.json(toItem(row))
   })
 

@@ -63,6 +63,7 @@ import {
 import { cn } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
+import { KnowledgeHistory } from './history'
 
 /** Matches the server: up to this much, every reply reads all of it; past it the assistant searches. */
 const INLINE_CHARS = 8_000
@@ -490,15 +491,21 @@ function EditFields({ source, onDone }: { source: KnowledgeSource & { content: s
         </DialogHeader>
         <form.AppField name="title">{(field) => <field.TextField label="Title" maxLength={120} />}</form.AppField>
         <form.AppField name="content">
-          {(field) => (
-            <field.TextareaField
-              label="Text"
-              rows={14}
-              maxLength={200_000}
-              className="[&_textarea]:max-h-[55vh] [&_textarea]:min-h-60"
-            />
-          )}
+          {(field) =>
+            // Written knowledge edits like it was added; text taken from a page or file can be long, so it stays plain.
+            source.kind === 'text' ? (
+              <field.MarkdownField label="Answer" minRows={7} />
+            ) : (
+              <field.TextareaField
+                label="Text"
+                rows={14}
+                maxLength={200_000}
+                className="[&_textarea]:max-h-[55vh] [&_textarea]:min-h-60"
+              />
+            )
+          }
         </form.AppField>
+        {source.kind === 'text' && <KnowledgeHistory sourceId={source.id} onRestored={onDone} />}
         <form.FormError error={save.error} />
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onDone}>

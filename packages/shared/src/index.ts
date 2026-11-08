@@ -2380,6 +2380,15 @@ export type PlaybookVersion = {
   current: boolean
 }
 
+/** A saved version of a typed knowledge entry, newest first; `current` is the one in use. */
+export type KnowledgeVersion = {
+  id: string
+  title: string
+  content: string
+  createdAt: string
+  current: boolean
+}
+
 /** The setup agent's three questions to a new shop owner. */
 export const setupAnswersBody = z.object({
   sell: z.string().trim().min(3, 'Say a few words').max(600),

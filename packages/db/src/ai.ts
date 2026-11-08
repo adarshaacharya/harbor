@@ -1,7 +1,7 @@
-import { ONE_KEY_GATEWAYS } from '@omni/shared'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { type KnowledgeVersion, ONE_KEY_GATEWAYS } from '@omni/shared'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { type AiEachSetup, aiSettings, knowledgeChunks, knowledgeSources } from './schema.ts'
+import { type AiEachSetup, aiSettings, knowledgeChunks, knowledgeSources, knowledgeVersions } from './schema.ts'
 import { requireShopId } from './tenant.ts'
 
 // --- Settings ------------------------------------------------------------------------------------
@@ -242,4 +242,37 @@ export async function knowledgeForPrompt(db: Db): Promise<{ inline: string | nul
     return { inline: sources.map((s) => `## ${s.title}\n${s.content.trim()}`).join('\n\n'), titles: [] }
   }
   return { inline: null, titles: sources.map((s) => s.title) }
+}
+
+/** A typed knowledge entry's saved versions, newest first. */
+export async function knowledgeHistory(db: Db, sourceId: string): Promise<KnowledgeVersion[]> {
+  const rows = await db
+    .select()
+    .from(knowledgeVersions)
+    .where(eq(knowledgeVersions.sourceId, sourceId))
+    .orderBy(desc(knowledgeVersions.createdAt))
+    .limit(50)
+  return rows.map((r, i) => ({
+    id: r.id,
+    title: r.title,
+    content: r.content,
+    createdAt: r.createdAt.toISOString(),
+    current: i === 0,
+  }))
+}
+
+/**
+ * Puts an earlier version's words back and re-indexes them for search; the database keeps that as the newest
+ * version, so a restore can be undone too.
+ */
+export async function restoreKnowledgeVersion(db: Db, sourceId: string, versionId: string) {
+  const [version] = await db.select().from(knowledgeVersions).where(eq(knowledgeVersions.id, versionId))
+  if (!version || version.sourceId !== sourceId) return undefined
+  const [row] = await db
+    .update(knowledgeSources)
+    .set({ title: version.title, content: version.content, error: null, updatedAt: new Date() })
+    .where(eq(knowledgeSources.id, sourceId))
+    .returning()
+  if (row) await rebuildChunks(db, row.id, row.content, row.title)
+  return row
 }

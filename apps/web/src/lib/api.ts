@@ -79,6 +79,7 @@ import type {
   JobDraftItem,
   KnowledgeSource,
   KnowledgeSourceDetail,
+  KnowledgeVersion,
   LabelBody,
   LabelItem,
   LearnedSkill,
@@ -788,6 +789,15 @@ export const knowledgeSourceQuery = (id: string) =>
     queryKey: ['knowledge', id],
     queryFn: () => request<KnowledgeSourceDetail>(`/knowledge/${id}`),
   })
+
+export const knowledgeVersionsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['knowledge', id, 'versions'],
+    queryFn: () => request<KnowledgeVersion[]>(`/knowledge/${id}/versions`),
+  })
+
+export const restoreKnowledge = (id: string, versionId: string) =>
+  request<KnowledgeSource>(`/knowledge/${id}/restore/${versionId}`, { method: 'POST' })
 
 export const addKnowledgeText = (body: { title: string; content: string }) =>
   request<KnowledgeSource>('/knowledge', { method: 'POST', body: JSON.stringify(body) })

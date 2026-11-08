@@ -854,6 +854,26 @@ export const knowledgeSources = pgTable('knowledge_sources', {
   ...timestamps,
 })
 
+/**
+ * Every saved version of a typed knowledge entry (title and text), kept by a database trigger whatever saved it: the
+ * owner, the AI's weekly review or an agent. Restoring one saves it again as the newest. Pages and files aren't kept:
+ * they are read again from where they came from.
+ */
+export const knowledgeVersions = pgTable(
+  'knowledge_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('knowledge_versions_source_idx').on(t.sourceId, t.createdAt)],
+)
+
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
 
 /**
