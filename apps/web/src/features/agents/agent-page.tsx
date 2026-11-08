@@ -23,10 +23,6 @@ import { openAssistant } from '@/features/assistant/open'
 import { BarChart, type BarRow, Legend, type Series } from '@/features/reports/charts'
 import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
 import { AttachDialog, PlaybookDialog, SettingsPlaybooks } from '@/features/settings/playbooks'
-import { MemoryTab } from '@/features/train'
-import { Personality } from '@/features/train/ai-profile'
-import { Playground } from '@/features/train/playground'
-import { Practice } from '@/features/train/practice'
 import { useAbility } from '@/hooks/use-ability'
 import {
   agentActivityQuery,
@@ -39,8 +35,12 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Status } from '.'
+import { Personality } from './ai-profile'
 import { AgentMemory } from './memory'
 import { AGENT_META, type AgentTab, initialOf } from './meta'
+import { Playground } from './playground'
+import { Practice } from './practice'
+import { SalesMemory } from './sales-memory'
 import { AgentInstructions, BuiltInInstructions, IdentityEditor, LimitValue, ModelValue } from './settings'
 import { SalesTools, TeamTools } from './tools'
 import { BuiltIn, WakesOn } from './wakes-on'
@@ -346,7 +346,7 @@ function AgentTabs({ id }: { id: AgentId }) {
     { id: 'skills', label: 'Skills', count: skills },
     { id: 'wakes', label: 'Triggers' },
     { id: 'limits', label: 'Tools' },
-    { id: 'learned', label: 'Memory', count: pending.length, highlight: true },
+    { id: 'memory', label: 'Memory', count: pending.length, highlight: true },
   ]
   const current = tabs.some((t) => t.id === tab) ? tab : 'activity'
   return (
@@ -388,7 +388,7 @@ function AgentTabs({ id }: { id: AgentId }) {
           </div>
         )}
         {current === 'skills' && <SettingsPlaybooks agent={id} />}
-        {current === 'learned' && (id === 'sales' ? <MemoryTab /> : agent && <AgentMemory agent={agent} />)}
+        {current === 'memory' && (id === 'sales' ? <SalesMemory /> : agent && <AgentMemory agent={agent} />)}
         {current === 'wakes' && agent && <WakesOn agent={agent} />}
         {current === 'limits' &&
           (id === 'sales' ? (

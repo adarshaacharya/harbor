@@ -313,7 +313,7 @@ function needRow(n: AiDayNeed): {
           <Link
             to="/agents/$agentId"
             params={{ agentId: 'sales' }}
-            search={{ tab: 'learned' }}
+            search={{ tab: 'memory' }}
             className="shrink-0 text-xs font-medium text-primary hover:underline"
           >
             Teach it

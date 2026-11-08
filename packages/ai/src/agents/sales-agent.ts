@@ -121,7 +121,7 @@ const TONES: Record<AiTone, string> = {
   casual: 'Relaxed and chatty, like texting a regular customer. Emojis are welcome.',
 }
 
-/** The parts of the prompt the shop owner controls on the Train page (personality, rules, shop basics). */
+/** The parts of the prompt the shop owner controls on the sales agent’s Instructions tab (personality, rules, shop basics). */
 async function shopInstructions(settings: AiSettingsRow) {
   const db = getDb()
   const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)

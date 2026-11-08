@@ -40,7 +40,7 @@ const describeStep = (name: string, a: Record<string, unknown>): string | undefi
     goalDoneTool: 'Would mark a goal done',
   })[name]
 
-/** The test chat in a side sheet, from the Train page. */
+/** The test chat in a side sheet, from an agent’s page. */
 export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

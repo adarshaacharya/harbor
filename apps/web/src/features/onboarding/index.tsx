@@ -10,9 +10,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { LANGUAGES } from '@/features/agents/ai-profile'
+import { PlaygroundChat } from '@/features/agents/playground'
 import { ChannelList } from '@/features/settings/channels'
-import { LANGUAGES } from '@/features/train/ai-profile'
-import { PlaygroundChat } from '@/features/train/playground'
 import {
   aiSettingsQuery,
   completeOnboarding,

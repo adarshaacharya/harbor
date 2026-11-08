@@ -60,7 +60,7 @@ const KIND = {
  * An agent's memory: what it picked up from your chats, waiting for your OK; what it remembers (approved, now a
  * skill or knowledge); and, folded away, what you dismissed.
  */
-export function MemoryTab() {
+export function SalesMemory() {
   const [showDismissed, setShowDismissed] = useState(false)
   const { data: pending = [], isPending } = useQuery(learningsQuery('proposed'))
   const { data: decided = [] } = useQuery(learningsQuery('decided'))

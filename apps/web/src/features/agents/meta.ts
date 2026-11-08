@@ -17,7 +17,7 @@ export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; whe
 }
 
 /** An agent page's tabs; each agent shows the ones it has. */
-export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'learned'] as const
+export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'memory'] as const
 export type AgentTab = (typeof AGENT_TABS)[number]
 
 /** The Agents page: the agents, and the library they share. */
