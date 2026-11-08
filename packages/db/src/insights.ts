@@ -20,7 +20,7 @@ export async function recomputeInsights(db: Db) {
   const vipPercentile = 1 - r.vipTopPercent / 100
   await db.execute(sql`
     with good as (
-      select contact_id, id, created_at, total::float as total, payment_method, currency
+      select contact_id, id, created_at, total::float as total, pays_on_delivery, currency
       from orders where shop_id = ${shop} and contact_id is not null and status <> 'cancelled'
     ),
     cancelled as (
