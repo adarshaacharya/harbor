@@ -1642,22 +1642,6 @@ export const telegramLinks = pgTable(
   ],
 )
 
-/** Turns of a teammate's chat with the operations agent outside the app (Telegram), for context. */
-export const assistantTurns = pgTable(
-  'assistant_turns',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    shopId: shopId(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    role: text('role').$type<'user' | 'assistant'>().notNull(),
-    content: text('content').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('assistant_turns_user_idx').on(t.userId, t.createdAt)],
-)
-
 /**
  * A question the AI asked the team about a chat, e.g. a wholesale price. A teammate answers in the app or
  * by replying on Telegram, and the AI passes the answer on to the customer.

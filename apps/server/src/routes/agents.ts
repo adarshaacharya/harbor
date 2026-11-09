@@ -1,5 +1,13 @@
 import { zValidator } from '@hono/zod-validator'
-import { addRoutineFromTemplate, agentNote, agentPrompt, findTemplate, listAppChats, proposeSetup } from '@omni/ai'
+import {
+  addRoutineFromTemplate,
+  agentNote,
+  agentPrompt,
+  findTemplate,
+  listAppChats,
+  proposeSetup,
+  questionsAsked,
+} from '@omni/ai'
 import {
   type AgentRow,
   agentSpend,
@@ -65,7 +73,7 @@ const DID: Record<AiActivityKind, string> = {
   order_changed: 'Order',
 }
 
-const n = (rows: unknown[], key = 'n') => Number((rows[0] as Record<string, unknown> | undefined)?.[key] ?? 0)
+const _n = (rows: unknown[], key = 'n') => Number((rows[0] as Record<string, unknown> | undefined)?.[key] ?? 0)
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString('en')} ${count === 1 ? one : many}`
 
@@ -138,7 +146,7 @@ export function agentRoutes({ db }: { db: Db }) {
 
   app.get('/', can('read', 'Workspace'), async (c) => {
     const week = sql`created_at > now() - interval '7 days'`
-    const [channels, sales, waiting, assistant, jobs, runs, teamChats] = await Promise.all([
+    const [channels, sales, waiting, jobs, runs, teamChats] = await Promise.all([
       db.execute(sql`select distinct channel from inboxes where ai_enabled`),
       db.execute(sql`select
         count(*) filter (where kind in ('replied', 'nudged'))::int as replies,
@@ -153,7 +161,6 @@ export function agentRoutes({ db }: { db: Db }) {
         (select count(*)::int from approvals where status = 'pending') as approvals,
         (select count(*)::int from chat_reviews where flagged and verdict is null and signals <> '{}'::jsonb
           and created_at > now() - interval '7 days') as to_check`),
-      db.execute(sql`select count(*)::int as n from assistant_turns where role = 'user' and ${week}`),
       db.execute<{ agent_key: string; on_count: number }>(
         sql`select agent_key, count(*) filter (where enabled)::int as on_count from routines group by agent_key`,
       ),
@@ -165,7 +172,6 @@ export function agentRoutes({ db }: { db: Db }) {
       listAppChats({ since: new Date(Date.now() - 15 * DAY_MS), limit: 10_000 }),
     ])
     const weekAgo = new Date(Date.now() - 7 * DAY_MS)
-    const chatsThisWeek = (key: string) => teamChats.filter((c) => c.agentKey === key && c.updatedAt > weekAgo).length
     // Channel types, not account names: "WhatsApp, Website chat".
     const names = CHANNELS.filter((ch) => channels.rows.some((r) => (r as { channel: string }).channel === ch)).map(
       (ch) => CHANNEL_NAMES[ch],
@@ -231,7 +237,8 @@ export function agentRoutes({ db }: { db: Db }) {
     // Agents that work for the team (the operations agent and any the owner made): chats with them and their jobs.
     const forTeam = async (r: AgentRow): Promise<AgentSummary> => {
       const builtIn = r.key === 'assistant'
-      const asked = builtIn ? n(assistant.rows) : chatsThisWeek(r.key)
+      // Questions this week in any chat with it (Ask, Telegram, outside agents), from its memory.
+      const asked = await questionsAsked(r.key, weekAgo)
       const ran = by(runs.rows, r.key)
       const jobsOn = by(jobs.rows, r.key)?.on_count ?? 0
       const failed = ran?.failed ?? 0
@@ -243,17 +250,13 @@ export function agentRoutes({ db }: { db: Db }) {
         paused: false,
         shopLimitUsd,
         stats: [
-          { label: builtIn ? 'Questions' : 'Chats', value: asked.toLocaleString('en') },
+          { label: 'Questions', value: asked.toLocaleString('en') },
           { label: 'Job runs', value: (ran?.n ?? 0).toLocaleString('en') },
           { label: 'Failed runs', value: failed.toLocaleString('en') },
         ],
         needs: failed ? [{ label: `${plural(failed, 'job')} failed`, link: '/routines' }] : [],
         where: [builtIn ? 'Ask, Telegram' : 'Ask', jobsOn ? plural(jobsOn, 'job') : ''].filter(Boolean).join(' · '),
-        week: [
-          plural(asked, builtIn ? 'question' : 'chat'),
-          ran?.n ? plural(ran.n, 'job run') : '',
-          failed ? `${failed} failed` : '',
-        ]
+        week: [plural(asked, 'question'), ran?.n ? plural(ran.n, 'job run') : '', failed ? `${failed} failed` : '']
           .filter(Boolean)
           .join(' · '),
         costUsd: await agentSpend(db, r.key),

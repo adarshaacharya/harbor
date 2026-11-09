@@ -3,7 +3,7 @@ import {
   answerShopAssistant,
   askShopAssistant,
   decideApproval,
-  putInSandbox,
+  ownUploadLink,
   transcribe,
 } from '@omni/ai'
 import {
@@ -18,11 +18,9 @@ import {
 import {
   and,
   answerQuestion,
-  assistantTurns,
   confirmOrder,
   type Db,
   decryptSecret,
-  desc,
   eq,
   getAiSettingsCached,
   getOrder,
@@ -41,15 +39,12 @@ import {
 import { publicUrl as base } from '@omni/env'
 import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
-import { assistantFileType, safeFileName } from '@omni/storage'
+import { assistantFileType, safeFileName, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
 const POLL_MS = 3_000
 const publicUrl = () => base
-/** Earlier turns the assistant sees: the last few, within a few hours, like a chat picking up where it left off. */
-const HISTORY_TURNS = 12
-const HISTORY_HOURS = 6
-/** The owner assistant's chat thread for Telegram, apart from each chat in the app. */
+/** The owner assistant's chat thread for Telegram, apart from each chat in the app: it remembers the chat itself. */
 const TELEGRAM_CHAT = 'telegram'
 /** An album's parts arrive within moments; one still this fresh at the end of a batch may have more coming. */
 const ALBUM_WAIT_S = 3
@@ -102,6 +97,7 @@ async function linkChat(db: Db, bot: Bot, chatId: string, code: string, telegram
 }
 
 type Attachment = { fileId: string; name: string; size?: number }
+type FilePart = { type: 'file'; data: URL; mediaType: string; filename: string }
 
 /** The file or photo in a message, if any; for a photo, its largest size. */
 function attachmentOf(message: NonNullable<TelegramUpdate['message']>): Attachment | null {
@@ -113,15 +109,18 @@ function attachmentOf(message: NonNullable<TelegramUpdate['message']>): Attachme
   return photo ? { fileId: photo.file_id, name: `photo-${message.message_id}.jpg`, size: photo.file_size } : null
 }
 
-/** Puts a file they sent into their sandbox, as the app's Ask chat does; what to tell them when it can't. */
-async function attach(bot: Bot, userId: string, file: Attachment): Promise<{ path: string } | { error: string }> {
+/**
+ * Saves a file they sent in our storage, as the app's Ask chat does, for the assistant to get as a link (it puts the
+ * file in their sandbox); what to tell them when it can't.
+ */
+async function attach(bot: Bot, file: Attachment): Promise<FilePart | { error: string }> {
   if ((file.size ?? 0) > TELEGRAM_MAX_DOWNLOAD) return { error: 'Files can be up to 20 MB.' }
   try {
     const bytes = await telegram.download(bot.token, file.fileId)
-    if (!assistantFileType(bytes, file.name)) return { error: 'Send Excel, CSV, PDF or a photo.' }
-    const name = safeFileName(file.name)
-    await putInSandbox(userId, [{ name, bytes }])
-    return { path: `data/inbox/${name}` }
+    const mediaType = assistantFileType(bytes, file.name)
+    if (!mediaType) return { error: 'Send Excel, CSV, PDF or a photo.' }
+    const path = await saveUpload(bytes, mediaType)
+    return { type: 'file', data: new URL(ownUploadLink(path)), mediaType, filename: safeFileName(file.name) }
   } catch (err) {
     console.warn('[telegram] file not taken:', err instanceof Error ? err.message : err)
     return { error: 'Couldn’t take that file right now. Try again in a moment.' }
@@ -140,37 +139,24 @@ async function answer(db: Db, bot: Bot, chatId: string, words: string, files: At
     return
   }
   void telegram.typing(bot.token, chatId)
-  const paths: string[] = []
+  const attached: FilePart[] = []
   for (const file of files) {
-    const attached = await attach(bot, teammate.id, file)
-    if ('error' in attached) {
-      await telegram.sendMessage(bot.token, chatId, escapeTelegram(attached.error))
+    const part = await attach(bot, file)
+    if ('error' in part) {
+      await telegram.sendMessage(bot.token, chatId, escapeTelegram(part.error))
       return
     }
-    paths.push(attached.path)
+    attached.push(part)
   }
-  // Named the way the Ask chat names attachments, so the assistant finds them in its sandbox.
-  const text = [words, ...paths.map((path) => `[Attached file: ${path}]`)].filter(Boolean).join('\n')
-  const earlier = await db
-    .select({ role: assistantTurns.role, content: assistantTurns.content })
-    .from(assistantTurns)
-    .where(
-      and(
-        eq(assistantTurns.userId, teammate.id),
-        gt(assistantTurns.createdAt, new Date(Date.now() - HISTORY_HOURS * 3_600_000)),
-      ),
-    )
-    .orderBy(desc(assistantTurns.createdAt))
-    .limit(HISTORY_TURNS)
-  const history = [...earlier.reverse(), { role: 'user' as const, content: text }]
-  const reply = await askShopAssistant(history, {
+  // Only the new message: the Telegram chat's memory thread has the rest.
+  const content = [...(words ? [{ type: 'text' as const, text: words }] : []), ...attached]
+  const reply = await askShopAssistant([{ role: 'user', content }], {
     userId: teammate.id,
     userName: teammate.name,
     role: teammate.role,
     chat: TELEGRAM_CHAT,
   })
-  await db.insert(assistantTurns).values({ userId: teammate.id, role: 'user', content: text })
-  await sendReply(db, bot, chatId, teammate.id, reply)
+  await sendReply(bot, chatId, reply)
 }
 
 /**
@@ -209,17 +195,11 @@ async function heard(
 
 type AssistantReply = Awaited<ReturnType<typeof askShopAssistant>>
 
-/** The assistant's words, saved for the next turn, and Approve / Decline when its run waits for the owner's OK. */
-async function sendReply(db: Db, bot: Bot, chatId: string, userId: string, reply: AssistantReply) {
+/** The assistant's words (its memory keeps them), and Approve / Decline when its run waits for the owner's OK. */
+async function sendReply(bot: Bot, chatId: string, reply: AssistantReply) {
   const content = reply.text || (reply.waiting ? '' : 'Sorry, I could not answer that.')
-  if (content) {
-    await db.insert(assistantTurns).values({ userId, role: 'assistant', content })
-    await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
-  }
+  if (content) await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
   if (reply.waiting?.plan) {
-    // Kept with the chat, so "skip the discount" next message is read against this plan.
-    const { title, notes = [] } = reply.waiting.card ?? { title: 'Plan' }
-    await db.insert(assistantTurns).values({ userId, role: 'assistant', content: [title, ...notes].join('\n') })
     await telegram.sendMessage(bot.token, chatId, approvalText(reply.waiting), [
       [
         { text: 'Approve plan', data: `${APPROVE_PLAN}:${reply.waiting.runId}` },
@@ -347,7 +327,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
         { runId: id, approved, plan: true },
       )
       // On "Change it" the agent waits for the owner's next message, so nothing more is sent.
-      if (approved) await sendReply(db, bot, chatId, teammate.id, reply)
+      if (approved) await sendReply(bot, chatId, reply)
     } catch (err) {
       console.warn('[telegram] plan not resumed:', err instanceof Error ? err.message : err)
       await telegram.sendMessage(bot.token, chatId, 'That plan has expired. Ask again.')
@@ -371,7 +351,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
         { userId: teammate.id, userName: teammate.name, role: teammate.role, chat: TELEGRAM_CHAT },
         { runId: id, approved },
       )
-      await sendReply(db, bot, chatId, teammate.id, reply)
+      await sendReply(bot, chatId, reply)
     } catch (err) {
       console.warn('[telegram] approval not resumed:', err instanceof Error ? err.message : err)
       await telegram.sendMessage(bot.token, chatId, 'That request has expired. Ask again.')

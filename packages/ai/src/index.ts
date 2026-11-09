@@ -426,7 +426,17 @@ export async function commentReply(comment: CommentContext) {
   return (text ?? result.text).trim()
 }
 
-export type AssistantTurn = ChatTurn
+/**
+ * One message to the owner assistant from outside the app (Telegram, an outside agent). The chat itself is in its
+ * memory thread, so only the new message is sent. Files are links to our storage (`ownUploadLink`), placed in the
+ * sandbox by FileUploadProcessor.
+ */
+export type AssistantTurn =
+  | ChatTurn
+  | {
+      role: 'user'
+      content: ({ type: 'text'; text: string } | { type: 'file'; data: URL; mediaType: string; filename?: string })[]
+    }
 
 /**
  * Who is asking the owner assistant, and in which chat: each chat (an app chat by its id, or `telegram`) is its own
@@ -534,26 +544,28 @@ const chatThread = (agentKey: string, userId: string, chat: string) => agentThre
 const FIXED_TITLES: Record<string, string> = { telegram: 'Telegram', mcp: 'Outside agents', eval: 'Eval' }
 
 /**
- * What an app chat's thread carries, so History lists a teammate's chats straight from memory (Mastra keeps its
- * title and when it was last used).
+ * What every owner chat's thread carries, so chats are found straight from memory (Mastra keeps each one's title and
+ * when it was last used): History lists a teammate's app chats, and the Agents page counts questions.
  */
-export type AppChatMeta = { kind: 'app'; shopId: string; userId: string; chatId: string; agentKey: string }
-
-const appChat = (agentKey: string, userId: string, chatId: string): AppChatMeta => ({
-  kind: 'app',
-  shopId: requireShopId(),
-  userId,
-  chatId,
-  agentKey,
-})
+export type ChatMeta = {
+  kind: 'app' | 'telegram' | 'mcp' | 'eval'
+  shopId: string
+  userId: string
+  agentKey: string
+  chatId: string
+}
+export type AppChatMeta = ChatMeta & { kind: 'app' }
 
 const memoryFor = (agentKey: string, userId: string, chat: string) => {
-  const id = chatThread(agentKey, userId, chat)
   const title = FIXED_TITLES[chat]
-  return {
-    thread: title ? { id, title } : { id, metadata: appChat(agentKey, userId, chat) },
-    resource: agentResource(agentKey),
+  const metadata: ChatMeta = {
+    kind: title ? (chat as ChatMeta['kind']) : 'app',
+    shopId: requireShopId(),
+    userId,
+    agentKey,
+    chatId: chat,
   }
+  return { thread: { id: chatThread(agentKey, userId, chat), title, metadata }, resource: agentResource(agentKey) }
 }
 
 /** The same chat thread, as Mastra's run listings take it. */
@@ -610,6 +622,34 @@ export async function findAppChat(userId: string, chatId: string) {
     perPage: 1,
   })
   return (threads[0]?.metadata as AppChatMeta | undefined) ?? null
+}
+
+/**
+ * How many questions teammates asked an agent since `since`, in any chat (app, Telegram, outside agents; not evals):
+ * the user messages of its chats used since then.
+ */
+export async function questionsAsked(agentKey: string, since: Date) {
+  const memory = await boundMemory()
+  const threadIds: string[] = []
+  for (let page = 0; ; page++) {
+    const { threads, hasMore } = await memory.listThreads({
+      filter: { metadata: { shopId: requireShopId(), agentKey } },
+      orderBy: { field: 'updatedAt', direction: 'DESC' },
+      perPage: 100,
+      page,
+    })
+    const recent = threads.filter((t) => new Date(t.updatedAt) >= since)
+    threadIds.push(...recent.filter((t) => (t.metadata as ChatMeta).kind !== 'eval').map((t) => t.id))
+    if (!hasMore || recent.length < threads.length) break
+  }
+  if (!threadIds.length) return 0
+  const store = await memory.storage.getStore('memory')
+  const { messages } = (await store?.listMessages({
+    threadId: threadIds,
+    filter: { dateRange: { start: since } },
+    perPage: false,
+  })) ?? { messages: [] }
+  return messages.filter((m) => m.role === 'user').length
 }
 
 /** A reply that carried on after a card is saved as a new message: shown joined, as it streamed. */
