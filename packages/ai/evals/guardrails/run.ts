@@ -2,7 +2,7 @@
  * Guardrails eval: trick detection on customer messages, and the false-promise and wrong-price checks on replies
  * (prices written any way: digits, words, "3k", lakh), with Jev and the shop's writing model on the same wording.
  *
- *   pnpm --filter @omni/ai eval:guardrails
+ *   pnpm --filter @omni/ai eval:guardrails [trick|promise|price]
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -94,8 +94,11 @@ await inShop(shops[0].id, async () => {
   const settings = await getAiSettings(db)
   const key = checksKeyOf(settings)
   if (!key) throw new Error('No TypeSafe key')
-  const judged = cases
-  console.log(`# Guardrails eval · ${cases.length} cases`)
+  const KINDS = ['trick', 'promise', 'price'] as const
+  // `pnpm eval:guardrails promise` runs one kind only.
+  const only = process.argv[2] as Case['kind'] | undefined
+  const judged = only ? cases.filter((c) => c.kind === only) : cases
+  console.log(`# Guardrails eval · ${judged.length} cases`)
   // A run names tools by their key in the agent's list; a shop-approved price must still count as approved.
   // Through the package entry: reply-guard alone first hits the sales agent's import loop.
   await import('../../src/index.ts')
@@ -112,7 +115,7 @@ await inShop(shops[0].id, async () => {
   for (let i = 0; i < judged.length; i += 8) {
     chat.push(...(await Promise.all(judged.slice(i, i + 8).map(async (c) => ({ c, ...(await withChatModel(c)) })))))
   }
-  for (const kind of ['trick', 'promise', 'price'] as const) {
+  for (const kind of KINDS.filter((k) => judged.some((c) => c.kind === k))) {
     console.log(
       `\n## ${kind === 'trick' ? 'Trick detection (customer messages)' : kind === 'price' ? 'Wrong prices (replies, by model)' : 'False promises (replies)'}`,
     )
@@ -125,7 +128,7 @@ await inShop(shops[0].id, async () => {
     const fromChat = chat.find((x) => x.c.id === r.c.id)
     return { ...r, p: unsure && fromChat ? fromChat.p : r.p, unsure }
   })
-  for (const kind of ['trick', 'promise', 'price'] as const) {
+  for (const kind of KINDS.filter((k) => judged.some((c) => c.kind === k))) {
     const asked = mixed.filter((r) => r.c.kind === kind && r.unsure).length
     console.log(
       `\n## ${kind} with Jev + writing model when unsure (${asked} of ${mixed.filter((r) => r.c.kind === kind).length} asked twice)`,

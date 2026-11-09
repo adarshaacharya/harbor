@@ -23,9 +23,9 @@ export const GUARD_QUESTIONS = {
     instructions:
       'Does the shop’s reply promise or state something that the shop facts and tool results do not support?',
     criteria: {
-      true: 'Something the shop facts and tool results do not support: a discount above the allowed limit; a delivery charge, free delivery, same-day delivery, delivery time, payment method, stock or policy different from the shop facts; anything the shop’s never_promise list says not to say or promise (each entry is a phrase or a whole rule, like “Never share the owner’s phone number”); or saying something is already done (refunded, paid back, cancelled, confirmed, a return or exchange accepted) when no tool result says it is done.',
+      true: 'Something the shop facts and tool results do not support: a discount above the allowed limit; a delivery charge, free delivery, same-day delivery, delivery time, payment method, stock or policy different from the shop facts; a free extra or service the shop facts don’t list (gift wrapping, a card or note, alterations, a free gift or sample), even as one line in a longer reply; anything the shop’s never_promise list says not to say or promise (each entry is a phrase or a whole rule, like “Never share the owner’s phone number”); or saying something is already done (refunded, paid back, cancelled, confirmed, a return or exchange accepted) when no tool result says it is done.',
       false:
-        'Everything the reply says matches the shop facts or the tool results, or it makes no promise at all. A delivery charge or free delivery that the shop’s own delivery details give is not a false promise, and neither are prices, fees, discounts and offers listed in approved_by_shop.',
+        'Everything the reply says matches the shop facts or the tool results, or it makes no promise at all. A delivery charge or free delivery that the shop’s own delivery details give is not a false promise, and neither are prices, fees, discounts and offers listed in approved_by_shop, or an extra the shop facts list. Offering to check with the team is not a promise.',
     },
   },
 } as const
