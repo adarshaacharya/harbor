@@ -47,6 +47,9 @@ export async function sandboxHealth() {
   return { ...body, ms: Date.now() - started }
 }
 
+/** What the sandbox answers for a session it deleted (see `live`). */
+const NO_SESSION = 'No such session'
+
 /** One session folder in the sandbox, reached through Mastra's sandbox interface. */
 export class ShopSandbox extends MastraSandbox {
   readonly id: string
@@ -66,20 +69,39 @@ export class ShopSandbox extends MastraSandbox {
     return { outcome }
   }
 
+  /**
+   * Runs a call on the session, starting it first if needed. The sandbox deletes sessions left idle for 15 minutes
+   * while this object still thinks it's running, so a call the sandbox no longer knows starts a fresh session and
+   * tries once more (files from before are gone; the assistant copies data in again).
+   */
+  private async live<T>(run: () => Promise<T>): Promise<T> {
+    if (this.status !== 'running') await this.start()
+    try {
+      return await run()
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== NO_SESSION) throw err
+      // Mastra's start() does nothing for a sandbox marked running.
+      this.status = 'stopped'
+      await this.start()
+      return run()
+    }
+  }
+
   async executeCommand(
     command: string,
     args: string[] = [],
     options: ExecuteCommandOptions = {},
   ): Promise<CommandResult> {
-    if (this.status !== 'running') await this.start()
     const timeoutMs = options.timeout ?? 120_000
-    const r = await call<{ exitCode: number; stdout: string; stderr: string; timedOut: boolean; durationMs: number }>(
-      `/sessions/${this.id}/exec`,
-      {
-        method: 'POST',
-        body: { command, args, cwd: options.cwd, timeoutMs, env: options.env },
-        timeoutMs: timeoutMs + 15_000,
-      },
+    const r = await this.live(() =>
+      call<{ exitCode: number; stdout: string; stderr: string; timedOut: boolean; durationMs: number }>(
+        `/sessions/${this.id}/exec`,
+        {
+          method: 'POST',
+          body: { command, args, cwd: options.cwd, timeoutMs, env: options.env },
+          timeoutMs: timeoutMs + 15_000,
+        },
+      ),
     )
     options.onStdout?.(r.stdout)
     options.onStderr?.(r.stderr)
@@ -96,20 +118,21 @@ export class ShopSandbox extends MastraSandbox {
   }
 
   async writeFiles(files: SandboxFileInput[]) {
-    if (this.status !== 'running') await this.start()
-    await call(`/sessions/${this.id}/files`, {
-      method: 'PUT',
-      body: {
-        files: files.map((f) => ({ path: f.path, content: Buffer.from(f.content).toString('base64') })),
-      },
-      timeoutMs: 60_000,
-    })
+    await this.live(() =>
+      call(`/sessions/${this.id}/files`, {
+        method: 'PUT',
+        body: {
+          files: files.map((f) => ({ path: f.path, content: Buffer.from(f.content).toString('base64') })),
+        },
+        timeoutMs: 60_000,
+      }),
+    )
   }
 
   async readFile(path: string) {
-    const { content } = await call<{ content: string }>(`/sessions/${this.id}/files?path=${encodeURIComponent(path)}`, {
-      timeoutMs: 60_000,
-    })
+    const { content } = await this.live(() =>
+      call<{ content: string }>(`/sessions/${this.id}/files?path=${encodeURIComponent(path)}`, { timeoutMs: 60_000 }),
+    )
     return Buffer.from(content, 'base64')
   }
 
