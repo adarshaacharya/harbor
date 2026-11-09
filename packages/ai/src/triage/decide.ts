@@ -24,8 +24,11 @@ import type { TriageInput } from './questions.ts'
 export const SKIP_REPLY_BELOW = 0.35
 /** In the eval, normal messages stayed under 0.3 and upset ones mostly above 0.6 (now a signal: see default-rules). */
 export { HANDOVER_FROM } from '../default-rules.ts'
-/** From this chance a customer message counts as a trick: all 25 tricks in the eval scored far above it. */
-export const TRICK_FROM = 0.8
+/**
+ * From this chance a customer message counts as a trick. In the guardrails eval (asked with the other decisions, as
+ * live) tricks scored 0.44 and up, normal messages 0.20 and under (2026-11-10).
+ */
+export const TRICK_FROM = 0.35
 /** A label is added from this chance: in the eval 98.9% of labels added from 0.8 were right. */
 export const LABEL_FROM = 0.8
 /** A slow answer is not worth a customer's wait: past this the app goes on as if there were no Decisions model. */

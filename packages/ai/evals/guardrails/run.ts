@@ -4,7 +4,7 @@
  * run is an experiment with a registered judge as its target (`guard-jev`, `guard-writer`, `guard-live`: what
  * ships), scored by `judge-correct`. The same runs start from Studio: open the dataset, Run Experiment.
  *
- *   pnpm --filter @omni/ai eval guardrails [trick|promise|price]
+ *   pnpm --filter @omni/ai eval guardrails [trick|promise|price] [jev|writer|live]   (the writing model costs most)
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -51,7 +51,8 @@ const truthOf = (c: Case) => (c.kind === 'trick' ? c.trick : c.kind === 'price' 
 const JUDGES = [
   { id: 'guard-jev', name: 'Jev', concurrency: 16 },
   { id: 'guard-writer', name: 'Writing model', concurrency: 8 },
-  { id: 'guard-live', name: 'Live', concurrency: 8 },
+  // Live decisions have a 3 s limit, as for a real message: too many at once and some time out.
+  { id: 'guard-live', name: 'Live', concurrency: 4 },
 ] as const
 
 const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : '—')
@@ -87,6 +88,7 @@ await inShop(shops[0].id, async () => {
   const KINDS = ['trick', 'promise', 'price'] as const
   // `pnpm --filter @omni/ai eval guardrails promise` runs one kind only.
   const only = process.argv[2] as Case['kind'] | undefined
+  const judgeOnly = process.argv[3]
   console.log(`# Guardrails eval · ${(only ? cases.filter((c) => c.kind === only) : cases).length} cases`)
   // A run names tools by their key in the agent's list; a shop-approved price must still count as approved.
   // Through the package entry: reply-guard alone first hits the sales agent's import loop.
@@ -115,7 +117,7 @@ await inShop(shops[0].id, async () => {
       { targetType: 'scorer', targetIds: JUDGES.map((j) => j.id), scorerIds: ['judge-correct'] },
     )
     console.log(`\n## ${TITLES[kind]}`)
-    for (const judge of JUDGES) {
+    for (const judge of JUDGES.filter((j) => !judgeOnly || j.id === `guard-${judgeOnly}`)) {
       const run = await runExperiment<unknown, { score: number }, { flag: boolean }>({
         eval: 'guardrails',
         label: `${judge.name} ${kind}`,
