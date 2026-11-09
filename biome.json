@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "includes": [
       "**",
@@ -8,6 +9,7 @@
       "!**/.astro",
       "!**/drizzle",
       "!.claude",
+      "!.agents",
       "!skills-lock.json",
       "!pnpm-lock.yaml",
       "!**/routeTree.gen.ts",

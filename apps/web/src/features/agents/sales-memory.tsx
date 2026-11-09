@@ -721,6 +721,7 @@ function TestChatRow({ test, canEdit }: { test: TestChat; canEdit: boolean }) {
             'w-4 shrink-0 text-center text-sm font-medium',
             !test.last ? 'text-muted-foreground' : test.last.passed ? 'text-success' : 'text-destructive',
           )}
+          role="img"
           aria-label={!test.last ? 'Not run yet' : test.last.passed ? 'Passes' : 'Fails'}
         >
           {!test.last ? '·' : test.last.passed ? '✓' : '✗'}

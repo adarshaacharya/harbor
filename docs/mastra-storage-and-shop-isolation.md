@@ -12,13 +12,13 @@ Mastra's tables (schema `mastra`, created and migrated by Mastra itself) have **
 
 Measured in the dev database:
 
-| Table | What | Holds shop data |
-|---|---|---|
-| `mastra_ai_spans` | AI traces (every step, input and output) | Yes, customer messages |
-| `mastra_threads`, `mastra_messages`, `mastra_observational_memory`, `mastra_resources` | Chat and agent memory | Yes |
-| `mastra_workflow_snapshot`, `mastra_schedules`, … | Workflow runs, routine schedules | Some |
-| `mastra_scorers` | Score records | Some |
-| `mastra_datasets`, `mastra_dataset_items`, `mastra_experiments`, `mastra_experiment_results` | The triage eval's test cases and runs | No (made-up dev cases) |
+| Table                                                                                        | What                                     | Holds shop data        |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------- |
+| `mastra_ai_spans`                                                                            | AI traces (every step, input and output) | Yes, customer messages |
+| `mastra_threads`, `mastra_messages`, `mastra_observational_memory`, `mastra_resources`       | Chat and agent memory                    | Yes                    |
+| `mastra_workflow_snapshot`, `mastra_schedules`, …                                            | Workflow runs, routine schedules         | Some                   |
+| `mastra_scorers`                                                                             | Score records                            | Some                   |
+| `mastra_datasets`, `mastra_dataset_items`, `mastra_experiments`, `mastra_experiment_results` | The triage eval's test cases and runs    | No (made-up dev cases) |
 
 So customer data in Mastra's tables is kept apart only by our code passing the right owner (`resourceId`, `organizationId`).
 
