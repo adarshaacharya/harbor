@@ -36,6 +36,7 @@ import { agentOf, ownerWords, whoYouAre } from '../agents/owner-words.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
 import { connectorToolsets } from '../connectors.ts'
+import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
@@ -92,14 +93,9 @@ export const routineAgent = new Agent({
   skills: ({ requestContext }) => playbookSkills(agentOf(requestContext)),
   instructions: async ({ requestContext }) => {
     const shop = await getWorkspace(getDb())
-    const now = new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'full',
-      timeStyle: 'short',
-      timeZone: shop.timezone,
-    }).format(new Date())
     return [
       await whoYouAre(getDb(), agentOf(requestContext)),
-      `You run "${String(requestContext.get('routineName'))}", a routine the owner of ${shop.name} set up. It is ${now} (${shop.timezone}).`,
+      `You run "${String(requestContext.get('routineName'))}", a routine the owner of ${shop.name} set up. The shop's timezone is ${shop.timezone}; a <current-time> note gives the date and time now.`,
       'Do what the routine says, using your tools; never guess numbers. Do nothing it does not ask for.',
       'Write for the owner: plain words, short. Bullet points start with "• ". Link to what you mention with the app paths tools return, e.g. [Order #1004](/orders?order=1004).',
       'Finish by calling report once.',
@@ -123,6 +119,8 @@ export const routineAgent = new Agent({
   },
   // Jobs are the operations agent's work, on its cheap model when it has one.
   memory: agentMemory,
+  // The time now goes in as a note per call, so the instructions stay the same and the prompt cache holds.
+  inputProcessors: [new CurrentTime(async () => (await getWorkspace(getDb())).timezone)],
   model: async ({ requestContext }) => {
     const agent = await getAgentCached(getDb(), agentOf(requestContext))
     return resolveModel(await getAiSettingsCached(getDb()), agent.cheapModel ?? agent.model)

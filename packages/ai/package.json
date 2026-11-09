@@ -67,6 +67,7 @@
     "@mastra/memory": "1.41.0",
     "@mastra/observability": "1.23.1",
     "@mastra/pg": "^1.35.0",
+    "@mastra/quickjs": "0.1.5",
     "@omni/connectors": "workspace:*",
     "@omni/couriers": "workspace:*",
     "@omni/db": "workspace:*",

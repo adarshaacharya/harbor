@@ -26,4 +26,21 @@ export const queryShopData = createTool({
       throw err
     }
   },
+  // The model sees at most MODEL_ROWS rows (and is told when there are more); the app keeps the full result. Every
+  // later step resends what the model saw, so a 2000-row result would cost on each one.
+  toModelOutput: (output) => {
+    const result = output as QueryResult
+    if (!result.ok || result.rows.length <= MODEL_ROWS) return { type: 'json', value: result as never }
+    return {
+      type: 'json',
+      value: {
+        ...result,
+        rows: result.rows.slice(0, MODEL_ROWS),
+        note: `Only the first ${MODEL_ROWS} of ${result.rows.length} rows are shown. Total or group in the SQL instead, or copy the data into the sandbox for a full list.`,
+      } as never,
+    }
+  },
 })
+
+const MODEL_ROWS = 200
+type QueryResult = { ok: true; rows: unknown[]; truncated: boolean } | { ok: false; error: string }
