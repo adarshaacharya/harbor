@@ -1,5 +1,6 @@
 import type { MastraMemory } from '@mastra/core/memory'
 import { Memory } from '@mastra/memory'
+import { skillResultRedactor } from '@mastra/memory/hooks'
 import { and, asc, conversations, type Db, desc, eq, gt, inArray, messages, ne } from '@omni/db'
 import { describeFiles } from './history.ts'
 import { shopModel } from './model.ts'
@@ -20,6 +21,14 @@ export const chatMemory = new Memory({
       // messages wait for the next turn; the default ('abort') would cancel the reply.
       observation: { messageTokens: 6_000, failurePolicy: 'continue' },
       reflection: { failurePolicy: 'continue' },
+      // A customer back after a pause ("2 days later") is marked, for the reply and for the notes' dates.
+      temporalMarkers: true,
+      // Once the provider's prompt cache has gone cold (a quiet chat), or a backup model takes over, the next reply
+      // reads the notes instead of the full recent messages: it costs less either way.
+      activateAfterIdle: 'auto',
+      activateOnProviderChange: true,
+      // The shop's skills the AI read stay out of the notes (only that it read them is kept).
+      hooks: { beforeObservation: skillResultRedactor() },
     },
   },
 })
