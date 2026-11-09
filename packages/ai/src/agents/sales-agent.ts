@@ -1,10 +1,20 @@
+import { createHash } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
-import { RegexFilterProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
+import {
+  type ComputeStateSignalArgs,
+  type ProcessInputStepArgs,
+  type Processor,
+  RegexFilterProcessor,
+  TokenLimiterProcessor,
+  ToolSearchProcessor,
+} from '@mastra/core/processors'
+import type { RequestContext } from '@mastra/core/request-context'
 import { hasOnlineStore, storeDeliveryReadable } from '@omni/connectors'
 import {
   type AiSettingsRow,
   activeGoals,
   catalogCurrencyMismatch,
+  type Db,
   describeProfile,
   eq,
   getAgentCached,
@@ -242,6 +252,110 @@ const toolSearch = new ToolSearchProcessor({
   },
 })
 
+/**
+ * What the AI knows about this customer and chat: their saved details, how they buy, what it remembers from past
+ * chats, and the chat's open goals. A live reply gets it as Mastra's `customer` state signal (CustomerFacts); a draft
+ * or test, in its instructions.
+ */
+async function customerFacts(
+  db: Db,
+  contactId: string,
+  conversationId: string | undefined,
+  o: { currentChat: boolean },
+) {
+  const profile = await getCustomerProfile(db, contactId)
+  const known = profile ? describeProfile(profile) : ''
+  const insights = await getCustomerInsights(db, contactId)
+  // With memory the thread carries the whole chat; drafts read the latest messages plus the summary.
+  const remembered = await memoryForPrompt(db, contactId, conversationId, { currentChat: o.currentChat })
+  const goals = conversationId ? await activeGoals(db, conversationId) : []
+  return [
+    `Customer profile (what you saved about them; keep it current with update-customer-profile):\n${known || 'Nothing known yet.'}`,
+    insights ? `How they buy (worked out from their orders):\n${describeInsights(insights)}` : '',
+    remembered,
+    // Said plainly: a first-time customer isn't greeted as one coming back.
+    insights || remembered ? '' : 'New customer: no orders yet, and this is their first chat with the shop.',
+    goals.length
+      ? `Active goals in this chat (you are following these up on your own):\n${goals.map((g, i) => `${i + 1}. ${g.objective}`).join('\n')}\nIf the customer's message settles one (they paid, chose cash on delivery, cancelled, no longer want it), call goal-done with its number.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** What this one run is for: a public comment to answer, a follow-up, a goal step, or the team's answer to pass on. */
+function runNote(requestContext: RequestContext) {
+  const comment = requestContext.get('comment') as
+    | {
+        customerName?: string
+        product?: { name: string; price: string; inStock: boolean; description?: string | null }
+      }
+    | undefined
+  const commentRules = comment
+    ? [
+        `The customer${comment.customerName ? ` (${comment.customerName})` : ''} wrote the message below as a public comment on the shop's post${comment.product ? ` about ${comment.product.name} (${comment.product.price}, ${comment.product.inStock ? 'in stock' : 'out of stock'})` : ''}. You are writing the one private message Instagram/Facebook allows in reply.`,
+        'Answer their question in 2–4 short lines, friendly, in their language, and end by inviting them to reply (for example to ask their size or to order). Do not mention that this is automated. No markdown.',
+        comment.product?.description ? `Product details: ${comment.product.description}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : ''
+  const followUp = requestContext.get('followUp') as string | undefined
+  const followUpRules = followUp
+    ? `FOLLOW-UP: the customer has not replied since the last business message. You planned this nudge about: ${followUp}. Write ONE short, warm message that makes it easy to continue (no pressure, no repeating everything). Reply with exactly SKIP only if the customer clearly declined, asked not to be contacted, or the matter is already settled; "I'll think about it" or silence is exactly when to nudge. The last user turn is a note about the silence, not the customer's words.`
+    : ''
+  const goal = requestContext.get('goal') as GoalStep | undefined
+  const ownerAnswer = requestContext.get('ownerAnswer') as { question: string; answer: string } | undefined
+  const goalRules = goal
+    ? [
+        `GOAL STEP: you are working on this goal on your own, not answering a new message: "${goal.objective}". This would be message ${goal.attempt} of at most ${goal.maxAttempts}. The last user turn is a note about the goal, not the customer's words.`,
+        'Read the chat. If the goal says when it applies (for example only cash on delivery orders, or only people who never ordered), check that first with your tools (check-orders shows how they pay and whether it is paid): if it does not apply, call goal-give-up saying why. Then do exactly one of these:',
+        '- Write ONE short, warm message to the customer that moves the goal forward (use your tools, e.g. send-payment-link, check-orders, search-products). No pressure and no repeating everything.',
+        '- Call goal-done if it is already reached or no longer needed (paid, chose cash on delivery, cancelled, bought elsewhere).',
+        '- Call goal-wait if messaging now would be wrong (they said when they will act, or a teammate is handling it).',
+        '- Call goal-give-up if it cannot be reached (they declined or asked not to be contacted).',
+      ].join('\n')
+    : ''
+  return [
+    commentRules,
+    followUpRules,
+    goalRules,
+    ownerAnswer
+      ? `THE TEAM ANSWERED: you asked the team "${ownerAnswer.question}" and they answered: "${ownerAnswer.answer}". Pass this on to the customer in your own words, in their language, and carry on from there (e.g. offer to place the order). Do not say it came from a system. The last user turn is a note about this, not the customer's words.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
+ * The customer's facts as Mastra's `customer` state signal: stored in the chat, and stored again only when they
+ * change (Mastra skips a snapshot with the same cache key). Live replies only; drafts have no memory.
+ */
+class CustomerFacts implements Processor<'customer-facts'> {
+  readonly id = 'customer-facts'
+  readonly name = 'Customer facts'
+  readonly stateId = 'customer'
+
+  async computeStateSignal({ resourceId, threadId, requestContext }: ComputeStateSignalArgs) {
+    if (requestContext?.get('withMemory') !== true) return
+    const contents = await customerFacts(getDb(), resourceId, threadId, { currentChat: false })
+    return { mode: 'snapshot' as const, cacheKey: createHash('sha256').update(contents).digest('hex'), contents }
+  }
+}
+
+/** This run's note (a follow-up, a goal step, the team's answer) for this reply only: a transient Mastra signal. */
+class RunNote implements Processor<'run-note'> {
+  readonly id = 'run-note'
+  readonly name = 'Run note'
+
+  async processInputStep({ requestContext, sendSignal }: ProcessInputStepArgs) {
+    if (requestContext?.get('withMemory') !== true) return
+    const contents = runNote(requestContext as RequestContext)
+    if (contents) await sendSignal?.({ type: 'reactive', tagName: 'this-reply', contents, transient: true })
+  }
+}
+
 /** Steps one reply may take (tool calls and the answer); the last step gets the final-step note. */
 const SALES_MAX_STEPS = 10
 /** One model call (95% finish in about 6 s; a hung one once took 245 s). */
@@ -267,57 +381,18 @@ const salesConfig = {
     const db = getDb()
     const settings = await getAiSettingsCached(db)
     const contactId = requestContext.get('contactId')
-    const profile = typeof contactId === 'string' ? await getCustomerProfile(db, contactId) : undefined
-    const known = profile ? describeProfile(profile) : ''
-    const insights = typeof contactId === 'string' ? await getCustomerInsights(db, contactId) : undefined
     const conversationId = requestContext.get('conversationId')
-    const remembered =
-      typeof contactId === 'string'
-        ? await memoryForPrompt(db, contactId, typeof conversationId === 'string' ? conversationId : undefined, {
-            // With memory the thread carries the whole chat; drafts read the latest messages plus the summary.
-            currentChat: !requestContext.get('withMemory'),
-          })
-        : ''
+    // A live reply (with memory) gets the customer's facts and this run's note as Mastra signals instead (see
+    // CustomerFacts and RunNote below), so these instructions are the same for every customer and run, and the
+    // provider's prompt cache holds across them. Drafts and tests (no memory) still get them here.
+    const withMemory = requestContext.get('withMemory') === true
     const labelNames = (await db.select({ name: labels.name }).from(labels).orderBy(labels.name)).map((l) => l.name)
-    const comment = requestContext.get('comment') as
-      | {
-          customerName?: string
-          product?: { name: string; price: string; inStock: boolean; description?: string | null }
-        }
-      | undefined
-    const commentRules = comment
-      ? [
-          `The customer${comment.customerName ? ` (${comment.customerName})` : ''} wrote the message below as a public comment on the shop's post${comment.product ? ` about ${comment.product.name} (${comment.product.price}, ${comment.product.inStock ? 'in stock' : 'out of stock'})` : ''}. You are writing the one private message Instagram/Facebook allows in reply.`,
-          'Answer their question in 2–4 short lines, friendly, in their language, and end by inviting them to reply (for example to ask their size or to order). Do not mention that this is automated. No markdown.',
-          comment.product?.description ? `Product details: ${comment.product.description}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-      : ''
-    const followUp = requestContext.get('followUp') as string | undefined
-    const followUpRules = followUp
-      ? `FOLLOW-UP: the customer has not replied since the last business message. You planned this nudge about: ${followUp}. Write ONE short, warm message that makes it easy to continue (no pressure, no repeating everything). Reply with exactly SKIP only if the customer clearly declined, asked not to be contacted, or the matter is already settled; "I'll think about it" or silence is exactly when to nudge. The last user turn is a note about the silence, not the customer's words.`
-      : ''
-    // Goals: in live chat the AI may settle one; in a scheduled goal step it works on one.
+    // Goals: in live chat the AI may settle one (goal-done reads this list); in a scheduled goal step it works on one.
     const chatGoals: ChatGoal[] =
       typeof conversationId === 'string'
         ? (await activeGoals(db, conversationId)).map((g) => ({ id: g.id, objective: g.objective }))
         : []
     requestContext.set('chatGoals', chatGoals)
-    const goal = requestContext.get('goal') as GoalStep | undefined
-    const ownerAnswer = requestContext.get('ownerAnswer') as { question: string; answer: string } | undefined
-    const goalRules = goal
-      ? [
-          `GOAL STEP: you are working on this goal on your own, not answering a new message: "${goal.objective}". This would be message ${goal.attempt} of at most ${goal.maxAttempts}. The last user turn is a note about the goal, not the customer's words.`,
-          'Read the chat. If the goal says when it applies (for example only cash on delivery orders, or only people who never ordered), check that first with your tools (check-orders shows how they pay and whether it is paid): if it does not apply, call goal-give-up saying why. Then do exactly one of these:',
-          '- Write ONE short, warm message to the customer that moves the goal forward (use your tools, e.g. send-payment-link, check-orders, search-products). No pressure and no repeating everything.',
-          '- Call goal-done if it is already reached or no longer needed (paid, chose cash on delivery, cancelled, bought elsewhere).',
-          '- Call goal-wait if messaging now would be wrong (they said when they will act, or a teammate is handling it).',
-          '- Call goal-give-up if it cannot be reached (they declined or asked not to be contacted).',
-        ].join('\n')
-      : chatGoals.length
-        ? `Active goals in this chat (you are following these up on your own):\n${chatGoals.map((g, i) => `${i + 1}. ${g.objective}`).join('\n')}\nIf the customer's message settles one (they paid, chose cash on delivery, cancelled, no longer want it), call goal-done with its number.`
-        : ''
     // The shop's AI permissions: say what the AI cannot do, so it never offers it.
     const permissions = await getPermissions(db)
     const limits = [
@@ -345,23 +420,22 @@ const salesConfig = {
       requestContext.get('channel') === 'email'
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
         : ''
-    // Stable parts first (shop, rules, then this customer's memory) so the provider's prompt cache keeps
-    // working across turns; what changes per run (comment, follow-up, goal, the team's answer) goes last.
     return [
       await shopInstructions(settings, requestContext.get('trial') as TrialChange | undefined),
       BASE_INSTRUCTIONS,
       email,
       limits,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
-      `Customer profile (what you saved about them; keep it current with update-customer-profile):\n${known || 'Nothing known yet.'}`,
-      insights ? `How they buy (worked out from their orders):\n${describeInsights(insights)}` : '',
-      remembered,
-      commentRules,
-      followUpRules,
-      goalRules,
-      ownerAnswer
-        ? `THE TEAM ANSWERED: you asked the team "${ownerAnswer.question}" and they answered: "${ownerAnswer.answer}". Pass this on to the customer in your own words, in their language, and carry on from there (e.g. offer to place the order). Do not say it came from a system. The last user turn is a note about this, not the customer's words.`
-        : '',
+      ...(withMemory
+        ? []
+        : [
+            typeof contactId === 'string'
+              ? await customerFacts(db, contactId, typeof conversationId === 'string' ? conversationId : undefined, {
+                  currentChat: true,
+                })
+              : '',
+            runNote(requestContext),
+          ]),
     ]
       .filter(Boolean)
       .join('\n\n')
@@ -395,6 +469,8 @@ const salesConfig = {
   // The loop guard nudges the AI off a repeated lookup, then stops the run so a person takes over.
   inputProcessors: [
     toolSearch,
+    new CustomerFacts(),
+    new RunNote(),
     new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' }),
     new LoopGuard(),
     new FinalStepReminder(SALES_MAX_STEPS),

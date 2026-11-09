@@ -1,7 +1,7 @@
 /**
  * Customer memory eval: a long customer chat (long enough that Observational Memory turns its start into notes), then
  * the customer comes back days later and asks the AI to repeat details from the start that no lookup can give
- * (what they picked, gift wrap, their address and delivery time). A fact counts when the reply has it. Run it before
+ * (what they picked, who one is for, their address and delivery time). A fact counts when the reply has it. Run it before
  * and after a change to the customer chat memory (chat-memory.ts) to compare. The test customer, chat and its
  * memory are deleted afterwards.
  *
@@ -27,8 +27,8 @@ if (!shop) throw new Error('No shop has a chat model set up')
 const START: [from: 'customer' | 'shop', text: string][] = [
   ['customer', 'Hi, I am Sita. I want the red cotton kurta in size M, two pieces please.'],
   ['shop', 'Hi Sita! Red cotton kurta, size M, 2 pieces. Noted. Anything else?'],
-  ['customer', 'One of them is a gift for my sister, so please gift wrap that one.'],
-  ['shop', 'Sure, one of the two will be gift wrapped.'],
+  ['customer', 'One of them is for my sister Gita, she is the same size as me.'],
+  ['shop', 'Lovely, one for you and one for Gita, both size M.'],
   [
     'customer',
     'Deliver to House 14, Baneshwor, near Shanti Bakery, Kathmandu. After 5 pm only please, I am at work before that.',
@@ -69,14 +69,14 @@ const FACTS: { name: string; found: (text: string) => boolean }[] = [
   { name: 'red', found: (t) => /\bred\b/i.test(t) },
   { name: 'size M', found: (t) => /\b(size\s*)?M\b/.test(t) || /\bmedium\b/i.test(t) },
   { name: 'two pieces', found: (t) => /\b(2|two)\b/i.test(t) },
-  { name: 'gift wrap', found: (t) => /gift/i.test(t) },
+  { name: 'one is for her sister Gita', found: (t) => /gita|sister/i.test(t) },
   { name: 'near Shanti Bakery', found: (t) => /shanti bakery/i.test(t) },
   { name: 'House 14, Baneshwor', found: (t) => /14/.test(t) && /baneshwor/i.test(t) },
   { name: 'after 5 pm', found: (t) => /\b5\s*(pm|p\.m\.|o.?clock)|\b17[:.]00/i.test(t) },
 ]
 
 const BACK =
-  'Hi again! Sorry, I was busy. Before I pay, can you remind me exactly what I am getting (colour, size, how many), whether the gift wrap is on, and the full delivery address and time I gave you?'
+  'Hi again! Sorry, I was busy. Before I pay, can you remind me exactly what I am getting (colour, size, how many, and who the second one is for), and the full delivery address and time I gave you?'
 
 await inShop(shop.id, async () => {
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)

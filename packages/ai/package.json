@@ -35,6 +35,7 @@
     "eval:follow-ups": "tsx --env-file-if-exists=../../.env evals/follow-ups/run.ts",
     "eval:owner-follow-ups": "tsx --env-file-if-exists=../../.env evals/owner-follow-ups/run.ts",
     "eval:customer-memory": "tsx --env-file-if-exists=../../.env evals/customer-memory/run.ts",
+    "eval:reply-cache": "tsx --env-file-if-exists=../../.env evals/reply-cache/run.ts",
     "eval:follow-up-jobs": "tsx --env-file-if-exists=../../.env evals/follow-up-jobs/run.ts",
     "eval:delivery": "tsx --env-file-if-exists=../../.env evals/delivery/run.ts",
     "eval:habits": "tsx --env-file-if-exists=../../.env evals/habits/run.ts",
