@@ -95,6 +95,7 @@ export async function pruneAiLogs() {
   return storage.prune({ maxRows: 50_000, pauseMs: 50 })
 }
 export { onDailyUpkeep } from './daily-upkeep.ts'
+export { ownUploadLink } from './owner-files.ts'
 export {
   draftProductFromPhotos,
   groupProductPhotos,

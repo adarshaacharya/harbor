@@ -18,7 +18,7 @@ import { defineAbilityFor } from '@omni/shared/ability'
 import { saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 import { type ChangeCheck, changeTool } from './change-tool.ts'
-import { readSandboxFile } from './sandbox.ts'
+import { ownerFilePath, readSandboxFile } from './sandbox.ts'
 
 /**
  * The AI's posting tools for the shop's Facebook Page and Instagram. It plans and writes posts by the shop's own
@@ -145,11 +145,11 @@ const recentPosts = createTool({
 const savePostPhotos = createTool({
   id: 'save-post-photos',
   description:
-    'Photos the owner attached here (in data/inbox/) saved for a post: returns their /uploads paths to pass to ' +
+    'Photos the owner attached here (paths from the notes in their messages) saved for a post: returns their /uploads paths to pass to ' +
     'schedule-post. Product photos already have paths (recent-posts and product lookups show them).',
   inputSchema: z.object({
     photos: z
-      .array(z.string().regex(/^data\/inbox\/[\w.-]{1,80}\.(jpe?g|png|webp)$/i, 'An image in data/inbox/'))
+      .array(z.string().regex(ownerFilePath('jpe?g|png|webp'), 'The path of a photo the owner sent'))
       .min(1)
       .max(10),
   }),

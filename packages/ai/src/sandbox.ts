@@ -145,7 +145,7 @@ export class ShopSandbox extends MastraSandbox {
   getInstructions() {
     return [
       'Sandbox: Linux with Python 3 and pandas, openpyxl, xlsxwriter, matplotlib, reportlab and pdfplumber. No internet; you cannot install packages.',
-      'Your folder has data/ (shop data you copied in with copy-to-sandbox), data/inbox/ (files the owner attached) and out/ (put finished files here).',
+      'Your folder has data/ (shop data you copied in with copy-to-sandbox), uploads/ (files the owner attached; each message gives their paths) and out/ (put finished files here).',
       'Write a short script to a file and run it with python3, rather than long one-liners. Each command has 2 minutes.',
     ].join(' ')
   }
@@ -171,7 +171,17 @@ const sandboxFor = (requestContext: RequestContext) => sandboxById(sessionOf(req
 export const readSandboxFile = (requestContext: RequestContext, path: string) =>
   sandboxFor(requestContext).readFile(path)
 
-/** Files the teammate attached in the assistant chat, put in data/inbox/ of their sandbox for the AI to read. */
+/**
+ * A file the owner sent, as a path in their sandbox: where Mastra's FileUploadProcessor put an attachment
+ * (uploads/<chat>/<hash>.<ext>, often written as the full path), or data/inbox/ for one a script put there.
+ */
+export const ownerFilePath = (extensions: string) =>
+  new RegExp(
+    `^(?:/[\\w./-]+/)?(?:uploads/[\\w.-]{1,200}/[0-9a-f]{64}|data/inbox/[\\w.-]{1,80})\\.(?:${extensions})$`,
+    'i',
+  )
+
+/** Puts files in data/inbox/ of a teammate's sandbox: for evals, which set up files the way a script would. */
 export async function putInSandbox(userId: string, files: { name: string; bytes: Uint8Array }[]) {
   if (!files.length) return
   await sandboxById(sessionFor(userId)).writeFiles(
@@ -248,15 +258,15 @@ export const copyToSandbox = createTool({
 export const readPhoto = createTool({
   id: 'read-photo',
   description:
-    'Read a photo the owner sent (in data/inbox/: a statement, a price list, a stock count) with the shop’s photo ' +
+    'Read a photo the owner sent (a statement, a price list, a stock count; its path is in their message) with the shop’s photo ' +
     'model. Its tables are saved as CSV files beside it and its other words as a .txt file, for you to use like any ' +
     'other file; for a document in several photos, read each and join their tables. Fails when a total printed on ' +
     'the photo doesn’t match its lines: then ask for a clearer photo or the file itself.',
   inputSchema: z.object({
     path: z
       .string()
-      .regex(/^data\/inbox\/[\w.-]{1,80}\.(png|jpe?g|webp|gif)$/i, 'An image in data/inbox/')
-      .describe('e.g. data/inbox/statement.jpg'),
+      .regex(ownerFilePath('png|jpe?g|webp|gif'), 'The path of a photo the owner sent')
+      .describe('The path from the note in their message'),
   }),
   execute: async ({ path }, context) => {
     if (!context.requestContext) throw new Error('No request context')

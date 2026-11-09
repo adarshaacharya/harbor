@@ -8,7 +8,7 @@ import {
   listAppChats,
   NotYourRunError,
   observeShopAssistantChat,
-  putInSandbox,
+  ownUploadLink,
   resolveModel,
   rewriteDraft,
   runPracticeChat,
@@ -72,7 +72,7 @@ import {
   usageQuery,
   type VoiceProviderId,
 } from '@omni/shared'
-import { assistantFileType, MAX_ASSISTANT_FILE, readUpload, safeFileName, saveUpload } from '@omni/storage'
+import { assistantFileType, MAX_ASSISTANT_FILE, safeFileName, saveUpload } from '@omni/storage'
 import { consumeStream, createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -766,25 +766,17 @@ export function aiRoutes({ db }: { db: Db }) {
     const agentKey = found?.agentKey ?? agent ?? 'assistant'
     if (!(await canRunJobs(db, agentKey))) return c.json({ error: 'That agent isn’t available' }, 400)
     const who = { userId: user.id, userName: user.name, role: user.role, agentKey, chat: chatId ?? 'app' }
-    // Attached files go into the sandbox first, so the AI finds them in data/inbox/.
-    const attached = filesIn(messages)
-    if (attached.length) {
-      const files = await Promise.all(
-        attached.map(async (f) => ({ name: f.name, bytes: (await readUpload(f.url)).bytes })),
-      )
-      await putInSandbox(user.id, files).catch((err) => console.warn('[sandbox] files not copied:', err.message))
-    }
-    // Attached files are named by where the assistant finds them in its sandbox, not sent to the model as is.
+    // Attached files go to the assistant as links to our storage (it puts them in the sandbox); anything else is dropped.
     const forModel = messages.map((m) =>
       m.role !== 'user'
         ? m
         : {
             ...m,
-            parts: m.parts.map((p) =>
-              p.type === 'file' && p.filename
-                ? { type: 'text' as const, text: `[Attached file: data/inbox/${safeFileName(p.filename)}]` }
-                : p,
-            ),
+            parts: m.parts.flatMap((p): UIMessage['parts'] => {
+              if (p.type !== 'file') return [p]
+              const url = ownFile(p.url)
+              return url ? [{ ...p, url }] : []
+            }),
           },
     )
     const shopId = requireShopId()
@@ -903,20 +895,14 @@ const uiChatBody = z.object({
     .max(40),
 })
 
-/** The chat as turns; with `files`, a user's attachments are named where the assistant finds them. */
-const turnsFrom = (messages: UIMessage[], files = false) =>
+/** The chat as turns (its words only). */
+const turnsFrom = (messages: UIMessage[]) =>
   messages
     .filter((m) => m.role === 'user' || m.role === 'assistant')
     .map((m) => ({
       role: m.role as 'user' | 'assistant',
       content: m.parts
-        .flatMap((p) =>
-          p.type === 'text'
-            ? [p.text]
-            : files && p.type === 'file' && m.role === 'user' && p.filename
-              ? [`[Attached file: data/inbox/${safeFileName(p.filename)}]`]
-              : [],
-        )
+        .flatMap((p) => (p.type === 'text' ? [p.text] : []))
         .join('\n')
         .slice(0, 4000),
     }))
@@ -928,17 +914,14 @@ const assistantFileLimit = bodyLimit({
 })
 
 /** Files attached in the chat so far (only our own /uploads paths). */
-function filesIn(messages: UIMessage[]) {
-  const seen = new Map<string, { url: string; name: string }>()
-  for (const m of messages) {
-    if (m.role !== 'user') continue
-    for (const p of m.parts) {
-      if (p.type === 'file' && p.url.startsWith('/uploads/') && p.filename) {
-        seen.set(p.url, { url: p.url, name: safeFileName(p.filename) })
-      }
-    }
+/** One of our uploads ("/uploads/ab12….xlsx" or its full link), as the link the assistant gets; null for anything else. */
+function ownFile(url: string) {
+  try {
+    const link = ownUploadLink(url)
+    return url === link || url === new URL(link).pathname ? link : null
+  } catch {
+    return null
   }
-  return [...seen.values()].slice(-10)
 }
 
 /**
