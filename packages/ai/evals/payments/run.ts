@@ -6,7 +6,7 @@
  *   - real replies from the sales AI: it shares the details and total word for word with the QR attached, and
  *     never calls an order paid on the customer's word.
  *
- *   pnpm --filter @omni/ai eval:payments
+ *   pnpm --filter @omni/ai eval payments
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

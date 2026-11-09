@@ -3,7 +3,7 @@
  * tools and "tell me" choice, and spot when they really describe reacting to an event? Real model calls; nothing
  * is saved.
  *
- *   pnpm --filter @omni/ai eval:job-draft
+ *   pnpm --filter @omni/ai eval job-draft
  */
 import { getDb, getWorkspace, inShop, sql } from '@omni/db'
 import { draftJob, type JobDraft } from '../../src/index.ts'

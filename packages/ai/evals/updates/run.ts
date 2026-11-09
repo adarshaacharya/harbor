@@ -3,7 +3,7 @@
  * that finds something says Found something, and a run by hand counts as already seen. The routines are removed after.
  * (A run that leaves posts waiting for the owner says Needs you: see the posts eval.)
  *
- *   pnpm --filter @omni/ai eval:updates
+ *   pnpm --filter @omni/ai eval updates
  */
 import { eq, getDb, inShop, routines, sql } from '@omni/db'
 import type { RoutineTemplate } from '@omni/shared'

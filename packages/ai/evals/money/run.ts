@@ -5,7 +5,7 @@
  * alone, and a sent order missing from the statement is named. Made-up orders in the dev shop (removed afterwards);
  * the assistant's memory note is set aside and put back. Needs the sandbox running.
  *
- *   pnpm --filter @omni/ai eval:money
+ *   pnpm --filter @omni/ai eval money
  */
 import { contacts, eq, getDb, getWorkspace, inArray, inShop, members, orders, payouts, sql, users } from '@omni/db'
 import { agentNote, answerShopAssistant, askShopAssistant, putInSandbox, runInSandbox } from '../../src/index.ts'

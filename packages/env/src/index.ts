@@ -48,6 +48,8 @@ export const env = createEnv({
     PORT: z.coerce.number().int().positive().default(3000),
     /** Days of AI logs (traces, run records) kept for the inspector; older ones are cleared nightly. */
     AI_LOG_DAYS: z.coerce.number().int().min(1).max(3650).default(14),
+    /** A separate Postgres for AI logs (traces, scores, feedback) on busy installs; the main database otherwise. */
+    AI_LOG_DATABASE_URL: z.url({ message: 'AI_LOG_DATABASE_URL must be a postgres:// address' }).optional(),
     TRUST_PROXY: flag,
     ALLOW_SIGNUP: flag,
     /** Only this email can create the owner account on a fresh install. */

@@ -3,7 +3,7 @@
  * price, button), with names and prices from the catalogue and a button in the customer's language; asked for
  * more photos of one product, it sends photos instead. Made-up chats in the dev shop; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:cards
+ *   pnpm --filter @omni/ai eval cards
  */
 import { RequestContext } from '@mastra/core/request-context'
 import { contacts, conversations, eq, getDb, inArray, inboxes, inShop, products, shopEvents, sql } from '@omni/db'

@@ -6,7 +6,7 @@
  * Made-up customers in the dev shop (no Shopify needed: the carts are given as Shopify would list them), all
  * removed afterwards; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:left-carts
+ *   pnpm --filter @omni/ai eval left-carts
  */
 import { type LeftCart, recordLeftCarts } from '@omni/connectors'
 import {

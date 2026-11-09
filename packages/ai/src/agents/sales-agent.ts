@@ -55,6 +55,7 @@ import { cancelOrderTool, changeOrderTool, confirmOrderTool, markDeliveredTool }
 import { playbookSkills, type TrialChange } from '../playbooks.ts'
 import { mockedTool } from '../replay.ts'
 import { checkReturnTool, returnStatusTool, startReturnTool } from '../returns-tools.ts'
+import { liveReplyScorers } from '../scorers.ts'
 import { getShopContext } from '../shop-context.ts'
 import { beforeSkillAction } from '../skill-checks.ts'
 import {
@@ -466,6 +467,9 @@ const salesConfig = {
     new RegexFilterProcessor({ presets: ['secrets'], strategy: 'redact', phase: 'output' }),
   ],
   maxProcessorRetries: 1,
+  // Real replies are scored as they happen (Mastra live scoring, see scorers.ts): free checks on every reply, Jev
+  // checks on a sample. The scores are kept with the traces for the developer view (Studio).
+  scorers: liveReplyScorers,
   // The loop guard nudges the AI off a repeated lookup, then stops the run so a person takes over.
   inputProcessors: [
     toolSearch,

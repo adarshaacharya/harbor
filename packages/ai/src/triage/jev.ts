@@ -1,9 +1,10 @@
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
 import { Classifier } from '@mastra/core/classifier'
-import { type AiSettingsRow, decryptSecret } from '@omni/db'
+import { type AiSettingsRow, decryptSecret, getAiSettingsCached, getDb } from '@omni/db'
 import type { BuyingIntent } from '@omni/shared'
 import { isGatewayJev } from '@omni/shared'
 import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
+import { recordDirectCall } from '../usage.ts'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
 import { BUYING_QUESTION, TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
 
@@ -54,6 +55,42 @@ export function jevAccessOf(settings: AiSettingsRow): { key: string; route: JevR
   }
   const key = settings.decisionsModel ? undefined : checksKeyOf(settings)
   return key ? { key, route: { via: 'typesafe' } } : undefined
+}
+
+type DecisionModel = ConstructorParameters<typeof Classifier>[0]['model']
+type DecideOptions = Parameters<Extract<DecisionModel, { doDecide: unknown }>['doDecide']>[0]
+
+/**
+ * Jev as a decision model for whichever shop is running: each call reads that shop's key (Settings → Models, keys &
+ * usage) and records the call's cost under `use`. So one Classifier built at startup, such as a scorer's, works for
+ * every shop. It fails when the shop has no Jev.
+ */
+export function shopJev(use: string): DecisionModel {
+  const shape = createTypeSafeAi({ apiKey: 'none' }).decisionModel(MODEL)
+  return {
+    specificationVersion: 'v4',
+    provider: 'typesafe',
+    modelId: MODEL,
+    supportedQuestionTypes: shape.supportedQuestionTypes,
+    async doDecide(options: DecideOptions) {
+      const jev = jevAccessOf(await getAiSettingsCached(getDb()))
+      if (!jev) throw new Error('This shop has no Decisions model (Jev)')
+      const model =
+        jev.route.via === 'typesafe'
+          ? createTypeSafeAi({ apiKey: jev.key }).decisionModel(MODEL)
+          : createTypeSafeAi({ apiKey: jev.key, baseURL: GATEWAY_BASE[jev.route.via] }).decisionModel(jev.route.model)
+      // The same call shape; Mastra and the TypeSafe SDK each bundle their own copy of its types.
+      const result = await model.doDecide(options as Parameters<typeof model.doDecide>[0])
+      await recordDirectCall({
+        source: 'helpers',
+        agent: `${use}.jev`,
+        provider: jev.route.via,
+        model: jev.route.via === 'typesafe' ? (result.response?.modelId ?? MODEL) : jev.route.model,
+        inputTokens: result.usage?.inputTokens ?? 0,
+      })
+      return result
+    },
+  }
 }
 
 type Answer = { type: string; probability?: number; choice?: string; probabilities?: Record<string, number> }

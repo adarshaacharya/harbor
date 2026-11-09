@@ -5,7 +5,7 @@
  *
  * Nothing is saved: the tools are made up and nothing is called.
  *
- *   pnpm --filter @omni/ai eval:routine-guard
+ *   pnpm --filter @omni/ai eval routine-guard
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { moneyToolsOf } from '../../src/connector-money.ts'

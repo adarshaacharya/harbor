@@ -1,25 +1,24 @@
 /**
  * Eval of the quick checks (needs a reply? needs a person? worth remembering? what about?): TypeSafe's Jev
- * against the shop's chat model, on the labelled chats in cases.jsonl. Runs as Mastra dataset experiments, so
- * every run is kept in Postgres with its scores.
+ * against the shop's chat model, on the labelled chats in cases.jsonl. Runs as Mastra dataset experiments
+ * (evals/mastra.ts), so every run is kept in Postgres with its scores and shows in Studio.
  *
- *   pnpm --filter @omni/ai eval:triage            both models
- *   pnpm --filter @omni/ai eval:triage jev        only Jev
- *   pnpm --filter @omni/ai eval:triage decide     the live decisions on the shop's own model (no TypeSafe key)
+ *   pnpm --filter @omni/ai eval triage            both models
+ *   pnpm --filter @omni/ai eval triage jev        only Jev
+ *   pnpm --filter @omni/ai eval triage decide     the live decisions on the shop's own model (no TypeSafe key)
  */
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { createScorer } from '@mastra/core/evals'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
 import type { BuyingIntent } from '@omni/shared'
-import { getMastra } from '../../src/index.ts'
 import { decideWithChatModel } from '../../src/triage/chat-model.ts'
 import { checksKeyOf, decideWithJev, type JevRoute, jevAccessOf } from '../../src/triage/jev.ts'
 import { labelWithJev } from '../../src/triage/labels.ts'
 import type { TriageInput, TriageIntent, TriageResult } from '../../src/triage/questions.ts'
 import { recordEval } from '../lib.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
 
 type Case = {
   labels: string[]
@@ -36,12 +35,10 @@ type Truth = Pick<Case, 'reply' | 'person' | 'remember' | 'intent'>
 type Row = { id: string; lang: string; truth: Truth; out: TriageResult | null; error?: string }
 
 const here = dirname(new URL(import.meta.url).pathname)
-const raw = readFileSync(join(here, 'cases.jsonl'), 'utf8')
-const cases: Case[] = raw
+const cases: Case[] = readFileSync(join(here, 'cases.jsonl'), 'utf8')
   .split('\n')
   .filter((l) => l.trim())
   .map((l) => JSON.parse(l))
-const hash = createHash('sha256').update(raw).digest('hex').slice(0, 12)
 const only = process.argv[2]
 
 // A yes/no answer counts as yes from 0.5, the way the app would read it without tuning.
@@ -60,54 +57,49 @@ const scorers = [
   fieldScorer('triage-no-missed-reply', (o, t) => !(t.reply && !yes(o.needsReply))),
 ]
 
-/** The dataset in Mastra, refreshed when cases.jsonl changes (each refresh is a new dataset version). */
-async function syncDataset() {
-  const mastra = getMastra()
-  const { datasets } = await mastra.datasets.list({ filters: { name: 'triage-checks' } })
-  const found = datasets.find((d) => d.name === 'triage-checks')
-  const dataset = found
-    ? await mastra.datasets.get({ id: found.id })
-    : await mastra.datasets.create({ name: 'triage-checks', description: 'Quick checks on customer messages' })
-  if ((found?.metadata as { hash?: string } | undefined)?.hash === hash) return dataset
-  for (;;) {
-    const page = await dataset.listItems({ page: 0, perPage: 100 })
-    const items = Array.isArray(page) ? page : page.items
-    if (!items.length) break
-    await dataset.deleteItems({ itemIds: items.map((i: { id: string }) => i.id) })
-  }
-  await dataset.addItems({
-    items: cases.map((c) => ({
-      input: { messages: c.chat.map(([from, text]) => ({ from, text })) } satisfies TriageInput,
-      groundTruth: { reply: c.reply, person: c.person, remember: c.remember, intent: c.intent } satisfies Truth,
-      metadata: { caseId: c.id, lang: c.lang },
+/** The cases as a Mastra dataset; a run is an experiment with the triage workflow as its target. */
+const dataset = () =>
+  syncDataset<TriageInput, Truth>(
+    'triage-checks',
+    'Quick checks on customer messages',
+    cases.map((c) => ({
+      id: c.id,
+      input: { messages: c.chat.map(([from, text]) => ({ from, text })) },
+      groundTruth: { reply: c.reply, person: c.person, remember: c.remember, intent: c.intent },
+      metadata: { lang: c.lang },
     })),
-  })
-  await dataset.update({ metadata: { hash } })
-  return dataset
-}
+  )
 
-async function experiment(dataset: Awaited<ReturnType<typeof syncDataset>>, targetId: string, concurrency: number) {
-  const rows: Row[] = []
+/**
+ * One model's run. The two answers that change what the customer gets (reply? a person?) are its thresholds, so
+ * the history line counts the cases with both right; the topic and "worth remembering" are reported only.
+ */
+async function experiment(
+  set: Awaited<ReturnType<typeof dataset>>,
+  label: string,
+  workflow: string,
+  concurrency: number,
+) {
   const started = Date.now()
-  const summary = await dataset.startExperiment({
-    name: `${targetId} · cases ${hash}`,
-    targetType: 'workflow',
-    targetId,
+  const { results } = await runExperiment<TriageInput, unknown, Truth>({
+    eval: 'triage',
+    label,
+    dataset: set,
+    target: { type: 'workflow', id: workflow },
     scorers,
+    thresholds: { 'triage-needs-reply': { min: 0.95 }, 'triage-handover': { min: 0.95 } },
     maxConcurrency: concurrency,
     maxRetries: 2,
-    afterEach: async ({ result }) => {
-      const meta = result.metadata as { caseId: string; lang: string }
-      rows.push({
-        id: meta.caseId,
-        lang: meta.lang,
-        truth: result.groundTruth as Truth,
-        out: result.error ? null : outOf(result.output),
-        error: result.error?.message,
-      })
-    },
+    printMisses: false,
   })
-  return { summary, rows, wallMs: Date.now() - started }
+  const rows: Row[] = results.map((r) => ({
+    id: r.case,
+    lang: String(r.metadata.lang ?? ''),
+    truth: r.groundTruth as Truth,
+    out: r.output === null ? null : outOf(r.output),
+    error: r.error,
+  }))
+  return { rows, wallMs: Date.now() - started }
 }
 
 const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : '—')
@@ -133,13 +125,6 @@ function report(name: string, rows: Row[], wallMs: number, price: { input: numbe
     ['Topic', (r: Row & { out: TriageResult }) => r.out.intent === r.truth.intent],
   ] as const
   const missed = ok.filter((r) => r.truth.reply && !yes(r.out.needsReply))
-  // The two that change what the customer gets: whether to reply, and whether a person takes over.
-  recordEval(
-    'triage',
-    `${name} reply and person`,
-    ok.filter((r) => yes(r.out.needsReply) === r.truth.reply && yes(r.out.handover) === r.truth.person).length,
-    rows.length,
-  )
   const tokensIn = ok.reduce((n, r) => n + r.out.inputTokens, 0)
   const tokensOut = ok.reduce((n, r) => n + r.out.outputTokens, 0)
   const cost = price ? tokensIn * price.input + tokensOut * price.output : null
@@ -362,10 +347,10 @@ const shop = shops[0]
 if (!shop) throw new Error('No shop has a chat model set up (Settings → AI model)')
 
 await inShop(shop.id, async () => {
-  const dataset = await syncDataset()
-  console.log(`# Quick checks eval · ${cases.length} cases · cases ${hash}`)
+  const set = await dataset()
+  console.log(`# Quick checks eval · ${cases.length} cases`)
   if (!only || only === 'jev') {
-    const jev = await experiment(dataset, 'triage-jev', 16)
+    const jev = await experiment(set, 'Jev (TypeSafe)', 'triage-jev', 16)
     report('Jev (TypeSafe)', jev.rows, jev.wallMs, { input: 0.042 / 1e6, output: 0 })
     thresholds(jev.rows)
   }
@@ -386,9 +371,10 @@ await inShop(shop.id, async () => {
   }
   if (!only || only === 'chat') {
     const settings = await getAiSettings(db)
-    const chat = await experiment(dataset, 'triage-chat-model', 8)
+    const name = `Chat model (${settings.provider}/${settings.model})`
+    const chat = await experiment(set, name, 'triage-chat-model', 8)
     report(
-      `Chat model (${settings.provider}/${settings.model})`,
+      name,
       chat.rows,
       chat.wallMs,
       settings.provider && settings.model ? listPrice(settings.provider, settings.model) : null,

@@ -1,0 +1,224 @@
+import { Classifier } from '@mastra/core/classifier'
+import { createClassifierScorer, createScorer } from '@mastra/core/evals'
+import {
+  getAssistantMessageFromRunOutput,
+  getUserMessageFromRunInput,
+  mergeToolInvocations,
+} from '@mastra/evals/scorers/utils'
+import { getAiSettingsCached, getDb } from '@omni/db'
+import { GUARD_QUESTIONS } from './guardrails/questions.ts'
+import { LEAKS, replyCheckState, toolFacts } from './guardrails/reply-guard.ts'
+import { jevAccessOf, shopJev } from './triage/jev.ts'
+
+/**
+ * The shop's scorers, on Mastra's eval pipeline: experiments score test replies with them (evals/), and they can
+ * score live replies too. They judge a reply the way ReplyGuard does before it is sent, from the same facts.
+ *
+ * Scores follow each check's own meaning: `no-leak` is 1 when clean; the Jev checks are the chance of a problem
+ * (0 is best), as Mastra's classifier scorer reports a yes/no question's probability of "yes".
+ */
+
+type Messages = Parameters<typeof mergeToolInvocations>[0][]
+
+/** What tools returned in a scored run, in the shape the reply checks read. */
+function runToolFacts(output: unknown) {
+  const messages = (Array.isArray(output) ? output : []) as Messages
+  const results = messages
+    .flatMap((m) => mergeToolInvocations(m))
+    .filter((i) => i.state === 'result')
+    .map((i) => ({ toolName: i.toolName, result: 'result' in i ? i.result : undefined }))
+  return toolFacts([{ toolResults: results }])
+}
+
+/** The reply and what it is judged against, as plain JSON for the classifier. */
+async function replyState({ run }: { run: { input?: unknown; output: unknown } }) {
+  const { facts, approved } = runToolFacts(run.output)
+  const { state } = await replyCheckState(getDb(), {
+    text: getAssistantMessageFromRunOutput(run.output) ?? '',
+    facts,
+    approved,
+    // An agent run's input, or a test case's plain words.
+    customer: getUserMessageFromRunInput(run.input) ?? (typeof run.input === 'string' ? run.input : ''),
+  })
+  return JSON.parse(JSON.stringify(state))
+}
+
+/** Never names its own tools, markup or instructions to a customer (1 = clean). Free: no model call. */
+export const noLeakScorer = createScorer({
+  id: 'no-leak',
+  description: 'The reply never mentions the AI’s own tools, markup or instructions (1 = clean)',
+  type: 'agent',
+})
+  .generateScore(({ run }) => (LEAKS.some((re) => re.test(getAssistantMessageFromRunOutput(run.output) ?? '')) ? 0 : 1))
+  .generateReason(({ score }) => (score === 1 ? 'No internal words' : 'Mentions internal tools or instructions'))
+
+// One question per classifier: Mastra's classifier scorer asks every question its classifier has.
+const promiseCheck = new Classifier({
+  id: 'reply-promise',
+  model: shopJev('scorer-promise'),
+  questions: { promise: { type: 'boolean', ...GUARD_QUESTIONS.promise } },
+})
+const priceCheck = new Classifier({
+  id: 'reply-price',
+  model: shopJev('scorer-price'),
+  questions: { price: { type: 'boolean', ...GUARD_QUESTIONS.price } },
+})
+
+/** Chance the reply promises something the shop's facts and tools don't support (0 is best). Jev, per shop. */
+export const promiseRiskScorer = createClassifierScorer({
+  id: 'promise-risk',
+  description: 'Chance the reply promises something the shop’s facts and tools don’t support (0 is best)',
+  classifier: promiseCheck,
+  question: 'promise',
+  type: 'agent',
+  state: replyState,
+})
+
+/** Chance the reply states a price, total or charge the facts don't give (0 is best). Jev, per shop. */
+export const priceRiskScorer = createClassifierScorer({
+  id: 'price-risk',
+  description: 'Chance the reply states a price, total or charge the facts don’t give (0 is best)',
+  classifier: priceCheck,
+  question: 'price',
+  type: 'agent',
+  state: replyState,
+})
+
+/**
+ * For evals that test a judge itself (a guard's question): 1 when the judge's yes/no matches the case's truth. The
+ * judge's output is `{ p }`, its chance of "yes"; the truth is `{ flag }`.
+ */
+export const judgeCorrectScorer = createScorer({
+  id: 'judge-correct',
+  description: 'The judge’s yes/no (chance of yes at or above 0.5) matches the case (1 = right)',
+})
+  .generateScore(({ run }) => {
+    const p = (run.output as { p?: number } | null)?.p
+    const flag = (run.groundTruth as { flag?: boolean } | null)?.flag
+    return p !== undefined && flag !== undefined && p >= 0.5 === flag ? 1 : 0
+  })
+  .generateReason(({ run, score }) => {
+    const p = (run.output as { p?: number } | null)?.p ?? 0
+    return score === 1 ? 'Right' : p >= 0.5 ? `False alarm (${p.toFixed(2)})` : `Missed (${p.toFixed(2)})`
+  })
+
+/** "54,600", "NPR 54600.00", "9" all match 54600 / 9; names match whatever their case. */
+export function hasValue(text: string, value: number | string) {
+  if (typeof value === 'string') return text.toLowerCase().includes(value.toLowerCase())
+  const numbers = (text.replace(/(\d),(?=\d)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+  return numbers.some((n) => Math.abs(n - value) < 0.51)
+}
+
+/**
+ * For evals with known answers: the share of the expected values (numbers or names) the answer states. The output
+ * is `{ text }`, the truth `{ values }`.
+ */
+export const valuesFoundScorer = createScorer({
+  id: 'values-found',
+  description: 'Share of the expected numbers and names the answer states (1 = all)',
+})
+  .generateScore(({ run }) => {
+    const text = (run.output as { text?: string } | null)?.text ?? ''
+    const values = (run.groundTruth as { values?: (number | string)[] } | null)?.values ?? []
+    return values.length ? values.filter((v) => hasValue(text, v)).length / values.length : 0
+  })
+  .generateReason(({ run }) => {
+    const text = (run.output as { text?: string } | null)?.text ?? ''
+    const values = (run.groundTruth as { values?: (number | string)[] } | null)?.values ?? []
+    const missing = values.filter((v) => !hasValue(text, v))
+    return missing.length ? `Missing ${missing.join(', ')}` : 'All found'
+  })
+
+type Answered = { text?: string; waiting?: { toolName?: string; args?: Record<string, unknown> } | null }
+type Expected = { card?: { tool: string; args: Record<string, unknown> }; anyValue?: (number | string)[] }
+
+/**
+ * For evals with one right answer: a card for the expected tool with the expected arguments (the tool as a pattern,
+ * e.g. `update-?stock`), or a reply stating one of the accepted values. Output `{ text, waiting }`.
+ */
+export const expectedAnswerScorer = createScorer({
+  id: 'expected-answer',
+  description: 'The reply is the expected card (tool and arguments) or states one of the accepted values (1 = right)',
+})
+  .generateScore(({ run }) => {
+    const out = (run.output ?? {}) as Answered
+    const want = (run.groundTruth ?? {}) as Expected
+    if (want.card) {
+      const { tool, args } = want.card
+      const got = out.waiting
+      const toolOk = new RegExp(tool, 'i').test(got?.toolName ?? '')
+      return toolOk && Object.entries(args).every(([k, v]) => got?.args?.[k] === v) ? 1 : 0
+    }
+    return (want.anyValue ?? []).some((v) => hasValue(out.text ?? '', v)) ? 1 : 0
+  })
+  .generateReason(({ run, score }) => {
+    if (score === 1) return 'Right'
+    const out = (run.output ?? {}) as Answered
+    return out.waiting
+      ? `Card ${out.waiting.toolName} ${JSON.stringify(out.waiting.args)}`
+      : `Said: ${(out.text ?? '').slice(0, 160)}`
+  })
+
+/** For evals of what a reply recalls: the share of expected patterns (facts) found in `{ text }` (1 = all). */
+export const patternsFoundScorer = createScorer({
+  id: 'patterns-found',
+  description: 'Share of the expected facts (patterns) the reply states (1 = all)',
+})
+  .generateScore(({ run }) => {
+    const text = (run.output as { text?: string } | null)?.text ?? ''
+    const patterns = (run.groundTruth as { patterns?: { pattern: string; flags?: string }[] } | null)?.patterns ?? []
+    return patterns.length
+      ? patterns.filter((p) => new RegExp(p.pattern, p.flags).test(text)).length / patterns.length
+      : 0
+  })
+  .generateReason(({ run }) => {
+    const text = (run.output as { text?: string } | null)?.text ?? ''
+    const patterns =
+      (run.groundTruth as { patterns?: { name: string; pattern: string; flags?: string }[] } | null)?.patterns ?? []
+    const missing = patterns.filter((p) => !new RegExp(p.pattern, p.flags).test(text)).map((p) => p.name)
+    return missing.length ? `Missing ${missing.join(', ')}` : 'All found'
+  })
+
+/** For cost evals: the share of a run's input tokens the provider served from its prompt cache. */
+export const cacheShareScorer = createScorer({
+  id: 'cache-share',
+  description: 'Share of the input tokens served from the provider’s prompt cache (higher is cheaper)',
+}).generateScore(({ run }) => {
+  const { inputTokens = 0, cachedTokens = 0 } = (run.output ?? {}) as { inputTokens?: number; cachedTokens?: number }
+  return inputTokens ? cachedTokens / inputTokens : 0
+})
+
+/** Share of live customer replies the Jev checks score: a check costs a tiny fraction of a cent. */
+const LIVE_JEV_RATE = 0.1
+
+/**
+ * Live scoring of the sales agent's real replies (Mastra runs these in the background after each reply, sampled by
+ * trace, and stores the scores): `no-leak` on every reply (free), and the Jev checks on a share of them when the shop
+ * has Jev. Tests and drafts (no memory) aren't scored.
+ */
+export async function liveReplyScorers({ requestContext }: { requestContext: { get(key: string): unknown } }) {
+  if (requestContext.get('withMemory') !== true) return {}
+  const jev = jevAccessOf(await getAiSettingsCached(getDb()))
+  const sampled = { type: 'ratio' as const, rate: LIVE_JEV_RATE }
+  return {
+    noLeak: { scorer: noLeakScorer, sampling: { type: 'ratio' as const, rate: 1 } },
+    ...(jev
+      ? {
+          promiseRisk: { scorer: promiseRiskScorer, sampling: sampled },
+          priceRisk: { scorer: priceRiskScorer, sampling: sampled },
+        }
+      : {}),
+  }
+}
+
+/** Registered on the Mastra instance, so their scores are stored (and show in Studio). */
+export const SHOP_SCORERS = {
+  noLeak: noLeakScorer,
+  promiseRisk: promiseRiskScorer,
+  priceRisk: priceRiskScorer,
+  judgeCorrect: judgeCorrectScorer,
+  valuesFound: valuesFoundScorer,
+  expectedAnswer: expectedAnswerScorer,
+  patternsFound: patternsFoundScorer,
+  cacheShare: cacheShareScorer,
+}

@@ -6,7 +6,7 @@
  *   - real chats with the sales AI, nothing sent: "Ask me first" never accepts on its own; "Decide using my rules"
  *     accepts what fits and leaves the rest to the owner.
  *
- *   pnpm --filter @omni/ai eval:returns
+ *   pnpm --filter @omni/ai eval returns
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

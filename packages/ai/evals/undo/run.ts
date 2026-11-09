@@ -5,7 +5,7 @@
  *
  * Works on real products in the dev shop and puts every value back afterwards.
  *
- *   pnpm --filter @omni/ai eval:undo
+ *   pnpm --filter @omni/ai eval undo
  */
 import {
   changeBatch,

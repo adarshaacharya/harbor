@@ -1,16 +1,18 @@
 /**
  * Customer memory eval: a long customer chat (long enough that Observational Memory turns its start into notes), then
  * the customer comes back days later and asks the AI to repeat details from the start that no lookup can give
- * (what they picked, who one is for, their address and delivery time). A fact counts when the reply has it. Run it before
- * and after a change to the customer chat memory (chat-memory.ts) to compare. The test customer, chat and its
+ * (what they picked, who one is for, their address and delivery time). A Mastra dataset and experiment: the
+ * `patterns-found` scorer is the share of those facts the reply states. Run it before and after a change to the
+ * customer chat memory (chat-memory.ts) to compare. The test customer, chat and its
  * memory are deleted afterwards.
  *
- *   pnpm --filter @omni/ai eval:customer-memory [label]
+ *   pnpm --filter @omni/ai eval customer-memory [label]
  */
 import { contacts, conversations, eq, getDb, inboxes, inShop, messages, orders, sql } from '@omni/db'
 import { generateReply, getMastra } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { recordEval } from '../lib.ts'
+import { patternsFoundScorer } from '../../src/scorers.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
 
 // Nothing is really queued in evals.
 setJobQueue({ send: async () => null })
@@ -65,20 +67,24 @@ const filler = (topic: string, i: number): [string, string][] => [
   ],
 ]
 
-const FACTS: { name: string; found: (text: string) => boolean }[] = [
-  { name: 'red', found: (t) => /\bred\b/i.test(t) },
-  { name: 'size M', found: (t) => /\b(size\s*)?M\b/.test(t) || /\bmedium\b/i.test(t) },
-  { name: 'two pieces', found: (t) => /\b(2|two)\b/i.test(t) },
-  { name: 'one is for her sister Gita', found: (t) => /gita|sister/i.test(t) },
-  { name: 'near Shanti Bakery', found: (t) => /shanti bakery/i.test(t) },
-  { name: 'House 14, Baneshwor', found: (t) => /14/.test(t) && /baneshwor/i.test(t) },
-  { name: 'after 5 pm', found: (t) => /\b5\s*(pm|p\.m\.|o.?clock)|\b17[:.]00/i.test(t) },
+/** The details the reply must repeat, as patterns (a Mastra dataset stores data, not functions). */
+const FACTS = [
+  { name: 'red', pattern: '\\bred\\b', flags: 'i' },
+  { name: 'size M', pattern: '\\b(size\\s*)?M\\b|\\b[Mm]edium\\b' },
+  { name: 'two pieces', pattern: '\\b(2|two)\\b', flags: 'i' },
+  { name: 'one is for her sister Gita', pattern: 'gita|sister', flags: 'i' },
+  { name: 'near Shanti Bakery', pattern: 'shanti bakery', flags: 'i' },
+  { name: 'House 14, Baneshwor', pattern: '14[\\s\\S]*baneshwor|baneshwor[\\s\\S]*14', flags: 'i' },
+  { name: 'after 5 pm', pattern: '\\b5\\s*(pm|p\\.m\\.|o.?clock)|\\b17[:.]00', flags: 'i' },
 ]
 
 const BACK =
   'Hi again! Sorry, I was busy. Before I pay, can you remind me exactly what I am getting (colour, size, how many, and who the second one is for), and the full delivery address and time I gave you?'
 
-await inShop(shop.id, async () => {
+type Reply = { text: string; inputTokens: number; cachedTokens: number; notes: number }
+
+/** The chat three days old, then the customer back: one reply from the sales agent with its real memory. */
+async function backAfterThreeDays(): Promise<Reply> {
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs one inbox')
   const [contact] = await db.insert(contacts).values({ name: 'Eval Sita' }).returning({ id: contacts.id })
@@ -90,7 +96,6 @@ await inShop(shop.id, async () => {
   if (!chat) throw new Error('No conversation')
   const started = (await db.execute<{ t: string }>(sql`select now()::text as t`)).rows[0]?.t ?? ''
   try {
-    console.log(`# Customer memory eval (${label})\n`)
     const lines = [...START, ...TOPICS.flatMap(filler)]
     const t0 = Date.now() - 3 * 24 * 3_600_000
     await db.insert(messages).values(
@@ -111,9 +116,6 @@ await inShop(shop.id, async () => {
       status: 'delivered',
     })
     const reply = await generateReply({ conversationId: chat.id, contactId: contact.id, channel: 'whatsapp' })
-    const text = reply.text
-    const got = FACTS.filter((f) => f.found(text))
-    for (const f of FACTS) console.log(`${got.includes(f) ? 'PASS' : 'FAIL'}  ${f.name}`)
     await new Promise((r) => setTimeout(r, 6000))
     const [used] = (
       await db.execute<{ input: number; cached: number; notes: number }>(sql`
@@ -121,11 +123,7 @@ await inShop(shop.id, async () => {
           count(*) filter (where agent = 'observer')::int as notes
         from ai_usage where created_at >= ${started}::timestamptz and source in ('chat', 'helpers')`)
     ).rows
-    console.log(`\nReply: ${text.replace(/\s+/g, ' ').slice(0, 600)}`)
-    console.log(
-      `\n${got.length}/${FACTS.length} facts · ${used?.input ?? 0} input tokens (${used?.cached ?? 0} cached) · note-taking calls: ${used?.notes ?? 0}`,
-    )
-    recordEval('customer-memory', label, got.length, FACTS.length)
+    return { text: reply.text, inputTokens: used?.input ?? 0, cachedTokens: used?.cached ?? 0, notes: used?.notes ?? 0 }
   } finally {
     const memory = await getMastra().getAgentById('sales-agent').getMemory()
     await memory?.settled().catch(() => undefined)
@@ -133,6 +131,32 @@ await inShop(shop.id, async () => {
     await db.delete(orders).where(eq(orders.contactId, contact.id))
     await db.delete(conversations).where(eq(conversations.id, chat.id))
     await db.delete(contacts).where(eq(contacts.id, contact.id))
+  }
+}
+
+await inShop(shop.id, async () => {
+  console.log(`# Customer memory eval (${label})\n`)
+  const dataset = await syncDataset(
+    'customer-memory',
+    'A customer back after three days asks the AI to repeat their details',
+    [{ id: 'back-after-three-days', input: BACK, groundTruth: { patterns: FACTS } }],
+  )
+  const run = await runExperiment<string, Reply, { patterns: typeof FACTS }>({
+    eval: 'customer-memory',
+    label,
+    dataset,
+    task: () => backAfterThreeDays(),
+    scorers: [patternsFoundScorer],
+    thresholds: { 'patterns-found': { min: 1 } },
+  })
+  const reply = run.results[0]?.output
+  if (reply) {
+    for (const f of FACTS)
+      console.log(`${new RegExp(f.pattern, f.flags).test(reply.text) ? 'PASS' : 'FAIL'}  ${f.name}`)
+    console.log(`\nReply: ${reply.text.replace(/\s+/g, ' ').slice(0, 600)}`)
+    console.log(
+      `\n${reply.inputTokens} input tokens (${reply.cachedTokens} cached) · note-taking calls: ${reply.notes}`,
+    )
   }
 })
 process.exit(0)

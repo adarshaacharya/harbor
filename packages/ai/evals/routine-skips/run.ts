@@ -5,7 +5,7 @@
  *
  * Throwaway routines in the dev shop, removed afterwards. No AI calls.
  *
- *   pnpm --filter @omni/ai eval:routine-skips
+ *   pnpm --filter @omni/ai eval routine-skips
  */
 import { randomUUID } from 'node:crypto'
 import {

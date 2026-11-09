@@ -3,7 +3,7 @@
  * own instructions win over the habits. With no words from the shop it keeps the old behaviour; with them, it
  * follows the shop. Made-up chats in the dev shop with its skills off and its instructions put back; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:habits
+ *   pnpm --filter @omni/ai eval habits
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

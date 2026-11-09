@@ -5,7 +5,7 @@
  *
  * The change is declined and the test draft removed, so the shop is unchanged.
  *
- *   pnpm --filter @omni/ai eval:phone-approvals
+ *   pnpm --filter @omni/ai eval phone-approvals
  */
 import { approvals, conversations, eq, getDb, inShop, members, productVariants, sql, users } from '@omni/db'
 import { ONE_TAP_APPROVALS } from '@omni/shared'

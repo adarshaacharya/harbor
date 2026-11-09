@@ -3,7 +3,7 @@
  * hear when it gets cheaper gets a price-drop alert holding today's price; and find-askers finds a chat where a
  * customer asked about a product. Test chats and contacts are removed and the stock put back afterwards.
  *
- *   pnpm --filter @omni/ai eval:alerts
+ *   pnpm --filter @omni/ai eval alerts
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

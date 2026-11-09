@@ -5,7 +5,7 @@
  *   - a chat going in circles (the AI says "let me check" twice while the customer asks again) is caught;
  *   - a chat moving forward, or too short to tell, is not.
  *
- *   pnpm --filter @omni/ai eval:loop-guard
+ *   pnpm --filter @omni/ai eval loop-guard
  */
 import type { ProcessInputStepArgs } from '@mastra/core/processors'
 import { getDb, inShop, sql } from '@omni/db'

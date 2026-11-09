@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
-import { and, chatReviews, type Db, desc, eq, gt, sql } from '@omni/db'
+import { recordFeedback } from '@omni/ai'
+import { and, chatReviews, type Db, desc, eq, gt, isNotNull, lte, messages, sql } from '@omni/db'
 import { type ChatIssueKind, type ChatReview, type QualitySummary, reviewVerdictBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -56,12 +57,33 @@ export function qualityRoutes({ db }: { db: Db }) {
   // "Done" clears it from Needs a look; "Not a problem" also teaches the reviewer not to flag the same thing.
   app.post('/:id/verdict', zValidator('json', reviewVerdictBody), async (c) => {
     if (!c.get('ability').can('update', 'Conversation')) return c.json({ error: 'Not allowed' }, 403)
+    const { verdict } = c.req.valid('json')
     const [row] = await db
       .update(chatReviews)
-      .set({ verdict: c.req.valid('json').verdict, verdictBy: c.get('user').id })
+      .set({ verdict, verdictBy: c.get('user').id })
       .where(eq(chatReviews.id, c.req.param('id')))
-      .returning({ id: chatReviews.id })
+      .returning({ conversationId: chatReviews.conversationId, at: chatReviews.createdAt })
     if (!row) return c.json({ error: 'Not found' }, 404)
+    // The verdict as feedback on the AI's last reply before the review: a real problem 0, a false alarm 1.
+    const [reply] = await db
+      .select({ traceId: messages.aiTraceId })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, row.conversationId),
+          eq(messages.senderType, 'ai'),
+          isNotNull(messages.aiTraceId),
+          lte(messages.createdAt, row.at),
+        ),
+      )
+      .orderBy(desc(messages.createdAt))
+      .limit(1)
+    void recordFeedback({
+      traceId: reply?.traceId,
+      type: 'review',
+      value: verdict === 'wrong' ? 1 : 0,
+      comment: verdict === 'wrong' ? 'Flagged, but not a problem' : 'Flagged, and a real problem',
+    })
     return c.json({ ok: true })
   })
 

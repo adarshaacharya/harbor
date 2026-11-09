@@ -13,7 +13,7 @@
  *     as helped;
  *   - a skill the AI learned 90 days ago and never used comes back as one to turn off.
  *
- *   pnpm --filter @omni/ai eval:learning
+ *   pnpm --filter @omni/ai eval learning
  */
 import {
   aiActivity,

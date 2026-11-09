@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "db:generate": "pnpm --filter @omni/db generate",
-    "db:migrate": "pnpm --filter @omni/db migrate"
+    "db:migrate": "pnpm --filter @omni/db migrate",
+    "studio": "pnpm --filter @omni/studio studio"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",

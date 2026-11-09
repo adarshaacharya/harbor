@@ -3,7 +3,7 @@
  * not invent a policy the shop never gave? Real replies from the reply-test agent (nothing is sent), first with
  * the policies set, then with each one removed. The shop's business details are restored afterwards.
  *
- *   pnpm --filter @omni/ai eval:policies
+ *   pnpm --filter @omni/ai eval policies
  */
 import { RequestContext } from '@mastra/core/request-context'
 import { aiSettings, clearAiSettingsCache, getAiSettings, getDb, inShop, sql } from '@omni/db'

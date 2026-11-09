@@ -4,7 +4,7 @@
  * ChatGPT can find the products, it checks the listings and names what to fix. The page settings and
  * the assistant's memory note are put back afterwards.
  *
- *   pnpm --filter @omni/ai eval:shop-page
+ *   pnpm --filter @omni/ai eval shop-page
  */
 import { eq, getDb, inShop, members, products, sql, users, workspaceSettings } from '@omni/db'
 import { agentNote, askShopAssistant } from '../../src/index.ts'

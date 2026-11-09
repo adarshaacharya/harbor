@@ -3,7 +3,7 @@
  * that exist, jobs that message customers never ticked for the owner, no prices or private data, 2–4 skills, and
  * the tone the owner asked for. Real model calls; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval:setup
+ *   pnpm --filter @omni/ai eval setup
  */
 import { getDb, inShop, playbooks, sql } from '@omni/db'
 import type { SetupAnswers, SetupProposal } from '@omni/shared'

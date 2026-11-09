@@ -52,7 +52,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 
 - `pnpm dev` (server :3000, worker, web :5173; migrations apply on start) · `pnpm typecheck` · `pnpm lint`
 - Schema change: `pnpm db:generate`, then review the SQL. Hand-written SQL: `pnpm --filter @omni/db drizzle-kit generate --custom --name <name>`. New enum values: `ADD VALUE IF NOT EXISTS`.
-- AI evals (need a shop with a model in the dev DB): `pnpm --filter @omni/ai eval:triage | eval:guardrails | eval:shop-data`.
+- AI evals (need a shop with a model in the dev DB): `pnpm --filter @omni/ai eval triage guardrails shop-data` (any folder in `packages/ai/evals`; bare `eval` runs the main ones).
 - Scripts that touch the database: `npx tsx --env-file=../../.env <file>` from an app or package folder.
 
 ## Where the rules live

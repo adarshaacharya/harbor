@@ -3,7 +3,7 @@
  * and by opening the files it made. Needs a shop with a model in the dev DB and the sandbox running (pnpm dev, or
  * SANDBOX_URL pointing at the Docker image for packages like reportlab).
  *
- *   pnpm --filter @omni/ai eval:sandbox
+ *   pnpm --filter @omni/ai eval sandbox
  */
 import { randomUUID } from 'node:crypto'
 import { RequestContext } from '@mastra/core/request-context'

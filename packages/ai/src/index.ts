@@ -6,7 +6,7 @@ import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
-import { PostgresStore } from '@mastra/pg'
+import { PostgresStoreVNext } from '@mastra/pg'
 import { getAgentCached, getDb, inShop, requireShopId } from '@omni/db'
 import { env } from '@omni/env'
 import { type Channel, declinedBecause } from '@omni/shared'
@@ -29,6 +29,7 @@ import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
 import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
+import { SHOP_SCORERS } from './scorers.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
 
@@ -60,6 +61,7 @@ export {
 export { callTool } from './custom-tools.ts'
 export { handoverSignals } from './default-rules.ts'
 export { type Embedder, embedderFor, embedQuery, embedWith, testEmbedder } from './embeddings.ts'
+export { recordFeedback } from './feedback.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { goingInCircles } from './guardrails/loop-guard.ts'
 export { chatHistory } from './history.ts'
@@ -69,6 +71,13 @@ export { tryLearning } from './learning-trial.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
 
+/** The same database under its own name, so the logs' connections show apart in Postgres (pg_stat_activity). */
+function labelled(connectionString: string, name: string) {
+  const url = new URL(connectionString)
+  url.searchParams.set('application_name', name)
+  return url.toString()
+}
+
 /**
  * How long Mastra's growth tables are kept (cleared by `pruneAiLogs`): AI logs, scores, finished eval runs and
  * schedule history for AI_LOG_DAYS. Workflow records get longer, since a paused routine (waiting on a follow-up or an
@@ -77,7 +86,13 @@ export { resolveModel } from './model.ts'
 function logRetention(): RetentionConfig {
   const days = `${env.AI_LOG_DAYS}d` as const
   return {
-    observability: { spans: { maxAge: days } },
+    observability: {
+      spans: { maxAge: days },
+      metrics: { maxAge: days },
+      logs: { maxAge: days },
+      scores: { maxAge: days },
+      feedback: { maxAge: days },
+    },
     scores: { scorers: { maxAge: days } },
     experiments: { experiments: { maxAge: days } },
     schedules: { triggers: { maxAge: days } },
@@ -202,11 +217,21 @@ export function getMastra(): Mastra {
         triageJev: triageJevWorkflow,
         triageChatModel: triageChatModelWorkflow,
       },
-      storage: new PostgresStore({
+      // The shop's scorers (scorers.ts): registered so experiment and live scores are stored with their names.
+      scorers: SHOP_SCORERS,
+      // Mastra's Postgres store with its newer observability domain: traces, scores, metrics and the owner's
+      // feedback are stored as events in tables split by day (old days are dropped whole). It is meant for
+      // low-volume production, which a shop is; a busy install can give it its own database (AI_LOG_DATABASE_URL).
+      storage: new PostgresStoreVNext({
         id: 'mastra-storage',
         connectionString,
         schemaName: 'mastra',
         retention: logRetention(),
+        observability: {
+          connectionString: env.AI_LOG_DATABASE_URL ?? labelled(connectionString, 'omni-ai-logs'),
+          schemaName: 'mastra',
+          max: 5,
+        },
       }),
       // Poll for due schedules from startup (schedules are created by the server process).
       ...(runsSchedules ? { scheduler: { enabled: true } } : {}),
@@ -592,10 +617,14 @@ export type ChatMeta = {
 }
 export type AppChatMeta = ChatMeta & { kind: 'app' }
 
+/** An eval's own chats: `eval`, or `eval:<eval>:<case>` for a fresh thread per case. */
+const isEvalChat = (chat: string) => chat === 'eval' || chat.startsWith('eval:')
+
 const memoryFor = (agentKey: string, userId: string, chat: string) => {
-  const title = FIXED_TITLES[chat]
+  const kind: ChatMeta['kind'] = isEvalChat(chat) ? 'eval' : chat in FIXED_TITLES ? (chat as ChatMeta['kind']) : 'app'
+  const title = kind === 'eval' ? FIXED_TITLES.eval : FIXED_TITLES[chat]
   const metadata: ChatMeta = {
-    kind: title ? (chat as ChatMeta['kind']) : 'app',
+    kind,
     shopId: requireShopId(),
     userId,
     agentKey,

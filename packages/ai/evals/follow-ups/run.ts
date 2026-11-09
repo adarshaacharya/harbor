@@ -4,7 +4,7 @@
  * "never follow up" rule; and an owner's "no emojis" beats the friendly preset. Made-up chats in the dev shop, with
  * the shop's own skills off and its instructions put back afterwards; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:follow-ups
+ *   pnpm --filter @omni/ai eval follow-ups
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

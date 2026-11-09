@@ -2,7 +2,7 @@
  * Agent memory eval: does the operations agent keep what the owner tells it across chats, use it next time, and
  * refuse to keep private data? Real model calls on the dev shop; the facts it saved are forgotten afterwards.
  *
- *   pnpm --filter @omni/ai eval:agent-memory
+ *   pnpm --filter @omni/ai eval agent-memory
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { agentNote, askShopAssistant } from '../../src/index.ts'

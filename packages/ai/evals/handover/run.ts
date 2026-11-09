@@ -5,7 +5,7 @@
  * to the team. Real model calls on made-up chats in the dev shop (removed afterwards), with the shop's own skills
  * switched off for the run; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:handover
+ *   pnpm --filter @omni/ai eval handover
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

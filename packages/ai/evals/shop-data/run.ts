@@ -1,13 +1,15 @@
 /**
- * Shop data eval (the owner assistant's SQL tool): owner questions whose answers come straight from SQL, asked to the shop assistant. A case
- * passes when every expected number appears in the answer.
+ * Shop data eval (the owner assistant's SQL tool): owner questions whose answers come straight from SQL, asked to
+ * the shop assistant. A Mastra dataset and experiment: the `values-found` gate passes a case when every expected
+ * number appears in the answer.
  *
- *   pnpm --filter @omni/ai eval:shop-data
+ *   pnpm --filter @omni/ai eval shop-data
  */
 import { getDb, inShop, sql } from '@omni/db'
-import { askShopAssistant } from '../../src/index.ts'
+import { askShopAssistant, forgetAssistantChat } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { recordEval } from '../lib.ts'
+import { valuesFoundScorer } from '../../src/scorers.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
 
 // Nothing is really queued in evals.
 setJobQueue({ send: async () => null })
@@ -121,13 +123,6 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
   },
 ]
 
-/** "54,600", "NPR 54600.00", "9" all match 54600 / 9; names match case-insensitively. */
-const hasValue = (text: string, v: number | string) => {
-  if (typeof v === 'string') return text.toLowerCase().includes(v.toLowerCase())
-  const numbers = (text.replace(/(\d),(?=\d)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
-  return numbers.some((n) => Math.abs(n - v) < 0.51)
-}
-
 const {
   rows: [s],
 } = await db.execute<{ id: string; user: string; name: string }>(
@@ -135,25 +130,39 @@ const {
 )
 if (!s) throw new Error('No shop')
 await inShop(s.id, async () => {
-  let passed = 0
-  let sqlUsed = 0
-  for (const c of CASES) {
-    const want = await c.expect()
-    const started = Date.now()
-    const r = await askShopAssistant([{ role: 'user', content: c.q }], {
-      userId: s.user,
-      chat: 'eval',
-      userName: s.name,
-      role: 'owner',
-    })
-    const ok = want.every((v) => hasValue(r.text, v))
-    if (ok) passed++
-    if (r.tools.some((t) => t === 'queryShopData' || t === 'query-shop-data')) sqlUsed++
-    console.log(
-      `${ok ? '✓' : '✗'} ${c.q}\n    want ${JSON.stringify(want)} · tools ${r.tools.join(', ') || 'none'} · ${Date.now() - started} ms${ok ? '' : `\n    got: ${r.text.replace(/\n/g, ' ').slice(0, 200)}`}`,
-    )
-  }
-  recordEval('shop-data', 'owner questions answered', passed, CASES.length)
-  console.log(`\n${passed}/${CASES.length} right · SQL used in ${sqlUsed}`)
+  // The answers come from the shop's data as it is now: a change in the data is a new dataset version.
+  const dataset = await syncDataset(
+    'shop-data',
+    'Owner questions whose answers come straight from SQL',
+    await Promise.all(
+      CASES.map(async (c, i) => ({ id: `q${i + 1}`, input: c.q, groundTruth: { values: await c.expect() } })),
+    ),
+  )
+  type Answer = { text: string; tools: string[]; ms: number }
+  // Each case in its own fresh chat, so no answer leans on an earlier one (Mastra's thread per item).
+  const chatOf = (q: string) => `eval:shop-data:${CASES.findIndex((c) => c.q === q) + 1}`
+  const run = await runExperiment<string, Answer, { values: (number | string)[] }>({
+    eval: 'shop-data',
+    label: process.argv[2] ?? 'owner questions answered',
+    dataset,
+    task: async ({ input }) => {
+      const started = Date.now()
+      const who = { userId: s.user, chat: chatOf(input), userName: s.name, role: 'owner' }
+      try {
+        const r = await askShopAssistant([{ role: 'user', content: input }], who)
+        return { text: r.text, tools: r.tools, ms: Date.now() - started }
+      } finally {
+        await forgetAssistantChat(who).catch(() => undefined)
+      }
+    },
+    scorers: [valuesFoundScorer],
+    gates: ['values-found'],
+    maxConcurrency: 3,
+    describe: (a) => `tools ${a.tools.join(', ') || 'none'} · got: ${a.text.replace(/\n/g, ' ').slice(0, 200)}`,
+  })
+  const sqlUsed = run.results.filter((r) =>
+    r.output?.tools.some((t) => t === 'queryShopData' || t === 'query-shop-data'),
+  )
+  console.log(`SQL used in ${sqlUsed.length} of ${run.results.length}`)
 })
 process.exit(0)

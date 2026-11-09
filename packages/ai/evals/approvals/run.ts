@@ -7,7 +7,7 @@
  *
  * The variant's stock and price and the assistant's memory note are put back, and any job it made is removed.
  *
- *   pnpm --filter @omni/ai eval:approvals
+ *   pnpm --filter @omni/ai eval approvals
  */
 import { aiSettings, eq, getDb, inShop, members, productVariants, routines, sql, users } from '@omni/db'
 import { agentNote, answerShopAssistant, askShopAssistant } from '../../src/index.ts'

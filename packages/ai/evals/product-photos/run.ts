@@ -8,7 +8,7 @@
  * Uses a photo of one of the dev shop's products. The store connection is paused for the run (sync skipped) and
  * turned back on; added products and the assistant's memory note are put back.
  *
- *   pnpm --filter @omni/ai eval:product-photos
+ *   pnpm --filter @omni/ai eval product-photos
  */
 import { catalogSources, eq, getDb, inArray, inShop, members, products, productVariants, sql, users } from '@omni/db'
 import { readUpload } from '@omni/storage'

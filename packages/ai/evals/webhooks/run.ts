@@ -6,7 +6,7 @@
  *
  * A local receiver stands in for Zapier; the webhook and its log are removed afterwards.
  *
- *   pnpm --filter @omni/ai eval:webhooks
+ *   pnpm --filter @omni/ai eval webhooks
  */
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { createServer, type IncomingHttpHeaders } from 'node:http'

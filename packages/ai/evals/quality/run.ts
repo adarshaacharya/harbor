@@ -3,7 +3,7 @@
  * the bad ones (and say why) and leave the good ones alone? Runs the same quick checks and full review as live
  * chats; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval:quality
+ *   pnpm --filter @omni/ai eval quality
  */
 
 import { getDb, inShop, sql } from '@omni/db'

@@ -27,6 +27,7 @@ import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
 import { formatMoney, type OwnerAnswerJob, type ProductCard, QUEUES } from '@omni/shared'
 import { callTool } from './custom-tools.ts'
+import { recordFeedback } from './feedback.ts'
 import { acceptReturn, closeReturn, declineReturn, ReturnProblem } from './returns.ts'
 
 export class ApprovalError extends Error {}
@@ -60,8 +61,18 @@ export async function decideApproval(
     .where(and(eq(approvals.id, approvalId), eq(approvals.status, 'pending')))
     .returning()
   if (!item) throw new ApprovalError('Someone already decided this one')
-  if (item.kind === 'reply' || item.kind === 'nudge') {
-    const edited = decision.approve && decision.text?.trim() && decision.text.trim() !== (item.text ?? '').trim()
+  const draft = item.kind === 'reply' || item.kind === 'nudge'
+  const edited = Boolean(
+    draft && decision.approve && decision.text?.trim() && decision.text.trim() !== (item.text ?? '').trim(),
+  )
+  // The decision as feedback on the AI run that proposed it: approved 1, edited before sending 0.5, declined 0.
+  await recordFeedback({
+    traceId: item.aiTraceId,
+    type: draft ? 'draft' : 'approval',
+    value: !decision.approve ? 0 : edited ? 0.5 : 1,
+    comment: `${item.kind}: ${!decision.approve ? 'declined' : edited ? 'edited, then sent' : 'approved'}`,
+  })
+  if (draft) {
     await logAiActivity(db, {
       conversationId: item.conversationId,
       kind: !decision.approve ? 'draft_rejected' : edited ? 'draft_edited' : 'draft_approved',

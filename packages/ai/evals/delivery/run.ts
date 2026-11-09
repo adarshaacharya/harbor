@@ -4,7 +4,7 @@
  * does a wrong charge stop the agent confirming on its own? Made-up customers, a product and orders in the dev shop
  * (removed afterwards), with the shop's delivery details, skills and permission put back; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:delivery
+ *   pnpm --filter @omni/ai eval delivery
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

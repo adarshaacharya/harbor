@@ -6,7 +6,7 @@
  *
  * A throwaway skill and chat in the dev shop, removed afterwards. Calls the shop's AI for the checks.
  *
- *   pnpm --filter @omni/ai eval:skill-checks
+ *   pnpm --filter @omni/ai eval skill-checks
  */
 import { RequestContext } from '@mastra/core/request-context'
 import { contacts, conversations, eq, getDb, inArray, inboxes, inShop, messages, playbooks, sql } from '@omni/db'

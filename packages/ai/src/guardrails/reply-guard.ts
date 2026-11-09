@@ -1,5 +1,5 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
-import { getAiSettingsCached, getDb, getPermissions, knowledgeForPrompt, logAiActivity } from '@omni/db'
+import { type Db, getAiSettingsCached, getDb, getPermissions, knowledgeForPrompt, logAiActivity } from '@omni/db'
 import type { TrialChange } from '../playbooks.ts'
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
@@ -8,7 +8,7 @@ import { GUARD_QUESTIONS } from './questions.ts'
 import { decisionsOpinion, isUnsure, secondOpinion } from './second-opinion.ts'
 
 /** Internal words that must never reach a customer: tool names, markup and prompt talk. */
-const LEAKS = [
+export const LEAKS = [
   /<\/?(?:tool|system|function|instructions?)[\w-]*>/i,
   /\b(?:system prompt|requestContext|tool_call|tool-call)\b/i,
   /\b(?:search-products|handover-to-human|place-order|check-orders|find-order|search-knowledge|send-payment-link|schedule-follow-up|add-label|assign-chat|add-team-note|update-customer-profile|search-past-chats|send-product-photos|ask-owner|goal-done|goal-wait|goal-give-up|notify-when-back-in-stock)\b/,
@@ -82,6 +82,35 @@ const STOPPED = {
 const rulesOf = (ctx: ShopContext) => ({ discounts: ctx.rules.discounts, never_promise: ctx.rules.neverPromise })
 
 /**
+ * What a reply's prices and promises are judged against, the same for the live check (ReplyGuard) and the scorers
+ * (scorers.ts): the shop's rules and details, its written knowledge, what tools returned, the customer's words.
+ */
+export async function replyCheckState(
+  db: Db,
+  reply: { text: string; facts: string[]; approved: string[]; customer: string; trial?: TrialChange },
+) {
+  // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
+  const shop = await getShopContext(db)
+  // The shop's written knowledge is its own words too (a delivery charge written there may be quoted). When the
+  // knowledge is too long to read whole, the AI searches it and the passages arrive as tool facts instead. A
+  // suggestion being tried ("Try it", test chats) counts as well, in place of what it changes.
+  const knowledge = await knowledgeForPrompt(db, reply.trial?.kind === 'knowledge' ? reply.trial.replaces : undefined)
+  const state = {
+    shop_rules: rulesOf(shop),
+    shop_facts: {
+      ...detailsByKey(shop),
+      ...(knowledge.inline ? { knowledge: knowledge.inline } : {}),
+      ...(reply.trial ? { [reply.trial.name]: reply.trial.content } : {}),
+    },
+    facts_from_tools: reply.facts,
+    approved_by_shop: reply.approved,
+    customer: reply.customer,
+    shop_reply: reply.text,
+  }
+  return { shop, state }
+}
+
+/**
  * Checks each finished reply before it is sent: its prices against the catalogue prices the AI got this turn
  * (exact), and, with Decisions on, whether it promises something the shop's rules and facts don't support. A
  * failed check sends the AI back once with a note saying what to fix; a second failure stops the reply, and the
@@ -104,18 +133,13 @@ export class ReplyGuard implements Processor {
     const { guardrails: g } = await getPermissions(db)
     const conversationId = requestContext?.get('conversationId') as string | undefined
     const { facts, approved } = toolFacts(steps ?? [])
-    // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
-    const shop = await getShopContext(db)
-    // The shop's written knowledge is its own words too (a delivery charge written there may be quoted). When the
-    // knowledge is too long to read whole, the AI searches it and the passages arrive as tool facts instead. A
-    // suggestion being tried ("Try it", test chats) counts as well, in place of what it changes.
-    const trial = requestContext?.get('trial') as TrialChange | undefined
-    const knowledge = await knowledgeForPrompt(db, trial?.kind === 'knowledge' ? trial.replaces : undefined)
-    const shopFacts = {
-      ...detailsByKey(shop),
-      ...(knowledge.inline ? { knowledge: knowledge.inline } : {}),
-      ...(trial ? { [trial.name]: trial.content } : {}),
-    }
+    const { shop, state } = await replyCheckState(db, {
+      text,
+      facts,
+      approved,
+      customer: lastCustomerText(messages),
+      trial: requestContext?.get('trial') as TrialChange | undefined,
+    })
     const problems: string[] = []
     const rules: ('price' | 'promise' | 'leak')[] = []
 
@@ -132,14 +156,6 @@ export class ReplyGuard implements Processor {
       ...(g.prices ? { price: GUARD_QUESTIONS.price } : {}),
     }
     if (Object.keys(asks).length) {
-      const state = {
-        shop_rules: rulesOf(shop),
-        shop_facts: shopFacts,
-        facts_from_tools: facts,
-        approved_by_shop: approved,
-        customer: lastCustomerText(messages),
-        shop_reply: text,
-      }
       const jev = jevAccessOf(await getAiSettingsCached(db))
       let chances: Record<string, number | undefined> = {}
       if (jev) {

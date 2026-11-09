@@ -7,7 +7,7 @@
  *     blue" isn't a yes, another customer's order is refused, a new address needs its delivery charge, money going
  *     back always asks the owner, and the fourth change goes to the team.
  *
- *   pnpm --filter @omni/ai eval:order-changes
+ *   pnpm --filter @omni/ai eval order-changes
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

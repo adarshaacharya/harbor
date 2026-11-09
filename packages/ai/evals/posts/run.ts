@@ -5,7 +5,7 @@
  * run says Needs you in Updates. A Facebook Page channel is added for the run when the shop has none; it, the posts
  * and the routine are removed after.
  *
- *   pnpm --filter @omni/ai eval:posts
+ *   pnpm --filter @omni/ai eval posts
  */
 import {
   encryptSecret,

@@ -3,7 +3,7 @@
  * together, different products apart, every photo once) and drafts each with a name and description, never a
  * price. Uses photos of the dev shop's own products; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval:photo-drafts
+ *   pnpm --filter @omni/ai eval photo-drafts
  */
 import { getDb, inShop, products, sql } from '@omni/db'
 import { readUpload, sniffImage } from '@omni/storage'

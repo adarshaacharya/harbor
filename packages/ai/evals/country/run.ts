@@ -5,7 +5,7 @@
  * agent turns a usual local skill into one of its suggestions. The shop's country and the assistant's memory note
  * are put back afterwards; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval:country
+ *   pnpm --filter @omni/ai eval country
  */
 import { eq, getDb, inShop, members, playbooks, sql, users, workspaceSettings } from '@omni/db'
 import { agentNote, askShopAssistant, proposeSetup } from '../../src/index.ts'

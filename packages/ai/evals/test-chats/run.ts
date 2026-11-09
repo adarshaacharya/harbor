@@ -5,7 +5,7 @@
  *   - the test passes with the shop's knowledge as it is;
  *   - with a bad change in place (Pokhara not delivered), the same test fails and shows it got worse.
  *
- *   pnpm --filter @omni/ai eval:test-chats
+ *   pnpm --filter @omni/ai eval test-chats
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

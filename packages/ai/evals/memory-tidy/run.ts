@@ -3,7 +3,7 @@
  * kept, finished and past-dated items go, a customer's private details go, nothing new is added, a tidy note is left
  * alone, and Undo puts the note back. Real model calls on the dev shop, on a throwaway agent's note.
  *
- *   pnpm --filter @omni/ai eval:memory-tidy
+ *   pnpm --filter @omni/ai eval memory-tidy
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { agentNote } from '../../src/index.ts'

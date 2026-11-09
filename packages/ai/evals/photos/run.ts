@@ -2,7 +2,7 @@
  * Photo eval: what kind of photo it is, and for payment screenshots the amount and transaction ID, exactly.
  * Pictures are drawn by make.py. Compares vision models with the keys saved in the dev shop.
  *
- *   pnpm --filter @omni/ai eval:photos [provider/model ...]
+ *   pnpm --filter @omni/ai eval photos [provider/model ...]
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

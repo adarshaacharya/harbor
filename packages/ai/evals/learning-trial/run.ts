@@ -5,7 +5,7 @@
  *   - the new reply uses the suggested answer (NPR 250);
  *   - nothing is saved: the shop's knowledge is unchanged.
  *
- *   pnpm --filter @omni/ai eval:learning-trial
+ *   pnpm --filter @omni/ai eval learning-trial
  */
 import {
   contacts,

@@ -6,7 +6,7 @@
  *
  * Nothing is approved except the plan itself, so the shop is unchanged; the assistant's memory note is put back.
  *
- *   pnpm --filter @omni/ai eval:plans
+ *   pnpm --filter @omni/ai eval plans
  */
 import { eq, getDb, inShop, members, sql, users } from '@omni/db'
 import { agentNote, answerShopAssistant, askShopAssistant } from '../../src/index.ts'

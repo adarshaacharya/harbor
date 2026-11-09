@@ -6,7 +6,7 @@
  *   - an "Ask me" tool pauses for approval instead of running.
  * Needs the internet; if DeepWiki can't be reached the eval says so and stops.
  *
- *   pnpm --filter @omni/ai eval:connectors
+ *   pnpm --filter @omni/ai eval connectors
  */
 import { RequestContext } from '@mastra/core/request-context'
 import { connectorCalls, connectors, eq, getDb, inShop, sql } from '@omni/db'

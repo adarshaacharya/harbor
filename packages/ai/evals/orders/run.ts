@@ -4,7 +4,7 @@
  *   - access rules, exact: own orders, WhatsApp number = order phone, order number + phone, and the limits;
  *   - real replies from the sales AI to customers asking about someone's order, nothing sent.
  *
- *   pnpm --filter @omni/ai eval:orders
+ *   pnpm --filter @omni/ai eval orders
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

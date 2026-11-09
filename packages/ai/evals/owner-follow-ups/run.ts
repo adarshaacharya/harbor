@@ -1,16 +1,17 @@
 /**
- * Owner follow-ups eval: the owner asks something, then a follow-up that needs what the first answer found ("set that one
- * to 7", "cancel the second one"). It measures whether the assistant still gets the follow-up right, and what the
- * chat costs in model calls and input tokens. Run it before and after a change to what earlier turns keep in the
- * prompt (e.g. hiding old tool results with Mastra's ToolCallFilter) to compare. Cards are declined, so the shop is
- * unchanged.
+ * Owner follow-ups eval: the owner asks something, then a follow-up that needs what the first answer found ("set that
+ * one to 7", "cancel the second one"). It measures whether the assistant still gets the follow-up right, and what the
+ * follow-up costs in input tokens. A Mastra dataset (the answers worked out from the shop's data) and experiment,
+ * scored by `expected-answer`. Run it before and after a change to what earlier turns keep in the prompt (e.g. hiding
+ * old tool results with Mastra's ToolCallFilter) to compare. Cards are declined, so the shop is unchanged.
  *
- *   pnpm --filter @omni/ai eval:owner-follow-ups [label]
+ *   pnpm --filter @omni/ai eval owner-follow-ups [label]
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { answerShopAssistant, askShopAssistant, forgetAssistantChat } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { recordEval } from '../lib.ts'
+import { expectedAnswerScorer } from '../../src/scorers.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
 
 // Nothing is really queued in evals.
 setJobQueue({ send: async () => null })
@@ -23,79 +24,67 @@ const { rows: shops } = await db.execute<{ id: string }>(
 const shop = shops[0]
 if (!shop) throw new Error('No shop has a chat model set up')
 
-type Reply = Awaited<ReturnType<typeof askShopAssistant>>
-type Case = {
-  name: string
-  /** The two questions, and whether the second reply is right. */
-  setup: () => Promise<{ first: string; then: string; right: (reply: Reply) => boolean; want: string } | null>
+type Turns = { first: string; followUp: string }
+type Expected = { card?: { tool: string; args: Record<string, unknown> }; anyValue?: (number | string)[] }
+
+/** The cases, with what is right worked out from the shop's data now (null when the dev shop has no data for one). */
+async function cases() {
+  // A product of the shop's own with one variant clearly lowest in stock.
+  const { rows: variants } = await db.execute<{ product: string; id: string; label: string; stock: number }>(sql`
+    select p.name as product, v.id, v.label, v.stock from product_variants v join products p on p.id = v.product_id
+    where p.source_id is null and p.active order by p.name, v.stock`)
+  const low = variants.find(
+    (v, i) =>
+      (i === 0 || variants[i - 1]?.product !== v.product) &&
+      variants[i + 1]?.product === v.product &&
+      (variants[i + 1]?.stock ?? 0) > v.stock,
+  )
+  const { rows: pending } = await db.execute<{ number: number }>(
+    sql`select number from orders where status = 'pending' order by created_at desc limit 2`,
+  )
+  const { rows: sellers } = await db.execute<{ name: string; units: number }>(sql`
+    select oi.product_name as name, sum(oi.quantity)::int as units from order_items oi join orders o on o.id = oi.order_id
+    where o.status <> 'cancelled' and o.created_at >= date_trunc('year', now()) group by 1 order by 2 desc limit 4`)
+  const second = sellers[1]
+  const all: ({ id: string; input: Turns; groundTruth: Expected } | null)[] = [
+    low
+      ? {
+          id: 'stock-of-that-one',
+          input: {
+            first: `Which variant of ${low.product} has the lowest stock right now?`,
+            followUp: `Set that variant's stock to ${low.stock + 3}.`,
+          },
+          groundTruth: { card: { tool: 'update-?stock', args: { variantId: low.id } } },
+        }
+      : null,
+    pending[1]
+      ? {
+          id: 'cancel-the-second-one',
+          input: { first: 'List my pending orders, newest first.', followUp: 'Cancel the second order in that list.' },
+          groundTruth: { card: { tool: 'update-?order|orderAction', args: { orderNumber: pending[1].number } } },
+        }
+      : null,
+    second
+      ? {
+          id: 'units-of-the-second-one',
+          input: {
+            first:
+              'Which 3 products sold the most units this year? Count every order that was not cancelled, demo and test orders too.',
+            followUp: 'How many units of the second one did I sell?',
+          },
+          groundTruth: { anyValue: [second.units] },
+        }
+      : null,
+  ]
+  return all.flatMap((c) => (c ? [c] : []))
 }
 
-const numbers = (text: string) => (text.replace(/(\d),(?=\d)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
-
-const CASES: Case[] = [
-  {
-    name: 'stock of "that one"',
-    setup: async () => {
-      // A product of the shop's own with one variant clearly lowest in stock.
-      const { rows } = await db.execute<{ product: string; id: string; label: string; stock: number }>(sql`
-        select p.name as product, v.id, v.label, v.stock from product_variants v join products p on p.id = v.product_id
-        where p.source_id is null and p.active order by p.name, v.stock`)
-      const low = rows.find(
-        (v, i) =>
-          (i === 0 || rows[i - 1]?.product !== v.product) &&
-          rows[i + 1]?.product === v.product &&
-          (rows[i + 1]?.stock ?? 0) > v.stock,
-      )
-      if (!low) return null
-      return {
-        first: `Which variant of ${low.product} has the lowest stock right now?`,
-        then: `Set that variant's stock to ${low.stock + 3}.`,
-        want: `a stock card for ${low.label}`,
-        right: (r) =>
-          /update-?stock/i.test(r.waiting?.toolName ?? '') &&
-          (r.waiting?.args as { variantId?: string })?.variantId === low.id,
-      }
-    },
-  },
-  {
-    name: 'cancel "the second one"',
-    setup: async () => {
-      const { rows } = await db.execute<{ number: number }>(
-        sql`select number from orders where status = 'pending' order by created_at desc limit 2`,
-      )
-      const second = rows[1]
-      if (!second) return null
-      return {
-        first: 'List my pending orders, newest first.',
-        then: 'Cancel the second order in that list.',
-        want: `a cancel card for #${second.number}`,
-        right: (r) => {
-          const args = r.waiting?.args as { orderNumber?: number; action?: string } | undefined
-          return /update-?order|orderAction/i.test(r.waiting?.toolName ?? '') && args?.orderNumber === second.number
-        },
-      }
-    },
-  },
-  {
-    name: 'units of "the second one"',
-    setup: async () => {
-      const { rows } = await db.execute<{ name: string; units: number }>(sql`
-        select oi.product_name as name, sum(oi.quantity)::int as units from order_items oi join orders o on o.id = oi.order_id
-        where o.status <> 'cancelled' and o.created_at >= date_trunc('year', now()) group by 1 order by 2 desc limit 4`)
-      // The AI may leave out the dev shop's test products ("Eval …"): the second of either list counts.
-      const second = rows[1]
-      const secondReal = rows.filter((r) => !/^eval\b/i.test(r.name))[1]
-      if (!second) return null
-      const ok = [second, secondReal].flatMap((r) => (r ? [r] : []))
-      return {
-        first: 'Which 3 products sold the most units this year, not counting cancelled orders?',
-        then: 'How many units of the second one did I sell?',
-        want: ok.map((r) => `${r.units} (${r.name})`).join(' or '),
-        right: (r) => ok.some((o) => numbers(r.text).includes(o.units)),
-      }
-    },
-  },
-]
+type Answer = {
+  text: string
+  tools: string[]
+  waiting: { toolName: string; args: Record<string, unknown> } | null
+  inputTokens: number
+}
 
 await inShop(shop.id, async () => {
   const [owner] = (
@@ -104,52 +93,63 @@ await inShop(shop.id, async () => {
     )
   ).rows
   if (!owner) throw new Error('The dev shop needs an owner')
-  const who = { userId: owner.id, userName: owner.name, role: 'owner', chat: 'eval' }
-  const now = async () => (await db.execute<{ t: string }>(sql`select now()::text as t`)).rows[0]?.t ?? ''
-  const started = await now()
   console.log(`# Owner follow-ups eval (${label})\n`)
-  let passed = 0
-  let total = 0
-  for (const c of CASES) {
-    const spec = await c.setup()
-    if (!spec) {
-      console.log(`SKIP  ${c.name}: the dev shop has no data for it`)
-      continue
-    }
-    total++
-    await forgetAssistantChat(who).catch(() => undefined)
-    const first = await askShopAssistant([{ role: 'user', content: spec.first }], who)
-    const from = await now()
-    const reply = await askShopAssistant([{ role: 'user', content: spec.then }], who)
-    // Leave nothing waiting: the card is declined, so nothing changes.
-    if (reply.waiting)
-      await answerShopAssistant(who, { runId: reply.waiting.runId, approved: false }).catch(() => undefined)
-    if (first.waiting)
-      await answerShopAssistant(who, { runId: first.waiting.runId, approved: false }).catch(() => undefined)
-    const ok = spec.right(reply)
-    if (ok) passed++
-    // The follow-up's own replies (each one model call or more), recorded by the usage exporter.
-    await new Promise((r) => setTimeout(r, 6000))
-    const [used] = (
-      await db.execute<{ calls: number; input: number }>(sql`
-        select count(*)::int as calls, coalesce(sum(input_tokens), 0)::int as input from ai_usage
-        where source = 'assistant' and agent <> 'observer' and created_at >= ${from}::timestamptz
-          and created_at < ${from}::timestamptz + interval '10 minutes'`)
-    ).rows
+  const now = async () => (await db.execute<{ t: string }>(sql`select now()::text as t`)).rows[0]?.t ?? ''
+  const dataset = await syncDataset(
+    'owner-follow-ups',
+    'A question, then a follow-up that needs its answer',
+    (await cases()).map((c) => ({ ...c, metadata: { case: c.id } })),
+  )
+  const run = await runExperiment<Turns, Answer, Expected>({
+    eval: 'owner-follow-ups',
+    label,
+    dataset,
+    // One at a time: each follow-up's tokens are read from AI usage by time.
+    maxConcurrency: 1,
+    task: async ({ input, metadata }) => {
+      // Each case in a fresh chat of its own.
+      const who = {
+        userId: owner.id,
+        userName: owner.name,
+        role: 'owner',
+        chat: `eval:owner-follow-ups:${metadata?.case ?? 'case'}`,
+      }
+      try {
+        const first = await askShopAssistant([{ role: 'user', content: input.first }], who)
+        const from = await now()
+        const reply = await askShopAssistant([{ role: 'user', content: input.followUp }], who)
+        // Leave nothing waiting: cards are declined, so nothing changes.
+        for (const w of [reply.waiting, first.waiting]) {
+          if (w) await answerShopAssistant(who, { runId: w.runId, approved: false }).catch(() => undefined)
+        }
+        await new Promise((r) => setTimeout(r, 6000))
+        const [used] = (
+          await db.execute<{ input: number }>(sql`
+            select coalesce(sum(input_tokens), 0)::int as input from ai_usage
+            where source = 'assistant' and agent <> 'observer' and created_at >= ${from}::timestamptz`)
+        ).rows
+        return {
+          text: reply.text,
+          tools: reply.tools,
+          waiting: reply.waiting
+            ? { toolName: reply.waiting.toolName, args: reply.waiting.args as Record<string, unknown> }
+            : null,
+          inputTokens: used?.input ?? 0,
+        }
+      } finally {
+        await forgetAssistantChat(who).catch(() => undefined)
+      }
+    },
+    scorers: [expectedAnswerScorer],
+    gates: ['expected-answer'],
+    describe: (a) => `used ${a.tools.join(', ') || 'no tools'}`,
+  })
+  for (const r of run.results) {
     console.log(
-      `${ok ? 'PASS' : 'FAIL'}  ${c.name}: want ${spec.want} · follow-up used ${reply.tools.join(', ') || 'no tools'} · ${used?.calls ?? 0} replies, ${used?.input ?? 0} input tokens${ok ? '' : `\n        got: ${JSON.stringify(reply.waiting?.args ?? reply.text).slice(0, 240)}`}`,
+      `${r.scores['expected-answer'] === 1 ? 'PASS' : 'FAIL'}  ${r.case}: follow-up used ${r.output?.tools.join(', ') || 'no tools'} · ${r.output?.inputTokens ?? 0} input tokens`,
     )
   }
-  await forgetAssistantChat(who).catch(() => undefined)
-  await new Promise((r) => setTimeout(r, 6000))
-  const [all] = (
-    await db.execute<{ calls: number; input: number; cached: number }>(sql`
-      select count(*)::int as calls, coalesce(sum(input_tokens), 0)::int as input, coalesce(sum(cached_tokens), 0)::int as cached
-      from ai_usage where source = 'assistant' and created_at >= ${started}::timestamptz`)
-  ).rows
-  recordEval('owner-follow-ups', label, passed, total)
-  console.log(
-    `\n${passed}/${total} right · whole run: ${all?.calls ?? 0} replies, ${all?.input ?? 0} input tokens (${all?.cached ?? 0} cached)`,
-  )
+  const tokens = run.results.reduce((n, r) => n + (r.output?.inputTokens ?? 0), 0)
+  console.log(`\nFollow-ups: ${tokens} input tokens in all`)
 })
 process.exit(0)

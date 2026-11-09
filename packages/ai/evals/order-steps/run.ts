@@ -3,7 +3,7 @@
  * "Confirming and cancelling orders" permission allows? On made-up customers, a product and orders in the dev shop
  * (removed afterwards), with the shop's own skills switched off and its permission put back; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:order-steps
+ *   pnpm --filter @omni/ai eval order-steps
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

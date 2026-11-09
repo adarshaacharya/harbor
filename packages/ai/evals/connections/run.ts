@@ -5,7 +5,7 @@
  * owner's Approve. The template's tools are added with a made-up key (so calls fail at the provider, which is
  * fine here) and removed afterwards, with the assistant's memory note put back.
  *
- *   pnpm --filter @omni/ai eval:connections
+ *   pnpm --filter @omni/ai eval connections
  */
 import { aiToolCalls, aiTools, eq, getDb, inArray, inShop, members, sql, users } from '@omni/db'
 import { ACTION_TEMPLATES, aiToolBody } from '@omni/shared'

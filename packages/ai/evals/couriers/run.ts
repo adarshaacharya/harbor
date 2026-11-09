@@ -4,7 +4,7 @@
  * order that isn't confirmed isn't booked. Couriers are added with made-up keys and removed afterwards, with the
  * assistant's memory note put back; no booking is ever sent.
  *
- *   pnpm --filter @omni/ai eval:couriers
+ *   pnpm --filter @omni/ai eval couriers
  */
 import { courierAccounts, encryptSecret, eq, getDb, inShop, members, orders, sql, users } from '@omni/db'
 import { agentNote, askShopAssistant } from '../../src/index.ts'

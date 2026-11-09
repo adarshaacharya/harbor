@@ -2,7 +2,7 @@
  * No doubles, without the AI: a retried reply that asks the team the same thing again reuses the request already
  * waiting, so the team is asked (and notified) once; a different request still gets its own.
  *
- *   pnpm --filter @omni/ai eval:no-doubles
+ *   pnpm --filter @omni/ai eval no-doubles
  */
 import { and, approvals, contacts, conversations, eq, getDb, inboxes, inShop, requestApproval, sql } from '@omni/db'
 import { recordEval } from '../lib.ts'

@@ -11,7 +11,7 @@ import { createHmac } from 'node:crypto'
  *   - the sales AI quotes the sheet's new price after a sync.
  * The sheet's rows are passed in: talking to Google itself needs a Google app and a signed-in account.
  *
- *   pnpm --filter @omni/ai eval:catalog
+ *   pnpm --filter @omni/ai eval catalog
  */
 import { RequestContext } from '@mastra/core/request-context'
 import {

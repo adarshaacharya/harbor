@@ -4,7 +4,7 @@
  * does code still stop a chase once the money arrives or the order is cancelled? On made-up customers and orders in
  * the dev shop (removed afterwards); nothing is sent.
  *
- *   pnpm --filter @omni/ai eval:follow-up-jobs
+ *   pnpm --filter @omni/ai eval follow-up-jobs
  */
 import {
   contacts,
