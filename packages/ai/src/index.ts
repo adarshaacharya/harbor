@@ -69,6 +69,9 @@ export { explainTrace } from './inspect.ts'
 export { type JobQueue, setJobQueue } from './job-queue.ts'
 export { tryLearning } from './learning-trial.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
+
+import { shopWritingModel } from './model.ts'
+
 export { resolveModel } from './model.ts'
 
 /** The same database under its own name, so the logs' connections show apart in Postgres (pg_stat_activity). */
@@ -162,7 +165,9 @@ const modelCheckAgent = new Agent({
   durable: false,
   name: 'Model check',
   instructions: 'Reply with the single word OK.',
-  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+  // The model being checked; from Studio, the shop's writing model.
+  model: async ({ requestContext }) =>
+    (requestContext.get('model') as MastraModelConfig | undefined) ?? (await shopWritingModel()),
   // Gateways hold the model's whole output limit against the balance; a small cap lets a low balance pass the check.
   // Room for a thinking model's reasoning before its "OK".
   defaultOptions: { modelSettings: { maxOutputTokens: 1000 } },

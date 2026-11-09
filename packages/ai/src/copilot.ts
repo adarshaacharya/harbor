@@ -27,12 +27,15 @@ import { postingSkillText } from './post-tools.ts'
 import type { ReplyPhotos } from './tools.ts'
 import { isTrivial } from './triage/decide.ts'
 
+/** Used when a call gives no instructions (a chat in Studio); every call from the app gives its own. */
+const HELPER_INSTRUCTIONS = 'You help a small shop with one task at a time. Answer briefly and plainly.'
+
 /** A plain helper agent on the shop's model, without the sales tools. Instructions come with each call. */
 export const copilotAgent = new Agent({
   id: 'copilot',
   durable: false,
   name: 'Copilot',
-  instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? ''),
+  instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? HELPER_INSTRUCTIONS),
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
 })
 
@@ -44,7 +47,7 @@ export const decisionsAgent = new Agent({
   id: 'decisions',
   durable: false,
   name: 'Decisions',
-  instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? ''),
+  instructions: ({ requestContext }) => String(requestContext.get('instructions') ?? HELPER_INSTRUCTIONS),
   model: async () => {
     const s = await getAiSettingsCached(getDb())
     return resolveModel(s.decisionsModel ? { ...s, model: s.decisionsModel } : s)

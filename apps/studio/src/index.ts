@@ -17,7 +17,7 @@ import { serve } from '@hono/node-server'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { MastraServer } from '@mastra/hono'
 import { getMastra, setJobQueue } from '@omni/ai'
-import { getDb, inShop, sql } from '@omni/db'
+import { and, contacts, conversations, eq, getDb, inboxes, inShop, sql } from '@omni/db'
 import { env } from '@omni/env'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -40,9 +40,39 @@ async function devShop() {
   return rows[0]?.id
 }
 
+const TEST_CUSTOMER = 'Studio test customer'
+
+/** The dev shop's chat for trying the sales agent in Studio: one test customer, made once, on its first inbox. */
+async function testChat(shopId: string) {
+  return inShop(shopId, async () => {
+    const db = getDb()
+    const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
+    if (!inbox) return null
+    const [found] = await db.select({ id: contacts.id }).from(contacts).where(eq(contacts.name, TEST_CUSTOMER)).limit(1)
+    const contact =
+      found ?? (await db.insert(contacts).values({ name: TEST_CUSTOMER }).returning({ id: contacts.id }))[0]
+    if (!contact) return null
+    const [chat] = await db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(and(eq(conversations.contactId, contact.id), eq(conversations.inboxId, inbox.id)))
+      .limit(1)
+    const conversation =
+      chat ??
+      (
+        await db
+          .insert(conversations)
+          .values({ inboxId: inbox.id, contactId: contact.id })
+          .returning({ id: conversations.id })
+      )[0]
+    return conversation ? { contactId: contact.id, conversationId: conversation.id } : null
+  })
+}
+
 /**
- * Studio's request-context presets: who is asking, as the app sets it, so a chat or an experiment in Studio runs
- * like the real one. The dev shop's owner, asking the operations agent.
+ * Studio's request-context presets, as the app sets them, so a chat or an experiment in Studio runs like the real
+ * one: the dev shop's owner asking the operations agent, and a test customer writing to the sales agent (a test
+ * run: tools place no real orders and leave no notes on the chat).
  */
 async function presetsFile() {
   const shopId = await devShop()
@@ -51,9 +81,13 @@ async function presetsFile() {
         where m.organization_id = ${shopId ?? ''} and m.role = 'owner' limit 1`,
   )
   const owner = rows[0]
-  const presets = owner
-    ? { 'Shop owner': { userId: owner.id, userName: owner.name, role: 'owner', agentKey: 'assistant' } }
-    : {}
+  const chat = shopId ? await testChat(shopId) : null
+  const presets = {
+    ...(owner
+      ? { 'Shop owner': { userId: owner.id, userName: owner.name, role: 'owner', agentKey: 'assistant' } }
+      : {}),
+    ...(chat ? { 'Test customer': { ...chat, channel: 'whatsapp', withMemory: true, test: true } } : {}),
+  }
   const file = join(tmpdir(), 'omni-studio-presets.json')
   writeFileSync(file, JSON.stringify(presets, null, 2))
   return file

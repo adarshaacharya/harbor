@@ -27,6 +27,11 @@ export async function resolveModel(shop: AiSettingsRow, model?: string | null): 
   return withCallDefaults(new ModelRouterLanguageModel({ id, apiKey }), THINKING[settings.thinking], sort)
 }
 
+/** The shop's writing model, for helper agents a caller gave no model (a chat in Studio). */
+export async function shopWritingModel(): Promise<MastraModelConfig> {
+  return resolveModel(await getAiSettingsCached(getDb()))
+}
+
 /** OpenRouter's `provider.sort` for each choice; balanced leaves the pick to OpenRouter. */
 const OPENROUTER_SORT: Record<AiRouting, 'price' | 'throughput' | undefined> = {
   balanced: undefined,

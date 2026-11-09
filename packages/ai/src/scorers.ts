@@ -259,10 +259,10 @@ const LIVE_JEV_RATE = 0.1
 /**
  * Live scoring of the sales agent's real replies (Mastra runs these in the background after each reply, sampled by
  * trace, and stores the scores): `no-leak` on every reply (free), and the Jev checks on a share of them when the shop
- * has Jev. Tests and drafts (no memory) aren't scored.
+ * has Jev. Tests (Studio, practice) and drafts (no memory) aren't scored.
  */
 export async function liveReplyScorers({ requestContext }: { requestContext: { get(key: string): unknown } }) {
-  if (requestContext.get('withMemory') !== true) return {}
+  if (requestContext.get('withMemory') !== true || requestContext.get('test') === true) return {}
   const jev = jevAccessOf(await getAiSettingsCached(getDb()))
   const sampled = { type: 'ratio' as const, rate: LIVE_JEV_RATE }
   return {

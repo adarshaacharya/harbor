@@ -79,6 +79,21 @@ export type ReplyPhotos = string[]
 /** Photos the agent sent as product cards, by photo: channels that can show a card add its name, price and button. */
 export type ReplyCards = Record<string, ProductCard>
 
+/**
+ * The reply's photos and product cards, which the tools fill in and the caller sends with the text. A caller that
+ * gave none (Studio, an experiment) gets fresh ones on its request context, so the tools work the same.
+ */
+export function replyOutbox(
+  requestContext: { get(key: string): unknown; set?(key: string, value: unknown): void } | undefined,
+) {
+  if (requestContext && !requestContext.get('photos')) requestContext.set?.('photos', [])
+  if (requestContext && !requestContext.get('cards')) requestContext.set?.('cards', {})
+  return {
+    photos: (requestContext?.get('photos') ?? []) as ReplyPhotos,
+    cards: (requestContext?.get('cards') ?? {}) as ReplyCards,
+  }
+}
+
 type ToolContext = { requestContext?: { get(key: string): unknown } }
 
 function fromContext(context: ToolContext, key: 'conversationId' | 'contactId') {
@@ -223,8 +238,7 @@ export const sendProductPhotosTool = createTool({
   }),
   outputSchema: z.object({ ok: z.boolean(), attached: z.number(), error: z.string().optional() }),
   execute: async ({ productId, count = 2 }, context) => {
-    const outbox = context.requestContext?.get('photos') as ReplyPhotos | undefined
-    if (!outbox) throw new Error('photos missing from request context')
+    const outbox = replyOutbox(context.requestContext).photos
     const product = await getProduct(getDb(), productId)
     if (!product?.active) return { ok: false, attached: 0, error: 'No such product' }
     if (product.images.length === 0) {
@@ -264,10 +278,7 @@ export const sendProductCardsTool = createTool({
   }),
   outputSchema: z.object({ ok: z.boolean(), cards: z.number(), error: z.string().optional() }),
   execute: async ({ productIds, button }, context) => {
-    const outbox = context.requestContext?.get('photos') as ReplyPhotos | undefined
-    if (!outbox) throw new Error('photos missing from request context')
-    // Runs that only preview a reply (practice, the playground) show the photos alone.
-    const cards = (context.requestContext?.get('cards') as ReplyCards | undefined) ?? {}
+    const { photos: outbox, cards } = replyOutbox(context.requestContext)
     const db = getDb()
     const skipped: string[] = []
     for (const id of new Set(productIds)) {
@@ -783,11 +794,10 @@ export const sendPaymentLinkTool = createTool({
     }
     try {
       const options = await paymentOptions(getDb(), order.id)
-      const outbox = context.requestContext?.get('photos') as ReplyPhotos | undefined
+      const outbox = replyOutbox(context.requestContext).photos
       const qrs = options.methods.flatMap((m) => (m.qrImage ? [m.qrImage] : []))
-      const room = outbox ? MAX_MESSAGE_IMAGES - outbox.length : 0
-      const attached = qrs.filter((q) => !outbox?.includes(q)).slice(0, room)
-      outbox?.push(...attached)
+      const attached = qrs.filter((q) => !outbox.includes(q)).slice(0, MAX_MESSAGE_IMAGES - outbox.length)
+      outbox.push(...attached)
       const money = (n: number) => formatMoney(n, options.order.currency)
       await logAiActivity(getDb(), {
         conversationId: conversationIdFrom(context),

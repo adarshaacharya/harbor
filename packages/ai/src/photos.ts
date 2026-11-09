@@ -1,10 +1,11 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
-import { aiLimitCached, type Db, decryptSecret, getAiSettingsCached, photoKeyOf } from '@omni/db'
+import { aiLimitCached, type Db, decryptSecret, getAiSettingsCached, getDb, photoKeyOf } from '@omni/db'
 import { PHOTO_KINDS, type PhotoReading } from '@omni/shared'
 import { z } from 'zod'
 import { getMastra } from './index.ts'
+import { shopWritingModel } from './model.ts'
 
 /** Providers cap inline images around 20 MB; chat photos are far smaller, and bigger files cost more to read. */
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
@@ -60,13 +61,23 @@ export function parseAmount(printed: string | null) {
   return Number.isFinite(amount) ? amount : null
 }
 
+/**
+ * The photo agents' model: the one each call passes, else (a call from Studio) the shop's photo model, else its
+ * writing model.
+ */
+async function modelFor({ requestContext }: { requestContext: RequestContext }): Promise<MastraModelConfig> {
+  const given = requestContext.get('model') as MastraModelConfig | undefined
+  if (given) return given
+  return (await photoModel(getDb())) ?? (await shopWritingModel())
+}
+
 /** Describes one customer photo; registered with Mastra so its cost is recorded like other agents. */
 export const photoReaderAgent = new Agent({
   id: 'photo-reader',
   durable: false,
   name: 'Photo reader',
   instructions: INSTRUCTIONS,
-  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+  model: modelFor,
 })
 
 /** The photo model saved in Settings → Models, keys & usage, with its key; null when photos aren't set up. */
@@ -135,7 +146,7 @@ export const photoTranscriberAgent = new Agent({
   durable: false,
   name: 'Photo transcriber',
   instructions: TRANSCRIBE_INSTRUCTIONS,
-  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+  model: modelFor,
 })
 
 export class PhotoError extends Error {}
@@ -214,7 +225,7 @@ export const productPhotoReaderAgent = new Agent({
   durable: false,
   name: 'Product photo reader',
   instructions: DRAFT_INSTRUCTIONS,
-  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+  model: modelFor,
 })
 
 /** A product drafted from 1–4 photos of it by the shop's photo model, matched to the shop's own categories. */
@@ -270,7 +281,7 @@ export const photoSorterAgent = new Agent({
   durable: false,
   name: 'Photo sorter',
   instructions: GROUP_INSTRUCTIONS,
-  model: ({ requestContext }) => requestContext.get('model') as MastraModelConfig,
+  model: modelFor,
 })
 
 /** The most photos sorted at once: enough for a phone gallery pick, small enough for one model call. */
