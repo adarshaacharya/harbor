@@ -16,7 +16,8 @@ import { UndoLink } from '../changes/undo'
 
 /**
  * The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. With `reconnect`,
- * the chat can pick up a reply still being written (useChat's resumeStream) from that route.
+ * the chat can pick up a reply still being written (useChat's resumeStream) from that route, and sends only its
+ * newest message: the server keeps the chat.
  */
 export const agentTransport = (api: string, reconnect?: (chatId: string) => string) =>
   new DefaultChatTransport({
@@ -25,6 +26,11 @@ export const agentTransport = (api: string, reconnect?: (chatId: string) => stri
       const shop = getShopId()
       return shop ? { 'X-Shop-Id': shop } : {}
     },
+    prepareSendMessagesRequest: reconnect
+      ? ({ id, messages, body, trigger, messageId }) => ({
+          body: { ...body, id, messages: messages.slice(-1), trigger, messageId },
+        })
+      : undefined,
     prepareReconnectToStreamRequest: reconnect ? ({ id, headers }) => ({ api: reconnect(id), headers }) : undefined,
   })
 

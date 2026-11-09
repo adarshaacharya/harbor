@@ -39,9 +39,27 @@ export function PlanCards({
   onLink: (href: string) => void
   onAnswer: (answer: PlanAnswer) => void
 }) {
-  const plans = message.parts.flatMap((p) =>
+  const waiting = message.parts.flatMap((p) =>
     p.type === 'data-tool-call-suspended' && PLAN_TOOL.has((p.data as Suspended).toolName) ? [p.data as Suspended] : [],
   )
+  // A reopened chat keeps only the answer of a plan, with its title.
+  const answered = message.parts.flatMap((p): Suspended[] =>
+    isToolPart(p) &&
+    PLAN_TOOL.has(toolName(p)) &&
+    p.state === 'output-available' &&
+    !waiting.some((w) => w.toolCallId === p.toolCallId)
+      ? [
+          {
+            runId: '',
+            toolCallId: p.toolCallId,
+            toolName: toolName(p),
+            suspendPayload: { title: (p.output as { title?: string } | undefined)?.title },
+            resumed: true,
+          },
+        ]
+      : [],
+  )
+  const plans = [...waiting, ...answered]
   if (plans.length === 0) return null
   return (
     <div className="flex flex-col gap-2">

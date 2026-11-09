@@ -1,4 +1,5 @@
 import { handleChatStream } from '@mastra/ai-sdk'
+import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
@@ -542,6 +543,42 @@ const threadOf = (agentKey: string, userId: string, chat: string) => ({
   threadId: chatThread(agentKey, userId, chat),
   resourceId: agentResource(agentKey),
 })
+
+type ChatOf = { userId: string; agentKey?: string; chat: string }
+
+/** A reply that carried on after a card is saved as a new message: shown joined, as it streamed. */
+const joinReplies = <M extends { role: string; parts: unknown[] }>(list: M[]) =>
+  list.reduce<M[]>((all, m) => {
+    const last = all.at(-1)
+    if (last?.role === 'assistant' && m.role === 'assistant')
+      all[all.length - 1] = { ...last, parts: [...last.parts, ...m.parts] }
+    else all.push(m)
+    return all
+  }, [])
+
+/**
+ * An owner chat as the app shows it, read from its memory thread: cards and plans still waiting come back with
+ * their buttons. Empty for a chat saved before chats lived in memory.
+ */
+export async function assistantChatMessages(who: ChatOf) {
+  const memory = await boundMemory()
+  const thread = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
+  if (!(await memory.getThreadById({ threadId: thread.threadId }))) return []
+  const { messages } = await memory.recall({ ...thread, perPage: false })
+  return joinReplies(toAISdkMessages(messages, { version: 'v7' }).filter((m) => m.role !== 'system'))
+}
+
+/** The chat's title, once Mastra has written one from its first question. */
+export async function assistantChatTitle(who: ChatOf) {
+  const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
+  return (await (await boundMemory()).getThreadById({ threadId }))?.title || null
+}
+
+/** Deletes a chat's memory thread with the chat. */
+export async function forgetAssistantChat(who: ChatOf) {
+  const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
+  await (await boundMemory()).deleteThread(threadId)
+}
 
 export class NotYourRunError extends Error {
   constructor() {

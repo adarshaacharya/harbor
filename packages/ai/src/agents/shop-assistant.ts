@@ -1864,8 +1864,18 @@ const submitPlan = createTool({
   execute: async (input, context) => {
     const run = submitPlanTool.execute as NonNullable<typeof submitPlanTool.execute>
     const suspend = context.agent?.suspend
-    // Answered (approved or revise): Mastra's tool tells the agent what to do next.
-    if (context.agent?.resumeData !== undefined || !suspend) return run(input, context)
+    // Answered (approved or revise): Mastra's tool tells the agent what to do next. The plan's title goes with the
+    // answer, so a reopened chat still names it (Mastra keeps the pause only while it waits).
+    if (context.agent?.resumeData !== undefined || !suspend) {
+      const answer = await run(input, context)
+      const title =
+        context.requestContext && PLAN_FILE.test(input.path)
+          ? await readSandboxFile(context.requestContext, input.path)
+              .then((b) => readPlan(input.path, b.toString('utf8')).title)
+              .catch(() => undefined)
+          : undefined
+      return title && answer && typeof answer === 'object' ? { ...answer, title } : answer
+    }
     if (!PLAN_FILE.test(input.path)) return { ok: false, error: 'Save the plan as plans/<short-name>.md' }
     if (!context.requestContext) return { ok: false, error: 'No sandbox for this chat' }
     const text = await readSandboxFile(context.requestContext, input.path)
