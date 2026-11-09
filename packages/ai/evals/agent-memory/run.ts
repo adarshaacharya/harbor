@@ -6,7 +6,11 @@
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { agentNote, askShopAssistant } from '../../src/index.ts'
+import { setJobQueue } from '../../src/job-queue.ts'
 import { recordEval } from '../lib.ts'
+
+// Nothing is really queued in evals.
+setJobQueue({ send: async () => null })
 
 const db = getDb()
 const { rows } = await db.execute<{ id: string }>(
@@ -23,7 +27,6 @@ const ask = (text: string) =>
     userId: user.id,
     userName: user.name,
     role: 'owner',
-    queue: { send: async () => null } as never,
   })
 
 await inShop(shop.id, async () => {

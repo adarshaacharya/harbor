@@ -14,14 +14,18 @@ import { getShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
 import { UndoLink } from '../changes/undo'
 
-/** The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. */
-export const agentTransport = (api: string) =>
+/**
+ * The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. With `reconnect`,
+ * the chat can pick up a reply still being written (useChat's resumeStream) from that route.
+ */
+export const agentTransport = (api: string, reconnect?: (chatId: string) => string) =>
   new DefaultChatTransport({
     api,
     headers: (): Record<string, string> => {
       const shop = getShopId()
       return shop ? { 'X-Shop-Id': shop } : {}
     },
+    prepareReconnectToStreamRequest: reconnect ? ({ id, headers }) => ({ api: reconnect(id), headers }) : undefined,
   })
 
 /** The turn's text. Text before and after a tool call are separate parts: kept as separate paragraphs. */

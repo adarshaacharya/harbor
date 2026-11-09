@@ -3,11 +3,13 @@ import {
   decideWithJev,
   embedderFor,
   NotYourRunError,
+  observeShopAssistantChat,
   putInSandbox,
   resolveModel,
   rewriteDraft,
   runPracticeChat,
   silentWav,
+  stopShopAssistantChat,
   streamShopAssistantChat,
   streamTestReply,
   testEmbedder,
@@ -68,10 +70,9 @@ import {
   type VoiceProviderId,
 } from '@omni/shared'
 import { assistantFileType, MAX_ASSISTANT_FILE, readUpload, safeFileName, saveUpload } from '@omni/storage'
-import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
+import { consumeStream, createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import { remindIfAskWaits } from '../ask-reminders.ts'
 import type { AuthEnv } from '../auth.ts'
@@ -162,7 +163,7 @@ export function modelError(err: unknown) {
   return message.split('\n')[0]?.slice(0, 200) ?? 'The model did not answer'
 }
 
-export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
+export function aiRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
   const view = async (row: AiSettingsRow) => toSettings(row, (await getAgent(db, 'sales')).instructions)
 
@@ -787,15 +788,14 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const agentKey = saved?.agentKey ?? agent ?? 'assistant'
     if (!(await canRunJobs(db, agentKey))) return c.json({ error: 'That agent isn’t available' }, 400)
     const shopId = requireShopId()
-    let stream: Awaited<ReturnType<typeof streamShopAssistantChat>>
+    let reply: Awaited<ReturnType<typeof streamShopAssistantChat>>
     try {
-      stream = await streamShopAssistantChat(
+      reply = await streamShopAssistantChat(
         forModel as never,
         {
           userId: user.id,
           userName: user.name,
           role: user.role,
-          queue: boss,
           agentKey,
         },
         trigger,
@@ -805,29 +805,73 @@ export function aiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       if (err instanceof NotYourRunError) return c.json({ error: err.message }, 409)
       throw err
     }
+    // Each turn saves the whole chat, so History can reopen it. Only its owner can write or read it.
+    const save = async (all: UIMessage[]) => {
+      if (!chatId) return
+      const first = all.find((m) => m.role === 'user')
+      const title = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
+      await db
+        .insert(assistantChats)
+        .values({ id: chatId, userId: user.id, title, messages: all, agentKey })
+        .onConflictDoUpdate({
+          target: assistantChats.id,
+          set: { messages: all, updatedAt: new Date() },
+          setWhere: eq(assistantChats.userId, user.id),
+        })
+        .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
+    }
+    if (chatId) {
+      // The question is saved before the reply, so a chat reloaded mid-reply shows it above the reply it reconnects to.
+      await save(messages)
+      replying.set(chatId, { runId: reply.runId, userId: user.id, at: Date.now() })
+    }
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({
         originalMessages: messages,
-        execute: ({ writer }) => writer.merge(stream as never),
+        execute: ({ writer }) => writer.merge(reply.stream as never),
         onError: (err) => modelError(err),
         onEnd: async ({ messages: all }) => {
           if (!chatId) return
-          // Each turn saves the whole chat, so History can reopen it. Only its owner can write or read it.
-          const first = all.find((m) => m.role === 'user')
-          const title = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
-          await db
-            .insert(assistantChats)
-            .values({ id: chatId, userId: user.id, title, messages: all, agentKey })
-            .onConflictDoUpdate({
-              target: assistantChats.id,
-              set: { messages: all, updatedAt: new Date() },
-              setWhere: eq(assistantChats.userId, user.id),
-            })
-            .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
+          if (replying.get(chatId)?.runId === reply.runId) replying.delete(chatId)
+          await save(all)
           remindIfAskWaits(db, { shopId, userId: user.id, agentKey, chatId, messages: all })
         },
       }),
+      // Read to the end even when the owner closed the tab, so the finished reply is still saved.
+      consumeSseStream: consumeStream,
     })
+  })
+
+  // A chat opened or reloaded while its reply is still being written: that reply from the start, then live.
+  // Nothing running (or not this teammate's chat) answers 204, which the chat takes as "nothing to resume".
+  app.get('/assistant/chats/:id/stream', async (c) => {
+    const live = liveReply(c.req.param('id'), c.get('user').id)
+    if (!live) return c.body(null, 204)
+    const output = await observeShopAssistantChat(live.runId)
+    return createUIMessageStreamResponse({
+      stream: createUIMessageStream({
+        execute: async ({ writer }) => {
+          for await (const part of toAISdkStream(output as never, {
+            from: 'agent',
+            version: 'v7',
+            sendReasoning: true,
+          })) {
+            writer.write(part as Parameters<Writer['write']>[0])
+          }
+        },
+        onError: (err) => modelError(err),
+      }),
+    })
+  })
+
+  // The chat's Stop: ends the reply on the server too (a durable run keeps going after its stream closes).
+  app.post('/assistant/chats/:id/stop', async (c) => {
+    const live = liveReply(c.req.param('id'), c.get('user').id)
+    if (live) {
+      stopShopAssistantChat(live.runId)
+      replying.delete(c.req.param('id'))
+    }
+    return c.body(null, 204)
   })
 
   // The teammate's own assistant chats, newest first, for History.
@@ -930,6 +974,23 @@ function filesIn(messages: UIMessage[]) {
     }
   }
   return [...seen.values()].slice(-10)
+}
+
+/**
+ * Assistant chats whose reply is being written right now, by chat id: the run to reconnect to or stop. Kept in
+ * this process like Mastra's own copy of the run; a reply that never reported its end is dropped after an hour.
+ */
+const replying = new Map<string, { runId: string; userId: string; at: number }>()
+const REPLY_MAX_MS = 60 * 60_000
+
+function liveReply(chatId: string, userId: string) {
+  const live = replying.get(chatId)
+  if (!live) return undefined
+  if (Date.now() - live.at > REPLY_MAX_MS) {
+    replying.delete(chatId)
+    return undefined
+  }
+  return live.userId === userId ? live : undefined
 }
 
 type Writer = Parameters<NonNullable<Parameters<typeof createUIMessageStream>[0]['execute']>>[0]['writer']

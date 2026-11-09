@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
+import { setJobQueue } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
@@ -75,6 +76,8 @@ await migrateDb(db)
 const boss = new PgBoss(env.DATABASE_URL)
 boss.on('error', (err) => console.error('[pg-boss]', err))
 await boss.start()
+// The assistant's tools queue jobs (sending a message, receiving a return) through it.
+setJobQueue(boss)
 for (const queue of Object.values(QUEUES)) await boss.createQueue(queue, { policy: QUEUE_POLICIES[queue] })
 
 const whatsapp = createWhatsAppAdapter({ appSecret: env.META_APP_SECRET })
@@ -143,7 +146,7 @@ for (const doc of ['oauth-authorization-server', 'openid-configuration']) {
 }
 
 // Outside AI agents (Claude, ChatGPT, Hermes…) over MCP: personal tokens or OAuth sign-in.
-app.route('/mcp', mcpEndpoint({ db, boss }))
+app.route('/mcp', mcpEndpoint({ db }))
 
 // Auth. Order matters: these public routes are registered before the session guard below.
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
@@ -231,7 +234,7 @@ app.route('/api/notifications', notificationRoutes({ db }))
 app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/money', moneyRoutes({ db }))
-app.route('/api/ai', aiRoutes({ db, boss }))
+app.route('/api/ai', aiRoutes({ db }))
 app.route('/api/ai-tools', aiToolRoutes({ db }))
 app.route('/api/connectors', connectorRoutes({ db }))
 app.route('/api/catalog-source', catalogRoutes({ db, boss }))

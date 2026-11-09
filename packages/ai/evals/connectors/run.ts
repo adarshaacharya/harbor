@@ -11,7 +11,11 @@
 import { RequestContext } from '@mastra/core/request-context'
 import { connectorCalls, connectors, eq, getDb, inShop, sql } from '@omni/db'
 import { connectorToolsets, discoverConnector, getMastra, streamShopAssistantChat } from '../../src/index.ts'
+import { setJobQueue } from '../../src/job-queue.ts'
 import { recordEval } from '../lib.ts'
+
+// Nothing is really queued in evals.
+setJobQueue({ send: async () => null })
 
 const URL = 'https://mcp.deepwiki.com/mcp'
 const db = getDb()
@@ -77,11 +81,11 @@ await inShop(shop.id, async () => {
     )
 
     const run = async (text: string) => {
-      const stream = await streamShopAssistantChat(
+      const { stream } = await streamShopAssistantChat(
         [{ id: 'm1', role: 'user', parts: [{ type: 'text', text }] }] as never,
-        { userId: user.id, userName: user.name, role: 'owner', queue: { send: async () => null } as never },
+        { userId: user.id, userName: user.name, role: 'owner' },
       )
-      const reader = (stream as ReadableStream<{ type: string; toolName?: string }>).getReader()
+      const reader = (stream as unknown as ReadableStream<{ type: string; toolName?: string }>).getReader()
       const seen: string[] = []
       for (;;) {
         const { done, value } = await reader.read()

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MessageSquareText, Search, Zap } from 'lucide-react'
-import { useState } from 'react'
 import { useSearch } from '@/context/search-provider'
 import { AssistantSheet } from '@/features/assistant/assistant-sheet'
+import { useAskPanel } from '@/features/assistant/use-ask-panel'
 import { NotificationBell } from '@/features/notifications/bell'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { aiSettingsQuery, inboxesQuery } from '@/lib/api'
@@ -13,7 +13,7 @@ import { UserMenu } from './user-menu'
 /** Shop switcher, search and whether the AI is answering, above every page. */
 export function TopBar() {
   const { setOpen } = useSearch()
-  const [asking, setAsking] = useState(false)
+  const ask = useAskPanel()
   const { data: inboxes = [] } = useQuery(inboxesQuery)
   const { data: ai } = useQuery(aiSettingsQuery)
   // The master switch in AI settings overrides the per-channel switches.
@@ -55,7 +55,7 @@ export function TopBar() {
       )}
       <button
         type="button"
-        onClick={() => setAsking(true)}
+        onClick={() => ask.open()}
         title="Ask anything about your shop"
         className="hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent md:flex"
       >
@@ -66,7 +66,7 @@ export function TopBar() {
       <div className="ms-auto flex items-center gap-1 md:hidden">
         <button
           type="button"
-          onClick={() => setAsking(true)}
+          onClick={() => ask.open()}
           aria-label="Ask your shop"
           className="flex size-11 items-center justify-center text-muted-foreground"
         >
@@ -83,7 +83,7 @@ export function TopBar() {
         </button>
         <UserMenu side="bottom" />
       </div>
-      <AssistantSheet open={asking} onOpenChange={setAsking} />
+      <AssistantSheet />
     </header>
   )
 }

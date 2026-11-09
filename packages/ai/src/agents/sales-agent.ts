@@ -245,8 +245,9 @@ const toolSearch = new ToolSearchProcessor({
 const SALES_MAX_STEPS = 10
 
 const salesConfig = {
-  // Runs in the worker and nobody reconnects to a reply, so skip publishing every chunk for replay (Mastra's
-  // resumable streams are on by default for registered agents). Same for the other background agents.
+  // Runs in the worker and nobody reconnects to a reply, so it never publishes its chunks for replay. Off is
+  // already the default in Mastra 1.82; set explicitly because Mastra's docs say newer versions turn it on for
+  // registered agents. Same for the other background agents. (The shop assistant is durable: see shop-assistant.ts.)
   durable: false,
   // Mastra's default of 5 steps runs out on longer tasks (read a skill, check a return, look up the swap, start it)
   // before the reply is written.

@@ -26,7 +26,6 @@ function contextFor(current: McpCaller) {
   requestContext.set('userId', current.userId)
   requestContext.set('userName', current.userName)
   requestContext.set('role', current.role)
-  requestContext.set('queue', current.queue)
   return requestContext
 }
 

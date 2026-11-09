@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter, useRouterState } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
 import { formatDistanceToNowStrict } from 'date-fns'
 import {
@@ -8,14 +8,16 @@ import {
   ChevronDown,
   History,
   LoaderCircle,
+  Maximize2,
   MessageSquareText,
+  Minimize2,
   Paperclip,
   Square,
   SquarePen,
   Trash2,
   X,
 } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Rich } from '@/components/rich-text'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
@@ -42,12 +44,22 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { useAgents } from '@/features/agents/use-agents'
-import { assistantChatsQuery, deleteAssistantChat, fetchAssistantChat, uploadAssistantFile } from '@/lib/api'
+import { useMountEffect } from '@/hooks/use-mount-effect'
+import {
+  ApiError,
+  assistantChatsQuery,
+  deleteAssistantChat,
+  fetchAssistantChat,
+  stopAssistantChat,
+  uploadAssistantFile,
+} from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
+import { useAskPanel } from './use-ask-panel'
 
 const STARTERS = [
   'How were sales this week?',
@@ -67,6 +79,7 @@ const TOOL_LABEL: Record<string, string> = {
   checkListings: 'Checked product listings',
   recentPosts: 'Looked at recent posts',
   whoToMessage: 'Looked at who to message',
+  updateWorkingMemory: 'Noted for next time',
   updateStock: 'Stock change',
   updatePrice: 'Price change',
   applyChanges: 'Changes to approve',
@@ -135,41 +148,110 @@ const CHANGE_TOOLS = new Set([
   'undoChanges',
 ])
 
-/** "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. */
-export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
+/**
+ * "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. Which chat
+ * is open, and whether it's the big view, live in the URL (useAskPanel), so a reload comes back to it.
+ */
+export function AssistantSheet() {
+  const panel = useAskPanel()
+  // The message box outlives a chat switch, like a draft.
   const [text, setText] = useState('')
   const [files, setFiles] = useState<Attachment[]>([])
+  // Opened from elsewhere in the app (e.g. the routine dialog), with a draft to finish or an agent to talk to.
+  useMountEffect(() =>
+    onOpenAssistant((draft, agent) => {
+      if (draft) setText(draft)
+      panel.open(agent)
+    }),
+  )
+  const { chatId, full } = panel
+  return (
+    <Sheet open={Boolean(chatId)} onOpenChange={(open) => !open && panel.close()}>
+      <SheetContent
+        showCloseButton={false}
+        className={cn('flex w-full flex-row gap-0 p-0', full ? 'sm:max-w-none' : 'sm:max-w-md')}
+      >
+        {full && chatId && (
+          <ChatList current={chatId} onOpen={(id) => panel.show(id)} onNew={() => panel.show(crypto.randomUUID())} />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
+          {chatId && (
+            <SavedChat
+              key={chatId}
+              id={chatId}
+              panel={panel}
+              text={text}
+              setText={setText}
+              files={files}
+              setFiles={setFiles}
+            />
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+type Panel = ReturnType<typeof useAskPanel>
+type Composer = {
+  text: string
+  setText: (text: string) => void
+  files: Attachment[]
+  setFiles: React.Dispatch<React.SetStateAction<Attachment[]>>
+}
+
+/** Loads a chat's saved messages (none yet for a new chat), then shows it. */
+function SavedChat({ id, panel, ...composer }: { id: string; panel: Panel } & Composer) {
+  const saved = useQuery({
+    queryKey: ['assistant-chat', id],
+    queryFn: () =>
+      fetchAssistantChat(id).catch((err) =>
+        err instanceof ApiError && err.status === 404 ? null : Promise.reject(err),
+      ),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  if (saved.isPending)
+    return (
+      <div className="flex flex-1 items-center justify-center text-muted-foreground">
+        <LoaderCircle className="size-4 animate-spin" />
+      </div>
+    )
+  return (
+    <ChatView
+      id={id}
+      initial={saved.data?.messages ?? []}
+      agent={saved.data?.agentKey ?? panel.agent}
+      panel={panel}
+      {...composer}
+    />
+  )
+}
+
+function ChatView({
+  id,
+  initial,
+  agent,
+  panel,
+  text,
+  setText,
+  files,
+  setFiles,
+}: { id: string; initial: UIMessage[]; agent: string; panel: Panel } & Composer) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
   const [uploading, setUploading] = useState(0)
   const picker = useRef<HTMLInputElement>(null)
-  // Opened from elsewhere in the app (e.g. the routine dialog), with a draft to finish.
-  useEffect(
-    () =>
-      onOpenAssistant((draft, agent) => {
-        if (draft) setText(draft)
-        // Asked to talk to a given agent: a fresh chat with it.
-        if (agent) {
-          stopRef.current?.()
-          setChat({ id: crypto.randomUUID(), messages: [], agent })
-        }
-        onOpenChange(true)
-      }),
-    [onOpenChange],
-  )
-  // One chat at a time; a new id starts a fresh one, and History reopens a saved one with its messages.
-  const [chat, setChat] = useState<{ id: string; messages: UIMessage[]; agent: string }>(() => ({
-    id: crypto.randomUUID(),
-    messages: [],
-    agent: 'assistant',
-  }))
-  const stopRef = useRef<() => void>(undefined)
   const { agents, nameOf } = useAgents()
   const teamAgents = agents.filter((a) => a.kind === 'owner')
+  // Leaving the chat (switch, close) only stops listening: the assistant finishes and saves the reply anyway.
   const { messages, sendMessage, status, error, stop, addToolApprovalResponse } = useChat({
-    id: chat.id,
-    messages: chat.messages,
-    transport: agentTransport('/api/ai/assistant/stream'),
+    id,
+    messages: initial,
+    // A reply the assistant is still writing is picked up from the start (the server answers 204 if none).
+    resume: true,
+    transport: agentTransport('/api/ai/assistant/stream', (chat) => `/api/ai/assistant/chats/${chat}/stream`),
     // After Approve or Decline on a card, the server resumes the paused run (Mastra's tool approval).
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onFinish: ({ message }) => {
@@ -181,33 +263,9 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
     },
   })
-  stopRef.current = stop
-  const newChat = (agent = chat.agent) => {
-    stop()
-    setChat({ id: crypto.randomUUID(), messages: [], agent })
-  }
-  const openChat = async (id: string) => {
-    if (id === chat.id) return
-    stop()
-    try {
-      const saved = await fetchAssistantChat(id)
-      setChat({ id: saved.id, messages: saved.messages, agent: saved.agentKey })
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not open that chat')
-    }
-  }
-  // A link with ?ask=<chat> (the phone reminder that a card waits) opens that chat here, then drops the param.
-  const askFor = useRouterState({ select: (s) => (s.location.search as { ask?: unknown }).ask })
-  const openChatRef = useRef(openChat)
-  openChatRef.current = openChat
-  useEffect(() => {
-    if (typeof askFor !== 'string' || !askFor) return
-    onOpenChange(true)
-    void openChatRef.current(askFor)
-    void router.navigate({ to: '.', search: (prev) => ({ ...prev, ask: undefined }) as never, replace: true })
-  }, [askFor, onOpenChange, router])
+  const newChat = (with_ = agent) => panel.show(crypto.randomUUID(), with_)
   const busy = status === 'submitted' || status === 'streaming'
-  const title = chat.agent === 'assistant' ? 'Ask your shop' : nameOf(chat.agent)
+  const title = agent === 'assistant' ? 'Ask your shop' : nameOf(agent)
 
   function send(message = text) {
     const content = message.trim()
@@ -220,14 +278,14 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         text: content || 'Here is a file.',
         files: attached.map((f) => ({ type: 'file' as const, mediaType: f.mediaType, filename: f.name, url: f.path })),
       },
-      { body: { agent: chat.agent } },
+      { body: { agent } },
     )
   }
 
   // A plan's Approve or what to change: the paused run carries on in the same reply.
   const answerPlan = ({ runId, resumeData }: PlanAnswer) => {
     if (busy) return
-    void sendMessage(undefined, { body: { agent: chat.agent, runId, resumeData } })
+    void sendMessage(undefined, { body: { agent, runId, resumeData } })
   }
 
   async function attach(list: FileList | null) {
@@ -249,140 +307,143 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       send()
     }
   }
-  const go = (href: string) => {
-    onOpenChange(false)
-    void router.history.push(href)
-  }
+  // A link in a reply goes to that page (which closes the panel: its state is in this page's URL).
+  const go = (href: string) => void router.history.push(href)
   const last = messages.at(-1)
+  // The big view keeps the conversation to a readable width.
+  const column = panel.full ? 'mx-auto w-full max-w-3xl' : undefined
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent showCloseButton={false} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        {/* One row: who you're talking to, then History, New chat and Close as matching icon buttons. */}
-        <SheetHeader className="h-12 shrink-0 flex-row items-center gap-1 border-b py-0 ps-4 pe-2">
-          <SheetTitle className="min-w-0 flex-1 text-sm">
-            {messages.length === 0 && teamAgents.length > 1 ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="-ms-2 h-8 max-w-full gap-1 px-2 text-sm font-semibold">
-                    <span className="truncate">{title}</span>
-                    <ChevronDown className="size-3.5 text-muted-foreground" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {teamAgents.map((a) => (
-                    <DropdownMenuItem key={a.id} onClick={() => newChat(a.id)}>
-                      {a.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <span className="block truncate">{title}</span>
-            )}
-          </SheetTitle>
-          <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
-          <ChatHistory current={chat.id} onOpen={openChat} onNew={newChat} />
-          <HeaderButton label="New chat" disabled={messages.length === 0} onClick={() => newChat()}>
-            <SquarePen />
+    <>
+      {/* One row: who you're talking to, then History, New chat, the big view and Close as matching icon buttons. */}
+      <SheetHeader className="h-12 shrink-0 flex-row items-center gap-1 border-b py-0 ps-4 pe-2">
+        <SheetTitle className="min-w-0 flex-1 text-sm">
+          {messages.length === 0 && teamAgents.length > 1 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="-ms-2 h-8 max-w-full gap-1 px-2 text-sm font-semibold">
+                  <span className="truncate">{title}</span>
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {teamAgents.map((a) => (
+                  <DropdownMenuItem key={a.id} onClick={() => newChat(a.id)}>
+                    {a.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <span className="block truncate">{title}</span>
+          )}
+        </SheetTitle>
+        <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
+        {!panel.full && <ChatHistory current={id} onOpen={(chat) => panel.show(chat)} onNew={() => newChat()} />}
+        <HeaderButton label="New chat" disabled={messages.length === 0} onClick={() => newChat()}>
+          <SquarePen />
+        </HeaderButton>
+        <HeaderButton
+          label={panel.full ? 'Smaller' : 'Bigger'}
+          className="hidden text-muted-foreground sm:inline-flex"
+          onClick={() => panel.setFull(!panel.full)}
+        >
+          {panel.full ? <Minimize2 /> : <Maximize2 />}
+        </HeaderButton>
+        <SheetClose asChild>
+          <HeaderButton label="Close">
+            <X />
           </HeaderButton>
-          <SheetClose asChild>
-            <HeaderButton label="Close">
-              <X />
-            </HeaderButton>
-          </SheetClose>
-        </SheetHeader>
+        </SheetClose>
+      </SheetHeader>
 
-        <div className="min-h-0 flex-1">
-          <MessageScrollerProvider autoScroll>
-            <MessageScroller>
-              <MessageScrollerViewport>
-                <MessageScrollerContent aria-busy={busy} className="gap-5 px-4 py-4">
-                  {messages.length === 0 && (
-                    <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
-                      <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                        <MessageSquareText className="size-5" />
-                      </span>
-                      <p className="text-[13px] text-muted-foreground">
-                        Ask about your shop, or tell it what to change. It asks before changing anything.
-                      </p>
-                    </div>
-                  )}
-                  {messages.map((message) => {
-                    const streaming = busy && message === last
-                    return (
-                      <MessageScrollerItem
-                        key={message.id}
-                        messageId={message.id}
-                        scrollAnchor={message.role === 'user'}
-                      >
-                        {message.role === 'user' ? (
-                          <Message align="end">
-                            <MessageContent>
-                              {sentFiles(message).length > 0 && (
-                                <div className="flex flex-wrap justify-end gap-1.5">
-                                  {sentFiles(message).map((f) => (
-                                    <FileChip key={f.url} name={f.name} />
-                                  ))}
-                                </div>
-                              )}
-                              <Bubble align="end" variant="muted">
-                                <BubbleContent>{messageText(message)}</BubbleContent>
-                              </Bubble>
-                            </MessageContent>
-                          </Message>
-                        ) : (
-                          <Message>
-                            <MessageContent className="gap-3">
-                              <AgentSteps
-                                message={message}
-                                streaming={streaming}
-                                labels={TOOL_LABEL}
-                                describe={describeStep}
-                              />
-                              <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
-                              <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
-                              {messageText(message) && (
-                                <div className="text-[13px] leading-relaxed text-foreground">
-                                  <Rich text={messageText(message)} onLink={go} />
-                                </div>
-                              )}
-                              {sharedFiles(message).map((f) => (
-                                <SharedFile key={f.url} file={f} />
-                              ))}
-                            </MessageContent>
-                          </Message>
-                        )}
-                      </MessageScrollerItem>
-                    )
-                  })}
-                  {status === 'submitted' && (
-                    <MessageScrollerItem messageId="thinking">
-                      <Trace>
-                        <TraceLine status="running">
-                          <TraceIcon>
-                            <LoaderCircle className="animate-spin" />
-                          </TraceIcon>
-                          <TraceTitle>Looking into it</TraceTitle>
-                        </TraceLine>
-                      </Trace>
+      <div className="min-h-0 flex-1">
+        <MessageScrollerProvider autoScroll>
+          <MessageScroller>
+            <MessageScrollerViewport>
+              <MessageScrollerContent aria-busy={busy} className={cn('gap-5 px-4 py-4', column)}>
+                {messages.length === 0 && (
+                  <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
+                    <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <MessageSquareText className="size-5" />
+                    </span>
+                    <p className="text-[13px] text-muted-foreground">
+                      Ask about your shop, or tell it what to change. It asks before changing anything.
+                    </p>
+                  </div>
+                )}
+                {messages.map((message) => {
+                  const streaming = busy && message === last
+                  return (
+                    <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === 'user'}>
+                      {message.role === 'user' ? (
+                        <Message align="end">
+                          <MessageContent>
+                            {sentFiles(message).length > 0 && (
+                              <div className="flex flex-wrap justify-end gap-1.5">
+                                {sentFiles(message).map((f) => (
+                                  <FileChip key={f.url} name={f.name} />
+                                ))}
+                              </div>
+                            )}
+                            <Bubble align="end" variant="muted">
+                              <BubbleContent>{messageText(message)}</BubbleContent>
+                            </Bubble>
+                          </MessageContent>
+                        </Message>
+                      ) : (
+                        <Message>
+                          <MessageContent className="gap-3">
+                            <AgentSteps
+                              message={message}
+                              streaming={streaming}
+                              labels={TOOL_LABEL}
+                              describe={describeStep}
+                            />
+                            <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
+                            <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
+                            {messageText(message) && (
+                              <div className="text-[13px] leading-relaxed text-foreground">
+                                <Rich text={messageText(message)} onLink={go} />
+                              </div>
+                            )}
+                            {sharedFiles(message).map((f) => (
+                              <SharedFile key={f.url} file={f} />
+                            ))}
+                          </MessageContent>
+                        </Message>
+                      )}
                     </MessageScrollerItem>
-                  )}
-                  {error && (
-                    <MessageScrollerItem messageId="error">
-                      <Bubble variant="destructive">
-                        <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
-                      </Bubble>
-                    </MessageScrollerItem>
-                  )}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          </MessageScrollerProvider>
-        </div>
+                  )
+                })}
+                {status === 'submitted' && (
+                  <MessageScrollerItem messageId="thinking">
+                    <Trace>
+                      <TraceLine status="running">
+                        <TraceIcon>
+                          <LoaderCircle className="animate-spin" />
+                        </TraceIcon>
+                        <TraceTitle>Looking into it</TraceTitle>
+                      </TraceLine>
+                    </Trace>
+                  </MessageScrollerItem>
+                )}
+                {error && (
+                  <MessageScrollerItem messageId="error">
+                    <Bubble variant="destructive">
+                      <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
+                    </Bubble>
+                  </MessageScrollerItem>
+                )}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </MessageScrollerProvider>
+      </div>
 
-        <div className="flex flex-col gap-2 border-t p-3">
+      <div className="border-t p-3">
+        <div className={cn('flex flex-col gap-2', column)}>
           {messages.length === 0 && (
             <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
               {STARTERS.map((s) => (
@@ -451,7 +512,10 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                     variant="outline"
                     className="ms-auto rounded-full"
                     aria-label="Stop"
-                    onClick={() => stop()}
+                    onClick={() => {
+                      stop()
+                      void stopAssistantChat(id).catch(() => undefined)
+                    }}
                   >
                     <Square className="fill-current" />
                   </InputGroupButton>
@@ -471,12 +535,11 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             </InputGroup>
           </form>
         </div>
-      </SheetContent>
-    </Sheet>
+      </div>
+    </>
   )
 }
 
-/** Past chats with the assistant, newest first: open one to carry on, or delete it. Saved for you only. */
 /** A small icon button in the header, named by its tooltip. */
 function HeaderButton({ label, ...props }: { label: string } & React.ComponentProps<typeof Button>) {
   return (
@@ -489,7 +552,8 @@ function HeaderButton({ label, ...props }: { label: string } & React.ComponentPr
   )
 }
 
-function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id: string) => void; onNew: () => void }) {
+/** The teammate's past chats, newest first (saved for them only), and deleting one. */
+function useChats(current: string, onNew: () => void) {
   const queryClient = useQueryClient()
   const { data: chats = [] } = useQuery(assistantChatsQuery)
   const remove = useMutation({
@@ -500,6 +564,38 @@ function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id:
     },
     onError: (err) => toast.error(err.message),
   })
+  return { chats, remove: (id: string) => remove.mutate(id) }
+}
+
+type ChatsProps = { current: string; onOpen: (id: string) => void; onNew: () => void }
+
+function ChatRow({ chat, onRemove }: { chat: { title: string; updatedAt: string }; onRemove: () => void }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[13px]">{chat.title || 'Untitled chat'}</span>
+        <span className="text-xs text-muted-foreground">
+          {formatDistanceToNowStrict(new Date(chat.updatedAt), { addSuffix: true })}
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label="Delete chat"
+        onClick={(e) => {
+          e.stopPropagation()
+          onRemove()
+        }}
+        className="rounded p-1 text-muted-foreground group-hover:opacity-100 hover:bg-background hover:text-destructive focus-visible:opacity-100 sm:opacity-0"
+      >
+        <Trash2 className="size-3.5" />
+      </button>
+    </>
+  )
+}
+
+/** Past chats behind the History button, in the side panel. */
+function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
+  const { chats, remove } = useChats(current, onNew)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={chats.length === 0}>
@@ -515,30 +611,46 @@ function ChatHistory({ current, onOpen, onNew }: { current: string; onOpen: (id:
             <DropdownMenuItem
               key={c.id}
               onClick={() => onOpen(c.id)}
-              className={c.id === current ? 'bg-accent' : undefined}
+              className={cn('group', c.id === current && 'bg-accent')}
             >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[13px]">{c.title || 'Untitled chat'}</span>
-                <span className="text-xs text-muted-foreground">
-                  {formatDistanceToNowStrict(new Date(c.updatedAt), { addSuffix: true })}
-                </span>
-              </span>
-              <button
-                type="button"
-                aria-label="Delete chat"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  remove.mutate(c.id)
-                }}
-                className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+              <ChatRow chat={c} onRemove={() => remove(c.id)} />
             </DropdownMenuItem>
           ))}
         </div>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Past chats as a column beside the conversation, in the big view. */
+function ChatList({ current, onOpen, onNew }: ChatsProps) {
+  const { chats, remove } = useChats(current, onNew)
+  return (
+    <nav aria-label="Your chats" className="hidden w-64 shrink-0 flex-col border-e sm:flex">
+      <div className="flex h-12 shrink-0 items-center border-b px-4 text-xs font-medium text-muted-foreground">
+        Your chats
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {chats.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">No chats yet</p>}
+        {chats.map((c) => (
+          // biome-ignore lint/a11y/useSemanticElements: the row holds its own delete button, so it can't be a <button>
+          <div
+            key={c.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpen(c.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen(c.id)}
+            aria-current={c.id === current ? 'true' : undefined}
+            className={cn(
+              'group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent',
+              c.id === current && 'bg-accent',
+            )}
+          >
+            <ChatRow chat={c} onRemove={() => remove(c.id)} />
+          </div>
+        ))}
+      </div>
+    </nav>
   )
 }
 

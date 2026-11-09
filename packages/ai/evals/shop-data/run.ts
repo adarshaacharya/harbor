@@ -6,7 +6,11 @@
  */
 import { getDb, inShop, sql } from '@omni/db'
 import { askShopAssistant } from '../../src/index.ts'
+import { setJobQueue } from '../../src/job-queue.ts'
 import { recordEval } from '../lib.ts'
+
+// Nothing is really queued in evals.
+setJobQueue({ send: async () => null })
 
 const db = getDb()
 const one = async (q: ReturnType<typeof sql>) => (await db.execute<{ v: number | string }>(q)).rows[0]?.v
@@ -64,7 +68,11 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
   {
     q: 'What is the average order value, excluding cancelled orders? Round to the nearest rupee.',
     expect: async () => [
-      Math.round(Number(await one(sql`select avg(total)::float as v from orders where status<>'cancelled' and currency=${MAIN}`))),
+      Math.round(
+        Number(
+          await one(sql`select avg(total)::float as v from orders where status<>'cancelled' and currency=${MAIN}`),
+        ),
+      ),
     ],
   },
   {
@@ -89,12 +97,22 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
   },
   {
     q: 'How many product variants have 5 or fewer in stock?',
-    expect: async () => [Number(await one(sql`select count(*)::int as v from product_variants v join products p on p.id = v.product_id where p.active and v.stock <= 5`))],
+    expect: async () => [
+      Number(
+        await one(
+          sql`select count(*)::int as v from product_variants v join products p on p.id = v.product_id where p.active and v.stock <= 5`,
+        ),
+      ),
+    ],
   },
   {
     q: 'How much have I been paid so far (orders marked paid)?',
     expect: async () => [
-      Number(await one(sql`select coalesce(sum(total),0)::float as v from orders where payment_status='paid' and currency=${MAIN}`)),
+      Number(
+        await one(
+          sql`select coalesce(sum(total),0)::float as v from orders where payment_status='paid' and currency=${MAIN}`,
+        ),
+      ),
     ],
   },
   {
@@ -126,7 +144,6 @@ await inShop(s.id, async () => {
       userId: s.user,
       userName: s.name,
       role: 'owner',
-      queue: { send: async () => null },
     })
     const ok = want.every((v) => hasValue(r.text, v))
     if (ok) passed++

@@ -64,6 +64,7 @@ import { AGENT_MEMORY_RULES, agentMemory } from '../agent-memory.ts'
 import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
 import { describeInsights } from '../insights.ts'
+import { jobQueue } from '../job-queue.ts'
 import { resolveModel } from '../model.ts'
 import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
@@ -79,7 +80,6 @@ export type AssistantContext = {
   userId: string
   userName: string
   role: string
-  queue: { send(name: string, data: object, options?: object): Promise<unknown> }
   /** The agent they're talking to: the operations agent, or one the owner made (same tools, its own words). */
   agentKey?: string
 }
@@ -1101,9 +1101,8 @@ const returnReceived = changeTool({
     const found = await returnToReceive(orderNumber)
     if (!('ret' in found)) return { ok: false, error: found.error }
     const ret = found.ret
-    const queue = context.requestContext?.get('queue') as AssistantContext['queue']
     try {
-      await receiveReturn(db(), queue, ret.id, { userId: who(context).id, name: who(context).name })
+      await receiveReturn(db(), jobQueue(), ret.id, { userId: who(context).id, name: who(context).name })
     } catch (err) {
       if (err instanceof ReturnProblem) return { ok: false, error: err.message }
       throw err
@@ -1507,8 +1506,7 @@ const messageCustomer = changeTool({
       .returning({ id: messages.id })
     if (!sent) return { ok: false, error: 'Could not queue the message' }
     await db().update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversationId))
-    const queue = context.requestContext?.get('queue') as AssistantContext['queue'] | undefined
-    await queue?.send(QUEUES.sendMessage, { messageId: sent.id } satisfies SendMessageJob, { retryLimit: 3 })
+    await jobQueue().send(QUEUES.sendMessage, { messageId: sent.id } satisfies SendMessageJob, { retryLimit: 3 })
     return { ok: true, done: `Sent to ${found.customer}.`, link: chatLink }
   },
 })
@@ -1834,6 +1832,10 @@ export function shopAssistant(database: Db = getDb()) {
   return new Agent({
     id: 'shop-assistant',
     name: 'Operations agent',
+    // A durable agent (Mastra wraps it at registration): each run is published as it happens and kept until
+    // shortly after it ends, so a reloaded chat reconnects to a reply still being written (observe), a run keeps
+    // going when the owner closes the tab, and Stop ends it from any request (abortRunStream).
+    durable: true,
     instructions: async ({ requestContext }) => {
       const shop = await getWorkspace(database)
       const now = new Intl.DateTimeFormat('en-GB', {

@@ -62,6 +62,7 @@ export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { goingInCircles } from './guardrails/loop-guard.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
+export { type JobQueue, setJobQueue } from './job-queue.ts'
 export { tryLearning } from './learning-trial.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { resolveModel } from './model.ts'
@@ -412,7 +413,6 @@ function assistantRun(who: AssistantContext) {
   requestContext.set('userId', who.userId)
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
-  requestContext.set('queue', who.queue)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const key = who.agentKey ?? 'assistant'
   // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
@@ -475,15 +475,23 @@ export async function answerShopAssistant(
   const { key, options } = assistantRun(who)
   await assertOwnRuns(key, who.userId, [answer.runId])
   const agent = getMastra().getAgentById('shop-assistant')
+  // The tool call the run paused on: a durable run resumes that call by its id (the app's chat sends it with the
+  // answer; a Telegram button only has room for the run).
+  const { runs } = await agent.listSuspendedRuns({
+    threadId: agentThread(key, `chat:${who.userId}`),
+    resourceId: agentResource(key),
+  })
+  const toolCallId = runs.find((r) => r.runId === answer.runId)?.toolCalls?.[0]?.toolCallId
+  const target = { ...options, runId: answer.runId, toolCallId }
   if (answer.plan) {
     const decision = answer.approved
       ? { action: 'approved' as const }
       : { action: 'rejected' as const, feedback: answer.reason?.trim() || undefined }
-    return assistantReply(key, await agent.resumeGenerate(decision, { ...options, runId: answer.runId }))
+    return assistantReply(key, await agent.resumeGenerate(decision, target))
   }
   const result = answer.approved
-    ? await agent.approveToolCallGenerate({ ...options, runId: answer.runId })
-    : await agent.declineToolCallGenerate({ ...options, runId: answer.runId, reason: declinedBecause(answer.reason) })
+    ? await agent.approveToolCallGenerate(target)
+    : await agent.declineToolCallGenerate({ ...target, reason: declinedBecause(answer.reason) })
   return assistantReply(key, result)
 }
 
@@ -493,7 +501,6 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
   requestContext.set('userId', who.userId)
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
-  requestContext.set('queue', who.queue)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
   const key = who.agentKey ?? 'assistant'
@@ -568,20 +575,19 @@ export async function streamShopAssistantChat(
   /** The owner's answer to a plan the run paused on (Approve, or what to change). */
   resume?: { runId: string; resumeData: { action: 'approved' | 'rejected'; feedback?: string } },
 ) {
+  const answered = runsAnswered(messages as { role: string; parts?: unknown[] }[])
   const requestContext = new RequestContext<AssistantContext>()
   requestContext.set('userId', who.userId)
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
-  requestContext.set('queue', who.queue)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Only the teammate whose chat paused a run may answer it.
-  await assertOwnRuns(who.agentKey ?? 'assistant', who.userId, [
-    ...(resume ? [resume.runId] : []),
-    ...runsAnswered(messages as { role: string; parts?: unknown[] }[]),
-  ])
+  await assertOwnRuns(who.agentKey ?? 'assistant', who.userId, [...(resume ? [resume.runId] : []), ...answered])
+  // The run this reply streams: a paused one it carries on, else a new one. The chat reconnects to it by this id.
+  const runId = resume?.runId ?? answered.at(-1) ?? crypto.randomUUID()
   // Tidy what the last chat saved before this one reads it.
   await cleanAgentMemory(await boundMemory(), who.agentKey ?? 'assistant').catch(() => undefined)
-  return handleChatStream({
+  const stream = await handleChatStream({
     mastra: getMastra(),
     agentId: 'shop-assistant',
     version: 'v7',
@@ -590,12 +596,31 @@ export async function streamShopAssistantChat(
       messages,
       trigger,
       ...resume,
+      runId,
+      // End the stream when the run pauses for the owner's OK (a card), like a plain agent does; the durable
+      // default keeps it open until the answer, which leaves the chat busy. Resuming opens a new stream.
+      closeOnSuspend: true,
       requestContext,
       maxSteps: 16,
       memory: memoryFor(who.agentKey ?? 'assistant', who.userId),
       toolsets: (await connectorToolsets(who.agentKey ?? 'assistant')) as never,
     },
   })
+  return { stream, runId }
+}
+
+/**
+ * A reply still being written, from the start, then live as it continues: for a chat reopened or reloaded
+ * mid-reply. Mastra keeps a run's events until shortly after it ends.
+ */
+export async function observeShopAssistantChat(runId: string) {
+  const { output } = await getMastra().getAgentById('shop-assistant').observe(runId)
+  return output
+}
+
+/** Stops a reply being written (the chat's Stop): closing the stream alone no longer ends a durable run. */
+export function stopShopAssistantChat(runId: string) {
+  return getMastra().getAgentById('shop-assistant').abortRunStream(runId)
 }
 
 /**

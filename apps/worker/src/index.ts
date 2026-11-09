@@ -1,4 +1,4 @@
-import { getMastra, onRoutineFire, runSchedulesHere } from '@omni/ai'
+import { getMastra, onRoutineFire, runSchedulesHere, setJobQueue } from '@omni/ai'
 import {
   createEmailAdapter,
   createMetaMessagingAdapter,
@@ -75,6 +75,8 @@ const adapters: Adapters = {
 const boss = new PgBoss({ connectionString: databaseUrl, application_name: 'omni-worker' })
 boss.on('error', (err) => console.error('[pg-boss]', err))
 await boss.start()
+// The assistant's tools (Telegram chats) queue jobs through it.
+setJobQueue(boss)
 // The server creates queues on start; creating them here too keeps the worker independent of start order.
 for (const queue of Object.values(QUEUES)) await boss.createQueue(queue, { policy: QUEUE_POLICIES[queue] })
 

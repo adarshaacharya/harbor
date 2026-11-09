@@ -20,7 +20,6 @@ import {
 import { publicUrl } from '@omni/env'
 import { type ApiTokenItem, type ConnectedAppItem, createApiTokenBody } from '@omni/shared'
 import { Hono } from 'hono'
-import type { PgBoss } from 'pg-boss'
 import type { AuthEnv } from '../auth.ts'
 import { rateLimit } from '../rate-limit.ts'
 
@@ -33,7 +32,7 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
  * The MCP endpoint for outside AI agents. A bearer token says which teammate and shop; the request then runs
  * inside that shop (row-level security) and as that teammate (their role limits every change).
  */
-export function mcpEndpoint({ db, boss }: { db: Db; boss: PgBoss }) {
+export function mcpEndpoint({ db }: { db: Db }) {
   const app = new Hono<{ Bindings: { incoming: IncomingMessage; outgoing: ServerResponse } }>()
   const limit = rateLimit({ windowMs: 60_000, max: 120 })
 
@@ -89,7 +88,6 @@ export function mcpEndpoint({ db, boss }: { db: Db; boss: PgBoss }) {
         userId,
         userName: person.name,
         role: shop.role,
-        queue: boss,
         scope: scopes.has('shop:write') ? ('write' as const) : ('read' as const),
       }
       await inShop(shop.id, () =>
@@ -122,7 +120,7 @@ export function mcpEndpoint({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {
       await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, row.id))
     }
-    const caller = { userId: row.userId, userName: person.name, role: shop.role, queue: boss, scope: row.scope }
+    const caller = { userId: row.userId, userName: person.name, role: shop.role, scope: row.scope }
     await inShop(row.shopId, () =>
       runAsMcpCaller(caller, () =>
         shopMcpServer().startHTTP({

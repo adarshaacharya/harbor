@@ -1,10 +1,17 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import { z } from 'zod'
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
 import { onboardingQuery, shopsQuery } from '@/lib/api'
 import { authClient, fetchNeedsSetup } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
 
 export const Route = createFileRoute('/_authenticated')({
+  // The assistant panel, open on any page (see use-ask-panel.ts); other params belong to the pages.
+  validateSearch: z.looseObject({
+    ask: z.string().max(100).optional().catch(undefined),
+    askAgent: z.string().max(60).optional().catch(undefined),
+    askView: z.enum(['full']).optional().catch(undefined),
+  }),
   beforeLoad: async ({ location, context }) => {
     const { data } = await authClient.getSession()
     if (!data) {

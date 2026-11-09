@@ -127,7 +127,7 @@ async function attach(bot: Bot, userId: string, file: Attachment): Promise<{ pat
 }
 
 /** A teammate's message: answered by the shop assistant, with the recent conversation for context. */
-async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: string, files: Attachment[] = []) {
+async function answer(db: Db, bot: Bot, chatId: string, words: string, files: Attachment[] = []) {
   const teammate = await linkedTeammate(db, chatId)
   if (!teammate) {
     await telegram.sendMessage(
@@ -165,7 +165,6 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: str
     userId: teammate.id,
     userName: teammate.name,
     role: teammate.role,
-    queue: boss,
   })
   await db.insert(assistantTurns).values({ userId: teammate.id, role: 'user', content: text })
   await sendReply(db, bot, chatId, teammate.id, reply)
@@ -178,13 +177,12 @@ async function answer(db: Db, boss: PgBoss, bot: Bot, chatId: string, words: str
  */
 async function heard(
   db: Db,
-  boss: PgBoss,
   bot: Bot,
   chatId: string,
   voice: TelegramFile & { duration?: number; mime_type?: string },
   caption: string,
 ) {
-  if (!(await linkedTeammate(db, chatId))) return answer(db, boss, bot, chatId, '')
+  if (!(await linkedTeammate(db, chatId))) return answer(db, bot, chatId, '')
   const say = (text: string) => telegram.sendMessage(bot.token, chatId, escapeTelegram(text))
   if ((voice.duration ?? 0) > MAX_VOICE_SECONDS)
     return say('Voice notes can be up to 5 minutes. Send a shorter one or type it.')
@@ -203,7 +201,7 @@ async function heard(
   }
   if (!words) return say('I couldn’t make out that voice note. Try again or type it.')
   await say(`🎙️ Heard: “${words.slice(0, 500)}${words.length > 500 ? '…' : ''}”`)
-  return answer(db, boss, bot, chatId, [words, caption].filter(Boolean).join('\n').slice(0, 4000))
+  return answer(db, bot, chatId, [words, caption].filter(Boolean).join('\n').slice(0, 4000))
 }
 
 type AssistantReply = Awaited<ReturnType<typeof askShopAssistant>>
@@ -342,7 +340,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
     if (approved) void telegram.typing(bot.token, chatId)
     try {
       const reply = await answerShopAssistant(
-        { userId: teammate.id, userName: teammate.name, role: teammate.role, queue: boss },
+        { userId: teammate.id, userName: teammate.name, role: teammate.role },
         { runId: id, approved, plan: true },
       )
       // On "Change it" the agent waits for the owner's next message, so nothing more is sent.
@@ -367,7 +365,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
     void telegram.typing(bot.token, chatId)
     try {
       const reply = await answerShopAssistant(
-        { userId: teammate.id, userName: teammate.name, role: teammate.role, queue: boss },
+        { userId: teammate.id, userName: teammate.name, role: teammate.role },
         { runId: id, approved },
       )
       await sendReply(db, bot, chatId, teammate.id, reply)
@@ -422,12 +420,12 @@ async function handle(db: Db, boss: PgBoss, bot: Bot, [update, ...rest]: Telegra
   const chatId = String(message.chat.id)
   const messages = [message, ...rest.flatMap((u) => (u.message ? [u.message] : []))]
   const voice = message.voice ?? message.audio
-  if (voice) return heard(db, boss, bot, chatId, voice, message.caption ?? '')
+  if (voice) return heard(db, bot, chatId, voice, message.caption ?? '')
   const files = messages.flatMap((m) => attachmentOf(m) ?? [])
   if (files.length) {
     // An album's caption sits on one of its messages.
     const caption = messages.find((m) => m.caption)?.caption ?? ''
-    return answer(db, boss, bot, chatId, caption.slice(0, 4000), files)
+    return answer(db, bot, chatId, caption.slice(0, 4000), files)
   }
   if (!message.text) return
   // A Reply to a question the AI asked: that is the answer.
@@ -436,9 +434,9 @@ async function handle(db: Db, boss: PgBoss, bot: Bot, [update, ...rest]: Telegra
   const start = message.text.match(/^\/start(?:\s+(\S+))?/)
   if (start) {
     if (start[1]) return linkChat(db, bot, chatId, start[1], message.from?.first_name ?? message.from?.username ?? '')
-    return answer(db, boss, bot, chatId, 'Hi')
+    return answer(db, bot, chatId, 'Hi')
   }
-  return answer(db, boss, bot, chatId, message.text.slice(0, 4000))
+  return answer(db, bot, chatId, message.text.slice(0, 4000))
 }
 
 /** Reads new updates for every shop's bot. A bad token is reported once in the log and skipped. */
