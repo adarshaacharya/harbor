@@ -797,6 +797,7 @@ export function aiRoutes({ db }: { db: Db }) {
           userName: user.name,
           role: user.role,
           agentKey,
+          chat: chatId ?? 'app',
         },
         trigger,
         runId && resumeData ? { runId, resumeData } : undefined,

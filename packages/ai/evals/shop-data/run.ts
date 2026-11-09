@@ -142,6 +142,7 @@ await inShop(s.id, async () => {
     const started = Date.now()
     const r = await askShopAssistant([{ role: 'user', content: c.q }], {
       userId: s.user,
+      chat: 'eval',
       userName: s.name,
       role: 'owner',
     })

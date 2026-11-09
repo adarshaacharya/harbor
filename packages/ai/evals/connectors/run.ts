@@ -83,7 +83,7 @@ await inShop(shop.id, async () => {
     const run = async (text: string) => {
       const { stream } = await streamShopAssistantChat(
         [{ id: 'm1', role: 'user', parts: [{ type: 'text', text }] }] as never,
-        { userId: user.id, userName: user.name, role: 'owner' },
+        { userId: user.id, userName: user.name, role: 'owner', chat: 'eval' },
       )
       const reader = (stream as unknown as ReadableStream<{ type: string; toolName?: string }>).getReader()
       const seen: string[] = []

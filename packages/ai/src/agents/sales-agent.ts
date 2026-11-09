@@ -243,6 +243,10 @@ const toolSearch = new ToolSearchProcessor({
 
 /** Steps one reply may take (tool calls and the answer); the last step gets the final-step note. */
 const SALES_MAX_STEPS = 10
+/** One model call (95% finish in about 6 s; a hung one once took 245 s). */
+const STEP_LIMIT_MS = 60_000
+/** A whole reply, every step and tool call included. */
+const REPLY_LIMIT_MS = 180_000
 
 const salesConfig = {
   // Runs in the worker and nobody reconnects to a reply, so it never publishes its chunks for replay. Off is
@@ -251,7 +255,12 @@ const salesConfig = {
   durable: false,
   // Mastra's default of 5 steps runs out on longer tasks (read a skill, check a return, look up the swap, start it)
   // before the reply is written.
-  defaultOptions: { maxSteps: SALES_MAX_STEPS },
+  // Time limits, so a model that hangs never leaves the customer waiting: a model call over STEP_LIMIT_MS moves to
+  // the next model in the list; a reply over REPLY_LIMIT_MS fails and the chat is handed to a person.
+  defaultOptions: {
+    maxSteps: SALES_MAX_STEPS,
+    modelSettings: { timeout: { stepMs: STEP_LIMIT_MS, totalMs: REPLY_LIMIT_MS } },
+  },
   // Settings, the customer's profile and labels are read on every run, so edits apply immediately.
   instructions: async ({ requestContext }) => {
     const db = getDb()

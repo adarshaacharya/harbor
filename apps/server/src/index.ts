@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { setJobQueue } from '@omni/ai'
+import { setJobQueue, stopAi } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
@@ -281,7 +281,9 @@ const server = serve(
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
+    // No new requests; assistant replies already streaming finish and are saved before the process exits.
     server.close()
+    await stopAi()
     await realtime.stop()
     await boss.stop()
     process.exit(0)

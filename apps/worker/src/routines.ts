@@ -230,25 +230,21 @@ export async function nudgeIdleRoutines(db: Db) {
   }
 }
 
-/** Once a day in every shop: the idle-routine notes, and skipped runs older than 30 days cleared. */
-export function startRoutineChecks(db: Db) {
-  const check = async () => {
-    for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
-      await inShop(shop.id, async () => {
-        await db
-          .delete(routineRuns)
-          .where(
-            and(
-              eq(routineRuns.status, 'skipped'),
-              lt(routineRuns.startedAt, new Date(Date.now() - KEEP_SKIPS_DAYS * DAY_MS)),
-            ),
-          )
-        await nudgeIdleRoutines(db)
-      }).catch((err) => console.error('[routines] daily check', shop.id, err instanceof Error ? err.message : err))
-    }
+/** In every shop: the idle-routine notes, and skipped runs older than 30 days cleared. Part of the daily upkeep. */
+export async function dailyRoutineChecks(db: Db) {
+  for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
+    await inShop(shop.id, async () => {
+      await db
+        .delete(routineRuns)
+        .where(
+          and(
+            eq(routineRuns.status, 'skipped'),
+            lt(routineRuns.startedAt, new Date(Date.now() - KEEP_SKIPS_DAYS * DAY_MS)),
+          ),
+        )
+      await nudgeIdleRoutines(db)
+    }).catch((err) => console.error('[routines] daily check', shop.id, err instanceof Error ? err.message : err))
   }
-  const timer = setInterval(() => void check(), DAY_MS)
-  return () => clearInterval(timer)
 }
 
 export function startRoutines(db: Db, boss: PgBoss) {

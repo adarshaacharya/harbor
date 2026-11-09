@@ -1,4 +1,4 @@
-import { getMastra, onRoutineFire, runSchedulesHere, setJobQueue } from '@omni/ai'
+import { getMastra, onDailyUpkeep, onRoutineFire, runSchedulesHere, setJobQueue, stopAi } from '@omni/ai'
 import {
   createEmailAdapter,
   createMetaMessagingAdapter,
@@ -41,7 +41,7 @@ import { PgBoss } from 'pg-boss'
 import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
 import { startCatalogSync, startLeftCartChecks } from './catalog-sync.ts'
-import { startChangeCleanup } from './changes.ts'
+import { cleanOldChanges } from './changes.ts'
 import { processChatEvent } from './chat-events.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
@@ -52,9 +52,9 @@ import { startInsights } from './insights.ts'
 import { startLogCleanup } from './log-cleanup.ts'
 import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
-import { prepareRoutines, processRoutineRun, startRoutineChecks, startRoutines } from './routines.ts'
+import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { startTelegram } from './telegram.ts'
-import { sendDelivery, startWebhookCleanup } from './webhooks.ts'
+import { cleanOldDeliveries, sendDelivery } from './webhooks.ts'
 
 const databaseUrl = env.DATABASE_URL
 
@@ -116,6 +116,12 @@ onRoutineFire(async (job) => {
 await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
   if (job) await processRoutineRun(db, job.data)
 })
+// Once a day, on a Mastra schedule (daily-upkeep): clean-ups and idle-routine notes.
+onDailyUpkeep(async () => {
+  await cleanOldChanges(db)
+  await cleanOldDeliveries(db)
+  await dailyRoutineChecks(db)
+})
 // Chat events (went quiet, still going) for memory and quality checks.
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
   if (job) await processChatEvent(db, job.data)
@@ -147,12 +153,9 @@ const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
 const stopRoutines = startRoutines(db, boss)
-const stopRoutineChecks = startRoutineChecks(db)
 const stopApprovalExpiry = startApprovalExpiry(db)
 const stopCatalogSync = startCatalogSync(db, boss)
 const stopLeftCarts = startLeftCartChecks(db)
-const stopWebhookCleanup = startWebhookCleanup(db)
-const stopChangeCleanup = startChangeCleanup(db)
 const stopLogCleanup = startLogCleanup()
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
@@ -185,19 +188,17 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopInsights()
     stopTelegram()
     stopRoutines()
-    stopRoutineChecks()
     stopApprovalExpiry()
     stopCatalogSync()
     stopLeftCarts()
-    stopWebhookCleanup()
-    stopChangeCleanup()
     stopLogCleanup()
     clearInterval(paymentCheck)
     clearInterval(deliveryCheck)
     clearInterval(postPublish)
     clearInterval(postStats)
+    // Replies already running (Telegram answers, routines) finish first; they may still need the queue.
+    await stopAi()
     await boss.stop()
-    await getMastra().stopWorkers()
     process.exit(0)
   })
 }

@@ -43,8 +43,8 @@ await inShop(shop.id, async () => {
   if (!variant) throw new Error('The dev shop needs a product of its own')
   const savedNote = await agentNote.read('assistant')
   const queue = { send: async () => undefined }
-  const who = { userId: owner.id, userName: owner.name, role: 'owner', queue }
-  const other = { userId: 'someone-else', userName: 'Someone else', role: 'owner', queue }
+  const who = { userId: owner.id, userName: owner.name, role: 'owner', chat: 'eval', queue }
+  const other = { userId: 'someone-else', userName: 'Someone else', role: 'owner', chat: 'eval', queue }
 
   let passed = 0
   let total = 0

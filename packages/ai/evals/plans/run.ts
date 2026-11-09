@@ -28,7 +28,13 @@ await inShop(shop.id, async () => {
     .limit(1)
   if (!owner) throw new Error('The dev shop needs an owner')
   const savedNote = await agentNote.read('assistant')
-  const who = { userId: owner.id, userName: owner.name, role: 'owner', queue: { send: async () => undefined } }
+  const who = {
+    userId: owner.id,
+    userName: owner.name,
+    role: 'owner',
+    chat: 'eval',
+    queue: { send: async () => undefined },
+  }
   const ask = (content: string) => askShopAssistant([{ role: 'user', content }], who)
   // Everything a plan could touch: stock, prices, products, routines, posts and the shop page.
   const state = async () =>

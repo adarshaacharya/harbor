@@ -269,17 +269,13 @@ export async function sendDelivery(db: Db, boss: PgBoss, deliveryId: string, { a
   await queueDelivery(boss, { shopId: requireShopId(), deliveryId: d.id }, wait)
 }
 
-/** Drops deliveries older than 30 days, in every shop, once a day. */
-export function startWebhookCleanup(db: Db) {
-  const clean = async () => {
-    for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
-      await inShop(shop.id, () =>
-        db
-          .delete(webhookDeliveries)
-          .where(lt(webhookDeliveries.createdAt, new Date(Date.now() - KEEP_DAYS * 86_400_000))),
-      ).catch((err) => console.error('[webhooks] clean', shop.id, err instanceof Error ? err.message : err))
-    }
+/** Drops deliveries older than 30 days, in every shop. Part of the daily upkeep. */
+export async function cleanOldDeliveries(db: Db) {
+  for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
+    await inShop(shop.id, () =>
+      db
+        .delete(webhookDeliveries)
+        .where(lt(webhookDeliveries.createdAt, new Date(Date.now() - KEEP_DAYS * 86_400_000))),
+    ).catch((err) => console.error('[webhooks] clean', shop.id, err instanceof Error ? err.message : err))
   }
-  const timer = setInterval(() => void clean(), 86_400_000)
-  return () => clearInterval(timer)
 }

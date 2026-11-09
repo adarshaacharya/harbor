@@ -25,6 +25,7 @@ if (!user) throw new Error('The dev shop needs a teammate')
 const ask = (text: string) =>
   askShopAssistant([{ role: 'user', content: text }], {
     userId: user.id,
+    chat: 'eval',
     userName: user.name,
     role: 'owner',
   })

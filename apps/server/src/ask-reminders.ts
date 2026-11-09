@@ -43,7 +43,8 @@ export function remindIfAskWaits(
   if (!waiting) return
   setTimeout(() => {
     inShop(chat.shopId, async () => {
-      if (!(await askIsWaiting({ userId: chat.userId, agentKey: chat.agentKey }, waiting.runId))) return
+      if (!(await askIsWaiting({ userId: chat.userId, agentKey: chat.agentKey, chat: chat.chatId }, waiting.runId)))
+        return
       const url = `/inbox?ask=${chat.chatId}`
       await pushToUser(db, chat.userId, {
         title: 'Ask is waiting for your OK',

@@ -91,7 +91,13 @@ await inShop(shop.id, async () => {
       'EVTRK-9999,Ram,900,100,800',
     ].join('\n')
     await putInSandbox(owner.id, [{ name: 'eval-courier-payout.csv', bytes: new TextEncoder().encode(csv) }])
-    const who = { userId: owner.id, userName: owner.name, role: 'owner', queue: { send: async () => undefined } }
+    const who = {
+      userId: owner.id,
+      userName: owner.name,
+      role: 'owner',
+      chat: 'eval',
+      queue: { send: async () => undefined },
+    }
 
     console.log('# Money eval\n')
     const ask = `${COURIER} sent this week's cash-on-delivery payout. The statement is data/inbox/eval-courier-payout.csv. Please check it.`

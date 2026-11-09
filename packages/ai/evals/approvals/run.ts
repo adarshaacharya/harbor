@@ -45,7 +45,13 @@ await inShop(shop.id, async () => {
   const [ai] = await db.select({ enabled: aiSettings.enabled }).from(aiSettings).limit(1)
   const routinesBefore = new Set((await db.select({ id: routines.id }).from(routines)).map((r) => r.id))
   const savedNote = await agentNote.read('assistant')
-  const who = { userId: owner.id, userName: owner.name, role: 'owner', queue: { send: async () => undefined } }
+  const who = {
+    userId: owner.id,
+    userName: owner.name,
+    role: 'owner',
+    chat: 'eval',
+    queue: { send: async () => undefined },
+  }
   const ask = (content: string) => askShopAssistant([{ role: 'user', content }], who)
   const current = async () => (await db.select().from(productVariants).where(eq(productVariants.id, variant.id)))[0]
   const name = variant.label === 'Default' ? variant.name : `${variant.name} (${variant.label})`

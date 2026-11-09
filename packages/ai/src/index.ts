@@ -25,6 +25,7 @@ import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
 import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
+import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
 import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
@@ -92,6 +93,7 @@ export async function pruneAiLogs() {
   if (!storage) return []
   return storage.prune({ maxRows: 50_000, pauseMs: 50 })
 }
+export { onDailyUpkeep } from './daily-upkeep.ts'
 export {
   draftProductFromPhotos,
   groupProductPhotos,
@@ -125,7 +127,7 @@ export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
 export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
 export { decideWithJev } from './triage/jev.ts'
 
-import { forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
+import { chatMemory, forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
 import { type CheckChat, checkChat } from './skill-checks.ts'
@@ -148,6 +150,19 @@ const modelCheckAgent = new Agent({
   // Room for a thinking model's reasoning before its "OK".
   defaultOptions: { modelSettings: { maxOutputTokens: 1000 } },
 })
+
+/** How long a stopping process waits for AI work in flight: a reply mid-run, memory notes still being written. */
+const STOP_WAIT_MS = 20_000
+
+/**
+ * Call when the process is stopping (a deploy, a restart): replies already running finish and are saved instead of
+ * being cut off, then the AI's memory notes finish writing. Each waits up to STOP_WAIT_MS.
+ */
+export async function stopAi() {
+  if (!instance) return
+  await instance.shutdown({ drainTimeout: STOP_WAIT_MS })
+  await Promise.race([chatMemory.settled(), new Promise((done) => setTimeout(done, STOP_WAIT_MS))])
+}
 
 /**
  * Makes this process the one that fires routine schedules (the worker). Call before the first getMastra();
@@ -178,6 +193,7 @@ export function getMastra(): Mastra {
       },
       workflows: {
         runRoutine: runRoutineWorkflow,
+        dailyUpkeep: dailyUpkeepWorkflow,
         triageJev: triageJevWorkflow,
         triageChatModel: triageChatModelWorkflow,
       },
@@ -407,8 +423,14 @@ export async function commentReply(comment: CommentContext) {
 
 export type AssistantTurn = ChatTurn
 
+/**
+ * Who is asking the owner assistant, and in which chat: each chat (an app chat by its id, or `telegram`) is its own
+ * Mastra thread, so its task list and the cards it paused stay in that chat.
+ */
+export type AssistantAsker = AssistantContext & { chat: string }
+
 /** The request context every owner-assistant run gets: who is asking, and which agent they talk to. */
-function assistantRun(who: AssistantContext) {
+function assistantRun(who: AssistantAsker) {
   const requestContext = new RequestContext<AssistantContext>()
   requestContext.set('userId', who.userId)
   requestContext.set('userName', who.userName)
@@ -416,7 +438,7 @@ function assistantRun(who: AssistantContext) {
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const key = who.agentKey ?? 'assistant'
   // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
-  return { key, options: { requestContext, maxSteps: 16, memory: memoryFor(key, who.userId) } }
+  return { key, options: { requestContext, maxSteps: 16, memory: memoryFor(key, who.userId, who.chat) } }
 }
 
 /**
@@ -461,7 +483,7 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
 }
 
 /** One turn of the owner assistant, run as the signed-in teammate. */
-export async function askShopAssistant(history: AssistantTurn[], who: AssistantContext) {
+export async function askShopAssistant(history: AssistantTurn[], who: AssistantAsker) {
   const { key, options } = assistantRun(who)
   const result = await getMastra().getAgentById('shop-assistant').generate(history, options)
   return assistantReply(key, result)
@@ -469,18 +491,15 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantC
 
 /** The owner's Approve or Decline (with what to change) on a tool call a run paused for; the run carries on. */
 export async function answerShopAssistant(
-  who: AssistantContext,
+  who: AssistantAsker,
   answer: { runId: string; approved: boolean; reason?: string; plan?: boolean },
 ) {
   const { key, options } = assistantRun(who)
-  await assertOwnRuns(key, who.userId, [answer.runId])
+  await assertOwnRuns(key, who.userId, who.chat, [answer.runId])
   const agent = getMastra().getAgentById('shop-assistant')
   // The tool call the run paused on: a durable run resumes that call by its id (the app's chat sends it with the
   // answer; a Telegram button only has room for the run).
-  const { runs } = await agent.listSuspendedRuns({
-    threadId: agentThread(key, `chat:${who.userId}`),
-    resourceId: agentResource(key),
-  })
+  const { runs } = await agent.listSuspendedRuns(threadOf(key, who.userId, who.chat))
   const toolCallId = runs.find((r) => r.runId === answer.runId)?.toolCalls?.[0]?.toolCallId
   const target = { ...options, runId: answer.runId, toolCallId }
   if (answer.plan) {
@@ -495,21 +514,6 @@ export async function answerShopAssistant(
   return assistantReply(key, result)
 }
 
-/** "Ask your shop", streamed: text, thinking and tool calls as they happen (see the /assistant/stream route). */
-export async function streamShopAssistant(history: AssistantTurn[], who: AssistantContext) {
-  const requestContext = new RequestContext<AssistantContext>()
-  requestContext.set('userId', who.userId)
-  requestContext.set('userName', who.userName)
-  requestContext.set('role', who.role)
-  requestContext.set('agentKey', who.agentKey ?? 'assistant')
-  // Sandbox jobs take a few steps: copy data, write and run a script, maybe fix it, share the file.
-  const key = who.agentKey ?? 'assistant'
-  await cleanAgentMemory(await boundMemory(), key).catch(() => undefined)
-  return getMastra()
-    .getAgentById('shop-assistant')
-    .stream(history, { requestContext, maxSteps: 16, memory: memoryFor(key, who.userId) })
-}
-
 /**
  * The assistant chat in the app, through Mastra's chat handler: it streams AI SDK UI messages and, when a
  * connector tool on "Ask me" paused for approval, resumes the run from the owner’s Approve or Decline; a plan
@@ -519,10 +523,16 @@ export async function streamShopAssistant(history: AssistantTurn[], who: Assista
  * The memory an owner chat reads and writes: that agent's note in this shop, in a thread of the teammate's own, so
  * the runs it pauses (cards, plans) are theirs to answer and no one else's.
  */
-const memoryFor = (agentKey: string, userId: string) => ({
-  thread: agentThread(agentKey, `chat:${userId}`),
+const memoryFor = (agentKey: string, userId: string, chat: string) => ({
+  thread: agentThread(agentKey, `chat:${userId}:${chat}`),
   resource: agentResource(agentKey),
 })
+
+/** The same chat thread, as Mastra's run listings take it. */
+const threadOf = (agentKey: string, userId: string, chat: string) => {
+  const { thread, resource } = memoryFor(agentKey, userId, chat)
+  return { threadId: thread, resourceId: resource }
+}
 
 export class NotYourRunError extends Error {
   constructor() {
@@ -531,15 +541,15 @@ export class NotYourRunError extends Error {
 }
 
 /**
- * Checks that every paused run a reply would carry on belongs to this teammate's own chat thread. Runs that aren't
+ * Checks that every paused run a reply would carry on belongs to this chat of this teammate. Runs that aren't
  * paused any more are left alone: Mastra skips them.
  */
-async function assertOwnRuns(agentKey: string, userId: string, runIds: string[]) {
+async function assertOwnRuns(agentKey: string, userId: string, chat: string, runIds: string[]) {
   if (runIds.length === 0) return
   const { runs } = await getMastra()
     .getAgentById('shop-assistant')
     .listSuspendedRuns({ resourceId: agentResource(agentKey) })
-  const mine = agentThread(agentKey, `chat:${userId}`)
+  const mine = memoryFor(agentKey, userId, chat).thread
   for (const id of runIds) {
     const run = runs.find((r) => r.runId === id)
     if (run && run.threadId !== mine) throw new NotYourRunError()
@@ -547,11 +557,11 @@ async function assertOwnRuns(agentKey: string, userId: string, runIds: string[])
 }
 
 /** Whether a run this teammate's chat paused still waits for them (for the reminder on their phone). */
-export async function askIsWaiting(who: { userId: string; agentKey?: string }, runId: string) {
+export async function askIsWaiting(who: { userId: string; agentKey?: string; chat: string }, runId: string) {
   const key = who.agentKey ?? 'assistant'
   const { runs } = await getMastra()
     .getAgentById('shop-assistant')
-    .listSuspendedRuns({ threadId: agentThread(key, `chat:${who.userId}`), resourceId: agentResource(key) })
+    .listSuspendedRuns(threadOf(key, who.userId, who.chat))
   return runs.some((r) => r.runId === runId)
 }
 
@@ -570,7 +580,7 @@ function runsAnswered(messages: { role: string; parts?: unknown[] }[]) {
 
 export async function streamShopAssistantChat(
   messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
-  who: AssistantContext,
+  who: AssistantAsker,
   trigger?: 'submit-message' | 'regenerate-message',
   /** The owner's answer to a plan the run paused on (Approve, or what to change). */
   resume?: { runId: string; resumeData: { action: 'approved' | 'rejected'; feedback?: string } },
@@ -582,7 +592,10 @@ export async function streamShopAssistantChat(
   requestContext.set('role', who.role)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   // Only the teammate whose chat paused a run may answer it.
-  await assertOwnRuns(who.agentKey ?? 'assistant', who.userId, [...(resume ? [resume.runId] : []), ...answered])
+  await assertOwnRuns(who.agentKey ?? 'assistant', who.userId, who.chat, [
+    ...(resume ? [resume.runId] : []),
+    ...answered,
+  ])
   // The run this reply streams: a paused one it carries on, else a new one. The chat reconnects to it by this id.
   const runId = resume?.runId ?? answered.at(-1) ?? crypto.randomUUID()
   // Tidy what the last chat saved before this one reads it.
@@ -602,7 +615,7 @@ export async function streamShopAssistantChat(
       closeOnSuspend: true,
       requestContext,
       maxSteps: 16,
-      memory: memoryFor(who.agentKey ?? 'assistant', who.userId),
+      memory: memoryFor(who.agentKey ?? 'assistant', who.userId, who.chat),
       toolsets: (await connectorToolsets(who.agentKey ?? 'assistant')) as never,
     },
   })

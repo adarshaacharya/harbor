@@ -49,6 +49,8 @@ const publicUrl = () => base
 /** Earlier turns the assistant sees: the last few, within a few hours, like a chat picking up where it left off. */
 const HISTORY_TURNS = 12
 const HISTORY_HOURS = 6
+/** The owner assistant's chat thread for Telegram, apart from each chat in the app. */
+const TELEGRAM_CHAT = 'telegram'
 /** An album's parts arrive within moments; one still this fresh at the end of a batch may have more coming. */
 const ALBUM_WAIT_S = 3
 /** Longer voice notes are refused: a spoken request rarely needs more, and each minute costs transcription. */
@@ -165,6 +167,7 @@ async function answer(db: Db, bot: Bot, chatId: string, words: string, files: At
     userId: teammate.id,
     userName: teammate.name,
     role: teammate.role,
+    chat: TELEGRAM_CHAT,
   })
   await db.insert(assistantTurns).values({ userId: teammate.id, role: 'user', content: text })
   await sendReply(db, bot, chatId, teammate.id, reply)
@@ -340,7 +343,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
     if (approved) void telegram.typing(bot.token, chatId)
     try {
       const reply = await answerShopAssistant(
-        { userId: teammate.id, userName: teammate.name, role: teammate.role },
+        { userId: teammate.id, userName: teammate.name, role: teammate.role, chat: TELEGRAM_CHAT },
         { runId: id, approved, plan: true },
       )
       // On "Change it" the agent waits for the owner's next message, so nothing more is sent.
@@ -365,7 +368,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
     void telegram.typing(bot.token, chatId)
     try {
       const reply = await answerShopAssistant(
-        { userId: teammate.id, userName: teammate.name, role: teammate.role },
+        { userId: teammate.id, userName: teammate.name, role: teammate.role, chat: TELEGRAM_CHAT },
         { runId: id, approved },
       )
       await sendReply(db, bot, chatId, teammate.id, reply)

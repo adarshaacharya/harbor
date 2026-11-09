@@ -39,7 +39,13 @@ await inShop(shop.id, async () => {
   const photo = await readUpload(sample.image)
   await putInSandbox(owner.id, [{ name: 'new-board.jpg', bytes: photo.bytes }])
 
-  const who = { userId: owner.id, userName: owner.name, role: 'owner', queue: { send: async () => undefined } }
+  const who = {
+    userId: owner.id,
+    userName: owner.name,
+    role: 'owner',
+    chat: 'eval',
+    queue: { send: async () => undefined },
+  }
   const savedNote = await agentNote.read('assistant')
   const stores = (
     await db.select({ id: catalogSources.id }).from(catalogSources).where(eq(catalogSources.enabled, true))

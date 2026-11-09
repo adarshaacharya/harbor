@@ -76,7 +76,8 @@ const askShop = createTool({
   inputSchema: z.object({ question: z.string().min(3).max(2000) }),
   execute: async ({ question }) => {
     const current = who()
-    const reply = await askShopAssistant([{ role: 'user', content: question }], current)
+    // Its own chat thread: an outside agent's questions stay apart from the owner's chats in the app and Telegram.
+    const reply = await askShopAssistant([{ role: 'user', content: question }], { ...current, chat: 'mcp' })
     return { answer: reply.text }
   },
 })

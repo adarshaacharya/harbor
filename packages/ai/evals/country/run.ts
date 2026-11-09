@@ -37,7 +37,13 @@ await inShop(shop.id, async () => {
     .where(eq(members.role, 'owner'))
     .limit(1)
   if (!owner) throw new Error('The dev shop needs an owner')
-  const who = { userId: owner.id, userName: owner.name, role: 'owner', queue: { send: async () => undefined } }
+  const who = {
+    userId: owner.id,
+    userName: owner.name,
+    role: 'owner',
+    chat: 'eval',
+    queue: { send: async () => undefined },
+  }
   const [settings] = await db
     .select({ country: workspaceSettings.country, timezone: workspaceSettings.timezone })
     .from(workspaceSettings)
