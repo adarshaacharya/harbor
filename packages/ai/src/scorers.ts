@@ -195,35 +195,34 @@ export const valuesFoundScorer = createScorer({
     return missing.length ? `Missing ${missing.join(', ')}` : 'All found'
   })
 
-type Answered = { text?: string; waiting?: { toolName?: string; args?: Record<string, unknown> } | null }
-type Expected = { card?: { tool: string; args: Record<string, unknown> }; anyValue?: (number | string)[] }
+/** Every tool call in an agent run's output, with its arguments (also one waiting for the owner's OK). */
+const toolCallsIn = (output: unknown) =>
+  ((Array.isArray(output) ? output : []) as Messages).flatMap((m) => mergeToolInvocations(m))
 
 /**
- * For evals with one right answer: a card for the expected tool with the expected arguments (the tool as a pattern,
- * e.g. `update-?stock`), or a reply stating one of the accepted values. Output `{ text, waiting }`.
+ * Like Mastra's `checks.calledTool`, with arguments: 1 when the agent called a tool matching `tool` (a pattern, e.g.
+ * `update-?stock`) with these arguments, or offered it as a card for the owner's OK.
  */
-export const expectedAnswerScorer = createScorer({
-  id: 'expected-answer',
-  description: 'The reply is the expected card (tool and arguments) or states one of the accepted values (1 = right)',
-})
-  .generateScore(({ run }) => {
-    const out = (run.output ?? {}) as Answered
-    const want = (run.groundTruth ?? {}) as Expected
-    if (want.card) {
-      const { tool, args } = want.card
-      const got = out.waiting
-      const toolOk = new RegExp(tool, 'i').test(got?.toolName ?? '')
-      return toolOk && Object.entries(args).every(([k, v]) => got?.args?.[k] === v) ? 1 : 0
-    }
-    return (want.anyValue ?? []).some((v) => hasValue(out.text ?? '', v)) ? 1 : 0
+export function calledToolWith(tool: string, args: Record<string, unknown>) {
+  const right = (c: { toolName: string; args?: unknown }) =>
+    new RegExp(tool, 'i').test(c.toolName) &&
+    Object.entries(args).every(([k, v]) => (c.args as Record<string, unknown> | undefined)?.[k] === v)
+  return createScorer({
+    id: 'called-tool-with',
+    description: 'The agent called the expected tool with the expected arguments (1 = right)',
+    type: 'agent',
   })
-  .generateReason(({ run, score }) => {
-    if (score === 1) return 'Right'
-    const out = (run.output ?? {}) as Answered
-    return out.waiting
-      ? `Card ${out.waiting.toolName} ${JSON.stringify(out.waiting.args)}`
-      : `Said: ${(out.text ?? '').slice(0, 160)}`
-  })
+    .generateScore(({ run }) => (toolCallsIn(run.output).some(right) ? 1 : 0))
+    .generateReason(({ run, score }) =>
+      score === 1
+        ? 'Right'
+        : `Called ${
+            toolCallsIn(run.output)
+              .map((c) => `${c.toolName} ${JSON.stringify(c.args)}`)
+              .join('; ') || 'no tools'
+          }`,
+    )
+}
 
 /** For evals of what a reply recalls: the share of expected patterns (facts) found in `{ text }` (1 = all). */
 export const patternsFoundScorer = createScorer({
@@ -287,7 +286,6 @@ export const SHOP_SCORERS = {
   guardLive: guardLiveScorer,
   judgeCorrect: judgeCorrectScorer,
   valuesFound: valuesFoundScorer,
-  expectedAnswer: expectedAnswerScorer,
   patternsFound: patternsFoundScorer,
   cacheShare: cacheShareScorer,
 }

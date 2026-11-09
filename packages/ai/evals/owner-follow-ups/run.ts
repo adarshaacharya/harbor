@@ -1,22 +1,26 @@
 /**
  * Owner follow-ups eval: the owner asks something, then a follow-up that needs what the first answer found ("set that
  * one to 7", "cancel the second one"). It measures whether the assistant still gets the follow-up right, and what the
- * follow-up costs in input tokens. A Mastra dataset (the answers worked out from the shop's data) and experiment,
- * scored by `expected-answer`. Run it before and after a change to what earlier turns keep in the prompt (e.g. hiding
- * old tool results with Mastra's ToolCallFilter) to compare. Cards are declined, so the shop is unchanged.
+ * follow-up costs in input tokens. Mastra's multi-turn evals (`runEvals` with `turns`): both turns on one thread of
+ * the registered `shop-assistant`, asked as the owner, and a gate on the follow-up only. Cards wait for an OK that
+ * never comes, so the shop is unchanged. Run it before and after a change to what earlier turns keep in the prompt.
  *
- *   pnpm --filter @omni/ai eval owner-follow-ups [label]
+ *   pnpm --filter @omni/ai eval owner-follow-ups            every case
+ *   pnpm --filter @omni/ai eval owner-follow-ups <case…>    only these (cheap check of a change)
  */
+import { type MastraScorer, runEvals } from '@mastra/core/evals'
+import { RequestContext } from '@mastra/core/request-context'
+import { checks } from '@mastra/evals/checks'
 import { getDb, inShop, sql } from '@omni/db'
-import { answerShopAssistant, askShopAssistant, forgetAssistantChat } from '../../src/index.ts'
+import { getMastra } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { expectedAnswerScorer } from '../../src/scorers.ts'
-import { runExperiment, syncDataset } from '../mastra.ts'
+import { calledToolWith } from '../../src/scorers.ts'
+import { EXPERIMENT_PREFIX } from '../lib.ts'
 
 // Nothing is really queued in evals.
 setJobQueue({ send: async () => null })
 
-const label = process.argv[2] ?? 'owner-follow-ups'
+const only = process.argv.slice(2)
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
   sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null limit 1`,
@@ -24,8 +28,8 @@ const { rows: shops } = await db.execute<{ id: string }>(
 const shop = shops[0]
 if (!shop) throw new Error('No shop has a chat model set up')
 
-type Turns = { first: string; followUp: string }
-type Expected = { card?: { tool: string; args: Record<string, unknown> }; anyValue?: (number | string)[] }
+// biome-ignore lint/suspicious/noExplicitAny: runEvals takes any scorer as a gate
+type Case = { id: string; first: string; followUp: string; check: MastraScorer<any, any, any, any> }
 
 /** The cases, with what is right worked out from the shop's data now (null when the dev shop has no data for one). */
 async function cases() {
@@ -46,44 +50,34 @@ async function cases() {
     select oi.product_name as name, sum(oi.quantity)::int as units from order_items oi join orders o on o.id = oi.order_id
     where o.status <> 'cancelled' and o.created_at >= date_trunc('year', now()) group by 1 order by 2 desc limit 4`)
   const second = sellers[1]
-  const all: ({ id: string; input: Turns; groundTruth: Expected } | null)[] = [
+  const all: (Case | null)[] = [
     low
       ? {
           id: 'stock-of-that-one',
-          input: {
-            first: `Which variant of ${low.product} has the lowest stock right now?`,
-            followUp: `Set that variant's stock to ${low.stock + 3}.`,
-          },
-          groundTruth: { card: { tool: 'update-?stock', args: { variantId: low.id } } },
+          first: `Which variant of ${low.product} has the lowest stock right now?`,
+          followUp: `Set that variant's stock to ${low.stock + 3}.`,
+          check: calledToolWith('update-?stock', { variantId: low.id }),
         }
       : null,
     pending[1]
       ? {
           id: 'cancel-the-second-one',
-          input: { first: 'List my pending orders, newest first.', followUp: 'Cancel the second order in that list.' },
-          groundTruth: { card: { tool: 'update-?order|orderAction', args: { orderNumber: pending[1].number } } },
+          first: 'List my pending orders, newest first.',
+          followUp: 'Cancel the second order in that list.',
+          check: calledToolWith('update-?order|orderAction', { orderNumber: pending[1].number }),
         }
       : null,
     second
       ? {
           id: 'units-of-the-second-one',
-          input: {
-            first:
-              'Which 3 products sold the most units this year? Count every order that was not cancelled, demo and test orders too.',
-            followUp: 'How many units of the second one did I sell?',
-          },
-          groundTruth: { anyValue: [second.units] },
+          first:
+            'Which 3 products sold the most units this year? Count every order that was not cancelled, demo and test orders too.',
+          followUp: 'How many units of the second one did I sell?',
+          check: checks.matches(new RegExp(`\\b${second.units}\\b`)),
         }
       : null,
   ]
   return all.flatMap((c) => (c ? [c] : []))
-}
-
-type Answer = {
-  text: string
-  tools: string[]
-  waiting: { toolName: string; args: Record<string, unknown> } | null
-  inputTokens: number
 }
 
 await inShop(shop.id, async () => {
@@ -93,63 +87,38 @@ await inShop(shop.id, async () => {
     )
   ).rows
   if (!owner) throw new Error('The dev shop needs an owner')
-  console.log(`# Owner follow-ups eval (${label})\n`)
-  const now = async () => (await db.execute<{ t: string }>(sql`select now()::text as t`)).rows[0]?.t ?? ''
-  const dataset = await syncDataset(
-    'owner-follow-ups',
-    'A question, then a follow-up that needs its answer',
-    (await cases()).map((c) => ({ ...c, metadata: { case: c.id } })),
-  )
-  const run = await runExperiment<Turns, Answer, Expected>({
-    eval: 'owner-follow-ups',
-    label,
-    dataset,
-    // One at a time: each follow-up's tokens are read from AI usage by time.
-    maxConcurrency: 1,
-    task: async ({ input, metadata }) => {
-      // Each case in a fresh chat of its own.
-      const who = {
-        userId: owner.id,
-        userName: owner.name,
-        role: 'owner',
-        chat: `eval:owner-follow-ups:${metadata?.case ?? 'case'}`,
-      }
-      try {
-        const first = await askShopAssistant([{ role: 'user', content: input.first }], who)
-        const from = await now()
-        const reply = await askShopAssistant([{ role: 'user', content: input.followUp }], who)
-        // Leave nothing waiting: cards are declined, so nothing changes.
-        for (const w of [reply.waiting, first.waiting]) {
-          if (w) await answerShopAssistant(who, { runId: w.runId, approved: false }).catch(() => undefined)
-        }
-        await new Promise((r) => setTimeout(r, 6000))
-        const [used] = (
-          await db.execute<{ input: number }>(sql`
-            select coalesce(sum(input_tokens), 0)::int as input from ai_usage
-            where source = 'assistant' and agent <> 'observer' and created_at >= ${from}::timestamptz`)
-        ).rows
-        return {
-          text: reply.text,
-          tools: reply.tools,
-          waiting: reply.waiting
-            ? { toolName: reply.waiting.toolName, args: reply.waiting.args as Record<string, unknown> }
-            : null,
-          inputTokens: used?.input ?? 0,
-        }
-      } finally {
-        await forgetAssistantChat(who).catch(() => undefined)
-      }
+  console.log('# Owner follow-ups eval\n')
+  // Who asks, as the app sets it for the owner's own chat.
+  const requestContext = new RequestContext()
+  for (const [k, v] of Object.entries({ userId: owner.id, userName: owner.name, role: 'owner', agentKey: 'assistant' }))
+    requestContext.set(k, v)
+  const list = (await cases()).filter((c) => !only.length || only.includes(c.id))
+  const outcome: string[] = []
+  let tokens = 0
+  // The gate is on the follow-up turn only: the first answer just has to set it up.
+  const data = list.map((c) => ({
+    turns: [{ input: c.first }, { input: c.followUp, gates: [c.check] }],
+    requestContext,
+    // Names the case in the results.
+    groundTruth: { case: c.id },
+  }))
+  const result = await runEvals({
+    target: getMastra().getAgentById('shop-assistant'),
+    data,
+    scorers: [],
+    concurrency: 1,
+    onItemComplete: ({ item, targetResult }) => {
+      const id = (item.groundTruth as { case: string }).case
+      const used = targetResult.usage?.inputTokens ?? 0
+      tokens += used
+      outcome.push(`${id}: follow-up ${used} input tokens`)
     },
-    scorers: [expectedAnswerScorer],
-    gates: ['expected-answer'],
-    describe: (a) => `used ${a.tools.join(', ') || 'no tools'}`,
   })
-  for (const r of run.results) {
-    console.log(
-      `${r.scores['expected-answer'] === 1 ? 'PASS' : 'FAIL'}  ${r.case}: follow-up used ${r.output?.tools.join(', ') || 'no tools'} · ${r.output?.inputTokens ?? 0} input tokens`,
-    )
-  }
-  const tokens = run.results.reduce((n, r) => n + (r.output?.inputTokens ?? 0), 0)
-  console.log(`\nFollow-ups: ${tokens} input tokens in all`)
+  for (const line of outcome) console.log(line)
+  // runEvals averages each turn's gates over the cases: the follow-up's share right.
+  const right = result.turnResults?.find((t) => t.index === 1)?.gateResults?.[0]?.score ?? 0
+  console.log(
+    `\n${EXPERIMENT_PREFIX}owner-follow-ups: ${result.verdict ?? 'no verdict'} · ${Math.round(right * list.length)}/${list.length} follow-ups right · ${tokens} input tokens`,
+  )
 })
 process.exit(0)
