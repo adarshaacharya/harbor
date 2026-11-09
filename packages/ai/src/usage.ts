@@ -14,6 +14,18 @@ import { priceCall } from './prices.ts'
 /** The agent run a trace belongs to: its shop and request context, which say what the AI calls were for. */
 type Run = { shopId: string; agent: string; context: Record<string, unknown>; at: number }
 
+/** Token counts a model call's steps reported, added up per model-generation span. */
+type Steps = {
+  traceId: string
+  at: Date
+  provider?: string
+  model?: string
+  input: number
+  cached: number
+  output: number
+}
+type StepUsage = { inputTokens?: number; outputTokens?: number; inputDetails?: { cacheRead?: number } }
+
 /** One model call, put together from its token metrics. */
 type Call = {
   usageId: string
@@ -72,10 +84,14 @@ export class AiUsageExporter implements ObservabilityExporter {
   name = 'omni-ai-usage'
   private runs = new Map<string, Run>()
   private calls = new Map<string, Call>()
+  private steps = new Map<string, Steps>()
+  /** Dollars per input and output token Mastra last charged each provider/model, for calls it didn't price. */
+  private rates = new Map<string, { input?: number; output?: number }>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private flushing: Promise<void> = Promise.resolve()
 
   async exportTracingEvent(event: TracingEvent) {
+    if (event.type === TracingEventType.SPAN_ENDED) return this.spanEnded(event.exportedSpan)
     if (event.type !== TracingEventType.SPAN_STARTED) return
     const span = event.exportedSpan
     // The first agent run in a trace is the one the work was started for.
@@ -89,6 +105,66 @@ export class AiUsageExporter implements ObservabilityExporter {
       context: span.requestContext ?? {},
       at: Date.now(),
     })
+  }
+
+  /**
+   * A durable run that pauses for the owner's OK (an approval card) ends its model-generation span without usage,
+   * so Mastra emits no token metrics for it (Mastra 1.82). Its steps still report their tokens: those are added up
+   * here and recorded when the generation ends without usage of its own, priced at the rate Mastra last charged for
+   * that model (an estimate; null until one normal call of that model has been priced since the process started).
+   */
+  private spanEnded(span: {
+    id: string
+    traceId: string
+    type: SpanType
+    parentSpanId?: string
+    startTime: Date
+    entityName?: string
+    attributes?: unknown
+  }) {
+    const attributes = (span.attributes ?? {}) as { usage?: StepUsage; provider?: string; model?: string }
+    if (span.type === SpanType.MODEL_STEP && span.parentSpanId && attributes.usage) {
+      const steps = this.steps.get(span.parentSpanId) ?? {
+        traceId: span.traceId,
+        at: span.startTime,
+        input: 0,
+        cached: 0,
+        output: 0,
+      }
+      steps.input += attributes.usage.inputTokens ?? 0
+      steps.cached += attributes.usage.inputDetails?.cacheRead ?? 0
+      steps.output += attributes.usage.outputTokens ?? 0
+      steps.provider ??= attributes.provider
+      steps.model ??= attributes.model
+      this.steps.set(span.parentSpanId, steps)
+      return
+    }
+    if (span.type !== SpanType.MODEL_GENERATION) return
+    const steps = this.steps.get(span.id)
+    this.steps.delete(span.id)
+    // A generation with its own usage is recorded from Mastra's metrics (onMetricEvent).
+    if (!steps || attributes.usage) return
+    const rate = this.rates.get(`${steps.provider}/${steps.model}`)
+    this.calls.set(span.id, {
+      usageId: span.id,
+      traceId: steps.traceId,
+      at: steps.at,
+      entity: span.entityName,
+      provider: steps.provider,
+      model: steps.model,
+      input: steps.input,
+      cached: steps.cached,
+      output: steps.output,
+      cost: rate ? steps.input * (rate.input ?? 0) + steps.output * (rate.output ?? 0) : null,
+    })
+    this.scheduleFlush()
+  }
+
+  private scheduleFlush() {
+    this.timer ??= setTimeout(() => {
+      this.timer = undefined
+      void this.flush()
+    }, FLUSH_MS)
   }
 
   async onMetricEvent({ metric }: MetricEvent) {
@@ -111,15 +187,20 @@ export class AiUsageExporter implements ObservabilityExporter {
       else call.output = metric.value
       // The totals carry the cost of all their input or output tokens; the detail metrics only split it up.
       const estimate = metric.costContext?.estimatedCost
-      if (typeof estimate === 'number') call.cost = (call.cost ?? 0) + estimate
+      if (typeof estimate === 'number') {
+        call.cost = (call.cost ?? 0) + estimate
+        const key = `${metric.costContext?.provider}/${metric.costContext?.model}`
+        if (metric.value > 0)
+          this.rates.set(key, {
+            ...this.rates.get(key),
+            [metric.name === TokenMetrics.TOTAL_INPUT ? 'input' : 'output']: estimate / metric.value,
+          })
+      }
     }
     call.provider ??= metric.costContext?.provider
     call.model ??= metric.costContext?.model
     this.calls.set(usageId, call)
-    this.timer ??= setTimeout(() => {
-      this.timer = undefined
-      void this.flush()
-    }, FLUSH_MS)
+    this.scheduleFlush()
   }
 
   async flush() {
@@ -165,6 +246,7 @@ export class AiUsageExporter implements ObservabilityExporter {
     }
     const stale = Date.now() - RUN_TTL_MS
     for (const [traceId, run] of this.runs) if (run.at < stale) this.runs.delete(traceId)
+    for (const [id, steps] of this.steps) if (steps.at.getTime() < stale) this.steps.delete(id)
   }
 
   async shutdown() {
