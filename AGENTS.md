@@ -11,6 +11,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 
 ## Principles
 
+> Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you can’t find an easy way to build it naturally, and you'd recommend a refactor to make the whole thing cleanly, stop your work ahead of time and say so.
 - **Agent-first, not a typical shop system.** Every shop works differently, so don't hardcode a workflow (fixed statuses, rule settings, one-size flows). The agent does the work, guided by the shop's own rules written in plain words (skills, instructions); code gives it tools, memory and safety checks. Before building a screen or setting, ask whether the agent could do it from the shop's rules instead.
 - **The owner stays in control.** The AI only does what the shop's permissions allow. Anything that changes money, orders or what customers are told can be set to ask first, and silence means no.
 - **Safety lives in code and the database, not in prompts.** Prompt rules leak. Prices come from the catalogue, limits from settings, isolation from row-level security, and checks run before a reply is sent.
@@ -22,7 +23,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 - **Measure AI changes.** A change to prompts or AI behavior comes with an eval case and a run.
 - **Every AI call has a cost**, recorded and capped by the shop's limit.
 - **Built for shop owners, not developers.** Plain words, few settings, nothing shown twice.
-- **Clean code patterns.** Always strive for using clean code patterns, writing composable functions and modules, follow best practices and coding standards, always try to refactor the existing code to make it more readable and maintainable, rather than blindly adding new code or referring to old code or ignoring existing code.
+
 
 ## How to work
 
