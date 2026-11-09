@@ -4,6 +4,7 @@ import {
   askShopAssistant,
   decideApproval,
   ownUploadLink,
+  type RecoveredReply,
   transcribe,
 } from '@omni/ai'
 import {
@@ -213,6 +214,21 @@ async function sendReply(bot: Bot, chatId: string, reply: AssistantReply) {
         { text: 'Decline', data: `${DECLINE_RUN}:${reply.waiting.runId}` },
       ],
     ])
+  }
+}
+
+/** Replies a restart cut short that the worker carried on (recoverAssistantRuns): sent to each teammate's Telegram. */
+export async function sendRecoveredReplies(db: Db, replies: RecoveredReply[]) {
+  for (const { meta, reply } of replies) {
+    await inShop(meta.shopId, async () => {
+      const [row] = await db.select().from(telegramBots)
+      const [link] = await db
+        .select({ chatId: telegramLinks.chatId })
+        .from(telegramLinks)
+        .where(eq(telegramLinks.userId, meta.userId))
+      if (!row || !link?.chatId) return
+      await sendReply({ ...row, token: decryptSecret(row.tokenEncrypted) }, link.chatId, reply)
+    })
   }
 }
 

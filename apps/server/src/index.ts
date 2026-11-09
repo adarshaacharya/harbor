@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { setJobQueue, stopAi } from '@omni/ai'
+import { recoverAssistantRuns, setJobQueue, stopAi } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
@@ -269,6 +269,10 @@ const server = serve(
   { fetch: app.fetch, port: env.PORT, websocket: { server: new WebSocketServer({ noServer: true }) } },
   (info) => {
     console.info(`server listening on http://localhost:${info.port}`)
+    // Ask replies a restart cut short carry on; the chat shows them when opened.
+    void recoverAssistantRuns(['app', 'mcp'])
+      .then((done) => done.length && console.info(`[assistant] carried on ${done.length} cut-off replies`))
+      .catch((err) => console.warn('[assistant] cut-off replies not carried on:', err.message))
     // A fresh install is claimed in the browser: say where.
     void needsSetup().then((fresh) => {
       if (fresh)

@@ -7,7 +7,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
-import { getAgentCached, getDb, requireShopId } from '@omni/db'
+import { getAgentCached, getDb, inShop, requireShopId } from '@omni/db'
 import { env } from '@omni/env'
 import { type Channel, declinedBecause } from '@omni/shared'
 import {
@@ -502,6 +502,42 @@ export async function askShopAssistant(history: AssistantTurn[], who: AssistantA
   const { key, options } = assistantRun(who)
   const result = await getMastra().getAgentById('shop-assistant').generate(history, options)
   return assistantReply(key, result)
+}
+
+const RECOVER_WITHIN_MS = 60 * 60 * 1000
+
+/** An owner-assistant reply a restart cut short, carried on: the chat it belongs to and its reply. */
+export type RecoveredReply = { meta: ChatMeta; reply: Awaited<ReturnType<typeof assistantReply>> }
+
+/**
+ * Owner-assistant replies a restart cut short, carried on from where they stopped (Mastra's durable recovery). On
+ * shutdown, `stopAi()` lets replies finish; one still going is saved at its next step, between tool calls, so carrying
+ * it on never runs a tool twice. (A crash saves nothing: that reply is lost, as before.) Each carries on in its own
+ * shop. Only chats of these kinds: each process takes the chats it can answer (the server the app's, the worker
+ * Telegram's), and a run another process already carries on is left to it.
+ */
+export async function recoverAssistantRuns(kinds: ChatMeta['kind'][]): Promise<RecoveredReply[]> {
+  const agent = getMastra().getAgentById('shop-assistant')
+  // Only fresh ones: a reply from hours ago carried on now would surprise the teammate and cost money.
+  const { runs } = await agent.listActiveRuns({ fromDate: new Date(Date.now() - RECOVER_WITHIN_MS) })
+  const replies: RecoveredReply[] = []
+  for (const run of runs) {
+    const shopId = run.resourceId?.match(/^shop:([^:]+):agent:/)?.[1]
+    if (!shopId || !run.threadId) continue
+    const threadId = run.threadId
+    await inShop(shopId, async () => {
+      const thread = await (await boundMemory()).getThreadById({ threadId })
+      const meta = thread?.metadata as ChatMeta | undefined
+      if (!meta || !kinds.includes(meta.kind)) return
+      try {
+        const { output } = await agent.recover(run.runId)
+        replies.push({ meta, reply: await assistantReply(meta.agentKey, await output.getFullOutput()) })
+      } catch (err) {
+        console.warn(`[assistant] reply ${run.runId} not carried on:`, err instanceof Error ? err.message : err)
+      }
+    })
+  }
+  return replies
 }
 
 /** The owner's Approve or Decline (with what to change) on a tool call a run paused for; the run carries on. */

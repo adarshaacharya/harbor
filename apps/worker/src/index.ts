@@ -1,4 +1,12 @@
-import { getMastra, onDailyUpkeep, onRoutineFire, runSchedulesHere, setJobQueue, stopAi } from '@omni/ai'
+import {
+  getMastra,
+  onDailyUpkeep,
+  onRoutineFire,
+  recoverAssistantRuns,
+  runSchedulesHere,
+  setJobQueue,
+  stopAi,
+} from '@omni/ai'
 import {
   createEmailAdapter,
   createMetaMessagingAdapter,
@@ -53,7 +61,7 @@ import { startLogCleanup } from './log-cleanup.ts'
 import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
-import { startTelegram } from './telegram.ts'
+import { sendRecoveredReplies, startTelegram } from './telegram.ts'
 import { cleanOldDeliveries, sendDelivery } from './webhooks.ts'
 
 const databaseUrl = env.DATABASE_URL
@@ -178,6 +186,10 @@ const deliveryCheck = setInterval(
 )
 
 console.info('worker started')
+// Telegram replies a restart cut short carry on, and go to the teammate's Telegram.
+void recoverAssistantRuns(['telegram'])
+  .then((done) => sendRecoveredReplies(db, done))
+  .catch((err) => console.warn('[telegram] cut-off replies not carried on:', err.message))
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
