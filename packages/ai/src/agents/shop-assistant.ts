@@ -62,8 +62,9 @@ import {
 import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
 import { saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
-import { AGENT_MEMORY_RULES, agentMemory } from '../agent-memory.ts'
+import { AGENT_MEMORY_RULES, assistantMemory } from '../agent-memory.ts'
 import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'
+import { connectorToolsets } from '../connectors.ts'
 import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
 import { describeInsights } from '../insights.ts'
@@ -86,6 +87,11 @@ export type AssistantContext = {
   role: string
   /** The agent they're talking to: the operations agent, or one the owner made (same tools, its own words). */
   agentKey?: string
+  /**
+   * Whether the shop's connected services are offered: in the app's chat, where their "ask first" cards are answered.
+   * Part of the request context (not passed per call) so a run picked up again after a restart still has them.
+   */
+  connectors?: boolean
 }
 
 type Ctx = { requestContext?: { get(key: string): unknown }; changeBatch?: string }
@@ -2019,20 +2025,23 @@ export function shopAssistant(database: Db = getDb()) {
       new CurrentTime(async () => (await getWorkspace(database)).timezone),
       new TokenLimiterProcessor({ limit: 64_000, trimMode: 'contiguous' }),
     ],
-    // What it keeps across chats and runs (one memory per agent per shop; see agent-memory.ts).
-    memory: agentMemory,
+    // Each chat's history, and the note it keeps across chats (one per agent per shop; see agent-memory.ts).
+    memory: assistantMemory,
     // A task list for longer jobs (task_write, task_update…), kept with the chat; the app shows it as a checklist.
     signals: [new TaskSignalProvider()],
     // Skills attached to the operations agent in the library (it also follows them in routines).
     // Plus built-in skills for the less common jobs, loaded only when one fits (assistant-skills.ts).
     skills: async ({ requestContext }) => [...ASSISTANT_SKILLS, ...(await playbookSkills(agentOf(requestContext)))],
-    // The shop's own connected services come in per request, so a template added in Settings works at once.
-    // The everyday tools; the rest come in through tool search (above) when a job needs them.
-    tools: async () => ({
+    // The everyday tools; the rest come in through tool search (above) when a job needs them. The shop's own tools
+    // and connected services are read per request, so one added in Settings works at once.
+    tools: async ({ requestContext }) => ({
       ...everydayTools,
       submitPlan,
       combine_lookups: codeMode.tool,
       ...(await ownerCustomTools(database)),
+      ...(requestContext.get('connectors')
+        ? Object.assign({}, ...Object.values(await connectorToolsets(agentOf(requestContext))))
+        : {}),
     }),
   })
 }

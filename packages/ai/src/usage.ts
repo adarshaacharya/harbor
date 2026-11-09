@@ -52,14 +52,24 @@ function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' | 'provi
   const c = run.context
   const conversationId = uuid(c.conversationId)
   const base = { conversationId, traceId: call.traceId ?? null, createdAt: call.at }
-  // Observational Memory's observer and reflector run inside the sales agent's turn but are memory upkeep.
-  if (call.entity && /observer|reflector/i.test(call.entity)) {
-    return { ...base, source: 'helpers', agent: 'observer' }
-  }
   const goal = c.goal as { id?: string } | undefined
   // Jobs and chats done by an agent the owner made count as its own, for its cost and monthly limit.
   const ownAgent = () =>
     typeof c.agentKey === 'string' && c.agentKey !== 'assistant' ? { agent: `agent.${c.agentKey}` } : {}
+  // Observational Memory's observer and reflector are memory upkeep: in an owner's chat they count as that chat's
+  // (the teammate's and the agent's), in customer chats as helpers.
+  if (call.entity && /observer|reflector/i.test(call.entity)) {
+    if (run.agent === 'shop-assistant') {
+      return {
+        ...base,
+        source: 'assistant',
+        userId: typeof c.userId === 'string' ? c.userId : null,
+        agent: 'observer',
+        ...ownAgent(),
+      }
+    }
+    return { ...base, source: 'helpers', agent: 'observer' }
+  }
   const sources: Record<string, () => { source: AiUsageSource; agent?: string } & Partial<AiUsageInsert>> = {
     'sales-agent': () => (goal?.id ? { source: 'follow_up', goalId: uuid(goal.id) } : { source: 'chat' }),
     'shop-assistant': () => ({

@@ -2,6 +2,7 @@ import { Memory } from '@mastra/memory'
 import { getDb, getWorkspace, requireShopId } from '@omni/db'
 import { z } from 'zod'
 import { helper } from './copilot.ts'
+import { shopModel } from './model.ts'
 
 /**
  * An agent's memory is one short Markdown note, like a MEMORY.md (as in Hermes and OpenClaw), that it keeps up to
@@ -20,21 +21,44 @@ export const AGENT_MEMORY_TEMPLATE = `## About you
 /** The longest a memory note may be, so every prompt that reads it stays small. */
 export const AGENT_MEMORY_MAX = 4000
 
+/** The note each agent keeps (Mastra working memory in template mode, one per agent per shop). */
+const AGENT_NOTE = { enabled: true, scope: 'resource', template: AGENT_MEMORY_TEMPLATE } as const
+
 /**
- * The working memory of the agents that work for the team (Mastra working memory in template mode, one per agent per
- * shop). Message history is off: chats are kept in our own tables, so Mastra stores only the note. Storage comes from
- * the Mastra instance the agent is registered on.
+ * The memory of agents working for the team in routines: the note only. A routine run is one job, not a chat, so it
+ * keeps no message history. Storage comes from the Mastra instance the agent is registered on.
  */
-export const agentMemory = new Memory({
+export const agentMemory = new Memory({ options: { lastMessages: false, workingMemory: AGENT_NOTE } })
+
+/**
+ * The memory of the owner's chats with an agent (the app's Ask chat, Telegram, outside agents over MCP): each chat is
+ * a Mastra thread holding its history, with the same note as routines (it's kept per agent, not per chat).
+ * Observational Memory turns older messages into short dated notes, so a long chat stays small and cheap; with it,
+ * history isn't capped at a fixed number of messages. New app chats get a short title from the shop's model.
+ */
+export const assistantMemory = new Memory({
   options: {
-    lastMessages: false,
-    workingMemory: { enabled: true, scope: 'resource', template: AGENT_MEMORY_TEMPLATE },
+    workingMemory: AGENT_NOTE,
+    generateTitle: {
+      model: shopModel,
+      instructions:
+        'Write a title of 2 to 6 words for this chat, in the language the user writes in. No quotes, no full stop.',
+    },
+    observationalMemory: {
+      model: shopModel,
+      // Owner chats carry big tool results (reports, query rows), so observe later than customer chats do.
+      // A note-taking model that fails leaves the messages unobserved for next time instead of stopping the reply.
+      observation: { messageTokens: 20_000, failurePolicy: 'continue', observeAttachments: false },
+      reflection: { failurePolicy: 'continue' },
+      // Marks long gaps ("2 days later"), so the agent knows when the owner comes back to an old chat.
+      temporalMarkers: true,
+    },
   },
 })
 
 /** One memory per agent per shop: the shop is part of the key, so shops never share or read each other's. */
 export const agentResource = (agentKey: string) => `shop:${requireShopId()}:agent:${agentKey}`
-/** Mastra wants a thread with each call; with message history off it only names the session. */
+/** A chat's (or a routine run's) thread under the agent's memory. */
 export const agentThread = (agentKey: string, session: string) => `${agentResource(agentKey)}:${session}`
 
 /** How the agent keeps its note. Safety is enforced after each run too (cleanAgentMemory). */

@@ -13,6 +13,7 @@ import {
   type agentMemory,
   agentResource,
   agentThread,
+  assistantMemory,
   cleanAgentMemory,
   lastMemoryTidy,
   readAgentMemory,
@@ -23,7 +24,6 @@ import {
 import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
-import { connectorToolsets } from './connectors.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
 import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
@@ -161,7 +161,10 @@ const STOP_WAIT_MS = 20_000
 export async function stopAi() {
   if (!instance) return
   await instance.shutdown({ drainTimeout: STOP_WAIT_MS })
-  await Promise.race([chatMemory.settled(), new Promise((done) => setTimeout(done, STOP_WAIT_MS))])
+  await Promise.race([
+    Promise.all([chatMemory.settled(), assistantMemory.settled()]),
+    new Promise((done) => setTimeout(done, STOP_WAIT_MS)),
+  ])
 }
 
 /**
@@ -523,16 +526,22 @@ export async function answerShopAssistant(
  * The memory an owner chat reads and writes: that agent's note in this shop, in a thread of the teammate's own, so
  * the runs it pauses (cards, plans) are theirs to answer and no one else's.
  */
-const memoryFor = (agentKey: string, userId: string, chat: string) => ({
-  thread: agentThread(agentKey, `chat:${userId}:${chat}`),
-  resource: agentResource(agentKey),
-})
+const chatThread = (agentKey: string, userId: string, chat: string) => agentThread(agentKey, `chat:${userId}:${chat}`)
+
+/** Chats outside the app have a fixed name, so no title is written for them. */
+const FIXED_TITLES: Record<string, string> = { telegram: 'Telegram', mcp: 'Outside agents', eval: 'Eval' }
+
+const memoryFor = (agentKey: string, userId: string, chat: string) => {
+  const id = chatThread(agentKey, userId, chat)
+  const title = FIXED_TITLES[chat]
+  return { thread: title ? { id, title } : id, resource: agentResource(agentKey) }
+}
 
 /** The same chat thread, as Mastra's run listings take it. */
-const threadOf = (agentKey: string, userId: string, chat: string) => {
-  const { thread, resource } = memoryFor(agentKey, userId, chat)
-  return { threadId: thread, resourceId: resource }
-}
+const threadOf = (agentKey: string, userId: string, chat: string) => ({
+  threadId: chatThread(agentKey, userId, chat),
+  resourceId: agentResource(agentKey),
+})
 
 export class NotYourRunError extends Error {
   constructor() {
@@ -549,7 +558,7 @@ async function assertOwnRuns(agentKey: string, userId: string, chat: string, run
   const { runs } = await getMastra()
     .getAgentById('shop-assistant')
     .listSuspendedRuns({ resourceId: agentResource(agentKey) })
-  const mine = memoryFor(agentKey, userId, chat).thread
+  const mine = chatThread(agentKey, userId, chat)
   for (const id of runIds) {
     const run = runs.find((r) => r.runId === id)
     if (run && run.threadId !== mine) throw new NotYourRunError()
@@ -591,6 +600,8 @@ export async function streamShopAssistantChat(
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
+  // The shop's connected services, whose "ask first" cards this chat answers.
+  requestContext.set('connectors', true)
   // Only the teammate whose chat paused a run may answer it.
   await assertOwnRuns(who.agentKey ?? 'assistant', who.userId, who.chat, [
     ...(resume ? [resume.runId] : []),
@@ -616,7 +627,6 @@ export async function streamShopAssistantChat(
       requestContext,
       maxSteps: 16,
       memory: memoryFor(who.agentKey ?? 'assistant', who.userId, who.chat),
-      toolsets: (await connectorToolsets(who.agentKey ?? 'assistant')) as never,
     },
   })
   return { stream, runId }
