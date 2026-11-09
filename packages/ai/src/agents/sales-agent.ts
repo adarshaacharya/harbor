@@ -37,6 +37,7 @@ import {
 import { FinalStepReminder } from '../guardrails/final-step.ts'
 import { LoopGuard } from '../guardrails/loop-guard.ts'
 import { ReplyGuard } from '../guardrails/reply-guard.ts'
+import { ToolResultCleaner } from '../guardrails/tool-results.ts'
 import { describeInsights } from '../insights.ts'
 import { memoryForPrompt } from '../memory.ts'
 import { resolveModel } from '../model.ts'
@@ -385,6 +386,8 @@ const salesConfig = {
   // could still overflow a smaller model. Trims the oldest messages, keeping a continuous recent stretch.
   // Checks each finished reply's prices and promises before it is sent; one retry, then the chat is handed over.
   outputProcessors: [
+    // Every tool result is cleaned of hidden characters before the model reads it.
+    new ToolResultCleaner(),
     new ReplyGuard(),
     new RegexFilterProcessor({ presets: ['secrets'], strategy: 'redact', phase: 'output' }),
   ],

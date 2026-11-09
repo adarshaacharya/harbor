@@ -67,6 +67,7 @@ import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../
 import { connectorToolsets } from '../connectors.ts'
 import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
+import { ToolResultCleaner } from '../guardrails/tool-results.ts'
 import { describeInsights } from '../insights.ts'
 import { jobQueue } from '../job-queue.ts'
 import { resolveModel } from '../model.ts'
@@ -2032,6 +2033,8 @@ export function shopAssistant(database: Db = getDb()) {
         .filter(Boolean)
         .join('\n')
     },
+    // Every tool result (a customer's words in a chat, a connector's answer) is cleaned of hidden characters.
+    outputProcessors: [new ToolResultCleaner()],
     // Files the owner attaches come as links to our storage; see owner-files.ts.
     model: async ({ requestContext }) =>
       opensOwnUploads(

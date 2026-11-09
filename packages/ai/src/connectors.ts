@@ -24,8 +24,6 @@ const SERVER = 'server'
 const TIMEOUT_MS = 45_000
 /** What the AI gets back from one call; longer results are cut. */
 const MAX_FOR_AI = 6_000
-/** Invisible characters that can smuggle instructions to the model (Unicode tags, zero-width, bidi overrides). */
-const HIDDEN = /[\u{E0000}-\u{E007F}​-‏‪-‮⁠-⁤﻿]/gu
 
 /**
  * Every request a connector makes: public https only, no redirects. Mastra blocks redirects on its own fetch
@@ -196,12 +194,11 @@ const slug = (name: string) =>
 /** A connector tool's name as the AI calls it, e.g. "google_sheets_append_row". */
 export const connectorToolKey = (connectorName: string, tool: string) => `${slug(connectorName)}_${tool}`
 
-/** Strips hidden characters and caps size: tool results are untrusted model input. */
+/** Caps an outside service's result for the model; hidden characters go in ToolResultCleaner, for every tool. */
 function clean(value: unknown): unknown {
-  const text = typeof value === 'string' ? value : JSON.stringify(value ?? null)
-  const safe = (text ?? '').replace(HIDDEN, '')
-  if (safe.length <= MAX_FOR_AI) return typeof value === 'string' ? safe : JSON.parse(safe)
-  return { result: safe.slice(0, MAX_FOR_AI), cut: true, note: 'The result was long and was cut.' }
+  const text = typeof value === 'string' ? value : (JSON.stringify(value ?? null) ?? '')
+  if (text.length <= MAX_FOR_AI) return value
+  return { result: text.slice(0, MAX_FOR_AI), cut: true, note: 'The result was long and was cut.' }
 }
 
 async function logCall(db: Db, connectorId: string, tool: string, started: number, error?: string) {
