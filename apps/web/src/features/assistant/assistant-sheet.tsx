@@ -19,9 +19,11 @@ import {
 } from 'lucide-react'
 import { type KeyboardEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Rich } from '@/components/rich-text'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -165,29 +167,42 @@ export function AssistantSheet() {
     }),
   )
   const { chatId, full } = panel
+  const onOpenChange = (open: boolean) => !open && panel.close()
+  const chat = chatId && (
+    <>
+      {full && (
+        <ChatList current={chatId} onOpen={(id) => panel.show(id)} onNew={() => panel.show(crypto.randomUUID())} />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
+        <SavedChat
+          key={chatId}
+          id={chatId}
+          panel={panel}
+          text={text}
+          setText={setText}
+          files={files}
+          setFiles={setFiles}
+        />
+      </div>
+    </>
+  )
+  // Bigger: a large window in the middle, the page dimmed around it, so it reads as focus and you keep your place.
+  if (full)
+    return (
+      <Dialog open={Boolean(chatId)} onOpenChange={onOpenChange}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex h-[min(90vh,72rem)] w-[min(90vw,110rem)] max-w-none flex-row gap-0 overflow-hidden p-0 sm:max-w-none"
+        >
+          {chat}
+        </DialogContent>
+      </Dialog>
+    )
   return (
-    <Sheet open={Boolean(chatId)} onOpenChange={(open) => !open && panel.close()}>
-      <SheetContent
-        showCloseButton={false}
-        className={cn('flex w-full flex-row gap-0 p-0', full ? 'sm:max-w-none' : 'sm:max-w-md')}
-      >
-        {full && chatId && (
-          <ChatList current={chatId} onOpen={(id) => panel.show(id)} onNew={() => panel.show(crypto.randomUUID())} />
-        )}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
-          {chatId && (
-            <SavedChat
-              key={chatId}
-              id={chatId}
-              panel={panel}
-              text={text}
-              setText={setText}
-              files={files}
-              setFiles={setFiles}
-            />
-          )}
-        </div>
+    <Sheet open={Boolean(chatId)} onOpenChange={onOpenChange}>
+      <SheetContent showCloseButton={false} className="flex w-full flex-row gap-0 p-0 sm:max-w-md">
+        {chat}
       </SheetContent>
     </Sheet>
   )
@@ -556,15 +571,34 @@ function HeaderButton({ label, ...props }: { label: string } & React.ComponentPr
 function useChats(current: string, onNew: () => void) {
   const queryClient = useQueryClient()
   const { data: chats = [] } = useQuery(assistantChatsQuery)
+  // Deleting asks first: a chat can't be brought back.
+  const [asking, setAsking] = useState<{ id: string; title: string }>()
   const remove = useMutation({
     mutationFn: deleteAssistantChat,
     onSuccess: (_, id) => {
       void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
+      setAsking(undefined)
       if (id === current) onNew()
     },
     onError: (err) => toast.error(err.message),
   })
-  return { chats, remove: (id: string) => remove.mutate(id) }
+  const confirm = (
+    <ConfirmDialog
+      open={Boolean(asking)}
+      onOpenChange={(open) => !open && setAsking(undefined)}
+      title="Delete this chat?"
+      desc={`“${asking?.title || 'Untitled chat'}” will be gone for good.`}
+      confirmText="Delete"
+      destructive
+      isLoading={remove.isPending}
+      handleConfirm={() => asking && remove.mutate(asking.id)}
+    />
+  )
+  return {
+    chats,
+    remove: (chat: { id: string; title: string }) => setAsking(chat),
+    confirm,
+  }
 }
 
 type ChatsProps = { current: string; onOpen: (id: string) => void; onNew: () => void }
@@ -595,41 +629,45 @@ function ChatRow({ chat, onRemove }: { chat: { title: string; updatedAt: string 
 
 /** Past chats behind the History button, in the side panel. */
 function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
-  const { chats, remove } = useChats(current, onNew)
+  const { chats, remove, confirm } = useChats(current, onNew)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={chats.length === 0}>
-        <HeaderButton label="History">
-          <History />
-        </HeaderButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">Your chats</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <div className="max-h-80 overflow-y-auto">
-          {chats.map((c) => (
-            <DropdownMenuItem
-              key={c.id}
-              onClick={() => onOpen(c.id)}
-              className={cn('group', c.id === current && 'bg-accent')}
-            >
-              <ChatRow chat={c} onRemove={() => remove(c.id)} />
-            </DropdownMenuItem>
-          ))}
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      {confirm}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild disabled={chats.length === 0}>
+          <HeaderButton label="History">
+            <History />
+          </HeaderButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuLabel className="text-xs text-muted-foreground">Your chats</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <div className="max-h-80 overflow-y-auto">
+            {chats.map((c) => (
+              <DropdownMenuItem
+                key={c.id}
+                onClick={() => onOpen(c.id)}
+                className={cn('group', c.id === current && 'bg-accent')}
+              >
+                <ChatRow chat={c} onRemove={() => remove(c)} />
+              </DropdownMenuItem>
+            ))}
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }
 
 /** Past chats as a column beside the conversation, in the big view. */
 function ChatList({ current, onOpen, onNew }: ChatsProps) {
-  const { chats, remove } = useChats(current, onNew)
+  const { chats, remove, confirm } = useChats(current, onNew)
   return (
     <nav aria-label="Your chats" className="hidden w-64 shrink-0 flex-col border-e sm:flex">
       <div className="flex h-12 shrink-0 items-center border-b px-4 text-xs font-medium text-muted-foreground">
         Your chats
       </div>
+      {confirm}
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {chats.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">No chats yet</p>}
         {chats.map((c) => (
@@ -646,7 +684,7 @@ function ChatList({ current, onOpen, onNew }: ChatsProps) {
               c.id === current && 'bg-accent',
             )}
           >
-            <ChatRow chat={c} onRemove={() => remove(c.id)} />
+            <ChatRow chat={c} onRemove={() => remove(c)} />
           </div>
         ))}
       </div>
