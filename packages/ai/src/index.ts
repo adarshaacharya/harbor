@@ -7,7 +7,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStore } from '@mastra/pg'
-import { getAgentCached, getDb } from '@omni/db'
+import { getAgentCached, getDb, requireShopId } from '@omni/db'
 import { env } from '@omni/env'
 import { type Channel, declinedBecause } from '@omni/shared'
 import {
@@ -532,10 +532,27 @@ const chatThread = (agentKey: string, userId: string, chat: string) => agentThre
 /** Chats outside the app have a fixed name, so no title is written for them. */
 const FIXED_TITLES: Record<string, string> = { telegram: 'Telegram', mcp: 'Outside agents', eval: 'Eval' }
 
+/**
+ * What an app chat's thread carries, so History lists a teammate's chats straight from memory (Mastra keeps its
+ * title and when it was last used).
+ */
+export type AppChatMeta = { kind: 'app'; shopId: string; userId: string; chatId: string; agentKey: string }
+
+const appChat = (agentKey: string, userId: string, chatId: string): AppChatMeta => ({
+  kind: 'app',
+  shopId: requireShopId(),
+  userId,
+  chatId,
+  agentKey,
+})
+
 const memoryFor = (agentKey: string, userId: string, chat: string) => {
   const id = chatThread(agentKey, userId, chat)
   const title = FIXED_TITLES[chat]
-  return { thread: title ? { id, title } : id, resource: agentResource(agentKey) }
+  return {
+    thread: title ? { id, title } : { id, metadata: appChat(agentKey, userId, chat) },
+    resource: agentResource(agentKey),
+  }
 }
 
 /** The same chat thread, as Mastra's run listings take it. */
@@ -545,6 +562,54 @@ const threadOf = (agentKey: string, userId: string, chat: string) => ({
 })
 
 type ChatOf = { userId: string; agentKey?: string; chat: string }
+
+/** A teammate's app chat, as History lists it. */
+export type AppChat = { id: string; agentKey: string; title: string; updatedAt: Date }
+
+/**
+ * App chats in this shop, last used first, from their memory threads: a teammate's own (`userId`), with one agent
+ * (`agentKey`), used before `before` or since `since`. Reads pages of threads until it has `limit`.
+ */
+export async function listAppChats(find: {
+  userId?: string
+  agentKey?: string
+  before?: Date
+  since?: Date
+  limit: number
+}): Promise<AppChat[]> {
+  const memory = await boundMemory()
+  const metadata: Partial<AppChatMeta> = { kind: 'app', shopId: requireShopId() }
+  if (find.userId) metadata.userId = find.userId
+  if (find.agentKey) metadata.agentKey = find.agentKey
+  const found: AppChat[] = []
+  for (let page = 0; found.length < find.limit; page++) {
+    const { threads, hasMore } = await memory.listThreads({
+      filter: { metadata },
+      orderBy: { field: 'updatedAt', direction: 'DESC' },
+      perPage: 100,
+      page,
+    })
+    for (const t of threads) {
+      const meta = t.metadata as AppChatMeta
+      const at = new Date(t.updatedAt)
+      if (find.since && at < find.since) return found
+      if (find.before && at >= find.before) continue
+      found.push({ id: meta.chatId, agentKey: meta.agentKey, title: t.title ?? '', updatedAt: at })
+      if (found.length === find.limit) break
+    }
+    if (!hasMore) break
+  }
+  return found
+}
+
+/** One of the teammate's app chats, by the id the app gave it; null if it isn't theirs (or doesn't exist). */
+export async function findAppChat(userId: string, chatId: string) {
+  const { threads } = await (await boundMemory()).listThreads({
+    filter: { metadata: { kind: 'app', shopId: requireShopId(), userId, chatId } },
+    perPage: 1,
+  })
+  return (threads[0]?.metadata as AppChatMeta | undefined) ?? null
+}
 
 /** A reply that carried on after a card is saved as a new message: shown joined, as it streamed. */
 const joinReplies = <M extends { role: string; parts: unknown[] }>(list: M[]) =>
@@ -556,10 +621,7 @@ const joinReplies = <M extends { role: string; parts: unknown[] }>(list: M[]) =>
     return all
   }, [])
 
-/**
- * An owner chat as the app shows it, read from its memory thread: cards and plans still waiting come back with
- * their buttons. Empty for a chat saved before chats lived in memory.
- */
+/** An owner chat as the app shows it, from its memory thread: cards and plans still waiting come back with their buttons. */
 export async function assistantChatMessages(who: ChatOf) {
   const memory = await boundMemory()
   const thread = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
@@ -568,13 +630,7 @@ export async function assistantChatMessages(who: ChatOf) {
   return joinReplies(toAISdkMessages(messages, { version: 'v7' }).filter((m) => m.role !== 'system'))
 }
 
-/** The chat's title, once Mastra has written one from its first question. */
-export async function assistantChatTitle(who: ChatOf) {
-  const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
-  return (await (await boundMemory()).getThreadById({ threadId }))?.title || null
-}
-
-/** Deletes a chat's memory thread with the chat. */
+/** Deletes a chat: its memory thread. */
 export async function forgetAssistantChat(who: ChatOf) {
   const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
   await (await boundMemory()).deleteThread(threadId)

@@ -33,8 +33,6 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
-  TestChatTurn,
-  TestToolMock,
   MessageChecks,
   ModelPrice,
   OnboardingState,
@@ -63,6 +61,8 @@ import type {
   ShopPage,
   SkillCheck,
   TemplateComponent,
+  TestChatTurn,
+  TestToolMock,
   VoiceProviderId,
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
@@ -1476,27 +1476,6 @@ export const notifications = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
-)
-
-/** A teammate's chats with the operations agent ("Ask your shop"), kept so they can pick one up again. Private. */
-export const assistantChats = pgTable(
-  'assistant_chats',
-  {
-    /** The chat id the app made (AI SDK useChat), so saving a turn is an upsert. */
-    id: text('id').primaryKey(),
-    shopId: shopId(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    /** Which agent the teammate is talking to: assistant, or one the owner made. */
-    agentKey: text('agent_key').notNull().default('assistant'),
-    /** The first question, shortened. */
-    title: text('title').notNull().default(''),
-    /** The chat as the app shows it (UI messages with their parts). */
-    messages: jsonb('messages').$type<unknown[]>().notNull().default([]),
-    ...timestamps,
-  },
-  (t) => [index('assistant_chats_user_idx').on(t.userId, t.updatedAt)],
 )
 
 /** WhatsApp templates, mirrored from Meta (the WhatsApp Business Account) by sync and status webhooks. */

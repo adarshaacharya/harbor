@@ -1,10 +1,11 @@
 import { zValidator } from '@hono/zod-validator'
 import {
   assistantChatMessages,
-  assistantChatTitle,
   decideWithJev,
   embedderFor,
+  findAppChat,
   forgetAssistantChat,
+  listAppChats,
   NotYourRunError,
   observeShopAssistantChat,
   putInSandbox,
@@ -30,7 +31,6 @@ import {
   aiSettings,
   aiUsageReport,
   and,
-  assistantChats,
   canRunJobs,
   clearAiLimitCache,
   clearAiSettingsCache,
@@ -760,23 +760,12 @@ export function aiRoutes({ db }: { db: Db }) {
     const user = c.get('user')
     const { id: chatId, trigger, agent, runId, resumeData } = c.req.valid('json')
     // The app sends only the newest message: the chat itself is in the assistant's memory.
-    const sent = c.req.valid('json').messages as UIMessage[]
+    const messages = c.req.valid('json').messages as UIMessage[]
     // Which agent: the one picked for a new chat, else the one this chat was started with.
-    const [saved] = chatId
-      ? await db
-          .select({ agentKey: assistantChats.agentKey, messages: assistantChats.messages })
-          .from(assistantChats)
-          .where(and(eq(assistantChats.id, chatId), eq(assistantChats.userId, user.id)))
-      : []
-    const agentKey = saved?.agentKey ?? agent ?? 'assistant'
+    const found = chatId ? await findAppChat(user.id, chatId) : null
+    const agentKey = found?.agentKey ?? agent ?? 'assistant'
     if (!(await canRunJobs(db, agentKey))) return c.json({ error: 'That agent isn’t available' }, 400)
     const who = { userId: user.id, userName: user.name, role: user.role, agentKey, chat: chatId ?? 'app' }
-    // A chat saved before chats lived in memory goes in whole once; memory keeps it from then on.
-    const earlier =
-      saved?.messages.length && !(await assistantChatMessages(who)).length
-        ? (saved.messages as UIMessage[]).filter((m) => !sent.some((s) => s.id === m.id))
-        : []
-    const messages = [...earlier, ...sent]
     // Attached files go into the sandbox first, so the AI finds them in data/inbox/.
     const attached = filesIn(messages)
     if (attached.length) {
@@ -811,26 +800,7 @@ export function aiRoutes({ db }: { db: Db }) {
       if (err instanceof NotYourRunError) return c.json({ error: err.message }, 409)
       throw err
     }
-    // History lists the teammate's chats from here: its title (the first question, until Mastra names it) and when
-    // it was last used. Only its owner can write or read it.
-    const save = async (title?: string | null, moved = false) => {
-      if (!chatId) return
-      const first = messages.find((m) => m.role === 'user')
-      const asked = (first ? turnsFrom([first])[0]?.content : '')?.replace(/\s+/g, ' ').slice(0, 80) ?? ''
-      await db
-        .insert(assistantChats)
-        .values({ id: chatId, userId: user.id, title: title || asked, agentKey })
-        .onConflictDoUpdate({
-          target: assistantChats.id,
-          set: { updatedAt: new Date(), ...(title ? { title } : {}), ...(moved ? { messages: [] } : {}) },
-          setWhere: eq(assistantChats.userId, user.id),
-        })
-        .catch((err) => console.warn('[assistant] chat not saved:', err instanceof Error ? err.message : err))
-    }
-    if (chatId) {
-      await save()
-      replying.set(chatId, { runId: reply.runId, userId: user.id, at: Date.now() })
-    }
+    if (chatId) replying.set(chatId, { runId: reply.runId, userId: user.id, at: Date.now() })
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({
         originalMessages: messages,
@@ -839,9 +809,6 @@ export function aiRoutes({ db }: { db: Db }) {
         onEnd: async ({ messages: all }) => {
           if (!chatId) return
           if (replying.get(chatId)?.runId === reply.runId) replying.delete(chatId)
-          // An old chat now in memory: its saved copy goes.
-          const moved = earlier.length > 0 && (await assistantChatMessages(who).catch(() => [])).length > 0
-          await save(await assistantChatTitle(who).catch(() => null), moved)
           remindIfAskWaits(db, { shopId, userId: user.id, agentKey, chatId, messages: all })
         },
       }),
@@ -882,41 +849,24 @@ export function aiRoutes({ db }: { db: Db }) {
     return c.body(null, 204)
   })
 
-  // The teammate's own assistant chats, newest first, for History.
+  // The teammate's own assistant chats, last used first, for History (from the assistant's memory).
   app.get('/assistant/chats', async (c) => {
-    const rows = await db
-      .select({
-        id: assistantChats.id,
-        title: assistantChats.title,
-        agentKey: assistantChats.agentKey,
-        updatedAt: assistantChats.updatedAt,
-      })
-      .from(assistantChats)
-      .where(eq(assistantChats.userId, c.get('user').id))
-      .orderBy(desc(assistantChats.updatedAt))
-      .limit(50)
-    return c.json(rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() })))
+    const chats = await listAppChats({ userId: c.get('user').id, limit: 50 })
+    return c.json(chats.map((r) => ({ ...r, title: r.title || 'New chat', updatedAt: r.updatedAt.toISOString() })))
   })
 
-  // A chat from the assistant's memory; one saved before chats lived there, as it was saved.
   app.get('/assistant/chats/:id', async (c) => {
     const user = c.get('user')
-    const [row] = await db
-      .select({ id: assistantChats.id, messages: assistantChats.messages, agentKey: assistantChats.agentKey })
-      .from(assistantChats)
-      .where(and(eq(assistantChats.id, c.req.param('id')), eq(assistantChats.userId, user.id)))
-    if (!row) return c.json({ error: 'Chat not found' }, 404)
-    const kept = await assistantChatMessages({ userId: user.id, agentKey: row.agentKey, chat: row.id })
-    return c.json({ ...row, messages: kept.length ? kept : row.messages })
+    const found = await findAppChat(user.id, c.req.param('id'))
+    if (!found) return c.json({ error: 'Chat not found' }, 404)
+    const messages = await assistantChatMessages({ userId: user.id, agentKey: found.agentKey, chat: found.chatId })
+    return c.json({ id: found.chatId, agentKey: found.agentKey, messages })
   })
 
   app.delete('/assistant/chats/:id', async (c) => {
     const user = c.get('user')
-    const [row] = await db
-      .delete(assistantChats)
-      .where(and(eq(assistantChats.id, c.req.param('id')), eq(assistantChats.userId, user.id)))
-      .returning({ id: assistantChats.id, agentKey: assistantChats.agentKey })
-    if (row) await forgetAssistantChat({ userId: user.id, agentKey: row.agentKey, chat: row.id })
+    const found = await findAppChat(user.id, c.req.param('id'))
+    if (found) await forgetAssistantChat({ userId: user.id, agentKey: found.agentKey, chat: found.chatId })
     return c.body(null, 204)
   })
 

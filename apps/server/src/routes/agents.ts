@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { addRoutineFromTemplate, agentNote, agentPrompt, findTemplate, proposeSetup } from '@omni/ai'
+import { addRoutineFromTemplate, agentNote, agentPrompt, findTemplate, listAppChats, proposeSetup } from '@omni/ai'
 import {
   type AgentRow,
   agentSpend,
@@ -44,6 +44,8 @@ const CHANNEL_NAMES: Record<(typeof CHANNELS)[number], string> = {
   email: 'Email',
   widget: 'Website chat',
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Each AI activity as a few words before its summary. */
 const DID: Record<AiActivityKind, string> = {
@@ -104,10 +106,9 @@ export function agentRoutes({ db }: { db: Db }) {
     } else {
       // The viewer's own chats with it (teammates' questions are theirs) and the routines it ran.
       const [chats, runs] = await Promise.all([
-        db.execute<{ id: string; at: Date; title: string }>(sql`
-          select id, updated_at as at, title from assistant_chats
-          where user_id = ${userId} and agent_key = ${id} ${older(sql`updated_at`)}
-          order by updated_at desc limit ${take}`),
+        listAppChats({ userId, agentKey: id, before: before ? new Date(before) : undefined, limit: take }).then(
+          (list) => ({ rows: list.map((r) => ({ id: r.id, at: r.updatedAt, title: r.title })) }),
+        ),
         db.execute<{ id: string; at: Date; name: string; status: string; error: string | null }>(sql`
           select r.id, r.started_at as at, ro.name, r.status, r.error
           from routine_runs r join routines ro on ro.id = r.routine_id
@@ -137,7 +138,7 @@ export function agentRoutes({ db }: { db: Db }) {
 
   app.get('/', can('read', 'Workspace'), async (c) => {
     const week = sql`created_at > now() - interval '7 days'`
-    const [channels, sales, waiting, assistant, jobs, runs, chats] = await Promise.all([
+    const [channels, sales, waiting, assistant, jobs, runs, teamChats] = await Promise.all([
       db.execute(sql`select distinct channel from inboxes where ai_enabled`),
       db.execute(sql`select
         count(*) filter (where kind in ('replied', 'nudged'))::int as replies,
@@ -160,9 +161,11 @@ export function agentRoutes({ db }: { db: Db }) {
         count(*) filter (where r.status = 'failed')::int as failed
         from routine_runs r join routines ro on ro.id = r.routine_id
         where r.started_at > now() - interval '7 days' group by ro.agent_key`),
-      db.execute<{ agent_key: string; n: number }>(sql`select agent_key, count(*)::int as n from assistant_chats
-        where updated_at > now() - interval '7 days' group by agent_key`),
+      // Chats with the team's agents in the last 15 days (the chart), from the assistant's memory.
+      listAppChats({ since: new Date(Date.now() - 15 * DAY_MS), limit: 10_000 }),
     ])
+    const weekAgo = new Date(Date.now() - 7 * DAY_MS)
+    const chatsThisWeek = (key: string) => teamChats.filter((c) => c.agentKey === key && c.updatedAt > weekAgo).length
     // Channel types, not account names: "WhatsApp, Website chat".
     const names = CHANNELS.filter((ch) => channels.rows.some((r) => (r as { channel: string }).channel === ch)).map(
       (ch) => CHANNEL_NAMES[ch],
@@ -177,7 +180,7 @@ export function agentRoutes({ db }: { db: Db }) {
     const { timezone: tz } = await getWorkspace(db)
     const today = sql`(now() at time zone ${tz})::date`
     const localDay = (col: ReturnType<typeof sql>) => sql`to_char((${col} at time zone ${tz})::date, 'YYYY-MM-DD')`
-    const [dayRows, salesDays, runDays, chatDays, busy] = await Promise.all([
+    const [dayRows, salesDays, runDays, busy] = await Promise.all([
       db.execute<{ day: string }>(
         sql`select to_char(d::date, 'YYYY-MM-DD') as day from generate_series(${today} - 13, ${today}, '1 day') d`,
       ),
@@ -192,9 +195,6 @@ export function agentRoutes({ db }: { db: Db }) {
           count(*) filter (where r.status = 'failed')::int as failed
         from routine_runs r join routines ro on ro.id = r.routine_id
         where r.started_at > now() - interval '15 days' group by 1, 2`),
-      db.execute<{ agent_key: string; day: string; chats: number }>(sql`
-        select agent_key, ${localDay(sql`updated_at`)} as day, count(*)::int as chats
-        from assistant_chats where updated_at > now() - interval '15 days' group by 1, 2`),
       // Working now: the sales agent did something in the last 2 minutes; a job of an agent is running.
       db.execute<{ agent_key: string }>(sql`
         select 'sales' as agent_key where exists (select 1 from ai_activity where created_at > now() - interval '2 minutes')
@@ -202,12 +202,15 @@ export function agentRoutes({ db }: { db: Db }) {
         where r.status = 'running' and r.started_at > now() - interval '15 minutes'`),
     ])
     const days = dayRows.rows.map((r) => r.day)
+    // A chat's day in the shop's time zone, as YYYY-MM-DD.
+    const dayIn = (at: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
     const isBusy = (key: string) => busy.rows.some((r) => r.agent_key === key)
     const teamDays = (key: string) =>
       days.map((date) => {
         const run = runDays.rows.find((r) => r.agent_key === key && r.day === date)
-        const chat = chatDays.rows.find((r) => r.agent_key === key && r.day === date)
-        return { date, values: { done: run?.done ?? 0, failed: run?.failed ?? 0, chats: chat?.chats ?? 0 } }
+        const chats = teamChats.filter((c) => c.agentKey === key && dayIn(c.updatedAt) === date).length
+        return { date, values: { done: run?.done ?? 0, failed: run?.failed ?? 0, chats } }
       })
     const rows = await getAgents(db)
     const own = (r: AgentRow) => {
@@ -228,7 +231,7 @@ export function agentRoutes({ db }: { db: Db }) {
     // Agents that work for the team (the operations agent and any the owner made): chats with them and their jobs.
     const forTeam = async (r: AgentRow): Promise<AgentSummary> => {
       const builtIn = r.key === 'assistant'
-      const asked = builtIn ? n(assistant.rows) : (by(chats.rows, r.key)?.n ?? 0)
+      const asked = builtIn ? n(assistant.rows) : chatsThisWeek(r.key)
       const ran = by(runs.rows, r.key)
       const jobsOn = by(jobs.rows, r.key)?.on_count ?? 0
       const failed = ran?.failed ?? 0
