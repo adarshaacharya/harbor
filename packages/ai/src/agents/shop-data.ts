@@ -18,6 +18,11 @@ export const queryShopData = createTool({
   inputSchema: z.object({
     sql: z.string().min(8).max(4000).describe('One Postgres SELECT (or WITH … SELECT), no semicolon'),
   }),
+  outputSchema: z.union([
+    z.object({ ok: z.literal(true), rows: z.array(z.record(z.string(), z.unknown())), truncated: z.boolean() }),
+    z.object({ ok: z.literal(false), error: z.string() }),
+  ]),
+  outputValidation: 'warn',
   execute: async ({ sql }) => {
     try {
       return { ok: true as const, ...(await runAnalystQuery(getDb(), sql)) }

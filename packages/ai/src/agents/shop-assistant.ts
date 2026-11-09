@@ -111,6 +111,17 @@ const shopStats = createTool({
   description:
     'Chats, AI share, orders and sales for the last N days, the chats waiting right now, and the best sellers.',
   inputSchema: z.object({ days: z.number().int().min(1).max(365).default(7) }),
+  outputSchema: z.object({
+    days: z.number(),
+    chats: z.number(),
+    handledByAiAlone: z.number(),
+    waitingForReplyNow: z.number(),
+    orders: z.record(z.string(), z.number()).describe('Order count by status'),
+    sales: z.string().describe('Sales total with currency, e.g. "NPR 24,600"'),
+    bestSellers: z.array(z.object({ name: z.string(), qty: z.number() })),
+    links: z.object({ reports: z.string(), waitingChats: z.string() }),
+  }),
+  outputValidation: 'warn',
   execute: async ({ days }) => {
     const since = sql`now() - make_interval(days => ${days})`
     const [chat] = await rows<{ chats: number; ai_alone: number }>(sql`
@@ -155,6 +166,19 @@ const findOrders = createTool({
     customer: z.string().max(80).optional(),
     limit: z.number().int().min(1).max(20).default(10),
   }),
+  outputSchema: z.array(
+    z.object({
+      number: z.number(),
+      status: z.string(),
+      payment: z.string(),
+      total: z.string().describe('With currency, e.g. "NPR 7,200"'),
+      customer: z.string().nullable(),
+      items: z.array(z.string()).describe('e.g. "3 × Kurta (M)"'),
+      placed: z.string().describe('YYYY-MM-DD HH:MM'),
+      link: z.string(),
+    }),
+  ),
+  outputValidation: 'warn',
   execute: async ({ status, number, customer, limit }) => {
     const found = await listOrders(db(), { status, limit: number || customer ? 100 : limit })
     const q = customer?.toLowerCase()
@@ -203,6 +227,20 @@ const findCustomers = createTool({
     group: z.enum(GROUPS).optional(),
     sort: z.enum(['spent', 'recent', 'due']).optional().describe('Default: most spent first'),
   }),
+  outputSchema: z.array(
+    z.object({
+      name: z.string().nullable(),
+      phone: z.string().nullable(),
+      stage: z.string().nullable(),
+      vip: z.boolean().nullable(),
+      orders: z.number().nullable(),
+      spent: z.number().nullable().describe('Total spent, in the shop currency'),
+      lastOrder: z.string().nullable().describe('YYYY-MM-DD'),
+      nextDue: z.string().nullable().describe('YYYY-MM-DD'),
+      chat: z.string().nullable(),
+    }),
+  ),
+  outputValidation: 'warn',
   execute: async ({ query, group, sort = 'spent' }) => {
     const pattern = query ? `%${query.replace(/[%_\\]/g, '\\$&')}%` : null
     const order = {
@@ -237,16 +275,26 @@ const customerInsightsTool = createTool({
     'How one customer buys: stage, VIP, orders and spend, buying rhythm and when they are due next, favourite ' +
     'products and sizes, payment habits. Find them by name or phone.',
   inputSchema: z.object({ query: z.string().min(1).max(80).describe('Name or phone') }),
+  outputSchema: z.union([
+    z.object({ found: z.literal(false) }),
+    z.object({
+      found: z.literal(true),
+      name: z.string().nullable(),
+      chat: z.string().nullable(),
+      insights: z.string().describe('Plain-words summary of how they buy'),
+    }),
+  ]),
+  outputValidation: 'warn',
   execute: async ({ query }) => {
     const pattern = `%${query.replace(/[%_\\]/g, '\\$&')}%`
     const [match] = await rows<{ id: string; name: string | null; chat: string | null }>(sql`
       select c.id, c.name, ${chatOf} as chat from contacts c
       where c.name ilike ${pattern} or c.phone ilike ${pattern}
       order by (select max(cv.last_message_at) from conversations cv where cv.contact_id = c.id) desc nulls last limit 1`)
-    if (!match) return { found: false }
+    if (!match) return { found: false as const }
     const insights = await getCustomerInsights(db(), match.id)
     return {
-      found: true,
+      found: true as const,
       name: match.name,
       chat: match.chat,
       insights: insights ? describeInsights(insights) : 'Not worked out yet; try again in a few minutes.',
@@ -261,6 +309,8 @@ const whoToMessage = createTool({
     'order, customers due to order this week, new buyers to thank, and recent window shoppers. Skips customers ' +
     'who opted out or that the AI is already following up.',
   inputSchema: z.object({}),
+  outputSchema: z.array(z.object({ name: z.string(), reason: z.string(), chat: z.string().nullable() })),
+  outputValidation: 'warn',
   execute: async () => {
     const found = await rows<{
       name: string | null
@@ -318,6 +368,15 @@ const findChats = createTool({
     filter: z.enum(['waiting', 'unassigned', 'handed-over', 'mine', 'recent']),
     limit: z.number().int().min(1).max(15).default(8),
   }),
+  outputSchema: z.array(
+    z.object({
+      customer: z.string(),
+      last: z.string().nullable().describe('Last message, first 120 characters'),
+      at: z.string().nullable().describe('YYYY-MM-DD HH:MM'),
+      link: z.string(),
+    }),
+  ),
+  outputValidation: 'warn',
   execute: async ({ filter, limit }, context) => {
     const me = who(context).id
     const where =
@@ -344,6 +403,16 @@ const stockLevels = createTool({
   id: 'stock-levels',
   description: 'Stock and price of products and variants, optionally only those running low (5 or fewer).',
   inputSchema: z.object({ query: z.string().max(80).optional(), lowOnly: z.boolean().default(false) }),
+  outputSchema: z.array(
+    z.object({
+      variantId: z.string(),
+      product: z.string(),
+      variant: z.string(),
+      stock: z.number(),
+      price: z.string().describe('With currency, e.g. "NPR 2400.00"'),
+    }),
+  ),
+  outputValidation: 'warn',
   execute: async ({ query, lowOnly }) => {
     const pattern = query ? `%${query.replace(/[%_\\]/g, '\\$&')}%` : '%'
     return rows<{ variantId: string; product: string; variant: string; stock: number; price: string }>(sql`
@@ -1342,6 +1411,10 @@ const recentChangesTool = createTool({
     'The latest changes to prices, stock, product details and the shop page (last 7 days, newest first), each with ' +
     'its batchId: one approval or one save is one batch. Use it to find what to undo.',
   inputSchema: z.object({}),
+  outputSchema: z.array(
+    z.object({ batchId: z.string(), what: z.string(), by: z.string(), via: z.string(), at: z.string() }),
+  ),
+  outputValidation: 'warn',
   execute: async () =>
     (await recentChanges(db())).map((c) => ({
       batchId: c.batchId,
