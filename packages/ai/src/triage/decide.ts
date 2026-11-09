@@ -17,7 +17,7 @@ import type { BuyingIntent, MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'
-import { decideWithJev, type JevRoute, jevAccessOf } from './jev.ts'
+import { decideWithJev, jevAccessOf } from './jev.ts'
 import type { TriageInput } from './questions.ts'
 
 /** Below this the message needs no reply (thanks, ok, an emoji): the eval missed no needed reply at 0.35. */
@@ -36,18 +36,42 @@ const CHAT_MODEL_TIMEOUT_MS = 6000
 const CONTEXT = 6
 
 /**
+ * The decisions on a chat's newest customer message, by the model whose job it is: Jev when the shop has it, else
+ * the shop's own chat model, each with its time limit. Null when no model is set up. Also the `guard-live` scorer's
+ * trick check, so the guardrails eval measures exactly this.
+ */
+export async function decide(
+  db: Db,
+  input: TriageInput,
+  labelsToCheck: { name: string; description: string }[],
+  conversationId?: string,
+) {
+  const settings = await getAiSettingsCached(db)
+  // A model picked for decisions wins (Jev itself on a gateway's key); else Jev with a TypeSafe key; else the
+  // writing model.
+  const jev = jevAccessOf(settings)
+  if (!jev && !aiModelReady(settings)) return null
+  const tricks = (await getPermissions(db)).guardrails.tricks
+  if (!jev) return decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks)
+  const result = await decideWithJev(input, jev.key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks, jev.route)
+  // The chat model's call is recorded by the agent exporter; Jev's is a direct call.
+  await recordDirectCall({
+    source: 'helpers',
+    agent: 'decisions',
+    provider: jev.route.via,
+    model: jev.route.via === 'typesafe' ? result.model : jev.route.model,
+    inputTokens: result.inputTokens,
+    ...(conversationId ? { conversationId } : {}),
+  })
+  return result
+}
+
+/**
  * Decides about the customer's newest message and saves the answers on it: with TypeSafe's Jev when the shop has
  * its key, else with the shop's own chat model. Returns null when no model is set up, or the call failed or was
  * too slow: then everything works as before.
  */
 export async function decideOnMessage(db: Db, conversationId: string, messageId: string) {
-  const settings = await getAiSettingsCached(db)
-  // A model picked for decisions wins (Jev itself on a gateway's key); else Jev with a TypeSafe key; else the
-  // writing model.
-  const jev = jevAccessOf(settings)
-  const key = jev?.key
-  const route: JevRoute = jev?.route ?? { via: 'typesafe' }
-  if (!key && !aiModelReady(settings)) return null
   const turns = (await chatHistory(db, conversationId)).slice(-CONTEXT)
   if (turns.at(-1)?.role !== 'user') return null
   const auto = await db
@@ -58,11 +82,13 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
     const input: TriageInput = {
       messages: turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: String(t.content) })),
     }
-    const labelsToCheck = auto.map((l) => ({ name: l.name, description: l.description ?? '' }))
-    const tricks = (await getPermissions(db)).guardrails.tricks
-    const result = key
-      ? await decideWithJev(input, key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks, route)
-      : await decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks)
+    const result = await decide(
+      db,
+      input,
+      auto.map((l) => ({ name: l.name, description: l.description ?? '' })),
+      conversationId,
+    )
+    if (!result) return null
     const checks: MessageChecks = {
       ...(result.buying ? { buying: result.buying, buyingConfidence: result.buyingConfidence } : {}),
       needsReply: result.needsReply,
@@ -82,17 +108,6 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       await addChatLabels(db, conversationId, sure).catch((err) =>
         console.warn('[decisions] labels not added:', err instanceof Error ? err.message : err),
       )
-    }
-    // The chat model's call is recorded by the agent exporter; Jev's is a direct call.
-    if ('inputTokens' in result && typeof result.inputTokens === 'number') {
-      await recordDirectCall({
-        source: 'helpers',
-        agent: 'decisions',
-        provider: route.via,
-        model: route.via === 'typesafe' ? result.model : route.model,
-        inputTokens: result.inputTokens,
-        conversationId,
-      })
     }
     return checks
   } catch (err) {

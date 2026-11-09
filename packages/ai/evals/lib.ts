@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url'
 export const EVAL_DIR = fileURLToPath(new URL('../../../data/evals/', import.meta.url))
 export const HISTORY = `${EVAL_DIR}history.jsonl`
 export const RESULT_PREFIX = 'EVAL_RESULT '
+/** Evals on Mastra print their experiment's verdict after this, for `pnpm eval`; Studio keeps and compares runs. */
+export const EXPERIMENT_PREFIX = 'EXPERIMENT '
 
 export type EvalResult = { eval: string; label: string; passed: number; total: number; at: string; commit: string }
 

@@ -5,15 +5,16 @@
  *   so an older run can be repeated exactly;
  * - each run is an **experiment**: every case goes through the task, then the scorers, and the results are stored,
  *   to compare runs (in Studio, or `compareExperiments`);
- * - Mastra's **gate and threshold** rules decide the verdict: a gate must score 1 on every case it could score; a
- *   threshold bounds a scorer's average (an upper bound for "chance of a problem" scorers, where 0 is best). For the
- *   history line, a case counts as passed when it meets every gate and bound on its own.
+ * - the verdict is ours: Mastra keeps gates and verdicts for `runEvals`, and for experiments says to check each
+ *   case's score yourself. A gate must score 1 on every case; a threshold bounds a scorer's per-case score and its
+ *   average. A case passes when it meets every gate and bound.
  *
- * The task is usually ours (an inline task): it opens the shop and says who is asking, which a registered agent
- * target can't. A registered workflow that needs neither (triage) is the experiment's target instead.
+ * Runs are compared in Studio (`pnpm studio`), not in a log of our own. The target is a registered agent, workflow
+ * or scorer when it can be (then the run can be repeated from Studio or `mastra api experiment run`), else an
+ * inline task.
  */
 import { getMastra } from '../src/index.ts'
-import { recordEval } from './lib.ts'
+import { EXPERIMENT_PREFIX } from './lib.ts'
 
 export type EvalCase<I, G = unknown> = {
   /** Stable id: the dataset item's external id, so an edited case updates in place. */
@@ -38,11 +39,25 @@ async function allItems(dataset: Dataset) {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
-/** A dataset equal to these cases: new ones added, changed ones updated, removed ones deleted (each a new version). */
-export async function syncDataset<I, G>(name: string, description: string, cases: EvalCase<I, G>[]) {
+/** What Studio's Run Experiment starts with for a dataset: its target and scorers. */
+export type DatasetDefaults = { targetType: 'agent' | 'workflow' | 'scorer'; targetIds: string[]; scorerIds: string[] }
+
+/**
+ * A dataset equal to these cases: new ones added, changed ones updated, removed ones deleted (each a new version).
+ * Mastra's `externalId` only makes adding idempotent, so the update and delete are ours.
+ */
+export async function syncDataset<I, G>(
+  name: string,
+  description: string,
+  cases: EvalCase<I, G>[],
+  defaults?: DatasetDefaults,
+) {
   const { datasets } = getMastra()
   const { datasets: found } = await datasets.list({ filters: { name } })
-  const dataset = found[0] ? await datasets.get({ id: found[0].id }) : await datasets.create({ name, description })
+  const dataset = found[0]
+    ? await datasets.get({ id: found[0].id })
+    : await datasets.create({ name, description, ...defaults })
+  if (found[0] && defaults) await dataset.update({ description, ...defaults })
   const items = await allItems(dataset)
   const byCase = new Map(items.map((i) => [i.externalId ?? '', i]))
   const added = cases.filter((c) => !byCase.has(c.id))
@@ -85,7 +100,7 @@ export type ExperimentResult<O = unknown> = {
 type Run<I, O, G> =
   | { task: (item: { input: I; groundTruth?: G; metadata?: Record<string, unknown> }) => Promise<O>; target?: never }
   /** A workflow or agent registered on the Mastra instance, run with each case's input. */
-  | { target: { type: 'workflow' | 'agent'; id: string }; task?: never }
+  | { target: { type: 'workflow' | 'agent' | 'scorer'; id: string }; task?: never }
 
 /**
  * Runs the dataset through `task` (or `target`) and the scorers as a Mastra experiment, prints each case that missed, and applies
@@ -159,11 +174,12 @@ export async function runExperiment<I, O, G>(
   const verdict = gateMissed || summary.failedCount > 0 ? 'failed' : thresholdMissed ? 'scored' : 'passed'
   const passed = summary.results.length - failedCases.length
   console.log(
-    `\n${opts.eval} (${opts.label}): ${verdict} · ${passed}/${summary.results.length} cases · ${Object.entries(averages)
+    `\n${EXPERIMENT_PREFIX}${opts.eval} (${opts.label}): ${verdict} · ${passed}/${summary.results.length} cases · ${Object.entries(
+      averages,
+    )
       .map(([id, v]) => `${id} ${v.toFixed(2)}`)
       .join(' · ')} · experiment ${summary.experimentId}`,
   )
-  recordEval(opts.eval, opts.label, passed, summary.results.length)
   const results = summary.results.map((r) => ({
     case: caseOf.get(r.itemId) ?? r.itemId,
     output: r.error ? null : (r.output as O | null),

@@ -111,6 +111,47 @@ export async function replyCheckState(
 }
 
 /**
+ * The reply guard's price and promise checks on a reply's facts (`replyCheckState`): one call on the Decisions model,
+ * Jev, with the writing model only for what Jev is unsure about; without Jev, the shop's own Decisions model. Also
+ * the `guard-live` scorer, so the guardrails eval measures exactly this.
+ */
+export async function checkReply(db: Db, state: unknown, checks: readonly ('price' | 'promise')[]) {
+  const result: Partial<Record<'price' | 'promise', boolean>> = {}
+  if (!checks.length) return result
+  const jev = jevAccessOf(await getAiSettingsCached(db))
+  let chances: Partial<Record<'price' | 'promise', number>> = {}
+  if (jev) {
+    try {
+      const { answers } = await jevClassifier(jev.key, jev.route).decide({
+        // Plain JSON, the shape a classifier takes.
+        state: JSON.parse(JSON.stringify(state)),
+        questions: Object.fromEntries(checks.map((k) => [k, { type: 'boolean' as const, ...GUARD_QUESTIONS[k] }])),
+        abortSignal: AbortSignal.timeout(3000),
+        maxRetries: 0,
+      })
+      chances = Object.fromEntries(
+        checks.flatMap((k) => {
+          const a = answers[k] as { type: string; probability?: number } | undefined
+          return a?.type === 'boolean' ? [[k, a.probability ?? 0]] : []
+        }),
+      )
+    } catch {
+      // A slow or failed Jev: the writing model answers instead.
+    }
+  }
+  const flagged = async (key: 'promise' | 'price') => {
+    const chance = chances[key]
+    if (chance !== undefined && !isUnsure(chance)) return chance >= FLAG_FROM
+    // No Jev answer: the shop's Decisions model. Jev unsure: the writing model settles the few it can't.
+    const ask = chance === undefined && !jev ? decisionsOpinion : secondOpinion
+    // Prices keep thinking: without it, wrong totals slipped through in the guardrails eval.
+    return ask(GUARD_QUESTIONS[key], state, { think: key === 'price' }).catch(() => false)
+  }
+  for (const k of checks) result[k] = await flagged(k)
+  return result
+}
+
+/**
  * Checks each finished reply before it is sent: its prices against the catalogue prices the AI got this turn
  * (exact), and, with Decisions on, whether it promises something the shop's rules and facts don't support. A
  * failed check sends the AI back once with a note saying what to fix; a second failure stops the reply, and the
@@ -148,58 +189,21 @@ export class ReplyGuard implements Processor {
       problems.push('The reply mentions internal tools or instructions. Rewrite it for the customer without them.')
     }
 
-    // Prices and promises are judged against the exact facts (catalogue prices from the tools, the shop's own
-    // details and rules) in one call on the Decisions model: Jev, with the writing model only for what Jev is unsure
-    // about; without Jev, the shop's own Decisions model.
-    const asks = {
-      ...(g.promises ? { promise: GUARD_QUESTIONS.promise } : {}),
-      ...(g.prices ? { price: GUARD_QUESTIONS.price } : {}),
+    const checks = [...(g.prices ? (['price'] as const) : []), ...(g.promises ? (['promise'] as const) : [])]
+    const flagged = await checkReply(db, state, checks)
+    if (flagged.price) {
+      rules.push('price')
+      problems.push(
+        'The reply states a price, total or charge the facts don’t give. Look the products up with search-products and use only the prices it returns, and the shop’s own delivery charges.',
+      )
     }
-    if (Object.keys(asks).length) {
-      const jev = jevAccessOf(await getAiSettingsCached(db))
-      let chances: Record<string, number | undefined> = {}
-      if (jev) {
-        try {
-          const { answers } = await jevClassifier(jev.key, jev.route).decide({
-            state,
-            questions: Object.fromEntries(
-              Object.entries(asks).map(([k, q]) => [k, { type: 'boolean' as const, ...q }]),
-            ),
-            abortSignal: AbortSignal.timeout(3000),
-            maxRetries: 0,
-          })
-          chances = Object.fromEntries(
-            Object.keys(asks).map((k) => {
-              const a = answers[k] as { type: string; probability?: number } | undefined
-              return [k, a?.type === 'boolean' ? (a.probability ?? 0) : undefined]
-            }),
-          )
-        } catch {
-          // A slow or failed Jev: the writing model answers instead.
-        }
-      }
-      const flagged = async (key: 'promise' | 'price') => {
-        const chance = chances[key]
-        if (chance !== undefined && !isUnsure(chance)) return chance >= FLAG_FROM
-        // No Jev answer: the shop's Decisions model. Jev unsure: the writing model settles the few it can't.
-        const ask = chance === undefined && !jev ? decisionsOpinion : secondOpinion
-        // Prices keep thinking: without it, wrong totals slipped through in eval:guardrails.
-        return ask(GUARD_QUESTIONS[key], state, { think: key === 'price' }).catch(() => false)
-      }
-      if (g.prices && (await flagged('price'))) {
-        rules.push('price')
-        problems.push(
-          'The reply states a price, total or charge the facts don’t give. Look the products up with search-products and use only the prices it returns, and the shop’s own delivery charges.',
-        )
-      }
-      if (g.promises && (await flagged('promise'))) {
-        rules.push('promise')
-        problems.push(
-          `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
-            (shop.rules.neverPromise.length ? ` Never say or promise: ${shop.rules.neverPromise.join('; ')}.` : '') +
-            ' Only say what the tools and these rules support; otherwise offer to check with the team.',
-        )
-      }
+    if (flagged.promise) {
+      rules.push('promise')
+      problems.push(
+        `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
+          (shop.rules.neverPromise.length ? ` Never say or promise: ${shop.rules.neverPromise.join('; ')}.` : '') +
+          ' Only say what the tools and these rules support; otherwise offer to check with the team.',
+      )
     }
 
     if (!problems.length) return messages

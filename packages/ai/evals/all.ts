@@ -9,7 +9,7 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { EVAL_DIR, type EvalResult, HISTORY, RESULT_PREFIX } from './lib.ts'
+import { EVAL_DIR, type EvalResult, EXPERIMENT_PREFIX, HISTORY, RESULT_PREFIX } from './lib.ts'
 
 /** Cheapest and quickest first. `triage` and `guardrails` compare models, so they take longest. */
 const EVALS = [
@@ -56,7 +56,7 @@ mkdirSync(logs, { recursive: true })
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 
 function run(name: string, args: string[]) {
-  return new Promise<{ code: number; results: EvalResult[]; ms: number }>((resolve) => {
+  return new Promise<{ code: number; results: EvalResult[]; experiments: string[]; ms: number }>((resolve) => {
     const started = Date.now()
     let output = ''
     const child = spawn('npx', ['tsx', '--env-file-if-exists=../../.env', `evals/${name}/run.ts`, ...args], {
@@ -77,7 +77,11 @@ function run(name: string, args: string[]) {
         .split('\n')
         .filter((l) => l.startsWith(RESULT_PREFIX))
         .map((l) => JSON.parse(l.slice(RESULT_PREFIX.length)) as EvalResult)
-      resolve({ code: code ?? 1, results, ms: Date.now() - started })
+      const experiments = output
+        .split('\n')
+        .filter((l) => l.startsWith(EXPERIMENT_PREFIX))
+        .map((l) => l.slice(EXPERIMENT_PREFIX.length))
+      resolve({ code: code ?? 1, results, experiments, ms: Date.now() - started })
     })
   })
 }
@@ -86,10 +90,12 @@ const pct = (r: { passed: number; total: number }) => (r.total ? Math.round((100
 let worse = 0
 for (const { name, args } of toRun) {
   if (!live) process.stdout.write(`${name.padEnd(11)} running…`)
-  const { code, results, ms } = await run(name, args)
+  const { code, results, experiments, ms } = await run(name, args)
   process.stdout.write(
-    `${live ? '\n' : '\r'}${name.padEnd(11)} ${(ms / 1000).toFixed(0)} s${results.length ? '' : `  (no result, exit ${code}; see the log)`}\n`,
+    `${live ? '\n' : '\r'}${name.padEnd(11)} ${(ms / 1000).toFixed(0)} s${results.length || experiments.length ? '' : `  (no result, exit ${code}; see the log)`}\n`,
   )
+  // Evals on Mastra: the verdict here, the runs side by side in Studio.
+  for (const line of experiments) console.log(`  ${line}`)
   for (const r of results) {
     const before = previous.get(key(r))
     const change = before ? pct(r) - pct(before) : null
