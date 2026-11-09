@@ -19,11 +19,23 @@
       "skillPath": "security/SKILL.md",
       "computedHash": "7a230edf3a24ce18162cb4379f59b6a19b8d24ca04db530609d0f15cede556dc"
     },
+    "design-taste-frontend": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "computedHash": "acda6bf83f200405aa200eb245448fdc11cfce43d97bc2d9b8bf13a27f362d95"
+    },
     "effect-ts": {
       "source": "Effect-TS/skills",
       "sourceType": "github",
       "skillPath": "skills/effect-ts/SKILL.md",
       "computedHash": "cb225ba5dda169883dfee680fba6c570c89245ba19242a9bc5c3f2ac8218a55f"
+    },
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "computedHash": "913b9d37d0d54047dd65222bb8c67b2bf04e3cb87dcad1729068d7a8b2c8c396"
     },
     "hono": {
       "source": "honojs/skills",
@@ -36,6 +48,12 @@
       "sourceType": "github",
       "skillPath": "skills/mastra/SKILL.md",
       "computedHash": "4e94f638072285c1b9de99013e16a40498bb826fcb8376ad63ef8671ebf05602"
+    },
+    "no-use-effect": {
+      "source": "alejandrobailo/no-use-effect",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "2433010c03c3a162ddfc1ba38e7bf9e610dedd6b52db7440bea0e875d4f95b19"
     },
     "organization-best-practices": {
       "source": "better-auth/skills",
@@ -54,6 +72,12 @@
       "sourceType": "github",
       "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
       "computedHash": "e14e276241805c97dbcfe40dcbea1a3035269cc7293cac4b1832dda41a835e60"
+    },
+    "you-might-not-need-a-comment": {
+      "source": "simstudioai/sim",
+      "sourceType": "github",
+      "skillPath": "skills/you-might-not-need-a-comment/SKILL.md",
+      "computedHash": "93855b4189b1506154b094c06a0824140238459558b12c3970b14b09a5830a1a"
     }
   }
 }
