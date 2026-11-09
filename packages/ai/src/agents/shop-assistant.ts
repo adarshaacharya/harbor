@@ -2006,6 +2006,9 @@ export function shopAssistant(database: Db = getDb()) {
     // shortly after it ends, so a reloaded chat reconnects to a reply still being written (observe), a run keeps
     // going when the owner closes the tab, and Stop ends it from any request (abortRunStream).
     durable: true,
+    // As many steps as a job needs (reading a file in the sandbox and checking it takes more than a few), the same
+    // in the app, Telegram, Studio and experiments.
+    defaultOptions: { maxSteps: 16 },
     instructions: async ({ requestContext }) => {
       const shop = await getWorkspace(database)
       return [

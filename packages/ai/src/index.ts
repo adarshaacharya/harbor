@@ -477,8 +477,7 @@ function assistantRun(who: AssistantAsker) {
   requestContext.set('role', who.role)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
   const key = who.agentKey ?? 'assistant'
-  // As many steps as the Ask chat: reading a file in the sandbox and checking it takes more than a few.
-  return { key, options: { requestContext, maxSteps: 16, memory: memoryFor(key, who.userId, who.chat) } }
+  return { key, options: { requestContext, memory: memoryFor(key, who.userId, who.chat) } }
 }
 
 /**
@@ -824,7 +823,6 @@ export async function streamShopAssistantChat(
       // default keeps it open until the answer, which leaves the chat busy. Resuming opens a new stream.
       closeOnSuspend: true,
       requestContext,
-      maxSteps: 16,
       memory: memoryFor(who.agentKey ?? 'assistant', who.userId, who.chat),
     },
   })

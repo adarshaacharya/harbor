@@ -1,14 +1,14 @@
 /**
- * Shop data eval (the owner assistant's SQL tool): owner questions whose answers come straight from SQL, asked to
- * the shop assistant. A Mastra dataset and experiment: the `values-found` gate passes a case when every expected
- * number appears in the answer.
+ * Shop data eval (the owner assistant's SQL tool): owner questions whose answers come straight from SQL. A Mastra
+ * dataset whose experiments run the registered `shop-assistant` agent, each case asked by the shop's owner (its
+ * request context) in a fresh chat; the `values-found` gate passes a case when every expected number appears in
+ * the answer. The same run starts from Studio: open the `shop-data` dataset, Run Experiment.
  *
- *   pnpm --filter @omni/ai eval shop-data
+ *   pnpm --filter @omni/ai eval shop-data           all questions
+ *   pnpm --filter @omni/ai eval shop-data q1 q4     only these (cheap check of a change)
  */
 import { getDb, inShop, sql } from '@omni/db'
-import { askShopAssistant, forgetAssistantChat } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { valuesFoundScorer } from '../../src/scorers.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 
 // Nothing is really queued in evals.
@@ -130,39 +130,32 @@ const {
 )
 if (!s) throw new Error('No shop')
 await inShop(s.id, async () => {
+  // Who asks, as the app sets it for the owner's own chat.
+  const owner = { userId: s.user, userName: s.name, role: 'owner', agentKey: 'assistant' }
   // The answers come from the shop's data as it is now: a change in the data is a new dataset version.
   const dataset = await syncDataset(
     'shop-data',
     'Owner questions whose answers come straight from SQL',
     await Promise.all(
-      CASES.map(async (c, i) => ({ id: `q${i + 1}`, input: c.q, groundTruth: { values: await c.expect() } })),
+      CASES.map(async (c, i) => ({
+        id: `q${i + 1}`,
+        input: c.q,
+        groundTruth: { values: await c.expect() },
+        requestContext: owner,
+      })),
     ),
+    { targetType: 'agent', targetIds: ['shop-assistant'], scorerIds: ['values-found'] },
   )
-  type Answer = { text: string; tools: string[]; ms: number }
-  // Each case in its own fresh chat, so no answer leans on an earlier one (Mastra's thread per item).
-  const chatOf = (q: string) => `eval:shop-data:${CASES.findIndex((c) => c.q === q) + 1}`
-  const run = await runExperiment<string, Answer, { values: (number | string)[] }>({
+  await runExperiment<string, { text?: string }, { values: (number | string)[] }>({
     eval: 'shop-data',
-    label: process.argv[2] ?? 'owner questions answered',
+    label: 'owner questions answered',
+    cases: process.argv.slice(2),
     dataset,
-    task: async ({ input }) => {
-      const started = Date.now()
-      const who = { userId: s.user, chat: chatOf(input), userName: s.name, role: 'owner' }
-      try {
-        const r = await askShopAssistant([{ role: 'user', content: input }], who)
-        return { text: r.text, tools: r.tools, ms: Date.now() - started }
-      } finally {
-        await forgetAssistantChat(who).catch(() => undefined)
-      }
-    },
-    scorers: [valuesFoundScorer],
+    target: { type: 'agent', id: 'shop-assistant' },
+    scorers: ['values-found'],
     gates: ['values-found'],
     maxConcurrency: 3,
-    describe: (a) => `tools ${a.tools.join(', ') || 'none'} · got: ${a.text.replace(/\n/g, ' ').slice(0, 200)}`,
+    describe: (a) => `got: ${(a.text ?? '').replace(/\n/g, ' ').slice(0, 200)}`,
   })
-  const sqlUsed = run.results.filter((r) =>
-    r.output?.tools.some((t) => t === 'queryShopData' || t === 'query-shop-data'),
-  )
-  console.log(`SQL used in ${sqlUsed.length} of ${run.results.length}`)
 })
 process.exit(0)

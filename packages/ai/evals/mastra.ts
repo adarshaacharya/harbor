@@ -22,10 +22,19 @@ export type EvalCase<I, G = unknown> = {
   input: I
   groundTruth?: G
   metadata?: Record<string, unknown>
+  /** What the target reads from request context for this case (who is asking), as the app would set it. */
+  requestContext?: Record<string, unknown>
 }
 
 type Dataset = Awaited<ReturnType<ReturnType<typeof getMastra>['datasets']['get']>>
-type Item = { id: string; externalId?: string | null; input: unknown; groundTruth?: unknown; metadata?: unknown }
+type Item = {
+  id: string
+  externalId?: string | null
+  input: unknown
+  groundTruth?: unknown
+  metadata?: unknown
+  requestContext?: unknown
+}
 
 async function allItems(dataset: Dataset) {
   const items: Item[] = []
@@ -38,6 +47,12 @@ async function allItems(dataset: Dataset) {
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+const fields = <I, G>(c: EvalCase<I, G>) => ({
+  input: c.input,
+  groundTruth: c.groundTruth,
+  metadata: c.metadata,
+  ...(c.requestContext ? { requestContext: c.requestContext } : {}),
+})
 
 /** What Studio's Run Experiment starts with for a dataset: its target and scorers. */
 export type DatasetDefaults = { targetType: 'agent' | 'workflow' | 'scorer'; targetIds: string[]; scorerIds: string[] }
@@ -63,16 +78,21 @@ export async function syncDataset<I, G>(
   const added = cases.filter((c) => !byCase.has(c.id))
   if (added.length) {
     await dataset.addItems({
-      items: added.map((c) => ({ externalId: c.id, input: c.input, groundTruth: c.groundTruth, metadata: c.metadata })),
+      items: added.map((c) => ({ externalId: c.id, ...fields(c) })),
     })
   }
   for (const c of cases) {
     const item = byCase.get(c.id)
     if (
       item &&
-      !(same(item.input, c.input) && same(item.groundTruth, c.groundTruth) && same(item.metadata, c.metadata))
+      !(
+        same(item.input, c.input) &&
+        same(item.groundTruth, c.groundTruth) &&
+        same(item.metadata, c.metadata) &&
+        same(item.requestContext, c.requestContext)
+      )
     )
-      await dataset.updateItem({ itemId: item.id, input: c.input, groundTruth: c.groundTruth, metadata: c.metadata })
+      await dataset.updateItem({ itemId: item.id, ...fields(c) })
   }
   const gone = items.filter((i) => !cases.some((c) => c.id === i.externalId)).map((i) => i.id)
   if (gone.length) await dataset.deleteItems({ itemIds: gone })
@@ -97,6 +117,33 @@ export type ExperimentResult<O = unknown> = {
   }[]
 }
 
+type Scorers = Extract<NonNullable<Parameters<Dataset['startExperiment']>[0]['scorers']>, unknown[]>
+
+/** An experiment of only some cases: Mastra runs each on the target and scores it, the same as a full run. */
+async function someCases(
+  dataset: Dataset,
+  name: string,
+  target: { type: 'workflow' | 'agent' | 'scorer'; id: string },
+  scorers: Scorers,
+  items: Item[],
+  cases: string[],
+) {
+  const { experimentId } = await dataset.createExperiment({
+    name,
+    targetType: target.type,
+    targetId: target.id,
+    scorers: scorers.map((s) => (typeof s === 'string' ? s : s.id)),
+  })
+  const picked = items.filter((i) => cases.includes(i.externalId ?? ''))
+  const results = []
+  for (const item of picked) {
+    const { result, scores } = await dataset.runExperimentItem({ experimentId, itemId: item.id })
+    results.push({ ...result, metadata: result.metadata ?? undefined, scores })
+  }
+  await dataset.finalizeExperiment({ experimentId })
+  return { experimentId, results, failedCount: results.filter((r) => r.error).length }
+}
+
 type Run<I, O, G> =
   | { task: (item: { input: I; groundTruth?: G; metadata?: Record<string, unknown> }) => Promise<O>; target?: never }
   /** A workflow or agent registered on the Mastra instance, run with each case's input. */
@@ -112,12 +159,17 @@ export async function runExperiment<I, O, G>(
     eval: string
     label: string
     dataset: Dataset
-    scorers: Extract<NonNullable<Parameters<Dataset['startExperiment']>[0]['scorers']>, unknown[]>
+    scorers: Scorers
     /** Scorer ids that must score 1 on every case. */
     gates?: string[]
     /** Bounds on a scorer's per-case score and average. */
     thresholds?: Record<string, Bound>
     maxConcurrency?: number
+    /**
+     * Only these cases (their ids), for a cheap check of a change: one experiment that runs just them (Mastra's
+     * caller-driven experiment). Needs a registered target.
+     */
+    cases?: string[]
     /** Retries per case when it fails (a provider error), 0 by default. */
     maxRetries?: number
     /** One line about a case's output, printed when it misses. */
@@ -129,15 +181,18 @@ export async function runExperiment<I, O, G>(
   const items = await allItems(opts.dataset)
   const caseOf = new Map(items.map((i) => [i.id, i.externalId ?? i.id]))
   const { task, target } = opts
-  const summary = await opts.dataset.startExperiment<I, O, G>({
-    name: opts.label,
-    ...(target
-      ? { targetType: target.type, targetId: target.id }
-      : { task: ({ input, groundTruth, metadata }) => task({ input, groundTruth, metadata }) }),
-    scorers: opts.scorers,
-    maxConcurrency: opts.maxConcurrency ?? 3,
-    maxRetries: opts.maxRetries ?? 0,
-  })
+  const summary =
+    opts.cases?.length && target
+      ? await someCases(opts.dataset, opts.label, target, opts.scorers, items, opts.cases)
+      : await opts.dataset.startExperiment<I, O, G>({
+          name: opts.label,
+          ...(target
+            ? { targetType: target.type, targetId: target.id }
+            : { task: ({ input, groundTruth, metadata }) => task({ input, groundTruth, metadata }) }),
+          scorers: opts.scorers,
+          maxConcurrency: opts.maxConcurrency ?? 3,
+          maxRetries: opts.maxRetries ?? 0,
+        })
   const gates = new Set(opts.gates ?? [])
   const bounds = opts.thresholds ?? {}
   const within = (b: Bound | undefined, v: number) =>

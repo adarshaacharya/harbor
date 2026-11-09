@@ -10,6 +10,9 @@
  * inside a shop. Nothing is queued from here: a chat in Studio never sends a customer a message or starts a job.
  */
 import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { serve } from '@hono/node-server'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { MastraServer } from '@mastra/hono'
@@ -37,6 +40,25 @@ async function devShop() {
   return rows[0]?.id
 }
 
+/**
+ * Studio's request-context presets: who is asking, as the app sets it, so a chat or an experiment in Studio runs
+ * like the real one. The dev shop's owner, asking the operations agent.
+ */
+async function presetsFile() {
+  const shopId = await devShop()
+  const { rows } = await getDb().execute<{ id: string; name: string }>(
+    sql`select u.id, u.name from members m join users u on u.id = m.user_id
+        where m.organization_id = ${shopId ?? ''} and m.role = 'owner' limit 1`,
+  )
+  const owner = rows[0]
+  const presets = owner
+    ? { 'Shop owner': { userId: owner.id, userName: owner.name, role: 'owner', agentKey: 'assistant' } }
+    : {}
+  const file = join(tmpdir(), 'omni-studio-presets.json')
+  writeFileSync(file, JSON.stringify(presets, null, 2))
+  return file
+}
+
 const app = new Hono()
 app.use('/api/*', cors({ origin: `http://localhost:${UI_PORT}`, credentials: true }))
 app.use('/api/*', async (c, next) => {
@@ -55,7 +77,17 @@ serve({ fetch: app.fetch, port: API_PORT, hostname: '127.0.0.1' }, () => {
 // The address in full: `localhost` can mean ::1 (IPv6) to a browser, while the API listens on 127.0.0.1 only.
 const ui = spawn(
   'mastra',
-  ['studio', '--port', String(UI_PORT), '--server-host', '127.0.0.1', '--server-port', String(API_PORT)],
+  [
+    'studio',
+    '--port',
+    String(UI_PORT),
+    '--server-host',
+    '127.0.0.1',
+    '--server-port',
+    String(API_PORT),
+    '--request-context-presets',
+    await presetsFile(),
+  ],
   {
     stdio: 'inherit',
   },

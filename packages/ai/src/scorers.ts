@@ -161,21 +161,35 @@ export function hasValue(text: string, value: number | string) {
   return numbers.some((n) => Math.abs(n - value) < 0.51)
 }
 
+/** Everything the agent said in a run, every step: an answer often comes before a last tool call. */
+const allReplyText = (output: unknown) =>
+  ((Array.isArray(output) ? output : []) as { role?: string; content?: unknown }[])
+    .filter((m) => m.role === 'assistant')
+    .map((m) => {
+      const c = m.content as string | { parts?: { type: string; text?: string }[]; content?: string } | undefined
+      if (typeof c === 'string') return c
+      return (
+        (c?.parts ?? []).flatMap((p) => (p.type === 'text' && p.text ? [p.text] : [])).join('\n') || c?.content || ''
+      )
+    })
+    .join('\n')
+
 /**
- * For evals with known answers: the share of the expected values (numbers or names) the answer states. The output
- * is `{ text }`, the truth `{ values }`.
+ * For an agent's answers with known values: the share of the expected values (numbers or names) the agent states
+ * anywhere in its reply. The truth is `{ values }`.
  */
 export const valuesFoundScorer = createScorer({
   id: 'values-found',
   description: 'Share of the expected numbers and names the answer states (1 = all)',
+  type: 'agent',
 })
   .generateScore(({ run }) => {
-    const text = (run.output as { text?: string } | null)?.text ?? ''
+    const text = allReplyText(run.output)
     const values = (run.groundTruth as { values?: (number | string)[] } | null)?.values ?? []
     return values.length ? values.filter((v) => hasValue(text, v)).length / values.length : 0
   })
   .generateReason(({ run }) => {
-    const text = (run.output as { text?: string } | null)?.text ?? ''
+    const text = allReplyText(run.output)
     const values = (run.groundTruth as { values?: (number | string)[] } | null)?.values ?? []
     const missing = values.filter((v) => !hasValue(text, v))
     return missing.length ? `Missing ${missing.join(', ')}` : 'All found'
