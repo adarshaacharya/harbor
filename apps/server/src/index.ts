@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { recoverAssistantRuns, setJobQueue, stopAi } from '@omni/ai'
@@ -94,8 +95,8 @@ const realtime = createRealtimeHub(env.DATABASE_URL, (event) => {
 await realtime.start()
 
 const app = new Hono()
-// Each request and its response time, through the app's logger.
-app.use(logger((line) => log.info(line)))
+// Each request and its response time, through the app's logger (without Hono's colour codes: the logger formats).
+app.use(logger((line) => log.info(stripVTControlCharacters(line))))
 app.get('/health', (c) => c.json({ ok: true }))
 // Product photos and chat files. Public, so the widget and customers' chat apps can load them;
 // names are random and unguessable.
