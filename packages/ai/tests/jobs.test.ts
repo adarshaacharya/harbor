@@ -1,8 +1,14 @@
 /** Background jobs: they run only in their own shop, within the shop's limits, and the owner hears when one ends. */
 import { RequestContext } from '@mastra/core/request-context'
-import { and, eq, getDb, notifications, sql } from '@omni/db'
+import { aiLimitCached, and, eq, getDb, notifications, sql } from '@omni/db'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { devShopId, inDevShop } from './shop.ts'
+
+// The dev shop's real AI budget is no business of these tests: it isn't paused unless a test says so.
+vi.mock('@omni/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@omni/db')>()),
+  aiLimitCached: vi.fn(async () => ({ paused: false })),
+}))
 
 // Through the package entry first: the agents import each other.
 const { getMastra } = await import('../src/index.ts')
@@ -80,6 +86,14 @@ describe('starting a job', () => {
       proceed: true,
     })
   })
+
+  it('refuses a job when the shop has reached its AI budget', () =>
+    inDevShop(async () => {
+      vi.mocked(aiLimitCached).mockResolvedValueOnce({ paused: true } as never)
+      const result = await start()
+      expect(result.proceed).toBe(false)
+      expect(result.rejectionReason).toMatch(/AI budget/)
+    }))
 
   it('refuses outside a shop', async () => {
     expect((await start()).proceed).toBe(false)
