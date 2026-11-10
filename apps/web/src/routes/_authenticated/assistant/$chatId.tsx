@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { AskPage } from '@/features/assistant/ask-page'
+import { AssistantPage } from '@/features/assistant/assistant-page'
 
-export const Route = createFileRoute('/_authenticated/ask/$chatId')({
+export const Route = createFileRoute('/_authenticated/assistant/$chatId')({
   // The agent a new chat talks to (the operations agent when left out).
   validateSearch: z.object({ agent: z.string().max(60).optional().catch(undefined) }),
   component: AskRoute,
@@ -11,5 +11,5 @@ export const Route = createFileRoute('/_authenticated/ask/$chatId')({
 function AskRoute() {
   const { chatId } = Route.useParams()
   const { agent } = Route.useSearch()
-  return <AskPage chatId={chatId} agent={agent} />
+  return <AssistantPage chatId={chatId} agent={agent} />
 }

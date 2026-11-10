@@ -22,7 +22,7 @@ export const sidebarData: SidebarData = {
       items: [
         { title: 'Inbox', url: '/inbox', icon: Inbox },
         // The owner's own assistant (customers' chats are in Inbox).
-        { title: 'Ask', url: '/ask', icon: MessageSquareText },
+        { title: 'Assistant', url: '/assistant', icon: MessageSquareText },
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },

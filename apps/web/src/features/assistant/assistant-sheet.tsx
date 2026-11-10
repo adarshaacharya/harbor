@@ -156,7 +156,7 @@ const CHANGE_TOOLS = new Set([
 /**
  * "Ask your shop" in a side panel: questions about chats, orders, sales and stock, and confirmed changes, from
  * anywhere. Which chat is open lives in the URL (useAskPanel), so a reload comes back to it. Bigger opens the chat on
- * its own page (/ask, ask-page.tsx).
+ * its own page (/assistant, assistant-page.tsx).
  */
 export function AssistantSheet() {
   const panel = useAskPanel()
@@ -176,7 +176,7 @@ export function AssistantSheet() {
     kind: 'panel',
     agent: panel.agent,
     show: panel.show,
-    resize: (id) => void router.navigate({ to: '/ask/$chatId', params: { chatId: id } }),
+    resize: (id) => void router.navigate({ to: '/assistant/$chatId', params: { chatId: id } }),
     close: panel.close,
   }
   return (

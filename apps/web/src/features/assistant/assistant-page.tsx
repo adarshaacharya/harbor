@@ -7,11 +7,11 @@ import { ChatList, SavedChat, type Surface } from './assistant-sheet'
 import { type Attachment, SharedFile, sharedFiles } from './files'
 
 /**
- * "Ask your shop" on its own page (/ask/$chatId): for longer work, with a real address (Back, bookmarks, links from
+ * The assistant on its own page (/assistant/$chatId): for longer work, with a real address (Back, bookmarks, links from
  * the bell and Telegram open it). Your chats on the left, the chat in the middle, and on wide screens what this chat
  * produced on the right. Smaller goes back to the side panel, on the same chat.
  */
-export function AskPage({ chatId, agent }: { chatId: string; agent?: string }) {
+export function AssistantPage({ chatId, agent }: { chatId: string; agent?: string }) {
   const navigate = useNavigate()
   // The message box outlives a chat switch, like a draft.
   const [text, setText] = useState('')
@@ -21,7 +21,7 @@ export function AskPage({ chatId, agent }: { chatId: string; agent?: string }) {
     agent: agent ?? 'assistant',
     show: (id, with_) =>
       void navigate({
-        to: '/ask/$chatId',
+        to: '/assistant/$chatId',
         params: { chatId: id },
         search: with_ && with_ !== 'assistant' ? { agent: with_ } : {},
       }),

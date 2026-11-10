@@ -700,7 +700,7 @@ export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
-  if (n.kind === 'job' && n.chatId) return `/ask/${encodeURIComponent(n.chatId)}`
+  if (n.kind === 'job' && n.chatId) return `/assistant/${encodeURIComponent(n.chatId)}`
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
 }

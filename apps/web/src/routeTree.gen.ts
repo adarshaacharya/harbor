@@ -30,8 +30,8 @@ import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentsAgentIdRouteImport } from './routes/_authenticated/agents/$agentId'
 import { Route as AuthenticatedAiDayIndexRouteImport } from './routes/_authenticated/ai-day/index'
 import { Route as AuthenticatedApproveApprovalIdRouteImport } from './routes/_authenticated/approve/$approvalId'
-import { Route as AuthenticatedAskIndexRouteImport } from './routes/_authenticated/ask/index'
-import { Route as AuthenticatedAskChatIdRouteImport } from './routes/_authenticated/ask/$chatId'
+import { Route as AuthenticatedAssistantIndexRouteImport } from './routes/_authenticated/assistant/index'
+import { Route as AuthenticatedAssistantChatIdRouteImport } from './routes/_authenticated/assistant/$chatId'
 import { Route as AuthenticatedAutopilotIndexRouteImport } from './routes/_authenticated/autopilot/index'
 import { Route as AuthenticatedAutopilotSplatRouteImport } from './routes/_authenticated/autopilot/$'
 import { Route as AuthenticatedBroadcastsIndexRouteImport } from './routes/_authenticated/broadcasts/index'
@@ -195,16 +195,18 @@ const AuthenticatedApproveApprovalIdRoute =
     path: '/approve/$approvalId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAskIndexRoute = AuthenticatedAskIndexRouteImport.update({
-  id: '/ask/',
-  path: '/ask/',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedAskChatIdRoute = AuthenticatedAskChatIdRouteImport.update({
-  id: '/ask/$chatId',
-  path: '/ask/$chatId',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedAssistantIndexRoute =
+  AuthenticatedAssistantIndexRouteImport.update({
+    id: '/assistant/',
+    path: '/assistant/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAssistantChatIdRoute =
+  AuthenticatedAssistantChatIdRouteImport.update({
+    id: '/assistant/$chatId',
+    path: '/assistant/$chatId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAutopilotIndexRoute =
   AuthenticatedAutopilotIndexRouteImport.update({
     id: '/autopilot/',
@@ -544,7 +546,7 @@ export interface FileRoutesByFullPath {
   '/503': typeof errors503Route
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
   '/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
-  '/ask/$chatId': typeof AuthenticatedAskChatIdRoute
+  '/assistant/$chatId': typeof AuthenticatedAssistantChatIdRoute
   '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
@@ -578,7 +580,7 @@ export interface FileRoutesByFullPath {
   '/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
   '/agents/': typeof AuthenticatedAgentsIndexRoute
   '/ai-day/': typeof AuthenticatedAiDayIndexRoute
-  '/ask/': typeof AuthenticatedAskIndexRoute
+  '/assistant/': typeof AuthenticatedAssistantIndexRoute
   '/autopilot/': typeof AuthenticatedAutopilotIndexRoute
   '/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/customers/': typeof AuthenticatedCustomersIndexRoute
@@ -620,7 +622,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
   '/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
-  '/ask/$chatId': typeof AuthenticatedAskChatIdRoute
+  '/assistant/$chatId': typeof AuthenticatedAssistantChatIdRoute
   '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
@@ -654,7 +656,7 @@ export interface FileRoutesByTo {
   '/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
   '/agents': typeof AuthenticatedAgentsIndexRoute
   '/ai-day': typeof AuthenticatedAiDayIndexRoute
-  '/ask': typeof AuthenticatedAskIndexRoute
+  '/assistant': typeof AuthenticatedAssistantIndexRoute
   '/autopilot': typeof AuthenticatedAutopilotIndexRoute
   '/broadcasts': typeof AuthenticatedBroadcastsIndexRoute
   '/customers': typeof AuthenticatedCustomersIndexRoute
@@ -700,7 +702,7 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
   '/_authenticated/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
-  '/_authenticated/ask/$chatId': typeof AuthenticatedAskChatIdRoute
+  '/_authenticated/assistant/$chatId': typeof AuthenticatedAssistantChatIdRoute
   '/_authenticated/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
@@ -734,7 +736,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/templates': typeof AuthenticatedSettingsTemplatesRoute
   '/_authenticated/agents/': typeof AuthenticatedAgentsIndexRoute
   '/_authenticated/ai-day/': typeof AuthenticatedAiDayIndexRoute
-  '/_authenticated/ask/': typeof AuthenticatedAskIndexRoute
+  '/_authenticated/assistant/': typeof AuthenticatedAssistantIndexRoute
   '/_authenticated/autopilot/': typeof AuthenticatedAutopilotIndexRoute
   '/_authenticated/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
@@ -780,7 +782,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/agents/$agentId'
     | '/approve/$approvalId'
-    | '/ask/$chatId'
+    | '/assistant/$chatId'
     | '/autopilot/$'
     | '/errors/$error'
     | '/inbox/$conversationId'
@@ -814,7 +816,7 @@ export interface FileRouteTypes {
     | '/settings/templates'
     | '/agents/'
     | '/ai-day/'
-    | '/ask/'
+    | '/assistant/'
     | '/autopilot/'
     | '/broadcasts/'
     | '/customers/'
@@ -856,7 +858,7 @@ export interface FileRouteTypes {
     | '/'
     | '/agents/$agentId'
     | '/approve/$approvalId'
-    | '/ask/$chatId'
+    | '/assistant/$chatId'
     | '/autopilot/$'
     | '/errors/$error'
     | '/inbox/$conversationId'
@@ -890,7 +892,7 @@ export interface FileRouteTypes {
     | '/settings/templates'
     | '/agents'
     | '/ai-day'
-    | '/ask'
+    | '/assistant'
     | '/autopilot'
     | '/broadcasts'
     | '/customers'
@@ -935,7 +937,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/agents/$agentId'
     | '/_authenticated/approve/$approvalId'
-    | '/_authenticated/ask/$chatId'
+    | '/_authenticated/assistant/$chatId'
     | '/_authenticated/autopilot/$'
     | '/_authenticated/errors/$error'
     | '/_authenticated/inbox/$conversationId'
@@ -969,7 +971,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/templates'
     | '/_authenticated/agents/'
     | '/_authenticated/ai-day/'
-    | '/_authenticated/ask/'
+    | '/_authenticated/assistant/'
     | '/_authenticated/autopilot/'
     | '/_authenticated/broadcasts/'
     | '/_authenticated/customers/'
@@ -1161,18 +1163,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedApproveApprovalIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/ask/': {
-      id: '/_authenticated/ask/'
-      path: '/ask'
-      fullPath: '/ask/'
-      preLoaderRoute: typeof AuthenticatedAskIndexRouteImport
+    '/_authenticated/assistant/': {
+      id: '/_authenticated/assistant/'
+      path: '/assistant'
+      fullPath: '/assistant/'
+      preLoaderRoute: typeof AuthenticatedAssistantIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/ask/$chatId': {
-      id: '/_authenticated/ask/$chatId'
-      path: '/ask/$chatId'
-      fullPath: '/ask/$chatId'
-      preLoaderRoute: typeof AuthenticatedAskChatIdRouteImport
+    '/_authenticated/assistant/$chatId': {
+      id: '/_authenticated/assistant/$chatId'
+      path: '/assistant/$chatId'
+      fullPath: '/assistant/$chatId'
+      preLoaderRoute: typeof AuthenticatedAssistantChatIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/autopilot/': {
@@ -1668,7 +1670,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAgentsAgentIdRoute: typeof AuthenticatedAgentsAgentIdRoute
   AuthenticatedApproveApprovalIdRoute: typeof AuthenticatedApproveApprovalIdRoute
-  AuthenticatedAskChatIdRoute: typeof AuthenticatedAskChatIdRoute
+  AuthenticatedAssistantChatIdRoute: typeof AuthenticatedAssistantChatIdRoute
   AuthenticatedAutopilotSplatRoute: typeof AuthenticatedAutopilotSplatRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
@@ -1677,7 +1679,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRoutinesNewRoute: typeof AuthenticatedRoutinesNewRoute
   AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
   AuthenticatedAiDayIndexRoute: typeof AuthenticatedAiDayIndexRoute
-  AuthenticatedAskIndexRoute: typeof AuthenticatedAskIndexRoute
+  AuthenticatedAssistantIndexRoute: typeof AuthenticatedAssistantIndexRoute
   AuthenticatedAutopilotIndexRoute: typeof AuthenticatedAutopilotIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
@@ -1699,7 +1701,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAgentsAgentIdRoute: AuthenticatedAgentsAgentIdRoute,
   AuthenticatedApproveApprovalIdRoute: AuthenticatedApproveApprovalIdRoute,
-  AuthenticatedAskChatIdRoute: AuthenticatedAskChatIdRoute,
+  AuthenticatedAssistantChatIdRoute: AuthenticatedAssistantChatIdRoute,
   AuthenticatedAutopilotSplatRoute: AuthenticatedAutopilotSplatRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
@@ -1708,7 +1710,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRoutinesNewRoute: AuthenticatedRoutinesNewRoute,
   AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,
   AuthenticatedAiDayIndexRoute: AuthenticatedAiDayIndexRoute,
-  AuthenticatedAskIndexRoute: AuthenticatedAskIndexRoute,
+  AuthenticatedAssistantIndexRoute: AuthenticatedAssistantIndexRoute,
   AuthenticatedAutopilotIndexRoute: AuthenticatedAutopilotIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
