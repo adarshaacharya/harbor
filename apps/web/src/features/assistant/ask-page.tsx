@@ -54,6 +54,7 @@ const JOB_ICON = {
   failed: CircleAlert,
   timed_out: CircleAlert,
   cancelled: CircleSlash,
+  not_started: CircleSlash,
 } as const
 
 /**

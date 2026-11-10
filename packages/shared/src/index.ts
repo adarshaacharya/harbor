@@ -612,7 +612,8 @@ export type AssistantJob = {
   id: string
   /** The handoff in the chat it belongs to. */
   toolCallId: string
-  status: 'pending' | 'running' | 'suspended' | 'completed' | 'failed' | 'cancelled' | 'timed_out'
+  /** `not_started`: the start checks refused it (the shop's job limit or AI budget). */
+  status: 'pending' | 'running' | 'suspended' | 'completed' | 'failed' | 'cancelled' | 'timed_out' | 'not_started'
   /** What the job is, as the assistant handed it over. */
   job: string
   startedAt: string | null

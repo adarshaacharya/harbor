@@ -74,7 +74,7 @@ export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 
 import { shopWritingModel } from './model.ts'
 
-export { endInterruptedJobs, jobStep } from './agents/shop-job.ts'
+export { jobStep, watchInterruptedJobs } from './agents/shop-job.ts'
 export { resolveModel } from './model.ts'
 
 /** The same database under its own name, so the logs' connections show apart in Postgres (pg_stat_activity). */
@@ -157,10 +157,12 @@ import {
   JOB_TIMEOUT_MS,
   jobEnded,
   jobFiles,
+  jobRefused,
   jobReport,
   jobStepIds,
   jobSteps,
   jobTitle,
+  refusalReason,
   stopJob,
 } from './agents/shop-job.ts'
 import { chatMemory, forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
@@ -778,17 +780,18 @@ export async function assistantJobs(who: ChatOf): Promise<AssistantJob[]> {
     .map((t) => ({
       id: t.id,
       toolCallId: t.toolCallId,
-      status: t.status as AssistantJob['status'],
+      status: jobRefused(t) ? 'not_started' : (t.status as AssistantJob['status']),
       job: jobTitle(t.args),
       startedAt: (t.startedAt ?? t.createdAt)?.toISOString() ?? null,
       endedAt: t.completedAt?.toISOString() ?? null,
-      result:
-        t.status === 'completed'
+      result: jobRefused(t)
+        ? refusalReason(t)
+        : t.status === 'completed'
           ? firstLine(jobReport(t))
           : t.status === 'cancelled'
             ? 'Stopped before it finished'
             : (t.error?.message ?? null),
-      report: t.status === 'completed' ? jobReport(t) : null,
+      report: t.status === 'completed' && !jobRefused(t) ? jobReport(t) : null,
       steps: jobSteps(t),
       stepIds: jobStepIds(t),
       files: jobFiles(t),

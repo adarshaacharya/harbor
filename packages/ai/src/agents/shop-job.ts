@@ -162,8 +162,14 @@ function outcome(task: BackgroundTask) {
  * Tells the owner a background job ended: a bell item that opens the chat it ran from (and, like every bell item,
  * reaches their phone, Telegram and email). The chat itself gets the operations agent's summary from Mastra.
  */
+/** A handoff the start checks refused (no budget, too many jobs): Mastra records it as a finished delegation. */
+const REFUSED = '[Delegation Rejected]'
+export const jobRefused = (task: BackgroundTask) => jobReport(task).startsWith(REFUSED)
+export const refusalReason = (task: BackgroundTask) => jobReport(task).slice(REFUSED.length).trim()
+
 export async function jobEnded(task: BackgroundTask) {
-  if (!task.toolName.includes(JOB_AGENT_KEY) || !task.threadId) return
+  // A refused job never ran: the assistant already told the owner in the chat.
+  if (!task.toolName.includes(JOB_AGENT_KEY) || !task.threadId || jobRefused(task)) return
   try {
     const { getMastra } = await import('../index.ts')
     const memory = await getMastra().getAgentById('shop-assistant').getMemory()
@@ -183,9 +189,15 @@ export async function jobEnded(task: BackgroundTask) {
   }
 }
 
+/** A running job renews its lease every few seconds; one this far past it has lost its process. */
+const LEASE_GRACE_MS = 15_000
+/** A job that never started running within this long never will (they start at once or not at all). */
+const PENDING_LIMIT_MS = 2 * 60_000
+
 /**
- * Jobs a restart cut short: their process is gone (its lease ran out), and they aren't resumed, since a resumed job
- * would run outside its shop. Each is ended, and its owner told to ask again. Run once when a process starts.
+ * Jobs whose process is gone (a restart, a crash): their lease ran out and isn't being renewed. They aren't resumed,
+ * since a resumed job would run outside its shop; each is ended and its owner told to ask again. Checked once a minute
+ * from each process (a lease only runs out after the process stopped, so a check at startup alone misses them).
  */
 export async function endInterruptedJobs() {
   const { getMastra } = await import('../index.ts')
@@ -195,9 +207,18 @@ export async function endInterruptedJobs() {
   const now = Date.now()
   for (const task of tasks) {
     if (!task.toolName.includes(JOB_AGENT_KEY)) continue
-    if (task.leaseExpiresAt && task.leaseExpiresAt.getTime() > now) continue
-    await manager.cancel(task.id).catch((err) => log.warn('[jobs] interrupted job not ended', err))
+    const lost = task.leaseExpiresAt
+      ? task.leaseExpiresAt.getTime() < now - LEASE_GRACE_MS
+      : task.createdAt.getTime() < now - PENDING_LIMIT_MS
+    if (lost) await manager.cancel(task.id).catch((err) => log.warn('[jobs] interrupted job not ended', err))
   }
+}
+
+/** Keeps ending lost jobs, once a minute, for as long as the process runs. */
+export function watchInterruptedJobs() {
+  const check = () => void endInterruptedJobs().catch((err) => log.warn('[jobs] interrupted jobs not checked', err))
+  check()
+  setInterval(check, 60_000).unref()
 }
 
 /**

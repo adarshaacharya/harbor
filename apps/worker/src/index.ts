@@ -1,5 +1,4 @@
 import {
-  endInterruptedJobs,
   getMastra,
   onDailyUpkeep,
   onRoutineFire,
@@ -7,6 +6,7 @@ import {
   runSchedulesHere,
   setJobQueue,
   stopAi,
+  watchInterruptedJobs,
 } from '@omni/ai'
 import {
   createEmailAdapter,
@@ -185,7 +185,7 @@ const deliveryCheck = setInterval(
 )
 
 // Background jobs a restart cut short are ended, and their owners told (agents/shop-job.ts).
-void endInterruptedJobs().catch((err) => log.warn('[jobs] interrupted jobs not checked', err))
+watchInterruptedJobs()
 log.info('worker started')
 // Telegram replies a restart cut short carry on, and go to the teammate's Telegram.
 void recoverAssistantRuns(['telegram'])

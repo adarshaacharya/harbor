@@ -166,9 +166,20 @@ export function JobCard({
         >
           {title}
         </span>
-        <Badge variant={running ? 'secondary' : 'outline'} className="shrink-0 font-normal">
-          {running ? 'Running' : done ? `Done${time ? ` · ${time}` : ''}` : failed ? 'Stopped' : 'Interrupted'}
-        </Badge>
+        <StatusChip
+          status={
+            running
+              ? 'running'
+              : done
+                ? 'done'
+                : failed
+                  ? 'stopped'
+                  : status === 'not_started'
+                    ? 'not_started'
+                    : 'interrupted'
+          }
+        />
+        {!running && time && <span className="shrink-0 text-xs text-muted-foreground">{time}</span>}
       </div>
       {line && <p className="ms-6 text-muted-foreground">{line}</p>}
       {done && job && job.files.length > 0 && (
@@ -186,7 +197,7 @@ export function JobCard({
           </Button>
         </div>
       )}
-      {!running && !done && job && (
+      {!running && !done && job && status !== 'not_started' && (
         <div className="ms-6">
           <Button size="xs" variant="outline" onClick={() => jobs.runAgain(title)}>
             <RotateCcw />
@@ -206,6 +217,26 @@ export function JobCard({
         </Collapsible>
       )}
     </div>
+  )
+}
+
+// Only a problem is red: running is calm grey with a pulsing dot in the app's colour.
+const CHIP = {
+  running: { label: 'Running', tone: 'bg-muted text-foreground', dot: 'bg-primary animate-pulse' },
+  done: { label: 'Done', tone: 'bg-success/12 text-success-foreground', dot: 'bg-current' },
+  stopped: { label: 'Stopped', tone: 'bg-destructive/10 text-destructive', dot: 'bg-current' },
+  not_started: { label: 'Not started', tone: 'bg-muted text-muted-foreground', dot: 'bg-current' },
+  interrupted: { label: 'Interrupted', tone: 'bg-muted text-muted-foreground', dot: 'bg-current' },
+} as const
+
+/** A job's state as a soft coloured chip with a dot (pulsing while it runs). */
+function StatusChip({ status }: { status: keyof typeof CHIP }) {
+  const chip = CHIP[status]
+  return (
+    <Badge variant="outline" className={cn('shrink-0 gap-1.5 border-transparent font-normal', chip.tone)}>
+      <span aria-hidden className={cn('size-1.5 rounded-full', chip.dot)} />
+      {chip.label}
+    </Badge>
   )
 }
 
