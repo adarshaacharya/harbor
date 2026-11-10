@@ -96,12 +96,15 @@ export async function startJob(context: DelegationStartContext): Promise<Delegat
 
 type ChatMetadata = { shopId?: string; userId?: string; chatId?: string; agentKey?: string }
 
+/** A finished job's report: the helper's last words. */
+export const jobReport = (task: BackgroundTask) =>
+  ((task.result as { text?: string } | undefined)?.text ?? String(task.result ?? '')).trim()
+
 /** The job's report (or why it failed), short enough for a bell item and a Telegram message. */
 function outcome(task: BackgroundTask) {
   if (task.status === 'cancelled') return 'It was interrupted (the app restarted). Ask again to run it.'
   if (task.status === 'failed') return `It stopped: ${task.error?.message ?? 'unknown error'}`
-  const text = (task.result as { text?: string } | undefined)?.text ?? String(task.result ?? '')
-  return text.trim().slice(0, 600) || 'Done.'
+  return jobReport(task).slice(0, 600) || 'Done.'
 }
 
 /**

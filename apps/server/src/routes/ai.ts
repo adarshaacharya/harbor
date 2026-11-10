@@ -1,6 +1,8 @@
 import { zValidator } from '@hono/zod-validator'
 import {
   assistantChatMessages,
+  assistantJobEvents,
+  assistantJobs,
   decideWithJev,
   embedderFor,
   findAppChat,
@@ -77,6 +79,7 @@ import { assistantFileType, MAX_ASSISTANT_FILE, safeFileName, saveUpload } from 
 import { consumeStream, createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import { remindIfAskWaits } from '../ask-reminders.ts'
 import type { AuthEnv } from '../auth.ts'
@@ -854,6 +857,38 @@ export function aiRoutes({ db }: { db: Db }) {
     if (!found) return c.json({ error: 'Chat not found' }, 404)
     const messages = await assistantChatMessages({ userId: user.id, agentKey: found.agentKey, chat: found.chatId })
     return c.json({ id: found.chatId, agentKey: found.agentKey, messages })
+  })
+
+  // The background jobs the assistant handed off from this chat (agents/shop-job.ts), for their cards.
+  app.get('/assistant/chats/:id/jobs', async (c) => {
+    const user = c.get('user')
+    const found = await findAppChat(user.id, c.req.param('id'))
+    if (!found) return c.json([])
+    return c.json(await assistantJobs({ userId: user.id, agentKey: found.agentKey, chat: found.chatId }))
+  })
+
+  // Live events for those jobs (Mastra's task stream), so the cards update without polling; the app refetches the
+  // list on each. Ends when the chat closes.
+  app.get('/assistant/chats/:id/jobs/stream', async (c) => {
+    const user = c.get('user')
+    const found = await findAppChat(user.id, c.req.param('id'))
+    if (!found) return c.body(null, 204)
+    return streamSSE(c, async (sse) => {
+      const stop = new AbortController()
+      sse.onAbort(() => stop.abort())
+      const events = assistantJobEvents({ userId: user.id, agentKey: found.agentKey, chat: found.chatId }, stop.signal)
+      if (!events) return
+      const reader = events.getReader()
+      try {
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done || stop.signal.aborted) break
+          await sse.writeSSE({ event: 'job', data: String((value as { type?: string }).type ?? 'change') })
+        }
+      } finally {
+        reader.releaseLock()
+      }
+    })
   })
 
   app.delete('/assistant/chats/:id', async (c) => {

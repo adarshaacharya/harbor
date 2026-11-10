@@ -607,6 +607,20 @@ export type NotificationItem = {
 
 export type NotificationList = { items: NotificationItem[]; unread: number }
 
+/** A background job the owner assistant handed off from a chat (its card under the chat). */
+export type AssistantJob = {
+  id: string
+  /** The handoff in the chat it belongs to. */
+  toolCallId: string
+  status: 'pending' | 'running' | 'suspended' | 'completed' | 'failed' | 'cancelled' | 'timed_out'
+  /** What the job is, as the assistant handed it over. */
+  job: string
+  startedAt: string | null
+  endedAt: string | null
+  /** The job's report when done, or why it stopped. */
+  report: string | null
+}
+
 const notificationWho = (n: NotificationItem) => (n.actor.type === 'ai' ? 'The AI' : (n.actor.name ?? 'A teammate'))
 /** "Ram Thapa's chat", or "a chat" for visitors who never gave a name. */
 const notificationChat = (n: NotificationItem) =>

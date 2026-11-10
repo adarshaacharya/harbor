@@ -59,6 +59,7 @@ import { cn } from '@/lib/utils'
 import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
+import { useAssistantJobs } from './jobs'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
 import { useAskPanel } from './use-ask-panel'
@@ -73,6 +74,7 @@ const STARTERS = [
 ]
 
 const TOOL_LABEL: Record<string, string> = {
+  'agent-shopJob': 'Background job',
   shopStats: 'Looked at sales and chats',
   findOrders: 'Looked up orders',
   findCustomers: 'Looked up customers',
@@ -261,7 +263,7 @@ function ChatView({
   const { agents, nameOf } = useAgents()
   const teamAgents = agents.filter((a) => a.kind === 'owner')
   // Leaving the chat (switch, close) only stops listening: the assistant finishes and saves the reply anyway.
-  const { messages, sendMessage, status, error, stop, addToolApprovalResponse } = useChat({
+  const { messages, setMessages, sendMessage, status, error, stop, addToolApprovalResponse } = useChat({
     id,
     messages: initial,
     // A reply the assistant is still writing is picked up from the start (the server answers 204 if none).
@@ -280,6 +282,22 @@ function ChatView({
   })
   const newChat = (with_ = agent) => panel.show(crypto.randomUUID(), with_)
   const busy = status === 'submitted' || status === 'streaming'
+  // Background jobs handed off from this chat (agents/shop-job.ts): their cards, live while one runs.
+  const hasJobs = messages.some((m) => m.parts.some((p) => isToolPart(p) && toolName(p).startsWith('agent-')))
+  const jobs = useAssistantJobs(id, hasJobs, () => void showSummary(messages.length))
+
+  /** A job ended: the assistant writes its summary into the chat (a run Mastra starts), so show it once it's saved. */
+  async function showSummary(before: number) {
+    for (let tries = 0; tries < 12; tries++) {
+      await new Promise((r) => setTimeout(r, 5_000))
+      const saved = await fetchAssistantChat(id).catch(() => null)
+      if (saved && saved.messages.length > before) {
+        // Never over newer messages already on screen (the owner may have kept chatting).
+        setMessages((current) => (current.length >= saved.messages.length ? current : saved.messages))
+        return
+      }
+    }
+  }
   const title = agent === 'assistant' ? 'Ask your shop' : nameOf(agent)
 
   function send(message = text) {
@@ -414,6 +432,7 @@ function ChatView({
                               streaming={streaming}
                               labels={TOOL_LABEL}
                               describe={describeStep}
+                              jobs={jobs}
                             />
                             <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
                             <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />

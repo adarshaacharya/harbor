@@ -29,6 +29,7 @@ import type {
   ApprovalDetail,
   ApprovalItem,
   ApproveLearningBody,
+  AssistantJob,
   applySetupBody,
   BroadcastItem,
   CancelOrderBody,
@@ -543,6 +544,8 @@ export const assistantChatsQuery = queryOptions({
 })
 export const fetchAssistantChat = (id: string) =>
   request<{ id: string; messages: UIMessage[]; agentKey: string }>(`/ai/assistant/chats/${id}`)
+/** The background jobs the assistant handed off from a chat. */
+export const fetchAssistantJobs = (id: string) => request<AssistantJob[]>(`/ai/assistant/chats/${id}/jobs`)
 export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}`, { method: 'DELETE' })
 /** Ends the chat's reply on the server too: closing the stream alone doesn't stop the assistant. */
 export const stopAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}/stop`, { method: 'POST' })

@@ -9,7 +9,7 @@ import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mast
 import { PostgresStoreVNext } from '@mastra/pg'
 import { getAgentCached, getDb, inShop, requireShopId } from '@omni/db'
 import { env } from '@omni/env'
-import { type Channel, declinedBecause } from '@omni/shared'
+import { type AssistantJob, type Channel, declinedBecause } from '@omni/shared'
 import {
   type agentMemory,
   agentResource,
@@ -151,7 +151,7 @@ export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM
 export { decideWithJev } from './triage/jev.ts'
 
 import { log, logger } from '@omni/log'
-import { JOB_TIMEOUT_MS, jobEnded } from './agents/shop-job.ts'
+import { JOB_AGENT_KEY, JOB_TIMEOUT_MS, jobEnded, jobReport } from './agents/shop-job.ts'
 import { chatMemory, forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
@@ -756,6 +756,34 @@ const joinReplies = <M extends { role: string; parts: unknown[] }>(list: M[]) =>
   }, [])
 
 /** An owner chat as the app shows it, from its memory thread: cards and plans still waiting come back with their buttons. */
+/** The background jobs the assistant handed off from one of a teammate's chats, newest first (agents/shop-job.ts). */
+export async function assistantJobs(who: ChatOf): Promise<AssistantJob[]> {
+  const manager = getMastra().backgroundTaskManager
+  if (!manager) return []
+  const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
+  const { tasks } = await manager.listTasks({ threadId, agentId: 'shop-assistant' })
+  return tasks
+    .filter((t) => t.toolName.includes(JOB_AGENT_KEY))
+    .map((t) => ({
+      id: t.id,
+      toolCallId: t.toolCallId,
+      status: t.status as AssistantJob['status'],
+      job: String((t.args as { prompt?: string }).prompt ?? ''),
+      startedAt: (t.startedAt ?? t.createdAt)?.toISOString() ?? null,
+      endedAt: t.completedAt?.toISOString() ?? null,
+      report: t.status === 'completed' ? jobReport(t) : (t.error?.message ?? null),
+    }))
+    .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+}
+
+/** Mastra's live events for one chat's background jobs (started, running, done…), until `signal` aborts. */
+export function assistantJobEvents(who: ChatOf, signal: AbortSignal) {
+  const manager = getMastra().backgroundTaskManager
+  if (!manager) return null
+  const thread = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
+  return manager.stream({ ...thread, abortSignal: signal })
+}
+
 export async function assistantChatMessages(who: ChatOf) {
   const memory = await boundMemory()
   const thread = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)

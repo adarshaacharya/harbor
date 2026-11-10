@@ -1,3 +1,4 @@
+import type { AssistantJob } from '@omni/shared'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { Circle, CircleAlert, CircleCheck, CircleDashed, Lightbulb, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -13,6 +14,7 @@ import {
 import { getShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
 import { UndoLink } from '../changes/undo'
+import { JobRow } from './jobs'
 
 /**
  * The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. With `reconnect`,
@@ -166,11 +168,14 @@ export function AgentSteps({
   streaming,
   labels,
   describe,
+  jobs,
 }: {
   message: UIMessage
   streaming: boolean
   labels: Record<string, string>
   describe?: (name: string, input: Record<string, unknown>) => string | undefined
+  /** Background jobs by the handoff that started them: a handoff shows as its job's card. */
+  jobs?: Map<string, AssistantJob>
 }) {
   // Task tools show as the checklist and a submitted plan as its own card, so neither gets a row.
   const steps = message.parts.filter(
@@ -191,6 +196,9 @@ export function AgentSteps({
           describe?.(name, (part.input ?? {}) as Record<string, unknown>) ??
           labels[name] ??
           (name.startsWith('custom-') ? `Called ${name.slice(7).replaceAll('-', ' ')}` : name)
+        // A handoff to a helper agent that runs in the background (Mastra names it agent-<name>): its job card.
+        if (jobs && name.startsWith('agent-'))
+          return <JobRow key={part.toolCallId} job={jobs.get(part.toolCallId)} label={label} />
         const row = <ToolRow key={part.toolCallId} part={part} label={label} streaming={streaming} />
         const plan = name === 'planChanges' ? planSteps(message, part) : []
         if (plan.length === 0) return row
