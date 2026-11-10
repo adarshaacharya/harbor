@@ -13,6 +13,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { addMonths, format, parseISO, startOfMonth } from 'date-fns'
 import { ChevronRight, CirclePause, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -79,6 +80,7 @@ export function AiUsage() {
       ) : (
         <>
           <MonthCard month={data.month} onEdit={() => setEditingLimit(true)} />
+          <UsageStats data={data} />
           {data.total.unpricedCalls > 0 && (
             <p className="flex gap-2 rounded-[10px] bg-warning/10 px-3 py-2.5 text-warning-foreground">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -211,23 +213,68 @@ function MonthCard({ month, onEdit }: { month: AiMonthStatus; onEdit: () => void
   )
 }
 
-function SpendPanel({ data, onRange }: { data: AiUsageReport; onRange: (range: UsageRange) => void }) {
-  const present = new Set(data.sources.map((s) => s.source))
-  const series: Series[] = (Object.keys(AI_USAGE_SOURCES) as AiUsageSource[])
-    .filter((s) => present.has(s))
-    .map((s) => ({ key: s, label: AI_USAGE_SOURCES[s], className: SOURCE_COLOR[s] }))
-  const rows: BarRow[] = data.daily.map((d) => ({
+/** The chart's other colours, for models (in order of spend); the rest are "Other". */
+const MODEL_COLOR = [
+  'bg-[#2a78d6] dark:bg-[#3987e5]',
+  'bg-[#eb6834] dark:bg-[#d95926]',
+  'bg-[#1baf7a] dark:bg-[#199e70]',
+  'bg-[#eda100] dark:bg-[#c98500]',
+  'bg-[#7c5cd6] dark:bg-[#8b6ce0]',
+]
+const OTHER_COLOR = 'bg-muted-foreground/40'
+
+type SpendView = 'source' | 'model'
+
+/** The day's spend by what it was for, or by model (the five that cost most in the range, then "Other"). */
+function spendSeries(data: AiUsageReport, view: SpendView): { series: Series[]; rows: BarRow[] } {
+  const rowOf = (d: AiUsageReport['daily'][number], values: Record<string, number>): BarRow => ({
     key: d.date,
     label: format(parseISO(d.date), 'd MMM'),
     title: format(parseISO(d.date), 'EEEE, d MMM'),
-    values: d.sources,
+    values,
+  })
+  if (view === 'source') {
+    const present = new Set(data.sources.map((s) => s.source))
+    return {
+      series: (Object.keys(AI_USAGE_SOURCES) as AiUsageSource[])
+        .filter((s) => present.has(s))
+        .map((s) => ({ key: s, label: AI_USAGE_SOURCES[s], className: SOURCE_COLOR[s] })),
+      rows: data.daily.map((d) => rowOf(d, d.sources)),
+    }
+  }
+  const spent = new Map<string, number>()
+  for (const d of data.daily) for (const [m, c] of Object.entries(d.models)) spent.set(m, (spent.get(m) ?? 0) + c)
+  const ranked = [...spent]
+    .filter(([, c]) => c > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([m]) => m)
+  const top = ranked.slice(0, MODEL_COLOR.length)
+  const series: Series[] = top.map((m, i) => ({
+    key: m,
+    label: m.slice(m.indexOf('/') + 1),
+    className: MODEL_COLOR[i] as string,
   }))
-  const { total } = data
+  if (ranked.length > top.length) series.push({ key: 'other', label: 'Other', className: OTHER_COLOR })
+  return {
+    series,
+    rows: data.daily.map((d) => {
+      const values: Record<string, number> = {}
+      for (const [m, c] of Object.entries(d.models)) {
+        const key = top.includes(m) ? m : 'other'
+        values[key] = (values[key] ?? 0) + c
+      }
+      return rowOf(d, values)
+    }),
+  }
+}
 
+function SpendPanel({ data, onRange }: { data: AiUsageReport; onRange: (range: UsageRange) => void }) {
+  const [view, setView] = useState<SpendView>('source')
+  const { series, rows } = spendSeries(data, view)
   return (
     <Panel
       title="Spend by day"
-      description={`${formatUsd(total.cost)} · ${plural(total.calls, 'AI call')} · ${compact(total.inputTokens + total.outputTokens)} tokens`}
+      description={RANGE_LABEL[data.range]}
       action={
         <ViewTabs
           label="Time range"
@@ -237,9 +284,20 @@ function SpendPanel({ data, onRange }: { data: AiUsageReport; onRange: (range: U
         />
       }
     >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ViewTabs
+          label="Split by"
+          value={view}
+          onChange={setView}
+          tabs={[
+            { value: 'source', label: 'By what it was for' },
+            { value: 'model', label: 'By model' },
+          ]}
+        />
+      </div>
       {series.length > 1 && <Legend series={series} />}
       <BarChart
-        label="AI spend per day by what it was for"
+        label={view === 'source' ? 'AI spend per day by what it was for' : 'AI spend per day by model'}
         rows={rows}
         series={series.length ? series : [{ key: 'none', label: 'Spend', className: 'bg-primary' }]}
         format={formatUsd}
@@ -247,6 +305,54 @@ function SpendPanel({ data, onRange }: { data: AiUsageReport; onRange: (range: U
         empty="No AI calls in this range"
       />
     </Panel>
+  )
+}
+
+/** A day-by-day line under a headline number: its shape, not its values. */
+function Sparkline({ values }: { values: number[] }) {
+  const max = Math.max(...values, 0)
+  if (values.length < 2 || max === 0) return null
+  const points = values.map((v, i) => `${(i / (values.length - 1)) * 64},${22 - (v / max) * 20}`).join(' ')
+  return (
+    <svg aria-hidden="true" viewBox="0 0 64 24" className="h-6 w-16 shrink-0 overflow-visible text-muted-foreground">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** The range in four numbers: spend, calls, how much prompt text was reused at a discount, and cost per call. */
+function UsageStats({ data }: { data: AiUsageReport }) {
+  const { total, daily } = data
+  const reused = (cached: number, input: number) => (input > 0 ? cached / input : 0)
+  return (
+    <StatStrip
+      className="mx-0 mt-0 md:mx-0"
+      stats={[
+        {
+          label: 'Spend',
+          value: formatUsd(total.cost),
+          hint: RANGE_LABEL[data.range],
+          chart: <Sparkline values={daily.map((d) => Object.values(d.sources).reduce((a, b) => a + (b ?? 0), 0))} />,
+        },
+        {
+          label: 'AI calls',
+          value: total.calls.toLocaleString(),
+          hint: `${compact(total.inputTokens + total.outputTokens)} tokens`,
+          chart: <Sparkline values={daily.map((d) => d.calls)} />,
+        },
+        {
+          label: 'Reused prompt',
+          value: `${Math.round(reused(total.cachedTokens, total.inputTokens) * 100)}%`,
+          hint: 'Billed at a lower price',
+          chart: <Sparkline values={daily.map((d) => reused(d.cachedTokens, d.inputTokens))} />,
+        },
+        {
+          label: 'Per call',
+          value: formatUsd(total.calls ? total.cost / total.calls : 0),
+          hint: 'On average',
+        },
+      ]}
+    />
   )
 }
 

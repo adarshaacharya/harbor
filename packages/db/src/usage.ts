@@ -244,17 +244,27 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
   const inRange = sql`u.created_at >= ${b.fromTs}::timestamptz and u.created_at < ${b.toTs}::timestamptz`
 
   const [totals, daily, lines, models, month] = await Promise.all([
-    db.execute<{ cost: number; calls: number; input: number; output: number; unpriced: number }>(sql`
+    db.execute<{ cost: number; calls: number; input: number; cached: number; output: number; unpriced: number }>(sql`
       ${withPrices}
       select coalesce(sum(${cost}), 0)::float8 as cost, count(*)::int as calls,
-        coalesce(sum(u.input_tokens), 0)::float8 as input, coalesce(sum(u.output_tokens), 0)::float8 as output,
+        coalesce(sum(u.input_tokens), 0)::float8 as input, coalesce(sum(u.cached_tokens), 0)::float8 as cached,
+        coalesce(sum(u.output_tokens), 0)::float8 as output,
         (count(*) filter (where ${unpriced}))::int as unpriced
       from ai_usage u, p where ${inRange}`),
-    db.execute<{ day: string; source: AiUsageSource; cost: number }>(sql`
+    db.execute<{
+      day: string
+      source: AiUsageSource
+      model: string
+      cost: number
+      calls: number
+      input: number
+      cached: number
+    }>(sql`
       ${withPrices}
       select to_char(u.created_at at time zone ${tz}, 'YYYY-MM-DD') as day, u.source,
-        coalesce(sum(${cost}), 0)::float8 as cost
-      from ai_usage u, p where ${inRange} group by 1, 2`),
+        u.provider || '/' || u.model as model, coalesce(sum(${cost}), 0)::float8 as cost, count(*)::int as calls,
+        coalesce(sum(u.input_tokens), 0)::float8 as input, coalesce(sum(u.cached_tokens), 0)::float8 as cached
+      from ai_usage u, p where ${inRange} group by 1, 2, 3`),
     db.execute<{
       source: AiUsageSource
       routine_id: string | null
@@ -303,8 +313,18 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
     aiMonthStatus(db, settings),
   ])
 
-  const byDay = new Map<string, Partial<Record<AiUsageSource, number>>>()
-  for (const r of daily.rows) byDay.set(r.day, { ...byDay.get(r.day), [r.source]: r.cost })
+  type Day = Omit<AiUsageReport['daily'][number], 'date'>
+  const byDay = new Map<string, Day>()
+  const emptyDay = (): Day => ({ sources: {}, models: {}, calls: 0, inputTokens: 0, cachedTokens: 0 })
+  for (const r of daily.rows) {
+    const d = byDay.get(r.day) ?? emptyDay()
+    d.sources[r.source] = (d.sources[r.source] ?? 0) + r.cost
+    d.models[r.model] = (d.models[r.model] ?? 0) + r.cost
+    d.calls += r.calls
+    d.inputTokens += r.input
+    d.cachedTokens += r.cached
+    byDay.set(r.day, d)
+  }
 
   // Each source split one level further: routines and follow-ups by routine, the assistant by teammate,
   // the helpers and search & voice notes by what they did. Customer chats stay one line.
@@ -342,7 +362,7 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
     sources.set(r.source, line)
   }
 
-  const t = totals.rows[0] ?? { cost: 0, calls: 0, input: 0, output: 0, unpriced: 0 }
+  const t = totals.rows[0] ?? { cost: 0, calls: 0, input: 0, cached: 0, output: 0, unpriced: 0 }
   const { month: _month, ...monthStatus } = month
   return {
     range,
@@ -352,10 +372,11 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
       cost: t.cost,
       calls: t.calls,
       inputTokens: t.input,
+      cachedTokens: t.cached,
       outputTokens: t.output,
       unpricedCalls: t.unpriced,
     },
-    daily: days(b.from, b.to).map((date) => ({ date, sources: byDay.get(date) ?? {} })),
+    daily: days(b.from, b.to).map((date) => ({ date, ...(byDay.get(date) ?? emptyDay()) })),
     sources: (Object.keys(AI_USAGE_SOURCES) as AiUsageSource[]).flatMap((key) => {
       const line = sources.get(key)
       if (!line) return []

@@ -33,6 +33,8 @@ type Call = {
   usageId: string
   traceId?: string
   at: Date
+  /** Its model-generation span, which names the model properly. */
+  spanId?: string
   entity?: string
   /** The agent that made the call (Mastra's entity id). */
   entityId?: string
@@ -110,6 +112,8 @@ export class AiUsageExporter implements ObservabilityExporter {
   private runs = new Map<string, Run>()
   private calls = new Map<string, Call>()
   private steps = new Map<string, Steps>()
+  /** Model names by generation span, for cost metrics that arrive after their span ended. */
+  private names = new Map<string, { model: string; at: number }>()
   /** Dollars per input and output token Mastra last charged each provider/model, for calls it didn't price. */
   private rates = new Map<string, { input?: number; output?: number }>()
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -166,6 +170,12 @@ export class AiUsageExporter implements ObservabilityExporter {
       return
     }
     if (span.type !== SpanType.MODEL_GENERATION) return
+    // The model's own name ("deepseek/deepseek-v4.1-flash"): a cost metric carries its price-list key
+    // ("deepseek-deepseek-v4-1-flash"), which would list one model twice.
+    if (attributes.model) {
+      this.names.set(span.id, { model: attributes.model, at: Date.now() })
+      for (const call of this.calls.values()) if (call.spanId === span.id) call.model = attributes.model
+    }
     const steps = this.steps.get(span.id)
     this.steps.delete(span.id)
     // A generation with its own usage is recorded from Mastra's metrics (onMetricEvent).
@@ -225,8 +235,9 @@ export class AiUsageExporter implements ObservabilityExporter {
           })
       }
     }
+    call.spanId ??= metric.spanId
     call.provider ??= metric.costContext?.provider
-    call.model ??= metric.costContext?.model
+    call.model ??= (metric.spanId && this.names.get(metric.spanId)?.model) || metric.costContext?.model
     this.calls.set(usageId, call)
     this.scheduleFlush()
   }
@@ -275,6 +286,7 @@ export class AiUsageExporter implements ObservabilityExporter {
     const stale = Date.now() - RUN_TTL_MS
     for (const [traceId, run] of this.runs) if (run.at < stale) this.runs.delete(traceId)
     for (const [id, steps] of this.steps) if (steps.at.getTime() < stale) this.steps.delete(id)
+    for (const [id, name] of this.names) if (name.at < stale) this.names.delete(id)
   }
 
   async shutdown() {

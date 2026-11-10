@@ -2008,8 +2008,24 @@ export type AiUsageReport = {
   /** Days of the range, YYYY-MM-DD in the shop's time zone. */
   from: string
   to: string
-  total: { cost: number; calls: number; inputTokens: number; outputTokens: number; unpricedCalls: number }
-  daily: { date: string; sources: Partial<Record<AiUsageSource, number>> }[]
+  total: {
+    cost: number
+    calls: number
+    inputTokens: number
+    /** Input tokens the provider reused from its prompt cache, billed at a discount. */
+    cachedTokens: number
+    outputTokens: number
+    unpricedCalls: number
+  }
+  daily: {
+    date: string
+    /** Spend by what it was for, and by model (provider/model). */
+    sources: Partial<Record<AiUsageSource, number>>
+    models: Record<string, number>
+    calls: number
+    inputTokens: number
+    cachedTokens: number
+  }[]
   sources: (AiUsageLine & { source: AiUsageSource; items: AiUsageLine[] })[]
   models: AiUsageModel[]
   month: AiMonthStatus
