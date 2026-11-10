@@ -47,11 +47,20 @@
   padding-inline: 2rem;
 }
 
-/* A light sweep across text while something runs (shadcn trace). */
+/*
+ * A light sweep across text while something runs (shadcn trace). The text itself turns transparent to show the
+ * gradient, so the gradient can't use currentColor (it would be transparent too): it uses --shimmer-color, the muted
+ * text colour unless an element sets its own.
+ */
 @utility shimmer {
   background:
-    linear-gradient(90deg, currentColor 35%, color-mix(in oklab, currentColor 30%, transparent) 50%, currentColor 65%) 0
-    0 / 250% 100%;
+    linear-gradient(
+      90deg,
+      var(--shimmer-color, var(--muted-foreground)) 35%,
+      color-mix(in oklab, var(--shimmer-color, var(--muted-foreground)) 30%, transparent) 50%,
+      var(--shimmer-color, var(--muted-foreground)) 65%
+    )
+    0 0 / 250% 100%;
   background-clip: text;
   color: transparent;
   animation: shimmer 2.2s linear infinite;

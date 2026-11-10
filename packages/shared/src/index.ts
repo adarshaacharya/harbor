@@ -617,8 +617,16 @@ export type AssistantJob = {
   job: string
   startedAt: string | null
   endedAt: string | null
-  /** The job's report when done, or why it stopped. */
+  /** One line: what it found (when done) or why it stopped. */
+  result: string | null
+  /** The job's full report when done. */
   report: string | null
+  /** Steps it took (once done). */
+  steps: number
+  /** Its steps' tool call ids: Mastra keeps them in the chat too, where its card already shows them. */
+  stepIds: string[]
+  /** Files it shared. */
+  files: { name: string; url: string; image: boolean }[]
 }
 
 const notificationWho = (n: NotificationItem) => (n.actor.type === 'ai' ? 'The AI' : (n.actor.name ?? 'A teammate'))

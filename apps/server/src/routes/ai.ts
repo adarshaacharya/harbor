@@ -7,6 +7,7 @@ import {
   embedderFor,
   findAppChat,
   forgetAssistantChat,
+  jobStep,
   listAppChats,
   NotYourRunError,
   observeShopAssistantChat,
@@ -15,6 +16,7 @@ import {
   rewriteDraft,
   runPracticeChat,
   silentWav,
+  stopAssistantJob,
   stopShopAssistantChat,
   streamShopAssistantChat,
   streamTestReply,
@@ -867,6 +869,18 @@ export function aiRoutes({ db }: { db: Db }) {
     return c.json(await assistantJobs({ userId: user.id, agentKey: found.agentKey, chat: found.chatId }))
   })
 
+  // The owner's Stop on a job card: only a job this chat started.
+  app.post('/assistant/chats/:id/jobs/:jobId/stop', async (c) => {
+    const user = c.get('user')
+    const found = await findAppChat(user.id, c.req.param('id'))
+    if (!found) return c.json({ error: 'Chat not found' }, 404)
+    const stopped = await stopAssistantJob(
+      { userId: user.id, agentKey: found.agentKey, chat: found.chatId },
+      c.req.param('jobId'),
+    )
+    return stopped ? c.body(null, 204) : c.json({ error: 'Job not found' }, 404)
+  })
+
   // Live events for those jobs (Mastra's task stream), so the cards update without polling; the app refetches the
   // list on each. Ends when the chat closes.
   app.get('/assistant/chats/:id/jobs/stream', async (c) => {
@@ -883,7 +897,11 @@ export function aiRoutes({ db }: { db: Db }) {
         for (;;) {
           const { value, done } = await reader.read()
           if (done || stop.signal.aborted) break
-          await sse.writeSSE({ event: 'job', data: String((value as { type?: string }).type ?? 'change') })
+          const event = value as Record<string, unknown>
+          // A step the job took (a tool it called), for its card; any other event updates the job list.
+          const step = jobStep(event)
+          if (step) await sse.writeSSE({ event: 'step', data: JSON.stringify(step) })
+          else await sse.writeSSE({ event: 'job', data: String(event.type ?? 'change') })
         }
       } finally {
         reader.releaseLock()

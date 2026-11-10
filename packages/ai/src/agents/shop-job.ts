@@ -27,13 +27,19 @@ export const JOB_AGENT_KEY = 'shopJob'
 
 /**
  * Every step of a job runs in the job's own shop, or not at all. Outside a shop the app connects as the database
- * owner and sees every shop, so a job that lost its shop (one started from someone else's request) must stop.
+ * owner and sees every shop, so a job that lost its shop (one started from someone else's request) must stop. A job
+ * also can't edit the assistant's memory notes (Mastra offers it the parent chat's memory tool): only the owner's
+ * conversations shape those.
  */
 export class JobShopGuard implements Processor {
   readonly id = 'job-shop-guard'
-  processInputStep({ requestContext, abort }: ProcessInputStepArgs) {
+  processInputStep({ requestContext, abort, tools }: ProcessInputStepArgs) {
     const shopId = requestContext?.get('shopId')
     if (!shopId || currentShopId() !== shopId) abort('This job lost its shop, so it stopped.')
+    if (tools && 'updateWorkingMemory' in tools) {
+      const { updateWorkingMemory: _notes, ...rest } = tools
+      return { tools: rest }
+    }
   }
 }
 
@@ -53,7 +59,7 @@ export function jobAgent(deps: {
       'Use the lookups and query-shop-data for data, combine_lookups for many lookups at once, and the sandbox (Python) for files, reports and going through many rows. Save files in out/ and share each with share-sandbox-file.',
       'You cannot change the shop. If the job needs changes (prices, stock), work them out and write out/changes.csv with variant_id and new_price (or new_stock), then call check-changes, and put its checkId in your report: the owner approves them afterwards.',
       'Keep a short task list with task_write and task_update so progress shows.',
-      'End with a short report in plain words: what you did, what you found (numbers), the files you shared, and any checkId.',
+      'End with a short report in plain words. Its first line is the result in under 12 words, no formatting (e.g. "16 of 18 products need fixing"); then what you did, what you found (numbers), the path of each file you saved (e.g. out/missing-sizes.csv), and any checkId.',
     ].join('\n\n'),
     model: deps.model,
     tools: deps.tools,
@@ -96,6 +102,51 @@ export async function startJob(context: DelegationStartContext): Promise<Delegat
 
 type ChatMetadata = { shopId?: string; userId?: string; chatId?: string; agentKey?: string }
 
+/** What a job is, for its card and bell item: the first line of the handoff (the assistant writes a short title there). */
+export const jobTitle = (args: unknown) =>
+  String((args as { prompt?: string } | undefined)?.prompt ?? '')
+    .split('\n')[0]
+    ?.replace(/^(task|title|job)\s*:\s*/i, '')
+    .trim()
+    .slice(0, 80) || 'Background job'
+
+type SubagentResult = {
+  text?: string
+  subAgentToolResults?: { toolName?: string; toolCallId?: string; result?: unknown }[]
+}
+
+/** The files a job shared (share-sandbox-file), for its card. */
+export const jobFiles = (task: BackgroundTask) =>
+  ((task.result as SubagentResult | undefined)?.subAgentToolResults ?? []).flatMap((r) => {
+    const out = r.result as { ok?: boolean; url?: string; name?: string; image?: boolean } | undefined
+    return r.toolName === 'shareSandboxFile' && out?.ok && out.url && out.name
+      ? [{ name: out.name, url: out.url, image: Boolean(out.image) }]
+      : []
+  })
+
+/** A finished job's tool call ids. */
+export const jobStepIds = (task: BackgroundTask) =>
+  ((task.result as SubagentResult | undefined)?.subAgentToolResults ?? []).flatMap((r) =>
+    r.toolCallId ? [r.toolCallId] : [],
+  )
+
+/** Steps a finished job took (its tool calls). */
+export const jobSteps = (task: BackgroundTask) =>
+  ((task.result as SubagentResult | undefined)?.subAgentToolResults ?? []).length
+
+/** The report's first line, without markdown: the job's result in a few words. */
+export const firstLine = (text: string) =>
+  text
+    .split('\n')
+    .map((l) =>
+      l
+        .replace(/[*_`#>]/g, '')
+        .replace(/^\s*[-•]\s*/, '')
+        .trim(),
+    )
+    .find(Boolean)
+    ?.slice(0, 120) ?? null
+
 /** A finished job's report: the helper's last words. */
 export const jobReport = (task: BackgroundTask) =>
   ((task.result as { text?: string } | undefined)?.text ?? String(task.result ?? '')).trim()
@@ -119,13 +170,12 @@ export async function jobEnded(task: BackgroundTask) {
     const thread = await memory?.getThreadById({ threadId: task.threadId })
     const meta = (thread?.metadata ?? {}) as ChatMetadata
     if (!meta.shopId || !meta.userId) return
-    const prompt = String((task.args as { prompt?: string }).prompt ?? 'Background job')
     await inShop(meta.shopId, () =>
       notifyUsers(getDb(), [meta.userId as string], {
         kind: 'job',
         actorType: 'ai',
         chatId: meta.chatId ?? null,
-        body: `${task.status === 'completed' ? 'Job done' : 'Job stopped'}: ${prompt.slice(0, 80)}\n${outcome(task)}`,
+        body: `${task.status === 'completed' ? 'Job done' : 'Job stopped'}: ${jobTitle(task.args)}\n${outcome(task)}`,
       }),
     )
   } catch (err) {
@@ -148,4 +198,37 @@ export async function endInterruptedJobs() {
     if (task.leaseExpiresAt && task.leaseExpiresAt.getTime() > now) continue
     await manager.cancel(task.id).catch((err) => log.warn('[jobs] interrupted job not ended', err))
   }
+}
+
+/**
+ * One step a running job took, from Mastra's live task events (`background-task-output` wraps the helper's own
+ * stream): the tool it called, for its card. Null for any other event.
+ */
+export function jobStep(event: Record<string, unknown>): { toolCallId: string; tool: string; stepId?: string } | null {
+  if (event.type !== 'background-task-output') return null
+  const payload = event.payload as { toolCallId?: string; payload?: unknown } | undefined
+  const toolCallId = payload?.toolCallId
+  // The helper's chunk sits inside the tool-output chunk; find its tool call, however deep.
+  const find = (value: unknown, depth = 0): { toolName: string; toolCallId?: string } | null => {
+    if (!value || typeof value !== 'object' || depth > 5) return null
+    const v = value as { type?: string; payload?: unknown; output?: unknown }
+    const inner = v.payload as { toolName?: unknown; toolCallId?: unknown } | undefined
+    if (v.type === 'tool-call' && typeof inner?.toolName === 'string') {
+      return {
+        toolName: inner.toolName,
+        toolCallId: typeof inner.toolCallId === 'string' ? inner.toolCallId : undefined,
+      }
+    }
+    return find(v.payload, depth + 1) ?? find(v.output, depth + 1)
+  }
+  const step = find(payload?.payload)
+  return toolCallId && step
+    ? { toolCallId, tool: step.toolName, ...(step.toolCallId ? { stepId: step.toolCallId } : {}) }
+    : null
+}
+
+/** Stops one of the shop's running jobs (the owner's Stop on its card). */
+export async function stopJob(taskId: string) {
+  const { getMastra } = await import('../index.ts')
+  await getMastra().backgroundTaskManager?.cancel(taskId)
 }

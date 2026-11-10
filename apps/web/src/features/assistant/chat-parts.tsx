@@ -1,4 +1,3 @@
-import type { AssistantJob } from '@omni/shared'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { Circle, CircleAlert, CircleCheck, CircleDashed, Lightbulb, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -14,7 +13,7 @@ import {
 import { getShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
 import { UndoLink } from '../changes/undo'
-import { JobRow } from './jobs'
+import { type ChatJobs, JobCard } from './jobs'
 
 /**
  * The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. With `reconnect`,
@@ -159,6 +158,9 @@ function taskList(message: UIMessage): ChecklistItem[] {
   }))
 }
 
+/** Steps that aren't the owner's business: a submitted plan has its own card, memory upkeep is internal. */
+const HIDDEN_STEPS = new Set(['submitPlan', 'updateWorkingMemory'])
+
 /**
  * The steps of one agent turn (thinking and tools), as Trace rows. `labels` turns tool names into words
  * ("Checked stock"); `describe` can use the tool's input for a fuller line.
@@ -175,12 +177,26 @@ export function AgentSteps({
   labels: Record<string, string>
   describe?: (name: string, input: Record<string, unknown>) => string | undefined
   /** Background jobs by the handoff that started them: a handoff shows as its job's card. */
-  jobs?: Map<string, AssistantJob>
+  jobs?: ChatJobs
 }) {
   // Task tools show as the checklist and a submitted plan as its own card, so neither gets a row.
-  const steps = message.parts.filter(
-    (p) => p.type === 'reasoning' || (isToolPart(p) && !TASK_TOOLS.has(toolName(p)) && toolName(p) !== 'submitPlan'),
+  const shown = message.parts.filter(
+    (p) =>
+      p.type === 'reasoning' ||
+      (isToolPart(p) &&
+        !TASK_TOOLS.has(toolName(p)) &&
+        !HIDDEN_STEPS.has(toolName(p)) &&
+        // A background job's own step: its card shows it.
+        !jobs?.stepIds.has(p.toolCallId)),
   )
+  // Thinking in a row (one per turn of a longer reply) reads as one Thought.
+  const steps = shown.reduce<typeof shown>((rows, p) => {
+    const last = rows.at(-1)
+    if (p.type === 'reasoning' && last?.type === 'reasoning') {
+      rows[rows.length - 1] = { ...last, text: [last.text, p.text].filter(Boolean).join('\n\n'), state: p.state }
+    } else rows.push(p)
+    return rows
+  }, [])
   const tasks = taskList(message)
   if (steps.length === 0 && tasks.length === 0) return null
   return (
@@ -197,8 +213,10 @@ export function AgentSteps({
           labels[name] ??
           (name.startsWith('custom-') ? `Called ${name.slice(7).replaceAll('-', ' ')}` : name)
         // A handoff to a helper agent that runs in the background (Mastra names it agent-<name>): its job card.
-        if (jobs && name.startsWith('agent-'))
-          return <JobRow key={part.toolCallId} job={jobs.get(part.toolCallId)} label={label} />
+        if (jobs && name.startsWith('agent-')) {
+          const view = jobs.byCall.get(part.toolCallId) ?? { toolCallId: part.toolCallId, job: undefined, steps: [] }
+          return <JobCard key={part.toolCallId} view={view} label={label} labels={labels} jobs={jobs} />
+        }
         const row = <ToolRow key={part.toolCallId} part={part} label={label} streaming={streaming} />
         const plan = name === 'planChanges' ? planSteps(message, part) : []
         if (plan.length === 0) return row

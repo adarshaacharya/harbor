@@ -6,9 +6,8 @@ import { devShopId, inDevShop } from './shop.ts'
 
 // Through the package entry first: the agents import each other.
 const { getMastra } = await import('../src/index.ts')
-const { JOB_AGENT_ID, JOB_MAX_STEPS, JOBS_PER_SHOP, JobShopGuard, jobEnded, startJob } = await import(
-  '../src/agents/shop-job.ts'
-)
+const { JOB_AGENT_ID, JOB_MAX_STEPS, JOBS_PER_SHOP, JobShopGuard, jobEnded, jobStep, jobTitle, startJob } =
+  await import('../src/agents/shop-job.ts')
 
 const contextWith = (values: Record<string, unknown>) => {
   const rc = new RequestContext()
@@ -45,6 +44,19 @@ describe('the shop guard', () => {
     })
   })
 })
+
+it('keeps the assistant’s memory notes out of a job’s reach', () =>
+  inDevShop(async () => {
+    const shopId = await devShopId()
+    const out = new JobShopGuard().processInputStep({
+      requestContext: contextWith({ shopId }),
+      abort: () => {
+        throw new Error('stopped')
+      },
+      tools: { queryShopData: {}, updateWorkingMemory: {} },
+    } as never) as { tools?: Record<string, unknown> } | undefined
+    expect(Object.keys(out?.tools ?? {})).toEqual(['queryShopData'])
+  }))
 
 describe('starting a job', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -121,3 +133,28 @@ it('tells the owner a job ended, with a link to its chat', () =>
       await memory?.deleteThread(threadId)
     }
   }))
+
+describe('a job on its card', () => {
+  it('is named by the first line of its handoff', () => {
+    expect(jobTitle({ prompt: 'Products missing sizes\nGo through every active product…' })).toBe(
+      'Products missing sizes',
+    )
+    expect(jobTitle({ prompt: 'Task: Review every product' })).toBe('Review every product')
+    expect(jobTitle({})).toBe('Background job')
+  })
+
+  it('shows each tool the helper calls as a step', () => {
+    const event = {
+      type: 'background-task-output',
+      payload: {
+        toolCallId: 'call-1',
+        payload: {
+          type: 'tool-output',
+          payload: { output: { type: 'tool-call', payload: { toolName: 'queryShopData' } } },
+        },
+      },
+    }
+    expect(jobStep(event)).toEqual({ toolCallId: 'call-1', tool: 'queryShopData' })
+    expect(jobStep({ type: 'background-task-running', payload: {} })).toBeNull()
+  })
+})

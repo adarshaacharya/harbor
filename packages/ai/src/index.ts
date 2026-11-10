@@ -74,7 +74,7 @@ export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 
 import { shopWritingModel } from './model.ts'
 
-export { endInterruptedJobs } from './agents/shop-job.ts'
+export { endInterruptedJobs, jobStep } from './agents/shop-job.ts'
 export { resolveModel } from './model.ts'
 
 /** The same database under its own name, so the logs' connections show apart in Postgres (pg_stat_activity). */
@@ -151,7 +151,18 @@ export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM
 export { decideWithJev } from './triage/jev.ts'
 
 import { log, logger } from '@omni/log'
-import { JOB_AGENT_KEY, JOB_TIMEOUT_MS, jobEnded, jobReport } from './agents/shop-job.ts'
+import {
+  firstLine,
+  JOB_AGENT_KEY,
+  JOB_TIMEOUT_MS,
+  jobEnded,
+  jobFiles,
+  jobReport,
+  jobStepIds,
+  jobSteps,
+  jobTitle,
+  stopJob,
+} from './agents/shop-job.ts'
 import { chatMemory, forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
@@ -768,12 +779,28 @@ export async function assistantJobs(who: ChatOf): Promise<AssistantJob[]> {
       id: t.id,
       toolCallId: t.toolCallId,
       status: t.status as AssistantJob['status'],
-      job: String((t.args as { prompt?: string }).prompt ?? ''),
+      job: jobTitle(t.args),
       startedAt: (t.startedAt ?? t.createdAt)?.toISOString() ?? null,
       endedAt: t.completedAt?.toISOString() ?? null,
-      report: t.status === 'completed' ? jobReport(t) : (t.error?.message ?? null),
+      result:
+        t.status === 'completed'
+          ? firstLine(jobReport(t))
+          : t.status === 'cancelled'
+            ? 'Stopped before it finished'
+            : (t.error?.message ?? null),
+      report: t.status === 'completed' ? jobReport(t) : null,
+      steps: jobSteps(t),
+      stepIds: jobStepIds(t),
+      files: jobFiles(t),
     }))
     .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+}
+
+/** Stops a job, if it is one this teammate's chat started. */
+export async function stopAssistantJob(who: ChatOf, jobId: string) {
+  if (!(await assistantJobs(who)).some((j) => j.id === jobId)) return false
+  await stopJob(jobId)
+  return true
 }
 
 /** Mastra's live events for one chat's background jobs (started, running, done…), until `signal` aborts. */

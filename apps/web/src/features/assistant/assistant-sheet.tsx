@@ -59,7 +59,7 @@ import { cn } from '@/lib/utils'
 import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
-import { useAssistantJobs } from './jobs'
+import { RunningJobs, useAssistantJobs } from './jobs'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
 import { useAskPanel } from './use-ask-panel'
@@ -284,16 +284,22 @@ function ChatView({
   const busy = status === 'submitted' || status === 'streaming'
   // Background jobs handed off from this chat (agents/shop-job.ts): their cards, live while one runs.
   const hasJobs = messages.some((m) => m.parts.some((p) => isToolPart(p) && toolName(p).startsWith('agent-')))
-  const jobs = useAssistantJobs(id, hasJobs, () => void showSummary(messages.length))
+  const jobs = useAssistantJobs(id, hasJobs, {
+    ended: () => void showSummary(JSON.stringify(messages.at(-1))),
+    runAgain: (title) => send(`Run this background job again: ${title}`),
+  })
 
-  /** A job ended: the assistant writes its summary into the chat (a run Mastra starts), so show it once it's saved. */
-  async function showSummary(before: number) {
+  /**
+   * A job ended: the assistant writes its summary into the chat (a run Mastra starts), so show it once it's saved.
+   * The saved chat joins replies in a row into one message, so the last message's content tells, not the count.
+   */
+  async function showSummary(last: string) {
     for (let tries = 0; tries < 12; tries++) {
       await new Promise((r) => setTimeout(r, 5_000))
       const saved = await fetchAssistantChat(id).catch(() => null)
-      if (saved && saved.messages.length > before) {
+      if (saved && JSON.stringify(saved.messages.at(-1)) !== last) {
         // Never over newer messages already on screen (the owner may have kept chatting).
-        setMessages((current) => (current.length >= saved.messages.length ? current : saved.messages))
+        setMessages((current) => (current.length > saved.messages.length ? current : saved.messages))
         return
       }
     }
@@ -493,6 +499,7 @@ function ChatView({
               send()
             }}
           >
+            <RunningJobs jobs={jobs} />
             {files.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {files.map((f) => (
