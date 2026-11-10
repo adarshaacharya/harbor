@@ -12,6 +12,7 @@ import {
   NotYourRunError,
   observeShopAssistantChat,
   ownUploadLink,
+  pinAssistantChat,
   resolveModel,
   rewriteDraft,
   runPracticeChat,
@@ -848,9 +849,26 @@ export function aiRoutes({ db }: { db: Db }) {
   })
 
   // The teammate's own assistant chats, last used first, for History (from the assistant's memory).
+  // Pinned ones come too, however old.
   app.get('/assistant/chats', async (c) => {
-    const chats = await listAppChats({ userId: c.get('user').id, limit: 50 })
+    const userId = c.get('user').id
+    const [recent, pinned] = await Promise.all([
+      listAppChats({ userId, limit: 50 }),
+      listAppChats({ userId, pinned: true, limit: 50 }),
+    ])
+    const chats = [...new Map([...pinned, ...recent].map((r) => [r.id, r])).values()]
     return c.json(chats.map((r) => ({ ...r, title: r.title || 'New chat', updatedAt: r.updatedAt.toISOString() })))
+  })
+
+  app.patch('/assistant/chats/:id', zValidator('json', z.object({ pinned: z.boolean() })), async (c) => {
+    const user = c.get('user')
+    const found = await findAppChat(user.id, c.req.param('id'))
+    if (!found) return c.json({ error: 'Chat not found' }, 404)
+    await pinAssistantChat(
+      { userId: user.id, agentKey: found.agentKey, chat: found.chatId },
+      c.req.valid('json').pinned,
+    )
+    return c.body(null, 204)
   })
 
   app.get('/assistant/chats/:id', async (c) => {

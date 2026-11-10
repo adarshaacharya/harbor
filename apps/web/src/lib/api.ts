@@ -540,7 +540,7 @@ export const removeCatalogSource = (id: string) =>
 /** The teammate's own chats with the operations agent, newest first. */
 export const assistantChatsQuery = queryOptions({
   queryKey: ['assistant-chats'],
-  queryFn: () => request<{ id: string; title: string; updatedAt: string }[]>('/ai/assistant/chats'),
+  queryFn: () => request<{ id: string; title: string; updatedAt: string; pinned: boolean }[]>('/ai/assistant/chats'),
 })
 export const fetchAssistantChat = (id: string) =>
   request<{ id: string; messages: UIMessage[]; agentKey: string }>(`/ai/assistant/chats/${id}`)
@@ -560,6 +560,8 @@ export const fetchAssistantJobs = (id: string) => request<AssistantJob[]>(`/ai/a
 /** The owner's Stop on a job card. */
 export const stopAssistantJob = (chatId: string, jobId: string) =>
   request<void>(`/ai/assistant/chats/${chatId}/jobs/${jobId}/stop`, { method: 'POST' })
+export const pinAssistantChat = (id: string, pinned: boolean) =>
+  request<void>(`/ai/assistant/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ pinned }) })
 export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}`, { method: 'DELETE' })
 /** Ends the chat's reply on the server too: closing the stream alone doesn't stop the assistant. */
 export const stopAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}/stop`, { method: 'POST' })

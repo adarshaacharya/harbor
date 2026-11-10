@@ -2,16 +2,26 @@ import { useChat } from '@ai-sdk/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
-import { formatDistanceToNowStrict } from 'date-fns'
+import {
+  differenceInCalendarDays,
+  differenceInMinutes,
+  format,
+  formatDistanceToNowStrict,
+  isToday,
+  isYesterday,
+} from 'date-fns'
 import {
   ArrowUp,
   ChevronDown,
+  Ellipsis,
   History,
   LoaderCircle,
   Maximize2,
   MessageSquareText,
   Minimize2,
   Paperclip,
+  Pin,
+  PinOff,
   Square,
   SquarePen,
   Trash2,
@@ -51,6 +61,7 @@ import {
   assistantChatsQuery,
   deleteAssistantChat,
   fetchAssistantChat,
+  pinAssistantChat,
   stopAssistantChat,
   uploadAssistantFile,
 } from '@/lib/api'
@@ -624,9 +635,20 @@ function useChats(current: string, onNew: () => void) {
       handleConfirm={() => asking && remove.mutate(asking.id)}
     />
   )
+  const pin = useMutation({
+    mutationFn: (chat: ListedChat) => pinAssistantChat(chat.id, !chat.pinned),
+    // Moves at once; the list catches up from the server after.
+    onMutate: (chat) =>
+      queryClient.setQueryData(assistantChatsQuery.queryKey, (list) =>
+        list?.map((c) => (c.id === chat.id ? { ...c, pinned: !chat.pinned } : c)),
+      ),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey }),
+    onError: (err) => toast.error(err.message),
+  })
   return {
     chats,
     remove: (chat: { id: string; title: string }) => setAsking(chat),
+    pin: (chat: ListedChat) => pin.mutate(chat),
     confirm,
   }
 }
@@ -689,39 +711,132 @@ function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
   )
 }
 
-/** Past chats as a column beside the conversation, in the big view. */
+type ListedChat = { id: string; title: string; updatedAt: string; pinned: boolean }
+
+/** Recent chats by when they were last used, like a chat app's sidebar. */
+function groupOf(updatedAt: string) {
+  const at = new Date(updatedAt)
+  if (isToday(at)) return 'Today'
+  if (isYesterday(at)) return 'Yesterday'
+  if (differenceInCalendarDays(new Date(), at) < 7) return 'Previous 7 days'
+  if (differenceInCalendarDays(new Date(), at) < 30) return 'Previous 30 days'
+  return 'Older'
+}
+
+/** "5m", "3h", "2d": the row's time, short enough to sit beside the title. */
+function shortAgo(updatedAt: string) {
+  const minutes = differenceInMinutes(new Date(), new Date(updatedAt))
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`
+  return format(new Date(updatedAt), 'd MMM')
+}
+
+/** Past chats as a column beside the conversation, on the assistant page: pinned first, then by day. */
 export function ChatList({ current, onOpen, onNew }: ChatsProps) {
-  const { chats, remove, confirm } = useChats(current, onNew)
+  const { chats, remove, pin, confirm } = useChats(current, onNew)
+  const groups = new Map<string, ListedChat[]>()
+  for (const chat of chats) {
+    const group = chat.pinned ? 'Pinned' : groupOf(chat.updatedAt)
+    groups.set(group, [...(groups.get(group) ?? []), chat])
+  }
+  const ordered = [...groups].sort(([a], [b]) => (a === 'Pinned' ? -1 : b === 'Pinned' ? 1 : 0))
   return (
-    <nav aria-label="Your chats" className="hidden w-64 shrink-0 flex-col border-e sm:flex">
-      <div className="flex h-12 shrink-0 items-center border-b ps-4 pe-2 text-xs font-medium text-muted-foreground">
+    <nav aria-label="Your chats" className="hidden w-64 shrink-0 flex-col border-e bg-sidebar sm:flex">
+      <div className="flex h-12 shrink-0 items-center ps-4 pe-2 text-xs font-medium text-muted-foreground">
         <span className="flex-1">Your chats</span>
         <HeaderButton label="New chat" onClick={onNew}>
           <SquarePen />
         </HeaderButton>
       </div>
       {confirm}
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-3">
         {chats.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">No chats yet</p>}
-        {chats.map((c) => (
-          // biome-ignore lint/a11y/useSemanticElements: the row holds its own delete button, so it can't be a <button>
-          <div
-            key={c.id}
-            role="button"
-            tabIndex={0}
-            onClick={() => onOpen(c.id)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen(c.id)}
-            aria-current={c.id === current ? 'true' : undefined}
-            className={cn(
-              'group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent',
-              c.id === current && 'bg-accent',
-            )}
-          >
-            <ChatRow chat={c} onRemove={() => remove(c)} />
-          </div>
+        {ordered.map(([group, list]) => (
+          <section key={group} aria-label={group} className="flex flex-col gap-0.5">
+            <h3 className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-medium text-muted-foreground">
+              {group === 'Pinned' && <Pin className="size-3" />}
+              {group}
+            </h3>
+            {list.map((chat) => (
+              <ChatListRow
+                key={chat.id}
+                chat={chat}
+                current={chat.id === current}
+                onOpen={() => onOpen(chat.id)}
+                onPin={() => pin(chat)}
+                onRemove={() => remove(chat)}
+              />
+            ))}
+          </section>
         ))}
       </div>
     </nav>
+  )
+}
+
+/**
+ * One chat in the column: its title and how long ago, lifting into a card on hover (and for the open chat), with a
+ * menu to pin or delete it in place of the time.
+ */
+function ChatListRow({
+  chat,
+  current,
+  onOpen,
+  onPin,
+  onRemove,
+}: {
+  chat: ListedChat
+  current: boolean
+  onOpen: () => void
+  onPin: () => void
+  onRemove: () => void
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the row holds its own menu button, so it can't be a <button>
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
+      aria-current={current ? 'true' : undefined}
+      className={cn(
+        'group/row relative flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] text-foreground/80 ring-1 ring-transparent transition-[background-color,box-shadow,color] duration-150',
+        'hover:bg-background hover:text-foreground hover:shadow-xs hover:ring-border/70',
+        'has-[[data-state=open]]:bg-background has-[[data-state=open]]:shadow-xs has-[[data-state=open]]:ring-border/70',
+        current && 'bg-background font-medium text-foreground shadow-xs ring-border/70',
+      )}
+    >
+      <span className="min-w-0 flex-1 truncate">{chat.title || 'Untitled chat'}</span>
+      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums group-hover/row:hidden group-has-[[data-state=open]]/row:hidden">
+        {/* Pinning counts as using it (Mastra's thread update), so a pinned chat's time says nothing. */}
+        {chat.pinned ? null : shortAgo(chat.updatedAt)}
+      </span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Chat options"
+            onClick={(e) => e.stopPropagation()}
+            className="hidden size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground group-hover/row:flex hover:bg-accent hover:text-foreground focus-visible:flex data-[state=open]:flex data-[state=open]:bg-accent"
+          >
+            <Ellipsis className="size-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-40" onClick={(e) => e.stopPropagation()}>
+          <DropdownMenuItem onClick={onPin}>
+            {chat.pinned ? <PinOff /> : <Pin />}
+            {chat.pinned ? 'Unpin' : 'Pin'}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={onRemove}>
+            <Trash2 />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@ import {
   Images,
   Inbox,
   Megaphone,
+  MessageSquareText,
   Package,
   Repeat,
   Settings,
@@ -20,6 +21,8 @@ export const sidebarData: SidebarData = {
       title: '',
       items: [
         { title: 'Inbox', url: '/inbox', icon: Inbox },
+        // The owner's own assistant (customers' chats are in Inbox).
+        { title: 'Ask', url: '/ask', icon: MessageSquareText },
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },

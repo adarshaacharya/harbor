@@ -656,7 +656,8 @@ export type ChatMeta = {
   agentKey: string
   chatId: string
 }
-export type AppChatMeta = ChatMeta & { kind: 'app' }
+/** `pinned`: the teammate keeps it at the top of their chats. */
+export type AppChatMeta = ChatMeta & { kind: 'app'; pinned?: boolean }
 
 /** An eval's own chats: `eval`, or `eval:<eval>:<case>` for a fresh thread per case. */
 const isEvalChat = (chat: string) => chat === 'eval' || chat.startsWith('eval:')
@@ -683,7 +684,7 @@ const threadOf = (agentKey: string, userId: string, chat: string) => ({
 type ChatOf = { userId: string; agentKey?: string; chat: string }
 
 /** A teammate's app chat, as History lists it. */
-export type AppChat = { id: string; agentKey: string; title: string; updatedAt: Date }
+export type AppChat = { id: string; agentKey: string; title: string; updatedAt: Date; pinned: boolean }
 
 /**
  * App chats in this shop, last used first, from their memory threads: a teammate's own (`userId`), with one agent
@@ -692,6 +693,8 @@ export type AppChat = { id: string; agentKey: string; title: string; updatedAt: 
 export async function listAppChats(find: {
   userId?: string
   agentKey?: string
+  /** Only pinned chats. */
+  pinned?: true
   before?: Date
   since?: Date
   limit: number
@@ -700,6 +703,7 @@ export async function listAppChats(find: {
   const metadata: Partial<AppChatMeta> = { kind: 'app', shopId: requireShopId() }
   if (find.userId) metadata.userId = find.userId
   if (find.agentKey) metadata.agentKey = find.agentKey
+  if (find.pinned) metadata.pinned = true
   const found: AppChat[] = []
   for (let page = 0; found.length < find.limit; page++) {
     const { threads, hasMore } = await memory.listThreads({
@@ -713,7 +717,13 @@ export async function listAppChats(find: {
       const at = new Date(t.updatedAt)
       if (find.since && at < find.since) return found
       if (find.before && at >= find.before) continue
-      found.push({ id: meta.chatId, agentKey: meta.agentKey, title: t.title ?? '', updatedAt: at })
+      found.push({
+        id: meta.chatId,
+        agentKey: meta.agentKey,
+        title: t.title ?? '',
+        updatedAt: at,
+        pinned: meta.pinned === true,
+      })
       if (found.length === find.limit) break
     }
     if (!hasMore) break
@@ -823,6 +833,16 @@ export async function assistantChatMessages(who: ChatOf) {
 }
 
 /** Deletes a chat: its memory thread. */
+/** Pins a chat to the top of the teammate's chats, or unpins it (a field on its memory thread). */
+export async function pinAssistantChat(who: ChatOf, pinned: boolean) {
+  const memory = await boundMemory()
+  const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
+  const thread = await memory.getThreadById({ threadId })
+  if (!thread) return
+  // Mastra merges the metadata it's given into the thread's.
+  await memory.updateThread({ id: threadId, title: thread.title ?? '', metadata: { pinned } })
+}
+
 export async function forgetAssistantChat(who: ChatOf) {
   const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
   await (await boundMemory()).deleteThread(threadId)
