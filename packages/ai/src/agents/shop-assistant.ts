@@ -1997,6 +1997,16 @@ export async function approvalCard(toolName: string, args: unknown): Promise<App
   return 'card' in checked ? checked.card : { title: checked.error }
 }
 
+/**
+ * The reply is written and the step's only tool call was a memory note: stop there. Mastra gives the model another
+ * step after any tool call, and with nothing left to say it wrote a second reply about the note.
+ */
+export const answered = ({ steps }: { steps: Array<{ text: string; toolCalls: Array<{ toolName: string }> }> }) => {
+  const last = steps.at(-1)
+  if (!last?.text.trim() || last.toolCalls.length === 0) return false
+  return last.toolCalls.every((call) => call.toolName === 'updateWorkingMemory')
+}
+
 /** The owner's assistant: answers questions about the shop from live data and makes confirmed changes. */
 export function shopAssistant(database: Db = getDb()) {
   // One workspace for the agent and its file uploads, so files land where its tools look.
@@ -2020,7 +2030,7 @@ export function shopAssistant(database: Db = getDb()) {
     durable: true,
     // As many steps as a job needs (reading a file in the sandbox and checking it takes more than a few), the same
     // in the app, Telegram, Studio and experiments.
-    defaultOptions: { maxSteps: 16, delegation: { onDelegationStart: startJob } },
+    defaultOptions: { maxSteps: 16, stopWhen: answered, delegation: { onDelegationStart: startJob } },
     instructions: async ({ requestContext }) => {
       const shop = await getWorkspace(database)
       return [
