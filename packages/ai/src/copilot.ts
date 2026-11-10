@@ -18,6 +18,7 @@ import {
   type ProfileUpdate,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { type Channel, ROUTINE_EVERY_HOURS, ROUTINE_TOOLSETS, type RoutineToolset } from '@omni/shared'
 import { z } from 'zod'
 import { chatHistory, chatTranscript } from './history.ts'
@@ -297,7 +298,7 @@ export async function rememberChat(db: Db, conversationId: string) {
       })
       update = memoryUpdate.parse(result.object)
     } catch (err) {
-      if (attempt === 1) console.warn(`memory update failed for conversation ${conversationId}:`, err)
+      if (attempt === 1) log.warn(`memory update failed for conversation ${conversationId}:`, err)
     }
   }
   if (!update) {

@@ -1,3 +1,5 @@
+import { log } from '@omni/log'
+
 /**
  * Checks the courier plugs against a fake courier, no real Pathao, Steadfast or Nepal Can Move needed: each sends
  * the booking the courier's way (its sign-in, local phone, cash to collect), a booking is never sent twice, the
@@ -31,7 +33,7 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 const outcome = <T>(p: Promise<T>) =>
   p.then(
@@ -53,7 +55,7 @@ const booking = {
   description: '2× Linen kurta',
 }
 
-console.log('# Courier checks\n')
+log.info('# Courier checks\n')
 const p = pathao(
   { clientId: 'cid', clientSecret: 'sec', username: 'shop@example.com', password: 'pw', storeId: '130820' },
   true,
@@ -301,5 +303,5 @@ const india = { ...booking, phone: '+919812345678', country: 'IN', city: 'Pune',
   check('Shiprocket RTO: returned, not delivered', r.value?.stage === 'returned', JSON.stringify(r))
 }
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

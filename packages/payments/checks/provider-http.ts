@@ -1,3 +1,5 @@
+import { log } from '@omni/log'
+
 /**
  * Checks the payment providers' calls against a fake provider, no real Khalti, eSewa or Stripe needed: a check of
  * a payment is retried when the provider is briefly down, a new payment is never started twice, an expired one
@@ -35,7 +37,7 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 const outcome = <T>(p: Promise<T>) =>
   p.then(
@@ -54,7 +56,7 @@ const start = {
 }
 const k = khalti({ secretKey: 'test' }, true)
 
-console.log('# Payment provider checks\n')
+log.info('# Payment provider checks\n')
 {
   given({ status: 503 }, { body: { status: 'Completed', transaction_id: 'T1' } })
   const r = await outcome(k.confirm({ providerRef: 'pidx1', amount: 1800, query: {} }))
@@ -384,5 +386,5 @@ const withEmail = { ...start, customer: { email: 'maya@example.com', name: 'Maya
   check('Xendit completed: paid, with its payment id', r.value?.paid === true && r.value.transactionId === 'py-1')
 }
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

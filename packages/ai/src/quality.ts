@@ -11,6 +11,7 @@ import {
   messages,
   shopEvents,
 } from '@omni/db'
+import { log } from '@omni/log'
 import type { ChatReviewSignals, MessageChecks, ShopEventData } from '@omni/shared'
 import { type JudgedLine, judgeChat, type Verdict } from './judge.ts'
 import { catalogueLines, getShopContext, policyLines } from './shop-context.ts'
@@ -192,7 +193,7 @@ export async function assessChat(
         conversationId,
       })
     } catch (err) {
-      console.warn('[quality] quick checks skipped:', err instanceof Error ? err.message : err)
+      log.warn('[quality] quick checks skipped:', err)
     }
   }
 

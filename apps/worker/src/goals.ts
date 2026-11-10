@@ -26,6 +26,7 @@ import {
   routines,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { QUEUES, renderTemplate, type SendMessageJob, templateVariables, WINDOWED_CHANNELS } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
@@ -366,7 +367,7 @@ async function runDueGoals(db: Db, boss: PgBoss) {
         await runGoalStep(db, boss, goal)
       } catch (err) {
         const note = err instanceof Error ? err.message.slice(0, 200) : 'failed'
-        console.error('[goals]', note)
+        log.error('[goals]', note)
         // Try again later rather than losing the goal.
         await addGoalEvent(db, goal.id, 'note', `Step failed, retrying in an hour: ${note}`)
         await db
@@ -389,7 +390,7 @@ export function startGoals(db: Db, boss: PgBoss) {
   const timer = setInterval(async () => {
     if (running) return
     running = true
-    await tickGoals(db, boss).catch((err) => console.error('[goals] tick failed', err))
+    await tickGoals(db, boss).catch((err) => log.error('[goals] tick failed', err))
     running = false
   }, TICK_MS)
   return () => clearInterval(timer)

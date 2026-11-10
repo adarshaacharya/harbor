@@ -149,6 +149,7 @@ export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
 export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
 export { decideWithJev } from './triage/jev.ts'
 
+import { log, logger } from '@omni/log'
 import { chatMemory, forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
@@ -205,6 +206,8 @@ export function getMastra(): Mastra {
   if (!instance) {
     const connectionString = env.DATABASE_URL
     instance = new Mastra({
+      // The app's logger (@omni/log): lines written during an AI run carry its trace id and reach Studio's Logs.
+      logger,
       agents: {
         salesAgent,
         salesDraftAgent,
@@ -565,7 +568,7 @@ export async function recoverAssistantRuns(kinds: ChatMeta['kind'][]): Promise<R
         const { output } = await agent.recover(run.runId)
         replies.push({ meta, reply: await assistantReply(meta.agentKey, await output.getFullOutput()) })
       } catch (err) {
-        console.warn(`[assistant] reply ${run.runId} not carried on:`, err instanceof Error ? err.message : err)
+        log.warn(`[assistant] reply ${run.runId} not carried on:`, err)
       }
     })
   }

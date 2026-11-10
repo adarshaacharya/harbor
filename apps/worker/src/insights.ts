@@ -1,4 +1,5 @@
 import { type Db, gt, inShop, insightsComputedAt, orders, organizations, recomputeInsights } from '@omni/db'
+import { log } from '@omni/log'
 
 const CHECK_MS = 5 * 60_000
 /** Insights are redone at least this often, since stages move with time (a customer becomes at risk). */
@@ -17,7 +18,7 @@ async function refreshShop(db: Db) {
 export async function runInsights(db: Db) {
   for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
     await inShop(shop.id, () => refreshShop(db)).catch((err) =>
-      console.error('[insights]', shop.id, err instanceof Error ? err.message : err),
+      log.error('[insights] failed', { shopId: shop.id, error: err }),
     )
   }
 }
@@ -28,7 +29,7 @@ export function startInsights(db: Db) {
   const tick = async () => {
     if (running) return
     running = true
-    await runInsights(db).catch((err) => console.error('[insights] run failed', err))
+    await runInsights(db).catch((err) => log.error('[insights] run failed', err))
     running = false
   }
   void tick()

@@ -14,6 +14,7 @@ import {
   sql,
 } from '@omni/db'
 import { env } from '@omni/env'
+import { log } from '@omni/log'
 import { describeNotification, notificationPath, ONE_TAP_APPROVALS } from '@omni/shared'
 import webpush from 'web-push'
 
@@ -69,7 +70,7 @@ export async function pushToUser(db: Db, userId: string, payload: PushPayload) {
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode
         if (status === 404 || status === 410) gone.push(sub.id)
-        else console.error('[push] send failed', status ?? (err as Error).message)
+        else log.error('[push] send failed', status ?? (err as Error).message)
       }
     }),
   )

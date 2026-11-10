@@ -2,6 +2,7 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import { aiLimitCached, type Db, decryptSecret, getAiSettingsCached, getDb, photoKeyOf } from '@omni/db'
+import { log } from '@omni/log'
 import { PHOTO_KINDS, type PhotoReading } from '@omni/shared'
 import { z } from 'zod'
 import { getMastra } from './index.ts'
@@ -338,7 +339,7 @@ export async function readPhoto(
   try {
     return await readPhotoWith(model, photo)
   } catch (err) {
-    console.warn('[photos] not read:', err instanceof Error ? err.message : err)
+    log.warn('[photos] not read:', err)
     return undefined
   }
 }

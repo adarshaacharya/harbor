@@ -25,6 +25,7 @@
     "@omni/couriers": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
+    "@omni/log": "workspace:*",
     "@omni/payments": "workspace:*",
     "@omni/posts": "workspace:*",
     "@omni/shared": "workspace:*",

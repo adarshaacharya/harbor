@@ -1,3 +1,5 @@
+import { log } from '@omni/log'
+
 /**
  * Checks the post flow on the dev database against a fake Meta: an AI post waits and isn't sent until approved,
  * an approved post goes out when due and records each account's result, a failed account is kept with Meta's words
@@ -25,10 +27,10 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
-console.log('# Post flow checks\n')
+log.info('# Post flow checks\n')
 const { rows } = await db.execute<{ shop_id: string; user_id: string }>(sql`
   select m.organization_id as shop_id, m.user_id from members m where m.role = 'owner' limit 1`)
 const shop = rows[0]
@@ -123,5 +125,5 @@ await inShop(shop.shop_id, async () => {
     await db.delete(inboxes).where(eq(inboxes.id, inbox.id))
   }
 })
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

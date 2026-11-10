@@ -24,6 +24,7 @@ import {
   payments,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
+import { log } from '@omni/log'
 import {
   advanceFor,
   describeAdvance,
@@ -373,7 +374,7 @@ export async function checkOpenAttempts(db: Db, queue: Queue) {
     .limit(50)
   for (const { id, shopId } of open) {
     await inShop(shopId, () => confirmAttempt(db, queue, id)).catch((err) =>
-      console.warn('[payments] check failed:', err instanceof Error ? err.message : err),
+      log.warn('[payments] check failed:', err instanceof Error ? err.message : err),
     )
   }
 }

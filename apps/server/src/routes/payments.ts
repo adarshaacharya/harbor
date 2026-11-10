@@ -9,6 +9,7 @@ import {
   paymentMethods,
   paymentProviders,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES, PROVIDER_REGIONS } from '@omni/payments'
 import { methodItem, publicBase } from '@omni/payments/service'
 import { type PaymentMethodItem, type PaymentSettings, paymentMethodBody, paymentProviderBody } from '@omni/shared'
@@ -18,7 +19,7 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 const dropUpload = (path: string | null | undefined) =>
-  path ? deleteUpload(path).catch((err) => console.error('[uploads]', err.message)) : undefined
+  path ? deleteUpload(path).catch((err) => log.error('[uploads]', err.message)) : undefined
 
 /** Online payment providers (on/off, test mode, write-only keys) and the shop's own payment methods. */
 export function paymentRoutes({ db }: { db: Db }) {

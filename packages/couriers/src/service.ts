@@ -17,6 +17,7 @@ import {
   orders,
   workspaceSettings,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { COURIER_INFO, COURIERS, type CourierId } from '@omni/shared'
 import { type Booking, CourierError, type CourierPlug, courierPlug } from './index.ts'
 
@@ -179,7 +180,7 @@ export async function trackAllDeliveries(db: Db) {
     .where(and(isNotNull(orders.courierPlug), eq(orders.status, 'fulfilled'), isNull(orders.deliveredAt)))
   for (const { shopId } of shops) {
     await inShop(shopId, () => trackDeliveries(db)).catch((err) =>
-      console.warn('[couriers] tracking failed:', err instanceof Error ? err.message : err),
+      log.warn('[couriers] tracking failed:', err instanceof Error ? err.message : err),
     )
   }
 }

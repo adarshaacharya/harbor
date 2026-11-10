@@ -1,3 +1,4 @@
+import { log } from '@omni/log'
 import type { AiActivityData, AiActivityKind } from '@omni/shared'
 import type { Db } from './index.ts'
 import { aiActivity } from './schema.ts'
@@ -28,5 +29,5 @@ export async function logAiActivity(
         sentText: clip(data.sentText),
       },
     })
-    .catch((err) => console.error('[ai-activity]', err))
+    .catch((err) => log.error('[ai-activity]', err))
 }

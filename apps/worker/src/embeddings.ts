@@ -16,6 +16,7 @@ import {
   organizations,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 
 const CHECK_MS = 60_000
 /** Rows embedded per shop and table per run; a backlog catches up a little every minute. */
@@ -76,7 +77,7 @@ async function embedShop(db: Db) {
 export async function runEmbeddings(db: Db) {
   for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
     await inShop(shop.id, () => embedShop(db)).catch((err) =>
-      console.error('[embeddings]', shop.id, err instanceof Error ? err.message : err),
+      log.error('[embeddings] failed', { shopId: shop.id, error: err }),
     )
   }
 }
@@ -86,7 +87,7 @@ export function startEmbeddings(db: Db) {
   const timer = setInterval(async () => {
     if (running) return
     running = true
-    await runEmbeddings(db).catch((err) => console.error('[embeddings] run failed', err))
+    await runEmbeddings(db).catch((err) => log.error('[embeddings] run failed', err))
     running = false
   }, CHECK_MS)
   return () => clearInterval(timer)

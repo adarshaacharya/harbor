@@ -13,6 +13,7 @@ import {
   messages,
   notifyTeam,
 } from '@omni/db'
+import { log } from '@omni/log'
 import type { BuyingIntent, MessageChecks } from '@omni/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
@@ -108,13 +109,11 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       .map(([name]) => name)
     // A failed label update must not cost the reply and handover decisions above.
     if (sure.length) {
-      await addChatLabels(db, conversationId, sure).catch((err) =>
-        console.warn('[decisions] labels not added:', err instanceof Error ? err.message : err),
-      )
+      await addChatLabels(db, conversationId, sure).catch((err) => log.warn('[decisions] labels not added:', err))
     }
     return checks
   } catch (err) {
-    console.warn('[decisions] skipped:', err instanceof Error ? err.message : err)
+    log.warn('[decisions] skipped:', err)
     return null
   }
 }
@@ -146,5 +145,5 @@ async function noteBuying(db: Db, conversationId: string, buying: BuyingIntent) 
     conversationId,
     actorType: 'ai',
     body: 'A customer is ready to buy',
-  }).catch((err) => console.warn('[decisions] buying alert not sent:', err instanceof Error ? err.message : err))
+  }).catch((err) => log.warn('[decisions] buying alert not sent:', err))
 }

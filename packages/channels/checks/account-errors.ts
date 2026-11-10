@@ -4,6 +4,8 @@
  *
  *   pnpm --filter @omni/channels check:errors
  */
+
+import { log } from '@omni/log'
 import { ChannelError, createMetaMessagingAdapter, createWhatsAppAdapter } from '../src/index.ts'
 
 let reply: { status: number; body: unknown } = { status: 200, body: {} }
@@ -18,7 +20,7 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 const whatsapp = createWhatsAppAdapter({ accessToken: 'token' })
 const instagram = createMetaMessagingAdapter('instagram', { accessToken: 'token' })
@@ -32,7 +34,7 @@ const failure = async (send: () => Promise<unknown>) => {
 }
 const text = { accountId: '123', to: '9779800000000', text: 'Hi' }
 
-console.log('# Channel account error checks\n')
+log.info('# Channel account error checks\n')
 reply = { status: 401, body: { error: { message: 'Error validating access token: Session has expired', code: 190 } } }
 let err = await failure(() => whatsapp.sendText(text))
 check('WhatsApp expired token: the account is broken', err?.accountBroken === true && err.permanent, err?.message)
@@ -61,5 +63,5 @@ reply = { status: 400, body: { error: { message: 'Invalid OAuth access token', c
 err = await failure(() => instagram.sendText(text))
 check('Instagram invalid token: the account is broken', err?.accountBroken === true, err?.message)
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

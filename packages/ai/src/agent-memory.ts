@@ -1,5 +1,6 @@
 import { Memory } from '@mastra/memory'
 import { getDb, getWorkspace, requireShopId } from '@omni/db'
+import { log } from '@omni/log'
 import { z } from 'zod'
 import { helper } from './copilot.ts'
 import { shopModel } from './model.ts'
@@ -124,7 +125,7 @@ export async function cleanAgentMemory(memory: Memory, agentKey: string) {
   let clean = tidy(note)
   if (clean !== note) await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: clean })
   if (clean.length > AGENT_MEMORY_MAX) {
-    await tidyAgentMemory(memory, agentKey).catch((err) => console.warn('[memory] tidy failed:', err))
+    await tidyAgentMemory(memory, agentKey).catch((err) => log.warn('[memory] tidy failed:', err))
     clean = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
     if (clean.length > AGENT_MEMORY_MAX)
       await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: clean.slice(0, AGENT_MEMORY_MAX) })
@@ -132,7 +133,7 @@ export async function cleanAgentMemory(memory: Memory, agentKey: string) {
   }
   // Tidied in the background, so the reply isn't kept waiting; only when the agent changed it since the last check.
   if ((await memoryMeta(memory, agentKey)).checked !== clean)
-    void tidyAgentMemory(memory, agentKey).catch((err) => console.warn('[memory] tidy failed:', err))
+    void tidyAgentMemory(memory, agentKey).catch((err) => log.warn('[memory] tidy failed:', err))
 }
 
 /** The last tidy, so it can be undone: the note before and after, and what changed. */

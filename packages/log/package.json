@@ -1,0 +1,16 @@
+{
+  "name": "@omni/log",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mastra/loggers": "1.3.10",
+    "@omni/env": "workspace:*"
+  }
+}

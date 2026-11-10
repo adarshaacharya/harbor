@@ -1,3 +1,5 @@
+import { log } from '@omni/log'
+
 /**
  * A teammate's judgement of something the AI did, kept as Mastra feedback on that run's trace, next to its scores:
  * the developer view (Studio) shows, for any reply, what the owner thought of it. Never fails the action it comes
@@ -30,5 +32,5 @@ export async function recordFeedback(feedback: {
         ...(feedback.comment ? { comment: feedback.comment } : {}),
       },
     })
-    .catch((err: unknown) => console.warn('[feedback] not recorded:', err instanceof Error ? err.message : err))
+    .catch((err: unknown) => log.warn('[feedback] not recorded:', err))
 }

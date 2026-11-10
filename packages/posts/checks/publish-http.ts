@@ -1,3 +1,5 @@
+import { log } from '@omni/log'
+
 /**
  * Checks posting against a fake Meta, no real Page or Instagram account needed: each kind of post is sent the way
  * Meta's docs say (words, one photo, several photos; an Instagram photo, a carousel), Meta's refusals come through
@@ -42,7 +44,7 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 const outcome = <T>(p: Promise<T>) =>
   p.then(
@@ -59,9 +61,9 @@ const photo = (n: number) => ({
   url: `https://shop.example.com/uploads/p${n}.jpg`,
 })
 
-console.log('# Posting checks\n')
+log.info('# Posting checks\n')
 
-console.log('## Facebook Page')
+log.info('## Facebook Page')
 const fb = facebookPage(account)
 given({ body: { id: '1001_77' } }, { body: { permalink_url: 'https://www.facebook.com/1001/posts/77' } })
 let r = await outcome(fb.publish({ caption: 'New kurtas are in', photos: [] }))
@@ -119,7 +121,7 @@ check(
   fbStats.likes === 12 && fbStats.comments === 3 && fbStats.shares === 2,
 )
 
-console.log('\n## Instagram')
+log.info('\n## Instagram')
 const ig = instagramAccount(account)
 given(
   { body: { id: 'c1' } },
@@ -182,7 +184,7 @@ check(
   igStats.likes === 40 && igStats.comments === 5 && igStats.saves === 7 && igStats.shares === 1,
 )
 
-console.log('\n## Rules and prices')
+log.info('\n## Rules and prices')
 const ok = { caption: 'Hi', captions: {}, images: ['/uploads/a.jpg'] }
 check('a good post has no problems', postProblems(ok, ['instagram', 'facebook']).length === 0)
 check(
@@ -220,5 +222,5 @@ check(
   wrongCaptionPrices('Sizes 38 to 44, 3 colours, 100% cotton', [1800]).length === 0,
 )
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

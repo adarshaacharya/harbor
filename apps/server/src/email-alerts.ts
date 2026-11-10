@@ -1,5 +1,6 @@
 import { type Db, eq, inShop, loadNotifications, notifications, schema } from '@omni/db'
 import { emailConfigured, publicUrl } from '@omni/env'
+import { log } from '@omni/log'
 import { describeNotification, type NotificationKind, notificationPath } from '@omni/shared'
 import { sendMail } from './mail.ts'
 
@@ -12,7 +13,7 @@ const WAIT_MS = 5 * 60_000
 export function emailNotificationLater(db: Db, notificationId: string) {
   if (!emailConfigured) return
   setTimeout(() => {
-    emailNotification(db, notificationId).catch((err) => console.error('[email-alerts]', err.message))
+    emailNotification(db, notificationId).catch((err) => log.error('[email-alerts]', err.message))
   }, WAIT_MS).unref()
 }
 

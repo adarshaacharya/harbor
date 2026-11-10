@@ -13,6 +13,7 @@ import {
   routines,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { type CatalogSyncJob, QUEUES } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 
@@ -40,13 +41,13 @@ async function queueDue(db: Db, boss: PgBoss) {
           retryLimit: 0,
         })
       }
-    }).catch((err) => console.error('[catalog-sync]', shop.id, err instanceof Error ? err.message : err))
+    }).catch((err) => log.error('[catalog-sync] failed', { shopId: shop.id, error: err }))
   }
 }
 
 export function startCatalogSync(db: Db, boss: PgBoss) {
   const timer = setInterval(() => {
-    queueDue(db, boss).catch((err) => console.error('[catalog-sync] check failed', err))
+    queueDue(db, boss).catch((err) => log.error('[catalog-sync] check failed', err))
   }, CHECK_MS)
   return () => clearInterval(timer)
 }
@@ -65,9 +66,9 @@ export function startLeftCartChecks(db: Db) {
           .where(and(eq(routines.enabled, true), sql`${routines.trigger}->>'event' = 'checkout.abandoned'`))
           .limit(1)
         if (listening) await findLeftCarts(db)
-      }).catch((err) => console.error('[carts]', shop.id, err instanceof Error ? err.message : err))
+      }).catch((err) => log.error('[carts] failed', { shopId: shop.id, error: err }))
     }
   }
-  const timer = setInterval(() => void check().catch((err) => console.error('[carts] check failed', err)), EVERY_MS)
+  const timer = setInterval(() => void check().catch((err) => log.error('[carts] check failed', err)), EVERY_MS)
   return () => clearInterval(timer)
 }

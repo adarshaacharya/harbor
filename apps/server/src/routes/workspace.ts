@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { syncShopSchedules } from '@omni/ai'
 import { type Db, eq, getWorkspace, organizations, requireShopId, workspaceSettings } from '@omni/db'
+import { log } from '@omni/log'
 import { workspaceSettingsBody } from '@omni/shared'
 import { deleteUpload } from '@omni/storage'
 import { Hono } from 'hono'
@@ -21,7 +22,7 @@ export function workspaceRoutes({ db }: { db: Db }) {
     // The shop switcher shows the organization's name.
     // A replaced logo is only the shop's, so its old file goes.
     if (logo !== undefined && before.logo && before.logo !== logo) {
-      await deleteUpload(before.logo).catch((err) => console.error('[uploads]', err.message))
+      await deleteUpload(before.logo).catch((err) => log.error('[uploads]', err.message))
     }
     if (body.name || logo !== undefined) {
       await db

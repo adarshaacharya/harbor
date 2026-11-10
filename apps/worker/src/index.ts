@@ -27,6 +27,7 @@ import {
   shopOf,
 } from '@omni/db'
 import { env } from '@omni/env'
+import { log } from '@omni/log'
 import { checkOpenAttempts } from '@omni/payments/service'
 import { runAllPosts } from '@omni/posts/service'
 import {
@@ -81,7 +82,7 @@ const adapters: Adapters = {
 
 // Named so Settings → System can tell the worker is running.
 const boss = new PgBoss({ connectionString: databaseUrl, application_name: 'omni-worker' })
-boss.on('error', (err) => console.error('[pg-boss]', err))
+boss.on('error', (err) => log.error('[pg-boss]', err))
 await boss.start()
 // The assistant's tools (Telegram chats) queue jobs through it.
 setJobQueue(boss)
@@ -167,29 +168,26 @@ const stopLeftCarts = startLeftCartChecks(db)
 const stopLogCleanup = startLogCleanup()
 // Payments where the buyer closed the tab before returning are still found and recorded.
 const paymentCheck = setInterval(
-  () => void checkOpenAttempts(db, boss).catch((err) => console.error('[payments]', err)),
+  () => void checkOpenAttempts(db, boss).catch((err) => log.error('[payments]', err)),
   5 * 60_000,
 )
 // Approved posts go out when due; their likes and comments are read a few hours apart.
-const postPublish = setInterval(
-  () => void runAllPosts(db, 'publish').catch((err) => console.error('[posts]', err)),
-  30_000,
-)
+const postPublish = setInterval(() => void runAllPosts(db, 'publish').catch((err) => log.error('[posts]', err)), 30_000)
 const postStats = setInterval(
-  () => void runAllPosts(db, 'stats').catch((err) => console.error('[posts]', err)),
+  () => void runAllPosts(db, 'stats').catch((err) => log.error('[posts]', err)),
   60 * 60_000,
 )
 // Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team.
 const deliveryCheck = setInterval(
-  () => void trackAllDeliveries(db).catch((err) => console.error('[couriers]', err)),
+  () => void trackAllDeliveries(db).catch((err) => log.error('[couriers]', err)),
   60 * 60_000,
 )
 
-console.info('worker started')
+log.info('worker started')
 // Telegram replies a restart cut short carry on, and go to the teammate's Telegram.
 void recoverAssistantRuns(['telegram'])
   .then((done) => sendRecoveredReplies(db, done))
-  .catch((err) => console.warn('[telegram] cut-off replies not carried on:', err.message))
+  .catch((err) => log.warn('[telegram] cut-off replies not carried on:', err.message))
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {

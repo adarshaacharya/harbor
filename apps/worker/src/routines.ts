@@ -28,10 +28,10 @@ import {
   telegramLinks,
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
+import { log } from '@omni/log'
 import { type CatalogPushJob, type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@omni/shared'
 import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
-
 import { hasChatListeners } from './chat-events.ts'
 import { fanOutToWebhooks } from './webhooks.ts'
 
@@ -93,11 +93,9 @@ async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineR
   ).catch(() => [])
   for (const { chatId } of links) {
     if (!chatId) continue
-    await telegram.sendMessage(token, chatId, html).catch((err) => console.warn('[routines] telegram', err.message))
+    await telegram.sendMessage(token, chatId, html).catch((err) => log.warn('[routines] telegram', err.message))
     for (const file of attachments) {
-      await telegram
-        .sendDocument(token, chatId, file)
-        .catch((err) => console.warn('[routines] telegram file', err.message))
+      await telegram.sendDocument(token, chatId, file).catch((err) => log.warn('[routines] telegram file', err.message))
     }
   }
 }
@@ -157,7 +155,7 @@ async function routeEvents(db: Db, boss: PgBoss) {
       }
       // The shop's webhooks that want it; one failing never holds up its routines.
       await inShop(event.shopId, () => fanOutToWebhooks(db, boss, event)).catch((err) =>
-        console.error('[webhooks] fan out', err instanceof Error ? err.message : err),
+        log.error('[webhooks] fan out', err instanceof Error ? err.message : err),
       )
       const matching = await inShop(event.shopId, () => routinesForEvent(db, event.type))
       for (const { id } of matching) {
@@ -181,7 +179,7 @@ export async function prepareRoutines(db: Db) {
     await inShop(id, async () => {
       await installRoutines()
       await syncShopSchedules()
-    }).catch((err) => console.error(`[routines] shop ${id}`, err))
+    }).catch((err) => log.error(`[routines] shop ${id}`, err))
   }
 }
 
@@ -243,7 +241,7 @@ export async function dailyRoutineChecks(db: Db) {
           ),
         )
       await nudgeIdleRoutines(db)
-    }).catch((err) => console.error('[routines] daily check', shop.id, err instanceof Error ? err.message : err))
+    }).catch((err) => log.error('[routines] daily check failed', { shopId: shop.id, error: err }))
   }
 }
 
@@ -252,11 +250,11 @@ export function startRoutines(db: Db, boss: PgBoss) {
   const route = setInterval(async () => {
     if (routing) return
     routing = true
-    await routeEvents(db, boss).catch((err) => console.error('[routines] events', err))
+    await routeEvents(db, boss).catch((err) => log.error('[routines] events', err))
     routing = false
   }, ROUTE_MS)
   const detect = setInterval(
-    () => void detectShopEvents(db).catch((err) => console.error('[routines] detect', err)),
+    () => void detectShopEvents(db).catch((err) => log.error('[routines] detect', err)),
     DETECT_MS,
   )
   return () => {

@@ -43,6 +43,7 @@ import {
   sql,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
+import { log } from '@omni/log'
 import {
   type CatalogActivity,
   type CatalogState,
@@ -100,7 +101,7 @@ async function addInstantUpdates(row: Source) {
         ? addShopifyWebhooks(creds as ShopifyStore, deliveryUrl)
         : Promise.resolve(undefined)
   const webhooks = await added.catch((err) => {
-    console.warn(`[${row.kind}] webhooks not added:`, err instanceof Error ? err.message : err)
+    log.warn(`[${row.kind}] webhooks not added:`, err instanceof Error ? err.message : err)
     return undefined
   })
   return webhooks ? { ...creds, webhooks } : undefined
@@ -475,7 +476,7 @@ export function catalogRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       return c.redirect(PAGE)
     } catch (err) {
       if (err instanceof ConnectorProblem) return fail(err.message)
-      console.error('[google] connect failed', err)
+      log.error('[google] connect failed', err)
       return fail('Google couldn’t be connected. Try again.')
     }
   })

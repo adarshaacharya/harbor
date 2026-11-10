@@ -1,4 +1,5 @@
 import { type Db, eq, getWorkspace, inShop, payments } from '@omni/db'
+import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import {
   amountsDue,
@@ -185,7 +186,7 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       )
     } catch (err) {
       const message = err instanceof PaymentError ? err.message : 'Could not start the payment'
-      if (!(err instanceof PaymentError)) console.error('[pay] start failed', err)
+      if (!(err instanceof PaymentError)) log.error('[pay] start failed', err)
       return c.html(page('Payment', html`<p class="notice err">${message}</p><a href="/pay/${token}">Back</a>`), 400)
     }
   })
@@ -205,7 +206,7 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         ),
       )
     } catch (err) {
-      console.error('[pay] confirm failed', err)
+      log.error('[pay] confirm failed', err)
       return c.html(
         page(
           'Payment',

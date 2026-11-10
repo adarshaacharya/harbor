@@ -54,6 +54,7 @@ import {
   sql,
   users,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import { paymentOptions } from '@omni/payments/service'
 import {
@@ -171,7 +172,7 @@ export async function handOver(db: Db, conversationId: string, kind: HandoverKin
     data: { handover: kind },
   })
   await logAiActivity(db, { conversationId, kind: 'handed_over', summary: reason, data: { handover: kind, reason } })
-  console.info(`[ai] handover (${kind}) on ${conversationId}: ${reason}`)
+  log.info(`[ai] handover (${kind}) on ${conversationId}: ${reason}`)
 }
 
 export const searchProductsTool = createTool({

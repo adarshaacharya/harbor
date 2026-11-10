@@ -4,6 +4,8 @@
  *
  *   pnpm --filter @omni/db check:skill-history
  */
+
+import { log } from '@omni/log'
 import { eq, getDb, inShop, playbookHistory, playbooks, restorePlaybookVersion, sql } from '../src/index.ts'
 
 const db = getDb()
@@ -12,14 +14,14 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
-console.log('# Skill history checks\n')
+log.info('# Skill history checks\n')
 const { rows } = await db.execute<{ shop_id: string; id: string }>(sql`select shop_id, id from playbooks limit 1`)
 const row = rows[0]
 if (!row) {
-  console.log('No skills in the dev data: nothing to check with.')
+  log.info('No skills in the dev data: nothing to check with.')
   process.exit(0)
 }
 await inShop(row.shop_id, async () => {
@@ -60,5 +62,5 @@ await inShop(row.shop_id, async () => {
       and id <> (select id from playbook_versions where playbook_id = ${row.id} order by created_at desc limit 1)`)
   }
 })
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

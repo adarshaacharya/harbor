@@ -38,6 +38,7 @@ import {
   users,
 } from '@omni/db'
 import { publicUrl as base } from '@omni/env'
+import { log } from '@omni/log'
 import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { assistantFileType, safeFileName, saveUpload } from '@omni/storage'
@@ -123,7 +124,7 @@ async function attach(bot: Bot, file: Attachment): Promise<FilePart | { error: s
     const path = await saveUpload(bytes, mediaType)
     return { type: 'file', data: new URL(ownUploadLink(path)), mediaType, filename: safeFileName(file.name) }
   } catch (err) {
-    console.warn('[telegram] file not taken:', err instanceof Error ? err.message : err)
+    log.warn('[telegram] file not taken:', err instanceof Error ? err.message : err)
     return { error: 'Couldn’t take that file right now. Try again in a moment.' }
   }
 }
@@ -187,7 +188,7 @@ async function heard(
     const bytes = await telegram.download(bot.token, voice.file_id)
     words = (await transcribe(db, { bytes, mimeType: voice.mime_type ?? 'audio/ogg', name: 'voice.ogg' }))?.trim()
   } catch (err) {
-    console.warn('[telegram] voice note not taken:', err instanceof Error ? err.message : err)
+    log.warn('[telegram] voice note not taken:', err instanceof Error ? err.message : err)
   }
   if (!words) return say('I couldn’t make out that voice note. Try again or type it.')
   await say(`🎙️ Heard: “${words.slice(0, 500)}${words.length > 500 ? '…' : ''}”`)
@@ -345,7 +346,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
       // On "Change it" the agent waits for the owner's next message, so nothing more is sent.
       if (approved) await sendReply(bot, chatId, reply)
     } catch (err) {
-      console.warn('[telegram] plan not resumed:', err instanceof Error ? err.message : err)
+      log.warn('[telegram] plan not resumed:', err instanceof Error ? err.message : err)
       await telegram.sendMessage(bot.token, chatId, 'That plan has expired. Ask again.')
     }
     return
@@ -369,7 +370,7 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
       )
       await sendReply(bot, chatId, reply)
     } catch (err) {
-      console.warn('[telegram] approval not resumed:', err instanceof Error ? err.message : err)
+      log.warn('[telegram] approval not resumed:', err instanceof Error ? err.message : err)
       await telegram.sendMessage(bot.token, chatId, 'That request has expired. Ask again.')
     }
     return
@@ -448,7 +449,7 @@ export async function pollTelegramOnce(db: Db, boss: PgBoss) {
       try {
         updates = await telegram.getUpdates(bot.token, row.updateOffset)
       } catch (err) {
-        if (err instanceof TelegramError) console.warn(`[telegram] @${row.username}: ${err.message}`)
+        if (err instanceof TelegramError) log.warn(`[telegram] @${row.username}: ${err.message}`)
         return
       }
       const groups = groupAlbums(updates)
@@ -464,7 +465,7 @@ export async function pollTelegramOnce(db: Db, boss: PgBoss) {
           .update(telegramBots)
           .set({ updateOffset: newest.update_id + 1 })
           .where(eq(telegramBots.shopId, row.shopId))
-        await handle(db, boss, bot, group).catch((err) => console.error('[telegram] update failed', err))
+        await handle(db, boss, bot, group).catch((err) => log.error('[telegram] update failed', err))
       }
     })
   }
@@ -475,7 +476,7 @@ export function startTelegram(db: Db, boss: PgBoss) {
   const timer = setInterval(async () => {
     if (running) return
     running = true
-    await pollTelegramOnce(db, boss).catch((err) => console.error('[telegram] poll failed', err))
+    await pollTelegramOnce(db, boss).catch((err) => log.error('[telegram] poll failed', err))
     running = false
   }, POLL_MS)
   return () => clearInterval(timer)

@@ -20,6 +20,7 @@ import {
   shopForAccount,
   webhookEvents,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
 import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -49,7 +50,7 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
     if (item.kind === 'message' || item.kind === 'comment') {
       const shop = await shopForAccount(db, item.channel, item.accountId)
       if (!shop) {
-        console.warn(`[inbound] no shop has ${item.channel} account ${item.accountId} connected; dropped`)
+        log.warn(`[inbound] no shop has ${item.channel} account ${item.accountId} connected; dropped`)
         continue
       }
       await inShop(shop, async () => {
@@ -101,7 +102,7 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
   if (stored) {
     await notePaymentPhotos(db, stored, attachments).catch((err) =>
-      console.warn('[photos] payment note failed:', err instanceof Error ? err.message : err),
+      log.warn('[photos] payment note failed:', err instanceof Error ? err.message : err),
     )
   }
   const hasContent = Boolean(item.text || attachments.length > 0)
@@ -221,7 +222,7 @@ async function collectAttachments(adapter: ChannelAdapter, m: InboundMessage): P
     file.url = await saveUpload(bytes, mimeType)
     file.mimeType = mimeType
   } catch (err) {
-    console.warn(`[inbound] kept ${m.type} ${m.media.id} without a copy:`, err instanceof Error ? err.message : err)
+    log.warn(`[inbound] kept ${m.type} ${m.media.id} without a copy:`, err instanceof Error ? err.message : err)
   }
   return [...images, file]
 }

@@ -16,6 +16,7 @@ import {
   webhooks,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
+import { log } from '@omni/log'
 import { isWebhookEvent, QUEUES, type ShopEventData, type WebhookEvent, type WebhookSendJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
 import { Webhook } from 'standardwebhooks'
@@ -276,6 +277,6 @@ export async function cleanOldDeliveries(db: Db) {
       db
         .delete(webhookDeliveries)
         .where(lt(webhookDeliveries.createdAt, new Date(Date.now() - KEEP_DAYS * 86_400_000))),
-    ).catch((err) => console.error('[webhooks] clean', shop.id, err instanceof Error ? err.message : err))
+    ).catch((err) => log.error('[webhooks] clean failed', { shopId: shop.id, error: err }))
   }
 }

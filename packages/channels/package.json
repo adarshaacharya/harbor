@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@omni/env": "workspace:*",
+    "@omni/log": "workspace:*",
     "@omni/shared": "workspace:*",
     "imapflow": "2.2.11",
     "mailparser": "3.9.37",

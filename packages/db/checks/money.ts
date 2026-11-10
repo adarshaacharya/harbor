@@ -5,6 +5,8 @@
  *
  *   pnpm --filter @omni/db check:money
  */
+
+import { log } from '@omni/log'
 import {
   approvals,
   contacts,
@@ -32,7 +34,7 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
 await inShop(shop.id, async () => {
@@ -151,5 +153,5 @@ await inShop(shop.id, async () => {
     await db.delete(contacts).where(sql`id = ${contact.id}`)
   }
 })
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

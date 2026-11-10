@@ -4,6 +4,8 @@
  *
  *   pnpm --filter @omni/payments check:packs
  */
+
+import { log } from '@omni/log'
 import { ACTION_TEMPLATES, ALL_PACKS, PAYMENT_METHOD_KINDS, playbookBody, REGIONS } from '@omni/shared'
 import { countryPackFor, PAYMENT_PROVIDERS } from '../src/index.ts'
 
@@ -12,10 +14,10 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
-console.log('# Country pack checks\n')
+log.info('# Country pack checks\n')
 const providers = new Set<string>(PAYMENT_PROVIDERS)
 const apps = new Set(ACTION_TEMPLATES.map((t) => t.key))
 const unknownPayments = ALL_PACKS.flatMap((p) => (p.payments ?? []).filter((id) => !providers.has(id)))
@@ -89,5 +91,5 @@ check(
 )
 check('No country at all: the global pack', countryPackFor(null).places.join() === 'Everywhere')
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

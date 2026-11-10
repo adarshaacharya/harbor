@@ -8,6 +8,7 @@ import {
   TracingEventType,
 } from '@mastra/core/observability'
 import { type AiUsageInsert, checkUsageAlerts, currentShopId, getDb, inShop, recordAiUsage } from '@omni/db'
+import { log } from '@omni/log'
 import type { AiUsageSource } from '@omni/shared'
 import { priceCall } from './prices.ts'
 
@@ -214,7 +215,7 @@ export class AiUsageExporter implements ObservabilityExporter {
   }
 
   async flush() {
-    this.flushing = this.flushing.then(() => this.write()).catch((err) => console.error('[ai-usage]', err))
+    this.flushing = this.flushing.then(() => this.write()).catch((err) => log.error('[ai-usage]', err))
     await this.flushing
   }
 
@@ -304,6 +305,6 @@ export async function recordDirectCall(call: DirectCall) {
     ])
     await checkUsageAlerts(db)
   } catch (err) {
-    console.error('[ai-usage]', err instanceof Error ? err.message : err)
+    log.error('[ai-usage]', err instanceof Error ? err.message : err)
   }
 }

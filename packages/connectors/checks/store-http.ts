@@ -5,6 +5,8 @@
  *
  *   pnpm --filter @omni/connectors check:http
  */
+
+import { log } from '@omni/log'
 import { Effect, Layer } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { shopifyGraphql } from '../src/shopify/api.ts'
@@ -38,7 +40,7 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
 const shop = { domain: 'dev-commerce-apo8vre9.myshopify.com', token: 'test' }
@@ -48,7 +50,7 @@ const ok = { body: { data: { shop: { name: 'Dev' } } } }
 const failure = (r: { _tag: string; failure?: unknown }) =>
   r._tag === 'Failure' ? (r.failure as { message: string }).message : ''
 
-console.log('# Store HTTP checks\n')
+log.info('# Store HTTP checks\n')
 {
   const store = fakeStore(throttled, ok)
   const r = await run(shopifyGraphql(shop, 'query { shop { name } }'), store.layer)
@@ -128,5 +130,5 @@ console.log('# Store HTTP checks\n')
   )
 }
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

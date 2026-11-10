@@ -46,6 +46,8 @@ export const env = createEnv({
 
     // Server
     PORT: z.coerce.number().int().positive().default(3000),
+    /** The least important log lines printed (and, inside AI runs, saved to Studio's Logs from warn up). */
+    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     /** Days of AI logs (traces, run records) kept for the inspector; older ones are cleared nightly. */
     AI_LOG_DAYS: z.coerce.number().int().min(1).max(3650).default(14),
     /** A separate Postgres for AI logs (traces, scores, feedback) on busy installs; the main database otherwise. */

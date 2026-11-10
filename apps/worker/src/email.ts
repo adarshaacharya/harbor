@@ -1,5 +1,6 @@
 import { type EmailAccount, fetchNewEmails } from '@omni/channels'
 import { and, type Db, decryptSecret, eq, inboxes, webhookEvents } from '@omni/db'
+import { log } from '@omni/log'
 import { type Attachment, type EmailInboxConfig, type InboundWebhookJob, QUEUES } from '@omni/shared'
 import { saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -58,11 +59,11 @@ async function pollOnce(db: Db, boss: PgBoss) {
           .returning({ id: webhookEvents.id })
         if (event) await boss.send(QUEUES.inboundWebhook, { eventId: event.id } satisfies InboundWebhookJob)
       }
-      if (emails.length || skipped) console.info(`[email] ${config.address}: ${emails.length} new, ${skipped} skipped`)
+      if (emails.length || skipped) log.info(`[email] ${config.address}: ${emails.length} new, ${skipped} skipped`)
       await save({ state, lastError: null })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      console.warn(`[email] ${config.address}: ${message}`)
+      log.warn(`[email] ${config.address}: ${message}`)
       await save({ lastError: message })
     }
   }
@@ -77,7 +78,7 @@ export function startEmailPolling(db: Db, boss: PgBoss) {
     try {
       await pollOnce(db, boss)
     } catch (err) {
-      console.error('[email] poll failed', err)
+      log.error('[email] poll failed', err)
     } finally {
       running = false
     }

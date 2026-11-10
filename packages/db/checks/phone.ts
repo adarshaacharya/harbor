@@ -4,6 +4,8 @@
  *
  *   pnpm --filter @omni/db check:phone
  */
+
+import { log } from '@omni/log'
 import { phoneProblem, samePhone, standardPhone } from '@omni/shared'
 
 let passed = 0
@@ -11,12 +13,12 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 const is = (name: string, got: unknown, want: unknown) =>
   check(name, got === want, `got ${String(got)}, want ${String(want)}`)
 
-console.log('# Phone checks\n')
+log.info('# Phone checks\n')
 is('Nepal mobile typed locally', standardPhone('984-1234567', 'NP'), '+9779841234567')
 is('Nepal mobile with the code and spaces', standardPhone('+977 984 1234567', 'NP'), '+9779841234567')
 is('India mobile with a leading 0', standardPhone('09812345678', 'IN'), '+919812345678')
@@ -35,5 +37,5 @@ check('Different numbers don’t match', !samePhone('9841234567', '9841234568', 
 check('Old saved numbers still match by their last digits', samePhone('555-1234', '977 555 1234', null))
 check('Too few digits never match', !samePhone('12345', '12345', 'NP'))
 
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

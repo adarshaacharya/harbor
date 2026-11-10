@@ -1,5 +1,6 @@
 import { rememberChat, reviewChat } from '@omni/ai'
 import { aiLimitCached, aiModelReady, type Db, getAiSettingsCached, inShop } from '@omni/db'
+import { log } from '@omni/log'
 import type { ChatEventJob, ShopEventType } from '@omni/shared'
 
 /**
@@ -32,7 +33,7 @@ export const hasChatListeners = (type: ShopEventType) => Boolean(LISTENERS[type]
 export async function processChatEvent(db: Db, job: ChatEventJob) {
   for (const listener of LISTENERS[job.type as ShopEventType] ?? []) {
     await inShop(job.shopId, () => listener.run(db, job.conversationId)).catch((err) =>
-      console.error(
+      log.error(
         `[chat-events] ${listener.name} on ${job.type} ${job.conversationId}:`,
         err instanceof Error ? err.message : err,
       ),

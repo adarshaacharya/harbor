@@ -13,6 +13,7 @@
     "@omni/ai": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
+    "@omni/log": "workspace:*",
     "hono": "^4.13.13"
   },
   "devDependencies": {

@@ -14,6 +14,7 @@
   "dependencies": {
     "@omni/db": "workspace:*",
     "@omni/http": "workspace:*",
+    "@omni/log": "workspace:*",
     "@omni/shared": "workspace:*",
     "effect": "^4.1.2"
   },

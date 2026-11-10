@@ -3,6 +3,7 @@ import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { mcp } from '@better-auth/mcp'
 import { eq, getDb, inShop, schema, workspaceSettings } from '@omni/db'
 import { emailConfigured, env } from '@omni/env'
+import { log } from '@omni/log'
 import type { ShopRole, ShopSummary } from '@omni/shared'
 import type { AppAbility } from '@omni/shared/ability'
 import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
@@ -61,7 +62,7 @@ export async function sendPasswordChanged(user: { email: string; name: string })
     lines: [`Hi ${firstName(user.name)},`, 'The password for your account was just changed.'],
     action: { label: 'Reset your password', url: `${appUrl}/forgot-password` },
     note: "If this was you, there's nothing to do. If not, reset your password now.",
-  }).catch((err) => console.error('[mail] password notice failed:', err))
+  }).catch((err) => log.error('[mail] password notice failed:', err))
 }
 
 const SELF_PROTECTED = new Set(['/admin/set-role', '/admin/ban-user', '/admin/remove-user'])

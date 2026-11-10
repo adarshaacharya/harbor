@@ -6,6 +6,7 @@ import { recoverAssistantRuns, setJobQueue, stopAi } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
+import { log } from '@omni/log'
 import { QUEUE_POLICIES, QUEUES } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { openUpload, uploadDir } from '@omni/storage'
@@ -74,7 +75,7 @@ const db = getDb()
 await migrateDb(db)
 
 const boss = new PgBoss(env.DATABASE_URL)
-boss.on('error', (err) => console.error('[pg-boss]', err))
+boss.on('error', (err) => log.error('[pg-boss]', err))
 await boss.start()
 // The assistant's tools queue jobs (sending a message, receiving a return) through it.
 setJobQueue(boss)
@@ -85,15 +86,16 @@ const whatsapp = createWhatsAppAdapter({ appSecret: env.META_APP_SECRET })
 // New bell items also go to each teammate's devices (push) and their linked Telegram.
 const realtime = createRealtimeHub(env.DATABASE_URL, (event) => {
   if (event.type === 'change' && event.table === 'notifications' && event.op === 'insert') {
-    pushNotification(db, event.id).catch((err) => console.error('[push]', err))
-    telegramNotification(db, event.id).catch((err) => console.error('[telegram]', err.message))
+    pushNotification(db, event.id).catch((err) => log.error('[push]', err))
+    telegramNotification(db, event.id).catch((err) => log.error('[telegram]', err.message))
     emailNotificationLater(db, event.id)
   }
 })
 await realtime.start()
 
 const app = new Hono()
-app.use(logger())
+// Each request and its response time, through the app's logger.
+app.use(logger((line) => log.info(line)))
 app.get('/health', (c) => c.json({ ok: true }))
 // Product photos and chat files. Public, so the widget and customers' chat apps can load them;
 // names are random and unguessable.
@@ -268,15 +270,15 @@ if (env.WEB_DIST) {
 const server = serve(
   { fetch: app.fetch, port: env.PORT, websocket: { server: new WebSocketServer({ noServer: true }) } },
   (info) => {
-    console.info(`server listening on http://localhost:${info.port}`)
+    log.info(`server listening on http://localhost:${info.port}`)
     // Ask replies a restart cut short carry on; the chat shows them when opened.
     void recoverAssistantRuns(['app', 'mcp'])
-      .then((done) => done.length && console.info(`[assistant] carried on ${done.length} cut-off replies`))
-      .catch((err) => console.warn('[assistant] cut-off replies not carried on:', err.message))
+      .then((done) => done.length && log.info(`[assistant] carried on ${done.length} cut-off replies`))
+      .catch((err) => log.warn('[assistant] cut-off replies not carried on:', err.message))
     // A fresh install is claimed in the browser: say where.
     void needsSetup().then((fresh) => {
       if (fresh)
-        console.info(
+        log.info(
           `No owner yet. Open ${env.WEB_DIST ? publicUrl : 'http://localhost:5173'}/onboarding to create the owner account.`,
         )
     })

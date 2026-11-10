@@ -16,6 +16,7 @@ import {
   lte,
   messages,
 } from '@omni/db'
+import { log } from '@omni/log'
 import type { PgBoss } from 'pg-boss'
 
 const CHECK_MS = 60_000
@@ -105,7 +106,7 @@ export async function runDue(db: Db, boss: PgBoss) {
       await inShop(claimed.shopId, () => send(db, boss, claimed))
     } catch (err) {
       const note = err instanceof Error ? err.message.slice(0, 200) : 'failed'
-      console.error('[follow-up]', note)
+      log.error('[follow-up]', note)
       await db.update(followUps).set({ status: 'skipped', note }).where(eq(followUps.id, f.id))
     }
   }
@@ -116,7 +117,7 @@ export function startFollowUps(db: Db, boss: PgBoss) {
   const timer = setInterval(async () => {
     if (running) return
     running = true
-    await runDue(db, boss).catch((err) => console.error('[follow-up] run failed', err))
+    await runDue(db, boss).catch((err) => log.error('[follow-up] run failed', err))
     running = false
   }, CHECK_MS)
   return () => clearInterval(timer)

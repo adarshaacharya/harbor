@@ -1,5 +1,6 @@
 import { RequestContext } from '@mastra/core/request-context'
 import { getAiSettingsCached, getDb } from '@omni/db'
+import { log } from '@omni/log'
 import { z } from 'zod'
 import { UNSURE } from './guardrails/second-opinion.ts'
 import { getMastra } from './index.ts'
@@ -87,7 +88,7 @@ export async function moneyToolsOf(definitions: Record<string, ToolDefinition>):
     const names = new Set(tools.map((t) => t.name))
     return (result.object as { moneyTools: string[] }).moneyTools.filter((n) => names.has(n))
   } catch (err) {
-    console.warn('[connectors] money check failed:', err instanceof Error ? err.message : err)
+    log.warn('[connectors] money check failed:', err)
     return null
   }
 }

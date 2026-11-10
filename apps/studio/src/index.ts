@@ -19,6 +19,7 @@ import { MastraServer } from '@mastra/hono'
 import { getMastra, setJobQueue } from '@omni/ai'
 import { and, contacts, conversations, eq, getDb, inboxes, inShop, sql } from '@omni/db'
 import { env } from '@omni/env'
+import { log } from '@omni/log'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
@@ -104,7 +105,7 @@ app.use('/api/*', async (c, next) => {
 await new MastraServer({ app, mastra: getMastra() }).init()
 
 serve({ fetch: app.fetch, port: API_PORT, hostname: '127.0.0.1' }, () => {
-  console.info(`Mastra API for Studio on http://127.0.0.1:${API_PORT}/api · Studio on http://localhost:${UI_PORT}`)
+  log.info(`Mastra API for Studio on http://127.0.0.1:${API_PORT}/api · Studio on http://localhost:${UI_PORT}`)
 })
 
 // The Studio UI, connected to the API above (its default /api prefix).

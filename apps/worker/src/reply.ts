@@ -31,6 +31,7 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
+import { log } from '@omni/log'
 import type { ProductCard } from '@omni/shared'
 import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -156,7 +157,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   } catch (err) {
     // Every model in the agent's fallback list failed (provider down, key out of credit): a person replies instead
     // of the customer hearing nothing, and the job isn't retried, which would run the AI's actions again.
-    console.error('[ai] reply failed', conversationId, err instanceof Error ? err.message : err)
+    log.error('[ai] reply failed', { conversationId, error: err })
     return handOver(
       db,
       conversationId,

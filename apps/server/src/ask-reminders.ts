@@ -2,6 +2,7 @@ import { askIsWaiting } from '@omni/ai'
 import { escapeTelegram, telegram } from '@omni/channels'
 import { and, type Db, decryptSecret, eq, inShop, telegramBots, telegramLinks } from '@omni/db'
 import { publicUrl } from '@omni/env'
+import { log } from '@omni/log'
 import type { UIMessage } from 'ai'
 import { pushToUser } from './push.ts'
 
@@ -65,6 +66,6 @@ export function remindIfAskWaits(
           [[{ text: 'Open', url: `${publicUrl}${url}` }]],
         )
       }
-    }).catch((err) => console.warn('[ask] reminder not sent:', err instanceof Error ? err.message : err))
+    }).catch((err) => log.warn('[ask] reminder not sent:', err instanceof Error ? err.message : err))
   }, REMIND_AFTER_MS).unref()
 }

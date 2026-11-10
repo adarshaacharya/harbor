@@ -20,6 +20,7 @@ import {
   sql,
   telegramBots,
 } from '@omni/db'
+import { log } from '@omni/log'
 import {
   ROUTINE_MAX_TRIGGERS,
   type RoutineEvent,
@@ -346,9 +347,9 @@ export async function runRoutine(input: {
       .generate(prompt, {
         requestContext,
         maxSteps: 16,
-        abortSignal: AbortSignal.any([stop.signal, handBack.signal]),
         // Each routine's runs under its own name in Studio's trace list.
         tracingOptions: { rootSpanName: `routine: ${routine.name}` },
+        abortSignal: AbortSignal.any([stop.signal, handBack.signal]),
         hooks: {
           beforeToolCall: async ({ toolName, input: args }) => {
             if (!guarded.has(toolName)) return
@@ -376,7 +377,7 @@ export async function runRoutine(input: {
     await cleanAgentMemory(
       (await getMastra().getAgentById('routine-agent').getMemory()) as typeof agentMemory,
       routine.agentKey,
-    ).catch((err) => console.warn('[memory] clean failed:', err))
+    ).catch((err) => log.warn('[memory] clean failed:', err))
     if (stop.signal.aborted) throw new StoppedByOwner()
     if (handBack.signal.aborted) return await handedBack()
     const report =

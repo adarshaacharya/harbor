@@ -1,4 +1,5 @@
 import { pruneAiLogs } from '@omni/ai'
+import { log } from '@omni/log'
 
 const EVERY_MS = 12 * 60 * 60_000
 /** A few minutes after start, so a restart loop never adds load, then twice a day. */
@@ -15,7 +16,7 @@ async function cleanUp() {
     if (results.every((r) => r.done)) break
   }
   const total = [...deleted.values()].reduce((a, b) => a + b, 0)
-  if (total) console.log('[log-cleanup] cleared old AI logs', Object.fromEntries(deleted))
+  if (total) log.info('[log-cleanup] cleared old AI logs', Object.fromEntries(deleted))
 }
 
 /** Keeps the database from growing with AI logs. */
@@ -24,7 +25,7 @@ export function startLogCleanup() {
   const tick = async () => {
     if (running) return
     running = true
-    await cleanUp().catch((err) => console.error('[log-cleanup] failed', err))
+    await cleanUp().catch((err) => log.error('[log-cleanup] failed', err))
     running = false
   }
   const first = setTimeout(tick, FIRST_AFTER_MS)

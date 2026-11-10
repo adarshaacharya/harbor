@@ -1,5 +1,6 @@
 import { ModelRouterEmbeddingModel } from '@mastra/core/llm'
 import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@omni/db'
+import { log } from '@omni/log'
 import { recordDirectCall } from './usage.ts'
 
 /** Inputs are cut to this many characters; well inside every provider's token limit. */
@@ -75,7 +76,7 @@ export async function embedQuery(db: Db, text: string) {
     const [values] = await embedWith(embedder, [text], 'search')
     return values ? { model: embedder.id, values } : undefined
   } catch (err) {
-    console.warn('embedding the search failed, searching by words only:', err instanceof Error ? err.message : err)
+    log.warn('embedding the search failed, searching by words only:', err)
     return undefined
   }
 }

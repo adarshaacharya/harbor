@@ -4,6 +4,8 @@
  *
  *   pnpm --filter @omni/db check:chat-limit
  */
+
+import { log } from '@omni/log'
 import { aiSettings, chatOverLimit, clearAiSettingsCache, getDb, inShop, sql } from '../src/index.ts'
 
 const db = getDb()
@@ -12,16 +14,16 @@ let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
   total++
   if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
+  log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
-console.log('# Per-chat AI budget checks\n')
+log.info('# Per-chat AI budget checks\n')
 const { rows } = await db.execute<{ shop_id: string; conversation_id: string }>(sql`
   select shop_id, conversation_id from ai_usage
   where conversation_id is not null and created_at > now() - interval '24 hours' limit 1`)
 const row = rows[0]
 if (!row) {
-  console.log('No chat used the AI in the last 24 hours: nothing to check with.')
+  log.info('No chat used the AI in the last 24 hours: nothing to check with.')
   process.exit(0)
 }
 await inShop(row.shop_id, async () => {
@@ -44,5 +46,5 @@ await inShop(row.shop_id, async () => {
     await setCap(before?.limit ?? 1)
   }
 })
-console.log(`\n${passed}/${total} passed`)
+log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

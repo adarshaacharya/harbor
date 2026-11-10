@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
 import { and, conversations, type Db, eq, members, ne, requireShopId, sessions, sql, users } from '@omni/db'
 import { emailConfigured } from '@omni/env'
+import { log } from '@omni/log'
 import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -92,7 +93,7 @@ export function teamRoutes({ db }: { db: Db }) {
           `You're now on ${shop}'s team. Sign in as usual and pick ${shop} from your shops.`,
         ],
         action: { label: 'Open the inbox', url: `${appUrl}/inbox` },
-      }).catch((err) => console.error('[mail] added-to-shop email failed:', err))
+      }).catch((err) => log.error('[mail] added-to-shop email failed:', err))
     }
     return c.json({ id: person.id, created: Boolean(password), invited: invite }, 201)
   })

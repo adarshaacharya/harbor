@@ -1,3 +1,4 @@
+import { log } from '@omni/log'
 import { REALTIME_CHANNEL, type RealtimeEvent } from '@omni/shared'
 import type { WSContext } from 'hono/ws'
 import pg from 'pg'
@@ -38,11 +39,11 @@ export function createRealtimeHub(connectionString: string, onChange?: (event: R
         broadcast(event)
         onChange?.(event)
       } catch (err) {
-        console.error('[realtime] bad payload', err)
+        log.error('[realtime] bad payload', err)
       }
     })
     next.on('error', (err) => {
-      console.error('[realtime] listener error', err.message)
+      log.error('[realtime] listener error', err.message)
       void next.end().catch(() => {})
       if (client === next) client = undefined
       setTimeout(connect, RECONNECT_DELAY_MS)
@@ -52,7 +53,7 @@ export function createRealtimeHub(connectionString: string, onChange?: (event: R
       await next.query(`listen ${REALTIME_CHANNEL}`)
       client = next
     } catch (err) {
-      console.error('[realtime] connect failed, retrying', (err as Error).message)
+      log.error('[realtime] connect failed, retrying', (err as Error).message)
       void next.end().catch(() => {})
       setTimeout(connect, RECONNECT_DELAY_MS)
     }

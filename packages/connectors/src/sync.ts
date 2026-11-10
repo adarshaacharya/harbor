@@ -17,6 +17,7 @@ import {
   productVariants,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { MAX_SYNC_PRODUCTS, productKey, readProductRows, type SheetProduct, variantKey } from '@omni/shared'
 import { logCatalogEvent } from './activity.ts'
 import { ConnectorProblem } from './errors.ts'
@@ -367,7 +368,7 @@ export async function syncCatalog(
     })
     return await finish(null)
   } catch (err) {
-    if (!(err instanceof ConnectorProblem)) console.error('[catalog-sync]', sourceId, err)
+    if (!(err instanceof ConnectorProblem)) log.error('[catalog-sync] failed', { sourceId, error: err })
     return await finish(err instanceof ConnectorProblem ? err.message : 'The sync failed. It will try again soon.')
   }
 }
@@ -454,6 +455,6 @@ export async function refreshStoreStock(db: Db, variantIds: string[]) {
   const ids = rows.flatMap((r) => (r.externalId ? [r.externalId] : [])).slice(0, 10)
   const refresh = Promise.all(ids.map((id) => syncStoreProduct(db, source.id, id, 'order')))
   await Promise.race([refresh, new Promise((resolve) => setTimeout(resolve, LIVE_STOCK_MS))]).catch((err) => {
-    if (!(err instanceof ConnectorProblem)) console.error('[live-stock]', err)
+    if (!(err instanceof ConnectorProblem)) log.error('[live-stock]', err)
   })
 }

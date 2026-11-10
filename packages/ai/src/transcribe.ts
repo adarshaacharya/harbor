@@ -1,4 +1,5 @@
 import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@omni/db'
+import { log } from '@omni/log'
 import { VOICE_PROVIDERS, type VoiceProviderId } from '@omni/shared'
 import { recordDirectCall } from './usage.ts'
 
@@ -89,7 +90,7 @@ export async function transcribe(db: Db, audio: { bytes: Uint8Array; mimeType: s
   try {
     return await transcribeWith(provider, settings.voiceModel ?? defaultModel(provider), key, audio)
   } catch (err) {
-    console.warn('[voice] transcription failed:', err instanceof Error ? err.message : err)
+    log.warn('[voice] transcription failed:', err)
     return undefined
   }
 }

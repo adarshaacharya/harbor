@@ -20,6 +20,7 @@ import {
   users,
 } from '@omni/db'
 import { env } from '@omni/env'
+import { log } from '@omni/log'
 import {
   captionFor,
   type Post,
@@ -404,6 +405,6 @@ export async function runAllPosts(db: Db, what: 'publish' | 'stats') {
       if (what === 'stats') return void (await refreshPostStats(db))
       await releaseStuck(db)
       await publishDuePosts(db)
-    }).catch((err) => console.warn(`[posts] ${what} failed:`, err instanceof Error ? err.message : err))
+    }).catch((err) => log.warn(`[posts] ${what} failed:`, err instanceof Error ? err.message : err))
   }
 }

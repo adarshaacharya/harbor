@@ -22,6 +22,7 @@ import {
   socialComments,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { fillCommentMessage, formatMoney } from '@omni/shared'
 import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
@@ -230,7 +231,7 @@ export async function processComment(db: Db, adapters: Adapters, c: InboundComme
       // Best effort: the DM is what matters.
       await adapter
         .replyToComment({ commentId: c.commentId, text: fillCommentMessage(rule.publicReply, values) })
-        .catch((err) => console.warn('[comments] public reply failed:', err instanceof Error ? err.message : err))
+        .catch((err) => log.warn('[comments] public reply failed:', err instanceof Error ? err.message : err))
     }
     const conversationId = await recordDm(db, c, sent.recipientId ?? c.from, {
       text,

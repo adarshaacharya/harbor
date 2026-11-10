@@ -1,5 +1,6 @@
 import { handOver } from '@omni/ai'
 import { and, approvals, type Db, eq, inArray, inShop, lt, messages, organizations } from '@omni/db'
+import { log } from '@omni/log'
 
 const CHECK_MS = 5 * 60_000
 /** A payment link or action nobody approved in this long is refused, and the chat goes to the team. */
@@ -54,14 +55,14 @@ async function expireShop(db: Db) {
 export async function runApprovalExpiry(db: Db) {
   for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
     await inShop(shop.id, () => expireShop(db)).catch((err) =>
-      console.error('[approval-expiry]', shop.id, err instanceof Error ? err.message : err),
+      log.error('[approval-expiry] failed', { shopId: shop.id, error: err }),
     )
   }
 }
 
 export function startApprovalExpiry(db: Db) {
   const timer = setInterval(() => {
-    runApprovalExpiry(db).catch((err) => console.error('[approval-expiry] run failed', err))
+    runApprovalExpiry(db).catch((err) => log.error('[approval-expiry] run failed', err))
   }, CHECK_MS)
   return () => clearInterval(timer)
 }

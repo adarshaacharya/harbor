@@ -51,6 +51,7 @@ import {
   savedKeyOf,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import {
   AI_QUICK_SETUPS,
   type AiSettings,
@@ -868,7 +869,7 @@ export function aiRoutes({ db }: { db: Db }) {
     return uiStream(messages, stream, (writer) => {
       if (photos.length) writer.write({ type: 'data-photos', data: photos })
       // A finished test reply ticks off "Try it" in setup.
-      void markTried(db).catch((err) => console.warn('[onboarding] try not saved:', err))
+      void markTried(db).catch((err) => log.warn('[onboarding] try not saved:', err))
     })
   })
 
