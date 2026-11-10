@@ -250,6 +250,58 @@ function SpendPanel({ data, onRange }: { data: AiUsageReport; onRange: (range: U
   )
 }
 
+/**
+ * Where the money went, at a glance: the three biggest costs (a category's own lines, like "Guardrail checks" or a
+ * teammate, else the category) and the busiest day.
+ */
+function SpendSummary({ data }: { data: AiUsageReport }) {
+  type Line = { key: string; label: string; of: string | null; source: AiUsageSource; cost: number }
+  const lines = data.sources.flatMap((s): Line[] =>
+    s.items.length > 0
+      ? s.items.map((item) => ({
+          key: `${s.source}:${item.key}`,
+          label: item.label,
+          of: s.label,
+          source: s.source,
+          cost: item.cost,
+        }))
+      : [{ key: s.source, label: s.label, of: null, source: s.source, cost: s.cost }],
+  )
+  const top = lines
+    .filter((l) => l.cost > 0)
+    .sort((a, b) => b.cost - a.cost)
+    .slice(0, 3)
+  const busiest = data.daily
+    .map((d) => ({ date: d.date, cost: Object.values(d.sources).reduce((sum, v) => sum + (v ?? 0), 0) }))
+    .sort((a, b) => b.cost - a.cost)[0]
+  if (top.length === 0) return null
+  return (
+    <div className="mb-3 flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
+      <p className="text-xs font-medium text-muted-foreground">Biggest costs</p>
+      <ol className="flex flex-col gap-1.5">
+        {top.map((l) => (
+          <li key={l.key} className="flex items-center gap-2">
+            <span className={cn('size-2.5 shrink-0 rounded-[3px]', SOURCE_COLOR[l.source])} />
+            <span className="min-w-0 flex-1 truncate text-foreground">
+              {l.label}
+              {l.of && <span className="text-muted-foreground"> · {l.of}</span>}
+            </span>
+            <span className="font-medium text-foreground tabular-nums">{formatUsd(l.cost)}</span>
+            <span className="w-9 text-end text-xs text-muted-foreground tabular-nums">
+              {pct(l.cost, data.total.cost)}%
+            </span>
+          </li>
+        ))}
+      </ol>
+      {busiest && busiest.cost > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Busiest day: {format(parseISO(busiest.date), 'd MMM')}, {formatUsd(busiest.cost)}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function SourcesPanel({ data }: { data: AiUsageReport }) {
   const [open, setOpen] = useState<AiUsageSource | null>(null)
   return (
@@ -257,58 +309,63 @@ function SourcesPanel({ data }: { data: AiUsageReport }) {
       {data.sources.length === 0 ? (
         <p className="text-muted-foreground">No AI calls in this range.</p>
       ) : (
-        <ul className="flex flex-col gap-1">
-          {data.sources.map((s) => {
-            const expandable = s.items.length > 0
-            const expanded = open === s.source
-            const share = pct(s.cost, data.total.cost)
-            return (
-              <li key={s.source} className="flex flex-col">
-                <button
-                  type="button"
-                  disabled={!expandable}
-                  aria-expanded={expandable ? expanded : undefined}
-                  onClick={() => setOpen(expanded ? null : s.source)}
-                  className="-mx-2 flex flex-col gap-1.5 rounded-lg px-2 py-2 text-start transition-colors enabled:hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={cn('size-2.5 shrink-0 rounded-[3px]', SOURCE_COLOR[s.source])} />
-                    <span className="flex-1 truncate font-medium text-foreground">{s.label}</span>
-                    <span className="font-medium text-foreground tabular-nums">{formatUsd(s.cost)}</span>
-                    <span className="w-9 text-end text-xs text-muted-foreground tabular-nums">{share}%</span>
-                    <ChevronRight
-                      className={cn(
-                        'size-3.5 shrink-0 text-muted-foreground transition-transform',
-                        expanded && 'rotate-90',
-                        !expandable && 'invisible',
-                      )}
-                    />
-                  </span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <span
-                      style={{ width: `${share}%` }}
-                      className={cn('block h-full rounded-full', SOURCE_COLOR[s.source])}
-                    />
-                  </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {plural(s.calls, 'call')} · {compact(s.tokens)} tokens
-                  </span>
-                </button>
-                {expanded && (
-                  <ul className="mb-2 ms-1 flex flex-col border-s ps-3.5">
-                    {s.items.map((item) => (
-                      <li key={item.key} className="flex items-baseline gap-3 py-1.5">
-                        <span className="min-w-0 flex-1 truncate text-foreground">{item.label}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums">{plural(item.calls, 'call')}</span>
-                        <span className="w-16 text-end text-foreground tabular-nums">{formatUsd(item.cost)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          <SpendSummary data={data} />
+          <ul className="flex flex-col gap-1">
+            {data.sources.map((s) => {
+              const expandable = s.items.length > 0
+              const expanded = open === s.source
+              const share = pct(s.cost, data.total.cost)
+              return (
+                <li key={s.source} className="flex flex-col">
+                  <button
+                    type="button"
+                    disabled={!expandable}
+                    aria-expanded={expandable ? expanded : undefined}
+                    onClick={() => setOpen(expanded ? null : s.source)}
+                    className="-mx-2 flex flex-col gap-1.5 rounded-lg px-2 py-2 text-start transition-colors enabled:hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={cn('size-2.5 shrink-0 rounded-[3px]', SOURCE_COLOR[s.source])} />
+                      <span className="flex-1 truncate font-medium text-foreground">{s.label}</span>
+                      <span className="font-medium text-foreground tabular-nums">{formatUsd(s.cost)}</span>
+                      <span className="w-9 text-end text-xs text-muted-foreground tabular-nums">{share}%</span>
+                      <ChevronRight
+                        className={cn(
+                          'size-3.5 shrink-0 text-muted-foreground transition-transform',
+                          expanded && 'rotate-90',
+                          !expandable && 'invisible',
+                        )}
+                      />
+                    </span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <span
+                        style={{ width: `${share}%` }}
+                        className={cn('block h-full rounded-full', SOURCE_COLOR[s.source])}
+                      />
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {plural(s.calls, 'call')} · {compact(s.tokens)} tokens
+                    </span>
+                  </button>
+                  {expanded && (
+                    <ul className="mb-2 ms-1 flex flex-col border-s ps-3.5">
+                      {s.items.map((item) => (
+                        <li key={item.key} className="flex items-baseline gap-3 py-1.5">
+                          <span className="min-w-0 flex-1 truncate text-foreground">{item.label}</span>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {plural(item.calls, 'call')}
+                          </span>
+                          <span className="w-16 text-end text-foreground tabular-nums">{formatUsd(item.cost)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
       )}
     </Panel>
   )
