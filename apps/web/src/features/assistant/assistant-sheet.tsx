@@ -17,7 +17,6 @@ import {
   History,
   LoaderCircle,
   Maximize2,
-  MessageSquareText,
   Minimize2,
   Paperclip,
   Pin,
@@ -72,16 +71,8 @@ import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from '.
 import { RunningJobs, useAssistantJobs } from './jobs'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
+import { Greeting, Suggestions } from './start'
 import { useAskPanel } from './use-ask-panel'
-
-const STARTERS = [
-  'How were sales this week?',
-  'Which chats are waiting for a reply?',
-  'What is running low on stock?',
-  'Chart my sales by category this month',
-  'Show orders to confirm',
-  'Every Friday, tell me what sold slowly',
-]
 
 const TOOL_LABEL: Record<string, string> = {
   'agent-shopJob': 'Background job',
@@ -364,6 +355,93 @@ function ChatView({
   const last = messages.at(-1)
   // The page keeps the conversation to a readable width.
   const column = page ? 'mx-auto w-full max-w-3xl' : undefined
+  // A new chat on the page starts in the middle; the panel is too narrow for that.
+  const start = page && messages.length === 0
+
+  const composer = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        send()
+      }}
+    >
+      <RunningJobs jobs={jobs} />
+      {files.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {files.map((f) => (
+            <FileChip
+              key={f.path}
+              name={f.name}
+              onRemove={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
+            />
+          ))}
+        </div>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept=".xlsx,.xls,.csv,.pdf,image/png,image/jpeg,image/webp"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          void attach(e.target.files)
+          e.target.value = ''
+        }}
+      />
+      <InputGroup>
+        <InputGroupTextarea
+          aria-label="Ask about your shop"
+          rows={1}
+          placeholder="Ask anything about your shop…"
+          value={text}
+          maxLength={4000}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+          className="max-h-32 min-h-10"
+        />
+        <InputGroupAddon align="block-end">
+          <InputGroupButton
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="rounded-full"
+            aria-label="Attach a file"
+            disabled={busy || uploading > 0}
+            onClick={() => picker.current?.click()}
+          >
+            {uploading > 0 ? <LoaderCircle className="animate-spin" /> : <Paperclip />}
+          </InputGroupButton>
+          {busy ? (
+            <InputGroupButton
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              className="ms-auto rounded-full"
+              aria-label="Stop"
+              onClick={() => {
+                stop()
+                void stopAssistantChat(id).catch(() => undefined)
+              }}
+            >
+              <Square className="fill-current" />
+            </InputGroupButton>
+          ) : (
+            <InputGroupButton
+              type="submit"
+              size="icon-sm"
+              variant="default"
+              className="ms-auto rounded-full"
+              aria-label="Ask"
+              disabled={(!text.trim() && !files.length) || uploading > 0}
+            >
+              <ArrowUp />
+            </InputGroupButton>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
+    </form>
+  )
 
   return (
     <>
@@ -411,187 +489,110 @@ function ChatView({
         )}
       </header>
 
-      <div className="min-h-0 flex-1">
-        <MessageScrollerProvider autoScroll>
-          <MessageScroller>
-            <MessageScrollerViewport>
-              <MessageScrollerContent aria-busy={busy} className={cn('gap-5 px-4 py-4', column)}>
-                {messages.length === 0 && (
-                  <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center">
-                    <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                      <MessageSquareText className="size-5" />
-                    </span>
-                    <p className="text-[13px] text-muted-foreground">
-                      Ask about your shop, or tell it what to change. It asks before changing anything.
-                    </p>
-                  </div>
-                )}
-                {messages.map((message) => {
-                  const streaming = busy && message === last
-                  return (
-                    <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === 'user'}>
-                      {message.role === 'user' ? (
-                        <Message align="end">
-                          <MessageContent>
-                            {sentFiles(message).length > 0 && (
-                              <div className="flex flex-wrap justify-end gap-1.5">
-                                {sentFiles(message).map((f) => (
-                                  <FileChip key={f.url} name={f.name} />
-                                ))}
-                              </div>
-                            )}
-                            <Bubble align="end" variant="muted">
-                              <BubbleContent>{messageText(message)}</BubbleContent>
-                            </Bubble>
-                          </MessageContent>
-                        </Message>
-                      ) : (
-                        <Message>
-                          <MessageContent className="gap-3">
-                            <AgentSteps
-                              message={message}
-                              streaming={streaming}
-                              labels={TOOL_LABEL}
-                              describe={describeStep}
-                              jobs={jobs}
-                            />
-                            <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
-                            <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
-                            {messageText(message) && (
-                              <div className="text-[13px] leading-relaxed text-foreground">
-                                <Rich text={messageText(message)} onLink={go} />
-                              </div>
-                            )}
-                            {sharedFiles(message).map((f) => (
-                              <SharedFile key={f.url} file={f} />
-                            ))}
-                          </MessageContent>
-                        </Message>
-                      )}
-                    </MessageScrollerItem>
-                  )
-                })}
-                {status === 'submitted' && (
-                  <MessageScrollerItem messageId="thinking">
-                    <Trace>
-                      <TraceLine status="running">
-                        <TraceIcon>
-                          <LoaderCircle className="animate-spin" />
-                        </TraceIcon>
-                        <TraceTitle>Looking into it</TraceTitle>
-                      </TraceLine>
-                    </Trace>
-                  </MessageScrollerItem>
-                )}
-                {error && (
-                  <MessageScrollerItem messageId="error">
-                    <Bubble variant="destructive">
-                      <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
-                    </Bubble>
-                  </MessageScrollerItem>
-                )}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-            <MessageScrollerButton />
-          </MessageScroller>
-        </MessageScrollerProvider>
-      </div>
-
-      <div className="border-t p-3">
-        <div className={cn('flex flex-col gap-2', column)}>
-          {messages.length === 0 && (
-            <div className="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
-              {STARTERS.map((s) => (
-                <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => send(s)}>
-                  {s}
-                </Button>
-              ))}
-            </div>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              send()
-            }}
-          >
-            <RunningJobs jobs={jobs} />
-            {files.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {files.map((f) => (
-                  <FileChip
-                    key={f.path}
-                    name={f.name}
-                    onRemove={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
-                  />
-                ))}
-              </div>
-            )}
-            <input
-              ref={picker}
-              type="file"
-              multiple
-              accept=".xlsx,.xls,.csv,.pdf,image/png,image/jpeg,image/webp"
-              className="sr-only"
-              tabIndex={-1}
-              onChange={(e) => {
-                void attach(e.target.files)
-                e.target.value = ''
-              }}
-            />
-            <InputGroup>
-              <InputGroupTextarea
-                aria-label="Ask about your shop"
-                rows={1}
-                placeholder="Ask anything about your shop…"
-                value={text}
-                maxLength={4000}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKeyDown}
-                className="max-h-32 min-h-10"
-              />
-              <InputGroupAddon align="block-end">
-                <InputGroupButton
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  className="rounded-full"
-                  aria-label="Attach a file"
-                  disabled={busy || uploading > 0}
-                  onClick={() => picker.current?.click()}
-                >
-                  {uploading > 0 ? <LoaderCircle className="animate-spin" /> : <Paperclip />}
-                </InputGroupButton>
-                {busy ? (
-                  <InputGroupButton
-                    type="button"
-                    size="icon-sm"
-                    variant="outline"
-                    className="ms-auto rounded-full"
-                    aria-label="Stop"
-                    onClick={() => {
-                      stop()
-                      void stopAssistantChat(id).catch(() => undefined)
-                    }}
-                  >
-                    <Square className="fill-current" />
-                  </InputGroupButton>
-                ) : (
-                  <InputGroupButton
-                    type="submit"
-                    size="icon-sm"
-                    variant="default"
-                    className="ms-auto rounded-full"
-                    aria-label="Ask"
-                    disabled={(!text.trim() && !files.length) || uploading > 0}
-                  >
-                    <ArrowUp />
-                  </InputGroupButton>
-                )}
-              </InputGroupAddon>
-            </InputGroup>
-          </form>
+      {start ? (
+        // A new chat on the page: the box in the middle, like a fresh start, with today's suggestions under it.
+        <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4">
+          <div className="my-auto flex w-full max-w-2xl flex-col gap-6 pb-[10vh]">
+            <Greeting />
+            {composer}
+            <Suggestions onPick={send} wrap />
+          </div>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="min-h-0 flex-1">
+            <MessageScrollerProvider autoScroll>
+              <MessageScroller>
+                <MessageScrollerViewport>
+                  <MessageScrollerContent aria-busy={busy} className={cn('gap-5 px-4 py-4', column)}>
+                    {messages.length === 0 && (
+                      <p className="m-auto max-w-72 text-center text-[13px] text-muted-foreground">
+                        Ask about your shop, or tell it what to change.
+                      </p>
+                    )}
+                    {messages.map((message) => {
+                      const streaming = busy && message === last
+                      return (
+                        <MessageScrollerItem
+                          key={message.id}
+                          messageId={message.id}
+                          scrollAnchor={message.role === 'user'}
+                        >
+                          {message.role === 'user' ? (
+                            <Message align="end">
+                              <MessageContent>
+                                {sentFiles(message).length > 0 && (
+                                  <div className="flex flex-wrap justify-end gap-1.5">
+                                    {sentFiles(message).map((f) => (
+                                      <FileChip key={f.url} name={f.name} />
+                                    ))}
+                                  </div>
+                                )}
+                                <Bubble align="end" variant="muted">
+                                  <BubbleContent>{messageText(message)}</BubbleContent>
+                                </Bubble>
+                              </MessageContent>
+                            </Message>
+                          ) : (
+                            <Message>
+                              <MessageContent className="gap-3">
+                                <AgentSteps
+                                  message={message}
+                                  streaming={streaming}
+                                  labels={TOOL_LABEL}
+                                  describe={describeStep}
+                                  jobs={jobs}
+                                />
+                                <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
+                                <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
+                                {messageText(message) && (
+                                  <div className="text-[13px] leading-relaxed text-foreground">
+                                    <Rich text={messageText(message)} onLink={go} />
+                                  </div>
+                                )}
+                                {sharedFiles(message).map((f) => (
+                                  <SharedFile key={f.url} file={f} />
+                                ))}
+                              </MessageContent>
+                            </Message>
+                          )}
+                        </MessageScrollerItem>
+                      )
+                    })}
+                    {status === 'submitted' && (
+                      <MessageScrollerItem messageId="thinking">
+                        <Trace>
+                          <TraceLine status="running">
+                            <TraceIcon>
+                              <LoaderCircle className="animate-spin" />
+                            </TraceIcon>
+                            <TraceTitle>Looking into it</TraceTitle>
+                          </TraceLine>
+                        </Trace>
+                      </MessageScrollerItem>
+                    )}
+                    {error && (
+                      <MessageScrollerItem messageId="error">
+                        <Bubble variant="destructive">
+                          <BubbleContent>{error.message || 'Something went wrong. Try again.'}</BubbleContent>
+                        </Bubble>
+                      </MessageScrollerItem>
+                    )}
+                  </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+              </MessageScroller>
+            </MessageScrollerProvider>
+          </div>
+
+          <div className="border-t p-3">
+            <div className={cn('flex flex-col gap-2', column)}>
+              {messages.length === 0 && <Suggestions onPick={send} />}
+              {composer}
+            </div>
+          </div>
+        </>
+      )}
     </>
   )
 }
