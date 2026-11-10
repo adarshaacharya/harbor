@@ -10,7 +10,6 @@ export const Route = createFileRoute('/_authenticated')({
   validateSearch: z.looseObject({
     ask: z.string().max(100).optional().catch(undefined),
     askAgent: z.string().max(60).optional().catch(undefined),
-    askView: z.enum(['full']).optional().catch(undefined),
   }),
   beforeLoad: async ({ location, context }) => {
     const { data } = await authClient.getSession()

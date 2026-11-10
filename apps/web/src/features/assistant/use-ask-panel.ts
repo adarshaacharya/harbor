@@ -2,9 +2,9 @@ import { useRouter, useRouterState } from '@tanstack/react-router'
 
 /**
  * The assistant panel's state, kept in the URL so a reload, a shared link or Back lands on the same chat:
- * `ask` is the open chat, `askAgent` the agent a new chat talks to, `askView=full` the big view.
+ * `ask` is the open chat, `askAgent` the agent a new chat talks to. The big view is its own page (/ask).
  */
-export type AskSearch = { ask?: string; askAgent?: string; askView?: 'full' }
+export type AskSearch = { ask?: string; askAgent?: string }
 
 // The chat to reopen when the panel opens again in this tab (in memory only; the URL covers reloads).
 let lastChat: string | undefined
@@ -23,7 +23,6 @@ export function useAskPanel() {
   return {
     chatId,
     agent: search.askAgent ?? 'assistant',
-    full: search.askView === 'full',
     /** Opens the panel on the chat it last showed, or a new one (with `agent`, a new chat with that agent). */
     open: (agent?: string) => {
       const id = agent ? undefined : lastChat
@@ -36,8 +35,7 @@ export function useAskPanel() {
     },
     close: () => {
       lastChat = chatId
-      navigate({ ask: undefined, askAgent: undefined, askView: undefined })
+      navigate({ ask: undefined, askAgent: undefined })
     },
-    setFull: (full: boolean) => navigate({ askView: full ? 'full' : undefined }, true),
   }
 }

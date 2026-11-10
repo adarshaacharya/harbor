@@ -23,7 +23,6 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Rich } from '@/components/rich-text'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,7 +41,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { useAgents } from '@/features/agents/use-agents'
@@ -153,11 +152,13 @@ const CHANGE_TOOLS = new Set([
 ])
 
 /**
- * "Ask your shop": questions about chats, orders, sales and stock, and confirmed changes, from anywhere. Which chat
- * is open, and whether it's the big view, live in the URL (useAskPanel), so a reload comes back to it.
+ * "Ask your shop" in a side panel: questions about chats, orders, sales and stock, and confirmed changes, from
+ * anywhere. Which chat is open lives in the URL (useAskPanel), so a reload comes back to it. Bigger opens the chat on
+ * its own page (/ask, ask-page.tsx).
  */
 export function AssistantSheet() {
   const panel = useAskPanel()
+  const router = useRouter()
   // The message box outlives a chat switch, like a draft.
   const [text, setText] = useState('')
   const [files, setFiles] = useState<Attachment[]>([])
@@ -168,49 +169,52 @@ export function AssistantSheet() {
       panel.open(agent)
     }),
   )
-  const { chatId, full } = panel
-  const onOpenChange = (open: boolean) => !open && panel.close()
-  const chat = chatId && (
-    <>
-      {full && (
-        <ChatList current={chatId} onOpen={(id) => panel.show(id)} onNew={() => panel.show(crypto.randomUUID())} />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
-        <SavedChat
-          key={chatId}
-          id={chatId}
-          panel={panel}
-          text={text}
-          setText={setText}
-          files={files}
-          setFiles={setFiles}
-        />
-      </div>
-    </>
-  )
-  // Bigger: a large window in the middle, the page dimmed around it, so it reads as focus and you keep your place.
-  if (full)
-    return (
-      <Dialog open={Boolean(chatId)} onOpenChange={onOpenChange}>
-        <DialogContent
-          showCloseButton={false}
-          className="flex h-[min(90vh,72rem)] w-[min(90vw,110rem)] max-w-none flex-row gap-0 overflow-hidden p-0 sm:max-w-none"
-        >
-          {chat}
-        </DialogContent>
-      </Dialog>
-    )
+  const { chatId } = panel
+  const surface: Surface = {
+    kind: 'panel',
+    agent: panel.agent,
+    show: panel.show,
+    resize: (id) => void router.navigate({ to: '/ask/$chatId', params: { chatId: id } }),
+    close: panel.close,
+  }
   return (
-    <Sheet open={Boolean(chatId)} onOpenChange={onOpenChange}>
-      <SheetContent showCloseButton={false} className="flex w-full flex-row gap-0 p-0 sm:max-w-md">
-        {chat}
+    <Sheet open={Boolean(chatId)} onOpenChange={(open) => !open && panel.close()}>
+      <SheetContent showCloseButton={false} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetTitle className="sr-only">Ask your shop</SheetTitle>
+        <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
+        {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
+        {chatId && (
+          <SavedChat
+            key={chatId}
+            id={chatId}
+            surface={surface}
+            text={text}
+            setText={setText}
+            files={files}
+            setFiles={setFiles}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )
 }
 
-type Panel = ReturnType<typeof useAskPanel>
+/**
+ * Where a chat is shown: the side panel on any page, or the assistant's own page (/ask). The chat asks it to open
+ * another chat, switch size, or close.
+ */
+export type Surface = {
+  kind: 'panel' | 'page'
+  /** The agent a new chat talks to. */
+  agent: string
+  /** Opens another saved chat, or a new one. */
+  show: (id: string, agent?: string) => void
+  /** To the other size: the page from the panel, the panel from the page. */
+  resize: (chatId: string) => void
+  /** The panel only. */
+  close?: () => void
+}
+
 type Composer = {
   text: string
   setText: (text: string) => void
@@ -219,7 +223,7 @@ type Composer = {
 }
 
 /** Loads a chat's saved messages (none yet for a new chat), then shows it. */
-function SavedChat({ id, panel, ...composer }: { id: string; panel: Panel } & Composer) {
+export function SavedChat({ id, surface, ...composer }: { id: string; surface: Surface } & Composer) {
   const saved = useQuery({
     queryKey: ['assistant-chat', id],
     queryFn: () =>
@@ -239,8 +243,8 @@ function SavedChat({ id, panel, ...composer }: { id: string; panel: Panel } & Co
     <ChatView
       id={id}
       initial={saved.data?.messages ?? []}
-      agent={saved.data?.agentKey ?? panel.agent}
-      panel={panel}
+      agent={saved.data?.agentKey ?? surface.agent}
+      surface={surface}
       {...composer}
     />
   )
@@ -250,12 +254,12 @@ function ChatView({
   id,
   initial,
   agent,
-  panel,
+  surface,
   text,
   setText,
   files,
   setFiles,
-}: { id: string; initial: UIMessage[]; agent: string; panel: Panel } & Composer) {
+}: { id: string; initial: UIMessage[]; agent: string; surface: Surface } & Composer) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [uploading, setUploading] = useState(0)
@@ -280,7 +284,8 @@ function ChatView({
       void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
     },
   })
-  const newChat = (with_ = agent) => panel.show(crypto.randomUUID(), with_)
+  const newChat = (with_ = agent) => surface.show(crypto.randomUUID(), with_)
+  const page = surface.kind === 'page'
   const busy = status === 'submitted' || status === 'streaming'
   // Background jobs handed off from this chat (agents/shop-job.ts): their cards, live while one runs.
   const hasJobs = messages.some((m) => m.parts.some((p) => isToolPart(p) && toolName(p).startsWith('agent-')))
@@ -304,7 +309,10 @@ function ChatView({
       }
     }
   }
-  const title = agent === 'assistant' ? 'Ask your shop' : nameOf(agent)
+  // On the page a saved chat goes by its own name, like a document; the panel says who you're talking to.
+  const { data: chats = [] } = useQuery(assistantChatsQuery)
+  const named = page ? chats.find((c) => c.id === id)?.title : undefined
+  const title = named ?? (agent === 'assistant' ? 'Ask your shop' : nameOf(agent))
 
   function send(message = text) {
     const content = message.trim()
@@ -349,14 +357,14 @@ function ChatView({
   // A link in a reply goes to that page (which closes the panel: its state is in this page's URL).
   const go = (href: string) => void router.history.push(href)
   const last = messages.at(-1)
-  // The big view keeps the conversation to a readable width.
-  const column = panel.full ? 'mx-auto w-full max-w-3xl' : undefined
+  // The page keeps the conversation to a readable width.
+  const column = page ? 'mx-auto w-full max-w-3xl' : undefined
 
   return (
     <>
       {/* One row: who you're talking to, then History, New chat, the big view and Close as matching icon buttons. */}
-      <SheetHeader className="h-12 shrink-0 flex-row items-center gap-1 border-b py-0 ps-4 pe-2">
-        <SheetTitle className="min-w-0 flex-1 text-sm">
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b ps-4 pe-2">
+        <h2 className="min-w-0 flex-1 text-sm font-semibold">
           {messages.length === 0 && teamAgents.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -376,25 +384,27 @@ function ChatView({
           ) : (
             <span className="block truncate">{title}</span>
           )}
-        </SheetTitle>
-        <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
-        {!panel.full && <ChatHistory current={id} onOpen={(chat) => panel.show(chat)} onNew={() => newChat()} />}
-        <HeaderButton label="New chat" disabled={messages.length === 0} onClick={() => newChat()}>
-          <SquarePen />
-        </HeaderButton>
+        </h2>
+        {!page && <ChatHistory current={id} onOpen={(chat) => surface.show(chat)} onNew={() => newChat()} />}
+        {/* On the page, New chat sits on the chat list. */}
+        {!page && (
+          <HeaderButton label="New chat" disabled={messages.length === 0} onClick={() => newChat()}>
+            <SquarePen />
+          </HeaderButton>
+        )}
         <HeaderButton
-          label={panel.full ? 'Smaller' : 'Bigger'}
+          label={page ? 'Smaller' : 'Bigger'}
           className="hidden text-muted-foreground sm:inline-flex"
-          onClick={() => panel.setFull(!panel.full)}
+          onClick={() => surface.resize(id)}
         >
-          {panel.full ? <Minimize2 /> : <Maximize2 />}
+          {page ? <Minimize2 /> : <Maximize2 />}
         </HeaderButton>
-        <SheetClose asChild>
-          <HeaderButton label="Close">
+        {surface.close && (
+          <HeaderButton label="Close" onClick={surface.close}>
             <X />
           </HeaderButton>
-        </SheetClose>
-      </SheetHeader>
+        )}
+      </header>
 
       <div className="min-h-0 flex-1">
         <MessageScrollerProvider autoScroll>
@@ -686,12 +696,15 @@ function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
 }
 
 /** Past chats as a column beside the conversation, in the big view. */
-function ChatList({ current, onOpen, onNew }: ChatsProps) {
+export function ChatList({ current, onOpen, onNew }: ChatsProps) {
   const { chats, remove, confirm } = useChats(current, onNew)
   return (
     <nav aria-label="Your chats" className="hidden w-64 shrink-0 flex-col border-e sm:flex">
-      <div className="flex h-12 shrink-0 items-center border-b px-4 text-xs font-medium text-muted-foreground">
-        Your chats
+      <div className="flex h-12 shrink-0 items-center border-b ps-4 pe-2 text-xs font-medium text-muted-foreground">
+        <span className="flex-1">Your chats</span>
+        <HeaderButton label="New chat" onClick={onNew}>
+          <SquarePen />
+        </HeaderButton>
       </div>
       {confirm}
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
