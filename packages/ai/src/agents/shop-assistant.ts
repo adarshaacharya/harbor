@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
 import { FileUploadProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
+import type { RequestContext } from '@mastra/core/request-context'
 import { TaskSignalProvider } from '@mastra/core/signals'
 import { createCodeMode, createTool, submitPlanTool, type Tool } from '@mastra/core/tools'
 import { QuickJsCodeModeTransport } from '@mastra/quickjs'
@@ -88,6 +89,7 @@ import {
 import { ASSISTANT_SKILLS } from './assistant-skills.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
+import { JOB_AGENT_KEY, JOB_TIMEOUT_MS, jobAgent, startJob } from './shop-job.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
 export type AssistantContext = {
@@ -1999,6 +2001,16 @@ export async function approvalCard(toolName: string, args: unknown): Promise<App
 export function shopAssistant(database: Db = getDb()) {
   // One workspace for the agent and its file uploads, so files land where its tools look.
   const workspace = shopWorkspace()
+  // Files the owner attaches come as links to our storage; see owner-files.ts.
+  const model = async ({ requestContext }: { requestContext: RequestContext }) =>
+    opensOwnUploads(
+      await resolveModel(
+        await getAiSettingsCached(database),
+        (await getAgentCached(database, agentOf(requestContext))).model,
+      ),
+    )
+  // Long jobs go to a helper that runs in the background, with the read tools and the sandbox only (shop-job.ts).
+  const job = jobAgent({ tools: { ...readTools, combine_lookups: codeMode.tool }, workspace, model })
   return new Agent({
     id: 'shop-assistant',
     name: 'Operations agent',
@@ -2008,7 +2020,7 @@ export function shopAssistant(database: Db = getDb()) {
     durable: true,
     // As many steps as a job needs (reading a file in the sandbox and checking it takes more than a few), the same
     // in the app, Telegram, Studio and experiments.
-    defaultOptions: { maxSteps: 16 },
+    defaultOptions: { maxSteps: 16, delegation: { onDelegationStart: startJob } },
     instructions: async ({ requestContext }) => {
       const shop = await getWorkspace(database)
       return [
@@ -2023,6 +2035,7 @@ export function shopAssistant(database: Db = getDb()) {
         'When one message asks for two or more changes ("set the stock to 5 and the price to 900", "confirm 1042 and 1043 and mark 1040 sent", "add these two skills and turn the AI on"), make one plan-changes call holding them all, in the order to run them, never separate change tool calls: the owner approves them on one card. Many price or stock changes from a sheet go through check-changes instead, and payments always get their own card.',
         'Less common jobs have their own skill (social posts, couriers, payouts, the shop page, listings, connecting services, country setup, new products from photos): load it with the skill tool when one fits. Their tools, and those for routines and receiving returns, are off until you find them: call search_tools with a few words (e.g. "routine", "book delivery") and they turn on.',
         'For a big or vague job that leaves the choices to you ("get my shop ready for Eid", "clean up my catalogue", "prepare for the sale"): look first with a few read tools (3–5 lookups is plenty; one query-shop-data answers most), without changing anything, then at once write a short plan to plans/<short-name>.md in your sandbox and call submit-plan, and wait. Approving the plan is not approving its changes: once approved, keep its steps as a task list and make each change with its tool or plan-changes, so the owner still approves each on a card. If they ask for changes, revise the same file and submit it again. If the plan can’t be saved, write it in your reply and ask them to say go. A clear request, even of several changes, needs no plan.',
+        'For a long job (going through many products, orders or customers, a big report or file), hand it to shop-job in one prompt with everything it needs: it runs in the background. Tell the owner in one line it is running and they can keep chatting. When its report comes back, give the owner a short summary; if it prepared changes (a checkId), call apply-changes with it so the owner approves them on a card. Questions and one or two changes you do yourself.',
         'For a job of several steps (a sandbox report, setting up a few things), keep a short task list with task_write and mark each task done with task_update as you go; the owner sees it as a checklist. Skip it for one or two steps.',
         'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in your sandbox: each message gives their paths. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
         await shopDataGuide(database, shop.timezone),
@@ -2038,15 +2051,11 @@ export function shopAssistant(database: Db = getDb()) {
     },
     // Every tool result (a customer's words in a chat, a connector's answer) is cleaned of hidden characters.
     outputProcessors: [new ToolResultCleaner()],
-    // Files the owner attaches come as links to our storage; see owner-files.ts.
-    model: async ({ requestContext }) =>
-      opensOwnUploads(
-        await resolveModel(
-          await getAiSettingsCached(database),
-          (await getAgentCached(database, agentOf(requestContext))).model,
-        ),
-      ),
+    model,
     workspace,
+    agents: { [JOB_AGENT_KEY]: job },
+    // The job helper runs as a Mastra background task: the owner gets an answer at once and keeps chatting.
+    backgroundTasks: { tools: { [JOB_AGENT_KEY]: { enabled: true, timeoutMs: JOB_TIMEOUT_MS } } },
     // The time now goes in as a note per call, so the instructions stay the same and the prompt cache holds.
     // A final budget guard last (Mastra's advice): very long chats drop their oldest messages instead of growing.
     inputProcessors: [

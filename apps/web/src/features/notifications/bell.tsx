@@ -8,6 +8,7 @@ import {
   Bell,
   Gauge,
   Hand,
+  ListChecks,
   Megaphone,
   MessageCircleQuestion,
   Repeat,
@@ -39,6 +40,7 @@ const kindStyle = {
   usage: { icon: Gauge, tone: 'bg-warning/15 text-warning-foreground' },
   setup: { icon: TriangleAlert, tone: 'bg-warning/15 text-warning-foreground' },
   post: { icon: Megaphone, tone: 'bg-muted text-muted-foreground' },
+  job: { icon: ListChecks, tone: 'bg-muted text-muted-foreground' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

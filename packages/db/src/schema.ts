@@ -1452,6 +1452,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'buying',
   'setup',
   'post',
+  'job',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -1468,6 +1469,8 @@ export const notifications = pgTable(
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
     /** The automation whose run this is about, so the bell opens its page. */
     routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
+    /** The assistant chat a background job ran from, so the bell opens it (`?ask=`). */
+    chatId: text('chat_id'),
     actorType: senderTypeEnum('actor_type').notNull(),
     actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
     /** The note text, handover reason or order summary. */

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { recoverAssistantRuns, setJobQueue, stopAi } from '@omni/ai'
+import { endInterruptedJobs, recoverAssistantRuns, setJobQueue, stopAi } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
@@ -93,6 +93,8 @@ const realtime = createRealtimeHub(env.DATABASE_URL, (event) => {
   }
 })
 await realtime.start()
+// Background jobs a restart cut short are ended, and their owners told (agents/shop-job.ts).
+void endInterruptedJobs().catch((err) => log.warn('[jobs] interrupted jobs not checked', err))
 
 const app = new Hono()
 // Each request and its response time, through the app's logger (without Hono's colour codes: the logger formats).

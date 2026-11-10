@@ -1,4 +1,5 @@
 import {
+  endInterruptedJobs,
   getMastra,
   onDailyUpkeep,
   onRoutineFire,
@@ -183,6 +184,8 @@ const deliveryCheck = setInterval(
   60 * 60_000,
 )
 
+// Background jobs a restart cut short are ended, and their owners told (agents/shop-job.ts).
+void endInterruptedJobs().catch((err) => log.warn('[jobs] interrupted jobs not checked', err))
 log.info('worker started')
 // Telegram replies a restart cut short carry on, and go to the teammate's Telegram.
 void recoverAssistantRuns(['telegram'])

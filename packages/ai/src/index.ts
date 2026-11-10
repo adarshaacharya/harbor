@@ -74,6 +74,7 @@ export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 
 import { shopWritingModel } from './model.ts'
 
+export { endInterruptedJobs } from './agents/shop-job.ts'
 export { resolveModel } from './model.ts'
 
 /** The same database under its own name, so the logs' connections show apart in Postgres (pg_stat_activity). */
@@ -150,6 +151,7 @@ export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM
 export { decideWithJev } from './triage/jev.ts'
 
 import { log, logger } from '@omni/log'
+import { JOB_TIMEOUT_MS, jobEnded } from './agents/shop-job.ts'
 import { chatMemory, forgetChats as forgetChatThreads, latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
@@ -206,6 +208,22 @@ export function getMastra(): Mastra {
   if (!instance) {
     const connectionString = env.DATABASE_URL
     instance = new Mastra({
+      // Background jobs of the operations agent (agents/shop-job.ts). A job starts at once or not at all ('reject'),
+      // so it always runs in the request that started it, in that shop; jobs a restart cut short aren't resumed
+      // (they'd run outside their shop) but ended, and the owner told (endInterruptedJobs).
+      backgroundTasks: {
+        enabled: true,
+        backpressure: 'reject',
+        globalConcurrency: 20,
+        perAgentConcurrency: 20,
+        defaultTimeoutMs: JOB_TIMEOUT_MS,
+        untilIdleMaxIdleMs: JOB_TIMEOUT_MS + 5 * 60_000,
+        recoverStaleTasksOnStart: false,
+        wokenRunsEndAfterTurn: true,
+        onTaskComplete: jobEnded,
+        onTaskFailed: jobEnded,
+        onTaskCancelled: jobEnded,
+      },
       // The app's logger (@omni/log): lines written during an AI run carry its trace id and reach Studio's Logs.
       logger,
       agents: {

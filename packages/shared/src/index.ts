@@ -584,6 +584,8 @@ export const NOTIFICATION_KINDS = [
   'setup',
   /** A post waits for approval, or couldn't go out. */
   'post',
+  /** A background job the assistant ran finished or failed. */
+  'job',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -596,6 +598,8 @@ export type NotificationItem = {
   order: { id: string; number: number } | null
   /** The automation a routine item is about. */
   routineId: string | null
+  /** The assistant chat a background job ran from. */
+  chatId: string | null
   body: string
   read: boolean
   createdAt: string
@@ -660,6 +664,11 @@ export function describeNotification(n: NotificationItem): { title: string; body
       const [title = 'AI usage', ...rest] = n.body.split('\n')
       return { title, body: rest.join('\n').trim() }
     }
+    case 'job': {
+      // A background job: what it was on the first line, then how it ended.
+      const [title = 'Background job', ...rest] = n.body.split('\n')
+      return { title, body: rest.join('\n').trim() }
+    }
   }
 }
 
@@ -668,6 +677,7 @@ export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
+  if (n.kind === 'job' && n.chatId) return `/inbox?ask=${encodeURIComponent(n.chatId)}`
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
 }
