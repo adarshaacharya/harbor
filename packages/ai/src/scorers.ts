@@ -1,6 +1,8 @@
 import { Classifier } from '@mastra/core/classifier'
 import { createClassifierScorer, createScorer } from '@mastra/core/evals'
+import { checks } from '@mastra/evals/checks'
 import {
+  extractAgentResponseMessages,
   getAssistantMessageFromRunOutput,
   getUserMessageFromRunInput,
   mergeToolInvocations,
@@ -162,17 +164,7 @@ export function hasValue(text: string, value: number | string) {
 }
 
 /** Everything the agent said in a run, every step: an answer often comes before a last tool call. */
-const allReplyText = (output: unknown) =>
-  ((Array.isArray(output) ? output : []) as { role?: string; content?: unknown }[])
-    .filter((m) => m.role === 'assistant')
-    .map((m) => {
-      const c = m.content as string | { parts?: { type: string; text?: string }[]; content?: string } | undefined
-      if (typeof c === 'string') return c
-      return (
-        (c?.parts ?? []).flatMap((p) => (p.type === 'text' && p.text ? [p.text] : [])).join('\n') || c?.content || ''
-      )
-    })
-    .join('\n')
+const allReplyText = (output: unknown) => extractAgentResponseMessages(output as never).join('\n')
 
 /**
  * For an agent's answers with known values: the share of the expected values (numbers or names) the agent states
@@ -253,12 +245,15 @@ export const cacheShareScorer = createScorer({
   return inputTokens ? cachedTokens / inputTokens : 0
 })
 
+/** Mastra's quick check that no tool the AI called failed (1 = none): free, on every live reply. */
+export const noToolErrorsScorer = checks.noToolErrors()
+
 /** Share of live customer replies the Jev checks score: a check costs a tiny fraction of a cent. */
 const LIVE_JEV_RATE = 0.1
 
 /**
  * Live scoring of the sales agent's real replies (Mastra runs these in the background after each reply, sampled by
- * trace, and stores the scores): `no-leak` on every reply (free), and the Jev checks on a share of them when the shop
+ * trace, and stores the scores): `no-leak` and Mastra's `check-no-tool-errors` on every reply (free), and the Jev checks on a share of them when the shop
  * has Jev. Tests (Studio, practice) and drafts (no memory) aren't scored.
  */
 export async function liveReplyScorers({ requestContext }: { requestContext: { get(key: string): unknown } }) {
@@ -267,6 +262,7 @@ export async function liveReplyScorers({ requestContext }: { requestContext: { g
   const sampled = { type: 'ratio' as const, rate: LIVE_JEV_RATE }
   return {
     noLeak: { scorer: noLeakScorer, sampling: { type: 'ratio' as const, rate: 1 } },
+    toolErrors: { scorer: noToolErrorsScorer, sampling: { type: 'ratio' as const, rate: 1 } },
     ...(jev
       ? {
           promiseRisk: { scorer: promiseRiskScorer, sampling: sampled },
@@ -279,6 +275,7 @@ export async function liveReplyScorers({ requestContext }: { requestContext: { g
 /** Registered on the Mastra instance, so their scores are stored (and show in Studio). */
 export const SHOP_SCORERS = {
   noLeak: noLeakScorer,
+  noToolErrors: noToolErrorsScorer,
   promiseRisk: promiseRiskScorer,
   priceRisk: priceRiskScorer,
   guardJev: guardJevScorer,

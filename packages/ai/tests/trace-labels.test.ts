@@ -25,3 +25,17 @@ it('calls anything else a helper, and leaves child spans alone', () => {
   const child = { isRootSpan: false, entityId: 'sales-agent' } as AnySpan
   expect(new TraceLabels().process(child)?.tags).toBeUndefined()
 })
+
+it('trims a large processor step to a note of its size, and leaves the rest', async () => {
+  const { TraceSize } = await import('../src/trace-size.ts')
+  const big = { messages: 'x'.repeat(10_000) }
+  const step = new TraceSize().process({
+    type: 'processor_run',
+    input: big,
+    output: { ok: true },
+  } as unknown as AnySpan)
+  expect(step?.input).toEqual({ trimmed: expect.stringContaining('characters') })
+  expect(step?.output).toEqual({ ok: true })
+  const tool = new TraceSize().process({ type: 'tool_call', input: big } as unknown as AnySpan)
+  expect(tool?.input).toBe(big)
+})

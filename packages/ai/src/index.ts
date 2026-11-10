@@ -31,6 +31,7 @@ import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhoto
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { SHOP_SCORERS } from './scorers.ts'
 import { TraceLabels } from './trace-labels.ts'
+import { TraceSize } from './trace-size.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
 
@@ -249,7 +250,7 @@ export function getMastra(): Mastra {
           default: {
             serviceName: 'omni-ai',
             exporters: [new MastraStorageExporter(), new AiUsageExporter()],
-            spanOutputProcessors: [new SensitiveDataFilter(), new TraceLabels()],
+            spanOutputProcessors: [new SensitiveDataFilter(), new TraceLabels(), new TraceSize()],
             // On every trace, for Studio's filters; `test` marks practice, Studio and eval runs (see trace-labels.ts).
             requestContextKeys: ['conversationId', 'contactId', 'channel', 'userId', 'test'],
           },

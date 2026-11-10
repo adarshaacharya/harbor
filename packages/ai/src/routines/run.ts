@@ -347,6 +347,8 @@ export async function runRoutine(input: {
         requestContext,
         maxSteps: 16,
         abortSignal: AbortSignal.any([stop.signal, handBack.signal]),
+        // Each routine's runs under its own name in Studio's trace list.
+        tracingOptions: { rootSpanName: `routine: ${routine.name}` },
         hooks: {
           beforeToolCall: async ({ toolName, input: args }) => {
             if (!guarded.has(toolName)) return
