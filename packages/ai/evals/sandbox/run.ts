@@ -145,9 +145,12 @@ async function ask(job: Job): Promise<Turn> {
   // Each job in a throwaway chat of its own, as the app runs one: the assistant's memory needs a chat.
   const agent = getMastra().getAgentById('shop-assistant')
   const chat = `eval-sandbox-${randomUUID()}`
+  const memory = await agent.getMemory()
+  // Created first: the assistant's thread-scoped memory reads a thread that must exist (Mastra, "Evals with memory").
+  await memory?.createThread({ threadId: chat, resourceId: chat, title: 'Sandbox eval' })
   const r = await agent
     .generate([{ role: 'user', content }], { requestContext: rc, memory: { thread: chat, resource: chat } })
-    .finally(async () => (await agent.getMemory())?.deleteThread(chat).catch(() => undefined))
+    .finally(() => memory?.deleteThread(chat).catch(() => undefined))
   const ms = Date.now() - started
   const results = new Map<string, unknown>()
   for (const s of r.steps ?? [])

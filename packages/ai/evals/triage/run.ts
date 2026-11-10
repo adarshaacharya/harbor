@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 import { createScorer } from '@mastra/core/evals'
 import { getAiSettings, getDb, inShop, sql } from '@omni/db'
 import type { BuyingIntent } from '@omni/shared'
+import { z } from 'zod'
 import { decideWithChatModel } from '../../src/triage/chat-model.ts'
 import { checksKeyOf, decideWithJev, type JevRoute, jevAccessOf } from '../../src/triage/jev.ts'
 import { labelWithJev } from '../../src/triage/labels.ts'
@@ -68,6 +69,17 @@ const dataset = () =>
       groundTruth: { reply: c.reply, person: c.person, remember: c.remember, intent: c.intent },
       metadata: { lang: c.lang },
     })),
+    {
+      targetType: 'workflow',
+      targetIds: ['triage-jev', 'triage-chat-model'],
+      inputSchema: z.object({ messages: z.array(z.object({ from: z.enum(['customer', 'shop']), text: z.string() })) }),
+      groundTruthSchema: z.object({
+        reply: z.boolean(),
+        person: z.boolean(),
+        remember: z.boolean(),
+        intent: z.string(),
+      }),
+    },
   )
 
 /**

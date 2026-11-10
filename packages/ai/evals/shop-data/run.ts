@@ -8,6 +8,7 @@
  *   pnpm --filter @omni/ai eval shop-data q1 q4     only these (cheap check of a change)
  */
 import { getDb, inShop, sql } from '@omni/db'
+import { z } from 'zod'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 
@@ -144,7 +145,13 @@ await inShop(s.id, async () => {
         requestContext: owner,
       })),
     ),
-    { targetType: 'agent', targetIds: ['shop-assistant'], scorerIds: ['values-found'] },
+    {
+      targetType: 'agent',
+      targetIds: ['shop-assistant'],
+      scorerIds: ['values-found'],
+      inputSchema: z.string(),
+      groundTruthSchema: z.object({ values: z.array(z.union([z.number(), z.string()])) }),
+    },
   )
   await runExperiment<string, { text?: string }, { values: (number | string)[] }>({
     eval: 'shop-data',

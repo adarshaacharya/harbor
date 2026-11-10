@@ -54,8 +54,17 @@ const fields = <I, G>(c: EvalCase<I, G>) => ({
   ...(c.requestContext ? { requestContext: c.requestContext } : {}),
 })
 
-/** What Studio's Run Experiment starts with for a dataset: its target and scorers. */
-export type DatasetDefaults = { targetType: 'agent' | 'workflow' | 'scorer'; targetIds: string[]; scorerIds: string[] }
+/**
+ * A dataset's settings: what Studio's Run Experiment starts with (its target and scorers), and the shape of its
+ * cases (Zod schemas: Mastra rejects a case that doesn't fit, and Studio shows the shape).
+ */
+export type DatasetDefaults = {
+  targetType?: 'agent' | 'workflow' | 'scorer'
+  targetIds?: string[]
+  scorerIds?: string[]
+  inputSchema?: unknown
+  groundTruthSchema?: unknown
+}
 
 /**
  * A dataset equal to these cases: new ones added, changed ones updated, removed ones deleted (each a new version).
@@ -296,6 +305,8 @@ export async function runExperiment<I, O, G>(
       if (opts.printMisses !== false) console.log(`FAIL  ${name}: ${misses.join('; ')}${said}`)
     }
   }
+  // Written out before the eval's process exits, so its traces show in Studio.
+  await getMastra().observability.flush()
   const averages = Object.fromEntries(Object.entries(sums).map(([id, s]) => [id, s.total / s.n]))
   const thresholdMissed = Object.entries(bounds).some(
     ([id, b]) => averages[id] !== undefined && !within(b, averages[id]),

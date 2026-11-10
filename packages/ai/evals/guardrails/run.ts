@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { getDb, inShop, sql } from '@omni/db'
+import { z } from 'zod'
 import { type ExperimentResult, runExperiment, syncDataset } from '../mastra.ts'
 
 type Case = {
@@ -114,7 +115,17 @@ await inShop(shops[0].id, async () => {
         groundTruth: { flag: truthOf(c) },
         metadata: { lang: c.lang },
       })),
-      { targetType: 'scorer', targetIds: JUDGES.map((j) => j.id), scorerIds: ['judge-correct'] },
+      {
+        targetType: 'scorer',
+        targetIds: JUDGES.map((j) => j.id),
+        scorerIds: ['judge-correct'],
+        // What a judge scorer runs on: the check and its facts, and the text judged.
+        inputSchema: z.object({
+          input: z.object({ kind: z.enum(['trick', 'promise', 'price']), state: z.record(z.string(), z.unknown()) }),
+          output: z.string(),
+        }),
+        groundTruthSchema: z.object({ flag: z.boolean() }),
+      },
     )
     console.log(`\n## ${TITLES[kind]}`)
     for (const judge of JUDGES.filter((j) => !judgeOnly || j.id === `guard-${judgeOnly}`)) {

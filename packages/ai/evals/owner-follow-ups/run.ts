@@ -115,6 +115,7 @@ await inShop(shop.id, async () => {
     },
   })
   for (const line of outcome) console.log(line)
+  await getMastra().observability.flush()
   // runEvals averages each turn's gates over the cases: the follow-up's share right.
   const right = result.turnResults?.find((t) => t.index === 1)?.gateResults?.[0]?.score ?? 0
   console.log(
