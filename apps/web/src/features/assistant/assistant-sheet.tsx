@@ -154,7 +154,7 @@ const CHANGE_TOOLS = new Set([
 ])
 
 /**
- * "Ask your shop" in a side panel: questions about chats, orders, sales and stock, and confirmed changes, from
+ * The shop assistant in a side panel: questions about chats, orders, sales and stock, and confirmed changes, from
  * anywhere. Which chat is open lives in the URL (useAskPanel), so a reload comes back to it. Bigger opens the chat on
  * its own page (/assistant, assistant-page.tsx).
  */
@@ -182,7 +182,7 @@ export function AssistantSheet() {
   return (
     <Sheet open={Boolean(chatId)} onOpenChange={(open) => !open && panel.close()}>
       <SheetContent showCloseButton={false} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetTitle className="sr-only">Ask your shop</SheetTitle>
+        <SheetTitle className="sr-only">Shop assistant</SheetTitle>
         <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
         {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
         {chatId && (
@@ -308,7 +308,7 @@ function ChatView({
   // On the page a saved chat goes by its own name, like a document; the panel says who you're talking to.
   const { data: chats = [] } = useQuery(assistantChatsQuery)
   const named = page ? chats.find((c) => c.id === id)?.title : undefined
-  const title = named ?? (agent === 'assistant' ? 'Ask your shop' : nameOf(agent))
+  const title = named ?? (agent === 'assistant' ? 'Shop assistant' : nameOf(agent))
 
   function send(message = text) {
     const content = message.trim()
