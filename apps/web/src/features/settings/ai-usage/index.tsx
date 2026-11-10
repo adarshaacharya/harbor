@@ -31,6 +31,7 @@ export const SOURCE_COLOR: Record<AiUsageSource, string> = {
   follow_up: 'bg-[#eb6834] dark:bg-[#d95926]',
   routine: 'bg-[#1baf7a] dark:bg-[#199e70]',
   assistant: 'bg-[#eda100] dark:bg-[#c98500]',
+  job: 'bg-[#7c5cd6] dark:bg-[#8b6ce0]',
   helpers: 'bg-[#e87ba4] dark:bg-[#d55181]',
   search: 'bg-[#008300]',
 }

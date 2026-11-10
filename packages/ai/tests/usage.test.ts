@@ -17,9 +17,9 @@ const call = (entityId: string) => ({
 })
 
 describe('a background job’s calls', () => {
-  it('count in the chat that handed it off, labelled as a job', () => {
+  it('are their own category, still the teammate’s', () => {
     expect(attribute(run, call('shop-job'))).toMatchObject({
-      source: 'assistant',
+      source: 'job',
       userId: 'u1',
       agent: 'background-job',
     })

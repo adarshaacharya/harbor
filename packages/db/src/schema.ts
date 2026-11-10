@@ -1981,6 +1981,17 @@ export const apiTokens = pgTable(
   (t) => [uniqueIndex('api_tokens_hash_uq').on(t.tokenHash)],
 )
 
+/** What an AI call was for: the costs page's categories (AI_USAGE_SOURCES in @omni/shared names them). */
+export const aiUsageSourceEnum = pgEnum('ai_usage_source', [
+  'chat',
+  'follow_up',
+  'routine',
+  'assistant',
+  'job',
+  'helpers',
+  'search',
+] as const satisfies readonly AiUsageSource[])
+
 /**
  * One AI model call: its tokens, its cost estimated from Mastra's price list when the call was made, and what it
  * was for. Recorded from Mastra's usage metrics (see usage.ts in @omni/ai).
@@ -1992,7 +2003,7 @@ export const aiUsage = pgTable(
     shopId: shopId(),
     /** The usage observation's id (or a fresh one for direct calls), so a retried export is kept once. */
     usageId: text('usage_id').notNull(),
-    source: text('source').$type<AiUsageSource>().notNull(),
+    source: aiUsageSourceEnum('source').notNull(),
     /** The agent or task that made the call, e.g. "sales-agent" or "search". */
     agent: text('agent').notNull(),
     provider: text('provider').notNull(),

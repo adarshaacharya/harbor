@@ -1,0 +1,2 @@
+CREATE TYPE "public"."ai_usage_source" AS ENUM('chat', 'follow_up', 'routine', 'assistant', 'job', 'helpers', 'search');--> statement-breakpoint
+ALTER TABLE "ai_usage" ALTER COLUMN "source" SET DATA TYPE "public"."ai_usage_source" USING "source"::"public"."ai_usage_source";

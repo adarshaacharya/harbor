@@ -1935,6 +1935,7 @@ export const AI_USAGE_SOURCES = {
   follow_up: 'Follow-ups',
   routine: 'Routines',
   assistant: 'Operations agent',
+  job: 'Background jobs',
   helpers: 'Drafts & summaries',
   search: 'Search & voice notes',
 } as const

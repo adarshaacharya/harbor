@@ -74,12 +74,12 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
     }
     return { ...base, source: 'helpers', agent: 'observer' }
   }
-  // A background job's calls run inside the chat that handed it off: they count there, labelled as a job, so
-  // what jobs cost shows on its own.
+  // A background job's calls run inside the chat that handed it off: a category of their own, still the teammate's
+  // (and an owner-made agent's, for its limit, when the chat was with one).
   if (call.entityId === JOB_AGENT_ID) {
     return {
       ...base,
-      source: 'assistant',
+      source: 'job',
       userId: typeof c.userId === 'string' ? c.userId : null,
       agent: 'background-job',
       ...ownAgent(),
