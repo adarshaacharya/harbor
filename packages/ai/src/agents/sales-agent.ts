@@ -364,6 +364,16 @@ const STEP_LIMIT_MS = 60_000
 /** A whole reply, every step and tool call included. */
 const REPLY_LIMIT_MS = 180_000
 
+/**
+ * The input steps every sales run takes after tool search. The loop guard nudges the AI off a repeated lookup, then
+ * stops the run so a person takes over.
+ */
+const inputChecks = [
+  new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' }),
+  new LoopGuard(),
+  new FinalStepReminder(SALES_MAX_STEPS),
+]
+
 const salesConfig = {
   // Runs in the worker and nobody reconnects to a reply, so it never publishes its chunks for replay. Off is
   // already the default in Mastra 1.82; set explicitly because Mastra's docs say newer versions turn it on for
@@ -470,15 +480,7 @@ const salesConfig = {
   // Real replies are scored as they happen (Mastra live scoring, see scorers.ts): free checks on every reply, Jev
   // checks on a sample. The scores are kept with the traces for the developer view (Studio).
   scorers: liveReplyScorers,
-  // The loop guard nudges the AI off a repeated lookup, then stops the run so a person takes over.
-  inputProcessors: [
-    toolSearch,
-    new CustomerFacts(),
-    new RunNote(),
-    new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' }),
-    new LoopGuard(),
-    new FinalStepReminder(SALES_MAX_STEPS),
-  ],
+  inputProcessors: [toolSearch, ...inputChecks],
   // Built-in tools plus the shop's own API tools, minus what the AI permissions set to "never".
   // The tools used in most chats, plus goal tools during a goal and the shop's own API tools. The rest are found
   // with search_tools when needed (toolSearch below), so the prompt stays small as shops add tools.
@@ -514,10 +516,18 @@ const salesConfig = {
  * The agent that answers customers, with its memory of the chat (Observational Memory on a thread per
  * conversation, kept in step with our messages table by syncChat).
  */
-export const salesAgent = new Agent({ ...salesConfig, id: 'sales-agent', name: 'Sales Agent', memory: chatMemory })
+export const salesAgent = new Agent({
+  ...salesConfig,
+  id: 'sales-agent',
+  name: 'Sales Agent',
+  memory: chatMemory,
+  // The customer's facts and this run's note as Mastra signals, which live in the chat's memory.
+  inputProcessors: [toolSearch, new CustomerFacts(), new RunNote(), ...inputChecks],
+})
 
 /**
  * The same agent without memory, for drafts a teammate may never send and the playground: it reads the chat from
- * our table instead and must not write to the chat's memory.
+ * our table instead and must not write to the chat's memory. So no memory signals either (Mastra computes those
+ * only with memory): its instructions carry the customer's facts and the run's note.
  */
 export const salesDraftAgent = new Agent({ ...salesConfig, id: 'sales-draft', name: 'Sales Agent (draft)' })
