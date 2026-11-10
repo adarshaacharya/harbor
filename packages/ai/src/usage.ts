@@ -10,6 +10,7 @@ import {
 import { type AiUsageInsert, checkUsageAlerts, currentShopId, getDb, inShop, recordAiUsage } from '@omni/db'
 import { log } from '@omni/log'
 import type { AiUsageSource } from '@omni/shared'
+import { JOB_AGENT_ID } from './agents/shop-job.ts'
 import { priceCall } from './prices.ts'
 
 /** The agent run a trace belongs to: its shop and request context, which say what the AI calls were for. */
@@ -33,6 +34,8 @@ type Call = {
   traceId?: string
   at: Date
   entity?: string
+  /** The agent that made the call (Mastra's entity id). */
+  entityId?: string
   provider?: string
   model?: string
   input: number
@@ -49,7 +52,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const uuid = (v: unknown) => (typeof v === 'string' && UUID.test(v) ? v : null)
 
 /** What a call was for, from the agent that made it and its request context. */
-function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' | 'provider' | 'model' | 'shopId'> {
+export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' | 'provider' | 'model' | 'shopId'> {
   const c = run.context
   const conversationId = uuid(c.conversationId)
   const base = { conversationId, traceId: call.traceId ?? null, createdAt: call.at }
@@ -70,6 +73,17 @@ function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' | 'provi
       }
     }
     return { ...base, source: 'helpers', agent: 'observer' }
+  }
+  // A background job's calls run inside the chat that handed it off: they count there, labelled as a job, so
+  // what jobs cost shows on its own.
+  if (call.entityId === JOB_AGENT_ID) {
+    return {
+      ...base,
+      source: 'assistant',
+      userId: typeof c.userId === 'string' ? c.userId : null,
+      agent: 'background-job',
+      ...ownAgent(),
+    }
   }
   const sources: Record<string, () => { source: AiUsageSource; agent?: string } & Partial<AiUsageInsert>> = {
     'sales-agent': () => (goal?.id ? { source: 'follow_up', goalId: uuid(goal.id) } : { source: 'chat' }),
@@ -130,6 +144,7 @@ export class AiUsageExporter implements ObservabilityExporter {
     type: SpanType
     parentSpanId?: string
     startTime: Date
+    entityId?: string
     entityName?: string
     attributes?: unknown
   }) {
@@ -161,6 +176,7 @@ export class AiUsageExporter implements ObservabilityExporter {
       traceId: steps.traceId,
       at: steps.at,
       entity: span.entityName,
+      entityId: span.entityId,
       provider: steps.provider,
       model: steps.model,
       input: steps.input,
@@ -187,6 +203,7 @@ export class AiUsageExporter implements ObservabilityExporter {
       traceId: metric.traceId,
       at: new Date(metric.timestamp),
       entity: metric.correlationContext?.entityName,
+      entityId: metric.correlationContext?.entityId,
       input: 0,
       cached: 0,
       output: 0,

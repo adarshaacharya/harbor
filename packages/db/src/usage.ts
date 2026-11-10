@@ -328,7 +328,9 @@ export async function aiUsageReport(db: Db, range: UsageRange): Promise<AiUsageR
           ? { key: r.routine_id, label: r.routine_name ?? 'Routine' }
           : { key: 'none', label: r.source === 'routine' ? 'Deleted routines' : 'Goals from chats' }
         : r.source === 'assistant'
-          ? { key: r.user_id ?? 'none', label: r.user_name ?? 'Former teammate' }
+          ? r.agent === 'background-job'
+            ? { key: 'background-job', label: 'Background jobs' }
+            : { key: r.user_id ?? 'none', label: r.user_name ?? 'Former teammate' }
           : r.source === 'helpers' || r.source === 'search'
             ? { key: r.agent, label: (r.source === 'helpers' ? HELPER_LABELS : SEARCH_LABELS)[r.agent] ?? 'Other' }
             : null
