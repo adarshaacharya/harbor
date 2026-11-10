@@ -54,7 +54,8 @@ export const REPORT_TOOL = 'report_job'
  */
 const reportJob = createTool({
   id: 'report-job',
-  description: 'Ends the job with your report. Call it once, last; write nothing after it.',
+  description:
+    'Ends the job with your report, once it passes its checks (else it says what to fix). Call it last; write nothing after it.',
   inputSchema: z.object({
     result: z
       .string()
@@ -67,12 +68,52 @@ const reportJob = createTool({
         'In plain words: what you did, what you found (numbers), the path of each file you saved (e.g. out/missing-sizes.csv), and any checkId.',
       ),
   }),
-  execute: async () => ({ ok: true }),
+  // Checked before the job may end: a report that falls short goes back with what to fix, and the job carries on.
+  execute: async ({ result, report }, context) => {
+    // Unknown outside a handoff (startJob starts the list): then the files aren't checked.
+    const shared = (context.requestContext?.get('sharedFiles') as { name: string }[] | undefined)?.map((f) => f.name)
+    const fix = reportProblems({ result, report }, shared)
+    return fix.length ? { ok: false as const, fix } : { ok: true as const }
+  },
 })
 
-/** The job's run ends at its report; Mastra would otherwise give the helper another step after the tool call. */
-const reported = ({ steps }: { steps: Array<{ toolCalls: Array<{ toolName: string }> }> }) =>
-  Boolean(steps.at(-1)?.toolCalls.some((call) => call.toolName === REPORT_TOOL))
+/** The file a job writes the changes it prepared to (they go through check-changes, then the owner). */
+const CHANGES_FILE = 'out/changes.csv'
+const SAVED_FILE = /\bout\/[\w.()-]+\.(?:png|jpe?g|pdf|csv|xlsx)\b/gi
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i
+
+/**
+ * What a job's report still needs before the job may end, in words for the helper (empty when it's fine): a result
+ * line that reads as one on its card, every file it names actually shared (`shared`: their names), and the checkId of
+ * changes it prepared.
+ */
+export function reportProblems(
+  { result, report }: { result: string; report: string },
+  shared: string[] | undefined,
+): string[] {
+  const fix: string[] = []
+  const words = result.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) fix.push('Give a result: what you found, in a few words.')
+  if (words.length > 12) fix.push(`Shorten the result to under 12 words (it has ${words.length}).`)
+  if (/^(done|finished|completed|complete|all done)\b/i.test(result.trim()))
+    fix.push('Start the result with what you found, not "Done".')
+  const named = [...new Set(report.match(SAVED_FILE) ?? [])].filter((path) => path !== CHANGES_FILE)
+  for (const path of shared ? named : [])
+    if (!shared?.includes(path.slice(4)))
+      fix.push(`Share ${path} with share-sandbox-file (or leave it out of the report).`)
+  // Only when the report says it prepared changes: the sandbox is the teammate's, so an old file proves nothing.
+  if (report.includes(CHANGES_FILE) && !UUID.test(report))
+    fix.push(`You prepared ${CHANGES_FILE}: run check-changes and put its checkId in the report.`)
+  return fix
+}
+
+/** The job's run ends at a report that passed its checks; Mastra would otherwise give the helper another step. */
+const reported = ({ steps }: { steps: Array<{ toolResults: Array<{ toolName: string; output?: unknown }> }> }) =>
+  Boolean(
+    steps
+      .at(-1)
+      ?.toolResults.some((r) => r.toolName === REPORT_TOOL && (r.output as { ok?: boolean } | undefined)?.ok === true),
+  )
 
 /** The helper agent: the operations agent's read tools, its sandbox and model, and no tool that changes the shop. */
 export function jobAgent(deps: {
@@ -90,7 +131,7 @@ export function jobAgent(deps: {
       'Use the lookups and query-shop-data for data, combine_lookups for many lookups at once, and the sandbox (Python) for files, reports and going through many rows. Save files in out/ and share each with share-sandbox-file.',
       'You cannot change the shop. If the job needs changes (prices, stock), work them out and write out/changes.csv with variant_id and new_price (or new_stock), then call check-changes, and put its checkId in your report: the owner approves them afterwards.',
       'Keep a short task list with task_write and task_update so progress shows.',
-      'When the job is done, call report_job once with your result and report. That ends the job.',
+      'When the job is done, call report_job with your result and report. It checks them: if it answers with things to fix, fix them and call it again. A passing report ends the job.',
     ].join('\n\n'),
     model: deps.model,
     tools: { ...deps.tools, [REPORT_TOOL]: reportJob },
@@ -128,6 +169,8 @@ export async function startJob(context: DelegationStartContext): Promise<Delegat
     }
   }
   context.requestContext.set('shopId', shopId)
+  // The files the job shares (share-sandbox-file adds them), which its report is checked against.
+  context.requestContext.set('sharedFiles', [])
   return { proceed: true, modifiedMaxSteps: JOB_MAX_STEPS, threadMetadata: { shopId, job: true } }
 }
 
@@ -149,8 +192,12 @@ type SubagentResult = {
 const toolResults = (task: BackgroundTask) => (task.result as SubagentResult | undefined)?.subAgentToolResults ?? []
 
 /** What the helper passed to report_job, if it got that far. */
-const reportOf = (task: BackgroundTask) =>
-  toolResults(task).find((r) => r.toolName === REPORT_TOOL)?.args as { result?: string; report?: string } | undefined
+const reportOf = (task: BackgroundTask) => {
+  const reports = toolResults(task).filter((r) => r.toolName === REPORT_TOOL)
+  // The one that passed its checks; else (out of steps) its last try.
+  const report = reports.findLast((r) => (r.result as { ok?: boolean } | undefined)?.ok === true) ?? reports.at(-1)
+  return report?.args as { result?: string; report?: string } | undefined
+}
 
 /** The files a job shared (share-sandbox-file), for its card. */
 export const jobFiles = (task: BackgroundTask) =>

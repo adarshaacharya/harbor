@@ -17,6 +17,7 @@ const {
   jobSteps,
   jobStep,
   jobTitle,
+  reportProblems,
   startJob,
 } = await import('../src/agents/shop-job.ts')
 
@@ -188,8 +189,56 @@ describe('a job on its card', () => {
     expect(jobSteps(task)).toBe(1)
   })
 
+  it('shows the report that passed its checks, not an earlier try', () => {
+    const task = {
+      result: {
+        subAgentToolResults: [
+          { toolName: 'report_job', args: { result: 'Done', report: 'r1' }, result: { ok: false } },
+          { toolName: 'report_job', args: { result: '3 customers ordered twice', report: 'r2' }, result: { ok: true } },
+        ],
+      },
+    } as never
+    expect(jobResult(task)).toBe('3 customers ordered twice')
+    expect(jobReport(task)).toBe('r2')
+  })
+
   it('falls back to what the helper wrote when it never reported', () => {
     const task = { result: { text: '**3 customers ordered twice**\nMore below.' } } as never
     expect(jobResult(task)).toBe('3 customers ordered twice')
+  })
+})
+
+describe('a job’s report is checked before the job may end', () => {
+  const good = { result: '12 of 18 products have no sizes', report: 'Checked 18 products. Saved out/no-sizes.csv.' }
+
+  it('passes a short result and files it shared', () => {
+    expect(reportProblems(good, ['no-sizes.csv'])).toEqual([])
+  })
+
+  it('sends back a "Done…" or long result', () => {
+    expect(reportProblems({ ...good, result: 'Done — all checked' }, ['no-sizes.csv'])).toEqual([
+      'Start the result with what you found, not "Done".',
+    ])
+    const long = 'Twelve of the eighteen active products in the shop have no size variants at all'
+    expect(reportProblems({ ...good, result: long }, ['no-sizes.csv'])[0]).toMatch(/under 12 words/)
+  })
+
+  it('sends back a file it names but never shared', () => {
+    expect(reportProblems(good, [])).toEqual([
+      'Share out/no-sizes.csv with share-sandbox-file (or leave it out of the report).',
+    ])
+  })
+
+  it('wants the checkId of changes it prepared', () => {
+    const changes = { ...good, report: 'Prepared out/changes.csv with new prices.' }
+    expect(reportProblems(changes, [])).toEqual([
+      'You prepared out/changes.csv: run check-changes and put its checkId in the report.',
+    ])
+    const checked = { ...changes, report: `${changes.report} checkId 0b6f2a9e-3c1d-4e5f-8a7b-9c0d1e2f3a4b` }
+    expect(reportProblems(checked, [])).toEqual([])
+  })
+
+  it('doesn’t check files outside a handoff, where it can’t know what was shared', () => {
+    expect(reportProblems(good, undefined)).toEqual([])
   })
 })

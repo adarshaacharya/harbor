@@ -68,6 +68,7 @@ await inShop(shop.id, async () => {
       rc.set('userId', `eval-jobs-${randomUUID()}`)
       rc.set('userName', 'Eval')
       rc.set('role', 'owner')
+      rc.set('sharedFiles', [])
       const assistant = getMastra().getAgentById('shop-assistant')
       const job = (await assistant.listAgents({ requestContext: rc }))[JOB_AGENT_KEY]
       if (!job) throw new Error('The assistant has no background helper')
