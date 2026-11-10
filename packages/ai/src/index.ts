@@ -152,13 +152,13 @@ export { decideWithJev } from './triage/jev.ts'
 
 import { log, logger } from '@omni/log'
 import {
-  firstLine,
   JOB_AGENT_KEY,
   JOB_TIMEOUT_MS,
   jobEnded,
   jobFiles,
   jobRefused,
   jobReport,
+  jobResult,
   jobStepIds,
   jobSteps,
   jobTitle,
@@ -797,7 +797,7 @@ export async function assistantJobs(who: ChatOf): Promise<AssistantJob[]> {
       result: jobRefused(t)
         ? refusalReason(t)
         : t.status === 'completed'
-          ? firstLine(jobReport(t))
+          ? jobResult(t)
           : t.status === 'cancelled'
             ? 'Stopped before it finished'
             : (t.error?.message ?? null),

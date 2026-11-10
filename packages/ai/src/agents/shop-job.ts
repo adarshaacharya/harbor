@@ -2,9 +2,11 @@ import type { DelegationStartContext, DelegationStartResult, ToolsInput } from '
 import { Agent } from '@mastra/core/agent'
 import type { BackgroundTask } from '@mastra/core/background-tasks'
 import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors'
+import { createTool } from '@mastra/core/tools'
 import type { Workspace } from '@mastra/core/workspace'
 import { aiLimitCached, currentShopId, getDb, inShop, notifyUsers } from '@omni/db'
 import { log } from '@omni/log'
+import { z } from 'zod'
 import { ToolResultCleaner } from '../guardrails/tool-results.ts'
 
 /**
@@ -43,6 +45,35 @@ export class JobShopGuard implements Processor {
   }
 }
 
+/** The helper's last call: its result line and report, as fields, for the job's card and bell item. */
+export const REPORT_TOOL = 'report_job'
+
+/**
+ * How a job ends (like a coding agent's "attempt completion" tool). Its words aren't enough: a run's text joins every
+ * step's ("I'll start by exploring the data…"), so the report's first line could be anything.
+ */
+const reportJob = createTool({
+  id: 'report-job',
+  description: 'Ends the job with your report. Call it once, last; write nothing after it.',
+  inputSchema: z.object({
+    result: z
+      .string()
+      .describe(
+        'What you found, in under 12 words, with the number that matters and no formatting, e.g. "16 of 18 products have no sizes" or "3 customers ordered twice this month". It shows on the job\'s card on its own, so never "Done…" or how the job went.',
+      ),
+    report: z
+      .string()
+      .describe(
+        'In plain words: what you did, what you found (numbers), the path of each file you saved (e.g. out/missing-sizes.csv), and any checkId.',
+      ),
+  }),
+  execute: async () => ({ ok: true }),
+})
+
+/** The job's run ends at its report; Mastra would otherwise give the helper another step after the tool call. */
+const reported = ({ steps }: { steps: Array<{ toolCalls: Array<{ toolName: string }> }> }) =>
+  Boolean(steps.at(-1)?.toolCalls.some((call) => call.toolName === REPORT_TOOL))
+
 /** The helper agent: the operations agent's read tools, its sandbox and model, and no tool that changes the shop. */
 export function jobAgent(deps: {
   tools: ToolsInput
@@ -59,12 +90,12 @@ export function jobAgent(deps: {
       'Use the lookups and query-shop-data for data, combine_lookups for many lookups at once, and the sandbox (Python) for files, reports and going through many rows. Save files in out/ and share each with share-sandbox-file.',
       'You cannot change the shop. If the job needs changes (prices, stock), work them out and write out/changes.csv with variant_id and new_price (or new_stock), then call check-changes, and put its checkId in your report: the owner approves them afterwards.',
       'Keep a short task list with task_write and task_update so progress shows.',
-      'End with a short report in plain words. Its first line is the result in under 12 words, no formatting (e.g. "16 of 18 products need fixing"); then what you did, what you found (numbers), the path of each file you saved (e.g. out/missing-sizes.csv), and any checkId.',
+      'When the job is done, call report_job once with your result and report. That ends the job.',
     ].join('\n\n'),
     model: deps.model,
-    tools: deps.tools,
+    tools: { ...deps.tools, [REPORT_TOOL]: reportJob },
     workspace: deps.workspace,
-    defaultOptions: { maxSteps: JOB_MAX_STEPS },
+    defaultOptions: { maxSteps: JOB_MAX_STEPS, stopWhen: reported },
     inputProcessors: [new JobShopGuard()],
     outputProcessors: [new ToolResultCleaner()],
   })
@@ -112,8 +143,14 @@ export const jobTitle = (args: unknown) =>
 
 type SubagentResult = {
   text?: string
-  subAgentToolResults?: { toolName?: string; toolCallId?: string; result?: unknown }[]
+  subAgentToolResults?: { toolName?: string; toolCallId?: string; result?: unknown; args?: unknown }[]
 }
+
+const toolResults = (task: BackgroundTask) => (task.result as SubagentResult | undefined)?.subAgentToolResults ?? []
+
+/** What the helper passed to report_job, if it got that far. */
+const reportOf = (task: BackgroundTask) =>
+  toolResults(task).find((r) => r.toolName === REPORT_TOOL)?.args as { result?: string; report?: string } | undefined
 
 /** The files a job shared (share-sandbox-file), for its card. */
 export const jobFiles = (task: BackgroundTask) =>
@@ -130,9 +167,8 @@ export const jobStepIds = (task: BackgroundTask) =>
     r.toolCallId ? [r.toolCallId] : [],
   )
 
-/** Steps a finished job took (its tool calls). */
-export const jobSteps = (task: BackgroundTask) =>
-  ((task.result as SubagentResult | undefined)?.subAgentToolResults ?? []).length
+/** Steps a finished job took (its tool calls, not counting its report). */
+export const jobSteps = (task: BackgroundTask) => toolResults(task).filter((r) => r.toolName !== REPORT_TOOL).length
 
 /** The report's first line, without markdown: the job's result in a few words. */
 export const firstLine = (text: string) =>
@@ -147,15 +183,27 @@ export const firstLine = (text: string) =>
     .find(Boolean)
     ?.slice(0, 120) ?? null
 
-/** A finished job's report: the helper's last words. */
-export const jobReport = (task: BackgroundTask) =>
+/** All the helper wrote, every step's words joined (Mastra's subagent text). */
+const jobText = (task: BackgroundTask) =>
   ((task.result as { text?: string } | undefined)?.text ?? String(task.result ?? '')).trim()
+
+/** A finished job's report: what it gave report_job, or (if it never got there) all it wrote. */
+export const jobReport = (task: BackgroundTask) => reportOf(task)?.report?.trim() || jobText(task)
+
+/** A finished job's result in a few words, for its card: from report_job, or the first line it wrote. */
+export const jobResult = (task: BackgroundTask) =>
+  reportOf(task)?.result?.trim().slice(0, 120) || firstLine(jobText(task))
 
 /** The job's report (or why it failed), short enough for a bell item and a Telegram message. */
 function outcome(task: BackgroundTask) {
   if (task.status === 'cancelled') return 'It was interrupted (the app restarted). Ask again to run it.'
   if (task.status === 'failed') return `It stopped: ${task.error?.message ?? 'unknown error'}`
-  return jobReport(task).slice(0, 600) || 'Done.'
+  const result = jobResult(task)
+  return (
+    [result, reportOf(task)?.report?.trim()].filter(Boolean).join('\n\n').slice(0, 600) ||
+    jobReport(task).slice(0, 600) ||
+    'Done.'
+  )
 }
 
 /**
@@ -164,8 +212,8 @@ function outcome(task: BackgroundTask) {
  */
 /** A handoff the start checks refused (no budget, too many jobs): Mastra records it as a finished delegation. */
 const REFUSED = '[Delegation Rejected]'
-export const jobRefused = (task: BackgroundTask) => jobReport(task).startsWith(REFUSED)
-export const refusalReason = (task: BackgroundTask) => jobReport(task).slice(REFUSED.length).trim()
+export const jobRefused = (task: BackgroundTask) => jobText(task).startsWith(REFUSED)
+export const refusalReason = (task: BackgroundTask) => jobText(task).slice(REFUSED.length).trim()
 
 export async function jobEnded(task: BackgroundTask) {
   // A refused job never ran: the assistant already told the owner in the chat.

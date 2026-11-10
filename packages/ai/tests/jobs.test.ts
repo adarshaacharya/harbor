@@ -6,8 +6,19 @@ import { devShopId, inDevShop } from './shop.ts'
 
 // Through the package entry first: the agents import each other.
 const { getMastra } = await import('../src/index.ts')
-const { JOB_AGENT_ID, JOB_MAX_STEPS, JOBS_PER_SHOP, JobShopGuard, jobEnded, jobStep, jobTitle, startJob } =
-  await import('../src/agents/shop-job.ts')
+const {
+  JOB_AGENT_ID,
+  JOB_MAX_STEPS,
+  JOBS_PER_SHOP,
+  JobShopGuard,
+  jobEnded,
+  jobReport,
+  jobResult,
+  jobSteps,
+  jobStep,
+  jobTitle,
+  startJob,
+} = await import('../src/agents/shop-job.ts')
 
 const contextWith = (values: Record<string, unknown>) => {
   const rc = new RequestContext()
@@ -156,5 +167,29 @@ describe('a job on its card', () => {
     }
     expect(jobStep(event)).toEqual({ toolCallId: 'call-1', tool: 'queryShopData' })
     expect(jobStep({ type: 'background-task-running', payload: {} })).toBeNull()
+  })
+
+  it('shows the result and report the helper gave report_job, not the narration before them', () => {
+    const task = {
+      result: {
+        text: "I'll start by exploring the data.\n\nFound it. Saving the CSV.",
+        subAgentToolResults: [
+          { toolName: 'queryShopData', toolCallId: 'a' },
+          {
+            toolName: 'report_job',
+            toolCallId: 'b',
+            args: { result: '12 of 18 products have no sizes', report: 'Checked 18 active products…' },
+          },
+        ],
+      },
+    } as never
+    expect(jobResult(task)).toBe('12 of 18 products have no sizes')
+    expect(jobReport(task)).toBe('Checked 18 active products…')
+    expect(jobSteps(task)).toBe(1)
+  })
+
+  it('falls back to what the helper wrote when it never reported', () => {
+    const task = { result: { text: '**3 customers ordered twice**\nMore below.' } } as never
+    expect(jobResult(task)).toBe('3 customers ordered twice')
   })
 })

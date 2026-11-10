@@ -16,6 +16,7 @@ const STEP_WORDS: Record<string, string> = {
   mastra_workspace_read_file: 'Reading a file',
   task_write: 'Planning its steps',
   task_update: 'Ticking off a step',
+  report_job: 'Writing its report',
 }
 
 const ENDED = new Set(['background-task-completed', 'background-task-failed', 'background-task-cancelled'])
