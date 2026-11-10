@@ -1,15 +1,15 @@
 /**
- * Runs AI evals one after another and shows each score next to the last run's, so a change to prompts or AI
- * behaviour shows whether it got better or worse. Full output goes to data/evals/logs/ (and to the screen when
- * only one eval runs).
+ * Runs AI evals one after another and shows each one's verdict. The runs are kept by Mastra: compare them in Studio
+ * (`pnpm studio`). Full output goes to data/evals/logs/ (and to the screen when only one eval runs). Plain tests of
+ * our own code are `pnpm --filter @omni/ai test`.
  *
  *   pnpm --filter @omni/ai eval                    the main ones (EVALS below)
  *   pnpm --filter @omni/ai eval quality policies   only these: any folder in evals/ with a run.ts
  *   pnpm --filter @omni/ai eval triage jev         words after an eval's name go to that eval
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { EVAL_DIR, type EvalResult, EXPERIMENT_PREFIX, HISTORY, RESULT_PREFIX } from './lib.ts'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { EVAL_DIR, EXPERIMENT_PREFIX } from './lib.ts'
 
 /** Cheapest and quickest first. `triage` and `guardrails` compare models, so they take longest. */
 const EVALS = [
@@ -18,8 +18,7 @@ const EVALS = [
   'payments',
   'learning',
   'connectors',
-  'catalog',
-  'policies',
+  'sales-replies',
   'shop-data',
   'sandbox',
   'photos',
@@ -40,23 +39,12 @@ for (const word of process.argv.slice(2)) {
 if (!toRun.length) toRun.push(...EVALS.map((name) => ({ name, args: [] })))
 const live = toRun.length === 1
 
-const key = (r: Pick<EvalResult, 'eval' | 'label'>) => `${r.eval} · ${r.label}`
-const previous = new Map<string, EvalResult>()
-if (existsSync(HISTORY)) {
-  for (const line of readFileSync(HISTORY, 'utf8').split('\n')) {
-    if (line.trim()) {
-      const r = JSON.parse(line) as EvalResult
-      previous.set(key(r), r)
-    }
-  }
-}
-
 const logs = `${EVAL_DIR}logs/`
 mkdirSync(logs, { recursive: true })
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 
 function run(name: string, args: string[]) {
-  return new Promise<{ code: number; results: EvalResult[]; experiments: string[]; ms: number }>((resolve) => {
+  return new Promise<{ code: number; experiments: string[]; ms: number }>((resolve) => {
     const started = Date.now()
     let output = ''
     const child = spawn('npx', ['tsx', '--env-file-if-exists=../../.env', `evals/${name}/run.ts`, ...args], {
@@ -73,43 +61,24 @@ function run(name: string, args: string[]) {
     })
     child.on('close', (code) => {
       writeFileSync(`${logs}${stamp}-${name}.log`, output)
-      const results = output
-        .split('\n')
-        .filter((l) => l.startsWith(RESULT_PREFIX))
-        .map((l) => JSON.parse(l.slice(RESULT_PREFIX.length)) as EvalResult)
       const experiments = output
         .split('\n')
         .filter((l) => l.startsWith(EXPERIMENT_PREFIX))
         .map((l) => l.slice(EXPERIMENT_PREFIX.length))
-      resolve({ code: code ?? 1, results, experiments, ms: Date.now() - started })
+      resolve({ code: code ?? 1, experiments, ms: Date.now() - started })
     })
   })
 }
 
-const pct = (r: { passed: number; total: number }) => (r.total ? Math.round((100 * r.passed) / r.total) : 0)
-let worse = 0
+let failed = 0
 for (const { name, args } of toRun) {
   if (!live) process.stdout.write(`${name.padEnd(11)} running…`)
-  const { code, results, experiments, ms } = await run(name, args)
+  const { code, experiments, ms } = await run(name, args)
   process.stdout.write(
-    `${live ? '\n' : '\r'}${name.padEnd(11)} ${(ms / 1000).toFixed(0)} s${results.length || experiments.length ? '' : `  (no result, exit ${code}; see the log)`}\n`,
+    `${live ? '\n' : '\r'}${name.padEnd(11)} ${(ms / 1000).toFixed(0)} s${experiments.length ? '' : `  (no result, exit ${code}; see the log)`}\n`,
   )
-  // Evals on Mastra: the verdict here, the runs side by side in Studio.
   for (const line of experiments) console.log(`  ${line}`)
-  for (const r of results) {
-    const before = previous.get(key(r))
-    const change = before ? pct(r) - pct(before) : null
-    if (change !== null && change < 0) worse++
-    console.log(
-      `  ${r.label.padEnd(34)} ${`${r.passed}/${r.total}`.padStart(7)}  ${String(pct(r)).padStart(3)}%${
-        change === null
-          ? '  (first run)'
-          : change === 0
-            ? ''
-            : `  ${change > 0 ? '▲' : '▼'} ${Math.abs(change)} pts from ${before?.passed}/${before?.total}`
-      }`,
-    )
-  }
+  if (!experiments.length || experiments.some((line) => /: failed\b/.test(line))) failed++
 }
-console.log(`\nLogs in ${logs}${worse ? `\n${worse} score(s) went down since the last run.` : ''}`)
-process.exit(worse ? 1 : 0)
+console.log(`\nLogs in ${logs}${failed ? `\n${failed} eval(s) failed or gave no result.` : ''}`)
+process.exit(failed ? 1 : 0)

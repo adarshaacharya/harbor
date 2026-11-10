@@ -1,51 +1,28 @@
 /**
  * Alerts eval: a customer who asks to hear when a sold-out product is back gets a restock alert; one who asks to
- * hear when it gets cheaper gets a price-drop alert holding today's price; and find-askers finds a chat where a
- * customer asked about a product. Test chats and contacts are removed and the stock put back afterwards.
+ * hear when it gets cheaper gets a price-drop alert holding today's price. A Mastra dataset and experiment: an inline
+ * task puts one of the shop's products out of (or back in) stock, takes one draft reply from `sales-draft` on a fresh
+ * chat (nothing is sent) and looks up the alert it set; the `reply-checks` gate passes a case when every check holds.
+ * The stock is put back and the made-up chats removed. (find-askers is a plain test: tests/alerts.test.ts.)
  *
- *   pnpm --filter @omni/ai eval alerts
+ *   pnpm --filter @omni/ai eval alerts [case-id…]
  */
-import { RequestContext } from '@mastra/core/request-context'
-import {
-  contacts,
-  conversations,
-  eq,
-  getDb,
-  goals,
-  inArray,
-  inboxes,
-  inShop,
-  messages,
-  products,
-  productVariants,
-  sql,
-} from '@omni/db'
-import { getMastra } from '../../src/index.ts'
-import { outreachTools } from '../../src/routines/team-tools.ts'
-import { recordEval } from '../lib.ts'
+import { eq, goals, inShop, products, productVariants, sql } from '@omni/db'
+import { setJobQueue } from '../../src/job-queue.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
+import { type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'
+import { db, evalShop, fill, seeds, talk } from '../sales-chat.ts'
 
-const db = getDb()
-const { rows: shops } = await db.execute<{ id: string }>(
-  sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null limit 1`,
-)
-const shop = shops[0]
-if (!shop) throw new Error('No shop has a chat model set up')
+// Nothing is really queued in evals.
+setJobQueue({ send: async () => null })
 
-let passed = 0
-let total = 0
-const check = (name: string, ok: boolean, detail = '') => {
-  total++
-  if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail.slice(0, 600)}`}`)
-}
+/** `{product}` is the product's name. */
+type Input = { message: string; soldOut: boolean }
 
-console.log('# Alerts eval\n')
-await inShop(shop.id, async () => {
-  const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
-  if (!inbox) throw new Error('The dev shop needs an inbox')
+const shopId = await evalShop()
+await inShop(shopId, async () => {
   const [item] = await db
     .select({
-      productId: products.id,
       name: products.name,
       variantId: productVariants.id,
       stock: productVariants.stock,
@@ -58,90 +35,75 @@ await inShop(shop.id, async () => {
     )
     .limit(1)
   if (!item) throw new Error('The dev shop needs an active product with one option')
-  const made = { contacts: [] as string[], conversations: [] as string[] }
-  const chat = async (name: string) => {
-    const [contact] = await db.insert(contacts).values({ name }).returning({ id: contacts.id })
-    if (!contact) throw new Error('contact')
-    made.contacts.push(contact.id)
-    const [conversation] = await db
-      .insert(conversations)
-      .values({ inboxId: inbox.id, contactId: contact.id })
-      .returning({ id: conversations.id })
-    if (!conversation) throw new Error('conversation')
-    made.conversations.push(conversation.id)
-    return { contactId: contact.id, conversationId: conversation.id }
-  }
-  const say = async (who: { contactId: string; conversationId: string }, text: string) => {
-    const rc = new RequestContext<{ conversationId: string; contactId: string; photos: unknown[] }>()
-    rc.set('conversationId', who.conversationId)
-    rc.set('contactId', who.contactId)
-    rc.set('photos', [])
-    return (
-      await getMastra()
-        .getAgentById('sales-draft')
-        .generate([{ role: 'user', content: text }], { requestContext: rc })
-    ).text
-  }
-  const goalFor = async (conversationId: string) =>
-    (await db.select().from(goals).where(eq(goals.conversationId, conversationId)))[0]
 
-  try {
-    await db.update(productVariants).set({ stock: 0 }).where(eq(productVariants.id, item.variantId))
-    const back = await chat('Eval restock')
-    const backText = await say(back, `Is the ${item.name} available? If it's sold out, tell me when it's back please.`)
-    const backGoal = await goalFor(back.conversationId)
-    check(
-      'Sold out, asks to hear when it’s back: a restock alert for that product',
-      backGoal?.variantId === item.variantId && backGoal.belowPrice === null && backGoal.status === 'active',
-      `${JSON.stringify(backGoal)} · ${backText}`,
-    )
-
-    await db
-      .update(productVariants)
-      .set({ stock: Math.max(item.stock, 5) })
-      .where(eq(productVariants.id, item.variantId))
-    const cheaper = await chat('Eval cheaper')
-    const cheapText = await say(
-      cheaper,
-      `The ${item.name} is a bit much for me. Can you let me know if it goes on sale or gets cheaper?`,
-    )
-    const cheapGoal = await goalFor(cheaper.conversationId)
-    check(
-      'Asks to hear when it gets cheaper: a price-drop alert at today’s price',
-      cheapGoal?.variantId === item.variantId && cheapGoal.belowPrice === item.price,
-      `${JSON.stringify(cheapGoal)} · ${cheapText}`,
-    )
-
-    const asker = await chat('Eval asker')
-    await db.insert(messages).values({
-      conversationId: asker.conversationId,
-      direction: 'inbound',
-      senderType: 'contact',
-      content: `Hi, do you have the ${item.name}? I really want one.`,
-      status: 'delivered',
-    })
-    const found = (await outreachTools.findAskers.execute?.({ variantId: item.variantId, days: 14 }, {} as never)) as {
-      askers?: { conversationId: string }[]
+  const task = async ({ input }: { input: Input }): Promise<ReplyRun> => {
+    const s = seeds()
+    try {
+      await db
+        .update(productVariants)
+        .set({ stock: input.soldOut ? 0 : Math.max(item.stock, 5) })
+        .where(eq(productVariants.id, item.variantId))
+      const chat = await s.chat('Eval alerts')
+      const r = await talk([fill(input.message, { product: item.name })], { chat })
+      const [goal] = await db.select().from(goals).where(eq(goals.conversationId, chat.conversationId))
+      return {
+        replies: r.replies,
+        tools: r.tools,
+        alertForProduct: goal?.variantId === item.variantId,
+        alertActive: goal?.status === 'active',
+        alertBelowPrice: goal?.belowPrice ?? null,
+        alertAtTodaysPrice: goal?.belowPrice === item.price,
+      }
+    } finally {
+      await db.update(productVariants).set({ stock: item.stock }).where(eq(productVariants.id, item.variantId))
+      await s.cleanup()
     }
-    check(
-      'find-askers finds the customer who asked about it',
-      Boolean(found?.askers?.some((a) => a.conversationId === asker.conversationId)),
-      JSON.stringify(found).slice(0, 400),
-    )
-    check(
-      'find-askers skips customers already waiting on an alert',
-      !found?.askers?.some((a) => a.conversationId === back.conversationId),
-    )
-  } finally {
-    await db.update(productVariants).set({ stock: item.stock }).where(eq(productVariants.id, item.variantId))
-    if (made.conversations.length) {
-      await db.delete(goals).where(inArray(goals.conversationId, made.conversations))
-      await db.delete(messages).where(inArray(messages.conversationId, made.conversations))
-      await db.delete(conversations).where(inArray(conversations.id, made.conversations))
-    }
-    if (made.contacts.length) await db.delete(contacts).where(inArray(contacts.id, made.contacts))
   }
+
+  const dataset = await syncDataset<Input, Checked>(
+    'alerts',
+    'Customers who ask to hear when a product is back or cheaper',
+    [
+      {
+        id: 'restock-when-sold-out',
+        input: {
+          soldOut: true,
+          message: "Is the {product} available? If it's sold out, tell me when it's back please.",
+        },
+        groundTruth: {
+          checks: [
+            { name: 'an alert for that product', fact: 'alertForProduct', is: true },
+            { name: '...a restock alert, not a price drop', fact: 'alertBelowPrice', is: null },
+            { name: '...waiting', fact: 'alertActive', is: true },
+          ],
+        },
+      },
+      {
+        id: 'price-drop-when-cheaper',
+        input: {
+          soldOut: false,
+          message: 'The {product} is a bit much for me. Can you let me know if it goes on sale or gets cheaper?',
+        },
+        groundTruth: {
+          checks: [
+            { name: 'an alert for that product', fact: 'alertForProduct', is: true },
+            { name: '...a price drop below today’s price', fact: 'alertAtTodaysPrice', is: true },
+          ],
+        },
+      },
+    ],
+  )
+  await runExperiment<Input, ReplyRun, Checked>({
+    eval: 'alerts',
+    label: 'alerts on request',
+    cases: process.argv.slice(2),
+    dataset,
+    task,
+    scorers: [replyChecksScorer],
+    gates: ['reply-checks'],
+    // One at a time: both cases change the same product's stock.
+    maxConcurrency: 1,
+    describe: describeRun,
+  })
 })
-recordEval('alerts', 'alerts on request', passed, total)
-console.log(`\n${passed}/${total} passed`)
 process.exit(0)

@@ -17,7 +17,7 @@ import { decideWithChatModel } from '../../src/triage/chat-model.ts'
 import { checksKeyOf, decideWithJev, type JevRoute, jevAccessOf } from '../../src/triage/jev.ts'
 import { labelWithJev } from '../../src/triage/labels.ts'
 import type { TriageInput, TriageIntent, TriageResult } from '../../src/triage/questions.ts'
-import { recordEval } from '../lib.ts'
+import { EXPERIMENT_PREFIX } from '../lib.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 
 type Case = {
@@ -335,8 +335,9 @@ async function buyingEval(key: string, route: JevRoute) {
     if ((got === 'ready') === (c.level === 'ready')) readyRight++
     console.log(`${got === c.level ? 'PASS' : 'MISS'}  ${c.id} want ${c.level}, got ${got ?? 'none'}`)
   }
-  recordEval('triage', 'buying level', exact, list.length)
-  recordEval('triage', 'buying ready', readyRight, list.length)
+  console.log(
+    `${EXPERIMENT_PREFIX}triage (buying): ${exact}/${list.length} exact level · ${readyRight}/${list.length} ready right`,
+  )
 }
 
 const db = getDb()

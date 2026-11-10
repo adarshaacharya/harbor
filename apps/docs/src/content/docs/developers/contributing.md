@@ -14,13 +14,13 @@ pnpm typecheck && pnpm lint
 
 Read `AGENTS.md` first: it says how to work in this codebase, what needs asking first, and what never to do.
 
-## Evals
+## Tests and evals
 
-A change to prompts or AI behaviour comes with an eval run. They need a shop with a model in the dev database.
+Tests check our own code; evals measure what the AI does. Both need the dev database.
 
-- `pnpm --filter @omni/ai eval` runs the main ones and compares each score with the last run.
-- `pnpm --filter @omni/ai eval triage jev` runs one eval (any folder in `packages/ai/evals`), with its options.
+- `pnpm --filter @omni/ai test` runs the tests (Vitest, `packages/ai/tests`). They never call an AI: requests to AI providers are blocked.
+- `pnpm --filter @omni/ai eval` runs the main evals; `eval sales-replies policies-delivery-inside` runs one eval (any folder in `packages/ai/evals`), or only some of its cases. Evals call the shop's real models, so they cost money: run the narrowest one.
+- `pnpm studio` opens Mastra Studio (http://localhost:4100) to see and compare eval runs, scores and traces.
 - `pnpm --filter @omni/sandbox test:attacks` checks the sandbox lockdown.
-- `pnpm studio` opens Mastra Studio (http://localhost:4100) to see runs, scores and traces.
 
-New evals use Mastra datasets and experiments: `syncDataset` and `runExperiment` in `packages/ai/evals/mastra.ts`.
+A change to prompts or AI behaviour comes with an eval run. Evals are Mastra datasets and experiments: `syncDataset` and `runExperiment` in `packages/ai/evals/mastra.ts`.

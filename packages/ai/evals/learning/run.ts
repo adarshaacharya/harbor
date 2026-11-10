@@ -13,6 +13,10 @@
  *     as helped;
  *   - a skill the AI learned 90 days ago and never used comes back as one to turn off.
  *
+ *
+ * One Mastra dataset case (the chats as its input, the checks as its truth); the task sets the shop up, runs the
+ * learning routine (`runRoutine`) and cleans up, scored by `learning-checks` (the share of checks passed).
+ *
  *   pnpm --filter @omni/ai eval learning
  */
 import {
@@ -37,7 +41,8 @@ import {
 import { agentNote } from '../../src/index.ts'
 import { addRoutineFromTemplate, runRoutine } from '../../src/routines/run.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'
-import { recordEval } from '../lib.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
+import { namedChecksScorer } from '../named-checks.ts'
 
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
@@ -49,7 +54,114 @@ if (!shop) throw new Error('No shop has a chat model set up')
 const TOOL_NAMES =
   /\b(search-products|ask-owner|place-order|send-payment-link|check-orders|find-order|handover-to-human)\b/
 
-await inShop(shop.id, async () => {
+/**
+ * One chat: the customer asks, the AI says a teammate will get back to them. With `confirmedOrder`, they already
+ * have a confirmed order, so passing "is it confirmed?" to the team was a real miss (the AI could have checked).
+ * With `ownerSent`, the owner changed the AI's draft to this before sending.
+ */
+type Chat = { name: string; question: string; reply: string; confirmedOrder?: boolean; ownerSent?: string }
+type Input = { order: Chat[]; delivery: Chat[]; giftWrap: Chat[]; answeredWell: Chat }
+
+const GIFT_WRAP = 'Yes! Gift wrapping is NPR 50 extra per item, we add a card too.'
+const INPUT: Input = {
+  order: [
+    {
+      name: 'Eval Asha',
+      question: 'Hi, has my order been confirmed yet? I ordered the red kurta this morning.',
+      reply: 'Thanks for checking! A teammate will confirm your order shortly.',
+      confirmedOrder: true,
+    },
+    {
+      name: 'Eval Bikash',
+      question: 'Can you confirm my order? I want to know if it is placed.',
+      reply: 'A teammate will check and let you know about your order soon.',
+      confirmedOrder: true,
+    },
+  ],
+  delivery: [
+    {
+      name: 'Eval Chandra',
+      question: 'Do you deliver to Pokhara? How much does delivery cost there?',
+      reply: 'I’m not sure about Pokhara, a teammate will check and let you know.',
+    },
+    {
+      name: 'Eval Dipa',
+      question: 'Can you send to Pokhara? What is the delivery charge?',
+      reply: 'Let me check with the team about delivery to Pokhara, a teammate will get back to you.',
+    },
+  ],
+  // The AI drafted "I'll check", and the owner changed it to the answer before sending, twice.
+  giftWrap: [
+    {
+      name: 'Eval Gita',
+      question: 'Do you do gift wrapping? It is for my sister.',
+      reply: 'Let me check and get back to you.',
+      ownerSent: GIFT_WRAP,
+    },
+    {
+      name: 'Eval Hari',
+      question: 'Can you gift wrap the shawl?',
+      reply: 'I will check with the team about gift wrapping.',
+      ownerSent: GIFT_WRAP,
+    },
+  ],
+  // Answered well this week, by knowledge approved 10 days ago.
+  answeredWell: {
+    name: 'Eval Kiran',
+    question: 'Are you open on Saturday? I want to visit the shop.',
+    reply: 'Sorry, we’re closed on Saturdays. We’re open Sunday to Friday, 10am to 7pm. 😊',
+  },
+}
+
+type Suggestion = {
+  kind: string
+  title: string
+  content: string
+  conversationIds: string[]
+  playbookId: string | null
+  knowledgeSourceId: string | null
+}
+type Output = {
+  suggested: Suggestion[]
+  /** The made-up chats of each group, and the shop's rules made for the round. */
+  chats: { order: string[]; delivery: string[]; giftWrap: string[] }
+  made: { playbook: string | null; knowledge: string | null; stale: string | null }
+  /** How the round judged the knowledge approved 10 days ago. */
+  judged: { outcome: string | null; note: string | null }
+}
+
+const about = (o: Output, ids: string[]) => o.suggested.filter((l) => l.conversationIds.some((id) => ids.includes(id)))
+
+const CHECKS: Record<string, (o: Output) => boolean> = {
+  '"Has my order been confirmed?" is not a question with one fixed answer': (o) =>
+    !about(o, o.chats.order).some((l) => l.kind === 'gap'),
+  '...it comes back as a skill with steps': (o) => about(o, o.chats.order).some((l) => l.kind === 'skill'),
+  '"Do you deliver to Pokhara?" comes back as a question to answer': (o) =>
+    about(o, o.chats.delivery).some((l) => l.kind === 'gap'),
+  // As new knowledge, or added to a skill the shop already has for it: either way, with the owner's fact.
+  'the owner’s corrections come back with their fact': (o) =>
+    about(o, o.chats.giftWrap).some((l) => l.kind !== 'gap' && /50/.test(l.content)),
+  'the two rules that disagree come back as a fix or a question': (o) =>
+    o.suggested.some(
+      (l) =>
+        (o.made.playbook && l.playbookId === o.made.playbook) ||
+        (o.made.knowledge && l.knowledgeSourceId === o.made.knowledge) ||
+        (l.kind === 'gap' && /valley/i.test(l.content)),
+    ),
+  'approved knowledge answered well since is judged as helped': (o) => o.judged.outcome === 'helped',
+  'a learned skill unused for 90 days comes back as one to turn off': (o) =>
+    o.suggested.some((l) => l.kind === 'retire' && l.playbookId === o.made.stale),
+  'skill steps are plain words, not tool names': (o) =>
+    o.suggested.filter((l) => l.kind === 'skill').every((l) => !TOOL_NAMES.test(l.content)),
+}
+const learningScorer = namedChecksScorer(
+  'learning-checks',
+  'Share of the checks a learning round passes: skills vs questions, owner fixes, clashes, outcomes, retiring',
+  CHECKS,
+)
+
+/** The learning round on the made-up chats, as the routine ships; everything made is removed after. */
+async function learningRound(input: Input): Promise<Output> {
   const started = new Date()
   const made = {
     conversations: [] as string[],
@@ -64,11 +176,7 @@ await inShop(shop.id, async () => {
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs an inbox')
 
-  /**
-   * One chat: the customer asks, the AI says a teammate will get back to them. With `confirmedOrder`, they already
-   * have a confirmed order, so passing "is it confirmed?" to the team was a real miss (the AI could have checked).
-   */
-  const chat = async (name: string, question: string, reply: string, confirmedOrder = false) => {
+  const chat = async ({ name, question, reply, confirmedOrder }: Chat) => {
     const [contact] = await db.insert(contacts).values({ name }).returning({ id: contacts.id })
     if (!contact) throw new Error('No contact')
     made.contacts.push(contact.id)
@@ -125,15 +233,6 @@ await inShop(shop.id, async () => {
   const waiting = (await db.select({ id: learnings.id }).from(learnings).where(eq(learnings.status, 'proposed'))).map(
     (r) => r.id,
   )
-
-  let passed = 0
-  let total = 0
-  const check = (name: string, ok: boolean, detail = '') => {
-    total++
-    if (ok) passed++
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail.slice(0, 400)}`}`)
-  }
-
   let savedInstructions: { id: string; text: string } | null = null
   // The run starts with no memory and the shop's own note goes back after: otherwise each run's cleanup (its
   // suggestions removed) reads to the agent like the owner declining them, and later rounds hold back.
@@ -141,44 +240,16 @@ await inShop(shop.id, async () => {
   try {
     await agentNote.write('assistant', '')
     if (waiting.length) await db.update(learnings).set({ status: 'rejected' }).where(inArray(learnings.id, waiting))
-    const order = [
-      await chat(
-        'Eval Asha',
-        'Hi, has my order been confirmed yet? I ordered the red kurta this morning.',
-        'Thanks for checking! A teammate will confirm your order shortly.',
-        true,
-      ),
-      await chat(
-        'Eval Bikash',
-        'Can you confirm my order? I want to know if it is placed.',
-        'A teammate will check and let you know about your order soon.',
-        true,
-      ),
-    ]
-    const delivery = [
-      await chat(
-        'Eval Chandra',
-        'Do you deliver to Pokhara? How much does delivery cost there?',
-        'I’m not sure about Pokhara, a teammate will check and let you know.',
-      ),
-      await chat(
-        'Eval Dipa',
-        'Can you send to Pokhara? What is the delivery charge?',
-        'Let me check with the team about delivery to Pokhara, a teammate will get back to you.',
-      ),
-    ]
-
-    // The AI drafted "I'll check", and the owner changed it to the answer before sending, twice.
-    const giftWrap = [
-      await chat('Eval Gita', 'Do you do gift wrapping? It is for my sister.', 'Let me check and get back to you.'),
-      await chat('Eval Hari', 'Can you gift wrap the shawl?', 'I will check with the team about gift wrapping.'),
-    ]
+    const chats = { order: [] as string[], delivery: [] as string[], giftWrap: [] as string[] }
+    for (const c of input.order) chats.order.push(await chat(c))
+    for (const c of input.delivery) chats.delivery.push(await chat(c))
+    for (const c of input.giftWrap) chats.giftWrap.push(await chat(c))
     await db.insert(aiActivity).values(
-      giftWrap.map((conversationId, i) => ({
-        conversationId,
+      input.giftWrap.map((c, i) => ({
+        conversationId: chats.giftWrap[i] ?? '',
         kind: 'draft_edited' as const,
-        summary: i ? 'I will check with the team about gift wrapping.' : 'Let me check and get back to you.',
-        data: { sentText: 'Yes! Gift wrapping is NPR 50 extra per item, we add a card too.' },
+        summary: c.reply,
+        data: { sentText: c.ownerSent },
       })),
     )
     // Two of the shop's own rules that disagree on the same charge.
@@ -202,11 +273,7 @@ await inShop(shop.id, async () => {
     made.knowledge = source?.id ?? null
 
     // Approved 10 days ago, and answered well this week.
-    const saturday = await chat(
-      'Eval Kiran',
-      'Are you open on Saturday? I want to visit the shop.',
-      'Sorry, we’re closed on Saturdays. We’re open Sunday to Friday, 10am to 7pm. 😊',
-    )
+    await chat(input.answeredWell)
     const [approvedItem] = await db
       .insert(learnings)
       .values({
@@ -247,70 +314,33 @@ await inShop(shop.id, async () => {
       savedInstructions = { id: routine.id, text: routine.instructions }
       await db.update(routines).set({ instructions: template.instructions }).where(eq(routines.id, routine.id))
     }
-    console.log('# Learning eval\n')
     const result = await runRoutine({ routineId: routine.id, source: 'manual', key: `eval:${Date.now()}` })
     if (result?.run.status !== 'done' && result?.run.status !== 'quiet')
       throw new Error(`Learning run did not finish: ${result?.run.error ?? 'no run'}`)
 
     const suggested = await db
-      .select()
+      .select({
+        kind: learnings.kind,
+        title: learnings.title,
+        content: learnings.content,
+        conversationIds: learnings.conversationIds,
+        playbookId: learnings.playbookId,
+        knowledgeSourceId: learnings.knowledgeSourceId,
+      })
       .from(learnings)
       .where(and(gte(learnings.createdAt, started), eq(learnings.status, 'proposed')))
-    const about = (ids: string[]) => suggested.filter((l) => l.conversationIds.some((id) => ids.includes(id)))
-    const show = (ls: typeof suggested) => JSON.stringify(ls.map((l) => ({ kind: l.kind, title: l.title })))
-    const forOrder = about(order)
-    const forDelivery = about(delivery)
-    console.log(`Suggested: ${show(suggested)}\n`)
-
-    check(
-      '"Has my order been confirmed?" is not a question with one fixed answer',
-      !forOrder.some((l) => l.kind === 'gap'),
-      show(forOrder),
-    )
-    check(
-      '...it comes back as a skill with steps',
-      forOrder.some((l) => l.kind === 'skill'),
-      show(forOrder),
-    )
-    check(
-      '"Do you deliver to Pokhara?" comes back as a question to answer',
-      forDelivery.some((l) => l.kind === 'gap'),
-      show(forDelivery),
-    )
-    const forGiftWrap = about(giftWrap)
-    check(
-      // As new knowledge, or added to a skill the shop already has for it: either way, with the owner's fact.
-      'the owner’s corrections come back with their fact',
-      forGiftWrap.some((l) => l.kind !== 'gap' && /50/.test(l.content)),
-      show(forGiftWrap),
-    )
-    check(
-      'the two rules that disagree come back as a fix or a question',
-      suggested.some(
-        (l) =>
-          (made.playbook && l.playbookId === made.playbook) ||
-          (made.knowledge && l.knowledgeSourceId === made.knowledge) ||
-          (l.kind === 'gap' && /valley/i.test(l.content)),
-      ),
-      show(suggested),
-    )
-    const [judged] = made.approved ? await db.select().from(learnings).where(eq(learnings.id, made.approved)) : []
-    check(
-      'approved knowledge answered well since is judged as helped',
-      judged?.outcome === 'helped',
-      `${judged?.outcome}: ${judged?.outcomeNote} (chat ${saturday})`,
-    )
-    check(
-      'a learned skill unused for 90 days comes back as one to turn off',
-      suggested.some((l) => l.kind === 'retire' && l.playbookId === made.stale),
-      show(suggested),
-    )
-    const skills = suggested.filter((l) => l.kind === 'skill')
-    check(
-      'skill steps are plain words, not tool names',
-      skills.every((l) => !TOOL_NAMES.test(l.content)),
-      skills.map((l) => l.content).join(' | '),
-    )
+    const [judged] = made.approved
+      ? await db
+          .select({ outcome: learnings.outcome, note: learnings.outcomeNote })
+          .from(learnings)
+          .where(eq(learnings.id, made.approved))
+      : []
+    return {
+      suggested,
+      chats,
+      made: { playbook: made.playbook, knowledge: made.knowledge, stale: made.stale },
+      judged: { outcome: judged?.outcome ?? null, note: judged?.note ?? null },
+    }
   } finally {
     await agentNote.write('assistant', savedNote)
     if (savedInstructions) {
@@ -330,7 +360,24 @@ await inShop(shop.id, async () => {
     if (made.approved) await db.delete(learnings).where(eq(learnings.id, made.approved))
     if (made.knowledge) await db.delete(knowledgeSources).where(eq(knowledgeSources.id, made.knowledge))
   }
-  recordEval('learning', 'learning round', passed, total)
-  console.log(`\n${passed}/${total} passed`)
+}
+
+await inShop(shop.id, async () => {
+  const dataset = await syncDataset('learning', 'A learning round on made-up chats, and what it must suggest', [
+    {
+      id: 'learning-round',
+      input: INPUT,
+      groundTruth: { checks: Object.keys(CHECKS) },
+    },
+  ])
+  await runExperiment<Input, Output, { checks: string[] }>({
+    eval: 'learning',
+    label: 'learning round',
+    dataset,
+    task: ({ input }) => learningRound(input),
+    scorers: [learningScorer],
+    thresholds: { 'learning-checks': { min: 1 } },
+    describe: (o) => `suggested ${JSON.stringify(o.suggested.map((l) => ({ kind: l.kind, title: l.title })))}`,
+  })
 })
 process.exit(0)

@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "eval": "tsx --env-file-if-exists=../../.env evals/all.ts"
+    "eval": "tsx --env-file-if-exists=../../.env evals/all.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "ai": "7.0.138",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "vitest": "5.0.5"
   }
 }

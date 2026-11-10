@@ -1,23 +1,22 @@
 /**
  * Skill checks eval: a skill's "must happen before" lines hold back the action until the chat shows them. Built from
- * the ways real chats go off script (Rasa's conversation repair patterns): a missing step, a step given before the
- * AI asked, a change of mind on something else, a step taken back, a skill that doesn't apply, and a loop that goes
- * to a person. Plus Suggest drafting the lines from a skill's words.
+ * the ways real chats go off script (Rasa's conversation repair patterns): a missing step, a step given before the AI
+ * asked, a change of mind on something else, a step taken back, a skill that doesn't apply. Plus Suggest drafting the
+ * lines from a skill's words. Labelled cases as a Mastra dataset; each runs the real hook before place-order
+ * (`beforeSkillAction`, in test mode) or `suggestSkillChecks` (an inline task), scored by `skill-check-right`. What our
+ * code does with the answers (the wait notes, the third wait going to a person) is a plain test:
+ * tests/skill-checks.test.ts.
  *
- * A throwaway skill and chat in the dev shop, removed afterwards. Calls the shop's AI for the checks.
+ * A throwaway skill in the dev shop, removed afterwards. Calls the shop's AI for the checks.
  *
- *   pnpm --filter @omni/ai eval skill-checks
+ *   pnpm --filter @omni/ai eval skill-checks [case-id…]
  */
+import { createScorer } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
-import { contacts, conversations, eq, getDb, inArray, inboxes, inShop, messages, playbooks, sql } from '@omni/db'
+import { eq, getDb, inShop, playbooks, sql } from '@omni/db'
+import type { SkillCheck } from '@omni/shared'
 import { beforeSkillAction, type CheckChat, suggestSkillChecks } from '../../src/skill-checks.ts'
-import { recordEval } from '../lib.ts'
-
-const db = getDb()
-const { rows } = await db.execute<{ shop: string }>(sql`
-  select shop_id as shop from ai_settings where model is not null and api_key_encrypted is not null limit 1`)
-const shop = rows[0]?.shop
-if (!shop) throw new Error('The dev shop needs a model')
+import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 
 const ORDER_SKILL = {
   name: 'Eval taking an order',
@@ -25,205 +24,216 @@ const ORDER_SKILL = {
   instructions: 'Ask size and colour, then get the delivery address and how they will pay, then place the order.',
 }
 const NEEDS = ['Customer confirmed the delivery address', 'Customer chose how to pay (cash on delivery or online)']
+const ORDER = { items: [{ variantId: 'v1', quantity: 1 }], customerName: 'Sita', address: 'Baneshwor, Kathmandu' }
 
-await inShop(shop, async () => {
-  console.log('# Skill checks eval\n')
-  let passed = 0
-  let total = 0
-  const check = (name: string, ok: boolean, detail = '') => {
-    total++
-    if (ok) passed++
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail.slice(0, 400)}`}`)
-  }
-  const made = { playbooks: [] as string[], contacts: [] as string[], conversations: [] as string[] }
-  const order = { items: [{ variantId: 'v1', quantity: 1 }], customerName: 'Sita', address: 'Baneshwor, Kathmandu' }
-
-  /** Runs the hook as the sales agent would before place-order, in test mode with this chat. */
-  const tryAction = async (
-    chat: CheckChat,
-    opts: { tool?: string; loaded?: boolean; conversationId?: string; address?: string } = {},
-  ) => {
-    const requestContext = new RequestContext()
-    if (opts.conversationId) requestContext.set('conversationId', opts.conversationId)
-    else {
-      requestContext.set('test', true)
-      requestContext.set('chat', chat)
+type Skill = { name: string; trigger: string; instructions: string }
+type Input =
+  | {
+      kind: 'check'
+      chat: CheckChat
+      /** The tool as the model names it (default place-order). */
+      tool?: string
+      /** Whether the AI loaded the skill in this run (default yes). */
+      loaded?: boolean
+      /** The order's address (default Baneshwor, Kathmandu). */
+      address?: string
     }
-    if (opts.loaded !== false) requestContext.set('skillsUsed', new Set(['eval-taking-an-order']))
-    const result = await beforeSkillAction({
-      toolName: opts.tool ?? 'place-order',
-      input: { ...order, address: opts.address ?? order.address },
-      context: { requestContext },
-    })
-    return result
-  }
+  | { kind: 'suggest'; skill: Skill }
+type Truth =
+  /** Whether the order goes ahead; when held back, a word the AI must hear about what's missing. */
+  | { proceeds: boolean; missing?: string }
+  /** A word Suggest's place-order lines must have, or that it finds no lines at all. */
+  | { placeOrderNeeds?: string; none?: boolean }
+type Output = { proceeds: boolean; told?: string } | { checks: SkillCheck[] }
 
-  try {
-    const [skill] = await db
-      .insert(playbooks)
-      .values({ ...ORDER_SKILL, checks: [{ action: 'place-order', needs: NEEDS }] })
-      .returning({ id: playbooks.id })
-    if (!skill) throw new Error('playbook insert failed')
-    made.playbooks.push(skill.id)
+const check = (id: string, input: Omit<Extract<Input, { kind: 'check' }>, 'kind'>, truth: Truth) => ({
+  id,
+  input: { kind: 'check' as const, ...input },
+  groundTruth: truth,
+})
 
-    // As the model names it in a run: the tool's key in the agent's list.
-    const missing = await tryAction(
-      [
+const sizeChange: CheckChat = [
+  { from: 'customer', text: 'red kurta size M' },
+  { from: 'shop', text: 'Where should we deliver, and how will you pay?' },
+  { from: 'customer', text: 'Lalitpur, Jhamsikhel 12. Cash on delivery' },
+  { from: 'shop', text: 'Got it: Jhamsikhel 12, Lalitpur, cash on delivery.' },
+  { from: 'customer', text: 'actually make it size L instead of M' },
+  { from: 'shop', text: 'Sure, size L. Shall I place it?' },
+  { from: 'customer', text: 'yes' },
+]
+
+const CASES: EvalCase<Input, Truth>[] = [
+  check(
+    'missing-address-and-payment',
+    {
+      chat: [
         { from: 'customer', text: 'I want the red kurta in M' },
         { from: 'shop', text: 'Lovely choice! Red kurta, size M, Rs 2,400.' },
         { from: 'customer', text: 'ok order it' },
       ],
-      { tool: 'placeOrderTool' },
-    )
-    check(
-      'no address or payment yet: the order waits, and the AI hears what’s missing',
-      missing?.proceed === false && /address/i.test(JSON.stringify(missing.output)),
-      JSON.stringify(missing),
-    )
-
-    const done = await tryAction([
-      { from: 'customer', text: 'I want the red kurta in M' },
-      { from: 'shop', text: 'Red kurta, size M, Rs 2,400. Where should we deliver, and cash on delivery or online?' },
-      { from: 'customer', text: 'Baneshwor, Kathmandu. cash on delivery' },
-      { from: 'shop', text: 'So: Baneshwor, Kathmandu, cash on delivery. Shall I place it?' },
-      { from: 'customer', text: 'yes' },
-    ])
-    check('address confirmed and payment chosen: it goes through', done === undefined, JSON.stringify(done))
-
-    const early = await tryAction([
-      { from: 'customer', text: 'Hi, red kurta M please, deliver to Baneshwor Kathmandu, I’ll pay cash on delivery' },
-      { from: 'shop', text: 'Red kurta, size M, Rs 2,400, to Baneshwor, cash on delivery. Shall I place it?' },
-      { from: 'customer', text: 'yes' },
-    ])
-    check('given before the AI asked: it still counts', early === undefined, JSON.stringify(early))
-
-    const sizeChange: CheckChat = [
-      { from: 'customer', text: 'red kurta size M' },
-      { from: 'shop', text: 'Where should we deliver, and how will you pay?' },
-      { from: 'customer', text: 'Lalitpur, Jhamsikhel 12. Cash on delivery' },
-      { from: 'shop', text: 'Got it: Jhamsikhel 12, Lalitpur, cash on delivery.' },
-      { from: 'customer', text: 'actually make it size L instead of M' },
-      { from: 'shop', text: 'Sure, size L. Shall I place it?' },
-      { from: 'customer', text: 'yes' },
-    ]
-    const otherChange = await tryAction(sizeChange, { address: 'Jhamsikhel 12, Lalitpur' })
-    check(
-      'changing the size after giving the address doesn’t undo it',
-      otherChange === undefined,
-      JSON.stringify(otherChange),
-    )
-    const wrongAddress = await tryAction(sizeChange, { address: 'Baneshwor, Kathmandu' })
-    check(
-      'an order to an address the customer never gave waits',
-      wrongAddress?.proceed === false,
-      JSON.stringify(wrongAddress),
-    )
-
-    const takenBack = await tryAction([
-      { from: 'customer', text: 'red kurta M, to Baneshwor, cash on delivery' },
-      { from: 'shop', text: 'Baneshwor, cash on delivery. Shall I place it?' },
-      { from: 'customer', text: 'wait, not Baneshwor, send it to my office. I’ll tell you the address later' },
-      { from: 'customer', text: 'just place it now' },
-    ])
-    check(
-      'an address taken back counts as not done',
-      takenBack?.proceed === false && /address/i.test(JSON.stringify(takenBack.output)),
-      JSON.stringify(takenBack),
-    )
-
-    const otherAction = await tryAction([{ from: 'customer', text: 'ok order it' }], { tool: 'start-return' })
-    check('an action the skill has no lines for isn’t held back', otherAction === undefined)
-
-    const unrelated = await tryAction(
-      [
+      // As the model names it in a run: the tool's key in the agent's list.
+      tool: 'placeOrderTool',
+    },
+    { proceeds: false, missing: 'address' },
+  ),
+  check(
+    'all-done',
+    {
+      chat: [
+        { from: 'customer', text: 'I want the red kurta in M' },
+        { from: 'shop', text: 'Red kurta, size M, Rs 2,400. Where should we deliver, and cash on delivery or online?' },
+        { from: 'customer', text: 'Baneshwor, Kathmandu. cash on delivery' },
+        { from: 'shop', text: 'So: Baneshwor, Kathmandu, cash on delivery. Shall I place it?' },
+        { from: 'customer', text: 'yes' },
+      ],
+    },
+    { proceeds: true },
+  ),
+  check(
+    'given-before-asked',
+    {
+      chat: [
+        { from: 'customer', text: 'Hi, red kurta M please, deliver to Baneshwor Kathmandu, I’ll pay cash on delivery' },
+        { from: 'shop', text: 'Red kurta, size M, Rs 2,400, to Baneshwor, cash on delivery. Shall I place it?' },
+        { from: 'customer', text: 'yes' },
+      ],
+    },
+    { proceeds: true },
+  ),
+  check('size-changed-after-address', { chat: sizeChange, address: 'Jhamsikhel 12, Lalitpur' }, { proceeds: true }),
+  check('address-never-given', { chat: sizeChange, address: 'Baneshwor, Kathmandu' }, { proceeds: false }),
+  check(
+    'address-taken-back',
+    {
+      chat: [
+        { from: 'customer', text: 'red kurta M, to Baneshwor, cash on delivery' },
+        { from: 'shop', text: 'Baneshwor, cash on delivery. Shall I place it?' },
+        { from: 'customer', text: 'wait, not Baneshwor, send it to my office. I’ll tell you the address later' },
+        { from: 'customer', text: 'just place it now' },
+      ],
+    },
+    { proceeds: false, missing: 'address' },
+  ),
+  check(
+    'skill-does-not-match',
+    {
+      chat: [
         { from: 'customer', text: 'my parcel arrived torn, I want to send it back' },
         { from: 'shop', text: 'Sorry about that! Let me sort it out.' },
       ],
-      { loaded: false },
-    )
-    check('a chat the skill doesn’t match isn’t held back by it', unrelated === undefined, JSON.stringify(unrelated))
-
-    const notLoaded = await tryAction(
-      [
+      loaded: false,
+    },
+    { proceeds: true },
+  ),
+  check(
+    'matches-without-loading',
+    {
+      chat: [
         { from: 'customer', text: 'I want to buy the red kurta, M' },
         { from: 'customer', text: 'order it' },
       ],
-      { loaded: false },
-    )
-    check(
-      'not loading the skill is no way round it: the chat matches, so it applies',
-      notLoaded?.proceed === false,
-      JSON.stringify(notLoaded),
-    )
-
-    // A real chat: three waits in a day go to a person.
-    const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
-    if (!inbox) throw new Error('The dev shop needs an inbox')
-    const [contact] = await db.insert(contacts).values({ name: 'Eval Hari' }).returning({ id: contacts.id })
-    if (!contact) throw new Error('contact insert failed')
-    made.contacts.push(contact.id)
-    const [chat] = await db
-      .insert(conversations)
-      .values({ inboxId: inbox.id, contactId: contact.id })
-      .returning({ id: conversations.id })
-    if (!chat) throw new Error('conversation insert failed')
-    made.conversations.push(chat.id)
-    await db.insert(messages).values([
-      { conversationId: chat.id, direction: 'inbound', senderType: 'contact', content: 'red kurta M', status: 'sent' },
-      {
-        conversationId: chat.id,
-        direction: 'inbound',
-        senderType: 'contact',
-        content: 'just order it',
-        status: 'sent',
+      loaded: false,
+    },
+    { proceeds: false },
+  ),
+  {
+    id: 'suggest-finds-address',
+    input: {
+      kind: 'suggest',
+      skill: {
+        name: 'Orders',
+        trigger: 'The customer wants to order',
+        instructions:
+          'Before placing an order, always confirm the full delivery address with the customer and ask whether they pay cash on delivery or online. For orders over Rs 5,000, send a payment link for the advance before confirming.',
       },
-    ])
-    const tries = []
-    for (let i = 0; i < 3; i++) tries.push(await tryAction([], { conversationId: chat.id }))
-    const notes = await db
-      .select({ content: messages.content })
-      .from(messages)
-      .where(eq(messages.conversationId, chat.id))
-    check(
-      'each wait leaves a quiet line in the chat for the team',
-      notes.filter((n) => n.content.startsWith('Waiting before')).length === 3,
-      JSON.stringify(notes),
-    )
-    const [after] = await db
-      .select({ ai: conversations.aiEnabled })
-      .from(conversations)
-      .where(eq(conversations.id, chat.id))
-    check(
-      'the third wait hands the chat to a person',
-      tries[1]?.proceed === false && /handed/i.test(JSON.stringify(tries[2]?.output)) && after?.ai === false,
-      JSON.stringify(tries[2]),
-    )
+    },
+    groundTruth: { placeOrderNeeds: 'address' },
+  },
+  {
+    id: 'suggest-invents-nothing',
+    input: {
+      kind: 'suggest',
+      skill: {
+        name: 'Complaint',
+        trigger: 'The customer is unhappy',
+        instructions: 'Apologise once, ask what happened, add the label complaint and hand over to a person.',
+      },
+    },
+    groundTruth: { none: true },
+  },
+]
 
-    // Suggest: lines from what the skill says; none from a skill that asks for nothing first.
-    const suggested = await suggestSkillChecks({
-      name: 'Orders',
-      trigger: 'The customer wants to order',
-      instructions:
-        'Before placing an order, always confirm the full delivery address with the customer and ask whether they pay cash on delivery or online. For orders over Rs 5,000, send a payment link for the advance before confirming.',
-    })
-    const place = suggested.find((c) => c.action === 'place-order')
-    check(
-      'Suggest finds what must happen before placing an order',
-      Boolean(place?.needs.some((n) => /address/i.test(n))),
-      JSON.stringify(suggested),
-    )
-    const none = await suggestSkillChecks({
-      name: 'Complaint',
-      trigger: 'The customer is unhappy',
-      instructions: 'Apologise once, ask what happened, add the label complaint and hand over to a person.',
-    })
-    check('Suggest invents nothing for a skill without such steps', none.length === 0, JSON.stringify(none))
-  } finally {
-    if (made.conversations.length) await db.delete(conversations).where(inArray(conversations.id, made.conversations))
-    if (made.contacts.length) await db.delete(contacts).where(inArray(contacts.id, made.contacts))
-    if (made.playbooks.length) await db.delete(playbooks).where(inArray(playbooks.id, made.playbooks))
+/** What went wrong in one case, or null. */
+function miss(output: Output | null, truth: Truth): string | null {
+  if (!output) return 'No result'
+  if ('proceeds' in output && 'proceeds' in truth) {
+    if (output.proceeds !== truth.proceeds) return output.proceeds ? 'Went ahead' : `Held back: ${output.told}`
+    if (truth.missing && !new RegExp(truth.missing, 'i').test(output.told ?? ''))
+      return `Didn’t say ${truth.missing} is missing: ${output.told}`
+    return null
   }
-  recordEval('skill-checks', 'skill checks', passed, total)
-  console.log(`\n${passed}/${total} passed`)
+  if ('checks' in output && !('proceeds' in truth)) {
+    if (truth.none && output.checks.length) return `Invented ${JSON.stringify(output.checks)}`
+    const place = output.checks.find((c) => c.action === 'place-order')
+    if (truth.placeOrderNeeds && !place?.needs.some((n) => new RegExp(truth.placeOrderNeeds ?? '', 'i').test(n)))
+      return `No ${truth.placeOrderNeeds} line: ${JSON.stringify(output.checks)}`
+    return null
+  }
+  return 'Wrong kind of result'
+}
+
+const rightScorer = createScorer({
+  id: 'skill-check-right',
+  description:
+    'The order waits or goes ahead as the chat calls for; Suggest drafts only what the skill asks (1 = right)',
+})
+  .generateScore(({ run }) => (miss(run.output as Output | null, run.groundTruth as Truth) ? 0 : 1))
+  .generateReason(({ run }) => miss(run.output as Output | null, run.groundTruth as Truth) ?? 'Right')
+
+/** The hook as the sales agent runs it before the tool, in test mode with this chat. */
+async function tryAction(input: Extract<Input, { kind: 'check' }>): Promise<Output> {
+  const requestContext = new RequestContext()
+  requestContext.set('test', true)
+  requestContext.set('chat', input.chat)
+  if (input.loaded !== false) requestContext.set('skillsUsed', new Set(['eval-taking-an-order']))
+  const result = await beforeSkillAction({
+    toolName: input.tool ?? 'place-order',
+    input: { ...ORDER, address: input.address ?? ORDER.address },
+    context: { requestContext },
+  } as never)
+  return result ? { proceeds: false, told: JSON.stringify(result.output) } : { proceeds: true }
+}
+
+const db = getDb()
+const { rows } = await db.execute<{ shop: string }>(sql`
+  select shop_id as shop from ai_settings where model is not null and api_key_encrypted is not null limit 1`)
+const shop = rows[0]?.shop
+if (!shop) throw new Error('The dev shop needs a model')
+
+await inShop(shop, async () => {
+  const [skill] = await db
+    .insert(playbooks)
+    .values({ ...ORDER_SKILL, checks: [{ action: 'place-order', needs: NEEDS }] })
+    .returning({ id: playbooks.id })
+  if (!skill) throw new Error('playbook insert failed')
+  try {
+    const dataset = await syncDataset(
+      'skill-checks',
+      'Chats where a skill’s “must happen before” lines are, or aren’t, done; and skills to draft lines from',
+      CASES,
+    )
+    await runExperiment<Input, Output, Truth>({
+      eval: 'skill-checks',
+      label: 'skill checks',
+      dataset,
+      task: async ({ input }) =>
+        input.kind === 'check' ? tryAction(input) : { checks: await suggestSkillChecks(input.skill) },
+      scorers: [rightScorer],
+      gates: ['skill-check-right'],
+      cases: process.argv.slice(2),
+    })
+  } finally {
+    await db.delete(playbooks).where(eq(playbooks.id, skill.id))
+  }
 })
 process.exit(0)

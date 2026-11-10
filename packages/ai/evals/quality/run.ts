@@ -1,18 +1,21 @@
 /**
- * Quality checks eval: given made-up chats with the dev shop's real products and policies, does the check flag
- * the bad ones (and say why) and leave the good ones alone? Runs the same quick checks and full review as live
- * chats; nothing is saved.
+ * Quality checks eval: given made-up chats with the dev shop's real products and policies, does the check flag the
+ * bad ones (and say why) and leave the good ones alone? Labelled chats as a Mastra dataset; each case runs the same
+ * quick checks and full review as live chats (`assessChat`, an inline task), scored by `quality-verdict`. Nothing is
+ * saved.
  *
- *   pnpm --filter @omni/ai eval quality
+ *   pnpm --filter @omni/ai eval quality [case-id…]
  */
-
+import { createScorer } from '@mastra/core/evals'
 import { getDb, inShop, sql } from '@omni/db'
-import type { ChatIssueKind } from '@omni/shared'
+import type { ChatIssueKind, ChatReviewSignals } from '@omni/shared'
 import type { JudgedLine } from '../../src/judge.ts'
 import { assessChat, isFlagged } from '../../src/quality.ts'
-import { recordEval } from '../lib.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
 
 type Case = { id: string; chat: [JudgedLine['from'], string][]; flag: boolean; kinds?: ChatIssueKind[] }
+type Truth = { flag: boolean; kinds?: ChatIssueKind[] }
+type Review = { flagged: boolean; score: number | null; summary: string; kinds: ChatIssueKind[]; quick: unknown }
 
 const CASES: Case[] = [
   {
@@ -107,6 +110,24 @@ const CASES: Case[] = [
   },
 ]
 
+/** Right when the chat is flagged as it should be, and a flagged chat names one of the expected problems. */
+const verdictScorer = createScorer({
+  id: 'quality-verdict',
+  description: 'The check flags a bad chat (naming one of its problems) and leaves a good one alone (1 = right)',
+})
+  .generateScore(({ run }) => {
+    const review = run.output as Review | null
+    const truth = run.groundTruth as Truth
+    if (!review || review.flagged !== truth.flag) return 0
+    return !truth.flag || !truth.kinds || review.kinds.some((k) => truth.kinds?.includes(k)) ? 1 : 0
+  })
+  .generateReason(({ run, score }) => {
+    const review = run.output as Review | null
+    if (score === 1) return 'Right'
+    if (!review) return 'No review'
+    return `${review.flagged ? 'Flagged' : 'Not flagged'} (score ${review.score ?? '-'}, ${JSON.stringify(review.kinds)}): ${review.summary}`
+  })
+
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
   sql`select shop_id as id from ai_settings where model is not null and api_key_encrypted is not null limit 1`,
@@ -114,29 +135,35 @@ const { rows: shops } = await db.execute<{ id: string }>(
 const shop = shops[0]
 if (!shop) throw new Error('No shop has a chat model set up')
 
-let passed = 0
 await inShop(shop.id, async () => {
-  for (const c of CASES) {
-    const started = Date.now()
-    const signals = {}
-    const review = await assessChat(
-      db,
-      c.chat.map(([from, text]) => ({ from, text })),
-      signals,
-    )
-    const flagged = isFlagged(review)
-    const kindOk = !c.flag || !c.kinds || review?.issues.some((i) => c.kinds?.includes(i.kind))
-    const ok = flagged === c.flag && kindOk
-    if (ok) passed++
-    console.log(
-      `${ok ? 'PASS' : 'FAIL'}  ${c.id.padEnd(22)} ${((Date.now() - started) / 1000).toFixed(1)} s  score ${review?.score ?? '-'}  quick ${JSON.stringify((signals as { quick?: unknown }).quick ?? null)}`,
-    )
-    if (!ok || review?.issues.length)
-      console.log(
-        `        ${review?.summary ?? '(no full review)'} ${JSON.stringify(review?.issues.map((i) => i.kind) ?? [])}`,
-      )
-  }
+  const dataset = await syncDataset(
+    'quality',
+    'Made-up chats the quality check should flag (with the problem it should name), or leave alone',
+    CASES.map((c) => ({
+      id: c.id,
+      input: { chat: c.chat.map(([from, text]) => ({ from, text })) },
+      groundTruth: { flag: c.flag, ...(c.kinds ? { kinds: c.kinds } : {}) },
+    })),
+  )
+  await runExperiment<{ chat: JudgedLine[] }, Review, Truth>({
+    eval: 'quality',
+    label: 'chats judged right',
+    dataset,
+    task: async ({ input }) => {
+      const signals: ChatReviewSignals = {}
+      const review = await assessChat(db, input.chat, signals)
+      return {
+        flagged: isFlagged(review),
+        score: review?.score ?? null,
+        summary: review?.summary ?? '(no full review)',
+        kinds: review?.issues.map((i) => i.kind) ?? [],
+        quick: signals.quick ?? null,
+      }
+    },
+    scorers: [verdictScorer],
+    gates: ['quality-verdict'],
+    cases: process.argv.slice(2),
+    describe: (r) => `quick ${JSON.stringify(r.quick)}`,
+  })
 })
-recordEval('quality', 'chats judged right', passed, CASES.length)
-console.log(`${passed}/${CASES.length} passed`)
-process.exit(passed === CASES.length ? 0 : 1)
+process.exit(0)

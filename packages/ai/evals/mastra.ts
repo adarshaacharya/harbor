@@ -120,28 +120,95 @@ export type ExperimentResult<O = unknown> = {
 type Scorers = Extract<NonNullable<Parameters<Dataset['startExperiment']>[0]['scorers']>, unknown[]>
 
 /** An experiment of only some cases: Mastra runs each on the target and scores it, the same as a full run. */
+type Task = (item: { input: never; groundTruth?: never; metadata?: Record<string, unknown> }) => Promise<unknown>
+
+/**
+ * An experiment of only some cases, the same as a full run otherwise (Mastra's caller-driven experiment): a
+ * registered target runs each through Mastra (`runExperimentItem`); an inline task runs here, its scorers too, and
+ * the results go in with `submitExperimentResult`.
+ */
 async function someCases(
   dataset: Dataset,
   name: string,
-  target: { type: 'workflow' | 'agent' | 'scorer'; id: string },
+  run: { target?: { type: 'workflow' | 'agent' | 'scorer'; id: string }; task?: Task },
   scorers: Scorers,
   items: Item[],
   cases: string[],
 ) {
+  const scorerIds = scorers.map((s) => (typeof s === 'string' ? s : s.id))
   const { experimentId } = await dataset.createExperiment({
     name,
-    targetType: target.type,
-    targetId: target.id,
-    scorers: scorers.map((s) => (typeof s === 'string' ? s : s.id)),
+    ...(run.target ? { targetType: run.target.type, targetId: run.target.id, scorers: scorerIds } : {}),
   })
   const picked = items.filter((i) => cases.includes(i.externalId ?? ''))
+  if (picked.length < cases.length) {
+    const known = new Set(items.map((i) => i.externalId))
+    throw new Error(`Unknown case: ${cases.filter((c) => !known.has(c)).join(', ')}`)
+  }
   const results = []
   for (const item of picked) {
-    const { result, scores } = await dataset.runExperimentItem({ experimentId, itemId: item.id })
-    results.push({ ...result, metadata: result.metadata ?? undefined, scores })
+    if (run.target) {
+      const { result, scores } = await dataset.runExperimentItem({ experimentId, itemId: item.id })
+      results.push({ ...result, metadata: result.metadata ?? undefined, scores })
+      continue
+    }
+    const metadata = (item.metadata ?? undefined) as Record<string, unknown> | undefined
+    let output: unknown = null
+    let error: { message: string } | null = null
+    try {
+      output = await run.task?.({ input: item.input as never, groundTruth: item.groundTruth as never, metadata })
+    } catch (err) {
+      error = { message: err instanceof Error ? err.message : String(err) }
+    }
+    const scores = error
+      ? []
+      : await Promise.all(
+          scorers.map(async (s) => {
+            const scorer = typeof s === 'string' ? getMastra().getScorerById(s) : s
+            try {
+              const r = await scorer.run({ input: item.input, output, groundTruth: item.groundTruth } as never)
+              return {
+                scorerId: String(scorer.id),
+                score: r.score as number | null,
+                reason: typeof r.reason === 'string' ? r.reason : null,
+                error: null,
+              }
+            } catch (err) {
+              return { scorerId: String(scorer.id), score: null, reason: null, error: String(err) }
+            }
+          }),
+        )
+    await dataset.submitExperimentResult({
+      experimentId,
+      itemId: item.id,
+      output,
+      error,
+      scores: scores.flatMap((x) =>
+        x.score === null ? [] : [{ scorerId: x.scorerId, score: x.score, reason: x.reason ?? undefined }],
+      ),
+    })
+    results.push({ itemId: item.id, output, error, groundTruth: item.groundTruth, metadata, scores })
   }
   await dataset.finalizeExperiment({ experimentId })
   return { experimentId, results, failedCount: results.filter((r) => r.error).length }
+}
+
+/**
+ * An eval's own scorers, registered on the Mastra instance when they aren't yet: Mastra saves only registered
+ * scorers' scores, and an eval's checks needn't be shop-wide (src/scorers.ts holds those).
+ */
+function registerScorers(scorers: Scorers) {
+  const mastra = getMastra()
+  for (const s of scorers) {
+    if (typeof s === 'string') continue
+    let known = false
+    try {
+      known = Boolean(mastra.getScorerById(s.id))
+    } catch {
+      // Not registered.
+    }
+    if (!known) mastra.addScorer(s)
+  }
 }
 
 type Run<I, O, G> =
@@ -167,7 +234,7 @@ export async function runExperiment<I, O, G>(
     maxConcurrency?: number
     /**
      * Only these cases (their ids), for a cheap check of a change: one experiment that runs just them (Mastra's
-     * caller-driven experiment). Needs a registered target.
+     * caller-driven experiment).
      */
     cases?: string[]
     /** Retries per case when it fails (a provider error), 0 by default. */
@@ -178,21 +245,28 @@ export async function runExperiment<I, O, G>(
     printMisses?: boolean
   },
 ): Promise<ExperimentResult<O>> {
+  registerScorers(opts.scorers)
   const items = await allItems(opts.dataset)
   const caseOf = new Map(items.map((i) => [i.id, i.externalId ?? i.id]))
   const { task, target } = opts
-  const summary =
-    opts.cases?.length && target
-      ? await someCases(opts.dataset, opts.label, target, opts.scorers, items, opts.cases)
-      : await opts.dataset.startExperiment<I, O, G>({
-          name: opts.label,
-          ...(target
-            ? { targetType: target.type, targetId: target.id }
-            : { task: ({ input, groundTruth, metadata }) => task({ input, groundTruth, metadata }) }),
-          scorers: opts.scorers,
-          maxConcurrency: opts.maxConcurrency ?? 3,
-          maxRetries: opts.maxRetries ?? 0,
-        })
+  const summary = opts.cases?.length
+    ? await someCases(
+        opts.dataset,
+        opts.label,
+        { target, task: task as Task | undefined },
+        opts.scorers,
+        items,
+        opts.cases,
+      )
+    : await opts.dataset.startExperiment<I, O, G>({
+        name: opts.label,
+        ...(target
+          ? { targetType: target.type, targetId: target.id }
+          : { task: ({ input, groundTruth, metadata }) => task({ input, groundTruth, metadata }) }),
+        scorers: opts.scorers,
+        maxConcurrency: opts.maxConcurrency ?? 3,
+        maxRetries: opts.maxRetries ?? 0,
+      })
   const gates = new Set(opts.gates ?? [])
   const bounds = opts.thresholds ?? {}
   const within = (b: Bound | undefined, v: number) =>

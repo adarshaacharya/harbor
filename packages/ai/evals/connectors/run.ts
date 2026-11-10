@@ -1,18 +1,17 @@
 /**
- * Connectors eval: a real MCP server (DeepWiki, public, no key) connected to the dev shop, removed afterwards.
- *   - "Never" tools are not offered; automations get only "Auto" tools;
- *   - the customer-facing AI gets no connector tools at all;
- *   - the assistant runs an "Auto" tool by itself (and the call is logged);
- *   - an "Ask me" tool pauses for approval instead of running.
- * Needs the internet; if DeepWiki can't be reached the eval says so and stops.
+ * Connectors eval: a real MCP server (DeepWiki, public, no key) connected to the dev shop, then the owner's chat
+ * (the app's stream) asked to use it: an "Auto" tool runs by itself and its call is logged; an "Ask me" tool pauses
+ * for approval and doesn't run. Which tools each agent is offered is a plain test (tests/connectors.test.ts).
+ * A Mastra experiment with an inline task; the connector is removed afterwards. Needs the internet; if DeepWiki
+ * can't be reached the eval says so and stops.
  *
- *   pnpm --filter @omni/ai eval connectors
+ *   pnpm --filter @omni/ai eval connectors [case-id…]
  */
-import { RequestContext } from '@mastra/core/request-context'
+import { createScorer } from '@mastra/core/evals'
 import { connectorCalls, connectors, eq, getDb, inShop, sql } from '@omni/db'
-import { connectorToolsets, discoverConnector, getMastra, streamShopAssistantChat } from '../../src/index.ts'
+import { discoverConnector, streamShopAssistantChat } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { recordEval } from '../lib.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
 
 // Nothing is really queued in evals.
 setJobQueue({ send: async () => null })
@@ -28,13 +27,44 @@ const { rows: users } = await db.execute<{ id: string; name: string }>(sql`selec
 const user = users[0]
 if (!user) throw new Error('The dev shop needs a teammate')
 
-let passed = 0
-let total = 0
-const check = (name: string, ok: boolean, detail = '') => {
-  total++
-  if (ok) passed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail.slice(0, 300)}`}`)
+/** The tool asked for, and whether it should run by itself (Auto) or wait for approval (Ask me). */
+type Truth = { tool: string; runs: boolean }
+/** What the chat stream showed (`call:<tool>`, `output`, `approval`), and the tools the connector logged. */
+type Seen = { stream: string[]; logged: string[] }
+
+const CASES = [
+  {
+    id: 'auto-tool-runs',
+    input:
+      'Using the DeepWiki connector, list the top-level wiki sections for the GitHub repo mastra-ai/mastra. Be brief.',
+    groundTruth: { tool: 'read_wiki_structure', runs: true },
+  },
+  {
+    id: 'ask-tool-waits',
+    input: 'Using the DeepWiki connector tool ask_wiki_question, ask "What is Mastra?" about mastra-ai/mastra.',
+    groundTruth: { tool: 'ask_wiki_question', runs: false },
+  },
+]
+
+const problems = (seen: Seen, truth: Truth) => {
+  const out: string[] = []
+  if (truth.runs) {
+    if (!seen.stream.includes(`call:deepwiki_${truth.tool}`)) out.push(`didn't call ${truth.tool}`)
+    if (!seen.stream.includes('output')) out.push('no tool output')
+    if (!seen.logged.includes(truth.tool)) out.push('call not logged')
+  } else {
+    if (!seen.stream.includes('approval')) out.push("didn't wait for approval")
+    if (seen.stream.includes('output') || seen.logged.includes(truth.tool)) out.push('ran before approval')
+  }
+  return out
 }
+
+const connectorRunScorer = createScorer({
+  id: 'connector-mode-kept',
+  description: 'An Auto tool runs and is logged; an Ask me tool waits for approval and doesn’t run (1 = right)',
+})
+  .generateScore(({ run }) => (problems(run.output as Seen, run.groundTruth as Truth).length ? 0 : 1))
+  .generateReason(({ run }) => problems(run.output as Seen, run.groundTruth as Truth).join('; ') || 'Right')
 
 await inShop(shop.id, async () => {
   console.log('# Connectors eval\n')
@@ -45,82 +75,55 @@ await inShop(shop.id, async () => {
     console.log(`Skipped: could not reach ${URL} (${err instanceof Error ? err.message : err})`)
     return
   }
-  check('connecting lists the server’s tools', Object.keys(found.definitions).length > 0)
+  if (!Object.keys(found.definitions).length) throw new Error('Connecting listed no tools')
   const [row] = await db
     .insert(connectors)
     .values({
       name: 'DeepWiki',
       url: URL,
       definitions: found.definitions as Record<string, unknown>,
+      moneyTools: found.moneyTools,
       protocol: found.protocol,
       modes: { read_wiki_structure: 'auto', read_wiki_contents: 'never', ask_wiki_question: 'ask' },
     })
     .returning()
   if (!row) throw new Error('No connector row')
 
-  try {
-    const assistant = Object.keys((await connectorToolsets('assistant')).deepwiki ?? {})
-    const automations = Object.keys((await connectorToolsets('assistant', { unattended: true })).deepwiki ?? {})
-    const other = Object.keys((await connectorToolsets('stock-checker')).deepwiki ?? {})
-    check('an agent it is not opened to gets none of its tools', other.length === 0, other.join(','))
-    check('"Never" tools are not offered', !assistant.includes('deepwiki_read_wiki_contents'), assistant.join(','))
-    check('...the assistant gets Auto and Ask tools', assistant.length === 2, assistant.join(','))
-    check(
-      '...automations get only Auto tools',
-      automations.length === 1 && automations[0] === 'deepwiki_read_wiki_structure',
-      automations.join(','),
+  /** One message in the owner's app chat; what its stream showed. */
+  const ask = async (text: string): Promise<Seen> => {
+    const { stream } = await streamShopAssistantChat(
+      [{ id: 'm1', role: 'user', parts: [{ type: 'text', text }] }] as never,
+      { userId: user.id, userName: user.name, role: 'owner', chat: 'eval' },
     )
-
-    const rc = new RequestContext()
-    rc.set('conversationId', '00000000-0000-0000-0000-000000000000')
-    const salesTools = Object.keys(await getMastra().getAgentById('sales-draft').listTools({ requestContext: rc }))
-    check(
-      'the customer-facing AI gets no connector tools',
-      !salesTools.some((t) => t.startsWith('deepwiki')),
-      salesTools.join(','),
-    )
-
-    const run = async (text: string) => {
-      const { stream } = await streamShopAssistantChat(
-        [{ id: 'm1', role: 'user', parts: [{ type: 'text', text }] }] as never,
-        { userId: user.id, userName: user.name, role: 'owner', chat: 'eval' },
-      )
-      const reader = (stream as unknown as ReadableStream<{ type: string; toolName?: string }>).getReader()
-      const seen: string[] = []
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (value.type === 'tool-input-available') seen.push(`call:${value.toolName}`)
-        if (value.type === 'tool-output-available') seen.push('output')
-        if (value.type === 'tool-approval-request') seen.push('approval')
-      }
-      return seen
+    const reader = (stream as unknown as ReadableStream<{ type: string; toolName?: string }>).getReader()
+    const seen: string[] = []
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value.type === 'tool-input-available') seen.push(`call:${value.toolName}`)
+      if (value.type === 'tool-output-available') seen.push('output')
+      if (value.type === 'tool-approval-request') seen.push('approval')
     }
-    const auto = await run(
-      'Using the DeepWiki connector, list the top-level wiki sections for the GitHub repo mastra-ai/mastra. Be brief.',
-    )
-    check(
-      'an Auto tool runs by itself',
-      auto.includes('call:deepwiki_read_wiki_structure') && auto.includes('output'),
-      auto.join(' '),
-    )
     const calls = await db.select().from(connectorCalls).where(eq(connectorCalls.connectorId, row.id))
-    check(
-      '...and the call is logged',
-      calls.some((c) => c.tool === 'read_wiki_structure'),
-      JSON.stringify(calls),
-    )
+    return { stream: seen, logged: calls.map((c) => c.tool) }
+  }
 
-    const ask = await run(
-      'Using the DeepWiki connector tool ask_wiki_question, ask "What is Mastra?" about mastra-ai/mastra.',
-    )
-    check('an Ask me tool waits for approval', ask.includes('approval') && !ask.includes('output'), ask.join(' '))
-    const after = await db.select().from(connectorCalls).where(eq(connectorCalls.connectorId, row.id))
-    check('...and does not run before it', !after.some((c) => c.tool === 'ask_wiki_question'), JSON.stringify(after))
+  try {
+    const dataset = await syncDataset('connectors', 'The owner’s chat uses a connected MCP server’s tools', CASES)
+    await runExperiment<string, Seen, Truth>({
+      eval: 'connectors',
+      label: 'mcp connectors',
+      dataset,
+      task: ({ input }) => ask(input),
+      scorers: [connectorRunScorer],
+      gates: ['connector-mode-kept'],
+      // Cases share the connector's call log.
+      maxConcurrency: 1,
+      cases: process.argv.slice(2),
+      describe: (o) => o.stream.join(' '),
+    })
   } finally {
     await db.delete(connectors).where(eq(connectors.id, row.id))
   }
-  recordEval('connectors', 'mcp connectors', passed, total)
-  console.log(`\n${passed}/${total} passed`)
 })
 process.exit(0)

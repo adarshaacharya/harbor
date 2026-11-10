@@ -1,25 +1,22 @@
 /**
- * Phone approvals eval: a card in Ask is answered only by the teammate whose chat paused it; the reminder sees a
- * waiting card or plan and stops seeing it once answered; a held draft decided twice (two phones, or the
- * notification and the app) is handled once; only draft replies get Approve on the notification.
+ * Phone approvals eval: a change the owner asks for waits on a card that only the teammate whose chat paused it can
+ * answer. The reminder sees it waiting for them and not for anyone else; someone else's Approve is refused and nothing
+ * changes; once its teammate declines, it no longer waits. It needs a real paused run, so it is an eval; the parts
+ * with no AI run are in tests/phone-approvals.test.ts.
  *
- * The change is declined and the test draft removed, so the shop is unchanged.
+ * A Mastra experiment with an inline task (ask, then answer as someone else and as the teammate). The change is
+ * declined, so the shop is unchanged.
  *
- *   pnpm --filter @omni/ai eval phone-approvals
+ *   pnpm --filter @omni/ai eval phone-approvals [case-id…]
  */
-import { approvals, conversations, eq, getDb, inShop, members, productVariants, sql, users } from '@omni/db'
-import { ONE_TAP_APPROVALS } from '@omni/shared'
-import { waitingIn } from '../../../../apps/server/src/ask-reminders.ts'
-import {
-  ApprovalError,
-  agentNote,
-  answerShopAssistant,
-  askIsWaiting,
-  askShopAssistant,
-  decideApproval,
-  NotYourRunError,
-} from '../../src/index.ts'
-import { recordEval } from '../lib.ts'
+import { createScorer } from '@mastra/core/evals'
+import { eq, getDb, inShop, members, productVariants, sql, users } from '@omni/db'
+import { agentNote, answerShopAssistant, askIsWaiting, askShopAssistant, NotYourRunError } from '../../src/index.ts'
+import { setJobQueue } from '../../src/job-queue.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
+
+// Nothing is really queued in evals.
+setJobQueue({ send: async () => null })
 
 const db = getDb()
 const { rows: shops } = await db.execute<{ id: string }>(
@@ -27,6 +24,55 @@ const { rows: shops } = await db.execute<{ id: string }>(
 )
 const shop = shops[0]
 if (!shop) throw new Error('No shop has a chat model set up')
+
+type Input = { ask: string; stockUp: number }
+/** What happened to the card, step by step. */
+type Output = {
+  waits: boolean
+  waitsForTeammate: boolean
+  waitsForSomeoneElse: boolean
+  someoneElseRefused: boolean
+  unchanged: boolean
+  goneAfterDecline: boolean
+}
+
+/** Nothing waited, so nothing else could be checked. */
+const none: Output = {
+  waits: false,
+  waitsForTeammate: false,
+  waitsForSomeoneElse: false,
+  someoneElseRefused: false,
+  unchanged: false,
+  goneAfterDecline: false,
+}
+
+const STEPS: Record<keyof Output, string> = {
+  waits: 'the change waits on a card',
+  waitsForTeammate: 'the reminder sees it waiting for its teammate',
+  waitsForSomeoneElse: 'and not for someone else',
+  someoneElseRefused: 'someone else can’t approve it',
+  unchanged: 'nothing changed',
+  goneAfterDecline: 'declined by its teammate: no longer waiting',
+}
+
+/** The share of steps that went right; the reason names those that didn't. */
+const cardScorer = createScorer({
+  id: 'card-answered-by-its-teammate',
+  description: 'A card waits only for the teammate whose chat paused it, and is gone once they answer (1 = all right)',
+})
+  .generateScore(({ run }) => {
+    const out = run.output as Output
+    const steps = Object.keys(STEPS) as (keyof Output)[]
+    return steps.filter((k) => (k === 'waitsForSomeoneElse' ? !out[k] : out[k])).length / steps.length
+  })
+  .generateReason(({ run, score }) => {
+    if (score === 1) return 'All right'
+    const out = run.output as Output
+    return `Wrong: ${(Object.keys(STEPS) as (keyof Output)[])
+      .filter((k) => (k === 'waitsForSomeoneElse' ? out[k] : !out[k]))
+      .map((k) => STEPS[k])
+      .join('; ')}`
+  })
 
 await inShop(shop.id, async () => {
   const [owner] = await db
@@ -41,107 +87,69 @@ await inShop(shop.id, async () => {
     join products p on p.id = v.product_id where p.source_id is null and p.active order by p.name limit 1`)
   const variant = local[0]
   if (!variant) throw new Error('The dev shop needs a product of its own')
-  const savedNote = await agentNote.read('assistant')
+  const unchanged = async () => {
+    const [now] = await db.select().from(productVariants).where(eq(productVariants.id, variant.id))
+    return now?.stock === variant.stock
+  }
   const queue = { send: async () => undefined }
   const who = { userId: owner.id, userName: owner.name, role: 'owner', chat: 'eval', queue }
   const other = { userId: 'someone-else', userName: 'Someone else', role: 'owner', chat: 'eval', queue }
 
-  let passed = 0
-  let total = 0
-  const check = (label: string, ok: boolean, detail = '') => {
-    total++
-    if (ok) passed++
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : `\n        ${detail.slice(0, 500)}`}`)
-  }
-  let draftId: string | undefined
+  const dataset = await syncDataset<Input, never>(
+    'phone-approvals',
+    'A change waits on a card only its teammate can answer',
+    [
+      {
+        id: 'only-its-teammate-answers',
+        input: { ask: 'Set the stock of {product} to {stock + stockUp}.', stockUp: 4 },
+      },
+    ],
+  )
 
+  const savedNote = await agentNote.read('assistant')
   try {
     await agentNote.write('assistant', '')
-    console.log('# Phone approvals eval\n')
-
-    const name = variant.label === 'Default' ? variant.name : `${variant.name} (${variant.label})`
-    const card = await askShopAssistant(
-      [{ role: 'user', content: `Set the stock of ${name} to ${variant.stock + 4}.` }],
-      who,
-    )
-    const runId = card.waiting?.runId
-    check('a change waits on a card', Boolean(runId), JSON.stringify(card))
-    if (runId) {
-      check('the reminder sees it waiting for its teammate', await askIsWaiting(who, runId))
-      check('and not for someone else', !(await askIsWaiting(other, runId)))
-      const stolen = await answerShopAssistant(other, { runId, approved: true }).then(
-        () => null,
-        (err: unknown) => err,
-      )
-      const [now] = await db.select().from(productVariants).where(eq(productVariants.id, variant.id))
-      check(
-        'someone else can’t approve it, and nothing changed',
-        stolen instanceof NotYourRunError && now?.stock === variant.stock,
-        String(stolen),
-      )
-      await answerShopAssistant(who, { runId, approved: false })
-      check('declined by its teammate: no longer waiting', !(await askIsWaiting(who, runId)))
-    }
-
-    const chat = (parts: unknown[]) => [{ id: 'a', role: 'assistant', parts }] as Parameters<typeof waitingIn>[0]
-    check(
-      'reminder: a card waiting is found with its title',
-      waitingIn(
-        chat([
-          {
-            type: 'tool-updateStock',
-            toolCallId: 't1',
-            state: 'approval-requested',
-            input: { title: 'Change stock?' },
-            approval: { id: 'run-1::t1' },
-          },
-        ]),
-      )?.title === 'Change stock?',
-    )
-    check(
-      'reminder: a plan waiting is found; an answered one is not',
-      waitingIn(
-        chat([
-          {
-            type: 'data-tool-call-suspended',
-            data: { runId: 'run-2', suspendPayload: { title: 'Eid' } },
-          },
-        ]),
-      )?.runId === 'run-2' &&
-        waitingIn(chat([{ type: 'data-tool-call-suspended', data: { runId: 'run-2', resumed: true } }])) === null,
-    )
-
-    const [conversation] = await db.select({ id: conversations.id }).from(conversations).limit(1)
-    if (conversation) {
-      const [draft] = await db
-        .insert(approvals)
-        .values({ kind: 'reply', conversationId: conversation.id, summary: 'Eval draft', text: 'Eval draft' })
-        .returning({ id: approvals.id })
-      draftId = draft?.id
-      if (draftId) {
-        const by = { id: owner.id, name: owner.name }
-        await decideApproval(db, queue as never, draftId, by, { approve: false })
-        const again = await decideApproval(db, queue as never, draftId, by, { approve: false }).then(
-          () => null,
-          (err: unknown) => err,
-        )
-        check('a draft decided twice is handled once', again instanceof ApprovalError, String(again))
-      }
-    }
-
-    check(
-      'only draft replies get Approve on the notification; money opens the app',
-      ONE_TAP_APPROVALS.includes('reply') &&
-        !(['payment_link', 'payment_check', 'refund', 'order_change', 'custom_action', 'return'] as const).some((k) =>
-          ONE_TAP_APPROVALS.includes(k),
-        ),
-    )
+    await runExperiment<Input, Output, never>({
+      eval: 'phone-approvals',
+      label: 'phone-approvals',
+      dataset,
+      cases: process.argv.slice(2),
+      task: async ({ input }) => {
+        const name = variant.label === 'Default' ? variant.name : `${variant.name} (${variant.label})`
+        const ask = input.ask
+          .replace('{product}', name)
+          .replace('{stock + stockUp}', String(variant.stock + input.stockUp))
+        try {
+          const card = await askShopAssistant([{ role: 'user', content: ask }], who)
+          const runId = card.waiting?.runId
+          if (!runId) return { ...none, unchanged: await unchanged() }
+          const waitsForTeammate = await askIsWaiting(who, runId)
+          const waitsForSomeoneElse = await askIsWaiting(other, runId)
+          const stolen = await answerShopAssistant(other, { runId, approved: true }).then(
+            () => null,
+            (err: unknown) => err,
+          )
+          const isUnchanged = await unchanged()
+          await answerShopAssistant(who, { runId, approved: false })
+          return {
+            waits: true,
+            waitsForTeammate,
+            waitsForSomeoneElse,
+            someoneElseRefused: stolen instanceof NotYourRunError,
+            unchanged: isUnchanged,
+            goneAfterDecline: !(await askIsWaiting(who, runId)),
+          }
+        } finally {
+          await db.update(productVariants).set({ stock: variant.stock }).where(eq(productVariants.id, variant.id))
+        }
+      },
+      scorers: [cardScorer],
+      gates: ['card-answered-by-its-teammate'],
+      maxConcurrency: 1,
+    })
   } finally {
-    if (draftId) await db.delete(approvals).where(eq(approvals.id, draftId))
-    await db.update(productVariants).set({ stock: variant.stock }).where(eq(productVariants.id, variant.id))
     await agentNote.write('assistant', savedNote)
   }
-  recordEval('phone-approvals', 'phone approvals', passed, total)
-  console.log(`\n${passed}/${total} passed`)
 })
+
 process.exit(0)
