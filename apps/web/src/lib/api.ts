@@ -544,6 +544,17 @@ export const assistantChatsQuery = queryOptions({
 })
 export const fetchAssistantChat = (id: string) =>
   request<{ id: string; messages: UIMessage[]; agentKey: string }>(`/ai/assistant/chats/${id}`)
+/** A saved chat, or null for one not started yet. One definition for everything that shows it, so they agree. */
+export const assistantChatQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['assistant-chat', id],
+    queryFn: () =>
+      fetchAssistantChat(id).catch((err) =>
+        err instanceof ApiError && err.status === 404 ? null : Promise.reject(err),
+      ),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
 /** The background jobs the assistant handed off from a chat. */
 export const fetchAssistantJobs = (id: string) => request<AssistantJob[]>(`/ai/assistant/chats/${id}/jobs`)
 /** The owner's Stop on a job card. */

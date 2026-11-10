@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { CircleAlert, CircleCheck, CircleSlash, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
-import { fetchAssistantChat, fetchAssistantJobs } from '@/lib/api'
+import { assistantChatQuery, fetchAssistantJobs } from '@/lib/api'
 import { ChatList, SavedChat, type Surface } from './assistant-sheet'
 import { type Attachment, SharedFile, sharedFiles } from './files'
 
@@ -67,11 +67,7 @@ function ThisChat({ chatId }: { chatId: string }) {
     queryKey: ['assistant-jobs', chatId],
     queryFn: () => fetchAssistantJobs(chatId),
   })
-  const { data: saved } = useQuery({
-    queryKey: ['assistant-chat', chatId],
-    queryFn: () => fetchAssistantChat(chatId).catch(() => null),
-    gcTime: 0,
-  })
+  const { data: saved } = useQuery(assistantChatQuery(chatId))
   const shared = [...(saved?.messages ?? []).flatMap(sharedFiles), ...jobs.flatMap((j) => j.files)]
   const fileList = [...new Map(shared.map((f) => [f.url, f])).values()]
   if (jobs.length === 0 && fileList.length === 0) return null

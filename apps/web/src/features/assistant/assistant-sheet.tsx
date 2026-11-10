@@ -47,7 +47,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { useAgents } from '@/features/agents/use-agents'
 import { useMountEffect } from '@/hooks/use-mount-effect'
 import {
-  ApiError,
+  assistantChatQuery,
   assistantChatsQuery,
   deleteAssistantChat,
   fetchAssistantChat,
@@ -224,15 +224,7 @@ type Composer = {
 
 /** Loads a chat's saved messages (none yet for a new chat), then shows it. */
 export function SavedChat({ id, surface, ...composer }: { id: string; surface: Surface } & Composer) {
-  const saved = useQuery({
-    queryKey: ['assistant-chat', id],
-    queryFn: () =>
-      fetchAssistantChat(id).catch((err) =>
-        err instanceof ApiError && err.status === 404 ? null : Promise.reject(err),
-      ),
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  })
+  const saved = useQuery(assistantChatQuery(id))
   if (saved.isPending)
     return (
       <div className="flex flex-1 items-center justify-center text-muted-foreground">
@@ -282,6 +274,8 @@ function ChatView({
       )
       if (changed) void queryClient.invalidateQueries()
       void queryClient.invalidateQueries({ queryKey: assistantChatsQuery.queryKey })
+      // The saved copy is now behind (a new chat's was empty): refresh it, so a remount or the side column shows this reply.
+      void queryClient.invalidateQueries({ queryKey: assistantChatQuery(id).queryKey })
     },
   })
   const newChat = (with_ = agent) => surface.show(crypto.randomUUID(), with_)
