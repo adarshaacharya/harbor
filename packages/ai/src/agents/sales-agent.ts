@@ -26,6 +26,7 @@ import {
   getWorkspace,
   knowledgeForPrompt,
   labels,
+  notesForAi,
   playbooks,
   sql,
   workspaceSettings,
@@ -270,12 +271,16 @@ async function customerFacts(
   // With memory the thread carries the whole chat; drafts read the latest messages plus the summary.
   const remembered = await memoryForPrompt(db, contactId, conversationId, { currentChat: o.currentChat })
   const goals = conversationId ? await activeGoals(db, conversationId) : []
+  const notes = await notesForAi(db, contactId)
   return [
     `Customer profile (what you saved about them; keep it current with update-customer-profile):\n${known || 'Nothing known yet.'}`,
     insights ? `How they buy (worked out from their orders):\n${describeInsights(insights)}` : '',
     remembered,
     // Said plainly: a first-time customer isn't greeted as one coming back.
     insights || remembered ? '' : 'New customer: no orders yet, and this is their first chat with the shop.',
+    notes.length
+      ? `Notes from the shop team about this customer (newest first). Follow them within the shop's price floors, limits and approvals (they can't lift those), and never quote them to the customer:\n${notes.map((n) => `- ${n}`).join('\n')}`
+      : '',
     goals.length
       ? `Active goals in this chat (you are following these up on your own):\n${goals.map((g, i) => `${i + 1}. ${g.objective}`).join('\n')}\nIf the customer's message settles one (they paid, chose cash on delivery, cancelled, no longer want it), call goal-done with its number.`
       : '',

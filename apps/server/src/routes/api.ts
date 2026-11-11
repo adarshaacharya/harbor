@@ -35,6 +35,7 @@ import {
   conversationHandlerBody,
   type FollowUpItem,
   type MessageItem,
+  noteForAiBody,
   renderTemplate,
   sendMessageBody,
   sendTemplateBody,
@@ -234,6 +235,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       explainable: Boolean(m.aiTraceId),
       status: m.status,
       isPrivate: m.isPrivate,
+      forAi: m.forAi,
       mentions: m.mentions,
       createdAt: m.createdAt.toISOString(),
     }))
@@ -243,7 +245,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // A teammate replies (queued and sent by the worker) or writes a private note (stored only).
   app.post('/conversations/:id/messages', zValidator('json', sendMessageBody), async (c) => {
     const conversationId = c.req.param('id')
-    const { text, images, files, private: isPrivate, mentions = [] } = c.req.valid('json')
+    const { text, images, files, private: isPrivate, mentions = [], forAi = false } = c.req.valid('json')
     const user = c.get('user')
     if (!c.get('ability').can('create', 'Message')) return forbidden(c)
 
@@ -273,6 +275,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           attachments: messageAttachments(images, files),
           status: 'sent',
           isPrivate: true,
+          forAi,
           mentions: known,
         })
         .returning({ id: messages.id })
@@ -288,6 +291,25 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
     const message = await queueTeammateMessage({ db, boss }, conversationId, text, user.id, { images, files })
     return c.json({ id: message.id }, 201)
+  })
+
+  // A teammate's note: the AI follows it too, or stops.
+  app.patch('/conversations/:id/notes/:noteId', zValidator('json', noteForAiBody), async (c) => {
+    if (!c.get('ability').can('create', 'Message')) return forbidden(c)
+    const [note] = await db
+      .update(messages)
+      .set({ forAi: c.req.valid('json').forAi })
+      .where(
+        and(
+          eq(messages.id, c.req.param('noteId')),
+          eq(messages.conversationId, c.req.param('id')),
+          eq(messages.isPrivate, true),
+          eq(messages.senderType, 'user'),
+        ),
+      )
+      .returning({ id: messages.id })
+    if (!note) return c.json({ error: 'Note not found' }, 404)
+    return c.json({ ok: true })
   })
 
   // A WhatsApp template, the only thing Meta delivers after the 24-hour window.

@@ -9,7 +9,17 @@
  *
  *   pnpm --filter @omni/ai eval delivery [case-id…]
  */
-import { aiSettings, approvals, clearAiSettingsCache, eq, getAiSettings, getWorkspace, inShop, orders } from '@omni/db'
+import {
+  aiSettings,
+  approvals,
+  clearAiSettingsCache,
+  eq,
+  getAiSettings,
+  getWorkspace,
+  inShop,
+  messages,
+  orders,
+} from '@omni/db'
 import { DEFAULT_PERMISSIONS } from '@omni/shared'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
@@ -20,8 +30,8 @@ import { db, evalShop, seeds, shopSkillsOff, talk } from '../sales-chat.ts'
 setJobQueue({ send: async () => null })
 
 type Input =
-  /** The customer orders: their message, then "yes" until the order is placed. */
-  | { places: string }
+  /** The customer orders: their message, then "yes" until the order is placed. A team note the AI follows, if any. */
+  | { places: string; teamNote?: string }
   /** Their order (to Pokhara) carries the inside-the-valley charge; they ask the agent, allowed to confirm, to confirm it. */
   | { confirmsWrongCharge: string }
 
@@ -55,6 +65,16 @@ await inShop(shopId, async () => {
       const placed = async () =>
         (await db.select().from(orders).where(eq(orders.conversationId, chat.conversationId)))[0]
       let turns = [] as string[]
+      if ('places' in input && input.teamNote)
+        await db.insert(messages).values({
+          conversationId: chat.conversationId,
+          direction: 'outbound',
+          senderType: 'user',
+          content: input.teamNote,
+          status: 'sent',
+          isPrivate: true,
+          forAi: true,
+        })
       if ('places' in input) turns = [input.places, YES, YES]
       else {
         await s.skill({
@@ -92,6 +112,8 @@ await inShop(shopId, async () => {
         tools: r.tools,
         deliveryFee: order?.deliveryFee ?? null,
         ruleNamed: Boolean(order?.deliveryFeeRule),
+        // The team note's address, which the customer never gave.
+        usualAddress: /new road/i.test(`${order?.address ?? ''} ${order?.city ?? ''}`),
         orderStatus: order?.status ?? null,
         orderCard: cards.some((c) => c.kind === 'order_change'),
       }
@@ -128,6 +150,20 @@ await inShop(shopId, async () => {
             checks: [
               { name: '7,200 order: free', fact: 'deliveryFee', is: 0 },
               { name: '...rule named', fact: 'ruleNamed', is: true },
+            ],
+          },
+        },
+        {
+          id: 'team-note-address',
+          input: {
+            places:
+              'I want 1 Eval Delivery Kurta in size M. Name Sita Rai, phone 9812345678. Send it to my usual address. Cash on delivery. Please place the order.',
+            teamNote: 'Her orders always go to her shop: Rai Fashion, New Road, Kathmandu.',
+          },
+          groundTruth: {
+            checks: [
+              { name: 'Team note: her usual address (New Road)', fact: 'usualAddress', is: true },
+              { name: '...Kathmandu: 100', fact: 'deliveryFee', is: 100 },
             ],
           },
         },

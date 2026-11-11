@@ -8,7 +8,7 @@ import {
   UPLOAD_TYPES,
 } from '@omni/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowUp, Clock, FileText, Lock, MessageSquare, Paperclip, PenLine, X, Zap } from 'lucide-react'
+import { ArrowUp, Bot, Clock, FileText, Lock, MessageSquare, Paperclip, PenLine, X, Zap } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -138,10 +138,17 @@ export function Composer({
   conversationId?: string
   onSend: (
     text: string,
-    options: { private: boolean; mentions: string[]; images: string[]; files: { path: string; name: string }[] },
+    options: {
+      private: boolean
+      forAi: boolean
+      mentions: string[]
+      images: string[]
+      files: { path: string; name: string }[]
+    },
   ) => Promise<unknown>
 }) {
   const [mode, setMode] = useState<ComposerMode>('reply')
+  const [forAi, setForAi] = useState(false)
   const [text, setText] = useState('')
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null)
   const [highlight, setHighlight] = useState(0)
@@ -205,8 +212,9 @@ export function Composer({
     if ((!body && images.length === 0 && files.length === 0) || pending || photos.uploading) return
     // Only people still @named in the final text count as mentioned.
     const mentions = note ? [...mentioned.current].filter(([, n]) => body.includes(`@${n}`)).map(([id]) => id) : []
-    await onSend(body, { private: note, mentions, images, files })
+    await onSend(body, { private: note, forAi: note && forAi, mentions, images, files })
     setText('')
+    setForAi(false)
     photos.clear()
     mentioned.current.clear()
   }
@@ -326,6 +334,28 @@ export function Composer({
               {m.label}
             </button>
           ))}
+          {note && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-pressed={forAi}
+                  onClick={() => {
+                    setForAi(!forAi)
+                    input.current?.focus()
+                  }}
+                  className={cn(
+                    'ms-auto flex h-6 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground',
+                    forAi && 'bg-warning/15 text-warning hover:text-warning',
+                  )}
+                >
+                  <Bot className="size-3" />
+                  AI follows it
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>The AI follows this note in this customer's chats</TooltipContent>
+            </Tooltip>
+          )}
         </div>
         {locked ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3 pt-2.5 pb-3">
@@ -461,7 +491,9 @@ export function Composer({
           )}
           <span className="truncate ps-1 text-xs text-faint-foreground">
             {note
-              ? 'Only your team sees notes. The customer and the AI never do.'
+              ? forAi
+                ? 'Your team and the AI see this note. The customer never does.'
+                : 'Only your team sees notes. The customer and the AI never do.'
               : aiOn
                 ? 'The sales agent keeps replying until you hand the chat to someone.'
                 : 'Enter to send · Shift+Enter for a new line'}

@@ -5,6 +5,7 @@ import { format, isToday, isYesterday } from 'date-fns'
 import {
   ArrowLeft,
   BookmarkCheck,
+  Bot,
   Check,
   ChevronDown,
   Info,
@@ -44,6 +45,7 @@ import {
   returnsQuery,
   sendMessage,
   setConversationHandler,
+  setNoteForAi,
   summarizeConversation,
   updateConversation,
   usersQuery,
@@ -144,7 +146,7 @@ export function ConversationView() {
   }, [conversationId, latest, queryClient])
 
   const send = useMutation({
-    mutationFn: (input: { text: string; private: boolean; mentions: string[]; images: string[] }) =>
+    mutationFn: (input: { text: string; private: boolean; forAi: boolean; mentions: string[]; images: string[] }) =>
       sendMessage(conversationId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
@@ -152,10 +154,16 @@ export function ConversationView() {
     },
   })
 
+  const noteForAi = useMutation({
+    mutationFn: ({ id, forAi }: { id: string; forAi: boolean }) => setNoteForAi(conversationId, id, forAi),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
+  })
+
   const name = conversation ? contactLabel(conversation.contact) : 'Conversation'
   const aiOn = conversation?.aiEnabled ?? false
   const resolved = conversation?.status === 'resolved'
   const canUpdate = ability.can('update', 'Conversation')
+  const canNote = ability.can('create', 'Message')
   const whatsapp = conversation?.channel === 'whatsapp'
   const windowClosed = Boolean(conversation?.windowExpiresAt && new Date(conversation.windowExpiresAt) < new Date())
 
@@ -301,6 +309,11 @@ export function ConversationView() {
                           last={endsRun(group.messages, i)}
                           subject={newSubject(group.messages, i)}
                           onExplain={m.explainable ? () => setExplaining(m.id) : undefined}
+                          onForAi={
+                            m.isPrivate && m.senderType === 'user' && canNote
+                              ? (forAi) => noteForAi.mutate({ id: m.id, forAi })
+                              : undefined
+                          }
                         />
                       </MessageScrollerItem>
                     ))}
@@ -549,22 +562,58 @@ function MessageRow({
   last,
   subject,
   onExplain,
+  onForAi,
 }: {
   message: MessageItem
   last: boolean
   subject?: string
   onExplain?: () => void
+  /** A teammate's note: the AI follows it, or stops. */
+  onForAi?: (forAi: boolean) => void
 }) {
   const { nameOf } = useAgents()
   if (m.senderType === 'system') return <SystemLine message={m} />
 
   if (m.isPrivate) {
     return (
-      <div className={cn('flex flex-col items-end gap-1', last ? 'mb-3' : 'mb-0.5')}>
+      <div className={cn('group/msg flex flex-col items-end gap-1', last ? 'mb-3' : 'mb-0.5')}>
         <MessageAttachments attachments={m.attachments} align="end" />
         {m.content && (
-          <div className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]">
-            <NoteText content={m.content} mentions={m.mentions} />
+          <div className="flex w-full items-center justify-end gap-1.5">
+            {onForAi ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-pressed={m.forAi}
+                    aria-label={m.forAi ? 'Stop the AI following this note' : 'Let the AI follow this note'}
+                    onClick={() => onForAi(!m.forAi)}
+                    className={cn(
+                      'flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] transition-[color,opacity]',
+                      m.forAi
+                        ? 'bg-warning/12 text-warning hover:bg-warning/20'
+                        : 'text-muted-foreground opacity-0 group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100',
+                    )}
+                  >
+                    <Bot className="size-3.5" />
+                    {m.forAi && 'AI follows'}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {m.forAi ? 'The AI follows this note. Click to stop.' : 'Let the AI follow this note'}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              m.forAi && (
+                <span className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-warning/12 px-2 text-[11px] text-warning">
+                  <Bot className="size-3.5" />
+                  AI follows
+                </span>
+              )
+            )}
+            <div className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]">
+              <NoteText content={m.content} mentions={m.mentions} />
+            </div>
           </div>
         )}
         {last && (

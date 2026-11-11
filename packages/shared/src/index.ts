@@ -195,9 +195,14 @@ export const sendMessageBody = z
     private: z.boolean().optional(),
     /** User ids @mentioned in a note. */
     mentions: z.array(z.string().max(64)).max(20).optional(),
+    /** A note the AI follows too, for this customer's chats. */
+    forAi: z.boolean().optional(),
   })
   .refine((b) => b.text || b.images.length > 0 || b.files.length > 0, 'Write a message or attach a file')
 export type SendMessageBody = z.input<typeof sendMessageBody>
+
+/** Turn a note's "the AI follows this" on or off. */
+export const noteForAiBody = z.object({ forAi: z.boolean() })
 
 /** Inbox list filters. "active" = open or pending. */
 export const conversationFilters = z.object({
@@ -275,6 +280,8 @@ export type MessageItem = {
   explainable: boolean
   status: string
   isPrivate: boolean
+  /** A note the AI follows too. */
+  forAi: boolean
   mentions: string[]
   createdAt: string
 }

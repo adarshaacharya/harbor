@@ -286,8 +286,10 @@ export const messages = pgTable(
     externalId: text('external_id'),
     status: messageStatusEnum('status').notNull(),
     error: text('error'),
-    /** Internal note between teammates: never sent to the customer and never shown to the AI. */
+    /** Internal note between teammates: never sent to the customer, and shown to the AI only when `forAi`. */
     isPrivate: boolean('is_private').notNull().default(false),
+    /** A teammate's note the AI follows too ("VIP, free delivery OK"): part of what it knows about the customer. */
+    forAi: boolean('for_ai').notNull().default(false),
     /** User ids @mentioned in a note. */
     mentions: text('mentions').array().notNull().default(sql`'{}'::text[]`),
     /** Meaning of the text for search by meaning; filled in by the worker. */

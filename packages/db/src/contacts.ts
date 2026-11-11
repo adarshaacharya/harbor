@@ -1,7 +1,7 @@
 import { type CustomerAttributes, type CustomerProfile, standardPhone } from '@omni/shared'
 import { and, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { contactIdentities, contacts, conversations, inboxes, workspaceSettings } from './schema.ts'
+import { contactIdentities, contacts, conversations, inboxes, messages, workspaceSettings } from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -153,3 +153,22 @@ export async function pastChats(
 }
 
 export type PastChat = Awaited<ReturnType<typeof pastChats>>[number]
+
+/** The team's notes the AI follows for this customer (from any of their chats), newest first. */
+export async function notesForAi(db: Db, contactId: string, limit = 10): Promise<string[]> {
+  const rows = await db
+    .select({ content: messages.content })
+    .from(messages)
+    .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+    .where(
+      and(
+        eq(conversations.contactId, contactId),
+        eq(messages.isPrivate, true),
+        eq(messages.forAi, true),
+        ne(messages.content, ''),
+      ),
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(limit)
+  return rows.map((r) => r.content)
+}

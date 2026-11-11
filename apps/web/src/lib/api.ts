@@ -278,6 +278,13 @@ export const sendMessage = (conversationId: string, body: SendMessageBody) =>
     body: JSON.stringify(body),
   })
 
+/** A teammate's note: the AI follows it too, or stops. */
+export const setNoteForAi = (conversationId: string, noteId: string, forAi: boolean) =>
+  request<{ ok: true }>(`/conversations/${conversationId}/notes/${noteId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ forAi }),
+  })
+
 /** Who handles a chat: the sales agent, a teammate, or nobody (it waits in Needs you). */
 export const setConversationHandler = (conversationId: string, body: z.input<typeof conversationHandlerBody>) =>
   request<{ id: string }>(`/conversations/${conversationId}/handler`, { method: 'POST', body: JSON.stringify(body) })
