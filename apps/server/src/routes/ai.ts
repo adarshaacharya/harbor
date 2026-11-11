@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  addToShopAssistantReply,
   assistantChatMessages,
   assistantJobEvents,
   assistantJobs,
@@ -837,6 +838,23 @@ export function aiRoutes({ db }: { db: Db }) {
       }),
     })
   })
+
+  // A message sent while the reply is still being written: the running reply reads it at its next step.
+  // 409 when nothing runs any more, so the chat sends it as a new message instead.
+  app.post(
+    '/assistant/chats/:id/add',
+    zValidator('json', z.object({ text: z.string().trim().min(1).max(4000) })),
+    async (c) => {
+      const user = c.get('user')
+      const chatId = c.req.param('id')
+      if (!liveReply(chatId, user.id)) return c.json({ error: 'Not replying' }, 409)
+      const found = await findAppChat(user.id, chatId)
+      const agentKey = found?.agentKey ?? 'assistant'
+      const who = { userId: user.id, userName: user.name, role: user.role, agentKey, chat: chatId }
+      const added = await addToShopAssistantReply(who, c.req.valid('json').text)
+      return added ? c.body(null, 204) : c.json({ error: 'Not replying' }, 409)
+    },
+  )
 
   // The chat's Stop: ends the reply on the server too (a durable run keeps going after its stream closes).
   app.post('/assistant/chats/:id/stop', async (c) => {

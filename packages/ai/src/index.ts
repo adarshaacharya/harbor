@@ -951,6 +951,19 @@ export function stopShopAssistantChat(runId: string) {
 }
 
 /**
+ * A message the teammate sends while the assistant is still replying ("also check last month"): the running reply
+ * takes it in and the model reads it at its next step (Mastra's `sendMessage`). False when no reply is running on
+ * this chat any more; the chat then sends it as a new message.
+ */
+export async function addToShopAssistantReply(who: AssistantAsker, text: string) {
+  const { thread, resource } = memoryFor(who.agentKey ?? 'assistant', who.userId, who.chat)
+  const sent = getMastra()
+    .getAgentById('shop-assistant')
+    .sendMessage(text, { resourceId: resource, threadId: thread.id, ifIdle: { behavior: 'discard' } })
+  return (await sent.accepted).action === 'deliver'
+}
+
+/**
  * The settings playground, streamed. Tools that would change data only report what they would do. Photos the
  * AI picks are filled in as it runs, for the route to send once the stream ends.
  */

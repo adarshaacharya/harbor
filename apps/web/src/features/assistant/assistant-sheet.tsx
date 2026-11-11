@@ -56,6 +56,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { useAgents } from '@/features/agents/use-agents'
 import { useMountEffect } from '@/hooks/use-mount-effect'
 import {
+  addToAssistantReply,
   assistantChatQuery,
   assistantChatsQuery,
   deleteAssistantChat,
@@ -244,6 +245,9 @@ export function SavedChat({ id, surface, ...composer }: { id: string; surface: S
   )
 }
 
+/** A message sent while a reply was being written. */
+type Added = { id: string; text: string }
+
 function ChatView({
   id,
   initial,
@@ -270,6 +274,7 @@ function ChatView({
     // After Approve or Decline on a card, the server resumes the paused run (Mastra's tool approval).
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onFinish: ({ message }) => {
+      if (added.current.length) void showWithAdded()
       // An approved change may have touched orders, stock or chats on screen.
       const changed = message.parts.some(
         (p) => isToolPart(p) && CHANGE_TOOLS.has(toolName(p)) && p.state === 'output-available',
@@ -280,6 +285,9 @@ function ChatView({
       void queryClient.invalidateQueries({ queryKey: assistantChatQuery(id).queryKey })
     },
   })
+  // Messages sent while the reply was being written: shown below it until the saved chat puts them in place.
+  const [addedShown, setAddedShown] = useState<Added[]>([])
+  const added = useRef<Added[]>([])
   const newChat = (with_ = agent) => surface.show(crypto.randomUUID(), with_)
   const page = surface.kind === 'page'
   const busy = status === 'submitted' || status === 'streaming'
@@ -310,8 +318,33 @@ function ChatView({
   const named = page ? chats.find((c) => c.id === id)?.title : undefined
   const title = named ?? (agent === 'assistant' ? 'Shop assistant' : nameOf(agent))
 
+  /** The reply ended: the saved chat has the added messages where the assistant read them. */
+  async function showWithAdded() {
+    const saved = await fetchAssistantChat(id).catch(() => null)
+    if (saved) setMessages(saved.messages)
+    added.current = []
+    setAddedShown([])
+  }
+
+  /** While a reply is being written, the message joins it (read at its next step), else it waits for the end. */
+  async function addToReply(content: string) {
+    setText('')
+    const message = { id: crypto.randomUUID(), text: content }
+    added.current = [...added.current, message]
+    setAddedShown(added.current)
+    try {
+      await addToAssistantReply(id, content)
+    } catch {
+      // The reply finished first: send it as a new message.
+      added.current = added.current.filter((m) => m.id !== message.id)
+      setAddedShown(added.current)
+      void sendMessage({ text: content }, { body: { agent } })
+    }
+  }
+
   function send(message = text) {
     const content = message.trim()
+    if (busy && content && !files.length && !uploading) return void addToReply(content)
     if ((!content && !files.length) || busy || uploading) return
     setText('')
     const attached = files
@@ -412,7 +445,7 @@ function ChatView({
           >
             {uploading > 0 ? <LoaderCircle className="animate-spin" /> : <Paperclip />}
           </InputGroupButton>
-          {busy ? (
+          {busy && (
             <InputGroupButton
               type="button"
               size="icon-sm"
@@ -426,13 +459,15 @@ function ChatView({
             >
               <Square className="fill-current" />
             </InputGroupButton>
-          ) : (
+          )}
+          {/* While it replies, a message joins the reply. */}
+          {(!busy || text.trim()) && (
             <InputGroupButton
               type="submit"
               size="icon-sm"
               variant="default"
-              className="ms-auto rounded-full"
-              aria-label="Ask"
+              className={cn('rounded-full', !busy && 'ms-auto')}
+              aria-label={busy ? 'Add to this reply' : 'Ask'}
               disabled={(!text.trim() && !files.length) || uploading > 0}
             >
               <ArrowUp />
@@ -559,6 +594,18 @@ function ChatView({
                         </MessageScrollerItem>
                       )
                     })}
+                    {addedShown.map((m) => (
+                      <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor>
+                        <Message align="end">
+                          <MessageContent>
+                            <Bubble align="end" variant="muted">
+                              <BubbleContent>{m.text}</BubbleContent>
+                            </Bubble>
+                            <span className="text-end text-[11px] text-muted-foreground">Read at its next step</span>
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    ))}
                     {status === 'submitted' && (
                       <MessageScrollerItem messageId="thinking">
                         <Trace>

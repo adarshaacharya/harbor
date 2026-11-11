@@ -573,6 +573,10 @@ export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/
 /** Ends the chat's reply on the server too: closing the stream alone doesn't stop the assistant. */
 export const stopAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}/stop`, { method: 'POST' })
 
+/** A message sent while the reply is still being written: it reads it at its next step. 409 once it has finished. */
+export const addToAssistantReply = (id: string, text: string) =>
+  request<void>(`/ai/assistant/chats/${id}/add`, { method: 'POST', body: JSON.stringify({ text }) })
+
 export function uploadAssistantFile(file: File) {
   const body = new FormData()
   body.append('file', file)
