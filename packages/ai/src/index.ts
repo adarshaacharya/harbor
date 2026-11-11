@@ -933,7 +933,25 @@ export async function streamShopAssistantChat(
       memory: memoryFor(who.agentKey ?? 'assistant', who.userId, who.chat),
     },
   })
-  return { stream, runId }
+  return {
+    stream: stream.pipeThrough(
+      new TransformStream({ transform: async (part, out) => out.enqueue(await withChangeCard(part)) }),
+    ),
+    runId,
+  }
+}
+
+/**
+ * A specialist's change pauses the operations agent's hand-off, and Mastra sends the change's raw input with it
+ * (its card is only made for the agent's own tools). This puts the owner's card in its place, so a specialist's
+ * change reads like any other. Other stream parts pass through.
+ */
+export async function withChangeCard<T>(part: T): Promise<T> {
+  const p = part as { type?: string; data?: { toolName?: string; args?: unknown } }
+  const args = p.data?.args as { title?: unknown } | undefined
+  if (p.type !== 'data-tool-call-approval' || !p.data?.toolName || typeof args?.title === 'string') return part
+  const card = await approvalCard(p.data.toolName, p.data.args).catch(() => null)
+  return card ? ({ ...p, data: { ...p.data, args: card } } as T) : part
 }
 
 /**

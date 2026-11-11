@@ -1,7 +1,7 @@
 import { cimd } from '@better-auth/cimd'
 import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { mcp } from '@better-auth/mcp'
-import { eq, getDb, inShop, schema, workspaceSettings } from '@omni/db'
+import { addStarterAgents, eq, getDb, inShop, schema, workspaceSettings } from '@omni/db'
 import { emailConfigured, env } from '@omni/env'
 import { log } from '@omni/log'
 import type { ShopRole, ShopSummary } from '@omni/shared'
@@ -223,9 +223,13 @@ export const auth = betterAuth({
       // Deleting a shop deletes all its chats, customers and orders; not offered until it can be undone.
       disableOrganizationDeletion: true,
       organizationHooks: {
-        // The shop's settings start from its name.
+        // The shop's settings start from its name, and its starter agents are added.
         afterCreateOrganization: async ({ organization: shop }) => {
-          await inShop(shop.id, () => db.insert(workspaceSettings).values({ name: shop.name }).onConflictDoNothing())
+          await inShop(shop.id, async () => {
+            await db.insert(workspaceSettings).values({ name: shop.name }).onConflictDoNothing()
+            // Marketing, Stock and Money agents, ready for the operations agent to hand work to.
+            await addStarterAgents(db)
+          })
         },
       },
     }),

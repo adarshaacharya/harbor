@@ -11,6 +11,7 @@ import { type AiUsageInsert, checkUsageAlerts, currentShopId, getDb, inShop, rec
 import { log } from '@omni/log'
 import type { AiUsageSource } from '@omni/shared'
 import { JOB_AGENT_ID } from './agents/shop-job.ts'
+import { specialistKeyOf } from './agents/specialists.ts'
 import { priceCall } from './prices.ts'
 
 /** The agent run a trace belongs to: its shop and request context, which say what the AI calls were for. */
@@ -85,6 +86,17 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
       userId: typeof c.userId === 'string' ? c.userId : null,
       agent: 'background-job',
       ...ownAgent(),
+    }
+  }
+  // A task handed to a specialist (Marketing, Stock…) is the teammate's chat with the operations agent, and that
+  // agent's own cost and monthly limit.
+  const specialist = specialistKeyOf(call.entityId)
+  if (specialist) {
+    return {
+      ...base,
+      source: 'assistant',
+      userId: typeof c.userId === 'string' ? c.userId : null,
+      agent: `agent.${specialist}`,
     }
   }
   const sources: Record<string, () => { source: AiUsageSource; agent?: string } & Partial<AiUsageInsert>> = {

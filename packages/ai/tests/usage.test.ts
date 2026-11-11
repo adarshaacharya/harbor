@@ -34,3 +34,13 @@ describe('a background job’s calls', () => {
     expect(attribute(own, call('shop-job'))).toMatchObject({ agent: 'agent.stock-keeper' })
   })
 })
+
+describe('a task handed to a specialist', () => {
+  it('counts as that agent’s, in the teammate’s assistant chat', () => {
+    expect(attribute(run, call('specialist-marketing'))).toMatchObject({
+      source: 'assistant',
+      userId: 'u1',
+      agent: 'agent.marketing',
+    })
+  })
+})

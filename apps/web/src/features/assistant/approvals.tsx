@@ -25,26 +25,37 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
   if (waiting.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
-      {waiting.map((part) => (
-        <div key={part.approval.id} className="flex flex-col gap-2.5 rounded-xl border bg-card p-3">
-          {isCard(part.input) ? (
-            <Card card={part.input} />
-          ) : (
-            <ConnectorCall name={toolName(part as Parameters<typeof toolName>[0])} input={part.input} />
-          )}
-          <Answers
-            id={part.approval.id}
-            onAnswer={onAnswer}
-            allowable={
-              isCard(part.input)
-                ? undefined
-                : allowableTool(connectors, toolName(part as Parameters<typeof toolName>[0]))
-            }
-          />
-        </div>
-      ))}
+      {waiting.map((part) => {
+        const { name, input } = asked(message, part)
+        return (
+          <div key={part.approval.id} className="flex flex-col gap-2.5 rounded-xl border bg-card p-3">
+            {isCard(input) ? <Card card={input} /> : <ConnectorCall name={name} input={input} />}
+            <Answers
+              id={part.approval.id}
+              onAnswer={onAnswer}
+              allowable={isCard(input) ? undefined : allowableTool(connectors, name)}
+            />
+          </div>
+        )
+      })}
     </div>
   )
+}
+
+type Waiting = { toolCallId: string; input?: unknown; type: string }
+
+/**
+ * The tool call that is really waiting. A specialist's change pauses the operations agent's hand-off, so the hand-off
+ * part waits while Mastra names the specialist's tool and its card in a `data-tool-call-approval` part.
+ */
+function asked(message: UIMessage, part: Waiting): { name: string; input: unknown } {
+  const own = { name: toolName(part as Parameters<typeof toolName>[0]), input: part.input }
+  const data = message.parts.find(
+    (p): p is { type: 'data-tool-call-approval'; id?: string; data: { toolName?: string; args?: unknown } } =>
+      p.type === 'data-tool-call-approval' && (p as { id?: string }).id === part.toolCallId,
+  )
+  const inner = data?.data
+  return inner?.toolName && inner.toolName !== own.name ? { name: inner.toolName, input: inner.args } : own
 }
 
 /** Our own tools send what they'll do as a card (their display transform on the server); connector tools don't. */

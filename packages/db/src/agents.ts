@@ -89,6 +89,48 @@ export async function createAgent(db: Db, values: { name: string; job: string; i
   return row
 }
 
+/**
+ * Specialists a new shop starts with: owner agents the operations agent hands work to (see agents/specialists.ts in
+ * @omni/ai). Plain rows the owner can edit or remove, so their words here are only a starting point.
+ */
+const STARTERS: Pick<AgentRow, 'key' | 'name' | 'job' | 'instructions'>[] = [
+  {
+    key: 'marketing',
+    name: 'Marketing agent',
+    job: 'Plans and drafts posts, broadcasts and offers in the shop’s voice.',
+    instructions:
+      'Write like the shop talks to its customers: warm, short, in the language they use. Build posts and offers around what is in stock and selling. Draft first: posts, broadcasts and offers go out only after the owner approves them.',
+  },
+  {
+    key: 'stock',
+    name: 'Stock agent',
+    job: 'Keeps products, sizes and stock right, and spots what needs restocking.',
+    instructions:
+      'Look for low or missing sizes, products with no stock, and listings that need fixing. When you suggest a restock, say how much sold lately so the owner can judge. Many stock or price changes go through one checked list for the owner to approve.',
+  },
+  {
+    key: 'money',
+    name: 'Money agent',
+    job: 'Follows payments, cash on delivery and courier payouts, and makes money reports.',
+    instructions:
+      'Count money from orders and payments, never guess. Say which orders a number covers (for example "not cancelled, 1–31 Oct"). Money never moves without the owner: refunds and payouts are always theirs to approve.',
+  },
+]
+
+/** Adds the starter specialists to a new shop; any whose key is taken is skipped. */
+export async function addStarterAgents(db: Db) {
+  await db
+    .insert(agents)
+    .values(STARTERS.map((s) => ({ ...s, kind: 'owner' as const })))
+    .onConflictDoNothing()
+  cached.clear()
+}
+
+/** The agents the operations agent can hand work to: every agent the owner made (or kept from the starters). */
+export async function specialistAgents(db: Db) {
+  return (await getAgents(db)).filter((a) => a.kind === 'owner' && !a.builtIn && !isBuiltInAgent(a.key))
+}
+
 /** Removes an agent the owner made: its jobs go back to the operations agent, its skills stay in the library. */
 export async function deleteAgent(db: Db, key: AgentId) {
   const row = (await getAgents(db)).find((a) => a.key === key)

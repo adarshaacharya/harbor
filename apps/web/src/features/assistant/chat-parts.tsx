@@ -14,6 +14,7 @@ import { getShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
 import { UndoLink } from '../changes/undo'
 import { type ChatJobs, JobCard } from './jobs'
+import { TEAM_TOOL_PREFIX, TeamCard } from './team-card'
 
 /**
  * The chat transport for our streamed agent routes: same-origin cookies, plus the tab's shop. With `reconnect`,
@@ -40,7 +41,7 @@ export const messageText = (message: UIMessage) =>
   message.parts.flatMap((p) => (p.type === 'text' && p.text.trim() ? [p.text.trim()] : [])).join('\n\n')
 
 type Part = UIMessage['parts'][number]
-type ToolPart = Extract<Part, { type: `tool-${string}` }>
+export type ToolPart = Extract<Part, { type: `tool-${string}` }>
 export const isToolPart = (part: Part): part is ToolPart => part.type.startsWith('tool-')
 export const toolName = (part: ToolPart) => part.type.slice(5)
 
@@ -212,6 +213,8 @@ export function AgentSteps({
           describe?.(name, (part.input ?? {}) as Record<string, unknown>) ??
           labels[name] ??
           (name.startsWith('custom-') ? `Called ${name.slice(7).replaceAll('-', ' ')}` : name)
+        // A task handed to someone on the team: who took it and their answer.
+        if (name.startsWith(TEAM_TOOL_PREFIX)) return <TeamCard key={part.toolCallId} part={part} name={name} />
         // A handoff to a helper agent that runs in the background (Mastra names it agent-<name>): its job card.
         if (jobs && name.startsWith('agent-')) {
           const view = jobs.byCall.get(part.toolCallId) ?? { toolCallId: part.toolCallId, job: undefined, steps: [] }

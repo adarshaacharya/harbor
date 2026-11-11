@@ -73,6 +73,7 @@ import { RunningJobs, useAssistantJobs } from './jobs'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
 import { Greeting, Suggestions } from './start'
+import { TEAM_TOOL_PREFIX } from './team-card'
 import { useAskPanel } from './use-ask-panel'
 
 const TOOL_LABEL: Record<string, string> = {
@@ -292,7 +293,9 @@ function ChatView({
   const page = surface.kind === 'page'
   const busy = status === 'submitted' || status === 'streaming'
   // Background jobs handed off from this chat (agents/shop-job.ts): their cards, live while one runs.
-  const hasJobs = messages.some((m) => m.parts.some((p) => isToolPart(p) && toolName(p).startsWith('agent-')))
+  const hasJobs = messages.some((m) =>
+    m.parts.some((p) => isToolPart(p) && toolName(p).startsWith('agent-') && !toolName(p).startsWith(TEAM_TOOL_PREFIX)),
+  )
   const jobs = useAssistantJobs(id, hasJobs, {
     ended: () => void showSummary(JSON.stringify(messages.at(-1))),
     runAgain: (title) => send(`Run this background job again: ${title}`),

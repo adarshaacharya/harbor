@@ -27,6 +27,7 @@ import {
   testPhotoModel,
   toAISdkStream,
   transcribeWith,
+  withChangeCard,
 } from '@omni/ai'
 import {
   type AiEachSetup,
@@ -831,7 +832,7 @@ export function aiRoutes({ db }: { db: Db }) {
             version: 'v7',
             sendReasoning: true,
           })) {
-            writer.write(part as Parameters<Writer['write']>[0])
+            writer.write((await withChangeCard(part)) as Parameters<Writer['write']>[0])
           }
         },
         onError: (err) => modelError(err),

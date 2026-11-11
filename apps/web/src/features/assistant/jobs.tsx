@@ -2,7 +2,7 @@ import type { AssistantJob } from '@omni/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, CircleCheck, CircleSlash, LoaderCircle, RotateCcw, Square } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { Badge } from '@/components/ui/badge'
+import { StatusPill } from '@/components/agents/status-pill'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { fetchAssistantJobs, stopAssistantJob } from '@/lib/api'
@@ -167,7 +167,7 @@ export function JobCard({
         >
           {title}
         </span>
-        <StatusChip
+        <StatusPill
           status={
             running
               ? 'running'
@@ -218,26 +218,6 @@ export function JobCard({
         </Collapsible>
       )}
     </div>
-  )
-}
-
-// Only a problem is red: running is calm grey with a pulsing dot in the app's colour.
-const CHIP = {
-  running: { label: 'Running', tone: 'bg-muted text-foreground', dot: 'bg-primary animate-pulse' },
-  done: { label: 'Done', tone: 'bg-success/12 text-success-foreground', dot: 'bg-current' },
-  stopped: { label: 'Stopped', tone: 'bg-destructive/10 text-destructive', dot: 'bg-current' },
-  not_started: { label: 'Not started', tone: 'bg-muted text-muted-foreground', dot: 'bg-current' },
-  interrupted: { label: 'Interrupted', tone: 'bg-muted text-muted-foreground', dot: 'bg-current' },
-} as const
-
-/** A job's state as a soft coloured chip with a dot (pulsing while it runs). */
-function StatusChip({ status }: { status: keyof typeof CHIP }) {
-  const chip = CHIP[status]
-  return (
-    <Badge variant="outline" className={cn('shrink-0 gap-1.5 border-transparent font-normal', chip.tone)}>
-      <span aria-hidden className={cn('size-1.5 rounded-full', chip.dot)} />
-      {chip.label}
-    </Badge>
   )
 }
 
