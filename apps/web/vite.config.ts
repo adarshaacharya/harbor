@@ -2,20 +2,24 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
-export default defineConfig({
-  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
-  resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': 'http://localhost:3000',
-      '/webhooks': 'http://localhost:3000',
-      '/uploads': 'http://localhost:3000',
-      '/ws': { target: 'ws://localhost:3000', ws: true },
+export default defineConfig(({ mode }) => {
+  // The API server's port, from the repo's .env (PORT), so it can move off 3000.
+  const api = `localhost:${loadEnv(mode, fileURLToPath(new URL('../..', import.meta.url)), '').PORT || 3000}`
+  return {
+    plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-  },
+    server: {
+      port: 5173,
+      proxy: {
+        '/api': `http://${api}`,
+        '/webhooks': `http://${api}`,
+        '/uploads': `http://${api}`,
+        '/ws': { target: `ws://${api}`, ws: true },
+      },
+    },
+  }
 })
