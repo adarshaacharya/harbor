@@ -120,9 +120,14 @@ export function Settings() {
           Reports
         </Link>
       </div>
-      <aside className="sticky top-0 z-10 shrink-0 bg-background md:static md:flex md:w-58 md:flex-col md:overflow-y-auto md:gap-4.5 md:border-e md:px-3 md:py-5.5">
-        <h1 className="hidden px-2.5 text-xl font-semibold tracking-[-0.015em] text-foreground md:block">Settings</h1>
-        <SidebarNav sections={sections} />
+      <aside className="sticky top-0 z-10 shrink-0 bg-background md:static md:flex md:w-58 md:flex-col md:overflow-y-auto md:border-e">
+        {/* The same bar as every page's title (PageHeader), above the section list. */}
+        <div className="hidden h-12 shrink-0 items-center border-b px-4 md:flex">
+          <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">Settings</h1>
+        </div>
+        <div className="md:px-3 md:py-3">
+          <SidebarNav sections={sections} />
+        </div>
       </aside>
       <main className="min-w-0 flex-1 md:overflow-y-auto">
         <div

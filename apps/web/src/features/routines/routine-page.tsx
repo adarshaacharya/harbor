@@ -12,10 +12,11 @@ import {
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict, isThisYear, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, ChevronRight, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { ChevronRight, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
+import { PageHeader } from '@/components/layout/page-header'
 import { Rich } from '@/components/rich-text'
 import {
   AlertDialog,
@@ -159,28 +160,22 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <PageHeader
+        title={routine.name}
+        // An event belongs to its agent; a timed job to Routines.
+        back={
+          event
+            ? {
+                to: '/agents/$agentId',
+                params: { agentId: agentKey },
+                search: { tab: 'wakes' },
+                label: nameOf(agentKey),
+              }
+            : { to: '/routines', label: 'Routines' }
+        }
+      />
       <div className="flex w-full max-w-3xl flex-col gap-8 px-4 pt-4 pb-16 md:px-7 md:pt-5">
         <div className="flex flex-col gap-3">
-          {/* An event belongs to its agent; a timed job to Routines. */}
-          {event ? (
-            <Link
-              to="/agents/$agentId"
-              params={{ agentId: agentKey }}
-              search={{ tab: 'wakes' }}
-              className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="size-3.5" />
-              {nameOf(agentKey)}
-            </Link>
-          ) : (
-            <Link
-              to="/routines"
-              className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="size-3.5" />
-              Routines
-            </Link>
-          )}
           <div className="flex flex-wrap items-center gap-3">
             <TriggerIcon trigger={routine.trigger} className={cn(!enabled && 'bg-muted text-muted-foreground')} />
             <h1 className="min-w-0 flex-[1_1_200px] text-xl font-semibold tracking-[-0.015em] text-foreground">

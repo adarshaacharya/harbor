@@ -231,6 +231,7 @@ export function Customers() {
           aria-label="Customers"
           onRowClick={(c) => set({ customer: c.id })}
           isRowActive={(c) => c.id === search.customer}
+          onRowClose={() => set({ customer: undefined })}
           empty={emptyState}
           noun={['customer', 'customers']}
           loading={isPending}

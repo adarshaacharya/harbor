@@ -1,11 +1,12 @@
 import { describeTrigger, formatUsd } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { differenceInSeconds } from 'date-fns'
-import { ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, MessageSquare, Square, Zap } from 'lucide-react'
+import { Bot, ChevronDown, CircleCheck, CircleX, MessageSquare, Square, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
+import { PageHeader } from '@/components/layout/page-header'
 import { Rich } from '@/components/rich-text'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -92,16 +93,12 @@ export function RunPage({ runId }: { runId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <PageHeader
+        title={`Run · ${when(run.startedAt)}`}
+        back={{ to: '/routines/$routineId', params: { routineId: routine.id }, label: routine.name }}
+      />
       <div className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-16 md:px-7 md:pt-5">
         <div className="flex flex-col gap-3">
-          <Link
-            to="/routines/$routineId"
-            params={{ routineId: routine.id }}
-            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {routine.name}
-          </Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="min-w-0 flex-[1_1_200px] text-xl font-semibold tracking-[-0.015em] text-foreground">
               Run · {when(run.startedAt)}

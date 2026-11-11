@@ -87,6 +87,7 @@ export function Money() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
+        className="mb-4"
         title="Money"
         description="What's still to come in, what came in, and what went out."
         actions={

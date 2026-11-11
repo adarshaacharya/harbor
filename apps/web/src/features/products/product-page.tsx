@@ -1,9 +1,10 @@
 import { formatMoney, type ProductItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
+import { MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { PageHeader } from '@/components/layout/page-header'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -72,15 +73,12 @@ export function ProductPage({ productId }: { productId?: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <PageHeader
+        title={productId ? (product?.name ?? 'Product') : 'Add product'}
+        back={{ to: '/products', label: 'Products' }}
+      />
       <div className="flex w-full max-w-5xl flex-col gap-6 px-4 pt-4 md:px-7 md:pt-5">
         <div className="flex flex-col gap-3">
-          <Link
-            to="/products"
-            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            Products
-          </Link>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
               <h1 className="text-xl font-semibold tracking-[-0.015em] text-foreground">

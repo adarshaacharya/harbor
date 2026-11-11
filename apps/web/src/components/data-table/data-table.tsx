@@ -16,6 +16,7 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { useDirection } from '@/components/ui/direction'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useListKeys } from '@/hooks/use-list-keys'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import {
   getAriaSort,
@@ -29,6 +30,8 @@ import { cn } from '@/lib/utils'
 interface RowOptions<TData> {
   onRowClick?: (row: TData) => void
   isRowActive?: (row: TData) => boolean
+  /** Esc: close the open row (with `onRowClick` and `isRowActive`, j / k also move between rows). */
+  onRowClose?: () => void
   /** Rows with the same key sit under one heading, in the order they come (sort by the same thing first). */
   groupBy?: (row: TData) => string
   renderGroup?: (key: string, rows: TData[]) => React.ReactNode
@@ -63,6 +66,7 @@ export function DataTable<TData extends RowData>({
   footerNote,
   onRowClick,
   isRowActive,
+  onRowClose,
   groupBy,
   renderGroup,
   empty,
@@ -75,6 +79,17 @@ export function DataTable<TData extends RowData>({
   ...props
 }: DataTableProps<TData>) {
   const rowOptions = { onRowClick, isRowActive, groupBy, renderGroup, empty, renderExpanded, isExpanded }
+  // Rows that open (an order in its side panel): j / k open the next or previous one, Esc closes it.
+  const rows = table.getRowModel().rows
+  useListKeys(
+    onRowClick && isRowActive ? rows.map((r) => r.id) : [],
+    isRowActive ? rows.find((r) => isRowActive(r.original))?.id : undefined,
+    (id) => {
+      const row = id ? rows.find((r) => r.id === id) : undefined
+      if (row) onRowClick?.(row.original)
+      else if (!id) onRowClose?.()
+    },
+  )
   const dir = useDirection()
 
   return (
@@ -286,6 +301,7 @@ function DataTableRowImpl<TData extends RowData>({ row, onRowClick, isRowActive,
         <TableRow
           data-state={isSelected ? 'selected' : undefined}
           data-active={active || undefined}
+          data-row-id={row.id}
           data-expanded={expanded || undefined}
           onClick={onRowClick ? (e) => !fromControl(e.target) && onRowClick(row.original) : undefined}
           className={cn(

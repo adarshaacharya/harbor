@@ -1,10 +1,16 @@
 import { useEffect, useEffectEvent } from 'react'
 
-/** Typing in a box, or a menu or dialog is open: list keys are for the page only. */
+/** Typing in a box, or a menu or confirm is open: list keys wait. */
 const busy = (e: KeyboardEvent) => {
   const el = e.target as HTMLElement | null
   if (e.metaKey || e.ctrlKey || e.altKey) return true
-  if (el?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return true
+  // A side panel (dialog) is fine: j / k move to the next item while it's open. Menus and confirms aren't.
+  if (
+    el?.closest(
+      'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="alertdialog"]',
+    )
+  )
+    return true
   return false
 }
 

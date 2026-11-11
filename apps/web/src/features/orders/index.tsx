@@ -328,6 +328,7 @@ export function Orders() {
                 aria-label="Orders"
                 onRowClick={(o) => setOpen(o.number)}
                 isRowActive={(o) => o.number === openNumber}
+                onRowClose={() => setOpen(undefined)}
                 groupBy={grouped ? (o) => periodLabel(o.createdAt) : undefined}
                 renderGroup={(label, rows) => (
                   <span className="flex items-center gap-2">

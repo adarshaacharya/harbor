@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { PageHeader } from '@/components/layout/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAgents } from '@/features/agents/use-agents'
 import { routineTemplatesQuery } from '@/lib/api'
@@ -22,28 +22,20 @@ export function NewRoutinePage({
   const template = templateKey ? templates?.find((t) => t.key === templateKey) : undefined
   const { nameOf } = useAgents()
   const onAgent = mode === 'event' && agent
-  const back = () =>
-    onAgent
-      ? navigate({ to: '/agents/$agentId', params: { agentId: agent }, search: { tab: 'wakes' } })
-      : navigate({ to: '/routines', search: { tab: templateKey ? 'templates' : 'routines' } })
+  const up = onAgent
+    ? ({ to: '/agents/$agentId', params: { agentId: agent }, search: { tab: 'wakes' }, label: nameOf(agent) } as const)
+    : ({ to: '/routines', search: { tab: templateKey ? 'templates' : 'routines' }, label: 'Routines' } as const)
+  const back = () => navigate(up)
+  const title = template?.name ?? (mode === 'event' ? 'New event' : 'New routine')
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <PageHeader title={title} back={up} />
       <div className="flex w-full max-w-6xl flex-col gap-6 px-4 pt-4 md:px-7 md:pt-5">
         <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => void back()}
-            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {onAgent ? nameOf(agent) : 'Routines'}
-          </button>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-col gap-0.5">
-              <h1 className="text-xl font-semibold tracking-[-0.015em] text-foreground">
-                {template?.name ?? (mode === 'event' ? 'New event' : 'New routine')}
-              </h1>
+              <h1 className="text-xl font-semibold tracking-[-0.015em] text-foreground">{title}</h1>
               <p className="text-muted-foreground">
                 {template
                   ? template.description

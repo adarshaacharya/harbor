@@ -2,10 +2,11 @@ import { type AgentId, type AgentSummary, formatUsd, isBuiltInAgent, type Playbo
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict } from 'date-fns'
-import { ArrowLeft, MessageSquareText, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2, Users } from 'lucide-react'
+import { MessageSquareText, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
+import { PageHeader } from '@/components/layout/page-header'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,16 +56,12 @@ const route = getRouteApi('/_authenticated/agents/$agentId')
 export function AgentPage() {
   const { agentId } = route.useParams()
   const id = agentId as AgentId
+  const { data: agents } = useQuery(agentsQuery)
+  const name = agents?.find((a) => a.id === id)?.name ?? (isBuiltInAgent(id) ? AGENT_META[id].name : '')
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+      <PageHeader title={name} back={{ to: '/agents', label: 'Agents' }} />
       <div className="flex flex-col gap-4 px-4 pt-4 pb-12 md:px-6">
-        <Link
-          to="/agents"
-          className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Agents
-        </Link>
         <div className="flex flex-wrap items-start gap-5">
           <SidePanel id={id} />
           <AgentTabs id={id} />

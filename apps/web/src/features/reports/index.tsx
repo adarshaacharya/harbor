@@ -152,6 +152,7 @@ export function Reports() {
   return (
     <div className="@container/reports flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
       <PageHeader
+        className="mb-4"
         title="Reports"
         description="How your chats, AI and sales are going."
         actions={
