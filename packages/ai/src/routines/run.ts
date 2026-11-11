@@ -42,6 +42,7 @@ import { ownerCustomTools } from '../custom-tools.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { routinePostTools } from '../post-tools.ts'
+import { ReplyLanguage } from '../reply-language.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { startFollowUp } from './follow-up.ts'
 import { ROUTINE_MAX_BLOCKS, routineAsksFor } from './guard.ts'
@@ -121,7 +122,7 @@ export const routineAgent = new Agent({
   // Jobs are the operations agent's work, on its cheap model when it has one.
   memory: agentMemory,
   // The time now goes in as a note per call, so the instructions stay the same and the prompt cache holds.
-  inputProcessors: [new CurrentTime(async () => (await getWorkspace(getDb())).timezone)],
+  inputProcessors: [new CurrentTime(async () => (await getWorkspace(getDb())).timezone), new ReplyLanguage()],
   model: async ({ requestContext }) => {
     const agent = await getAgentCached(getDb(), agentOf(requestContext))
     return resolveModel(await getAiSettingsCached(getDb()), agent.cheapModel ?? agent.model)

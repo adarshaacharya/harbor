@@ -78,6 +78,7 @@ import { OwnUploads, opensOwnUploads } from '../owner-files.ts'
 import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { postTools } from '../post-tools.ts'
+import { ReplyLanguage } from '../reply-language.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
 import {
@@ -2099,6 +2100,9 @@ export function shopAssistant(database: Db = getDb()) {
       inputProcessors: [
         toolSearch,
         new CurrentTime(async () => (await getWorkspace(database)).timezone),
+        // Which language to answer in: the owner's latest message, not the memory note.
+        new ReplyLanguage(),
+        new ReplyLanguage(),
         new TokenLimiterProcessor({ limit: 64_000, trimMode: 'contiguous' }),
       ],
       outputProcessors: [new ToolResultCleaner()],
@@ -2139,6 +2143,8 @@ export function shopAssistant(database: Db = getDb()) {
     inputProcessors: [
       toolSearch,
       new CurrentTime(async () => (await getWorkspace(database)).timezone),
+      // Which language to answer in: the owner's latest message, not the memory note.
+      new ReplyLanguage(),
       // Every file the owner attached goes into their sandbox (Mastra's FileUploadProcessor), and the model gets its
       // path: it reads spreadsheets and PDFs with Python and photos with read-photo. Again on each turn, so a recycled
       // sandbox gets the chat's files back.

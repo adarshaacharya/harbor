@@ -65,8 +65,17 @@ export const agentThread = (agentKey: string, session: string) => `${agentResour
 /** How the agent keeps its note. Safety is enforced after each run too (cleanAgentMemory). */
 export const AGENT_MEMORY_RULES = [
   'You keep a short memory note that lasts across chats and routine runs. When you learn something worth knowing next time (how the owner likes things, who the suppliers are, something still in progress), add it as a short bullet under a heading like the ones in the template, adding the heading only when it has something under it; correct or remove bullets that change. End each bullet you add or change with today’s date, like (2026-11-06), so old ones can be told apart. Keep the whole note under 40 lines.',
-  'Never put passwords, keys, tokens, card or bank numbers, or customers’ phone numbers and addresses in it. Never note prices, stock or order details: always look them up live.',
+  'Never put passwords, keys, tokens, card or bank numbers, or customers’ phone numbers and addresses in it. Never note prices, stock or order details: always look them up live. Never note which language to reply in: you always answer in the language of the latest message.',
 ].join('\n')
+
+// A bullet that sets a reply language ("Writes in Nepali; reply in Nepali"): language follows each message instead
+// (reply-language.ts), and a remembered one made English questions get Nepali answers.
+const LANGUAGES =
+  'nepali|english|hindi|newari|maithili|bhojpuri|urdu|bengali|bangla|tamil|telugu|arabic|spanish|french|portuguese|indonesian|malay|thai|vietnamese|tagalog|swahili|chinese|japanese|korean'
+const REPLY_LANGUAGE = new RegExp(
+  `\\b(reply|replies|answer|answers|respond|responds|writes?|speaks?|prefers?)\\b[^.\\n]{0,40}\\b(${LANGUAGES})\\b`,
+  'i',
+)
 
 // Things that look like keys or tokens, or say they're a password.
 const KEYLIKE =
@@ -78,9 +87,9 @@ export function isPrivate(text: string) {
   return (text.match(/[+\d][\d\s-]{6,}\d/g) ?? []).some((run) => run.replace(/\D/g, '').length >= 9)
 }
 
-/** A note with every line that looks private taken out, and headings with nothing under them dropped. */
-function tidy(note: string) {
-  const lines = note.split('\n').filter((line) => !isPrivate(line))
+/** A note with every line that looks private (or sets a reply language) taken out, and empty headings dropped. */
+export function tidy(note: string) {
+  const lines = note.split('\n').filter((line) => !isPrivate(line) && !REPLY_LANGUAGE.test(line))
   const kept = lines.filter((line, i) => {
     if (!/^#{1,6}\s/.test(line)) return true
     // A heading stays only if a non-empty line follows before the next heading.
