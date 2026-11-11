@@ -1,0 +1,35 @@
+import { useEffect, useEffectEvent } from 'react'
+
+/** Typing in a box, or a menu or dialog is open: list keys are for the page only. */
+const busy = (e: KeyboardEvent) => {
+  const el = e.target as HTMLElement | null
+  if (e.metaKey || e.ctrlKey || e.altKey) return true
+  if (el?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return true
+  return false
+}
+
+/**
+ * Linear-style keys for a list beside an open item: j / k (or ↓ / ↑) open the next or previous row, Esc closes it.
+ * `ids` are the rows in the order shown. Rows scroll into view by `data-row-id`.
+ */
+export function useListKeys(ids: string[], current: string | undefined, open: (id: string | undefined) => void) {
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (busy(e) || ids.length === 0) return
+    const at = current ? ids.indexOf(current) : -1
+    let next: string | undefined
+    if (e.key === 'j' || e.key === 'ArrowDown') next = ids[Math.min(at + 1, ids.length - 1)]
+    else if (e.key === 'k' || e.key === 'ArrowUp') next = ids[Math.max(at - 1, 0)]
+    else if (e.key === 'Escape' && current) {
+      open(undefined)
+      return
+    } else return
+    e.preventDefault()
+    if (!next || next === current) return
+    open(next)
+    document.querySelector(`[data-row-id="${CSS.escape(next)}"]`)?.scrollIntoView({ block: 'nearest' })
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+}

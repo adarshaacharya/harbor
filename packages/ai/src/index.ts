@@ -902,6 +902,7 @@ export async function teammateTasks(userId: string): Promise<TaskItem[]> {
           ? (r.error ?? 'It stopped with an error')
           : firstLine(r.report),
       problem: failed,
+      unread: Boolean(r.outcome) && !r.seenAt,
       startedAt: r.startedAt.toISOString(),
       endedAt: r.finishedAt?.toISOString() ?? null,
       from: { label: 'Routine', href: `/routines/${r.routineId}` },

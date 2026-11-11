@@ -128,7 +128,6 @@ import type {
   RoutineRunItem,
   RoutinesState,
   RoutineTemplate,
-  RoutineUpdateItem,
   SecurityEvent,
   SegmentRules,
   SendMessageBody,
@@ -1209,24 +1208,8 @@ export const routineHealthQuery = (routineId: string) =>
     queryFn: () => request<RoutineHealth>(`/routines/${routineId}/health`),
   })
 
-/** Updates: every routine's finished runs, newest first, a page at a time. */
-export const routineUpdatesQuery = infiniteQueryOptions({
-  queryKey: ['routines', 'updates'],
-  initialPageParam: '',
-  queryFn: ({ pageParam }) =>
-    request<RoutineUpdateItem[]>(
-      `/routines/updates?${new URLSearchParams({ limit: String(UPDATES_PAGE), ...(pageParam ? { before: pageParam } : {}) })}`,
-    ),
-  getNextPageParam: (last) => (last.length === UPDATES_PAGE ? last.at(-1)?.run.startedAt : undefined),
-})
-const UPDATES_PAGE = 30
-/** Updates nobody has opened yet, for the count next to Routines. */
-export const routineUpdatesUnreadQuery = queryOptions({
-  queryKey: ['routines', 'updates', 'unread'],
-  queryFn: () => request<{ unread: number }>('/routines/updates/unread'),
-  refetchInterval: 60_000,
-})
 export const markRoutineRunSeen = (runId: string) => request<void>(`/routines/runs/${runId}/seen`, { method: 'POST' })
+/** Every routine run's report counts as opened (Mark all read on Tasks). */
 export const markRoutineUpdatesSeen = () => request<void>('/routines/updates/seen', { method: 'POST' })
 
 export const createRoutine = (body: RoutineBody | { templateKey: string }) =>

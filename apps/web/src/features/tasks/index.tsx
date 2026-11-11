@@ -13,7 +13,8 @@ import { useAgents } from '@/features/agents/use-agents'
 import { TOOL_LABEL } from '@/features/assistant/assistant-sheet'
 import { SharedFile } from '@/features/assistant/files'
 import { STEP_WORDS } from '@/features/assistant/jobs'
-import { stopAssistantJob, stopRoutineRun, tasksQuery } from '@/lib/api'
+import { useListKeys } from '@/hooks/use-list-keys'
+import { markRoutineRunSeen, markRoutineUpdatesSeen, stopAssistantJob, stopRoutineRun, tasksQuery } from '@/lib/api'
 import { shortAgo } from '@/lib/short-ago'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +46,18 @@ export function TasksPage() {
   const open = shown.find((t) => t.id === openId) ?? null
   // Agents with work here, for the filter: only those, so every chip shows something.
   const working = agents.filter((a) => tasks?.some((t) => t.agentKey === a.id))
-  const pick = (id: string | undefined) => void navigate({ search: (s) => ({ ...s, task: id }) })
+  const queryClient = useQueryClient()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey })
+  // Opening a routine run's report counts as reading it.
+  const pick = (id: string | undefined) => {
+    void navigate({ search: (s) => ({ ...s, task: id }) })
+    const task = shown.find((t) => t.id === id)
+    if (task?.unread && task.runId) void markRoutineRunSeen(task.runId).then(refresh)
+  }
+  const unread = shown.some((t) => t.unread)
+  // The rows in the order shown (needs you, working, done), for j / k.
+  const order = GROUPS.flatMap((g) => shown.filter((t) => g.status.includes(t.status)).map((t) => t.id))
+  useListKeys(order, open?.id, pick)
 
   return (
     <div className="flex min-h-0 flex-1 text-[13px]">
@@ -58,6 +70,11 @@ export function TasksPage() {
       >
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <h1 className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-foreground">Tasks</h1>
+          {unread && (
+            <Button size="sm" variant="ghost" onClick={() => void markRoutineUpdatesSeen().then(refresh)}>
+              Mark all read
+            </Button>
+          )}
           <Button asChild size="sm" variant="outline">
             <Link to="/assistant">New task</Link>
           </Button>
@@ -160,6 +177,7 @@ function TaskRow({
   return (
     <button
       type="button"
+      data-row-id={task.id}
       onClick={onOpen}
       aria-current={selected || undefined}
       className={cn(
@@ -171,6 +189,9 @@ function TaskRow({
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">{task.title}</span>
+          {task.unread && (
+            <span aria-label="Unread" className="size-1.5 shrink-0 self-center rounded-full bg-primary" />
+          )}
           <span className="shrink-0 text-[11px] text-faint-foreground tabular-nums">{shortAgo(task.startedAt)}</span>
         </span>
         <span

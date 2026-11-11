@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -7,18 +9,31 @@ type PageHeaderProps = {
   description?: string
   /** Right-aligned actions, e.g. "Add product". */
   actions?: ReactNode
+  /** The page this one sits under, shown before the title as a link. */
+  back?: { to: string; label: string }
   className?: string
 }
 
-/** A slim title bar at the top of a page: the title on the left, actions on the right. */
-export function PageHeader({ title, description, actions, className }: PageHeaderProps) {
+/**
+ * The bar at the top of every page, the same height and type everywhere (as on Tasks and Inbox): the title on the
+ * left, actions on the right, a line below. `back` turns the title into a trail ("Products › Hoodie").
+ */
+export function PageHeader({ title, description, actions, back, className }: PageHeaderProps) {
   return (
-    <div className={cn('flex h-14 shrink-0 items-center gap-3 px-4 md:px-6', className)}>
+    <div className={cn('flex h-12 shrink-0 items-center gap-3 border-b px-4 md:px-6', className)}>
       <h1
         title={description}
-        className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em] text-foreground"
+        className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-[15px] font-semibold tracking-[-0.01em] text-foreground"
       >
-        {title}
+        {back && (
+          <>
+            <Link to={back.to} className="shrink-0 font-normal text-muted-foreground hover:text-foreground">
+              {back.label}
+            </Link>
+            <ChevronRight aria-hidden className="size-3.5 shrink-0 text-faint-foreground" />
+          </>
+        )}
+        <span className="min-w-0 truncate">{title}</span>
       </h1>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>

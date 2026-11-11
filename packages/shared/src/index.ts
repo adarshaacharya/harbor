@@ -657,6 +657,8 @@ export type TaskItem = {
   line: string | null
   /** It went wrong (an error or time-out), not just stopped or skipped: the only kind shown in red. */
   problem: boolean
+  /** A routine run's report nobody has opened yet. */
+  unread?: boolean
   startedAt: string
   endedAt: string | null
   /** Where it came from: the chat that handed it off, or the routine. */
@@ -3290,8 +3292,6 @@ export type RoutineRunItem = {
   seen: boolean
 }
 
-/** A run in the owner's Updates: which routine it was, and the run. */
-export type RoutineUpdateItem = { routineId: string; routineName: string; run: RoutineRunItem }
 /** A note from the owner after a run, added to the job's runbook for next time. */
 export const runbookNoteBody = z.object({ text: z.string().trim().min(3, 'Say what to do next time').max(500) })
 

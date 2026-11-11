@@ -1,6 +1,6 @@
 import { attachmentLabel, CHANNELS, type ConversationListItem } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link, Outlet, useParams } from '@tanstack/react-router'
+import { getRouteApi, Link, Outlet, useNavigate, useParams } from '@tanstack/react-router'
 import { Bot, Check, Flag, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRealtimeStatus } from '@/context/realtime-provider'
 import { useAgents } from '@/features/agents/use-agents'
+import { useListKeys } from '@/hooks/use-list-keys'
 import { conversationCountsQuery, conversationListQuery, inboxesQuery, labelsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { InboxSearch } from '@/routes/_authenticated/inbox/route'
@@ -53,6 +54,16 @@ export function InboxLayout() {
 
   const { data: conversations = [], isPending, error } = useQuery(conversationListQuery(search))
   const { data: counts } = useQuery(conversationCountsQuery(search.status))
+  // j / k move through the list, Esc closes the chat.
+  const go = useNavigate()
+  useListKeys(
+    conversations.map((c) => c.id),
+    conversationId,
+    (id) =>
+      void (id
+        ? go({ to: '/inbox/$conversationId', params: { conversationId: id }, search: true })
+        : go({ to: '/inbox', search: true })),
+  )
 
   // Type freely; the server search runs once typing pauses.
   const [query, setQuery] = useState(search.q ?? '')
@@ -80,8 +91,8 @@ export function InboxLayout() {
         aria-label="Conversations"
         className={cn('flex w-full shrink-0 flex-col border-e md:w-80 lg:w-[22rem]', conversationId && 'max-md:hidden')}
       >
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-          <h1 className="text-sm font-semibold">Inbox</h1>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">Inbox</h1>
           {/* Live updates are the normal state; only a dropped connection is worth showing. */}
           {!connected && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -355,6 +366,7 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
       to="/inbox/$conversationId"
       params={{ conversationId: c.id }}
       search={true}
+      data-row-id={c.id}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex gap-3 rounded-md px-2.5 py-2.5 transition-colors hover:bg-accent/70',

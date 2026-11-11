@@ -1,6 +1,7 @@
 import { formatUsd } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
+import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { PageHeader } from '@/components/layout/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsKnowledge } from '@/features/settings/knowledge'
@@ -9,7 +10,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
-import { initialOf, type LibraryTab } from './meta'
+import type { LibraryTab } from './meta'
 import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
 import { BuiltIn } from './wakes-on'
@@ -108,14 +109,7 @@ function AgentList() {
                   className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] items-center gap-3 border-b px-4 py-3.5 transition-colors last:border-b-0 hover:bg-accent/60"
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={cn(
-                        'flex size-8.5 shrink-0 items-center justify-center rounded-[10px] font-semibold',
-                        a.id === 'sales' ? 'bg-primary/10 text-primary' : 'bg-muted text-foreground',
-                      )}
-                    >
-                      {initialOf(a.name)}
-                    </span>
+                    <AgentAvatar agentKey={a.id} name={a.name} size="lg" working={a.working && !a.paused} />
                     <span className="flex min-w-0 flex-col">
                       <span className="flex items-center gap-2 font-medium text-foreground">
                         {a.name}

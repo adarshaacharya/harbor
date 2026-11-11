@@ -15,6 +15,7 @@ import { format, formatDistanceToNowStrict, isThisYear, isToday, isYesterday } f
 import { ArrowLeft, ChevronRight, History, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { Rich } from '@/components/rich-text'
 import {
   AlertDialog,
@@ -32,7 +33,6 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { initialOf } from '@/features/agents/meta'
 import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { GoalSheet } from '@/features/goals/goal-sheet'
@@ -221,9 +221,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
           <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
             <Property label="Agent">
               <span className="flex items-center gap-2">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-[10px] font-semibold">
-                  {initialOf(nameOf(agentKey))}
-                </span>
+                <AgentAvatar agentKey={agentKey} name={nameOf(agentKey)} size="sm" />
                 {nameOf(agentKey)}
               </span>
             </Property>

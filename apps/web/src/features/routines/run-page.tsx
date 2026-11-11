@@ -5,13 +5,13 @@ import { differenceInSeconds } from 'date-fns'
 import { ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, MessageSquare, Square, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { Rich } from '@/components/rich-text'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { initialOf } from '@/features/agents/meta'
 import { useAgents } from '@/features/agents/use-agents'
 import { openAssistant } from '@/features/assistant/open'
 import { ExplainSheet } from '@/features/inbox/explain-sheet'
@@ -25,8 +25,8 @@ import {
   stopRoutineRun,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { OUTCOME } from './outcome'
 import { RUN_STATUS, when } from './routine-page'
-import { OUTCOME } from './updates'
 
 const SOURCE = { schedule: 'On schedule', event: 'When it happened', manual: 'You ran it' } as const
 
@@ -157,9 +157,7 @@ export function RunPage({ runId }: { runId: string }) {
 
           {/* The agent: its steps, folded, then its report. */}
           <li className="flex gap-3">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
-              {initialOf(agent)}
-            </span>
+            <AgentAvatar agentKey={agentKey} name={agent} className="size-7 text-xs" working={running} />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <span className="text-xs font-medium text-foreground">{agent}</span>
               {running ? (

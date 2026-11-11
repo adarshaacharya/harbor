@@ -59,8 +59,8 @@ export function AiDayPage() {
   return (
     <div className="flex min-h-0 flex-1 text-[13px]">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
-          <h1 className="flex-1 text-[17px] font-semibold tracking-[-0.01em] text-foreground">AI’s day</h1>
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4 md:px-6">
+          <h1 className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-foreground">AI’s day</h1>
           <fieldset aria-label="Period" className="flex rounded-lg bg-muted p-0.5 text-xs">
             {AI_DAY_RANGES.map((d) => (
               <button

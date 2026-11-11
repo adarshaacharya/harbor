@@ -5,6 +5,7 @@ import { format, formatDistanceToNowStrict } from 'date-fns'
 import { ArrowLeft, MessageSquareText, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { AgentAvatar } from '@/components/agents/agent-avatar'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +38,7 @@ import { cn } from '@/lib/utils'
 import { Status } from '.'
 import { Personality } from './ai-profile'
 import { AgentMemory } from './memory'
-import { AGENT_META, type AgentTab, initialOf } from './meta'
+import { AGENT_META, type AgentTab } from './meta'
 import { Playground } from './playground'
 import { Practice } from './practice'
 import { SalesMemory } from './sales-memory'
@@ -96,14 +97,12 @@ function SidePanel({ id }: { id: AgentId }) {
     <aside className="flex flex-[1_1_260px] flex-col gap-4 rounded-xl border p-4 md:max-w-[300px]">
       <div className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
-          <span
-            className={cn(
-              'flex size-10 items-center justify-center rounded-xl text-base font-semibold',
-              id === 'sales' ? 'bg-primary/10 text-primary' : 'bg-muted text-foreground',
-            )}
-          >
-            {initialOf(name)}
-          </span>
+          <AgentAvatar
+            agentKey={id}
+            name={name}
+            className="size-10 text-base"
+            working={Boolean(agent?.working && !agent.paused)}
+          />
           {custom && canEdit && agent && <AgentMenu id={id} name={agent.name} />}
         </div>
         {custom && canEdit && agent ? (

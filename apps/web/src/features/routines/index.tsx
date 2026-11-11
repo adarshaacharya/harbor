@@ -4,11 +4,11 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import { LayoutGrid, MessagesSquare, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { initialOf } from '@/features/agents/meta'
 import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { useAbility } from '@/hooks/use-ability'
@@ -148,9 +148,7 @@ export function RoutineList({
                           </span>
                         </span>
                         <span className="ms-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
-                          <span className="flex size-5 items-center justify-center rounded-md bg-muted text-[10px] font-semibold text-foreground">
-                            {initialOf(nameOf(agentOf(r)))}
-                          </span>
+                          <AgentAvatar agentKey={agentOf(r)} name={nameOf(agentOf(r))} size="sm" />
                           {nameOf(agentOf(r))}
                         </span>
                       </button>

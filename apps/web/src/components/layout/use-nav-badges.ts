@@ -9,7 +9,6 @@ import {
   conversationCountsQuery,
   inboxesQuery,
   orderCountsQuery,
-  routineUpdatesUnreadQuery,
   tasksQuery,
 } from '@/lib/api'
 
@@ -20,17 +19,15 @@ const CHANNEL_NAMES: Record<string, string> = {
   email: 'Email',
 }
 
-/** Unread conversations next to Inbox, tasks waiting on the owner next to Tasks, orders waiting for approval next to Orders, unread updates next to Routines. */
+/** Unread conversations next to Inbox, tasks waiting on the owner or unread next to Tasks, orders waiting for approval next to Orders. */
 export function useNavBadges(): Record<string, number> {
   const { data: orderCounts } = useQuery(orderCountsQuery)
   const { data: conversationCounts } = useQuery(conversationCountsQuery('active'))
-  const { data: updates } = useQuery(routineUpdatesUnreadQuery)
   const { data: tasks = [] } = useQuery(tasksQuery)
   return {
-    '/tasks': tasks.filter((t) => t.status === 'needs').length,
+    '/tasks': tasks.filter((t) => t.status === 'needs' || t.unread).length,
     '/inbox': conversationCounts?.unread ?? 0,
     '/orders': orderCounts?.pending ?? 0,
-    '/routines': updates?.unread ?? 0,
   }
 }
 
