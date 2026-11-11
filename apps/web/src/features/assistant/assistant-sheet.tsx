@@ -287,8 +287,15 @@ function ChatView({
   const page = surface.kind === 'page'
   const busy = status === 'submitted' || status === 'streaming'
   // Background jobs handed off from this chat (agents/shop-job.ts): their cards, live while one runs.
+  // Background work from this chat (jobs, and team hand-offs sent to the background): live while any runs.
   const hasJobs = messages.some((m) =>
-    m.parts.some((p) => isToolPart(p) && toolName(p).startsWith('agent-') && !toolName(p).startsWith(TEAM_TOOL_PREFIX)),
+    m.parts.some(
+      (p) =>
+        isToolPart(p) &&
+        toolName(p).startsWith('agent-') &&
+        // A team hand-off still open may be working in the background (its answer comes later).
+        (!toolName(p).startsWith(TEAM_TOOL_PREFIX) || p.state !== 'output-available'),
+    ),
   )
   const jobs = useAssistantJobs(id, hasJobs, {
     ended: () => void showSummary(JSON.stringify(messages.at(-1))),

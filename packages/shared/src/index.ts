@@ -648,7 +648,8 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type TaskItem = {
   /** `job:<id>` or `run:<id>`. */
   id: string
-  kind: 'job' | 'routine'
+  /** A background job, a task handed to a specialist on the team, or a routine run. */
+  kind: 'job' | 'team' | 'routine'
   title: string
   /** The agent doing it. */
   agentKey: string
@@ -659,6 +660,8 @@ export type TaskItem = {
   problem: boolean
   /** A routine run's report nobody has opened yet. */
   unread?: boolean
+  /** The change it waits on, as its card, while it needs the owner's OK. */
+  approval?: ApprovalCard
   startedAt: string
   endedAt: string | null
   /** Where it came from: the chat that handed it off, or the routine. */

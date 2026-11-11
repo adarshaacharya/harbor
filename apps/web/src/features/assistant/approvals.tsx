@@ -63,7 +63,7 @@ const isCard = (input: unknown): input is ApprovalCard =>
   typeof input === 'object' && input !== null && typeof (input as ApprovalCard).title === 'string'
 
 /** What will happen: a title, photos, short notes, and each change old → new; a plan lists its changes in order. */
-function Card({ card }: { card: ApprovalCard }) {
+export function Card({ card }: { card: ApprovalCard }) {
   const rows = card.rows ?? []
   return (
     <>
@@ -151,7 +151,15 @@ function allowableTool(connectors: ConnectorItem[], key: string): Allowable | un
  * Approve, or Decline with an optional note the agent reads ("price is 2000"). A connected service's tool also gets
  * Always allow: approved, and set to Auto on the connector, with Undo.
  */
-function Answers({ id, onAnswer, allowable }: { id: string; onAnswer: (a: Answer) => void; allowable?: Allowable }) {
+export function Answers({
+  id,
+  onAnswer,
+  allowable,
+}: {
+  id: string
+  onAnswer: (a: Answer) => void
+  allowable?: Allowable
+}) {
   const queryClient = useQueryClient()
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')

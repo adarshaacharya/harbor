@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
+import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
 import { FileUploadProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
 import type { RequestContext } from '@mastra/core/request-context'
 import { TaskSignalProvider } from '@mastra/core/signals'
@@ -2102,7 +2103,12 @@ export function shopAssistant(database: Db = getDb()) {
       ],
       outputProcessors: [new ToolResultCleaner()],
     })
-  const team = specialistTeam(database, specialist)
+  // The job helper runs as a Mastra background task (the owner gets an answer at once and keeps chatting); the team
+  // joins this record as it loads (specialists.ts).
+  const background: AgentBackgroundConfig = {
+    tools: { [JOB_AGENT_KEY]: { enabled: true, timeoutMs: JOB_TIMEOUT_MS } },
+  }
+  const team = specialistTeam(database, specialist, background)
   return new Agent({
     id: 'shop-assistant',
     name: 'Operations agent',
@@ -2127,8 +2133,7 @@ export function shopAssistant(database: Db = getDb()) {
     workspace,
     // The background job helper, and the team when the owner talks to the operations agent itself.
     agents: async ({ requestContext }) => ({ [JOB_AGENT_KEY]: job, ...(await team(requestContext)) }),
-    // The job helper runs as a Mastra background task: the owner gets an answer at once and keeps chatting.
-    backgroundTasks: { tools: { [JOB_AGENT_KEY]: { enabled: true, timeoutMs: JOB_TIMEOUT_MS } } },
+    backgroundTasks: background,
     // The time now goes in as a note per call, so the instructions stay the same and the prompt cache holds.
     // A final budget guard last (Mastra's advice): very long chats drop their oldest messages instead of growing.
     inputProcessors: [

@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import {
   addToShopAssistantReply,
+  answerTask,
   assistantChatMessages,
   assistantJobEvents,
   assistantJobs,
@@ -843,6 +844,16 @@ export function aiRoutes({ db }: { db: Db }) {
 
   // The Tasks page: this teammate's background jobs from every chat, and the shop's routine runs.
   app.get('/tasks', async (c) => c.json(await teammateTasks(c.get('user').id)))
+
+  // Approve or Decline the change a background task waits on (a specialist's, on Tasks).
+  app.post(
+    '/tasks/:taskId/answer',
+    zValidator('json', z.object({ approved: z.boolean(), reason: z.string().trim().max(500).optional() })),
+    async (c) => {
+      const answered = await answerTask(c.get('user').id, c.req.param('taskId'), c.req.valid('json'))
+      return answered ? c.body(null, 204) : c.json({ error: 'Nothing waits on that task' }, 404)
+    },
+  )
 
   // A message sent while the reply is still being written: the running reply reads it at its next step.
   // 409 when nothing runs any more, so the chat sends it as a new message instead.

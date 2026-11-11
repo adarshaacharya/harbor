@@ -1,4 +1,5 @@
 import type { Agent, DelegationStartContext, DelegationStartResult } from '@mastra/core/agent'
+import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
 import type { RequestContext } from '@mastra/core/request-context'
 import { type AgentRow, aiLimitCached, currentShopId, type Db, specialistAgents } from '@omni/db'
 
@@ -24,11 +25,19 @@ const SPECIALIST_MAX_STEPS = 16
 export const specialistKeyOf = (id: string | undefined) =>
   id?.startsWith(SPECIALIST_ID_PREFIX) ? id.slice(SPECIALIST_ID_PREFIX.length) : undefined
 
+/** How long one background task for the team may run, like a background job. */
+const SPECIALIST_TIMEOUT_MS = 30 * 60_000
+
 /**
  * The team for one request, as Mastra subagents. Only the operations agent itself gets one: a chat with an agent
  * the owner made works alone. Agents are kept between requests until their row changes.
+ *
+ * Each specialist may also work in the background (a Task with its own card) when the operations agent asks for it
+ * on the call (`_background: { disposition: 'deferred' }`); by default it answers inline. Mastra reads which tools
+ * may go to the background from the lead's `backgroundTasks.tools`, which it keeps by reference, and our team comes
+ * from the database, so each specialist is added to that record as it joins. Recheck after a Mastra upgrade.
  */
-export function specialistTeam(database: Db, build: (row: AgentRow) => Agent) {
+export function specialistTeam(database: Db, build: (row: AgentRow) => Agent, background: AgentBackgroundConfig) {
   const built = new Map<string, { at: number; agent: Agent }>()
   return async (requestContext: RequestContext) => {
     if ((requestContext.get('agentKey') ?? 'assistant') !== 'assistant') return {}
@@ -41,7 +50,10 @@ export function specialistTeam(database: Db, build: (row: AgentRow) => Agent) {
         hit = { at, agent: build(row) }
         built.set(id, hit)
       }
-      team[specialistToolKey(row.key)] = hit.agent
+      const key = specialistToolKey(row.key)
+      team[key] = hit.agent
+      if (background.tools !== 'all' && background.tools && !background.tools[key])
+        background.tools[key] = { enabled: true, defaultDisposition: 'foreground', timeoutMs: SPECIALIST_TIMEOUT_MS }
     }
     return team
   }
@@ -53,7 +65,8 @@ export async function teamGuide(database: Db) {
   if (!team.length) return ''
   return [
     `Your team: ${team.map((a) => `${a.name} (agent-${specialistToolKey(a.key)}): ${a.job || 'no job written yet'}`).join('; ')}.`,
-    'When a request is clearly one of their jobs (a campaign or posts for Marketing, a stock check for Stock, a payments report for Money), hand it to that agent with the whole task in one prompt, then pass its answer on in a few words of your own; never redo its work. Quick questions and one or two changes you answer yourself. A task that spans two of them goes to each in turn. Only you hand out work, and nobody on the team talks to customers.',
+    'When a request is clearly one of their jobs (a campaign or posts for Marketing, a stock check for Stock, a payments report for Money), hand it to that agent with the whole task in one prompt, then pass its answer on in a few words of your own; never redo its work. This holds for big jobs too: a job that is clearly one agent’s (planning posts, a catalogue check, a money report) goes to that agent rather than to your own plan, and you do not ask the owner questions it can settle. Quick questions and one or two changes you answer yourself. A task that spans two of them goes to each in turn. Only you hand out work, and nobody on the team talks to customers.',
+    'A hand-off answers inline by default. For long work (planning many posts, going through the whole catalogue, a month of payments), send it to the background instead by adding _background: { disposition: "deferred" } to the call, with a short title on the prompt\'s first line (under 8 words; the owner sees it on Tasks). Then tell the owner in one line who is on it and that it shows on Tasks; when its answer comes back, sum it up. Changes it wants wait for the owner there.',
   ].join('\n')
 }
 

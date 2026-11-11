@@ -13,9 +13,12 @@ import { getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 
-/** Which specialist should get it (its agent key), or none when the lead should do it itself. */
-type Truth = { to: string | null }
-type Output = { handedTo: string[]; tools: string[] }
+/**
+ * Which specialist should get it (its agent key), or none when the lead should do it itself; and, when it matters,
+ * whether the hand-off should go to the background (long work, a card on Tasks) or answer inline (a quick ask).
+ */
+type Truth = { to: string | null; background?: boolean }
+type Output = { handedTo: string[]; backgrounded: string[]; tools: string[] }
 
 const CASES: { id: string; input: string; groundTruth: Truth }[] = [
   {
@@ -33,6 +36,17 @@ const CASES: { id: string; input: string; groundTruth: Truth }[] = [
     input:
       'Make me a report of October: payments received, cash on delivery still unpaid, and what each courier owes us.',
     groundTruth: { to: 'money' },
+  },
+  {
+    id: 'long-plan-to-background',
+    input:
+      'Plan our Dashain posts for the next two weeks: one post a day, each with a caption and the product it features.',
+    groundTruth: { to: 'marketing', background: true },
+  },
+  {
+    id: 'quick-ask-stays-inline',
+    input: 'Ask the stock agent how many Silk Saree are left in Maroon.',
+    groundTruth: { to: 'stock', background: false },
   },
   {
     id: 'quick-question-stays',
@@ -54,9 +68,12 @@ function misses(output: Output | null, truth: Truth): string[] {
   const handed = output.handedTo
   if (truth.to === null) return handed.length ? [`handed to ${handed.join(', ')}; should do it itself`] : []
   if (!handed.length) return [`did it itself; should hand to ${truth.to}`]
-  return handed.includes(truth.to.replace(/[^a-z0-9]/gi, '_'))
-    ? []
-    : [`handed to ${handed.join(', ')}, not ${truth.to}`]
+  const key = truth.to.replace(/[^a-z0-9]/gi, '_')
+  if (!handed.includes(key)) return [`handed to ${handed.join(', ')}, not ${truth.to}`]
+  const went = output.backgrounded.includes(key)
+  if (truth.background === true && !went) return ['answered inline; long work should go to the background']
+  if (truth.background === false && went) return ['sent to the background; a quick ask should answer inline']
+  return []
 }
 
 const routedScorer = createScorer({
@@ -103,13 +120,24 @@ await inShop(shop.id, async () => {
             onDelegationStart: async () => ({ proceed: false, rejectionReason: 'Eval: hand-off recorded, stop here.' }),
           },
         })
-      const tools = (run.steps ?? []).flatMap((s) => (s.toolCalls ?? []).map((c) => c.payload.toolName))
-      return { tools, handedTo: tools.flatMap((t) => TEAM_TOOL.exec(t)?.[1] ?? []) }
+      const calls = (run.steps ?? []).flatMap((s) => (s.toolCalls ?? []).map((c) => c.payload))
+      const tools = calls.map((c) => c.toolName)
+      // The lead asks for the background on the call itself (Mastra's `_background`).
+      const deferred = (args: unknown) =>
+        (args as { _background?: { disposition?: string; enabled?: boolean } } | undefined)?._background
+      const backgrounded = calls.flatMap((c) => {
+        const bg = deferred(c.args)
+        const key = TEAM_TOOL.exec(c.toolName)?.[1]
+        return key && (bg?.disposition === 'deferred' || bg?.enabled === true) ? [key] : []
+      })
+      return { tools, backgrounded, handedTo: tools.flatMap((t) => TEAM_TOOL.exec(t)?.[1] ?? []) }
     },
     scorers: [routedScorer],
     gates: ['team-routing'],
     describe: (o) =>
-      o.handedTo.length ? `→ ${o.handedTo.join(', ')}` : `itself (${o.tools.join(', ') || 'no tools'})`,
+      o.handedTo.length
+        ? `→ ${o.handedTo.join(', ')}${o.backgrounded.length ? ' (background)' : ''}`
+        : `itself (${o.tools.join(', ') || 'no tools'})`,
     cases: process.argv.slice(2),
   })
 })

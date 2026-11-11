@@ -578,6 +578,10 @@ export const tasksQuery = queryOptions({
   refetchInterval: (query) => (query.state.data?.some((t) => t.status === 'running') ? 4_000 : 30_000),
 })
 
+/** Approve or Decline the change a background task waits on. */
+export const answerTask = (taskId: string, answer: { approved: boolean; reason?: string }) =>
+  request<void>(`/ai/tasks/${taskId}/answer`, { method: 'POST', body: JSON.stringify(answer) })
+
 export const stopAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}/stop`, { method: 'POST' })
 
 /** A message sent while the reply is still being written: it reads it at its next step. 409 once it has finished. */

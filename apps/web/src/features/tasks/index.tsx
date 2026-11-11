@@ -4,17 +4,26 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { ArrowLeft, ArrowUpRight, ListChecks, Square } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
+import { toast } from 'sonner'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { StatusPill } from '@/components/agents/status-pill'
 import { Rich } from '@/components/rich-text'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAgents } from '@/features/agents/use-agents'
+import { Answers, Card } from '@/features/assistant/approvals'
 import { TOOL_LABEL } from '@/features/assistant/assistant-sheet'
 import { SharedFile } from '@/features/assistant/files'
 import { STEP_WORDS } from '@/features/assistant/jobs'
 import { useListKeys } from '@/hooks/use-list-keys'
-import { markRoutineRunSeen, markRoutineUpdatesSeen, stopAssistantJob, stopRoutineRun, tasksQuery } from '@/lib/api'
+import {
+  answerTask,
+  markRoutineRunSeen,
+  markRoutineUpdatesSeen,
+  stopAssistantJob,
+  stopRoutineRun,
+  tasksQuery,
+} from '@/lib/api'
 import { shortAgo } from '@/lib/short-ago'
 import { cn } from '@/lib/utils'
 
@@ -270,8 +279,13 @@ function TaskDetail({ task, agentName, onBack }: { task: TaskItem; agentName: st
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-[14.5px] font-semibold text-foreground">{task.title}</h2>
           <p className="truncate text-xs text-muted-foreground">
-            {agentName} · {task.kind === 'routine' ? 'from a routine' : 'handed off in your chat'} ·{' '}
-            {format(new Date(task.startedAt), 'd MMM, h:mm a')}
+            {agentName} ·{' '}
+            {task.kind === 'routine'
+              ? 'from a routine'
+              : task.kind === 'team'
+                ? 'asked by you in a chat'
+                : 'handed off in your chat'}{' '}
+            · {format(new Date(task.startedAt), 'd MMM, h:mm a')}
           </p>
         </div>
         <StatusPill status={task.status} />
@@ -312,14 +326,28 @@ function TaskDetail({ task, agentName, onBack }: { task: TaskItem; agentName: st
               </li>
             </ol>
           )}
-          {task.status === 'needs' && (
-            <div className="flex flex-col gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5">
-              <p className="font-medium text-foreground">{task.line ?? 'This needs your answer.'}</p>
-              <Button asChild size="sm" className="w-fit">
-                <Link to={task.from.href}>Answer it</Link>
-              </Button>
-            </div>
-          )}
+          {task.status === 'needs' &&
+            (task.approval && task.jobId ? (
+              // A specialist's change, answered here: the task carries on (or hears what to change).
+              <div className="flex flex-col gap-2.5 rounded-xl border border-warning/40 bg-card p-3.5">
+                <Card card={task.approval} />
+                <Answers
+                  id={task.jobId}
+                  onAnswer={({ approved, reason }) =>
+                    void answerTask(task.jobId ?? '', { approved, reason })
+                      .then(() => queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey }))
+                      .catch(() => toast.error('That change no longer waits. Refresh the page.'))
+                  }
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5">
+                <p className="font-medium text-foreground">{task.line ?? 'This needs your answer.'}</p>
+                <Button asChild size="sm" className="w-fit">
+                  <Link to={task.from.href}>Answer it</Link>
+                </Button>
+              </div>
+            ))}
           {!running && task.status !== 'needs' && task.line && !reportOpensWith(task) && (
             <p className={cn('text-[14px] font-medium text-foreground', task.problem && 'text-destructive')}>
               {task.line}

@@ -2,12 +2,13 @@ import { handleChatStream } from '@mastra/ai-sdk'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
+import type { BackgroundTask } from '@mastra/core/background-tasks'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
 import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStoreVNext } from '@mastra/pg'
-import { getAgentCached, getDb, inShop, requireShopId, routineRunsForTasks } from '@omni/db'
+import { getAgentCached, getDb, inShop, requireShopId, routineRunsForTasks, specialistAgents } from '@omni/db'
 import { env } from '@omni/env'
 import { type AssistantJob, type Channel, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
 import {
@@ -25,6 +26,7 @@ import {
 import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
+import { specialistToolKey } from './agents/specialists.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
 import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
@@ -815,6 +817,20 @@ const firstLine = (text: string | null | undefined) =>
     .map((l) => l.replace(/^[#*\-\s]+|\*\*/g, '').trim())
     .find(Boolean) ?? null
 
+/** A specialist's answer from its background task: the subagent's text. */
+const teamAnswer = (t: BackgroundTask) => String((t.result as { text?: string } | undefined)?.text ?? '').trim() || null
+
+/**
+ * The change a paused background task waits on: a specialist's change pauses its hand-off, and Mastra keeps the
+ * change (its tool and input) on the task, so the owner gets its card on Tasks.
+ */
+async function waitingChange(t: BackgroundTask) {
+  const pause = (t as { suspendPayload?: { requireToolApproval?: { toolName?: string; args?: unknown } } })
+    .suspendPayload?.requireToolApproval
+  if (!pause?.toolName) return undefined
+  return (await approvalCard(pause.toolName, pause.args).catch(() => null)) ?? { title: 'A change waits for your OK' }
+}
+
 /** Longer than any routine run takes: one still "running" after this was cut off. */
 const ROUTINE_RUN_STALE_MS = 3 * 60 * 60_000
 
@@ -840,45 +856,63 @@ export async function teammateTasks(userId: string): Promise<TaskItem[]> {
   const { tasks } = manager
     ? await manager.listTasks({ agentId: 'shop-assistant', fromDate: since, orderDirection: 'desc', perPage: 100 })
     : { tasks: [] }
-  const jobs: TaskItem[] = tasks.flatMap((t) => {
-    if (!t.toolName.includes(JOB_AGENT_KEY) || !t.resourceId?.startsWith(shop)) return []
-    const agentKey = t.resourceId.slice(shop.length)
-    const mine = `${t.resourceId}:chat:${userId}:`
-    if (!t.threadId?.startsWith(mine)) return []
-    const chatId = t.threadId.slice(mine.length)
-    const refused = jobRefused(t)
-    const status: TaskStatus = refused ? 'stopped' : jobStatus(t.status as AssistantJob['status'])
-    return [
-      {
-        id: `job:${t.id}`,
-        kind: 'job' as const,
-        title: jobTitle(t.args),
-        agentKey,
-        status,
-        // The start checks' reason is written for the agent; the owner gets its first part.
-        line: refused
-          ? `Not started: ${(refusalReason(t) || 'the job limit or AI budget').split(/[;.]/)[0]?.trim()}`
-          : t.status === 'completed'
-            ? jobResult(t)
-            : t.status === 'cancelled'
-              ? 'Stopped before it finished'
-              : (t.error?.message ?? null),
-        problem: !refused && (t.status === 'failed' || t.status === 'timed_out'),
-        startedAt: (t.startedAt ?? t.createdAt).toISOString(),
-        endedAt: t.completedAt?.toISOString() ?? null,
-        from:
-          chatId in FIXED_TITLES
-            ? { label: FIXED_TITLES[chatId] ?? 'Chat', href: '/assistant' }
-            : { label: 'Your chat', href: `/assistant/${chatId}` },
-        report: t.status === 'completed' && !refused ? jobReport(t) : null,
-        files: jobFiles(t),
-        steps: jobSteps(t),
-        chatId,
-        jobId: t.id,
-        toolCallId: t.toolCallId,
-      },
-    ]
-  })
+  // A hand-off to the team runs as `agent-team_<key>`: back to the agent it names.
+  const team = new Map((await specialistAgents(db)).map((a) => [`agent-${specialistToolKey(a.key)}`, a.key]))
+  const mine = (t: BackgroundTask) => {
+    if (!t.resourceId?.startsWith(shop) || !t.threadId) return null
+    const isJob = t.toolName.includes(JOB_AGENT_KEY)
+    const specialist = team.get(t.toolName)
+    if (!isJob && !specialist) return null
+    const chats = `${t.resourceId}:chat:${userId}:`
+    if (!t.threadId.startsWith(chats)) return null
+    return { chatId: t.threadId.slice(chats.length), specialist, lead: t.resourceId.slice(shop.length) }
+  }
+  const jobs: TaskItem[] = await Promise.all(
+    tasks.flatMap((t) => {
+      const who = mine(t)
+      if (!who) return []
+      const { chatId, specialist } = who
+      const refused = !specialist && jobRefused(t)
+      const status: TaskStatus = refused ? 'stopped' : jobStatus(t.status as AssistantJob['status'])
+      // A specialist's answer is its text; a job's is its report_job (shop-job.ts).
+      const text = specialist ? teamAnswer(t) : null
+      return [
+        (async (): Promise<TaskItem> => ({
+          id: `job:${t.id}`,
+          kind: specialist ? 'team' : 'job',
+          title: jobTitle(t.args),
+          agentKey: specialist ?? who.lead,
+          status,
+          // The start checks' reason is written for the agent; the owner gets its first part.
+          line: refused
+            ? `Not started: ${(refusalReason(t) || 'the job limit or AI budget').split(/[;.]/)[0]?.trim()}`
+            : t.status === 'completed'
+              ? specialist
+                ? firstLine(text)
+                : jobResult(t)
+              : t.status === 'cancelled'
+                ? 'Stopped before it finished'
+                : t.status === 'suspended'
+                  ? 'Waiting for your OK on a change'
+                  : (t.error?.message ?? null),
+          problem: !refused && (t.status === 'failed' || t.status === 'timed_out'),
+          startedAt: (t.startedAt ?? t.createdAt).toISOString(),
+          endedAt: t.completedAt?.toISOString() ?? null,
+          from:
+            chatId in FIXED_TITLES
+              ? { label: FIXED_TITLES[chatId] ?? 'Chat', href: '/assistant' }
+              : { label: 'Your chat', href: `/assistant/${chatId}` },
+          report: t.status === 'completed' && !refused ? (specialist ? text : jobReport(t)) : null,
+          files: jobFiles(t),
+          steps: jobSteps(t),
+          approval: t.status === 'suspended' ? await waitingChange(t) : undefined,
+          chatId,
+          jobId: t.id,
+          toolCallId: t.toolCallId,
+        }))(),
+      ]
+    }),
+  )
   // A run still "running" hours later was cut off with its worker (a restart): it isn't working any more.
   const stale = Date.now() - ROUTINE_RUN_STALE_MS
   const runs: TaskItem[] = (await routineRunsForTasks(db)).map((r) => {
@@ -914,6 +948,19 @@ export async function teammateTasks(userId: string): Promise<TaskItem[]> {
     }
   })
   return [...jobs, ...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+}
+
+/**
+ * The owner's answer to a change a background task waits on (a specialist's, paused on Tasks): Mastra resumes that
+ * task with it, and the specialist carries on (the change runs) or hears what to change. Only this teammate's own
+ * tasks, and only while one waits. False when there is nothing to answer.
+ */
+export async function answerTask(userId: string, taskId: string, answer: { approved: boolean; reason?: string }) {
+  const manager = getMastra().backgroundTaskManager
+  const task = (await teammateTasks(userId)).find((t) => t.jobId === taskId && t.status === 'needs')
+  if (!manager || !task) return false
+  await manager.resume(taskId, answer.approved ? { approved: true } : { approved: false, reason: answer.reason ?? '' })
+  return true
 }
 
 /** Stops a job, if it is one this teammate's chat started. */
