@@ -190,7 +190,9 @@ function TaskRow({
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">{task.title}</span>
           {task.unread && (
-            <span aria-label="Unread" className="size-1.5 shrink-0 self-center rounded-full bg-primary" />
+            <span className="size-1.5 shrink-0 self-center rounded-full bg-primary">
+              <span className="sr-only">Unread</span>
+            </span>
           )}
           <span className="shrink-0 text-[11px] text-faint-foreground tabular-nums">{shortAgo(task.startedAt)}</span>
         </span>
