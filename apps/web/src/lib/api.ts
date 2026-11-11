@@ -147,6 +147,7 @@ import type {
   SystemCheck,
   TablePage,
   TableQueryInput,
+  TaskItem,
   TeamMember,
   TelegramStatus,
   TestChat,
@@ -571,6 +572,13 @@ export const pinAssistantChat = (id: string, pinned: boolean) =>
   request<void>(`/ai/assistant/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ pinned }) })
 export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}`, { method: 'DELETE' })
 /** Ends the chat's reply on the server too: closing the stream alone doesn't stop the assistant. */
+/** The Tasks page: background jobs and routine runs, kept fresh while any is running. */
+export const tasksQuery = queryOptions({
+  queryKey: ['tasks'],
+  queryFn: () => request<TaskItem[]>('/ai/tasks'),
+  refetchInterval: (query) => (query.state.data?.some((t) => t.status === 'running') ? 4_000 : 30_000),
+})
+
 export const stopAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}/stop`, { method: 'POST' })
 
 /** A message sent while the reply is still being written: it reads it at its next step. 409 once it has finished. */

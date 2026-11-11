@@ -637,6 +637,44 @@ export type AssistantJob = {
   files: { name: string; url: string; image: boolean }[]
 }
 
+/** Where a piece of agent work stands on the Tasks page: waiting on the owner first, then running, then ended. */
+export const TASK_STATUSES = ['needs', 'running', 'done', 'stopped'] as const
+export type TaskStatus = (typeof TASK_STATUSES)[number]
+
+/**
+ * One piece of work the shop's agents did or are doing, for the Tasks page: a background job the teammate handed
+ * off in a chat, or a routine run.
+ */
+export type TaskItem = {
+  /** `job:<id>` or `run:<id>`. */
+  id: string
+  kind: 'job' | 'routine'
+  title: string
+  /** The agent doing it. */
+  agentKey: string
+  status: TaskStatus
+  /** One line: its result when ended, why it waits, or why it stopped. */
+  line: string | null
+  /** It went wrong (an error or time-out), not just stopped or skipped: the only kind shown in red. */
+  problem: boolean
+  startedAt: string
+  endedAt: string | null
+  /** Where it came from: the chat that handed it off, or the routine. */
+  from: { label: string; href: string }
+  /** The full report, when there is one. */
+  report: string | null
+  files: { name: string; url: string; image: boolean }[]
+  /** Steps it took, once known. */
+  steps: number
+  /** For Stop and live steps: the job's chat and id, or the routine run's. */
+  chatId?: string
+  jobId?: string
+  /** The hand-off in the chat, which its live steps name. */
+  toolCallId?: string
+  routineId?: string
+  runId?: string
+}
+
 const notificationWho = (n: NotificationItem) => (n.actor.type === 'ai' ? 'The AI' : (n.actor.name ?? 'A teammate'))
 /** "Ram Thapa's chat", or "a chat" for visitors who never gave a name. */
 const notificationChat = (n: NotificationItem) =>

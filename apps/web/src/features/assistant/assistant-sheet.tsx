@@ -2,14 +2,7 @@ import { useChat } from '@ai-sdk/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
-import {
-  differenceInCalendarDays,
-  differenceInMinutes,
-  format,
-  formatDistanceToNowStrict,
-  isToday,
-  isYesterday,
-} from 'date-fns'
+import { differenceInCalendarDays, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
 import {
   ArrowUp,
   ChevronDown,
@@ -65,6 +58,7 @@ import {
   stopAssistantChat,
   uploadAssistantFile,
 } from '@/lib/api'
+import { shortAgo } from '@/lib/short-ago'
 import { cn } from '@/lib/utils'
 import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
@@ -76,7 +70,7 @@ import { Greeting, Suggestions } from './start'
 import { TEAM_TOOL_PREFIX } from './team-card'
 import { useAskPanel } from './use-ask-panel'
 
-const TOOL_LABEL: Record<string, string> = {
+export const TOOL_LABEL: Record<string, string> = {
   'agent-shopJob': 'Background job',
   shopStats: 'Looked at sales and chats',
   findOrders: 'Looked up orders',
@@ -777,14 +771,6 @@ function groupOf(updatedAt: string) {
 }
 
 /** "5m", "3h", "2d": the row's time, short enough to sit beside the title. */
-function shortAgo(updatedAt: string) {
-  const minutes = differenceInMinutes(new Date(), new Date(updatedAt))
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return `${minutes}m`
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`
-  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`
-  return format(new Date(updatedAt), 'd MMM')
-}
 
 /** Past chats as a column beside the conversation, on the assistant page: pinned first, then by day. */
 export function ChatList({ current, onOpen, onNew }: ChatsProps) {

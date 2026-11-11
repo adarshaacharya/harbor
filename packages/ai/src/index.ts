@@ -7,9 +7,9 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStoreVNext } from '@mastra/pg'
-import { getAgentCached, getDb, inShop, requireShopId } from '@omni/db'
+import { getAgentCached, getDb, inShop, requireShopId, routineRunsForTasks } from '@omni/db'
 import { env } from '@omni/env'
-import { type AssistantJob, type Channel, declinedBecause } from '@omni/shared'
+import { type AssistantJob, type Channel, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
 import {
   type agentMemory,
   agentResource,
@@ -807,6 +807,112 @@ export async function assistantJobs(who: ChatOf): Promise<AssistantJob[]> {
       files: jobFiles(t),
     }))
     .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+}
+
+const firstLine = (text: string | null | undefined) =>
+  text
+    ?.split('\n')
+    .map((l) => l.replace(/^[#*\-\s]+|\*\*/g, '').trim())
+    .find(Boolean) ?? null
+
+/** Longer than any routine run takes: one still "running" after this was cut off. */
+const ROUTINE_RUN_STALE_MS = 3 * 60 * 60_000
+
+/** A job's state on the Tasks page. */
+const jobStatus = (status: AssistantJob['status']): TaskStatus =>
+  status === 'pending' || status === 'running'
+    ? 'running'
+    : status === 'suspended'
+      ? 'needs'
+      : status === 'completed'
+        ? 'done'
+        : 'stopped'
+
+/**
+ * The Tasks page: the background jobs this teammate handed off in any of their chats with the shop's agents, and the
+ * shop's routine runs, from the last week (plus anything still running or waiting on the owner).
+ */
+export async function teammateTasks(userId: string): Promise<TaskItem[]> {
+  const db = getDb()
+  const shop = `shop:${requireShopId()}:agent:`
+  const manager = getMastra().backgroundTaskManager
+  const since = new Date(Date.now() - 7 * 86_400_000)
+  const { tasks } = manager
+    ? await manager.listTasks({ agentId: 'shop-assistant', fromDate: since, orderDirection: 'desc', perPage: 100 })
+    : { tasks: [] }
+  const jobs: TaskItem[] = tasks.flatMap((t) => {
+    if (!t.toolName.includes(JOB_AGENT_KEY) || !t.resourceId?.startsWith(shop)) return []
+    const agentKey = t.resourceId.slice(shop.length)
+    const mine = `${t.resourceId}:chat:${userId}:`
+    if (!t.threadId?.startsWith(mine)) return []
+    const chatId = t.threadId.slice(mine.length)
+    const refused = jobRefused(t)
+    const status: TaskStatus = refused ? 'stopped' : jobStatus(t.status as AssistantJob['status'])
+    return [
+      {
+        id: `job:${t.id}`,
+        kind: 'job' as const,
+        title: jobTitle(t.args),
+        agentKey,
+        status,
+        // The start checks' reason is written for the agent; the owner gets its first part.
+        line: refused
+          ? `Not started: ${(refusalReason(t) || 'the job limit or AI budget').split(/[;.]/)[0]?.trim()}`
+          : t.status === 'completed'
+            ? jobResult(t)
+            : t.status === 'cancelled'
+              ? 'Stopped before it finished'
+              : (t.error?.message ?? null),
+        problem: !refused && (t.status === 'failed' || t.status === 'timed_out'),
+        startedAt: (t.startedAt ?? t.createdAt).toISOString(),
+        endedAt: t.completedAt?.toISOString() ?? null,
+        from:
+          chatId in FIXED_TITLES
+            ? { label: FIXED_TITLES[chatId] ?? 'Chat', href: '/assistant' }
+            : { label: 'Your chat', href: `/assistant/${chatId}` },
+        report: t.status === 'completed' && !refused ? jobReport(t) : null,
+        files: jobFiles(t),
+        steps: jobSteps(t),
+        chatId,
+        jobId: t.id,
+        toolCallId: t.toolCallId,
+      },
+    ]
+  })
+  // A run still "running" hours later was cut off with its worker (a restart): it isn't working any more.
+  const stale = Date.now() - ROUTINE_RUN_STALE_MS
+  const runs: TaskItem[] = (await routineRunsForTasks(db)).map((r) => {
+    const lost = r.status === 'running' && r.startedAt.getTime() < stale
+    const failed = lost || r.status === 'failed'
+    return {
+      id: `run:${r.id}`,
+      kind: 'routine',
+      title: r.name,
+      agentKey: r.agentKey,
+      status: failed
+        ? 'stopped'
+        : r.status === 'running'
+          ? 'running'
+          : r.outcome === 'needs_you' && !r.seenAt
+            ? 'needs'
+            : 'done',
+      line: lost
+        ? 'It didn’t finish'
+        : r.status === 'failed'
+          ? (r.error ?? 'It stopped with an error')
+          : firstLine(r.report),
+      problem: failed,
+      startedAt: r.startedAt.toISOString(),
+      endedAt: r.finishedAt?.toISOString() ?? null,
+      from: { label: 'Routine', href: `/routines/${r.routineId}` },
+      report: r.report || null,
+      files: [],
+      steps: 0,
+      routineId: r.routineId,
+      runId: r.id,
+    }
+  })
+  return [...jobs, ...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 
 /** Stops a job, if it is one this teammate's chat started. */

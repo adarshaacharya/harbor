@@ -317,3 +317,35 @@ export async function routineHealth(
     skipped: { total: reasons.reduce((n, r) => n + r.count, 0), reasons },
   }
 }
+
+/**
+ * Routine runs for the Tasks page: everything still running or waiting on an owner who hasn't looked yet, plus what ended in the last
+ * `days`, newest first. Skipped runs (nothing to do before the AI started) are left out.
+ */
+export async function routineRunsForTasks(db: Db, days = 7, limit = 100) {
+  const since = new Date(Date.now() - days * 86_400_000)
+  return db
+    .select({
+      id: routineRuns.id,
+      routineId: routineRuns.routineId,
+      name: routines.name,
+      agentKey: routines.agentKey,
+      status: routineRuns.status,
+      outcome: routineRuns.outcome,
+      report: routineRuns.report,
+      error: routineRuns.error,
+      startedAt: routineRuns.startedAt,
+      finishedAt: routineRuns.finishedAt,
+      seenAt: routineRuns.seenAt,
+    })
+    .from(routineRuns)
+    .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+    .where(
+      and(
+        sql`${routineRuns.status} <> 'skipped'`,
+        sql`(${routineRuns.startedAt} >= ${since} or ${routineRuns.status} = 'running' or (${routineRuns.outcome} = 'needs_you' and ${routineRuns.seenAt} is null))`,
+      ),
+    )
+    .orderBy(desc(routineRuns.startedAt))
+    .limit(limit)
+}

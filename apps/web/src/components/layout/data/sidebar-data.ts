@@ -4,6 +4,7 @@ import {
   ChartColumn,
   Images,
   Inbox,
+  ListChecks,
   Megaphone,
   MessageSquareText,
   Package,
@@ -23,6 +24,8 @@ export const sidebarData: SidebarData = {
         { title: 'Inbox', url: '/inbox', icon: Inbox },
         // The owner's own assistant (customers' chats are in Inbox).
         { title: 'Assistant', url: '/assistant', icon: MessageSquareText },
+        // What the agents are doing: background jobs and routine runs, live.
+        { title: 'Tasks', url: '/tasks', icon: ListChecks },
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },

@@ -22,6 +22,7 @@ import {
   stopShopAssistantChat,
   streamShopAssistantChat,
   streamTestReply,
+  teammateTasks,
   testEmbedder,
   testModel,
   testPhotoModel,
@@ -839,6 +840,9 @@ export function aiRoutes({ db }: { db: Db }) {
       }),
     })
   })
+
+  // The Tasks page: this teammate's background jobs from every chat, and the shop's routine runs.
+  app.get('/tasks', async (c) => c.json(await teammateTasks(c.get('user').id)))
 
   // A message sent while the reply is still being written: the running reply reads it at its next step.
   // 409 when nothing runs any more, so the chat sends it as a new message instead.

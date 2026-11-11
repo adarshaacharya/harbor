@@ -10,6 +10,7 @@ import {
   inboxesQuery,
   orderCountsQuery,
   routineUpdatesUnreadQuery,
+  tasksQuery,
 } from '@/lib/api'
 
 const CHANNEL_NAMES: Record<string, string> = {
@@ -19,22 +20,28 @@ const CHANNEL_NAMES: Record<string, string> = {
   email: 'Email',
 }
 
-/** Unread conversations next to Inbox, orders waiting for approval next to Orders, unread updates next to Routines. */
+/** Unread conversations next to Inbox, tasks waiting on the owner next to Tasks, orders waiting for approval next to Orders, unread updates next to Routines. */
 export function useNavBadges(): Record<string, number> {
   const { data: orderCounts } = useQuery(orderCountsQuery)
   const { data: conversationCounts } = useQuery(conversationCountsQuery('active'))
   const { data: updates } = useQuery(routineUpdatesUnreadQuery)
+  const { data: tasks = [] } = useQuery(tasksQuery)
   return {
+    '/tasks': tasks.filter((t) => t.status === 'needs').length,
     '/inbox': conversationCounts?.unread ?? 0,
     '/orders': orderCounts?.pending ?? 0,
     '/routines': updates?.unread ?? 0,
   }
 }
 
-/** Nav items with something happening right now: a live dot next to Agents while an agent is working. */
+/** Nav items with something happening right now: a live dot next to Agents while an agent is working, and next to Tasks while a task runs. */
 export function useNavLive(): Record<string, boolean> {
   const { data: agents } = useQuery({ ...agentsQuery, refetchInterval: 30_000 })
-  return { '/agents': Boolean(agents?.some((a) => a.working && !a.paused)) }
+  const { data: tasks = [] } = useQuery(tasksQuery)
+  return {
+    '/agents': Boolean(agents?.some((a) => a.working && !a.paused)),
+    '/tasks': tasks.some((t) => t.status === 'running'),
+  }
 }
 
 /** Where a nav section's data comes from, when it's outside the app: its logo, one line, and whether it's broken. */

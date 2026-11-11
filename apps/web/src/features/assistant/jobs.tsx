@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { SharedFile } from './files'
 
 /** Sandbox steps in words; the assistant's own tools come with its labels. */
-const STEP_WORDS: Record<string, string> = {
+export const STEP_WORDS: Record<string, string> = {
   mastra_workspace_execute_command: 'Running a script',
   mastra_workspace_write_file: 'Writing a file',
   mastra_workspace_read_file: 'Reading a file',
