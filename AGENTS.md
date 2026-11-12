@@ -34,6 +34,12 @@ We're building an e-commerce agent harness and a full agentic application on it:
 - Don't reinvent the wheel, always use existing third party packages if possible from (npm to mastra and all the other packages), so always search the web before building your own.
 - Say plainly what was and wasn't tested.
 
+## Tests
+
+- Never write unit tests after you write code.
+- Highly prefer E2E tests as the sole testing mechanism. Use them to verify complex features work. At the end of E2E tests, produce a verifiable and repeatable artifact.
+- If you must test a system in isolation, first write down all the ways it could fail, then write the code.
+
 ## Ask first
 
 - Committing or pushing, and anything destructive to data, migrations or git history.
@@ -70,6 +76,7 @@ Shop owners read the UI. Write the fewest plain words that do the job.
 
 - One line, not a paragraph; cut explanations of how it works.
 - Don't state the obvious or repeat the heading.
+- Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
 - No technical terms or vendor names (Mastra, embeddings, tokens, TypeSafe) unless the owner must act on them, like a "Get a key" link.
 - Name things by what they do for the shop: "Writing", "Decisions", "Search".
 - Say what happens, not why: "Optional. Very cheap; without it, AI costs more."
