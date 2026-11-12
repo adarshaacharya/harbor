@@ -1,0 +1,109 @@
+import type { TracingContext } from '@mastra/core/observability'
+import { RequestContext } from '@mastra/core/request-context'
+import { getDb } from '@omni/db'
+import type { Channel } from '@omni/shared'
+import { latestMessage, syncChat } from './chat-memory.ts'
+import type { GoalDecision, GoalStep } from './goal-tools.ts'
+import { getMastra } from './index.ts'
+import { recordPlaybookRuns } from './playbooks.ts'
+import type { AgentContext, ReplyCards, ReplyPhotos } from './tools.ts'
+
+export type ReplyInput = AgentContext & {
+  channel?: Channel
+  /**
+   * Background for this run only, never saved to the chat's memory: e.g. that the customer has not replied
+   * since the last message, or that a goal is due.
+   */
+  note?: string
+  /** Set for a goal step: the goal the AI works on (see goal-tools.ts). */
+  goal?: GoalStep
+  /** Set when passing on a teammate's answer to a question the AI asked. */
+  ownerAnswer?: { question: string; answer: string }
+  /** The workflow step this reply runs in (a follow-up's), so its trace nests under the step. */
+  tracingContext?: TracingContext
+}
+
+/**
+ * Runs the sales agent on the chat. Its memory is a Mastra thread per conversation with Observational Memory,
+ * brought up to date from our messages table first, so replies a teammate sent and messages that arrived while
+ * the AI was off are part of what it remembers. `memoryMessageId` is the id the reply has in that thread; store
+ * the sent message under it so both stores share one id.
+ */
+export async function generateReply({
+  conversationId,
+  contactId,
+  channel,
+  note,
+  goal,
+  ownerAnswer,
+  tracingContext,
+}: ReplyInput) {
+  const agent = getMastra().getAgentById('sales-agent')
+  const memory = await agent.getMemory()
+  if (!memory) throw new Error('The sales agent has no memory configured')
+  const db = getDb()
+  await syncChat(db, memory, conversationId, contactId)
+
+  const requestContext = new RequestContext<
+    AgentContext & {
+      channel?: Channel
+      photos: ReplyPhotos
+      cards: ReplyCards
+      goal?: GoalStep
+      goalDecision?: GoalDecision
+      chatGoals?: unknown
+      ownerAnswer?: { question: string; answer: string }
+      withMemory: boolean
+    }
+  >()
+  requestContext.set('conversationId', conversationId)
+  requestContext.set('contactId', contactId)
+  requestContext.set('withMemory', true)
+  if (channel) requestContext.set('channel', channel)
+  if (goal) requestContext.set('goal', goal)
+  if (ownerAnswer) requestContext.set('ownerAnswer', ownerAnswer)
+  const photos: ReplyPhotos = []
+  requestContext.set('photos', photos)
+  const cards: ReplyCards = {}
+  requestContext.set('cards', cards)
+
+  // The newest message as input: it is already in the thread under the same id, so it is not stored twice.
+  const latest = await latestMessage(db, conversationId)
+  const result = await agent.generate(latest ? [latest] : [], {
+    requestContext,
+    memory: { thread: conversationId, resource: contactId },
+    ...(note ? { context: [{ role: 'user' as const, content: note }] } : {}),
+    tracingContext,
+  })
+  await recordPlaybookRuns(db, conversationId, result.steps)
+  // A guardrail stopped the reply after one fix: nothing goes to the customer, the caller hands over.
+  if (result.tripwire) {
+    return {
+      text: '',
+      photos: [],
+      cards: {},
+      traceId: result.traceId,
+      blocked: result.tripwire.reason,
+      // Stopped for repeating itself rather than for a wrong price or promise.
+      stuck: result.tripwire.processorId === 'loop-guard',
+      goalDecision: undefined,
+      memoryMessageId: undefined,
+    }
+  }
+  // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
+  // should get only the final answer: the last step that produced text.
+  const finalText = result.steps
+    .map((step) => step.text?.trim())
+    .filter(Boolean)
+    .at(-1)
+  return {
+    text: finalText ?? result.text.trim(),
+    photos,
+    cards,
+    traceId: result.traceId,
+    blocked: undefined,
+    stuck: false,
+    goalDecision: requestContext.get('goalDecision'),
+    memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
+  }
+}

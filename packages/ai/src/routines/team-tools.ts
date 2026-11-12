@@ -10,13 +10,13 @@ import {
   notifyUsers,
   orders,
   sql,
-  startGoal,
   users,
   vectorLiteral,
 } from '@omni/db'
 import type { RoutineRunItem } from '@omni/shared'
 import { z } from 'zod'
 import { embedQuery } from '../embeddings.ts'
+import { beginFollowUp } from '../follow-ups/run.ts'
 
 type Action = RoutineRunItem['actions'][number]
 type Ctx = { requestContext?: { get(key: string): unknown } }
@@ -187,7 +187,7 @@ const startFollowUp = createTool({
       .from(goals)
       .where(and(eq(goals.conversationId, conversationId), eq(goals.status, 'active')))
     if (running) return { ok: false, error: 'A goal is already running in this chat' }
-    await startGoal(db, {
+    await beginFollowUp({
       kind: 'custom',
       objective,
       conversationId,

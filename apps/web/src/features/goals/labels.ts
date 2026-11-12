@@ -9,6 +9,7 @@ const KIND_LABEL: Record<GoalItem['kind'], string> = {
   win_back: 'Quiet lead',
   after_delivery: 'After delivery',
   routine: 'Follow-up',
+  nudge: 'Planned nudge',
 }
 
 /** What started it: the follow-up routine's name, or the kind for older goals. */

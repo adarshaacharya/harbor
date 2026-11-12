@@ -1,6 +1,7 @@
 import { createTool } from '@mastra/core/tools'
-import { and, askOwner, endGoal, eq, getDb, goals, searchProducts } from '@omni/db'
+import { and, askOwner, eq, getDb, goals, searchProducts } from '@omni/db'
 import { z } from 'zod'
+import { endFollowUp } from './follow-ups/run.ts'
 import { restockRoutine, startRequestFollowUp, startRestockFollowUp } from './routines/follow-up.ts'
 
 type ToolContext = { requestContext?: { get(key: string): unknown; set(key: string, value: unknown): void } }
@@ -72,7 +73,7 @@ export const goalDoneTool = createTool({
     const target = listed[(goal ?? 1) - 1]
     if (!target) return { ok: false, error: 'No such goal in this chat' }
     if (isTest(context)) return { ok: true }
-    await endGoal(getDb(), target.id, 'done', outcome)
+    await endFollowUp(target.id, { status: 'done', outcome })
     return { ok: true }
   },
 })

@@ -306,15 +306,16 @@ function runNote(requestContext: RequestContext) {
         .filter(Boolean)
         .join('\n')
     : ''
-  const followUp = requestContext.get('followUp') as string | undefined
-  const followUpRules = followUp
-    ? `FOLLOW-UP: the customer has not replied since the last business message. You planned this nudge about: ${followUp}. Write ONE short, warm message that makes it easy to continue (no pressure, no repeating everything). Reply with exactly SKIP only if the customer clearly declined, asked not to be contacted, or the matter is already settled; "I'll think about it" or silence is exactly when to nudge. The last user turn is a note about the silence, not the customer's words.`
-    : ''
   const goal = requestContext.get('goal') as GoalStep | undefined
   const ownerAnswer = requestContext.get('ownerAnswer') as { question: string; answer: string } | undefined
   const goalRules = goal
     ? [
         `GOAL STEP: you are working on this goal on your own, not answering a new message: "${goal.objective}". This would be message ${goal.attempt} of at most ${goal.maxAttempts}. The last user turn is a note about the goal, not the customer's words.`,
+        ...(goal.kind === 'nudge'
+          ? [
+              'You planned this nudge yourself because the customer went quiet. Silence or "I\'ll think about it" is exactly when to nudge: one warm message that makes it easy to continue. Skip it (goal-done) only if they declined, asked not to be contacted, or it is already settled.',
+            ]
+          : []),
         'Read the chat. If the goal says when it applies (for example only cash on delivery orders, or only people who never ordered), check that first with your tools (check-orders shows how they pay and whether it is paid): if it does not apply, call goal-give-up saying why. Then do exactly one of these:',
         '- Write ONE short, warm message to the customer that moves the goal forward (use your tools, e.g. send-payment-link, check-orders, search-products). No pressure and no repeating everything.',
         '- Call goal-done if it is already reached or no longer needed (paid, chose cash on delivery, cancelled, bought elsewhere).',
@@ -324,7 +325,6 @@ function runNote(requestContext: RequestContext) {
     : ''
   return [
     commentRules,
-    followUpRules,
     goalRules,
     ownerAnswer
       ? `THE TEAM ANSWERED: you asked the team "${ownerAnswer.question}" and they answered: "${ownerAnswer.answer}". Pass this on to the customer in your own words, in their language, and carry on from there (e.g. offer to place the order). Do not say it came from a system. The last user turn is a note about this, not the customer's words.`

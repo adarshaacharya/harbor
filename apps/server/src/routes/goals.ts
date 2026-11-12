@@ -1,12 +1,11 @@
 import { zValidator } from '@hono/zod-validator'
-import { explainTrace } from '@omni/ai'
+import { beginFollowUp, endFollowUp, explainTrace } from '@omni/ai'
 import {
   and,
   contacts,
   conversations,
   type Db,
   desc,
-  endGoal,
   eq,
   goalEvents,
   goals,
@@ -15,7 +14,6 @@ import {
   orders,
   routines,
   sql,
-  startGoal,
 } from '@omni/db'
 import { createGoalBody, type GoalEventItem, type GoalItem, type GoalStatus } from '@omni/shared'
 import { Hono } from 'hono'
@@ -166,7 +164,7 @@ export function goalRoutes({ db }: { db: Db }) {
       .from(conversations)
       .where(eq(conversations.id, conversationId))
     if (!conversation) return c.json({ error: 'Conversation not found' }, 404)
-    const goal = await startGoal(db, {
+    const goal = await beginFollowUp({
       kind: 'custom',
       objective,
       conversationId,
@@ -183,7 +181,10 @@ export function goalRoutes({ db }: { db: Db }) {
 
   app.post('/:id/stop', async (c) => {
     if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
-    const ended = await endGoal(db, c.req.param('id'), 'cancelled', `Stopped by ${c.get('user').name}`)
+    const ended = await endFollowUp(c.req.param('id'), {
+      status: 'cancelled',
+      outcome: `Stopped by ${c.get('user').name}`,
+    })
     return ended ? c.json({ ok: true }) : c.json({ error: 'This goal already ended' }, 409)
   })
 

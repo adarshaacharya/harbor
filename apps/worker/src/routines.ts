@@ -1,4 +1,4 @@
-import { installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules } from '@omni/ai'
+import { followUpsOnEvent, installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules } from '@omni/ai'
 import { telegram, toTelegramHtml } from '@omni/channels'
 import { activeStore } from '@omni/connectors'
 import {
@@ -156,6 +156,10 @@ async function routeEvents(db: Db, boss: PgBoss) {
       // The shop's webhooks that want it; one failing never holds up its routines.
       await inShop(event.shopId, () => fanOutToWebhooks(db, boss, event)).catch((err) =>
         log.error('[webhooks] fan out', err instanceof Error ? err.message : err),
+      )
+      // Follow-ups it settles (their order was paid, cancelled or went out) end now, not at the next sweep.
+      await inShop(event.shopId, () => followUpsOnEvent(event)).catch((err) =>
+        log.error('[follow-up] on event', err instanceof Error ? err.message : err),
       )
       const matching = await inShop(event.shopId, () => routinesForEvent(db, event.type))
       for (const { id } of matching) {

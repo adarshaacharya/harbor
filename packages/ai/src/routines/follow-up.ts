@@ -1,5 +1,6 @@
-import { and, eq, getDb, goals, gt, routineRuns, routines, shopEvents, sql, startGoal } from '@omni/db'
+import { and, eq, getDb, goals, gt, routineRuns, routines, shopEvents, sql } from '@omni/db'
 import { type FollowUpCondition, type FollowUpStop, isOrderEvent, type RoutineEvent } from '@omni/shared'
+import { beginFollowUp } from '../follow-ups/run.ts'
 
 type Routine = typeof routines.$inferSelect
 
@@ -199,7 +200,7 @@ export async function startFollowUp(
   // When the job applies and when else to stop are its own words, judged by the AI at each step.
   const stops = new Set<FollowUpStop>([...plan.stopWhen, ...(subject.order ? autoStops(subject.order) : [])])
   const first = new Date(Date.now() + plan.firstAfterHours * HOUR)
-  const goal = await startGoal(db, {
+  const goal = await beginFollowUp({
     kind: 'routine',
     routineId: routine.id,
     objective: fillObjective(routine.instructions, {
@@ -254,7 +255,7 @@ export async function startRequestFollowUp(input: {
   const routine = await requestRoutine(input.belowPrice === undefined ? 'restock.requested' : 'price.requested')
   const plan = routine?.followUp
   if (!routine || !plan) return false
-  const goal = await startGoal(getDb(), {
+  const goal = await beginFollowUp({
     kind: 'routine',
     routineId: routine.id,
     objective: fillObjective(routine.instructions, { product: input.product }),

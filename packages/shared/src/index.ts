@@ -2465,8 +2465,6 @@ export const paymentProviderBody = z.object({
   credentials: z.record(z.string(), z.string().trim().min(1).max(300)).optional(),
 })
 
-export type FollowUpItem = { id: string; dueAt: string; reason: string }
-
 export type Playbook = {
   id: string
   name: string
@@ -3063,6 +3061,8 @@ export const GOAL_KINDS = [
   'after_delivery',
   /** Started by a follow-up routine; the older kinds above come from before routines. */
   'routine',
+  /** One nudge the AI planned in a chat (schedule-follow-up), called off if the customer writes first. */
+  'nudge',
 ] as const
 export type GoalKind = (typeof GOAL_KINDS)[number]
 export const GOAL_STATUSES = ['active', 'done', 'failed', 'cancelled'] as const

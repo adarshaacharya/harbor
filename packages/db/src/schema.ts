@@ -1070,24 +1070,6 @@ export const paymentAttempts = pgTable(
   ],
 )
 
-/** A nudge the AI scheduled for a customer who went quiet. Skipped if they reply first. */
-export const followUps = pgTable(
-  'follow_ups',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    shopId: shopId(),
-    conversationId: uuid('conversation_id')
-      .notNull()
-      .references(() => conversations.id, { onDelete: 'cascade' }),
-    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
-    reason: text('reason').notNull(),
-    status: text('status').$type<'scheduled' | 'sent' | 'skipped' | 'canceled'>().notNull().default('scheduled'),
-    note: text('note'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex('follow_ups_one_scheduled_uq').on(t.conversationId).where(sql`${t.status} = 'scheduled'`)],
-)
-
 /** Plain-language procedures the AI follows when a chat matches their "when". */
 export const playbooks = pgTable('playbooks', {
   id: uuid('id').primaryKey().defaultRandom(),

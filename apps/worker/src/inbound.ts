@@ -1,4 +1,4 @@
-import { decideOnMessage, readPhoto, transcribe } from '@omni/ai'
+import { decideOnMessage, followUpsOnReply, readPhoto, transcribe } from '@omni/ai'
 import type { ChannelAdapter, InboundMessage } from '@omni/channels'
 import {
   aiOn,
@@ -101,6 +101,10 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   // A bare STOP/START only changes broadcast consent; the AI does not answer it.
   const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
   if (stored) {
+    // Follow-ups that stop when the customer writes back end now, before the AI answers.
+    await followUpsOnReply(stored.conversationId).catch((err) =>
+      log.error('[follow-up] on reply', err instanceof Error ? err.message : err),
+    )
     await notePaymentPhotos(db, stored, attachments).catch((err) =>
       log.warn('[photos] payment note failed:', err instanceof Error ? err.message : err),
     )

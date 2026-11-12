@@ -925,6 +925,13 @@
       "when": 1794466074724,
       "tag": "0131_perfect_tigra",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1794477958295,
+      "tag": "0132_heavy_blade",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,6 @@ import {
   type Db,
   desc,
   eq,
-  followUps,
   getAgent,
   ilike,
   inArray,
@@ -33,7 +32,6 @@ import {
   type ConversationListItem,
   conversationFilters,
   conversationHandlerBody,
-  type FollowUpItem,
   type MessageItem,
   noteForAiBody,
   renderTemplate,
@@ -554,23 +552,6 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const explained = await explainTrace(message.traceId)
     if (!explained) return c.json({ error: 'The trace is no longer available' }, 404)
     return c.json(explained)
-  })
-
-  app.get('/conversations/:id/follow-up', async (c) => {
-    const [row] = await db
-      .select({ id: followUps.id, dueAt: followUps.dueAt, reason: followUps.reason })
-      .from(followUps)
-      .where(and(eq(followUps.conversationId, c.req.param('id')), eq(followUps.status, 'scheduled')))
-    return c.json(row ? ({ ...row, dueAt: row.dueAt.toISOString() } satisfies FollowUpItem) : null)
-  })
-
-  app.delete('/conversations/:id/follow-up', async (c) => {
-    if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
-    await db
-      .update(followUps)
-      .set({ status: 'canceled', note: `Canceled by ${c.get('user').name}` })
-      .where(and(eq(followUps.conversationId, c.req.param('id')), eq(followUps.status, 'scheduled')))
-    return c.json({ ok: true })
   })
 
   app.get('/users', async (c) => {

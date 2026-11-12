@@ -72,7 +72,6 @@ import type {
   catalogSettingsBody,
   connectorSettingsBody,
   conversationHandlerBody,
-  FollowUpItem,
   FulfillOrderBody,
   GoalItem,
   ImportContactsBody,
@@ -946,16 +945,6 @@ export const deletePaymentMethod = (id: string) =>
 
 export const sendPaymentLink = (orderId: string) =>
   request<{ url: string | null; sent: boolean }>(`/orders/${orderId}/payment-link`, { method: 'POST' })
-
-export const followUpQuery = (conversationId: string) =>
-  queryOptions({
-    queryKey: ['follow-up', conversationId],
-    queryFn: () => request<FollowUpItem | null>(`/conversations/${conversationId}/follow-up`),
-    refetchInterval: LIVE_INTERVAL_MS,
-  })
-
-export const cancelFollowUp = (conversationId: string) =>
-  request<{ ok: true }>(`/conversations/${conversationId}/follow-up`, { method: 'DELETE' })
 
 export const playbooksQuery = queryOptions({
   queryKey: ['playbooks'],

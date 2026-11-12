@@ -55,8 +55,6 @@ import { cleanOldChanges } from './changes.ts'
 import { processChatEvent } from './chat-events.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
-import { startFollowUps } from './follow-ups.ts'
-import { startGoals } from './goals.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
 import { startLogCleanup } from './log-cleanup.ts'
@@ -154,11 +152,14 @@ await boss.work<CatalogPushJob>(QUEUES.catalogPush, async ([job]) => {
   if (job) await inShop(job.data.shopId, () => pushOrder(db, job.data))
 })
 await getMastra().startWorkers()
+// Workflow runs a restart cut off mid-step carry on: follow-ups (their message steps never send twice) and routine
+// fires. Runs another process still owns are left to it.
+void getMastra()
+  .restartAllActiveWorkflowRuns()
+  .catch((err) => log.warn('[workflows] cut-off runs not carried on:', err.message))
 await prepareRoutines(db)
 
 const stopEmail = startEmailPolling(db, boss)
-const stopFollowUps = startFollowUps(db, boss)
-const stopGoals = startGoals(db, boss)
 const stopEmbeddings = startEmbeddings(db)
 const stopInsights = startInsights(db)
 const stopTelegram = startTelegram(db, boss)
@@ -195,8 +196,6 @@ void recoverAssistantRuns(['telegram'])
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     stopEmail()
-    stopFollowUps()
-    stopGoals()
     stopEmbeddings()
     stopInsights()
     stopTelegram()

@@ -18,12 +18,12 @@ import {
   conversations,
   type Db,
   eq,
-  followUps,
   getAiSettings,
   getDb,
   getPermissions,
   getProduct,
   getWorkspace,
+  goals,
   ilike,
   inArray,
   isNull,
@@ -68,6 +68,7 @@ import {
 import { publicLink } from '@omni/storage'
 import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
+import { beginFollowUp, endFollowUp } from './follow-ups/run.ts'
 import { searchPastChats } from './memory.ts'
 import { closeReturn } from './returns.ts'
 
@@ -831,7 +832,7 @@ export const scheduleFollowUpTool = createTool({
   outputValidation: 'warn',
   description:
     'Plan one short nudge if the customer does not reply, e.g. after sending a payment link or when they went quiet ' +
-    'while choosing. It is cancelled automatically if they write first. Calling again replaces the planned one.',
+    'while choosing. It is called off automatically if they write first. Calling again replaces the planned one.',
   inputSchema: z.object({
     inHours: z.number().min(1).max(72).describe('Hours from now, e.g. 4 for later today, 20 for tomorrow'),
     reason: z.string().min(3).max(200).describe('What to follow up about, e.g. "payment for order #1004"'),
@@ -842,12 +843,13 @@ export const scheduleFollowUpTool = createTool({
     const conversationId = conversationIdFrom(context)
     const db = getDb()
     const [conversation] = await db
-      .select({ windowExpiresAt: conversations.windowExpiresAt })
+      .select({ contactId: conversations.contactId, windowExpiresAt: conversations.windowExpiresAt })
       .from(conversations)
       .where(eq(conversations.id, conversationId))
+    if (!conversation) return { ok: false, error: 'Not in a customer chat' }
     let dueAt = new Date(Date.now() + inHours * 3_600_000)
     // On WhatsApp, Instagram and Messenger a nudge must go out while the 24-hour window is open.
-    const closes = conversation?.windowExpiresAt
+    const closes = conversation.windowExpiresAt
     if (closes) {
       const latest = new Date(closes.getTime() - 15 * 60_000)
       if (latest.getTime() < Date.now() + 30 * 60_000) {
@@ -857,19 +859,34 @@ export const scheduleFollowUpTool = createTool({
     }
     const [{ nudges = 0 } = {}] = await db
       .execute<{ nudges: number }>(sql`
-      select count(*)::int as nudges from follow_ups f
-      where f.conversation_id = ${conversationId} and f.status = 'sent'
-        and f.created_at > coalesce((select max(m.created_at) from messages m
+      select count(*)::int as nudges from goals g
+      where g.conversation_id = ${conversationId} and g.kind = 'nudge' and g.attempts > 0
+        and g.created_at > coalesce((select max(m.created_at) from messages m
           where m.conversation_id = ${conversationId} and m.direction = 'inbound'), 'epoch')`)
       .then((r) => r.rows)
     if (nudges >= MAX_UNANSWERED_NUDGES) {
       return { ok: false, error: 'Already followed up twice without a reply; wait for the customer' }
     }
-    await db
-      .update(followUps)
-      .set({ status: 'canceled', note: 'Replaced by a newer follow-up' })
-      .where(and(eq(followUps.conversationId, conversationId), eq(followUps.status, 'scheduled')))
-    await db.insert(followUps).values({ conversationId, dueAt, reason })
+    const planned = await db
+      .select({ id: goals.id })
+      .from(goals)
+      .where(and(eq(goals.conversationId, conversationId), eq(goals.kind, 'nudge'), eq(goals.status, 'active')))
+    for (const { id } of planned) {
+      await endFollowUp(id, { status: 'cancelled', outcome: 'Replaced by a newer follow-up' })
+    }
+    // One message, called off if they write first; a nudge that can't go out in a day isn't worth sending late.
+    await beginFollowUp({
+      kind: 'nudge',
+      objective: reason,
+      conversationId,
+      contactId: conversation.contactId,
+      stopWhen: ['replied'],
+      nextCheckAt: dueAt,
+      maxAttempts: 1,
+      gapHours: 4,
+      deadlineAt: new Date(dueAt.getTime() + 24 * 3_600_000),
+      createdBy: 'ai',
+    })
     await logAiActivity(db, {
       conversationId,
       kind: 'follow_up',

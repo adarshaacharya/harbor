@@ -9,6 +9,8 @@ export const triageJevWorkflow = createWorkflow({
   id: 'triage-jev',
   inputSchema: triageInput,
   outputSchema: triageResult,
+  // Eval runs: one cut off by a restart is not run again on its own (it calls a paid model).
+  options: { autoRestartActiveRuns: false },
 })
   .then(
     createStep({
@@ -28,6 +30,8 @@ export const triageChatModelWorkflow = createWorkflow({
   id: 'triage-chat-model',
   inputSchema: triageInput,
   outputSchema: triageResult,
+  // Eval runs: one cut off by a restart is not run again on its own (it calls a paid model).
+  options: { autoRestartActiveRuns: false },
 })
   .then(
     createStep({
