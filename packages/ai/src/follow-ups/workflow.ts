@@ -110,8 +110,9 @@ const nudgeStep = createStep({
         })
         const { goalDecision: decision, traceId } = result
         const text = result.text.trim()
-        // Done with a message (a last reminder, a thank-you) sends it first, then ends.
-        if (decision?.type === 'done' && !text)
+        // Done with a message (a last reminder, a thank-you) sends it first, then ends. A nudge that is no longer
+        // needed sends nothing: the customer said no or settled it, and anything more would be unasked for.
+        if (decision?.type === 'done' && (!text || goal.kind === 'nudge'))
           return { type: 'end', status: 'done', outcome: decision.outcome, traceId }
         if (decision?.type === 'give_up') return { type: 'end', status: 'failed', outcome: decision.reason, traceId }
         if (decision?.type === 'wait') return { ...later(decision.hours * HOUR, decision.reason), traceId }
