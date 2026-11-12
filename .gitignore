@@ -11,8 +11,8 @@ dist
 .astro
 
 # Local research (not part of the code)
-reports/
-research_notes/
+/reports/
+/research_notes/
 
 # Large agent skill (43 MB of assets): restore with `npx skills experimental_install` (skills-lock.json)
 .agents/skills/design-taste-frontend/
