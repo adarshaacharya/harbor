@@ -58,6 +58,7 @@ import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import { paymentOptions } from '@omni/payments/service'
 import {
+  addressGaps,
   describePaymentMethod,
   formatMoney,
   type HandoverKind,
@@ -433,6 +434,8 @@ export const placeOrderTool = createTool({
     status: z.string().optional(),
     total: z.string().optional(),
     replacedPendingOrder: z.boolean().optional(),
+    /** What the courier may need that the address lacks: ask for it (or a location pin) and fix it with change-order. */
+    addressMissing: z.array(z.string()).optional(),
   }),
   execute: async (input, context) => {
     if (isTest(context)) return { ok: true, orderNumber: 0, status: 'test run: not saved' }
@@ -499,6 +502,7 @@ export const placeOrderTool = createTool({
         status: 'awaiting approval by the team',
         total: formatMoney(order.total, order.currency),
         replacedPendingOrder: order.updated,
+        addressMissing: orNone(addressGaps(input.address, input.city, (await getWorkspace(db)).country)),
       }
     } catch (err) {
       if (err instanceof OrderError) return { ok: false, error: err.message }
@@ -608,10 +612,15 @@ const orderStatusText = {
 } as const
 
 /** An order as the customer may hear it: no phone, and only the town of the address. */
+/** An empty list reads as nothing to say. */
+const orNone = <T>(list: T[]) => (list.length ? list : undefined)
+
 const orderView = z.object({
   orderNumber: z.number(),
   /** The customer confirmed the delivery details in chat (delivery-confirmed). */
   customerConfirmed: z.boolean().optional(),
+  /** What the courier may need that the address lacks, for an order not yet sent: ask for it, or a location pin. */
+  addressMissing: z.array(z.string()).optional(),
   status: z.string(),
   items: z.array(z.string()),
   total: z.string(),
@@ -631,7 +640,10 @@ const orderView = z.object({
   source: z.string().optional(),
 })
 
-const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer<typeof orderView> => ({
+const forCustomer = (
+  o: Awaited<ReturnType<typeof listOrders>>[number],
+  country: string | null,
+): z.infer<typeof orderView> => ({
   orderNumber: o.number,
   status: o.returnedAt
     ? `sent, but came back undelivered${o.returnReason ? ` (${o.returnReason})` : ''}`
@@ -658,6 +670,8 @@ const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer
       : null,
   cancelReason: o.cancelReason,
   customerConfirmed: Boolean(o.customerConfirmedAt),
+  addressMissing:
+    o.status === 'pending' || o.status === 'confirmed' ? orNone(addressGaps(o.address, o.city, country)) : undefined,
 })
 
 export const checkOrdersTool = createTool({
@@ -674,7 +688,8 @@ export const checkOrdersTool = createTool({
       conversationId: conversationIdFrom(context),
       contactId: fromContext(context, 'contactId'),
     })
-    return { orders: found.map(forCustomer) }
+    const { country } = await getWorkspace(getDb())
+    return { orders: found.map((o) => forCustomer(o, country)) }
   },
 })
 
@@ -710,7 +725,9 @@ export const findOrderTool = createTool({
     if (check.result === 'opened-elsewhere') return { found: true, order: check.view }
     if (check.result === 'opened') {
       const [order] = await listOrders(db, { ids: [check.orderId] })
-      return order ? { found: true, order: forCustomer(order) } : { found: false }
+      return order
+        ? { found: true, order: forCustomer(order, (await getWorkspace(getDb())).country) }
+        : { found: false }
     }
     if (check.result === 'no-match') {
       return {

@@ -55,6 +55,7 @@ import {
 import { countryPackFor } from '@omni/payments'
 import {
   type ApprovalCard,
+  addressGaps,
   COURIER_INFO,
   COURIERS,
   formatMoney,
@@ -793,7 +794,13 @@ const bookDeliveryInput = z.object({
 
 async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<ChangeCheck> {
   const [order] = await db()
-    .select({ id: orders.id, cod: orders.paysOnDelivery, confirmed: orders.customerConfirmedAt })
+    .select({
+      id: orders.id,
+      cod: orders.paysOnDelivery,
+      confirmed: orders.customerConfirmedAt,
+      address: orders.address,
+      city: orders.city,
+    })
     .from(orders)
     .where(eq(orders.number, input.orderNumber))
   if (!order) return { error: `No order #${input.orderNumber}` }
@@ -811,6 +818,7 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
   const ready = await deliveryFor(db(), order.id)
   if (ready.error !== undefined) return { error: ready.error }
   const { booking } = ready
+  const gaps = addressGaps(order.address, order.city, (await getWorkspace(db())).country)
   const money = (n: number) => formatMoney(n, ready.order.currency)
   const label = COURIER_INFO[input.courier].label
   return {
@@ -829,6 +837,7 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
       notes: [
         // Not blocked: the owner may have confirmed by phone. Unconfirmed cash on delivery comes back more often.
         order.cod && !order.confirmed ? 'The customer hasn’t confirmed this order in chat yet.' : '',
+        gaps.length ? `The address may be missing ${gaps.join(', ')}.` : '',
         input.note ? `Note for the rider: ${input.note}` : '',
         'The order is marked sent with its tracking number.',
       ].filter(Boolean),

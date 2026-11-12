@@ -33,11 +33,24 @@ const waMessage = z.object({
   video: media.optional(),
   document: media.optional(),
   sticker: media.optional(),
+  /** A shared location pin: kept as a map link, which settles a delivery address better than words. */
+  location: z
+    .object({
+      latitude: z.number(),
+      longitude: z.number(),
+      name: z.string().optional(),
+      address: z.string().optional(),
+    })
+    .optional(),
   /** A tap on one of our reply buttons (a product card's "Order this"). */
   interactive: z
     .object({ type: z.string(), button_reply: z.object({ id: z.string(), title: z.string() }).optional() })
     .optional(),
 })
+
+/** A location pin as text the AI and the team read, with a map link for the rider. */
+const locationText = (l: { latitude: number; longitude: number; name?: string; address?: string }) =>
+  `Location pin${[l.name, l.address].some(Boolean) ? `: ${[l.name, l.address].filter(Boolean).join(', ')}` : ''} https://www.google.com/maps?q=${l.latitude},${l.longitude}`
 
 const waStatus = z.object({
   id: z.string(),
@@ -222,6 +235,7 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
               text:
                 m.text?.body ??
                 file?.caption ??
+                (m.location ? locationText(m.location) : undefined) ??
                 (m.interactive?.button_reply ? tappedButton(m.interactive.button_reply) : ''),
               media: file ? { id: file.id, mimeType: file.mime_type, name: file.filename } : undefined,
             })
