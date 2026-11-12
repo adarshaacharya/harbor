@@ -33,6 +33,7 @@ import {
   markOrderPaid,
   messages,
   OrderError,
+  openPreparedChanges,
   or,
   orders,
   type PayoutLine,
@@ -44,10 +45,12 @@ import {
   recentChanges,
   returns,
   SYNCED_PRODUCT_ERROR,
+  savePreparedChanges,
   searchProducts,
   sql,
   syncedVariantIds,
   undoChanges,
+  usePreparedChanges,
 } from '@omni/db'
 import { countryPackFor } from '@omni/payments'
 import {
@@ -93,7 +96,7 @@ import { ASSISTANT_SKILLS } from './assistant-skills.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
 import { JOB_AGENT_KEY, JOB_TIMEOUT_MS, jobAgent, startJob } from './shop-job.ts'
-import { specialistId, specialistTeam, startSpecialist, teamGuide } from './specialists.ts'
+import { IN_BACKGROUND, specialistId, specialistTeam, startSpecialist, TeamWork, teamGuide } from './specialists.ts'
 
 /** Who is asking, set by the server for every run, plus the job queue for messages it sends. */
 export type AssistantContext = {
@@ -1782,65 +1785,131 @@ const planChanges = changeTool({
     'run them. The owner approves them all on one card; they then run in order and the first that fails stops the ' +
     'rest. Not for payments (apply-payout, update-order mark-paid): those get their own card.',
   inputSchema: z.object({ steps: z.array(planStep).min(2).max(MAX_PLAN_STEPS) }),
-  check: async ({ steps }) => {
-    const cards: ApprovalCard[] = []
-    for (const [i, step] of steps.entries()) {
-      const checked = await checkStep(step, i)
-      if ('error' in checked) return checked
-      cards.push(checked.card)
+  check: async ({ steps }) => checkPlan(steps),
+  execute: async ({ steps }, context) => runPlan(steps, context),
+})
+
+/**
+ * Runs approved steps in order, each checked again first (things change while a card waits); the first that fails
+ * stops the rest. The owner watches them tick off (`data-plan-step` parts in the chat). One batch for them all, so
+ * one Undo puts every change back.
+ */
+async function runPlan(steps: PlanStep[], context: Parameters<ChangeTool['run']>[1]) {
+  const results: StepResult[] = []
+  // One batch for the whole plan, so its Undo puts back every change it made.
+  const changeBatch = randomUUID()
+  let undo: string | undefined
+  const show = (index: number, step: StepResult | { label: string; status: 'running' }) =>
+    context.writer?.custom({
+      type: 'data-plan-step',
+      // One part per step, updated in place as it runs.
+      id: `${context.agent?.toolCallId ?? 'plan'}:${index}`,
+      data: { toolCallId: context.agent?.toolCallId, index, total: steps.length, ...step },
+      transient: true,
+    })
+  for (const [i, step] of steps.entries()) {
+    if (results.some((r) => r.status === 'failed')) {
+      results.push({ label: `Step ${i + 1}`, status: 'skipped' })
+      continue
     }
-    return { card: { title: `Make these ${steps.length} changes?`, steps: cards } }
-  },
-  execute: async ({ steps }, context) => {
-    const results: StepResult[] = []
-    // One batch for the whole plan, so its Undo puts back every change it made.
-    const changeBatch = randomUUID()
-    let undo: string | undefined
-    const show = (index: number, step: StepResult | { label: string; status: 'running' }) =>
-      context.writer?.custom({
-        type: 'data-plan-step',
-        // One part per step, updated in place as it runs.
-        id: `${context.agent?.toolCallId ?? 'plan'}:${index}`,
-        data: { toolCallId: context.agent?.toolCallId, index, total: steps.length, ...step },
-        transient: true,
-      })
-    for (const [i, step] of steps.entries()) {
-      if (results.some((r) => r.status === 'failed')) {
-        results.push({ label: `Step ${i + 1}`, status: 'skipped' })
-        continue
-      }
-      // Checked again: things change while a card waits.
-      const checked = await checkStep(step, i)
-      if ('error' in checked) {
-        results.push({ label: `Step ${i + 1}`, status: 'failed', note: checked.error })
-        await show(i, results[i] as StepResult)
-        continue
-      }
-      const label = stepLabel(checked.card)
-      await show(i, { label, status: 'running' })
-      const out = (await (PLAN_TOOLS[step.tool] as ChangeTool).run(checked.input, { ...context, changeBatch })) as {
-        ok?: boolean
-        done?: string
-        error?: string
-        undo?: string
-      }
-      undo ??= out.undo
-      results.push(
-        out.ok === false
-          ? { label, status: 'failed', note: out.error ?? 'It didn’t work' }
-          : { label, status: 'done', note: out.done },
-      )
+    // Checked again: things change while a card waits.
+    const checked = await checkStep(step, i)
+    if ('error' in checked) {
+      results.push({ label: `Step ${i + 1}`, status: 'failed', note: checked.error })
       await show(i, results[i] as StepResult)
+      continue
     }
-    const done = results.filter((r) => r.status === 'done').length
-    const failed = results.find((r) => r.status === 'failed')
-    return {
-      ok: !failed,
-      done: `${done} of ${steps.length} changes made.`,
-      ...(failed ? { error: `${failed.label} failed: ${failed.note}. The steps after it were not done.` } : {}),
-      steps: results,
-      ...(undo ? { undo } : {}),
+    const label = stepLabel(checked.card)
+    await show(i, { label, status: 'running' })
+    const out = (await (PLAN_TOOLS[step.tool] as ChangeTool).run(checked.input, { ...context, changeBatch })) as {
+      ok?: boolean
+      done?: string
+      error?: string
+      undo?: string
     }
+    undo ??= out.undo
+    results.push(
+      out.ok === false
+        ? { label, status: 'failed', note: out.error ?? 'It didn’t work' }
+        : { label, status: 'done', note: out.done },
+    )
+    await show(i, results[i] as StepResult)
+  }
+  const done = results.filter((r) => r.status === 'done').length
+  const failed = results.find((r) => r.status === 'failed')
+  return {
+    ok: !failed,
+    done: `${done} of ${steps.length} changes made.`,
+    ...(failed ? { error: `${failed.label} failed: ${failed.note}. The steps after it were not done.` } : {}),
+    steps: results,
+    ...(undo ? { undo } : {}),
+  }
+}
+
+/** A plan's card: one change shows as its own card, several as a checklist. */
+function planCard(cards: ApprovalCard[]): ApprovalCard {
+  return cards.length === 1
+    ? (cards[0] as ApprovalCard)
+    : { title: `Make these ${cards.length} changes?`, steps: cards }
+}
+
+/** Every step checked as its tool would check it: the cards, or why the plan can't go ahead. */
+async function checkPlan(steps: PlanStep[]): Promise<ChangeCheck> {
+  const cards: ApprovalCard[] = []
+  for (const [i, step] of steps.entries()) {
+    const checked = await checkStep(step, i)
+    if ('error' in checked) return checked
+    cards.push(checked.card)
+  }
+  return { card: planCard(cards) }
+}
+
+/**
+ * A specialist working in the background can't pause for the owner's OK (Mastra bug #30182: a background task on our
+ * durable operations agent fails when it pauses after the agent's reply has ended). So it prepares its changes here,
+ * checked like a plan and kept in the database, and the operations agent puts them on the owner's card with
+ * apply-prepared once the task is done.
+ */
+const prepareChanges = createTool({
+  id: 'prepare-changes',
+  description:
+    `Prepare the changes your task needs (1 to ${MAX_PLAN_STEPS}), each a change tool with its input, in the order ` +
+    'to run them. Nothing changes yet: each is checked, and you get a preparedId. Put it in your reply; the owner ' +
+    'approves the changes on a card afterwards. Not for payments.',
+  inputSchema: z.object({ steps: z.array(planStep).min(1).max(MAX_PLAN_STEPS) }),
+  execute: async ({ steps }, context) => {
+    const checked = await checkPlan(steps)
+    if ('error' in checked) return { ok: false, error: checked.error }
+    const preparedId = await savePreparedChanges(db(), {
+      userId: who(context).id || null,
+      agentKey: String(context.requestContext?.get('agentKey') ?? 'assistant'),
+      steps,
+    })
+    return { ok: true, preparedId, card: checked.card.title, next: 'Put the preparedId in your reply.' }
+  },
+})
+
+/** The prepared changes, still waiting and still possible, as the owner's card; or why not. */
+async function preparedCheck(preparedId: string): Promise<ChangeCheck & { steps?: PlanStep[] }> {
+  const row = await openPreparedChanges(db(), preparedId)
+  if (!row) return { error: 'Those changes are gone or were already made.' }
+  const checked = await checkPlan(row.steps)
+  return 'error' in checked ? checked : { ...checked, steps: row.steps }
+}
+
+const applyPrepared = changeTool({
+  id: 'apply-prepared',
+  description:
+    'Make the changes a teammate prepared in the background, by the preparedId in its answer. Call it as soon as ' +
+    'the answer comes back, without asking first: the owner sees every change on its card.',
+  inputSchema: z.object({ preparedId: z.uuid() }),
+  check: async ({ preparedId }) => preparedCheck(preparedId),
+  execute: async ({ preparedId }, context) => {
+    const checked = await preparedCheck(preparedId)
+    if (!checked.steps) return { ok: false, error: 'error' in checked ? checked.error : 'Nothing to change' }
+    // Taken once: a second Approve (another tab, Telegram) finds them used.
+    if (!(await usePreparedChanges(db(), preparedId))) return { ok: false, error: 'Those changes were already made.' }
+    return runPlan(checked.steps, context)
   },
 })
 
@@ -2011,9 +2080,14 @@ export const answered = ({ steps }: { steps: Array<{ text: string; toolCalls: Ar
   return last.toolCalls.every((call) => call.toolName === 'updateWorkingMemory')
 }
 
-/** Said to a specialist on every task the operations agent hands it. */
-const SPECIALIST_RULES =
-  "The operations agent handed you one task for the shop owner: the last message. Do only that task; the chat before it is background, and anything else the owner asked there is the operations agent's to do. Use your tools, then reply with the result in a few lines: what you found or did, and anything the owner should decide. Changes still go to the owner on a card. Ask a question only when you cannot go on without it."
+/** Said to a specialist on every task the operations agent hands it: inline in the chat, or in the background. */
+const specialistRules = (background: boolean) =>
+  [
+    "The operations agent handed you one task for the shop owner: the last message. Do only that task; the chat before it is background, and anything else the owner asked there is the operations agent's to do. Use your tools, then reply with the result in a few lines: what you found or did, and anything the owner should decide.",
+    background
+      ? 'You work in the background and nobody is watching, so you cannot make changes or ask questions. Prepare every change the task needs with prepare-changes (each change tool by name with its input, e.g. updateStock) and end your reply with a last line `preparedId: <the id>` (the operations agent applies them; the owner never sees it). Say in your words what you prepared; the owner approves it afterwards. If something is unclear, make the sensible choice and say so.'
+      : 'Changes still go to the owner on a card, and you carry on once they answer: write your reply after your changes are done, not while one waits. Ask a question only when you cannot go on without it.',
+  ].join(' ')
 
 /**
  * What the operations agent (the lead) and its specialists are told: the same owner harness, speaking as the agent
@@ -2038,7 +2112,7 @@ async function ownerInstructions(database: Db, requestContext: RequestContext, l
     lead
       ? 'For a long job (going through many products, orders or customers, a big report or file), hand it to shop-job in one prompt: a short title on the first line (under 8 words, e.g. "Products missing sizes"; the owner sees it on the job card), then everything it needs. Don\'t start the job yourself first: it runs in the background. Tell the owner in one line it is running and they can keep chatting. When its report comes back, give the owner a short summary and suggest a next step; never redo its work, and do not share its files again (they show on its card, and are in your sandbox at the paths it reports); if it prepared changes (a checkId), call apply-changes with it so the owner approves them on a card. Questions and one or two changes you do yourself.'
       : '',
-    hasTeam ? await teamGuide(database) : lead ? '' : SPECIALIST_RULES,
+    hasTeam ? await teamGuide(database) : lead ? '' : specialistRules(requestContext.get(IN_BACKGROUND) === true),
     'For a job of several steps (a sandbox report, setting up a few things), keep a short task list with task_write and mark each task done with task_update as you go; the owner sees it as a checklist. Skip it for one or two steps.',
     'For files and heavier work, use your sandbox (Python with pandas, charts, Excel and PDF): reading a spreadsheet or PDF the owner sent, a chart ("sales by category this month"), an export ("orders to Excel for my accountant"), a printable price list or labels, or analysis one query can\'t do. Copy the data in with copy-to-sandbox, write and run a short Python script that saves results in out/, then share-sandbox-file (it shows as a card under your reply). Files the owner attached are in your sandbox: each message gives their paths. Read a photo of a document with read-photo, which saves its tables as CSV. For a plain number, one query-shop-data is faster. The sandbox can\'t change the shop. For many price or stock changes at once ("raise saree prices 5%", "stock from this supplier sheet"), work them out in the sandbox, write out/changes.csv with variant_id and new_price (or new_stock), then check-changes and apply-changes with its checkId: the owner approves every change on a card, so do not write your own table of new values. A decline says what to change: work it out again and check it again. One or two changes: use update-price or update-stock.',
     await shopDataGuide(database, shop.timezone),
@@ -2094,14 +2168,15 @@ export function shopAssistant(database: Db = getDb()) {
       instructions: ({ requestContext }) => ownerInstructions(database, requestContext, false),
       model,
       workspace,
-      tools,
+      tools: async (args: { requestContext: RequestContext }) => ({ ...(await tools(args)), prepareChanges }),
       skills,
       defaultOptions: { maxSteps: 16, stopWhen: answered },
       inputProcessors: [
         toolSearch,
+        // In the background: no tool that pauses for the owner; changes are prepared instead.
+        new TeamWork(),
         new CurrentTime(async () => (await getWorkspace(database)).timezone),
         // Which language to answer in: the owner's latest message, not the memory note.
-        new ReplyLanguage(),
         new ReplyLanguage(),
         new TokenLimiterProcessor({ limit: 64_000, trimMode: 'contiguous' }),
       ],
@@ -2135,6 +2210,8 @@ export function shopAssistant(database: Db = getDb()) {
     outputProcessors: [new ToolResultCleaner()],
     model,
     workspace,
+    // Plus applying what a specialist prepared in the background (specialists.ts).
+    tools: async (args: { requestContext: RequestContext }) => ({ ...(await tools(args)), applyPrepared }),
     // The background job helper, and the team when the owner talks to the operations agent itself.
     agents: async ({ requestContext }) => ({ [JOB_AGENT_KEY]: job, ...(await team(requestContext)) }),
     backgroundTasks: background,
@@ -2157,7 +2234,6 @@ export function shopAssistant(database: Db = getDb()) {
     // A task list for longer jobs (task_write, task_update…), kept with the chat; the app shows it as a checklist.
     signals: [new TaskSignalProvider()],
     skills,
-    tools,
   })
 }
 

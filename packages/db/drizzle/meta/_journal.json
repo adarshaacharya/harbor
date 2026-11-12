@@ -911,6 +911,20 @@
       "when": 1794371056030,
       "tag": "0129_lonely_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1794427704764,
+      "tag": "0130_red_barracuda",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1794466074724,
+      "tag": "0131_perfect_tigra",
+      "breakpoints": true
     }
   ]
 }

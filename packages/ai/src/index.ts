@@ -10,7 +10,14 @@ import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mast
 import { PostgresStoreVNext } from '@mastra/pg'
 import { getAgentCached, getDb, inShop, requireShopId, routineRunsForTasks, specialistAgents } from '@omni/db'
 import { env } from '@omni/env'
-import { type AssistantJob, type Channel, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
+import {
+  type AssistantJob,
+  type Channel,
+  declinedBecause,
+  type TaskItem,
+  type TaskStatus,
+  withoutPreparedId,
+} from '@omni/shared'
 import {
   type agentMemory,
   agentResource,
@@ -875,7 +882,7 @@ export async function teammateTasks(userId: string): Promise<TaskItem[]> {
       const refused = !specialist && jobRefused(t)
       const status: TaskStatus = refused ? 'stopped' : jobStatus(t.status as AssistantJob['status'])
       // A specialist's answer is its text; a job's is its report_job (shop-job.ts).
-      const text = specialist ? teamAnswer(t) : null
+      const text = specialist ? withoutPreparedId(teamAnswer(t) ?? '') || null : null
       return [
         (async (): Promise<TaskItem> => ({
           id: `job:${t.id}`,

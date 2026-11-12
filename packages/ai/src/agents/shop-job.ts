@@ -253,30 +253,45 @@ function outcome(task: BackgroundTask) {
   )
 }
 
-/**
- * Tells the owner a background job ended: a bell item that opens the chat it ran from (and, like every bell item,
- * reaches their phone, Telegram and email). The chat itself gets the operations agent's summary from Mastra.
- */
 /** A handoff the start checks refused (no budget, too many jobs): Mastra records it as a finished delegation. */
 const REFUSED = '[Delegation Rejected]'
 export const jobRefused = (task: BackgroundTask) => jobText(task).startsWith(REFUSED)
 export const refusalReason = (task: BackgroundTask) => jobText(task).slice(REFUSED.length).trim()
 
+/** Background work the owner sees on Tasks: a job, or a task handed to a specialist (`agent-team_<key>`). */
+export const isOwnerTask = (task: Pick<BackgroundTask, 'toolName'>) =>
+  task.toolName.includes(JOB_AGENT_KEY) || task.toolName.startsWith('agent-team_')
+
+/** Whose chat a background task came from: its shop, teammate and chat (kept on the chat's thread). */
+export async function taskOwner(task: Pick<BackgroundTask, 'threadId'>) {
+  if (!task.threadId) return null
+  const { getMastra } = await import('../index.ts')
+  const memory = await getMastra().getAgentById('shop-assistant').getMemory()
+  const thread = await memory?.getThreadById({ threadId: task.threadId })
+  const meta = (thread?.metadata ?? {}) as ChatMetadata
+  return meta.shopId && meta.userId ? { shopId: meta.shopId, userId: meta.userId, chatId: meta.chatId ?? null } : null
+}
+
+/**
+ * Tells the owner background work ended: a bell item (which, like every bell item, reaches their phone, Telegram
+ * and email). A job's opens the chat it ran from; a specialist's opens it on Tasks. The chat itself gets the
+ * operations agent's summary from Mastra.
+ */
 export async function jobEnded(task: BackgroundTask) {
   // A refused job never ran: the assistant already told the owner in the chat.
-  if (!task.toolName.includes(JOB_AGENT_KEY) || !task.threadId || jobRefused(task)) return
+  if (!isOwnerTask(task) || jobRefused(task)) return
   try {
-    const { getMastra } = await import('../index.ts')
-    const memory = await getMastra().getAgentById('shop-assistant').getMemory()
-    const thread = await memory?.getThreadById({ threadId: task.threadId })
-    const meta = (thread?.metadata ?? {}) as ChatMetadata
-    if (!meta.shopId || !meta.userId) return
-    await inShop(meta.shopId, () =>
-      notifyUsers(getDb(), [meta.userId as string], {
+    const owner = await taskOwner(task)
+    if (!owner) return
+    const team = task.toolName.startsWith('agent-team_')
+    const done = task.status === 'completed'
+    await inShop(owner.shopId, () =>
+      notifyUsers(getDb(), [owner.userId], {
         kind: 'job',
         actorType: 'ai',
-        chatId: meta.chatId ?? null,
-        body: `${task.status === 'completed' ? 'Job done' : 'Job stopped'}: ${jobTitle(task.args)}\n${outcome(task)}`,
+        chatId: owner.chatId,
+        taskId: team ? task.id : null,
+        body: `${done ? (team ? 'Task done' : 'Job done') : team ? 'Task stopped' : 'Job stopped'}: ${jobTitle(task.args)}\n${outcome(task)}`,
       }),
     )
   } catch (err) {
@@ -301,7 +316,7 @@ export async function endInterruptedJobs() {
   const { tasks } = await manager.listTasks({ status: ['running', 'pending'], agentId: 'shop-assistant' })
   const now = Date.now()
   for (const task of tasks) {
-    if (!task.toolName.includes(JOB_AGENT_KEY)) continue
+    if (!isOwnerTask(task)) continue
     const lost = task.leaseExpiresAt
       ? task.leaseExpiresAt.getTime() < now - LEASE_GRACE_MS
       : task.createdAt.getTime() < now - PENDING_LIMIT_MS

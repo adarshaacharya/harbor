@@ -607,6 +607,8 @@ export type NotificationItem = {
   routineId: string | null
   /** The assistant chat a background job ran from. */
   chatId: string | null
+  /** A specialist's background task; the bell opens it on Tasks. */
+  taskId: string | null
   body: string
   read: boolean
   createdAt: string
@@ -746,10 +748,23 @@ export function describeNotification(n: NotificationItem): { title: string; body
 }
 
 /** The app path a bell item opens, e.g. for a push notification click. */
+/**
+ * A specialist's answer as the owner reads it: without the id of changes it prepared in the background, which is
+ * for the operations agent (apply-prepared), not for people.
+ */
+export function withoutPreparedId(text: string) {
+  return text
+    .replace(/^[ \t>*-]*preparedId\b.*$/gim, '')
+    .replace(/\s*\(?\s*preparedId\b[^)\n]*?[0-9a-f]{8}-[0-9a-f-]{27}`?\s*\)?/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
+  if (n.kind === 'job' && n.taskId) return `/tasks?task=job%3A${encodeURIComponent(n.taskId)}`
   if (n.kind === 'job' && n.chatId) return `/assistant/${encodeURIComponent(n.chatId)}`
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
