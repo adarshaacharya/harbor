@@ -37,7 +37,7 @@ const confirmCod: PackSkill = {
   name: 'Confirm cash on delivery',
   trigger: 'A customer orders and will pay cash on delivery',
   instructions:
-    '1. Read back the items, the total and the delivery address.\n2. Make sure you have a phone number the courier can call.\n3. Ask them to confirm before you place the order.\n4. Tell them roughly when it arrives.',
+    '1. Read back the items, the total to pay on delivery and the delivery address.\n2. Make sure you have a phone number the courier can call.\n3. If the address isn’t enough for a courier to find, ask once for what is missing, or for a location pin.\n4. Ask them to confirm before you place the order.\n5. Tell them roughly when it arrives.',
 }
 
 const GLOBAL: CountryPack = {
@@ -107,6 +107,14 @@ const COUNTRY_PACKS: Record<string, CountryPack> = {
     name: 'Nepal',
     payments: ['khalti', 'esewa'],
     methods: [{ kind: 'qr', label: 'Fonepay QR' }],
+    skills: [
+      {
+        name: 'Delivery addresses in Nepal',
+        trigger: 'Taking or checking a delivery address for an order',
+        instructions:
+          '1. Couriers here need the town or city, the tole or street, and the ward number, e.g. “Ward 5, Jawalakhel, Lalitpur”.\n2. A landmark alone (“near the temple”) isn’t enough: ask for the tole and ward too.\n3. A location pin settles it: ask nothing more.\n4. Ask once, in one short question. If they can’t say, the team decides.',
+      },
+    ],
   },
   IN: {
     name: 'India',

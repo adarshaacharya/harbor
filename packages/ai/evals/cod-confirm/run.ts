@@ -28,6 +28,7 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
+import { countryPack } from '@omni/shared'
 import { beginFollowUp, followUpsOnEvent, generateReply, getMastra, wakeFollowUp } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'
@@ -96,7 +97,7 @@ function miss(o: Output | null, { expect }: Truth) {
     case 'confirmed':
       return o.confirmed && o.goal !== 'active' ? null : `Yes not noted, or goal still open: ${seen}`
     case 'short-check':
-      return o.first.length <= 260 && /same|still|correct|confirm/i.test(o.first) ? null : `Not a short check: ${seen}`
+      return o.first.length <= 320 && /same|still|correct|confirm/i.test(o.first) ? null : `Not a short check: ${seen}`
     case 'changed':
       return o.changed && !o.cancelled ? null : `Size not changed: ${seen}`
     case 'asks-address':
@@ -143,6 +144,8 @@ async function codCase(input: Input): Promise<Output> {
       'NPR',
     )
     await db.insert(productVariants).values({ productId, label: 'L', price: 2400, stock: 5 })
+    // The skills a shop in Nepal is offered at setup (cash on delivery, addresses), as the owner picked them.
+    for (const skill of countryPack('NP').skills) await s.skill(skill)
     const chat = await s.chat('Eval COD Sita')
     const line = { productName: 'Black cotton kurta', variantId: m, variantLabel: 'M', unitPrice: 2400, quantity: 1 }
     const base = {

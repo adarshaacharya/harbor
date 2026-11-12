@@ -227,7 +227,8 @@ export const deliveryConfirmedTool = createTool({
   description:
     'Note that the customer confirmed the delivery details of an order not yet sent (address, phone, that they ' +
     'still want it), right after they say so. Fix anything wrong with change-order first. Their own latest message ' +
-    'is kept as the proof, so call it only when that message is their yes.',
+    'is kept as the proof, so call it only when that message is their yes. check-orders shows customerConfirmed ' +
+    'once they have, so don’t ask twice.',
   inputSchema: z.object({ orderNumber: z.number().int().min(1) }),
   outputSchema: result,
   execute: async ({ orderNumber }, context) => {

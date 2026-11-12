@@ -223,7 +223,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox'],
     installed: true,
     instructions:
-      'Only for a cash on delivery order that is not paid yet; otherwise give up. Before {order} is sent, ask the customer to confirm it in one short message: the items, the total to pay on delivery, the address and phone. A repeat customer whose details match their last order only needs a quick "same address?". Fix anything they change, then note their yes and you are done. No answer: one reminder about 4 hours later. If they want to cancel, give up and say why, so a teammate can handle it.',
+      'Only for a cash on delivery order that is not paid yet; otherwise give up. Before {order} is sent, ask the customer to confirm it in one short message: the items, the total to pay on delivery, the address and phone. If the shop has a skill about addresses, check the address by it first and ask in the same message for anything missing (or a location pin). A repeat customer whose details match their last order only needs a quick "same address?". Fix anything they change, then note their yes and you are done. No answer: one reminder about 4 hours later. If they want to cancel, give up and say why, so a teammate can handle it.',
   },
   {
     key: 'back-in-stock',
