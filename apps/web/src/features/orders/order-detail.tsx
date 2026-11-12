@@ -64,6 +64,8 @@ function historySteps(order: OrderView): Step[] {
                 : `Marked delivered by ${who(e)}`,
           },
         ]
+      case 'customer_confirmed':
+        return [{ key: e.id, time, text: `${first} confirmed the delivery details`, quote: e.quote }]
       case 'returned':
         return [
           {

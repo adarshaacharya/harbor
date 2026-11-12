@@ -438,6 +438,7 @@ export const orderEventKindEnum = pgEnum('order_event_kind', [
   'paid',
   'delivered',
   'returned',
+  'customer_confirmed',
 ])
 
 /**
@@ -479,6 +480,8 @@ export const orders = pgTable(
     createdBy: senderTypeEnum('created_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     confirmedByUserId: text('confirmed_by_user_id'),
+    /** When the customer confirmed the delivery details in chat (address, phone, that they still want it). */
+    customerConfirmedAt: timestamp('customer_confirmed_at', { withTimezone: true }),
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
     /** When the customer got it (they said so, or the courier did). Returns count their days from here. */
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),

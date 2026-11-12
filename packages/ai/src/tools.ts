@@ -610,6 +610,8 @@ const orderStatusText = {
 /** An order as the customer may hear it: no phone, and only the town of the address. */
 const orderView = z.object({
   orderNumber: z.number(),
+  /** The customer confirmed the delivery details in chat (delivery-confirmed). */
+  customerConfirmed: z.boolean().optional(),
   status: z.string(),
   items: z.array(z.string()),
   total: z.string(),
@@ -655,6 +657,7 @@ const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer
       ? { courier: o.courier, number: o.trackingNumber, link: o.trackingUrl }
       : null,
   cancelReason: o.cancelReason,
+  customerConfirmed: Boolean(o.customerConfirmedAt),
 })
 
 export const checkOrdersTool = createTool({

@@ -257,6 +257,7 @@ function TaskDetail({ task, agentName, onBack }: { task: TaskItem; agentName: st
   const queryClient = useQueryClient()
   const live = useLiveSteps(task)
   const running = task.status === 'running'
+  const routineAsks = task.status === 'needs' && task.kind === 'routine' && Boolean(task.report)
   const [stopping, setStopping] = useState(false)
   const stop = async () => {
     setStopping(true)
@@ -342,10 +343,19 @@ function TaskDetail({ task, agentName, onBack }: { task: TaskItem; agentName: st
               </div>
             ) : (
               <div className="flex flex-col gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5">
-                <p className="font-medium text-foreground">{task.line ?? 'This needs your answer.'}</p>
-                <Button asChild size="sm" className="w-fit">
-                  <Link to={task.from.href}>Answer it</Link>
-                </Button>
+                {/* A routine's report says what's waiting and links where to act (the order, the chat). */}
+                {routineAsks ? (
+                  <div className="font-medium text-foreground">
+                    <Rich text={task.report ?? ''} onLink={(href) => window.location.assign(href)} />
+                  </div>
+                ) : (
+                  <>
+                    <p className="font-medium text-foreground">{task.line ?? 'This needs your answer.'}</p>
+                    <Button asChild size="sm" className="w-fit">
+                      <Link to={task.from.href}>Answer it</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             ))}
           {!running && task.status !== 'needs' && task.line && !reportOpensWith(task) && (
@@ -353,7 +363,7 @@ function TaskDetail({ task, agentName, onBack }: { task: TaskItem; agentName: st
               {task.line}
             </p>
           )}
-          {task.report && task.report.trim() !== task.line && (
+          {task.report && task.report.trim() !== task.line && !routineAsks && (
             <div className="leading-relaxed text-foreground/90">
               <Rich text={task.report} onLink={(href) => window.location.assign(href)} />
             </div>

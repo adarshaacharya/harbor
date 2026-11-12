@@ -12,6 +12,7 @@ import {
   getPermissions,
   getWorkspace,
   logAiActivity,
+  markCustomerConfirmed,
   markDelivered,
   messages,
   notifyTeam,
@@ -214,6 +215,49 @@ export const cancelOrderTool = createTool({
       total: formatMoney(order.total, order.currency),
       note: `Order #${orderNumber} is cancelled.`,
     }
+  },
+})
+
+/** A customer's yes counts for this long after they wrote it. */
+const CONFIRM_WITHIN_MS = 60 * 60_000
+
+export const deliveryConfirmedTool = createTool({
+  id: 'delivery-confirmed',
+  outputValidation: 'warn',
+  description:
+    'Note that the customer confirmed the delivery details of an order not yet sent (address, phone, that they ' +
+    'still want it), right after they say so. Fix anything wrong with change-order first. Their own latest message ' +
+    'is kept as the proof, so call it only when that message is their yes.',
+  inputSchema: z.object({ orderNumber: z.number().int().min(1) }),
+  outputSchema: result,
+  execute: async ({ orderNumber }, context) => {
+    if (isTest(context)) return { ok: true, note: 'Test run: nothing changed.' }
+    const db = getDb()
+    const order = await ownOrder(context, orderNumber)
+    if (!order) return { ok: false, note: 'That is not one of this customer’s orders here.' }
+    // The proof is what the customer wrote, read here: the AI can't put a yes in their mouth.
+    const [said] = await db
+      .select({ text: messages.content, at: messages.createdAt })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, fromContext(context, 'conversationId')),
+          eq(messages.direction, 'inbound'),
+          eq(messages.isPrivate, false),
+        ),
+      )
+      .orderBy(desc(messages.createdAt))
+      .limit(1)
+    if (!said || said.at < order.createdAt || Date.now() - said.at.getTime() > CONFIRM_WITHIN_MS) {
+      return { ok: false, note: 'They haven’t said yes in this chat just now: ask them to confirm first.' }
+    }
+    try {
+      await markCustomerConfirmed(db, order.id, said.text)
+    } catch (err) {
+      if (err instanceof OrderError) return { ok: false, note: err.message }
+      throw err
+    }
+    return { ok: true, status: 'confirmed', note: `Noted: they confirmed order #${orderNumber}.` }
   },
 })
 

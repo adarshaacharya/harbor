@@ -792,7 +792,10 @@ const bookDeliveryInput = z.object({
 })
 
 async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<ChangeCheck> {
-  const [order] = await db().select({ id: orders.id }).from(orders).where(eq(orders.number, input.orderNumber))
+  const [order] = await db()
+    .select({ id: orders.id, cod: orders.paysOnDelivery, confirmed: orders.customerConfirmedAt })
+    .from(orders)
+    .where(eq(orders.number, input.orderNumber))
   if (!order) return { error: `No order #${input.orderNumber}` }
   const plug = await enabledCourier(db(), input.courier)
   if (!plug) return { error: 'That courier isn’t set up: the owner adds its keys in Settings → Connectors' }
@@ -824,6 +827,8 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
         ...(input.postcode ? [{ name: 'PIN code, state', to: `${input.postcode}, ${input.state ?? ''}` }] : []),
       ],
       notes: [
+        // Not blocked: the owner may have confirmed by phone. Unconfirmed cash on delivery comes back more often.
+        order.cod && !order.confirmed ? 'The customer hasn’t confirmed this order in chat yet.' : '',
         input.note ? `Note for the rider: ${input.note}` : '',
         'The order is marked sent with its tracking number.',
       ].filter(Boolean),

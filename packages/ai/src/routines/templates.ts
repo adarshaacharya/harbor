@@ -211,7 +211,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     trigger: { type: 'event', event: 'order.confirmed' },
     followUp: {
       firstAfterHours: 0,
-      gapHours: 6,
+      gapHours: 4,
       maxMessages: 2,
       giveUpAfterDays: 2,
       onlyIf: [],
@@ -223,7 +223,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox'],
     installed: true,
     instructions:
-      'Only for a cash on delivery order that is not paid yet; otherwise give up. Before {order} is sent, confirm the delivery details with the customer: address, phone number and a good time. Done once it is sent. If they want to cancel, give up and say why, so a teammate can handle it.',
+      'Only for a cash on delivery order that is not paid yet; otherwise give up. Before {order} is sent, ask the customer to confirm it in one short message: the items, the total to pay on delivery, the address and phone. A repeat customer whose details match their last order only needs a quick "same address?". Fix anything they change, then note their yes and you are done. No answer: one reminder about 4 hours later. If they want to cancel, give up and say why, so a teammate can handle it.',
   },
   {
     key: 'back-in-stock',

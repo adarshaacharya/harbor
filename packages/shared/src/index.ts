@@ -1457,6 +1457,7 @@ export const ORDER_EVENT_KINDS = [
   'paid',
   'delivered',
   'returned',
+  'customer_confirmed',
 ] as const
 export type OrderEvent = {
   id: string
@@ -1508,6 +1509,8 @@ export type OrderView = {
   trackingNumber: string | null
   trackingUrl: string | null
   cancelledAt: string | null
+  /** The customer confirmed the delivery details in chat. */
+  customerConfirmedAt: string | null
   /** The customer got it. */
   deliveredAt: string | null
   /** It came back undelivered, and why (refused, not reachable, wrong address). */
@@ -1652,6 +1655,9 @@ export type DeliveryReport = {
   onTheWay: number
   codSettled: number
   codReturned: number
+  /** Cash on delivery the customer confirmed in chat before it was sent. */
+  confirmedSettled: number
+  confirmedReturned: number
   /** Paid before sending (orders not known to be cash on delivery aren't counted either way). */
   prepaidSettled: number
   prepaidReturned: number

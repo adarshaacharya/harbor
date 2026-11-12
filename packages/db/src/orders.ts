@@ -343,6 +343,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       trackingNumber: o.trackingNumber,
       trackingUrl: o.trackingUrl,
       cancelledAt: o.cancelledAt?.toISOString() ?? null,
+      customerConfirmedAt: o.customerConfirmedAt?.toISOString() ?? null,
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
       returnedAt: o.returnedAt?.toISOString() ?? null,
       returnReason: o.returnReason,
@@ -548,6 +549,20 @@ export async function markDelivered(db: Db, id: string, actor: OrderActor, quote
       .where(eq(orders.id, id))
     await addEvent(tx, { orderId: id, kind: 'delivered', ...actorOf(actor), quote: quote?.slice(0, 500) || null })
     await addNote(tx, order.conversationId, `Order #${order.number} delivered (${actor.name})`)
+    return order.id
+  })
+}
+
+/**
+ * Records that the customer confirmed the delivery details of an order not yet sent, in their own words (`quote`,
+ * taken from their message by code, not written by the AI). Confirming again after a change records it again.
+ */
+export async function markCustomerConfirmed(db: Db, id: string, quote: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['pending', 'confirmed'], 'confirmed by the customer')
+    if (!order) return undefined
+    await tx.update(orders).set({ customerConfirmedAt: new Date() }).where(eq(orders.id, id))
+    await addEvent(tx, { orderId: id, kind: 'customer_confirmed', actorType: 'contact', quote: quote.slice(0, 500) })
     return order.id
   })
 }

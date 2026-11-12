@@ -400,6 +400,11 @@ function Deliveries({ report: r, days, currency }: { report: DeliveryReport; day
       note: `${r.codReturned} of ${r.codSettled}`,
     },
     {
+      label: 'Came back, confirmed in chat',
+      value: rate(r.confirmedReturned, r.confirmedSettled),
+      note: `${r.confirmedReturned} of ${r.confirmedSettled}`,
+    },
+    {
       label: 'Came back, paid first',
       value: rate(r.prepaidReturned, r.prepaidSettled),
       note: `${r.prepaidReturned} of ${r.prepaidSettled}`,

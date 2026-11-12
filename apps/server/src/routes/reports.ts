@@ -119,6 +119,10 @@ async function deliveryStats(db: Db, from: Date): Promise<DeliveryReport> {
         count(*) filter (where delivered_at is null and returned_at is null)::int as "onTheWay",
         count(*) filter (where pays_on_delivery and (delivered_at is not null or returned_at is not null))::int as "codSettled",
         count(*) filter (where pays_on_delivery and returned_at is not null)::int as "codReturned",
+        count(*) filter (where pays_on_delivery and customer_confirmed_at is not null
+          and (delivered_at is not null or returned_at is not null))::int as "confirmedSettled",
+        count(*) filter (where pays_on_delivery and customer_confirmed_at is not null
+          and returned_at is not null)::int as "confirmedReturned",
         count(*) filter (where pays_on_delivery = false and (delivered_at is not null or returned_at is not null))::int
           as "prepaidSettled",
         count(*) filter (where pays_on_delivery = false and returned_at is not null)::int as "prepaidReturned",
