@@ -16,6 +16,11 @@ export const ORDER_STOPS: Record<OrderStop, { event: ShopEventType; holds: SQL; 
     ending: { status: 'cancelled', outcome: 'The order was cancelled' },
   },
   paid: { event: 'order.paid', holds: sql`o.payment_status = 'paid'`, ending: { status: 'done', outcome: 'Paid' } },
+  confirmed: {
+    event: 'order.customer_confirmed',
+    holds: sql`o.customer_confirmed_at is not null`,
+    ending: { status: 'done', outcome: 'They confirmed the order' },
+  },
   fulfilled: {
     event: 'order.fulfilled',
     holds: sql`o.status = 'fulfilled'`,

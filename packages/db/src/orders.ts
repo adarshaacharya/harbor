@@ -88,6 +88,7 @@ const SHOP_EVENTS = {
   cancelled: 'order.cancelled',
   fulfilled: 'order.fulfilled',
   returned: 'order.returned',
+  customer_confirmed: 'order.customer_confirmed',
 } as const
 
 async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {

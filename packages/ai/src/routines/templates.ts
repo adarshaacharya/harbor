@@ -215,7 +215,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       maxMessages: 2,
       giveUpAfterDays: 2,
       onlyIf: [],
-      stopWhen: [],
+      stopWhen: ['confirmed'],
       cooldownDays: 0,
     },
     toolsets: [],

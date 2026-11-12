@@ -4,10 +4,13 @@ import {
   and,
   contacts,
   deliverAiMessage,
+  desc,
   eq,
   type Goal,
   getDb,
+  goalEvents,
   goals,
+  gt,
   inShop,
   messages,
   messageTemplates,
@@ -80,6 +83,35 @@ const checkStep = createStep({
   },
 })
 
+/**
+ * What the AI has done on the goal so far, as facts code knows: how many messages, how long ago the last went out,
+ * and whether the customer wrote since. Left to read the times off the chat, the AI misjudged how long it had waited.
+ */
+async function sentSoFar(goal: Goal, conversationId: string) {
+  if (!goal.attempts) return 'No message for it yet.'
+  const db = getDb()
+  const [last] = await db
+    .select({ at: goalEvents.createdAt })
+    .from(goalEvents)
+    .where(and(eq(goalEvents.goalId, goal.id), eq(goalEvents.kind, 'messaged')))
+    .orderBy(desc(goalEvents.createdAt))
+    .limit(1)
+  if (!last) return `You have sent ${goal.attempts} message(s) for it.`
+  const [reply] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.direction, 'inbound'),
+        gt(messages.createdAt, last.at),
+      ),
+    )
+    .limit(1)
+  const hours = Math.max(1, Math.round((Date.now() - last.at.getTime()) / HOUR))
+  return `You have sent ${goal.attempts} of ${goal.maxAttempts} message(s) for it; the last one ${hours} hour(s) ago, and the customer ${reply ? 'has written since' : 'hasn’t written since'}.`
+}
+
 /** The sales AI looks at the chat for the follow-up, then messages, waits, finishes or gives up (goal-tools.ts). */
 const nudgeStep = createStep({
   id: 'nudge',
@@ -98,7 +130,7 @@ const nudgeStep = createStep({
           conversationId: conversation.id,
           contactId: conversation.contactId,
           channel,
-          note: `[Goal check: "${goal.objective}". ${goal.attempts ? `You have sent ${goal.attempts} message(s) for it.` : 'No message for it yet.'} Decide the next step.]`,
+          note: `[Goal check: "${goal.objective}". ${await sentSoFar(goal, conversation.id)} Decide the next step.]`,
           goal: {
             id: goal.id,
             objective: goal.objective,

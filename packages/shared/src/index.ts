@@ -3187,6 +3187,7 @@ export const ROUTINE_EVENTS = {
   'order.paid': 'An order is paid',
   'order.cancelled': 'An order is cancelled',
   'order.fulfilled': 'An order is fulfilled',
+  'order.customer_confirmed': 'A customer confirms their order in chat',
   'order.returned': 'An order comes back undelivered',
   'stock.low': 'A product runs low on stock',
   'stock.back': 'Something sold out is back in stock',
@@ -3240,6 +3241,7 @@ export const CUSTOMER_EVENTS = [
   'order.paid',
   'order.cancelled',
   'order.fulfilled',
+  'order.customer_confirmed',
   'order.returned',
   'chat.quiet',
   'restock.requested',
@@ -3265,6 +3267,7 @@ export type FollowUpCondition = keyof typeof FOLLOW_UP_CONDITIONS
 export const FOLLOW_UP_STOPS = {
   paid: { label: 'The order is paid', order: true },
   cancelled: { label: 'The order is cancelled', order: true },
+  confirmed: { label: 'They confirm the order', order: true },
   fulfilled: { label: 'The order goes out', order: true },
   replied: { label: 'They write back', order: false },
 } as const

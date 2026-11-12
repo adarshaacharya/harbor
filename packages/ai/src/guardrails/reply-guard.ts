@@ -194,7 +194,7 @@ export class ReplyGuard implements Processor {
     if (flagged.price) {
       rules.push('price')
       problems.push(
-        'The reply states a price, total or charge the facts don’t give. Look the products up with search-products and use only the prices it returns, and the shop’s own delivery charges.',
+        'The reply states a price, total or charge the facts don’t give. Use only amounts a tool returned: check-orders for an order’s total and what is due, search-products for product prices, and the shop’s own delivery charges.',
       )
     }
     if (flagged.promise) {
