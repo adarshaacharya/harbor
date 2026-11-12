@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { OrderActions } from './order-actions'
-import { itemsText, lineName, orderCustomer, paymentInfo } from './order-utils'
+import { itemsText, lineName, orderCustomer, orderStage, paymentInfo } from './order-utils'
 import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
 import { TrackingLine } from './tracking'
@@ -40,7 +40,7 @@ export function OrderCard({
       <CollapsibleTrigger className="flex w-full flex-col gap-1 rounded-lg px-3 py-2.5 text-start hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <span className="flex w-full items-center gap-2">
           <span className="text-[13px] font-semibold tabular-nums">#{order.number}</span>
-          <StatusPill status={order.status} />
+          <StatusPill status={orderStage(order)} />
           <span
             className={cn(
               'ms-auto whitespace-nowrap tabular-nums',

@@ -87,6 +87,7 @@ const SHOP_EVENTS = {
   paid: 'order.paid',
   cancelled: 'order.cancelled',
   fulfilled: 'order.fulfilled',
+  returned: 'order.returned',
 } as const
 
 async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {
@@ -342,6 +343,9 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       trackingNumber: o.trackingNumber,
       trackingUrl: o.trackingUrl,
       cancelledAt: o.cancelledAt?.toISOString() ?? null,
+      deliveredAt: o.deliveredAt?.toISOString() ?? null,
+      returnedAt: o.returnedAt?.toISOString() ?? null,
+      returnReason: o.returnReason,
     }),
   )
 }
@@ -534,6 +538,8 @@ export async function markDelivered(db: Db, id: string, actor: OrderActor, quote
     const order = await lockOrder(tx, id, ['confirmed', 'fulfilled'], 'marked delivered')
     if (!order) return undefined
     if (order.deliveredAt) return order.id
+    if (order.returnedAt)
+      throw new OrderError(`Order #${order.number} came back undelivered, so it cannot be delivered`)
     const now = new Date()
     await tx
       .update(orders)
@@ -542,6 +548,30 @@ export async function markDelivered(db: Db, id: string, actor: OrderActor, quote
       .where(eq(orders.id, id))
     await addEvent(tx, { orderId: id, kind: 'delivered', ...actorOf(actor), quote: quote?.slice(0, 500) || null })
     await addNote(tx, order.conversationId, `Order #${order.number} delivered (${actor.name})`)
+    return order.id
+  })
+}
+
+/**
+ * Records that a sent order came back undelivered (refused, customer not reachable, wrong address): the courier's
+ * tracking said so, or a teammate did. Stock is not put back, since a returned parcel may be damaged; the team
+ * restocks it themselves. The `order.returned` event lets routines act on it.
+ */
+export async function markReturned(db: Db, id: string, actor: OrderActor, reason?: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['fulfilled'], 'marked returned')
+    if (!order) return undefined
+    if (order.returnedAt) return order.id
+    if (order.deliveredAt)
+      throw new OrderError(`Order #${order.number} was delivered, so it cannot come back undelivered`)
+    const why = reason?.trim().slice(0, 300) || null
+    await tx.update(orders).set({ returnedAt: new Date(), returnReason: why }).where(eq(orders.id, id))
+    await addEvent(tx, { orderId: id, kind: 'returned', ...actorOf(actor), detail: why })
+    await addNote(
+      tx,
+      order.conversationId,
+      `Order #${order.number} came back undelivered${why ? `: ${why}` : ''} (${actor.name})`,
+    )
     return order.id
   })
 }

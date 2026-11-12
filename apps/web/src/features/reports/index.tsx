@@ -1,4 +1,12 @@
-import { type Channel, formatMoney, REPORT_RANGES, type ReportData, type ReportSummary } from '@omni/shared'
+import {
+  type Channel,
+  type DeliveryOutcomes,
+  type DeliveryReport,
+  formatMoney,
+  REPORT_RANGES,
+  type ReportData,
+  type ReportSummary,
+} from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
@@ -326,6 +334,8 @@ function ReportBody({ data }: { data: ReportData }) {
           )}
         </Panel>
 
+        <Deliveries report={data.deliveries} days={days} currency={currency} />
+
         <Panel
           title="Busiest hours"
           description="When customers message you, in your time zone"
@@ -342,5 +352,91 @@ function ReportBody({ data }: { data: ReportData }) {
         </Panel>
       </div>
     </div>
+  )
+}
+
+/** A rate only once something settled: "—" reads better than a 0% made of nothing. */
+const rate = (part: number, whole: number) => (whole ? `${pct(part, whole)}%` : '—')
+
+function OutcomeTable({ label, rows }: { label: string; rows: DeliveryOutcomes[] }) {
+  return (
+    <table className="w-full text-[13px]">
+      <thead className="text-xs text-muted-foreground">
+        <tr>
+          <th className="pb-2 text-start font-normal">{label}</th>
+          <th className="pb-2 ps-3 text-end font-normal whitespace-nowrap">Delivered</th>
+          <th className="pb-2 ps-3 text-end font-normal whitespace-nowrap">Came back</th>
+          <th className="w-14 pb-2 ps-3 text-end font-normal" />
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.name} className="border-t">
+            <td className="max-w-0 truncate py-2 font-medium text-foreground">{r.name}</td>
+            <td className="py-2 ps-3 text-end tabular-nums">{r.settled - r.returned}</td>
+            <td className="py-2 ps-3 text-end tabular-nums">{r.returned}</td>
+            <td
+              className={cn(
+                'py-2 ps-3 text-end tabular-nums',
+                r.returned ? 'text-destructive' : 'text-muted-foreground',
+              )}
+            >
+              {rate(r.returned, r.settled)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/** How sent parcels ended: how much goes cash on delivery, how often it comes back, and what that costs. */
+function Deliveries({ report: r, days, currency }: { report: DeliveryReport; days: number; currency: string }) {
+  const figures = [
+    { label: 'Cash on delivery', value: rate(r.codSent, r.sent), note: `${r.codSent} of ${r.sent}` },
+    {
+      label: 'Came back, cash on delivery',
+      value: rate(r.codReturned, r.codSettled),
+      note: `${r.codReturned} of ${r.codSettled}`,
+    },
+    {
+      label: 'Came back, paid first',
+      value: rate(r.prepaidReturned, r.prepaidSettled),
+      note: `${r.prepaidReturned} of ${r.prepaidSettled}`,
+    },
+    { label: 'Lost on returns', value: formatMoney(r.lost, currency), note: 'Delivery charges' },
+  ]
+  return (
+    <>
+      <Panel
+        title="Deliveries"
+        description={`Orders sent in the last ${days} days${r.onTheWay ? ` · ${r.onTheWay} still on the way` : ''}`}
+        className="@5xl/reports:col-span-2"
+      >
+        {r.sent === 0 ? (
+          <p className="text-muted-foreground">No orders sent in this range.</p>
+        ) : (
+          <>
+            <dl className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4">
+              {figures.map((f) => (
+                <div key={f.label} className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">{f.label}</dt>
+                  <dd className="text-lg font-semibold text-foreground tabular-nums">{f.value}</dd>
+                  <dd className="text-xs text-muted-foreground tabular-nums">{f.note}</dd>
+                </div>
+              ))}
+            </dl>
+            {r.couriers.length > 0 && <OutcomeTable label="Courier" rows={r.couriers} />}
+          </>
+        )}
+      </Panel>
+      <Panel title="Came back most" description="By town">
+        {r.cities.some((c) => c.returned) ? (
+          <OutcomeTable label="Town" rows={r.cities} />
+        ) : (
+          <p className="text-muted-foreground">Nothing came back in this range.</p>
+        )}
+      </Panel>
+    </>
   )
 }

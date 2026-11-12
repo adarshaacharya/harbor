@@ -9,7 +9,8 @@ import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
 import type { OrderAction } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { itemsText, orderCustomer } from './order-utils'
+import { itemsText, orderCustomer, orderStage } from './order-utils'
+import { DeliveryOutcome } from './outcome'
 import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
 import { TrackingLine } from './tracking'
@@ -52,6 +53,25 @@ function historySteps(order: OrderView): Step[] {
         return [{ key: e.id, time, text: `Marked shipped by ${who(e)}` }]
       case 'cancelled':
         return [{ key: e.id, time, text: `Cancelled by ${who(e)}${e.detail ? ` · ${e.detail}` : ''}` }]
+      case 'delivered':
+        return [
+          {
+            key: e.id,
+            time,
+            text:
+              e.actorType === 'ai'
+                ? `Delivered · ${e.quote ?? 'the customer said so'}`
+                : `Marked delivered by ${who(e)}`,
+          },
+        ]
+      case 'returned':
+        return [
+          {
+            key: e.id,
+            time,
+            text: `Came back${e.actorType === 'ai' ? '' : `, marked by ${who(e)}`}${e.detail ? ` · ${e.detail}` : ''}`,
+          },
+        ]
       default:
         return []
     }
@@ -91,7 +111,7 @@ export function OrderDetail({
         {phone && <span className="mb-2 h-1 w-9 self-center rounded-full bg-input" aria-hidden="true" />}
         <div className="flex items-center gap-2.5">
           <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">#{order.number}</h2>
-          <StatusPill status={order.status} />
+          <StatusPill status={orderStage(order)} />
           <span
             className={cn(
               'ms-auto text-[15px] font-semibold text-foreground tabular-nums',
@@ -237,6 +257,11 @@ export function OrderDetail({
         </Section>
       </div>
 
+      {canUpdate && orderStage(order) === 'fulfilled' && (
+        <footer className={cn('flex items-center justify-end gap-2 border-t px-5 py-3', phone && 'px-4 pb-5')}>
+          <DeliveryOutcome order={order} phone={phone} />
+        </footer>
+      )}
       {canUpdate && (order.status === 'pending' || order.status === 'confirmed') && (
         <footer className={cn('flex items-center gap-2 border-t px-5 py-3', phone && 'px-4 pb-5')}>
           {!phone && (

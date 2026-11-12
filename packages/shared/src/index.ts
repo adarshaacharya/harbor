@@ -1456,6 +1456,7 @@ export const ORDER_EVENT_KINDS = [
   'cancelled',
   'paid',
   'delivered',
+  'returned',
 ] as const
 export type OrderEvent = {
   id: string
@@ -1507,11 +1508,19 @@ export type OrderView = {
   trackingNumber: string | null
   trackingUrl: string | null
   cancelledAt: string | null
+  /** The customer got it. */
+  deliveredAt: string | null
+  /** It came back undelivered, and why (refused, not reachable, wrong address). */
+  returnedAt: string | null
+  returnReason: string | null
 }
 
 /** Staff order actions. `notify` is sent to the customer in the order's conversation when given. */
 export const orderActionBody = z.object({ notify: z.string().trim().max(4096).optional() })
 export const cancelOrderBody = orderActionBody.extend({ reason: z.string().trim().max(300).optional() })
+/** A sent order came back undelivered, and why in the team's words (refused, not reachable, wrong address). */
+export const returnOrderBody = z.object({ reason: z.string().trim().max(300).optional() })
+export type ReturnOrderBody = z.infer<typeof returnOrderBody>
 /** A teammate taking an order by hand, usually from a chat. Prices always come from the catalogue. */
 export const createOrderBody = z.object({
   contactId: z.uuid(),
@@ -1631,6 +1640,26 @@ export type ReportData = {
   }[]
   /** Customer messages by weekday (Monday first) and hour. */
   hours: number[][]
+  deliveries: DeliveryReport
+}
+
+/** How parcels sent in the range ended. "Settled" ones arrived or came back; the rest are still on the way. */
+export type DeliveryOutcomes = { name: string; settled: number; returned: number }
+export type DeliveryReport = {
+  sent: number
+  /** Sent as cash on delivery. */
+  codSent: number
+  onTheWay: number
+  codSettled: number
+  codReturned: number
+  /** Paid before sending (orders not known to be cash on delivery aren't counted either way). */
+  prepaidSettled: number
+  prepaidReturned: number
+  /** Delivery charges on the orders that came back: the shop paid for delivery and sold nothing. */
+  lost: number
+  couriers: DeliveryOutcomes[]
+  /** The towns with the most returns. */
+  cities: DeliveryOutcomes[]
 }
 
 export const AI_TONES = ['friendly', 'professional', 'casual'] as const
@@ -2580,6 +2609,7 @@ export const WEBHOOK_EVENTS = {
   'order.paid': 'Order paid',
   'order.cancelled': 'Order cancelled',
   'order.fulfilled': 'Order sent',
+  'order.returned': 'Order came back',
   'stock.low': 'Running low on stock',
   'stock.back': 'Back in stock',
   'chat.waiting': 'Chat waiting over an hour',
@@ -3150,6 +3180,7 @@ export const ROUTINE_EVENTS = {
   'order.paid': 'An order is paid',
   'order.cancelled': 'An order is cancelled',
   'order.fulfilled': 'An order is fulfilled',
+  'order.returned': 'An order comes back undelivered',
   'stock.low': 'A product runs low on stock',
   'stock.back': 'Something sold out is back in stock',
   'chat.waiting': 'A chat waits over an hour for a reply',
@@ -3202,6 +3233,7 @@ export const CUSTOMER_EVENTS = [
   'order.paid',
   'order.cancelled',
   'order.fulfilled',
+  'order.returned',
   'chat.quiet',
   'restock.requested',
   'price.requested',

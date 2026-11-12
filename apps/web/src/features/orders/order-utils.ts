@@ -2,11 +2,21 @@ import { formatMoney, type OrderLine, type OrderStatus, type OrderView } from '@
 import { differenceInCalendarDays, format } from 'date-fns'
 import type { OrderAction } from '@/lib/api'
 
-export const statusMeta: Record<OrderStatus, { label: string; variant: 'soft' | 'success' | 'outline' | 'muted' }> = {
-  pending: { label: 'To confirm', variant: 'soft' },
-  confirmed: { label: 'To ship', variant: 'success' },
-  fulfilled: { label: 'Shipped', variant: 'outline' },
-  cancelled: { label: 'Cancelled', variant: 'muted' },
+/** Where an order stands: its status, or for a sent one whether it arrived or came back. */
+export type OrderStage = OrderStatus | 'delivered' | 'returned'
+export const orderStage = (order: Pick<OrderView, 'status' | 'deliveredAt' | 'returnedAt'>): OrderStage => {
+  if (order.status !== 'fulfilled') return order.status
+  if (order.returnedAt) return 'returned'
+  return order.deliveredAt ? 'delivered' : 'fulfilled'
+}
+
+export const statusMeta: Record<OrderStage, { label: string }> = {
+  pending: { label: 'To confirm' },
+  confirmed: { label: 'To ship' },
+  fulfilled: { label: 'Shipped' },
+  delivered: { label: 'Delivered' },
+  returned: { label: 'Came back' },
+  cancelled: { label: 'Cancelled' },
 }
 
 export const lineName = (line: OrderLine) =>
@@ -33,12 +43,14 @@ export function paymentInfo(order: OrderView) {
       ? 'Cash on delivery'
       : method.replace(/^\w/, (c) => c.toUpperCase())
   const due = formatMoney(order.total - order.amountPaid, order.currency)
+  // A parcel that came back has nothing left to collect.
+  const closed = order.status === 'cancelled' || Boolean(order.returnedAt)
   const note =
     order.paymentStatus === 'paid'
       ? 'Paid'
       : order.paymentStatus === 'partial'
-        ? `${formatMoney(order.amountPaid, order.currency)} paid · ${due} to collect`
-        : order.status === 'cancelled'
+        ? `${formatMoney(order.amountPaid, order.currency)} paid${closed ? '' : ` · ${due} to collect`}`
+        : closed
           ? 'Not paid'
           : !method
             ? 'Ask the customer'
@@ -51,6 +63,7 @@ export function paymentInfo(order: OrderView) {
     paid: order.paymentStatus === 'paid',
     partial: order.paymentStatus === 'partial',
     cash: Boolean(method && isCash(method)),
+    closed,
   }
 }
 

@@ -1,6 +1,13 @@
 import { zValidator } from '@hono/zod-validator'
 import { type Db, sql, workspaceSettings } from '@omni/db'
-import { type Channel, type ReportData, type ReportSummary, reportQuery } from '@omni/shared'
+import {
+  type Channel,
+  type DeliveryOutcomes,
+  type DeliveryReport,
+  type ReportData,
+  type ReportSummary,
+  reportQuery,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -96,6 +103,35 @@ function summary(chatRows: ChatRow[], orderRows: OrderRow[]): ReportSummary {
   }
 }
 
+/** How the orders sent since `from` ended: arrived, came back or still on the way; cash on delivery against paid first. */
+async function deliveryStats(db: Db, from: Date): Promise<DeliveryReport> {
+  const sent = sql`select * from orders where status = 'fulfilled' and fulfilled_at >= ${from}`
+  const outcomes = (by: ReturnType<typeof sql>, limit: number) => sql`
+    select coalesce(nullif(trim(${by}), ''), 'Not set') as name,
+      count(*) filter (where delivered_at is not null or returned_at is not null)::int as settled,
+      count(*) filter (where returned_at is not null)::int as returned
+    from (${sent}) o group by 1 having count(*) filter (where delivered_at is not null or returned_at is not null) > 0
+    order by 3 desc, 2 desc limit ${limit}`
+  const [totals, couriers, cities] = await Promise.all([
+    db.execute<Omit<DeliveryReport, 'couriers' | 'cities'>>(sql`
+      select count(*)::int as sent,
+        count(*) filter (where pays_on_delivery)::int as "codSent",
+        count(*) filter (where delivered_at is null and returned_at is null)::int as "onTheWay",
+        count(*) filter (where pays_on_delivery and (delivered_at is not null or returned_at is not null))::int as "codSettled",
+        count(*) filter (where pays_on_delivery and returned_at is not null)::int as "codReturned",
+        count(*) filter (where pays_on_delivery = false and (delivered_at is not null or returned_at is not null))::int
+          as "prepaidSettled",
+        count(*) filter (where pays_on_delivery = false and returned_at is not null)::int as "prepaidReturned",
+        coalesce(sum(delivery_fee) filter (where returned_at is not null), 0)::float as lost
+      from (${sent}) o`),
+    db.execute<DeliveryOutcomes>(outcomes(sql`courier`, 6)),
+    db.execute<DeliveryOutcomes>(outcomes(sql`city`, 6)),
+  ])
+  const t = totals.rows[0]
+  if (!t) throw new Error('delivery totals query returned nothing')
+  return { ...t, couriers: couriers.rows, cities: cities.rows }
+}
+
 export function reportRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
@@ -113,19 +149,29 @@ export function reportRoutes({ db }: { db: Db }) {
     const previous = { from: new Date(b.prev_from), to: current.from }
     const day = (column: ReturnType<typeof sql>) => sql`to_char(${column} at time zone ${tz}, 'YYYY-MM-DD')`
 
-    const [chatRows, prevChatRows, orderRows, prevOrderRows, chatDays, orderDays, team, hours, [workspace]] =
-      await Promise.all([
-        db.execute<ChatRow>(chatStats(current)),
-        db.execute<ChatRow>(chatStats(previous)),
-        db.execute<OrderRow>(orderStats(current)),
-        db.execute<OrderRow>(orderStats(previous)),
-        db.execute<{ date: string; channel: Channel; n: number }>(sql`
+    const [
+      chatRows,
+      prevChatRows,
+      orderRows,
+      prevOrderRows,
+      chatDays,
+      orderDays,
+      team,
+      hours,
+      [workspace],
+      deliveries,
+    ] = await Promise.all([
+      db.execute<ChatRow>(chatStats(current)),
+      db.execute<ChatRow>(chatStats(previous)),
+      db.execute<OrderRow>(orderStats(current)),
+      db.execute<OrderRow>(orderStats(previous)),
+      db.execute<{ date: string; channel: Channel; n: number }>(sql`
           select ${day(sql`t0`)} as date, channel, count(*)::int as n
           from (${chats(current)}) x group by 1, 2`),
-        db.execute<{ date: string; orders: number; sales: number }>(sql`
+      db.execute<{ date: string; orders: number; sales: number }>(sql`
           select ${day(sql`created_at`)} as date, count(*)::int as orders, coalesce(sum(total), 0)::float as sales
           from orders where status <> 'cancelled' and created_at >= ${current.from} group by 1`),
-        db.execute<ReportData['team'][number] & { first_reply: number | null }>(sql`
+      db.execute<ReportData['team'][number] & { first_reply: number | null }>(sql`
           with sent as (
             select r.sender_user_id as user_id, count(*)::int as replies,
               count(distinct r.conversation_id)::int as conversations
@@ -140,12 +186,13 @@ export function reportRoutes({ db }: { db: Db }) {
           select u.id as "userId", u.name, u.image, s.replies, s.conversations, f.first_reply
           from sent s join users u on u.id = s.user_id left join firsts f on f.user_id = s.user_id
           order by s.replies desc`),
-        db.execute<{ dow: number; hour: number; n: number }>(sql`
+      db.execute<{ dow: number; hour: number; n: number }>(sql`
           select extract(isodow from created_at at time zone ${tz})::int as dow,
             extract(hour from created_at at time zone ${tz})::int as hour, count(*)::int as n
           from messages where direction = 'inbound' and created_at >= ${current.from} group by 1, 2`),
-        db.select({ currency: workspaceSettings.currency }).from(workspaceSettings),
-      ])
+      db.select({ currency: workspaceSettings.currency }).from(workspaceSettings),
+      deliveryStats(db, current.from),
+    ])
 
     const daily = new Map<string, ReportData['daily'][number]>(
       b.dates.map((date) => [date, { date, channels: {}, orders: 0, sales: 0 }]),
@@ -193,6 +240,7 @@ export function reportRoutes({ db }: { db: Db }) {
       channels,
       team: team.rows.map(({ first_reply, ...member }) => ({ ...member, firstReply: first_reply })),
       hours: grid,
+      deliveries,
     } satisfies ReportData)
   })
 

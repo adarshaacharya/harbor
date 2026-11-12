@@ -631,7 +631,11 @@ const orderView = z.object({
 
 const forCustomer = (o: Awaited<ReturnType<typeof listOrders>>[number]): z.infer<typeof orderView> => ({
   orderNumber: o.number,
-  status: orderStatusText[o.status],
+  status: o.returnedAt
+    ? `sent, but came back undelivered${o.returnReason ? ` (${o.returnReason})` : ''}`
+    : o.deliveredAt
+      ? 'delivered'
+      : orderStatusText[o.status],
   items: o.lines.map(
     (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
   ),

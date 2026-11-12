@@ -437,6 +437,7 @@ export const orderEventKindEnum = pgEnum('order_event_kind', [
   'cancelled',
   'paid',
   'delivered',
+  'returned',
 ])
 
 /**
@@ -481,6 +482,9 @@ export const orders = pgTable(
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
     /** When the customer got it (they said so, or the courier did). Returns count their days from here. */
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    /** When it came back undelivered, and why in the courier's or teammate's words (refused, not reachable). */
+    returnedAt: timestamp('returned_at', { withTimezone: true }),
+    returnReason: text('return_reason'),
     /** Who delivers it, in the shop's words (any courier, any country). */
     courier: text('courier'),
     trackingNumber: text('tracking_number'),

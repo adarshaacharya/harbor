@@ -11,7 +11,9 @@ import {
   fulfillOrder,
   getOrder,
   listOrders,
+  markDelivered,
   markOrderPaid,
+  markReturned,
   OrderError,
   orderItems,
   ordersSummary,
@@ -28,6 +30,7 @@ import {
   fulfillOrderBody,
   ORDER_STATUSES,
   parseTableQuery,
+  returnOrderBody,
   trackingBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
@@ -184,6 +187,22 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const user = c.get('user')
     const { reason, notify } = c.req.valid('json')
     const result = await act(id, () => cancelOrder(db, id, user, reason), notify, user.id)
+    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
+  })
+
+  // What happened to a sent order, for couriers without tracking (the tracked ones are marked by the worker).
+  app.post('/:id/delivered', can('update', 'Order'), async (c) => {
+    const id = c.req.param('id')
+    const user = c.get('user')
+    const result = await act(id, () => markDelivered(db, id, user), undefined, user.id)
+    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
+  })
+
+  app.post('/:id/returned', can('update', 'Order'), zValidator('json', returnOrderBody), async (c) => {
+    const id = c.req.param('id')
+    const user = c.get('user')
+    const { reason } = c.req.valid('json')
+    const result = await act(id, () => markReturned(db, id, user, reason), undefined, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 

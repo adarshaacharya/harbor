@@ -49,7 +49,16 @@ import { getVisibleSelectedRows } from '@/lib/data-table-utils'
 import { cn } from '@/lib/utils'
 import { OrderActionDialog } from './order-actions'
 import { OrderDetail } from './order-detail'
-import { defaultMessage, deliverTo, itemCount, itemsText, lineName, orderCustomer, paymentInfo } from './order-utils'
+import {
+  defaultMessage,
+  deliverTo,
+  itemCount,
+  itemsText,
+  lineName,
+  orderCustomer,
+  orderStage,
+  paymentInfo,
+} from './order-utils'
 import { StatusPill } from './status-pill'
 
 export type OrdersTab = OrderStatus | 'all'
@@ -625,7 +634,7 @@ function orderColumns({ canUpdate, act }: OrderColumnsOptions): ColumnDef<DataTa
       accessorKey: 'status',
       header: head('Status'),
       size: 116,
-      cell: ({ row }) => <StatusPill status={row.original.status} />,
+      cell: ({ row }) => <StatusPill status={orderStage(row.original)} />,
     },
     {
       id: 'placed',
@@ -730,7 +739,7 @@ function OrderCardMobile({
           <span className="font-semibold text-foreground tabular-nums">#{order.number}</span>
           <PlacedBy order={order} />
           <span className="text-xs text-muted-foreground">· {ago(order.createdAt)}</span>
-          <StatusPill status={order.status} className="ms-auto" />
+          <StatusPill status={orderStage(order)} className="ms-auto" />
         </span>
         <span className="flex items-center gap-2.5">
           <ContactAvatar

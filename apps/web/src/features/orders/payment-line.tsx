@@ -15,7 +15,7 @@ export function PaymentLine({ order }: { order: OrderView }) {
   const queryClient = useQueryClient()
   const canUpdate = useAbility().can('update', 'Order')
   const pay = paymentInfo(order)
-  const open = !pay.paid && order.status !== 'cancelled' && canUpdate
+  const open = !pay.paid && !pay.closed && canUpdate
   const markPaid = useMutation({
     mutationFn: () => markOrderPaid(order.id),
     onSuccess: () => {

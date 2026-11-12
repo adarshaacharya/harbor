@@ -11,6 +11,7 @@ import {
   isNull,
   lt,
   markDelivered,
+  markReturned,
   notifyTeam,
   type OrderActor,
   or,
@@ -123,7 +124,7 @@ const CHECK_EVERY_MS = 3 * 60 * 60 * 1000
 
 /**
  * Asks each courier where its booked parcels are, a few hours apart: a delivered one is marked delivered (the
- * customer got it), a returned one tells the team. One courier failing doesn't stop the others.
+ * customer got it), a returned one is marked returned and tells the team. One courier failing doesn't stop the others.
  */
 export async function trackDeliveries(db: Db, now = new Date()) {
   const due = await db
@@ -135,6 +136,7 @@ export async function trackDeliveries(db: Db, now = new Date()) {
         isNotNull(orders.trackingNumber),
         eq(orders.status, 'fulfilled'),
         isNull(orders.deliveredAt),
+        isNull(orders.returnedAt),
         or(isNull(orders.courierCheckedAt), lt(orders.courierCheckedAt, new Date(now.getTime() - CHECK_EVERY_MS))),
       ),
     )
@@ -149,13 +151,13 @@ export async function trackDeliveries(db: Db, now = new Date()) {
     try {
       const { status, stage } = await plug.track(order.tracking)
       result.checked++
-      const [before] = await db.select({ status: orders.courierStatus }).from(orders).where(eq(orders.id, order.id))
       await db.update(orders).set({ courierStatus: status, courierCheckedAt: now }).where(eq(orders.id, order.id))
       const courier = COURIER_INFO[plug.id].label
       if (stage === 'delivered') {
         await markDelivered(db, order.id, { ai: true, name: courier }, `${courier}: ${status}`)
         result.delivered++
-      } else if ((stage === 'returned' || stage === 'cancelled') && before?.status !== status) {
+      } else if (stage === 'returned' || stage === 'cancelled') {
+        await markReturned(db, order.id, { ai: true, name: courier }, `${courier}: ${status}`)
         await notifyTeam(db, {
           kind: 'order',
           orderId: order.id,
@@ -177,7 +179,14 @@ export async function trackAllDeliveries(db: Db) {
   const shops = await db
     .selectDistinct({ shopId: orders.shopId })
     .from(orders)
-    .where(and(isNotNull(orders.courierPlug), eq(orders.status, 'fulfilled'), isNull(orders.deliveredAt)))
+    .where(
+      and(
+        isNotNull(orders.courierPlug),
+        eq(orders.status, 'fulfilled'),
+        isNull(orders.deliveredAt),
+        isNull(orders.returnedAt),
+      ),
+    )
   for (const { shopId } of shops) {
     await inShop(shopId, () => trackDeliveries(db)).catch((err) =>
       log.warn('[couriers] tracking failed:', err instanceof Error ? err.message : err),

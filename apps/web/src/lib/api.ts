@@ -119,6 +119,7 @@ import type {
   REWRITE_MODE_IDS,
   ReportData,
   ReportQuery,
+  ReturnOrderBody,
   ReturnSummary,
   RevealSecretBody,
   RoutineBody,
@@ -776,6 +777,10 @@ export const setOrderTracking = (orderId: string, body: TrackingBody) =>
   request<OrderView>(`/orders/${orderId}/tracking`, { method: 'PUT', body: JSON.stringify(body) })
 
 export const markOrderPaid = (orderId: string) => request<OrderView>(`/orders/${orderId}/paid`, { method: 'POST' })
+export const markOrderDelivered = (orderId: string) =>
+  request<OrderView>(`/orders/${orderId}/delivered`, { method: 'POST' })
+export const markOrderReturned = (orderId: string, body: ReturnOrderBody) =>
+  request<OrderView>(`/orders/${orderId}/returned`, { method: 'POST', body: JSON.stringify(body) })
 
 export const moneyQuery = (period: MoneyPeriodKey) =>
   queryOptions({
