@@ -8,7 +8,18 @@ import { type HttpClient, HttpClientRequest } from 'effect/http'
  * for every courier. A booking is sent once: a failed one is never resent on its own, since a second booking is a
  * second parcel. Endpoints follow each courier's own docs or official plugin (see the plan doc's Courier plugs tab).
  */
-export class CourierError extends Error {}
+export class CourierError extends Error {
+  /**
+   * The courier may have run the call even so (it timed out, couldn't be reached, or answered in a way we didn't
+   * expect): for a booking, the parcel may exist. False when it plainly refused (4xx) or we never called it.
+   */
+  constructor(
+    message: string,
+    readonly unsure = false,
+  ) {
+    super(message)
+  }
+}
 
 export type Booking = {
   /** Our order number, unique per shop: the courier's merchant reference. */
@@ -74,7 +85,9 @@ const call = <S extends Schema.Top>(name: string, request: HttpClientRequest.Htt
 const runtime = ManagedRuntime.make(fetchLayer())
 
 const runCourier = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
-  runtime.runPromise(effect.pipe(Effect.mapError((p) => new CourierError(p.message))))
+  runtime.runPromise(
+    effect.pipe(Effect.mapError((p) => new CourierError(p.message, !(p.status !== undefined && p.status < 500)))),
+  )
 
 const phoneFor = (booking: Booking, name: string) => {
   const phone = localPhone(booking.phone, booking.country)

@@ -12,6 +12,7 @@ import {
   lt,
   markDelivered,
   markReturned,
+  ne,
   notifyTeam,
   type OrderActor,
   or,
@@ -88,36 +89,108 @@ export async function deliveryFor(db: Db, orderId: string): Promise<Ready> {
   }
 }
 
+/** How long a booking may take before it counts as not finished. */
+const BOOKING_TAKES_MS = 10 * 60 * 1000
+/** What an order's courier status says while a booking didn't finish. */
+export const BOOKING_UNFINISHED = 'Booking didn’t finish: check the courier’s portal'
+
 /**
- * Books a confirmed order with a courier, once: the order is marked sent with the courier's tracking number, so
- * "where is my order?" works straight away. Details come from the order, never from a chat message.
+ * Books a confirmed order with a courier, once. The order is claimed before the courier is called, so two bookings
+ * at the same time (or a retry) can't send two parcels. A plain refusal frees it to try again; a booking the courier
+ * may have taken (it timed out, couldn't be reached) stays claimed and the team is asked to check the courier's
+ * portal, since booking again could send a second parcel. `notBooked` frees such an order once someone checked.
+ * Details come from the order, never from a chat message.
  */
 export async function bookDelivery(
   db: Db,
   orderId: string,
   courierId: string,
-  details: DeliveryDetails,
+  details: DeliveryDetails & { notBooked?: boolean },
   actor: OrderActor,
 ) {
   const plug = await enabledCourier(db, courierId)
   if (!plug) throw new CourierError('That courier isn’t set up: add its keys in Settings → Connectors.')
   const ready = await deliveryFor(db, orderId)
   if (ready.error !== undefined) throw new CourierError(ready.error)
-  const booked = await plug.book({
-    ...ready.booking,
-    ...(details.weightKg ? { weightKg: details.weightKg } : {}),
-    ...(details.note ? { note: details.note } : {}),
-    ...(details.area ? { area: details.area } : {}),
-    ...(details.postcode ? { postcode: details.postcode } : {}),
-    ...(details.state ? { state: details.state } : {}),
-  })
   const label = COURIER_INFO[plug.id].label
-  await fulfillOrder(db, orderId, actor, { courier: label, trackingNumber: booked.trackingNumber })
+  const free = details.notBooked
+    ? lt(orders.courierBookingAt, new Date(Date.now() - BOOKING_TAKES_MS))
+    : isNull(orders.courierBookingAt)
+  const [claimed] = await db
+    .update(orders)
+    .set({ courierBookingAt: new Date(), courierPlug: plug.id, courierStatus: null })
+    .where(and(eq(orders.id, orderId), eq(orders.status, 'confirmed'), or(isNull(orders.courierBookingAt), free)))
+    .returning({ id: orders.id })
+  if (!claimed) {
+    throw new CourierError(
+      `Order #${ready.order.number} is already being booked, or a booking didn’t finish. Check the courier’s portal: if it isn’t there, book again saying it wasn’t booked.`,
+    )
+  }
+  let booked: Awaited<ReturnType<CourierPlug['book']>>
+  try {
+    booked = await plug.book({
+      ...ready.booking,
+      ...(details.weightKg ? { weightKg: details.weightKg } : {}),
+      ...(details.note ? { note: details.note } : {}),
+      ...(details.area ? { area: details.area } : {}),
+      ...(details.postcode ? { postcode: details.postcode } : {}),
+      ...(details.state ? { state: details.state } : {}),
+    })
+  } catch (err) {
+    if (err instanceof CourierError && err.unsure) {
+      await bookingUnfinished(db, orderId, ready.order.number, label)
+      throw new CourierError(
+        `${label} didn’t answer clearly, so it may have booked order #${ready.order.number}. Check ${label}’s portal before booking again.`,
+        true,
+      )
+    }
+    // Plainly refused, or never sent: nothing was booked, so it may be tried again.
+    await db.update(orders).set({ courierBookingAt: null, courierPlug: null }).where(eq(orders.id, orderId))
+    throw err
+  }
+  // The tracking number first, so it is kept even if marking the order sent fails.
   await db
     .update(orders)
-    .set({ courierPlug: plug.id, courierStatus: booked.status, courierCheckedAt: new Date() })
+    .set({ trackingNumber: booked.trackingNumber, courierStatus: booked.status, courierCheckedAt: new Date() })
     .where(eq(orders.id, orderId))
+  await fulfillOrder(db, orderId, actor, { courier: label, trackingNumber: booked.trackingNumber })
   return { ...booked, courier: label, orderNumber: ready.order.number }
+}
+
+/** Marks a booking that didn't finish and tells the team once, so someone checks the courier's portal. */
+async function bookingUnfinished(db: Db, orderId: string, number: number, courier: string) {
+  const [marked] = await db
+    .update(orders)
+    .set({ courierStatus: BOOKING_UNFINISHED })
+    .where(and(eq(orders.id, orderId), or(isNull(orders.courierStatus), ne(orders.courierStatus, BOOKING_UNFINISHED))))
+    .returning({ id: orders.id })
+  if (!marked) return
+  await notifyTeam(db, {
+    kind: 'order',
+    orderId,
+    actorType: 'system',
+    body: `Order #${number}: the ${courier} booking didn’t finish. Check ${courier}’s portal before booking again.`,
+  })
+}
+
+/** Bookings cut off midway (the server stopped during the call): the team hears once. Run with tracking. */
+export async function findUnfinishedBookings(db: Db, now = new Date()) {
+  const stuck = await db
+    .select({ id: orders.id, number: orders.number, plug: orders.courierPlug })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, 'confirmed'),
+        lt(orders.courierBookingAt, new Date(now.getTime() - BOOKING_TAKES_MS)),
+        or(isNull(orders.courierStatus), ne(orders.courierStatus, BOOKING_UNFINISHED)),
+      ),
+    )
+    .limit(50)
+  for (const o of stuck) {
+    const courier = o.plug && o.plug in COURIER_INFO ? COURIER_INFO[o.plug as CourierId].label : 'the courier'
+    await bookingUnfinished(db, o.id, o.number, courier)
+  }
+  return stuck.length
 }
 
 const CHECK_EVERY_MS = 3 * 60 * 60 * 1000
@@ -174,22 +247,26 @@ export async function trackDeliveries(db: Db, now = new Date()) {
   return result
 }
 
-/** Every shop with parcels still out, each in its own shop; run by the worker every hour. */
+/** Every shop with parcels still out or a booking left unfinished, each in its own shop; run by the worker every hour. */
 export async function trackAllDeliveries(db: Db) {
   const shops = await db
     .selectDistinct({ shopId: orders.shopId })
     .from(orders)
     .where(
-      and(
-        isNotNull(orders.courierPlug),
-        eq(orders.status, 'fulfilled'),
-        isNull(orders.deliveredAt),
-        isNull(orders.returnedAt),
+      or(
+        and(
+          isNotNull(orders.courierPlug),
+          eq(orders.status, 'fulfilled'),
+          isNull(orders.deliveredAt),
+          isNull(orders.returnedAt),
+        ),
+        and(eq(orders.status, 'confirmed'), isNotNull(orders.courierBookingAt)),
       ),
     )
   for (const { shopId } of shops) {
-    await inShop(shopId, () => trackDeliveries(db)).catch((err) =>
-      log.warn('[couriers] tracking failed:', err instanceof Error ? err.message : err),
-    )
+    await inShop(shopId, async () => {
+      await findUnfinishedBookings(db)
+      await trackDeliveries(db)
+    }).catch((err) => log.warn('[couriers] tracking failed:', err instanceof Error ? err.message : err))
   }
 }

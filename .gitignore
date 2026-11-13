@@ -17,3 +17,4 @@ dist
 # Large agent skill (43 MB of assets): restore with `npx skills experimental_install` (skills-lock.json)
 .agents/skills/design-taste-frontend/
 .claude/skills/design-taste-frontend
+*.report.json

@@ -500,6 +500,12 @@ export const orders = pgTable(
     /** The courier's last status in its own words ("In Transit"), and when it was last asked. */
     courierStatus: text('courier_status'),
     courierCheckedAt: timestamp('courier_checked_at', { withTimezone: true }),
+    /**
+     * When a courier booking started. Set before the courier is called, so a second booking of the same order is
+     * refused; cleared when the courier plainly refused. Still set on an order that isn't sent means the booking
+     * didn't finish and the courier may have the parcel: the team checks its portal.
+     */
+    courierBookingAt: timestamp('courier_booking_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelReason: text('cancel_reason'),
     ...timestamps,

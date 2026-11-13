@@ -789,6 +789,12 @@ const bookDeliveryInput = z.object({
   branch: z.string().optional().describe('Nepal Can Move: the branch name from find-delivery-area'),
   postcode: z.string().max(12).optional().describe('Shiprocket: the PIN code, from the customer’s address'),
   state: z.string().max(60).optional().describe('Shiprocket: the state, from the customer’s address'),
+  notBooked: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only after an earlier booking of this order didn’t finish and the owner checked the courier’s portal and says it isn’t there',
+    ),
 })
 
 async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<ChangeCheck> {
@@ -799,10 +805,17 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
       confirmed: orders.customerConfirmedAt,
       address: orders.address,
       city: orders.city,
+      bookingAt: orders.courierBookingAt,
+      status: orders.status,
     })
     .from(orders)
     .where(eq(orders.number, input.orderNumber))
   if (!order) return { error: `No order #${input.orderNumber}` }
+  if (order.status === 'confirmed' && order.bookingAt && !input.notBooked) {
+    return {
+      error: `A booking of order #${input.orderNumber} didn’t finish, so the courier may already have it. Ask the owner to check the courier’s portal first.`,
+    }
+  }
   const plug = await enabledCourier(db(), input.courier)
   if (!plug) return { error: 'That courier isn’t set up: the owner adds its keys in Settings → Connectors' }
   if (input.courier === 'ncm' && !input.branch?.trim()) {
@@ -835,6 +848,7 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
       notes: [
         // Not blocked: the owner may have confirmed by phone. Unconfirmed cash on delivery comes back more often.
         order.cod && !order.confirmed ? 'The customer hasn’t confirmed this order in chat yet.' : '',
+        input.notBooked ? 'You checked the courier’s portal: the earlier booking isn’t there.' : '',
         input.note ? `Note for the rider: ${input.note}` : '',
         'The order is marked sent with its tracking number.',
       ].filter(Boolean),
@@ -872,6 +886,7 @@ const bookDeliveryTool = changeTool({
           },
           postcode: input.postcode,
           state: input.state,
+          notBooked: input.notBooked,
         },
         who(context),
       )

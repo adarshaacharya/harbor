@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "check:http": "tsx --env-file-if-exists=../../.env checks/courier-http.ts"
+    "check:http": "tsx --env-file-if-exists=../../.env checks/courier-http.ts",
+    "check:booking": "tsx --env-file-if-exists=../../.env checks/booking-once.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",
