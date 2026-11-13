@@ -283,6 +283,27 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
     return
   }
 
+  // Each part the channel takes is saved before the next is sent, so a retry carries on where the send stopped
+  // instead of sending the customer the same photos (or the whole message) again.
+  let done = row.message.sentParts
+  let externalId = row.message.externalId ?? ''
+  const part = async (send: () => Promise<{ externalId: string } | undefined>) => {
+    if (done > 0) {
+      done--
+      return
+    }
+    const sent = await send()
+    externalId = sent?.externalId || externalId
+    await db
+      .update(messages)
+      .set({ sentParts: sql`${messages.sentParts} + 1`, ...(externalId ? { externalId } : {}) })
+      .where(eq(messages.id, messageId))
+  }
+  const finish = async () => {
+    await db.update(messages).set({ status: 'sent', error: null }).where(eq(messages.id, messageId))
+    await markWorking(db, row.inbox)
+  }
+
   try {
     const target = { accountId: row.inbox.externalAccountId, to: identity.externalId }
     if (adapter.sendEmail) {
@@ -292,31 +313,39 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
           .filter((a) => a.url)
           .map(async (a) => ({ ...(await readUpload(a.url ?? '')), name: a.name })),
       )
-      const { externalId } = await adapter.sendEmail({ ...target, ...thread, text: row.message.content, files })
-      await db
-        .update(messages)
-        .set({ status: 'sent', externalId, error: null, email: { ...thread, messageId: externalId } })
-        .where(eq(messages.id, messageId))
-      return
+      await part(async () => {
+        const sent = await adapter.sendEmail?.({ ...target, ...thread, text: row.message.content, files })
+        // Threading headers with the sent mail's id, kept even if this send is retried.
+        if (sent) {
+          await db
+            .update(messages)
+            .set({ email: { ...thread, messageId: sent.externalId } })
+            .where(eq(messages.id, messageId))
+        }
+        return sent
+      })
+      return finish()
     }
     if (template) {
-      if (!adapter.sendTemplate) throw new Error(`${row.inbox.channel} does not support templates`)
-      const { externalId } = await adapter.sendTemplate({ ...target, ...template })
-      await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
-      await markWorking(db, row.inbox)
-      return
+      const send = adapter.sendTemplate
+      if (!send) throw new Error(`${row.inbox.channel} does not support templates`)
+      await part(() => send({ ...target, ...template }))
+      return finish()
     }
     const { content, attachments } = row.message
     const cards = attachments.flatMap((a) => a.card ?? [])
-    const shown =
-      cards.length && adapter.sendCards ? await adapter.sendCards({ ...target, text: content, cards }) : null
-    if (shown) {
-      await db
-        .update(messages)
-        .set({ status: 'sent', externalId: shown.externalId, error: null })
-        .where(eq(messages.id, messageId))
-      await markWorking(db, row.inbox)
-      return
+    const sendCards = adapter.sendCards
+    if (cards.length && sendCards) {
+      // A channel that can't show cards answers null: the photos below go instead.
+      let shown = true
+      await part(async () => {
+        const sent = await sendCards({ ...target, text: content, cards })
+        shown = Boolean(sent)
+        return sent ?? undefined
+      })
+      if (shown) return finish()
+      await db.update(messages).set({ sentParts: 0 }).where(eq(messages.id, messageId))
+      done = 0
     }
     const files = adapter.sendMedia ? attachments.filter((a) => a.url) : []
     // Photos first, the text as the caption of the last one when it fits, like a person sharing photos. A card
@@ -324,25 +353,24 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
     // Audio can't carry a caption on WhatsApp, so a reply ending in a voice file sends its words on their own.
     const captioned = files.at(-1)?.type !== 'audio'
     const caption = content && content.length <= MAX_CAPTION && captioned ? content : undefined
-    let externalId = ''
     for (const [i, file] of files.entries()) {
       const last = i === files.length - 1
-      const sent = await adapter.sendMedia?.({
-        ...target,
-        type: MEDIA_TYPES.find((t) => t === file.type) ?? 'document',
-        file: { ...(await readUpload(file.url ?? '')), name: file.name },
-        path: file.url ?? '',
-        caption: file.card ? cardCaption(file.card) : last ? caption : undefined,
-      })
-      externalId = sent?.externalId ?? externalId
+      await part(async () =>
+        adapter.sendMedia?.({
+          ...target,
+          type: MEDIA_TYPES.find((t) => t === file.type) ?? 'document',
+          file: { ...(await readUpload(file.url ?? '')), name: file.name },
+          path: file.url ?? '',
+          caption: file.card ? cardCaption(file.card) : last ? caption : undefined,
+        }),
+      )
     }
     if (content && (files.length === 0 || !caption || files.at(-1)?.card)) {
-      externalId = (await adapter.sendText({ ...target, text: content })).externalId
+      await part(() => adapter.sendText({ ...target, text: content }))
     }
     // Clients that read files back themselves (the widget) still need an id for an image-only message.
-    if (!externalId) externalId = (await adapter.sendText({ ...target, text: content })).externalId
-    await db.update(messages).set({ status: 'sent', externalId, error: null }).where(eq(messages.id, messageId))
-    await markWorking(db, row.inbox)
+    if (!externalId) await part(() => adapter.sendText({ ...target, text: content }))
+    await finish()
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
     if (err instanceof ChannelError && err.accountBroken) await markBroken(db, row.inbox, error)

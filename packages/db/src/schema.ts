@@ -284,6 +284,11 @@ export const messages = pgTable(
     aiTraceId: text('ai_trace_id'),
     /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */
     externalId: text('external_id'),
+    /**
+     * How many parts of an outgoing message the channel already took (each photo, then the text), saved after each,
+     * so a retried send carries on from the next part instead of sending them again.
+     */
+    sentParts: integer('sent_parts').notNull().default(0),
     status: messageStatusEnum('status').notNull(),
     error: text('error'),
     /** Internal note between teammates: never sent to the customer, and shown to the AI only when `forAi`. */
