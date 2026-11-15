@@ -131,6 +131,8 @@ const nudgeStep = createStep({
           contactId: conversation.contactId,
           channel,
           note: `[Goal check: "${goal.objective}". ${await sentSoFar(goal, conversation.id)} Decide the next step.]`,
+          // One check of the goal: a rerun of this wake (a restart) doesn't repeat what the AI did in it.
+          runKey: `goal:${goal.id}:${goal.nextCheckAt?.toISOString() ?? since}`,
           goal: {
             id: goal.id,
             objective: goal.objective,

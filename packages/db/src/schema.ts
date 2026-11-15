@@ -877,6 +877,25 @@ export const knowledgeSources = pgTable('knowledge_sources', {
 })
 
 /**
+ * Actions an AI run already took, so a rerun (a job retried after a crash, a follow-up woken again) returns the saved
+ * result instead of doing it twice: two refund requests, two payment links. `key` hashes what started the run (the
+ * customer's message, a follow-up's due time, the team's answer), the tool and its exact inputs. A row without a
+ * result was started but never finished; the rerun doesn't try it again. Kept 30 days.
+ */
+export const toolRuns = pgTable(
+  'tool_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    key: text('key').notNull(),
+    toolId: text('tool_id').notNull(),
+    result: jsonb('result').$type<unknown>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('tool_runs_key_uq').on(t.shopId, t.key), index('tool_runs_created_idx').on(t.createdAt)],
+)
+
+/**
  * Every saved version of a typed knowledge entry (title and text), kept by a database trigger whatever saved it: the
  * owner, the AI's weekly review or an agent. Restoring one saves it again as the newest. Pages and files aren't kept:
  * they are read again from where they came from.

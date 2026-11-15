@@ -148,6 +148,7 @@ export {
   syncShopSchedules,
 } from './routines/run.ts'
 export { findTemplate, ROUTINE_TEMPLATES } from './routines/templates.ts'
+export { dropOldToolRuns } from './run-once.ts'
 export { putInSandbox, runInSandbox, sandboxHealth } from './sandbox.ts'
 export { proposeSetup } from './setup.ts'
 export { suggestSkillChecks } from './skill-checks.ts'

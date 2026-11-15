@@ -11,6 +11,7 @@ import {
   returnableOrder,
   startReturn,
 } from './returns.ts'
+import { runOnce } from './run-once.ts'
 
 type ToolContext = { requestContext?: { get(key: string): unknown } }
 const fromContext = (context: ToolContext, key: 'conversationId' | 'contactId') => {
@@ -101,7 +102,7 @@ export const startReturnTool = createTool({
     fitsRules: z.boolean().describe('Whether this fits the shop’s return rules as written'),
     judgment: z.string().min(3).max(500).describe('One or two lines: which rule it meets or breaks, and why'),
   }),
-  execute: async (input, context) => {
+  execute: runOnce('start-return', async (input, context) => {
     if (isTest(context)) return { ok: true, status: 'test run: not saved' }
     const db = getDb()
     let started: Awaited<ReturnType<typeof startReturn>>
@@ -150,7 +151,7 @@ export const startReturnTool = createTool({
       status: 'waiting for the team',
       note: 'Sent to the team. Tell the customer the team will check and reply soon; don’t promise the outcome.',
     }
-  },
+  }),
 })
 
 export const returnStatusTool = createTool({

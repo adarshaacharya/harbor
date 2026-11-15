@@ -27,6 +27,7 @@ import {
 import { formatMoney, phoneProblem } from '@omni/shared'
 import { z } from 'zod'
 import { judge } from './guardrails/second-opinion.ts'
+import { runOnce } from './run-once.ts'
 import { deliveryDoubt } from './tools.ts'
 
 /**
@@ -168,7 +169,7 @@ export const cancelOrderTool = createTool({
     reason: z.string().min(2).max(300).describe('Why, in the customer’s words'),
   }),
   outputSchema: result,
-  execute: async ({ orderNumber, reason }, context) => {
+  execute: runOnce('cancel-order', async ({ orderNumber, reason }, context) => {
     if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
     const db = getDb()
     const order = await ownOrder(context, orderNumber)
@@ -215,7 +216,7 @@ export const cancelOrderTool = createTool({
       total: formatMoney(order.total, order.currency),
       note: `Order #${orderNumber} is cancelled.`,
     }
-  },
+  }),
 })
 
 /** A customer's yes counts for this long after they wrote it. */
@@ -335,7 +336,7 @@ export const changeOrderTool = createTool({
     deliveryRule: z.string().max(120).optional().describe('Which delivery rule gave that charge'),
   }),
   outputSchema: result.extend({ changes: z.array(z.string()).optional() }),
-  execute: async (input, context) => {
+  execute: runOnce('change-order', async (input, context) => {
     if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
     const db = getDb()
     const order = await ownOrder(context, input.orderNumber)
@@ -459,5 +460,5 @@ export const changeOrderTool = createTool({
       total: money(plan.total),
       note: `Order #${orderNumber} is changed.${owed}`,
     }
-  },
+  }),
 })

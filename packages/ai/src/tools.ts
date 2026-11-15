@@ -71,6 +71,7 @@ import { embedQuery } from './embeddings.ts'
 import { beginFollowUp, endFollowUp } from './follow-ups/run.ts'
 import { searchPastChats } from './memory.ts'
 import { closeReturn } from './returns.ts'
+import { runOnce } from './run-once.ts'
 
 /** Request-context keys the worker sets before each agent run. */
 export type AgentContext = { conversationId: string; contactId: string }
@@ -141,11 +142,11 @@ export const handoverTool = createTool({
     reason: z.string().max(300).describe('Why a human is needed, shown to the teammate'),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
-  execute: async ({ reason }, context) => {
+  execute: runOnce('handover-to-human', async ({ reason }, context) => {
     if (isTest(context)) return { ok: true }
     await handOver(getDb(), conversationIdFrom(context), 'ai-chose', reason)
     return { ok: true }
-  },
+  }),
 })
 
 /**
@@ -782,7 +783,7 @@ export const sendPaymentLinkTool = createTool({
     note: z.string().optional(),
     error: z.string().optional(),
   }),
-  execute: async ({ orderNumber }, context) => {
+  execute: runOnce('send-payment-link', async ({ orderNumber }, context) => {
     if (isTest(context)) {
       return {
         ok: true,
@@ -839,7 +840,7 @@ export const sendPaymentLinkTool = createTool({
       if (err instanceof PaymentError) return { ok: false, error: err.message }
       throw err
     }
-  },
+  }),
 })
 
 const MAX_UNANSWERED_NUDGES = 2
@@ -855,7 +856,7 @@ export const scheduleFollowUpTool = createTool({
     reason: z.string().min(3).max(200).describe('What to follow up about, e.g. "payment for order #1004"'),
   }),
   outputSchema: z.object({ ok: z.boolean(), dueAt: z.string().optional(), error: z.string().optional() }),
-  execute: async ({ inHours, reason }, context) => {
+  execute: runOnce('schedule-follow-up', async ({ inHours, reason }, context) => {
     if (isTest(context)) return { ok: true, dueAt: new Date(Date.now() + inHours * 3_600_000).toISOString() }
     const conversationId = conversationIdFrom(context)
     const db = getDb()
@@ -911,7 +912,7 @@ export const scheduleFollowUpTool = createTool({
       data: { dueAt: dueAt.toISOString() },
     })
     return { ok: true, dueAt: dueAt.toISOString() }
-  },
+  }),
 })
 
 /** Teammates matched loosely by name or email, for tools that take a person the owner named in a playbook. */
@@ -975,7 +976,7 @@ export const addNoteTool = createTool({
     mention: z.string().max(80).optional().describe('Teammate to notify, by name'),
   }),
   outputSchema: z.object({ ok: z.boolean(), error: z.string().optional() }),
-  execute: async ({ text, mention }, context) => {
+  execute: runOnce('add-team-note', async ({ text, mention }, context) => {
     if (isTest(context)) return { ok: true }
     const conversationId = conversationIdFrom(context)
     const db = getDb()
@@ -995,7 +996,7 @@ export const addNoteTool = createTool({
     if (user)
       await notifyUsers(db, [user.id], { kind: 'mention', conversationId, actorType: 'ai', body: text.slice(0, 200) })
     return { ok: true }
-  },
+  }),
 })
 
 export const checkCouponTool = createTool({
@@ -1056,7 +1057,7 @@ export const storeCheckoutTool = createTool({
     note: z.string().optional(),
     error: z.string().optional(),
   }),
-  execute: async ({ items, coupon }, context) => {
+  execute: runOnce('store-checkout', async ({ items, coupon }, context) => {
     if (isTest(context)) return { ok: true, url: 'https://example.com/checkout/test', total: 'NPR 0' }
     const db = getDb()
     const conversationId = conversationIdFrom(context)
@@ -1091,7 +1092,7 @@ export const storeCheckoutTool = createTool({
       if (err instanceof ConnectorProblem) return { ok: false, error: err.message }
       throw err
     }
-  },
+  }),
 })
 
 export const deliveryFeeTool = createTool({
@@ -1139,7 +1140,7 @@ export const requestRefundTool = createTool({
     amount: z.number().positive().optional().describe('Only for a part refund the customer asked for'),
   }),
   outputSchema: z.object({ ok: z.boolean(), note: z.string() }),
-  execute: async ({ orderNumber, reason, amount }, context) => {
+  execute: runOnce('request-refund', async ({ orderNumber, reason, amount }, context) => {
     if (isTest(context)) return { ok: true, note: 'Test run: no refund requested.' }
     const db = getDb()
     const conversationId = conversationIdFrom(context)
@@ -1185,7 +1186,7 @@ export const requestRefundTool = createTool({
       ok: true,
       note: 'Sent to the team to decide. Tell the customer a teammate will look at the refund soon; don’t promise it.',
     }
-  },
+  }),
 })
 
 /** How many prices under the floor the AI may try per item in a chat before it must hold: no guessing the floor. */

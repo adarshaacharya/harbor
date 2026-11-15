@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "eval": "tsx --env-file-if-exists=../../.env evals/all.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:run-once": "tsx --env-file-if-exists=../../.env checks/run-once.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

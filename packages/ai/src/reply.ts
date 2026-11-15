@@ -21,6 +21,11 @@ export type ReplyInput = AgentContext & {
   ownerAnswer?: { question: string; answer: string }
   /** The workflow step this reply runs in (a follow-up's), so its trace nests under the step. */
   tracingContext?: TracingContext
+  /**
+   * What started this run (the customer's message, a follow-up's due time, the team's answer): a rerun with the same
+   * key doesn't repeat the AI's actions (run-once.ts).
+   */
+  runKey?: string
 }
 
 /**
@@ -37,6 +42,7 @@ export async function generateReply({
   goal,
   ownerAnswer,
   tracingContext,
+  runKey,
 }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
   const memory = await agent.getMemory()
@@ -54,6 +60,7 @@ export async function generateReply({
       chatGoals?: unknown
       ownerAnswer?: { question: string; answer: string }
       withMemory: boolean
+      runKey?: string
     }
   >()
   requestContext.set('conversationId', conversationId)
@@ -62,6 +69,7 @@ export async function generateReply({
   if (channel) requestContext.set('channel', channel)
   if (goal) requestContext.set('goal', goal)
   if (ownerAnswer) requestContext.set('ownerAnswer', ownerAnswer)
+  if (runKey) requestContext.set('runKey', runKey)
   const photos: ReplyPhotos = []
   requestContext.set('photos', photos)
   const cards: ReplyCards = {}

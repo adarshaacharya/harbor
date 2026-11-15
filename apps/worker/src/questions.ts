@@ -11,6 +11,7 @@ export async function relayOwnerAnswer(db: Db, boss: PgBoss, questionId: string)
     question: row.question,
     answer: row.answer,
     note: '[The team answered your question. Pass it on to the customer.]',
+    runKey: `answer:${questionId}`,
   })
 }
 
@@ -27,6 +28,7 @@ export async function relayReturnUpdate(db: Db, boss: PgBoss, job: ReturnJob) {
     question: job.question,
     answer: job.update,
     note: '[The team moved the customer’s return on. Tell the customer what happens next.]',
+    runKey: `return:${job.returnId}:${job.update}`,
   })
 }
 
@@ -38,7 +40,7 @@ async function relayToCustomer(
   db: Db,
   boss: PgBoss,
   conversationId: string,
-  update: { question: string; answer: string; note: string },
+  update: { question: string; answer: string; note: string; runKey: string },
 ) {
   const [row] = await db
     .select({ conversation: conversations, channel: inboxes.channel })
@@ -64,6 +66,7 @@ async function relayToCustomer(
     channel,
     note: update.note,
     ownerAnswer: { question: update.question, answer: update.answer },
+    runKey: update.runKey,
   })
   const text = result.text.trim()
   if (!text) return

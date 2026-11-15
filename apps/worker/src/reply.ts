@@ -153,6 +153,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       contactId: conversation.contactId,
       channel: inbox?.channel,
       note: signals,
+      runKey: `reply:${inbound.id}`,
     })
   } catch (err) {
     // Every model in the agent's fallback list failed (provider down, key out of credit): a person replies instead
