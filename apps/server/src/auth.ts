@@ -172,6 +172,9 @@ export const auth = betterAuth({
       confirmedAt: { type: 'date', required: false, input: false },
     },
   },
+  // Our own cookie names: browsers share cookies across every port of a host, so another Better Auth app on
+  // localhost (or on the same domain) would otherwise overwrite or clear this one's session.
+  advanced: { cookiePrefix: 'omni' },
   // The Vite dev server proxies the API, so its origin must be trusted in development.
   trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173'],
   plugins: [
