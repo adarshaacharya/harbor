@@ -1,4 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
+import { Ellipsis } from 'lucide-react'
+import { useState } from 'react'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { useAbility } from '@/hooks/use-ability'
@@ -119,49 +122,86 @@ export function AppRail() {
   )
 }
 
-/** Phone navigation: a bottom tab bar with the same four sections. */
+/** The tabs always on a phone's bottom bar; the rest are under More. */
+const PHONE_TABS = ['/inbox', '/assistant', '/tasks', '/orders']
+
+/** Phone navigation: four tabs and More, which opens the other pages from the bottom. */
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
   const mainItems = useMainItems()
-  // Five fit a phone; broadcasts are reached from the Customers page and reports from Settings there.
-  const items = [
-    ...mainItems.filter((i) => i.url !== '/broadcasts' && i.url !== '/reports'),
-    ...sidebarData.footerItems,
-  ]
+  const [moreOpen, setMoreOpen] = useState(false)
+  const all = [...mainItems, ...sidebarData.footerItems] as NavLink[]
+  const tabs = all.filter((i) => PHONE_TABS.includes(String(i.url)))
+  const more = all.filter((i) => !PHONE_TABS.includes(String(i.url)))
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+  const moreActive = more.some((i) => isActive(String(i.url)))
+  const moreBadge = more.some((i) => badges[String(i.url)])
 
   return (
     <nav
       aria-label="Main"
       className="grid shrink-0 grid-cols-5 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {items.map((item) => {
-        const Icon = item.icon
-        const active = isActive(String(item.url))
-        const badge = badges[String(item.url)]
-        return (
-          <Link
-            key={item.title}
-            to={item.url}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'flex h-15 flex-col items-center justify-center gap-0.75 text-muted-foreground',
-              active && 'text-foreground',
-            )}
-          >
-            <span className="relative flex">
-              {Icon && <Icon className="size-5" />}
-              {badge ? (
-                <span className="absolute -end-2.5 -top-1.25 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums ring-2 ring-sidebar">
-                  {badge > 99 ? '99+' : badge}
-                </span>
-              ) : null}
-            </span>
-            <span className={cn('text-[11px] font-medium', active && 'font-semibold')}>{item.title}</span>
-          </Link>
-        )
-      })}
+      {tabs.map((item) => (
+        <Link
+          key={item.title}
+          to={item.url}
+          aria-current={isActive(String(item.url)) ? 'page' : undefined}
+          className={tabClass(isActive(String(item.url)))}
+        >
+          <TabIcon icon={item.icon} badge={badges[String(item.url)]} />
+          <span>{item.title}</span>
+        </Link>
+      ))}
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetTrigger className={tabClass(moreActive || moreOpen)}>
+          <TabIcon icon={Ellipsis} dot={moreBadge} />
+          <span>More</span>
+        </SheetTrigger>
+        <SheetContent side="bottom" className="rounded-t-2xl pb-[max(env(safe-area-inset-bottom),1rem)]">
+          <SheetHeader className="sr-only">
+            <SheetTitle>More</SheetTitle>
+          </SheetHeader>
+          <div className="grid grid-cols-4 gap-y-1 px-2 pt-10">
+            {more.map((item) => (
+              <Link
+                key={item.title}
+                to={item.url}
+                onClick={() => setMoreOpen(false)}
+                aria-current={isActive(String(item.url)) ? 'page' : undefined}
+                className={cn(tabClass(isActive(String(item.url))), 'rounded-xl active:bg-sidebar-accent')}
+              >
+                <TabIcon icon={item.icon} badge={badges[String(item.url)]} />
+                <span>{item.title}</span>
+              </Link>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
     </nav>
+  )
+}
+
+const tabClass = (active: boolean) =>
+  cn(
+    'flex h-15 flex-col items-center justify-center gap-0.75 text-[11px] font-medium text-muted-foreground outline-none',
+    active && 'font-semibold text-foreground',
+  )
+
+function TabIcon({ icon: Icon, badge, dot }: { icon?: React.ElementType; badge?: number; dot?: boolean }) {
+  return (
+    <span className="relative flex">
+      {Icon && <Icon className="size-5" />}
+      {badge ? (
+        <span className="absolute -end-2.5 -top-1.25 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums ring-2 ring-sidebar">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      ) : dot ? (
+        <span className="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar">
+          <span className="sr-only">Something waiting</span>
+        </span>
+      ) : null}
+    </span>
   )
 }
