@@ -1,5 +1,6 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import type { LucideIcon } from 'lucide-react'
+import { ScrollRow } from '@/components/data/scroll-row'
 import { cn } from '@/lib/utils'
 
 type Section = {
@@ -20,9 +21,10 @@ export function SidebarNav({ sections }: { sections: Section[] }) {
   const { pathname } = useLocation()
 
   return (
-    <nav
+    <ScrollRow
+      as="nav"
       aria-label="Settings"
-      className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pt-3 pb-2.5 md:flex-col md:gap-4.5 md:overflow-visible md:p-0"
+      className="flex gap-1.5 px-4 pt-3 pb-2.5 md:flex-col md:gap-4.5 md:overflow-visible md:p-0"
     >
       {sections.map((section) => (
         <div key={section.title} className="flex gap-1.5 md:flex-col md:gap-0.5">
@@ -63,6 +65,6 @@ export function SidebarNav({ sections }: { sections: Section[] }) {
           })}
         </div>
       ))}
-    </nav>
+    </ScrollRow>
   )
 }

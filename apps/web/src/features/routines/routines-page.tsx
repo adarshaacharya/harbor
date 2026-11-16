@@ -50,9 +50,10 @@ export function RoutinesPage() {
           canEdit && (
             <>
               <PauseAll />
-              <Button size="sm" onClick={() => navigate({ to: '/routines/new' })}>
+              <Button size="sm" onClick={() => navigate({ to: '/routines/new' })} className="max-md:h-10">
                 <Plus data-icon="inline-start" />
-                New routine
+                <span className="md:hidden">New</span>
+                <span className="max-md:hidden">New routine</span>
               </Button>
             </>
           )
@@ -133,9 +134,11 @@ function PauseAll() {
         variant="outline"
         disabled={toggle.isPending}
         onClick={() => (data.paused ? toggle.mutate(false) : setAsking(true))}
+        title={data.paused ? 'Resume all' : 'Pause all'}
+        className="max-md:size-10 max-md:px-0"
       >
         {data.paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}
-        {data.paused ? 'Resume all' : 'Pause all'}
+        <span className="max-md:sr-only">{data.paused ? 'Resume all' : 'Pause all'}</span>
       </Button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>

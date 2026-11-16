@@ -79,7 +79,7 @@ function AgentList() {
   const canEdit = useAbility().can('update', 'Workspace')
   return (
     <div className="flex max-w-5xl flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <p className="text-muted-foreground">The AI that works in your shop. Open one to change how it works.</p>
         {canEdit && (
           <div className="flex items-center gap-2">
@@ -91,9 +91,10 @@ function AgentList() {
       {isPending || !agents ? (
         <Skeleton className="h-56 rounded-xl" />
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <div className="min-w-[680px]">
-            <div className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] gap-3 border-b bg-sidebar px-4 py-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+        // A table on desktop; on phones each agent is a row with its details under its name.
+        <div className="rounded-xl border md:overflow-x-auto">
+          <div className="md:min-w-[680px]">
+            <div className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] gap-3 border-b bg-sidebar px-4 py-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase md:grid">
               <span>Agent</span>
               <span>Triggers</span>
               <span>Last 7 days</span>
@@ -106,7 +107,7 @@ function AgentList() {
                   key={a.id}
                   to="/agents/$agentId"
                   params={{ agentId: a.id }}
-                  className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] items-center gap-3 border-b px-4 py-3.5 transition-colors last:border-b-0 hover:bg-accent/60"
+                  className="flex items-center gap-3 border-b px-4 py-3.5 md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] transition-colors last:border-b-0 hover:bg-accent/60"
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <AgentAvatar agentKey={a.id} name={a.name} size="lg" working={a.working && !a.paused} />
@@ -116,12 +117,21 @@ function AgentList() {
                         {a.builtIn && <BuiltIn />}
                       </span>
                       <span className="truncate text-muted-foreground">{a.job}</span>
+                      <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:hidden">
+                        <Status on={a.on} paused={a.paused} working={a.working} />
+                        <span aria-hidden>·</span>
+                        <span className="truncate">{a.where}</span>
+                        <span aria-hidden>·</span>
+                        <span className="shrink-0 tabular-nums">{formatUsd(a.costUsd)}</span>
+                      </span>
                     </span>
                   </span>
-                  <span className="truncate text-muted-foreground">{a.where}</span>
-                  <span className="truncate text-foreground">{a.week}</span>
-                  <span className="text-foreground tabular-nums">{formatUsd(a.costUsd)}</span>
-                  <Status on={a.on} paused={a.paused} working={a.working} />
+                  <span className="truncate text-muted-foreground max-md:hidden">{a.where}</span>
+                  <span className="truncate text-foreground max-md:hidden">{a.week}</span>
+                  <span className="text-foreground tabular-nums max-md:hidden">{formatUsd(a.costUsd)}</span>
+                  <span className="max-md:hidden">
+                    <Status on={a.on} paused={a.paused} working={a.working} />
+                  </span>
                 </Link>
               )
             })}

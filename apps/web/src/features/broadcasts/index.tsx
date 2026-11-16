@@ -61,7 +61,8 @@ export function Broadcasts() {
           ready && (
             <Button onClick={() => setCreating(true)} className="max-md:h-10">
               <Plus data-icon="inline-start" />
-              New broadcast
+              <span className="md:hidden">New</span>
+              <span className="max-md:hidden">New broadcast</span>
             </Button>
           )
         }

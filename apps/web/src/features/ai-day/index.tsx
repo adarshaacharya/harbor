@@ -6,6 +6,7 @@ import { format } from 'date-fns'
 import { Bot, Check } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { ScrollRow } from '@/components/data/scroll-row'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar } from '@/features/inbox/channel'
@@ -395,7 +396,7 @@ function Tabs({ day, tab, onTab }: { day: AiDay; tab: Tab; onTab: (tab: Tab) => 
         : day.chatList.filter((c) => c.outcome === key).length
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Show" className="flex gap-5 overflow-x-auto border-b">
+      <ScrollRow role="tablist" aria-label="Show" className="flex gap-5 border-b">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -411,7 +412,7 @@ function Tabs({ day, tab, onTab }: { day: AiDay; tab: Tab; onTab: (tab: Tab) => 
             {t.label} {count(t.key)}
           </button>
         ))}
-      </div>
+      </ScrollRow>
       {tab.key === 'handed' && day.reasons.length > 0 && (
         <div className="-mt-1 flex flex-wrap items-center gap-1.5">
           <span className="me-0.5 text-xs text-muted-foreground">Why:</span>

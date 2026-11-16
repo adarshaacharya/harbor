@@ -39,7 +39,7 @@ export function ShopSwitcher({ variant = 'bar' }: { variant?: 'bar' | 'rail' }) 
           {current && <ShopMark name={current.name} logo={current.logo} className="size-8 rounded-lg text-sm" />}
         </DropdownMenuTrigger>
       ) : (
-        <DropdownMenuTrigger className="-ms-1.5 flex h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-start transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent">
+        <DropdownMenuTrigger className="-ms-1.5 flex h-8 max-w-full min-w-0 items-center gap-2 rounded-lg px-1.5 text-start transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent">
           <span className="truncate font-semibold text-foreground">{current?.name ?? ''}</span>
           <ChevronsUpDown className="size-3.5 shrink-0 text-faint-foreground" />
         </DropdownMenuTrigger>

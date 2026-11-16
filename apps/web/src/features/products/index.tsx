@@ -545,10 +545,11 @@ function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
           variant="outline"
           disabled={sheet.syncing || sync.isPending}
           onClick={() => sync.mutate()}
-          className="max-md:h-10"
+          title="Sync now"
+          className="max-md:size-10 max-md:px-0"
         >
           <RefreshCw data-icon="inline-start" className={cn(sheet.syncing && 'animate-spin')} />
-          Sync now
+          <span className="max-md:sr-only">Sync now</span>
         </Button>
       )}
       {sheet.editUrl && (

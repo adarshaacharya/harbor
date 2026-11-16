@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { ScrollRow } from './scroll-row'
 
 export type ViewTab<T extends string> = { value: T; label: string; count?: number; highlight?: boolean }
 
@@ -17,13 +18,10 @@ export function ViewTabs<T extends string>({
   className?: string
 }) {
   return (
-    <div
+    <ScrollRow
       role="tablist"
       aria-label={label}
-      className={cn(
-        'no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto md:gap-0.5 md:rounded-lg md:bg-muted md:p-0.5',
-        className,
-      )}
+      className={cn('flex min-w-0 gap-1.5 md:gap-0.5 md:rounded-lg md:bg-muted md:p-0.5', className)}
     >
       {tabs.map((tab) => {
         const active = tab.value === value
@@ -61,6 +59,6 @@ export function ViewTabs<T extends string>({
           </button>
         )
       })}
-    </div>
+    </ScrollRow>
   )
 }

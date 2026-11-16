@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { ScrollRow } from './scroll-row'
 
 export type Stat = {
   label: string
@@ -18,12 +19,15 @@ export type Stat = {
 
 const dot = { attention: 'bg-primary', warning: 'bg-warning', danger: 'bg-destructive' } as const
 
-/** Headline numbers in one bordered card, split by hairlines. Two by two on phones. */
+/**
+ * Headline numbers in one bordered card, split by hairlines: one row that scrolls sideways on phones (a 2×2 grid took a
+ * third of the screen), two by two on tablets, one row on desktop.
+ */
 export function StatStrip({ stats, className }: { stats: Stat[]; className?: string }) {
   return (
-    <div
+    <ScrollRow
       className={cn(
-        'mx-4 mt-3 grid shrink-0 grid-cols-2 overflow-hidden rounded-[10px] border md:mx-7 md:mt-0 lg:grid-cols-4',
+        'mx-4 mt-3 flex shrink-0 rounded-[10px] border md:mx-7 md:mt-0 md:grid md:grid-cols-2 md:overflow-hidden lg:grid-cols-4',
         className,
       )}
     >
@@ -35,10 +39,11 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
             type={stat.onClick ? 'button' : undefined}
             onClick={stat.onClick}
             className={cn(
-              'flex min-w-0 items-end gap-3 px-3.5 py-3 text-start md:px-4.5 md:py-3.5',
-              i % 2 === 1 && 'border-s',
-              i >= 2 && 'border-t lg:border-t-0',
-              i === 2 && 'lg:border-s',
+              'flex min-w-[42%] flex-1 shrink-0 items-end gap-3 px-3.5 py-2.5 text-start md:min-w-0 md:px-4.5 md:py-3.5',
+              // Phones: a line before each tile. Tablets: two by two. Desktop: one row.
+              i > 0 && 'border-s',
+              i === 2 && 'md:border-s-0 lg:border-s',
+              i >= 2 && 'md:border-t lg:border-t-0',
               stat.onClick && 'transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
             )}
           >
@@ -66,6 +71,6 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
           </Cell>
         )
       })}
-    </div>
+    </ScrollRow>
   )
 }

@@ -24,7 +24,7 @@ export function TopBar() {
       <span className="flex size-6.5 items-center justify-center rounded-md bg-primary text-primary-foreground md:hidden">
         <Zap className="size-3.25" fill="currentColor" />
       </span>
-      <div className="min-w-0 md:hidden">
+      <div className="min-w-0 flex-1 md:hidden">
         <ShopSwitcher />
       </div>
       <div className="hidden flex-1 md:block">
@@ -63,15 +63,8 @@ export function TopBar() {
         Ask
       </button>
       <NotificationBell className="hidden md:flex" />
-      <div className="ms-auto flex items-center gap-1 md:hidden">
-        <button
-          type="button"
-          onClick={() => ask.open()}
-          aria-label="Ask your shop"
-          className="flex size-11 items-center justify-center text-muted-foreground"
-        >
-          <MessageSquareText className="size-4.5" />
-        </button>
+      {/* Phones ask the shop from the Assistant tab. */}
+      <div className="ms-auto flex shrink-0 items-center gap-1 md:hidden">
         <NotificationBell className="size-11" />
         <button
           type="button"
