@@ -509,13 +509,13 @@ function ChatView({
             <span className="block truncate">{title}</span>
           )}
         </h2>
-        {!page && <ChatHistory current={id} onOpen={(chat) => surface.show(chat)} onNew={() => newChat()} />}
-        {/* On the page, New chat sits on the chat list. */}
-        {!page && (
+        {/* The page lists chats on the left, except on phones, which get History and New chat here like the panel. */}
+        <span className={cn('flex items-center gap-1', page && 'sm:hidden')}>
+          <ChatHistory current={id} onOpen={(chat) => surface.show(chat)} onNew={() => newChat()} />
           <HeaderButton label="New chat" disabled={messages.length === 0} onClick={() => newChat()}>
             <SquarePen />
           </HeaderButton>
-        )}
+        </span>
         <HeaderButton
           label={page ? 'Smaller' : 'Bigger'}
           className="hidden text-muted-foreground sm:inline-flex"
@@ -733,7 +733,7 @@ function ChatRow({ chat, onRemove }: { chat: { title: string; updatedAt: string 
   )
 }
 
-/** Past chats behind the History button, in the side panel. */
+/** Past chats behind the History button, in the side panel and on phones. */
 function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
   const { chats, remove, confirm } = useChats(current, onNew)
   return (

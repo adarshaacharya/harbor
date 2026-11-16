@@ -221,9 +221,12 @@ export function ConversationView() {
                   variant={resolved ? 'outline' : 'default'}
                   disabled={update.isPending}
                   onClick={() => update.mutate({ status: resolved ? 'open' : 'resolved' })}
+                  title={resolved ? 'Reopen' : 'Resolve'}
+                  // Phones: an icon, so the customer's name has room.
+                  className="max-md:size-8 max-md:px-0"
                 >
                   {resolved ? <RotateCcw /> : <Check />}
-                  {resolved ? 'Reopen' : 'Resolve'}
+                  <span className="max-md:sr-only">{resolved ? 'Reopen' : 'Resolve'}</span>
                 </Button>
               )}
               <DropdownMenu>

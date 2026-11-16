@@ -489,7 +489,7 @@ export function Composer({
               <TooltipContent>Send a WhatsApp template</TooltipContent>
             </Tooltip>
           )}
-          <span className="truncate ps-1 text-xs text-faint-foreground">
+          <span className="min-w-0 ps-1 text-xs text-faint-foreground max-md:line-clamp-2 md:truncate">
             {note
               ? forAi
                 ? 'Your team and the AI see this note. The customer never does.'
