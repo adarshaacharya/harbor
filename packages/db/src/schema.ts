@@ -1857,7 +1857,8 @@ export const testChatRuns = pgTable(
       .references(() => testChats.id, { onDelete: 'cascade' }),
     passed: boolean('passed').notNull(),
     reply: text('reply').notNull().default(''),
-    source: text('source').$type<'weekly' | 'manual'>().notNull(),
+    /** What ran it: the weekly run, the owner's Run, or a check the owner asked for after editing a skill. */
+    source: text('source').$type<'weekly' | 'manual' | 'skill'>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('test_chat_runs_test_idx').on(t.testId, t.createdAt)],

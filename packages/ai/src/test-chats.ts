@@ -109,10 +109,10 @@ async function lastResults(ids: string[]) {
 }
 
 /**
- * Runs every test chat and saves each result (weekly, or when the owner asks). `source` says which, for the
- * history.
+ * Runs every test chat and saves each result (weekly, when the owner asks, or after they edit a skill and say yes
+ * to checking it). `source` says which, for the history.
  */
-export async function runTestChats(source: 'weekly' | 'manual'): Promise<TestChatRunSummary> {
+export async function runTestChats(source: 'weekly' | 'manual' | 'skill'): Promise<TestChatRunSummary> {
   const db = getDb()
   const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
   const was = await lastResults(tests.map((t) => t.id))

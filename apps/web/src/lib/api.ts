@@ -140,6 +140,7 @@ import type {
   ShopTeammate,
   SignIn,
   SkillCheck,
+  SkillTestCheck,
   SocialCommentItem,
   SocialPost,
   SuggestChecksBody,
@@ -969,6 +970,9 @@ export const playbookVersionsQuery = (id: string) =>
     queryKey: ['playbooks', id, 'versions'],
     queryFn: () => request<PlaybookVersion[]>(`/playbooks/${id}/versions`),
   })
+
+/** The shop's test chats after a skill edit, with the version to go back to. */
+export const runSkillTests = (id: string) => request<SkillTestCheck>(`/playbooks/${id}/run-tests`, { method: 'POST' })
 
 export const restorePlaybook = (id: string, versionId: string) =>
   request<Playbook>(`/playbooks/${id}/restore/${versionId}`, { method: 'POST' })

@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
-import { suggestSkillChecks } from '@omni/ai'
+import { runTestChats, suggestSkillChecks } from '@omni/ai'
 import { asc, type Db, eq, playbookHistory, playbooks, restorePlaybookVersion, sql } from '@omni/db'
-import { type Playbook, playbookBody, suggestChecksBody } from '@omni/shared'
+import { type Playbook, playbookBody, type SkillTestCheck, suggestChecksBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -49,6 +49,16 @@ export function playbookRoutes({ db }: { db: Db }) {
       .returning()
     if (!row) return c.json({ error: 'Playbook not found' }, 404)
     return c.json(toItem(row))
+  })
+
+  // After an edit, when the owner says yes: the shop's test chats run with the skill as saved now. Asked, never
+  // automatic, since it uses the shop's AI. The version before the edit comes back, to undo it if tests broke.
+  app.post('/:id/run-tests', can('update', 'Workspace'), async (c) => {
+    const [now, before] = await playbookHistory(db, c.req.param('id'))
+    // Only an edit that just saved new words can be undone; a change of agents or checks keeps no version.
+    const fresh = now && Date.now() - new Date(now.createdAt).getTime() < 30 * 60_000
+    const summary = await runTestChats('skill')
+    return c.json({ ...summary, undoVersionId: fresh && before ? before.id : null } satisfies SkillTestCheck)
   })
 
   // The skill's "must happen before" lines, drafted from its words for the owner to keep or drop.

@@ -3627,6 +3627,9 @@ export type TestChatRunSummary = {
   results: { testId: string; name: string; passed: boolean; was: boolean | null; reply: string }[]
 }
 
+/** The shop's tests run after a skill edit, and the version before the edit to go back to (none for a new skill). */
+export type SkillTestCheck = TestChatRunSummary & { undoVersionId: string | null }
+
 /**
  * "Try it" on a suggestion: each chat it came from replayed with the change, the customer's message, what the AI said
  * then, and what it would say now ('' when the reply checks would stop it).

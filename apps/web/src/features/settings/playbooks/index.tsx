@@ -23,12 +23,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
-import { deletePlaybook, playbooksQuery, savePlaybook } from '@/lib/api'
+import { deletePlaybook, playbooksQuery, savePlaybook, testChatsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
 import { SkillHistory } from './history'
+import { SkillTestDialog, type SkillToCheck } from './test-check'
 
 /** Starting points; the owner edits names to match their own team. */
 const EXAMPLES: Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'>[] = [
@@ -412,19 +413,28 @@ export function PlaybookDialog({
   agent?: AgentId
   onClose: () => void
 }) {
+  const { data: tests = [] } = useQuery(testChatsQuery)
+  const [toCheck, setToCheck] = useState<SkillToCheck | null>(null)
   return (
-    <Dialog open={value !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        {value !== null && (
-          <PlaybookForm
-            key={typeof value === 'string' ? 'new' : 'id' in value ? value.id : value.name}
-            value={value}
-            agent={agent}
-            onDone={onClose}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={value !== null} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-lg">
+          {value !== null && (
+            <PlaybookForm
+              key={typeof value === 'string' ? 'new' : 'id' in value ? value.id : value.name}
+              value={value}
+              agent={agent}
+              onDone={onClose}
+              // Its words changed and the shop has tests: offer to check them (asked, never automatic).
+              onReworded={(saved) =>
+                tests.length && setToCheck({ id: saved.id, name: saved.name, tests: tests.length })
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <SkillTestDialog skill={toCheck} onClose={() => setToCheck(null)} />
+    </>
   )
 }
 
@@ -435,10 +445,13 @@ function PlaybookForm({
   value,
   agent,
   onDone,
+  onReworded,
 }: {
   value: Exclude<Editing, null>
   agent?: AgentId
   onDone: () => void
+  /** Saved with new words (name, when, steps): what the AI follows changed. */
+  onReworded: (saved: Playbook) => void
 }) {
   const queryClient = useQueryClient()
   const { agents: allAgents, nameOf } = useAgents()
@@ -450,10 +463,16 @@ function PlaybookForm({
   const start = typeof value === 'object' ? value : { name: '', trigger: '', instructions: '' }
   const save = useMutation({
     mutationFn: (body: PlaybookBody) => savePlaybook(body, existing?.id),
-    onSuccess: () => {
+    onSuccess: (saved, body) => {
       toast.success(existing ? 'Skill saved' : 'Skill added. The AI uses it from the next message.')
       void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
       onDone()
+      const reworded =
+        !existing ||
+        body.name !== existing.name ||
+        body.trigger !== existing.trigger ||
+        body.instructions !== existing.instructions
+      if (reworded) onReworded(saved)
     },
   })
   const form = useAppForm({
