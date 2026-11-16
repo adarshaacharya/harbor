@@ -45,6 +45,15 @@ export type ToolPart = Extract<Part, { type: `tool-${string}` }>
 export const isToolPart = (part: Part): part is ToolPart => part.type.startsWith('tool-')
 export const toolName = (part: ToolPart) => part.type.slice(5)
 
+/** A step with no label of its own, in words rather than its code name: "applyPrepared" reads "Apply prepared". */
+export const stepWords = (name: string) => {
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replaceAll(/[-_]/g, ' ')
+    .toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** Thinking: open while the model thinks, closed once it is done (unless the reader opened it). */
 function ReasoningRow({ text, running }: { text: string; running: boolean }) {
   const [open, setOpen] = useState<boolean>()
@@ -212,7 +221,7 @@ export function AgentSteps({
         const label =
           describe?.(name, (part.input ?? {}) as Record<string, unknown>) ??
           labels[name] ??
-          (name.startsWith('custom-') ? `Called ${name.slice(7).replaceAll('-', ' ')}` : name)
+          (name.startsWith('custom-') ? `Called ${name.slice(7).replaceAll('-', ' ')}` : stepWords(name))
         // A task handed to someone on the team: who took it and their answer.
         if (name.startsWith(TEAM_TOOL_PREFIX)) return <TeamCard key={part.toolCallId} part={part} name={name} />
         // A handoff to a helper agent that runs in the background (Mastra names it agent-<name>): its job card.
