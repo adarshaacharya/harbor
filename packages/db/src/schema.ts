@@ -840,6 +840,11 @@ export const aiSettings = pgTable('ai_settings', {
   /** USD of AI per chat in 24 hours; past it the chat goes to a person. Null: no per-chat cap. */
   chatDailyLimit: doublePrecision('chat_daily_limit').default(1),
   /**
+   * USD one owner task may spend: an assistant reply, a background job, a specialist's task or a routine run. Checked
+   * before each model call, so a task stuck in a loop stops. Null: no cap.
+   */
+  taskLimit: doublePrecision('task_limit').default(0.5),
+  /**
    * Each job's provider, model and key from before one key (OpenRouter, Vercel) took over every job, so switching
    * back to separate keys restores them. Keys stay encrypted, as in their own columns.
    */

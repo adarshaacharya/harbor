@@ -13,6 +13,7 @@ import type { AiUsageSource } from '@omni/shared'
 import { JOB_AGENT_ID } from './agents/shop-job.ts'
 import { specialistKeyOf } from './agents/specialists.ts'
 import { priceCall } from './prices.ts'
+import { countTaskStep } from './task-cost.ts'
 
 /** The agent run a trace belongs to: its shop and request context, which say what the AI calls were for. */
 type Run = { shopId: string; agent: string; context: Record<string, unknown>; at: number }
@@ -179,6 +180,10 @@ export class AiUsageExporter implements ObservabilityExporter {
       steps.provider ??= attributes.provider
       steps.model ??= attributes.model
       this.steps.set(span.parentSpanId, steps)
+      // A run's usage is recorded when its generation ends, after every step: its task's cap counts each step now.
+      const run = this.runs.get(span.traceId)
+      if (run && steps.provider && steps.model)
+        countTaskStep(run.shopId, span.traceId, steps.provider, steps.model, attributes.usage)
       return
     }
     if (span.type !== SpanType.MODEL_GENERATION) return

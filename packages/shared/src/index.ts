@@ -2056,6 +2056,7 @@ export const aiLimitBody = z.object({
   atLimit: z.enum(['warn', 'pause']),
   limitReplies: z.enum(['keep', 'handover']),
   chatDailyLimit: z.number().positive().max(10_000).nullable().optional(),
+  taskLimit: z.number().positive().max(10_000).nullable().optional(),
 })
 export type AiLimitBody = z.infer<typeof aiLimitBody>
 
@@ -2083,6 +2084,8 @@ export type AiMonthStatus = {
   paused: boolean
   /** USD of AI one chat may use in 24 hours before it goes to a person; null for no cap. */
   chatLimit: number | null
+  /** USD one owner task (an assistant reply, a job, a routine run) may spend before it stops; null for no cap. */
+  taskLimit: number | null
 }
 
 export type AiUsageLine = { key: string; label: string; cost: number; calls: number; tokens: number }

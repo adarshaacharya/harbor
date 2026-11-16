@@ -92,6 +92,7 @@ import {
   shareSandboxFile,
   shopWorkspace,
 } from '../sandbox.ts'
+import { TaskCostCap } from '../task-cost.ts'
 import { ASSISTANT_SKILLS } from './assistant-skills.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
@@ -2198,6 +2199,8 @@ export function shopAssistant(database: Db = getDb()) {
       skills,
       defaultOptions: { maxSteps: 16, stopWhen: answered },
       inputProcessors: [
+        // A task stuck in a loop stops at the shop's per-task limit.
+        new TaskCostCap(),
         toolSearch,
         // In the background: no tool that pauses for the owner; changes are prepared instead.
         new TeamWork(),
@@ -2244,6 +2247,8 @@ export function shopAssistant(database: Db = getDb()) {
     // The time now goes in as a note per call, so the instructions stay the same and the prompt cache holds.
     // A final budget guard last (Mastra's advice): very long chats drop their oldest messages instead of growing.
     inputProcessors: [
+      // A reply stuck in a loop stops at the shop's per-task limit.
+      new TaskCostCap(),
       toolSearch,
       new CurrentTime(async () => (await getWorkspace(database)).timezone),
       // Which language to answer in: the owner's latest message, not the memory note.

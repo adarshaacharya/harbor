@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "eval": "tsx --env-file-if-exists=../../.env evals/all.ts",
     "test": "vitest run",
-    "check:run-once": "tsx --env-file-if-exists=../../.env checks/run-once.ts"
+    "check:run-once": "tsx --env-file-if-exists=../../.env checks/run-once.ts",
+    "check:task-cost": "tsx --env-file-if-exists=../../.env checks/task-cost.ts"
   },
   "dependencies": {
     "@ai-sdk/typesafe-ai": "3.0.18",

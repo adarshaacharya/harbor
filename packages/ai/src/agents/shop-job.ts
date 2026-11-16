@@ -8,6 +8,7 @@ import { aiLimitCached, currentShopId, getDb, inShop, notifyUsers } from '@omni/
 import { log } from '@omni/log'
 import { z } from 'zod'
 import { ToolResultCleaner } from '../guardrails/tool-results.ts'
+import { TaskCostCap } from '../task-cost.ts'
 
 /**
  * Background jobs for the operations agent: a long job ("check all products for missing sizes", "last month's
@@ -137,7 +138,7 @@ export function jobAgent(deps: {
     tools: { ...deps.tools, [REPORT_TOOL]: reportJob },
     workspace: deps.workspace,
     defaultOptions: { maxSteps: JOB_MAX_STEPS, stopWhen: reported },
-    inputProcessors: [new JobShopGuard()],
+    inputProcessors: [new JobShopGuard(), new TaskCostCap()],
     outputProcessors: [new ToolResultCleaner()],
   })
 }

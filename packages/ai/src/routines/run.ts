@@ -44,6 +44,7 @@ import { playbookSkills } from '../playbooks.ts'
 import { routinePostTools } from '../post-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
+import { TaskCostCap } from '../task-cost.ts'
 import { startFollowUp } from './follow-up.ts'
 import { ROUTINE_MAX_BLOCKS, routineAsksFor } from './guard.ts'
 import { learningTools } from './learning-tools.ts'
@@ -122,7 +123,11 @@ export const routineAgent = new Agent({
   // Jobs are the operations agent's work, on its cheap model when it has one.
   memory: agentMemory,
   // The time now goes in as a note per call, so the instructions stay the same and the prompt cache holds.
-  inputProcessors: [new CurrentTime(async () => (await getWorkspace(getDb())).timezone), new ReplyLanguage()],
+  inputProcessors: [
+    new TaskCostCap(),
+    new CurrentTime(async () => (await getWorkspace(getDb())).timezone),
+    new ReplyLanguage(),
+  ],
   model: async ({ requestContext }) => {
     const agent = await getAgentCached(getDb(), agentOf(requestContext))
     return resolveModel(await getAiSettingsCached(getDb()), agent.cheapModel ?? agent.model)
@@ -381,6 +386,8 @@ export async function runRoutine(input: {
     ).catch((err) => log.warn('[memory] clean failed:', err))
     if (stop.signal.aborted) throw new StoppedByOwner()
     if (handBack.signal.aborted) return await handedBack()
+    // Stopped by a check (its per-task AI limit): a failed run, with the reason the owner sees.
+    if (result.tripwire) throw new Error(result.tripwire.reason)
     const report =
       outcome.report?.trim() ||
       result.steps

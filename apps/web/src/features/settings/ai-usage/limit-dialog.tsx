@@ -53,6 +53,11 @@ const limitForm = z.object({
     .string()
     .trim()
     .refine((v) => v === '' || (Number(v) > 0 && Number(v) <= 10_000), 'An amount in US dollars, like 1, or empty'),
+  /** Empty: no per-task cap. */
+  taskLimit: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || (Number(v) > 0 && Number(v) <= 10_000), 'An amount in US dollars, like 0.5, or empty'),
 })
 
 /** Sets the monthly AI limit and what happens when it is reached. Alerts go at 50%, 80% and 100%. */
@@ -80,6 +85,7 @@ function LimitForm({ month, onDone }: { month: AiMonthStatus; onDone: () => void
       atLimit: month.atLimit,
       limitReplies: month.limitReplies,
       chatLimit: month.chatLimit === null ? '' : String(month.chatLimit),
+      taskLimit: month.taskLimit === null ? '' : String(month.taskLimit),
     },
     validators: { onChange: limitForm },
     onSubmit: ({ value }) =>
@@ -88,6 +94,7 @@ function LimitForm({ month, onDone }: { month: AiMonthStatus; onDone: () => void
         atLimit: value.atLimit,
         limitReplies: value.limitReplies,
         chatDailyLimit: value.chatLimit ? Number(value.chatLimit) : null,
+        taskLimit: value.taskLimit ? Number(value.taskLimit) : null,
       }),
   })
   const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
@@ -181,6 +188,40 @@ function LimitForm({ month, onDone }: { month: AiMonthStatus; onDone: () => void
               )
             }}
           </form.Field>
+          <form.Field name="taskLimit">
+            {(field) => {
+              const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor="ai-task-limit">Per task</FieldLabel>
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <InputGroupText>$</InputGroupText>
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="ai-task-limit"
+                      inputMode="decimal"
+                      placeholder="No cap"
+                      aria-invalid={invalid}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value.replace(/[^0-9.]/g, ''))}
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupText>each</InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  {invalid ? (
+                    <FieldError errors={field.state.meta.errors} />
+                  ) : (
+                    <FieldDescription>
+                      An assistant reply, job or routine run stops here and reports what it did.
+                    </FieldDescription>
+                  )}
+                </Field>
+              )
+            }}
+          </form.Field>
           {pausing && (
             <form.Field name="limitReplies">
               {(field) => (
@@ -209,6 +250,7 @@ function LimitForm({ month, onDone }: { month: AiMonthStatus; onDone: () => void
                   atLimit: month.atLimit,
                   limitReplies: month.limitReplies,
                   chatDailyLimit: month.chatLimit,
+                  taskLimit: month.taskLimit,
                 })
               }
             >

@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "task_limit" double precision DEFAULT 0.5;

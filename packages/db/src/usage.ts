@@ -35,6 +35,19 @@ const cost = sql`coalesce(
 const unpriced = sql`(u.cost_usd is null and ${ownPrice} is null
   and coalesce(u.input_tokens, 0) + coalesce(u.output_tokens, 0) + coalesce(u.audio_seconds, 0) > 0)`
 
+/**
+ * What this model has cost per token in this shop's recent calls, input and output together, priced as on the bill
+ * (the owner's price wins). Null before any priced call. For estimating a call before its own price is known.
+ */
+export async function recentModelRate(db: Db, provider: string, model: string): Promise<number | null> {
+  const { rows } = await db.execute<{ rate: number | null }>(sql`
+    ${withPrices}
+    select (sum(${cost}) / nullif(sum(u.input_tokens + u.output_tokens), 0))::float8 as rate
+    from (select * from ai_usage where provider = ${provider} and model = ${model} and cost_usd is not null
+          order by created_at desc limit 50) u, p`)
+  return rows[0]?.rate ?? null
+}
+
 /** Start of this month in the shop's time zone. */
 const monthStart = (tz: string) => sql`(date_trunc('month', now() at time zone ${tz}) at time zone ${tz})`
 
@@ -61,6 +74,7 @@ export async function aiMonthStatus(db: Db, settings?: AiSettingsRow): Promise<A
     limitReplies: s.limitReplies,
     paused: limit !== null && s.atLimit === 'pause' && row.spent >= limit,
     chatLimit: s.chatDailyLimit,
+    taskLimit: s.taskLimit,
     month: row.month,
   }
 }
@@ -102,7 +116,10 @@ const passedLevels = (spent: number, limit: number) => AI_LIMIT_ALERTS.filter((l
  */
 export async function saveAiLimit(
   db: Db,
-  values: Pick<AiSettingsRow, 'monthlyLimit' | 'atLimit' | 'limitReplies'> & { chatDailyLimit?: number | null },
+  values: Pick<AiSettingsRow, 'monthlyLimit' | 'atLimit' | 'limitReplies'> & {
+    chatDailyLimit?: number | null
+    taskLimit?: number | null
+  },
 ) {
   const status = await aiMonthStatus(db)
   const sent = values.monthlyLimit ? passedLevels(status.spent, values.monthlyLimit) : []
