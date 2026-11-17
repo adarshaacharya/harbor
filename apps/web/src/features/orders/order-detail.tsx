@@ -1,7 +1,7 @@
 import { formatMoney, type OrderEvent, type OrderView } from '@omni/shared'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
-import { Banknote, Check, MapPin, MessageSquare, StickyNote, Truck, X } from 'lucide-react'
+import { Banknote, Check, MapPin, MessageSquare, ShieldAlert, ShieldCheck, StickyNote, Truck, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
@@ -88,6 +88,31 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
       <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
       {children}
     </section>
+  )
+}
+
+/** What the shop's past orders say about an open cash-on-delivery order: reasons for care first, then for trust. */
+function CodChecks({ order }: { order: OrderView }) {
+  const care = order.codChecks.filter((c) => c.kind === 'care')
+  const trust = order.codChecks.filter((c) => c.kind === 'trust')
+  if (!care.length && !trust.length) return null
+  const Icon = care.length ? ShieldAlert : ShieldCheck
+  return (
+    <>
+      <Icon className={cn('mt-0.5 size-3.5', care.length ? 'text-warning-foreground' : 'text-muted-foreground')} />
+      <span className="flex flex-col gap-0.5">
+        {care.map((c) => (
+          <span key={c.text} className="text-warning-foreground">
+            {c.text}
+          </span>
+        ))}
+        {trust.map((c) => (
+          <span key={c.text} className="text-muted-foreground">
+            {c.text}
+          </span>
+        ))}
+      </span>
+    </>
   )
 }
 
@@ -206,6 +231,7 @@ export function OrderDetail({
             </span>
             <Banknote className="mt-0.5 size-3.5 text-muted-foreground" />
             <PaymentLine order={order} />
+            <CodChecks order={order} />
             {(order.status === 'fulfilled' || order.trackingNumber || order.trackingUrl || order.courier) && (
               <>
                 <Truck className="mt-0.5 size-3.5 text-muted-foreground" />

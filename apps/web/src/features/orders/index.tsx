@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Check, ShoppingBag, Truck, X } from 'lucide-react'
+import { Check, ShieldAlert, ShoppingBag, Truck, X } from 'lucide-react'
 import { useQueryState } from 'nuqs'
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -593,7 +593,7 @@ function orderColumns({ canUpdate, act }: OrderColumnsOptions): ColumnDef<DataTa
       id: 'payment',
       accessorKey: 'paymentStatus',
       header: head('Payment'),
-      size: 150,
+      size: 172,
       meta: { label: 'Payment', variant: 'multiSelect', options: PAYMENT_OPTIONS },
       enableColumnFilter: true,
       cell: ({ row }) => {
@@ -604,6 +604,7 @@ function orderColumns({ canUpdate, act }: OrderColumnsOptions): ColumnDef<DataTa
               className={cn('size-1.5 shrink-0 rounded-full', pay.paid ? 'bg-success' : 'bg-faint-foreground/60')}
             />
             <span className="truncate">{pay.label}</span>
+            <CareMark order={row.original} />
           </span>
         )
       },
@@ -761,7 +762,10 @@ function OrderCardMobile({
             >
               {formatMoney(order.total, order.currency)}
             </span>
-            <span className="text-xs text-muted-foreground">{pay.label}</span>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <CareMark order={order} />
+              {pay.label}
+            </span>
           </span>
         </span>
         <ItemsCell order={order} thumb="size-8 rounded-[7px]" />
@@ -796,5 +800,18 @@ function OrderCardMobile({
         </button>
       )}
     </li>
+  )
+}
+
+/** A cash-on-delivery order the shop's past orders give a reason for care about; the order shows why. */
+function CareMark({ order }: { order: OrderView }) {
+  const care = order.codChecks.filter((c) => c.kind === 'care')
+  if (!care.length) return null
+  const why = care.map((c) => c.text).join(' · ')
+  return (
+    <span title={why} className="inline-flex shrink-0 text-warning-foreground">
+      <ShieldAlert className="size-3.5" aria-hidden="true" />
+      <span className="sr-only">{why}</span>
+    </span>
   )
 }

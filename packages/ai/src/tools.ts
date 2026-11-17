@@ -632,6 +632,11 @@ const orderView = z.object({
     .nullable(),
   /** Set for orders placed on the shop's website. */
   source: z.string().optional(),
+  /**
+   * The customer's own cash-on-delivery order not yet sent: what the shop's records say about it, a reason for care
+   * or for trust. For the shop's skills to act on (an advance, a call); not something to recite to the customer.
+   */
+  checks: z.array(z.string()).optional(),
 })
 
 const forCustomer = (
@@ -668,6 +673,10 @@ const forCustomer = (
   deliveryAddress:
     own && (o.status === 'pending' || o.status === 'confirmed')
       ? [o.address, o.city].filter(Boolean).join(', ') || undefined
+      : undefined,
+  checks:
+    own && o.codChecks.length
+      ? o.codChecks.map((c) => `${c.kind === 'care' ? 'Care' : 'Trust'}: ${c.text}`)
       : undefined,
 })
 

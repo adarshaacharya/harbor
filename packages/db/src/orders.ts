@@ -11,6 +11,7 @@ import {
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
+import { codChecks } from './cod-checks.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
 import {
@@ -257,7 +258,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
 async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contact: typeof contacts.$inferSelect }[]) {
   if (rows.length === 0) return []
   const ids = rows.map((r) => r.order.id)
-  const [items, events, channels] = await Promise.all([
+  const [items, events, channels, checks] = await Promise.all([
     db
       .select({
         item: orderItems,
@@ -285,6 +286,10 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
           rows.flatMap((r) => (r.order.conversationId ? [r.order.conversationId] : [])),
         ),
       ),
+    codChecks(
+      db,
+      rows.map((r) => r.order),
+    ),
   ])
   return rows.map(
     ({ order: o, contact }): OrderView => ({
@@ -348,6 +353,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
       returnedAt: o.returnedAt?.toISOString() ?? null,
       returnReason: o.returnReason,
+      codChecks: checks.get(o.id) ?? [],
     }),
   )
 }

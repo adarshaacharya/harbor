@@ -1516,7 +1516,16 @@ export type OrderView = {
   /** It came back undelivered, and why (refused, not reachable, wrong address). */
   returnedAt: string | null
   returnReason: string | null
+  /** For an open cash-on-delivery order: what this shop's own records say about it (see CodCheck). */
+  codChecks: CodCheck[]
 }
+
+/**
+ * One fact about a cash-on-delivery order, worked out from the shop's own orders: a reason for care ("Came back
+ * undelivered before") or for trust ("3 delivered before"). Facts, never a score: the shop's skills and the team
+ * decide what to do, and nothing is ever cancelled or blocked by them.
+ */
+export type CodCheck = { kind: 'care' | 'trust'; text: string }
 
 /** Staff order actions. `notify` is sent to the customer in the order's conversation when given. */
 export const orderActionBody = z.object({ notify: z.string().trim().max(4096).optional() })

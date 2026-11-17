@@ -32,6 +32,12 @@ export function phoneProblem(raw: string, country?: string | null): string | nul
   return 'That doesn’t look like a full phone number. Ask for it again, with the country code if it’s from abroad.'
 }
 
+/** A number that could be dialled but isn't one the country hands out (wrong length or start for it). */
+export function phoneLooksWrong(raw: string | null | undefined, country?: string | null) {
+  const parsed = parse(raw, country)
+  return Boolean(parsed && !parsed.isValid())
+}
+
 /**
  * The same phone written two ways ("+977 9841234567" and "9841234567"): the same standard form, or the same last
  * 7+ digits (how numbers were matched before, so nothing that matched then stops matching).

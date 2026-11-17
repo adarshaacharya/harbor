@@ -201,6 +201,10 @@ const findOrders = createTool({
       items: z.array(z.string()).describe('e.g. "3 × Kurta (M)"'),
       placed: z.string().describe('YYYY-MM-DD HH:MM'),
       link: z.string(),
+      checks: z
+        .array(z.string())
+        .optional()
+        .describe('Cash on delivery not yet sent: what past orders say, a reason for care or for trust'),
     }),
   ),
   outputValidation: 'warn',
@@ -224,6 +228,9 @@ const findOrders = createTool({
         ),
         placed: o.createdAt.slice(0, 16).replace('T', ' '),
         link: `/orders?order=${o.number}`,
+        checks: o.codChecks.length
+          ? o.codChecks.map((c) => `${c.kind === 'care' ? 'Care' : 'Trust'}: ${c.text}`)
+          : undefined,
       }))
   },
 })
