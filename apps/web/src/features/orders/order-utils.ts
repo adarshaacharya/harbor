@@ -55,7 +55,9 @@ export function paymentInfo(order: OrderView) {
           : !method
             ? 'Ask the customer'
             : isCash(method)
-              ? 'Collect on delivery'
+              ? order.askAdvance
+                ? 'Advance asked first'
+                : 'Collect on delivery'
               : 'Not paid yet'
   return {
     label,

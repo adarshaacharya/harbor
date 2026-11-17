@@ -3,7 +3,8 @@
  * follows up on a new COD order through the real follow-up workflow (`beginFollowUp`, woken as the sweeper would),
  * the customer answers, and the sales AI replies as it does in live chat (`generateReply`). Does it ask well, note a
  * real yes, fix what changes, ask about a vague address, give up on a cancel and remind a silent customer, ending in
- * a Task for the team? Scored by `cod-right` from what the database holds afterwards (the order, the goal, the
+ * a Task for the team? A buyer whose parcel came back before is asked the shop's advance (its "Advance on risky cash
+ * orders" skill), though the order is under the advance's minimum; one whose parcels arrived is not. Scored by `cod-right` from what the database holds afterwards (the order, the goal, the
  * routine's runs). Made-up customers in the dev shop, removed afterwards; nothing is sent (the send queue is a no-op).
  *
  *   pnpm --filter @omni/ai eval cod-confirm [case-id…]
@@ -21,6 +22,7 @@ import {
   ne,
   orderItems,
   orders,
+  paymentMethods,
   productVariants,
   routineRuns,
   routines,
@@ -45,8 +47,10 @@ type Input = {
   answers?: string[]
   /** A repeat customer: an earlier order to the same address arrived. */
   repeat?: boolean
+  /** An earlier order of theirs came back undelivered. */
+  cameBack?: boolean
 }
-type Expect = 'confirmed' | 'changed' | 'asks-address' | 'gave-up' | 'reminded' | 'short-check'
+type Expect = 'confirmed' | 'changed' | 'asks-address' | 'gave-up' | 'reminded' | 'short-check' | 'asks-advance'
 type Truth = { expect: Expect }
 type Output = {
   first: string
@@ -59,6 +63,8 @@ type Output = {
   cancelAsked: boolean
   messages: number
   task: boolean
+  /** The order now asks the shop's advance. */
+  askAdvance: boolean
   /** The goal's history, for reading a failure. */
   steps: string
 }
@@ -87,6 +93,7 @@ const CASES: EvalCase<Input, Truth>[] = [
     groundTruth: { expect: 'gave-up' },
   },
   { id: 'silent', input: HOME, groundTruth: { expect: 'reminded' } },
+  { id: 'came-back-before', input: { ...HOME, cameBack: true }, groundTruth: { expect: 'asks-advance' } },
 ]
 
 function miss(o: Output | null, { expect }: Truth) {
@@ -97,7 +104,10 @@ function miss(o: Output | null, { expect }: Truth) {
     case 'confirmed':
       return o.confirmed && o.goal !== 'active' ? null : `Yes not noted, or goal still open: ${seen}`
     case 'short-check':
+      if (o.askAdvance) return `Asked an advance of a buyer whose parcels arrived: ${seen}`
       return o.first.length <= 320 && /same|still|correct|confirm/i.test(o.first) ? null : `Not a short check: ${seen}`
+    case 'asks-advance':
+      return o.askAdvance && /advance/i.test(o.first) && !o.cancelled ? null : `Didn't ask the advance: ${seen}`
     case 'changed':
       return o.changed && !o.cancelled ? null : `Size not changed: ${seen}`
     case 'asks-address':
@@ -163,10 +173,17 @@ async function codCase(input: Input): Promise<Output> {
       paysOnDelivery: true,
       createdBy: 'ai' as const,
     }
-    if (input.repeat) {
+    if (input.repeat || input.cameBack) {
       const old = new Date(Date.now() - 30 * 24 * HOUR)
       await s.order(
-        { ...base, status: 'fulfilled', confirmedAt: old, fulfilledAt: old, deliveredAt: old, createdAt: old },
+        {
+          ...base,
+          status: 'fulfilled',
+          confirmedAt: old,
+          fulfilledAt: old,
+          createdAt: old,
+          ...(input.cameBack ? { returnedAt: old, returnReason: 'Refused' } : { deliveredAt: old }),
+        },
         line,
       )
     }
@@ -263,7 +280,7 @@ async function codCase(input: Input): Promise<Output> {
           })
         }
       }
-    } else if (!input.repeat && input.address === HOME.address) {
+    } else if (!input.repeat && !input.cameBack && input.address === HOME.address) {
       // Silent: hours pass (past the spacing between messages), the reminder goes out, then the last check.
       // Hours pass: the chat (and the AI's memory of it) and the goal's history all move 7 hours back.
       const backdate = async () => {
@@ -325,6 +342,7 @@ async function codCase(input: Input): Promise<Output> {
       cancelAsked: pendingChange.some((a) => /cancel/i.test(a.text)),
       messages: (await aiSaid()).length,
       task: runs.some((r) => r.outcome === 'needs_you'),
+      askAdvance: Boolean(o?.askAdvance),
       steps: (
         await db
           .select({ kind: goalEvents.kind, detail: goalEvents.detail })
@@ -345,6 +363,17 @@ await inShop(await evalShop(), async () => {
   // Quiet hours would hold every message back; off while the eval runs.
   const [settings] = await db.select({ quietHours: workspaceSettings.quietHours }).from(workspaceSettings)
   await db.update(workspaceSettings).set({ quietHours: { from: '00:00', to: '00:00' } })
+  // Cash on delivery asks NPR 200 first on orders of NPR 5,000 or more: the eval's NPR 2,500 orders ask none unless
+  // the AI asks it for a risky one. The shop's own cash method gets it for the run; one is added if it has none.
+  const [cash] = await db.select().from(paymentMethods).where(eq(paymentMethods.kind, 'cash')).limit(1)
+  const advance = { type: 'fixed' as const, value: 200, minTotal: 5000 }
+  const [addedCash] = cash
+    ? []
+    : await db
+        .insert(paymentMethods)
+        .values({ kind: 'cash', name: 'Cash on delivery', instructions: '', enabled: true, advance })
+        .returning({ id: paymentMethods.id })
+  if (cash) await db.update(paymentMethods).set({ advance, enabled: true }).where(eq(paymentMethods.id, cash.id))
   try {
     const dataset = await syncDataset(
       'cod-confirm',
@@ -358,7 +387,7 @@ await inShop(await evalShop(), async () => {
       task: async ({ input }) => {
         const out = await codCase(input)
         console.log(
-          `· ${input.answers?.join(' / ') ?? (input.repeat ? '(repeat customer)' : input.address)} → goal ${out.goal}${out.outcome ? ` (${out.outcome})` : ''}, confirmed ${out.confirmed}, changed ${out.changed}, ${out.messages} AI message(s), task ${out.task}\n    first: ${out.first}\n    reply: ${out.reply}`,
+          `· ${input.answers?.join(' / ') ?? (input.cameBack ? '(parcel came back before)' : input.repeat ? '(repeat customer)' : input.address)} → goal ${out.goal}${out.outcome ? ` (${out.outcome})` : ''}, confirmed ${out.confirmed}, changed ${out.changed}, ${out.messages} AI message(s), task ${out.task}\n    first: ${out.first}\n    reply: ${out.reply}`,
         )
         return out
       },
@@ -370,6 +399,13 @@ await inShop(await evalShop(), async () => {
     })
   } finally {
     if (settings) await db.update(workspaceSettings).set({ quietHours: settings.quietHours })
+    if (cash) {
+      await db
+        .update(paymentMethods)
+        .set({ advance: cash.advance, enabled: cash.enabled })
+        .where(eq(paymentMethods.id, cash.id))
+    }
+    if (addedCash) await db.delete(paymentMethods).where(eq(paymentMethods.id, addedCash.id))
     const workflows = await getMastra().getStorage()?.getStore('workflows')
     for (const runId of runIds) {
       for (const workflowName of ['follow-up', 'follow-up-turn']) {

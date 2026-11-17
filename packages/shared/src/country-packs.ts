@@ -40,6 +40,13 @@ const confirmCod: PackSkill = {
     '1. Read back the items, the total to pay on delivery and the delivery address.\n2. Make sure you have a phone number the courier can call.\n3. If the address isn’t enough for a courier to find, ask once for what is missing, or for a location pin.\n4. Ask them to confirm before you place the order.\n5. Tell them roughly when it arrives.',
 }
 
+const codAdvance: PackSkill = {
+  name: 'Advance on risky cash orders',
+  trigger: 'A cash on delivery order shows a reason for care (check-orders), before it is sent',
+  instructions:
+    '1. Ask for the advance only when one of their own parcels came back undelivered before; anything else (a big order, a far area, a second order) is for the team to judge, so just confirm as usual.\n2. Send the payment details with askAdvance saying why, so the shop’s advance is asked even on a small order.\n3. Say it kindly and plainly: a small advance now covers the delivery, the rest is paid on delivery, and name the shop so they know it’s really us.\n4. Never mention other customers, areas or numbers.\n5. If they won’t pay an advance, don’t cancel: hand it to the team.',
+}
+
 const GLOBAL: CountryPack = {
   name: 'Everywhere',
   payments: ['stripe', 'paypal'],
@@ -79,7 +86,7 @@ const REGION_PACKS: Record<Region, CountryPack> = {
   },
   northAmerica: { name: 'North America', apps: ['shippo', 'easypost', 'shipstation'] },
   oceania: { name: 'Oceania', apps: ['shippo'] },
-  southAsia: { name: 'South Asia', skills: [confirmCod] },
+  southAsia: { name: 'South Asia', skills: [confirmCod, codAdvance] },
   southeastAsia: {
     name: 'Southeast Asia',
     payments: ['xendit'],
@@ -98,7 +105,7 @@ const REGION_PACKS: Record<Region, CountryPack> = {
       },
     ],
   },
-  middleEast: { name: 'Middle East', skills: [confirmCod] },
+  middleEast: { name: 'Middle East', skills: [confirmCod, codAdvance] },
   latinAmerica: { name: 'Latin America' },
 }
 

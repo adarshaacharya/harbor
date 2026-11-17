@@ -310,6 +310,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       paymentStatus: o.paymentStatus,
       amountPaid: o.amountPaid,
       paidAt: o.paidAt?.toISOString() ?? null,
+      askAdvance: o.askAdvance,
       notes: o.notes,
       createdBy: o.createdBy,
       contact: { id: contact.id, name: contact.name, phone: contact.phone },
@@ -570,6 +571,24 @@ export async function markCustomerConfirmed(db: Db, id: string, quote: string) {
     if (!order) return undefined
     await tx.update(orders).set({ customerConfirmedAt: new Date() }).where(eq(orders.id, id))
     await addEvent(tx, { orderId: id, kind: 'customer_confirmed', actorType: 'contact', quote: quote.slice(0, 500) })
+    return order.id
+  })
+}
+
+/**
+ * Asks the shop's cash-on-delivery advance on an order not yet sent, even under the advance's minimum, because one of
+ * the shop's skills said to; `why` is the AI's few words, noted for the team in the chat. Only for an order with
+ * nothing paid yet. The amount is still worked out from the shop's advance setting (payments' amountsDue).
+ */
+export async function askOrderAdvance(db: Db, id: string, why: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['pending', 'confirmed'], 'asked for an advance')
+    if (!order) return undefined
+    if (order.amountPaid > 0) throw new OrderError(`Order #${order.number} already has a payment`)
+    if (!order.askAdvance) {
+      await tx.update(orders).set({ askAdvance: true }).where(eq(orders.id, id))
+      await addNote(tx, order.conversationId, `Advance asked on order #${order.number}: ${why.slice(0, 200)}`)
+    }
     return order.id
   })
 }

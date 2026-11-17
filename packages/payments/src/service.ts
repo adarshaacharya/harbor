@@ -145,16 +145,21 @@ type OrderRow = typeof orders.$inferSelect
  * What an order asks for now, worked out here so the AI only quotes it: with nothing paid yet and cash on
  * delivery set to ask for an advance, the advance now and the rest on delivery; otherwise what's still due.
  */
-export async function amountsDue(db: Db, order: { total: number; amountPaid: number }) {
+export async function amountsDue(db: Db, order: { total: number; amountPaid: number; askAdvance: boolean }) {
   const due = order.total - order.amountPaid
   if (order.amountPaid > 0) return { due, advance: null }
+  return { due, advance: advanceFor(order.total, await advanceRule(db), order.askAdvance) }
+}
+
+/** The shop's cash-on-delivery advance (Settings → Payments), or null when it asks none. */
+export async function advanceRule(db: Db) {
   const [cash] = await db
     .select({ advance: paymentMethods.advance })
     .from(paymentMethods)
     .where(and(eq(paymentMethods.kind, 'cash'), eq(paymentMethods.enabled, true), isNotNull(paymentMethods.advance)))
     .orderBy(asc(paymentMethods.createdAt))
     .limit(1)
-  return { due, advance: advanceFor(order.total, cash?.advance) }
+  return cash?.advance ?? null
 }
 
 /** The order's payment page, reusing its open link, when an online provider takes its currency. */

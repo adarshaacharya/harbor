@@ -481,6 +481,11 @@ export const orders = pgTable(
     /** Paid so far (an advance, then the rest); paid once it reaches the total. */
     amountPaid: numeric('amount_paid', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     paidAt: timestamp('paid_at', { withTimezone: true }),
+    /**
+     * Asks the shop's cash-on-delivery advance even under the advance's minimum total: the AI set it when one of the
+     * shop's skills said to (a past parcel came back, say). The amount still comes from the shop's advance setting.
+     */
+    askAdvance: boolean('ask_advance').notNull().default(false),
     notes: text('notes'),
     createdBy: senderTypeEnum('created_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),

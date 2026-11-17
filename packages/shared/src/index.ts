@@ -1493,6 +1493,8 @@ export type OrderView = {
   /** Paid so far; the rest due is total minus this. */
   amountPaid: number
   paidAt: string | null
+  /** The shop's advance is asked on this order even under its minimum (a skill said so). */
+  askAdvance: boolean
   notes: string | null
   createdBy: 'contact' | 'user' | 'ai' | 'system'
   contact: { id: string; name: string | null; phone: string | null }
@@ -2476,10 +2478,11 @@ export type AdvanceRule = NonNullable<PaymentMethodInput['advance']>
 
 /**
  * The advance an order of this total asks for, rounded up to a whole amount, or null when none: no rule, an
- * order under the rule's minimum, or an advance that would be the whole order anyway.
+ * order under the rule's minimum (unless this order asks it anyway, see orders.askAdvance), or an advance that would
+ * be the whole order anyway.
  */
-export function advanceFor(total: number, rule: AdvanceRule | null | undefined) {
-  if (!rule || (rule.minTotal !== null && total < rule.minTotal)) return null
+export function advanceFor(total: number, rule: AdvanceRule | null | undefined, askAnyway = false) {
+  if (!rule || (!askAnyway && rule.minTotal !== null && total < rule.minTotal)) return null
   const amount = Math.ceil(rule.type === 'fixed' ? rule.value : (total * rule.value) / 100)
   return amount > 0 && amount < total ? amount : null
 }

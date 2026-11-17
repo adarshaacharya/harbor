@@ -981,6 +981,13 @@
       "when": 1794853039843,
       "tag": "0139_broad_starhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1794890918974,
+      "tag": "0140_lean_blackheart",
+      "breakpoints": true
     }
   ]
 }

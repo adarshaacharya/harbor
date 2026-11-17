@@ -11,6 +11,7 @@ import {
   addChatLabels,
   addShopEvent,
   and,
+  askOrderAdvance,
   autoAssign,
   bargainFloor,
   checkOrder,
@@ -56,7 +57,7 @@ import {
 } from '@omni/db'
 import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
-import { paymentOptions } from '@omni/payments/service'
+import { advanceRule, paymentOptions } from '@omni/payments/service'
 import {
   describePaymentMethod,
   formatMoney,
@@ -777,7 +778,17 @@ export const sendPaymentLinkTool = createTool({
     "Get the ways to pay one of this customer's orders, to share in your reply when they want to pay: an online " +
     "payment link (marked paid automatically) and the shop's own methods (QR code, bank or wallet details, cash). " +
     'QR codes are attached to your reply. Use orderNumber from place-order, check-orders or find-order.',
-  inputSchema: z.object({ orderNumber: z.number().int().describe('e.g. 1004') }),
+  inputSchema: z.object({
+    orderNumber: z.number().int().describe('e.g. 1004'),
+    askAdvance: z
+      .string()
+      .max(200)
+      .optional()
+      .describe(
+        "Only when one of the shop's skills says to ask an advance on this cash-on-delivery order: why, in a few " +
+          'words (e.g. "a past parcel came back"). The shop’s advance is then asked even on a smaller order.',
+      ),
+  }),
   outputSchema: z.object({
     ok: z.boolean(),
     total: z.string().optional(),
@@ -792,7 +803,7 @@ export const sendPaymentLinkTool = createTool({
     note: z.string().optional(),
     error: z.string().optional(),
   }),
-  execute: runOnce('send-payment-link', async ({ orderNumber }, context) => {
+  execute: runOnce('send-payment-link', async ({ orderNumber, askAdvance }, context) => {
     if (isTest(context)) {
       return {
         ok: true,
@@ -808,12 +819,27 @@ export const sendPaymentLinkTool = createTool({
       .from(orders)
       .where(and(eq(orders.number, orderNumber), eq(orders.contactId, contactId)))
     if (!order) return { ok: false, error: `Order #${orderNumber} is not this customer's` }
+    if (askAdvance) {
+      if (!(await advanceRule(getDb()))) {
+        return {
+          ok: false,
+          error:
+            'The shop has no advance set (Settings → Payments → Cash on delivery), so none can be asked. Go on without one, or hand it to the team if your skill says so.',
+        }
+      }
+      try {
+        await askOrderAdvance(getDb(), order.id, askAdvance)
+      } catch (err) {
+        if (err instanceof OrderError) return { ok: false, error: err.message }
+        throw err
+      }
+    }
     // "Ask me": a teammate approves before the payment details go out.
     if ((await getPermissions(getDb())).paymentLinks === 'ask') {
       await requestApproval(getDb(), {
         kind: 'payment_link',
         conversationId: conversationIdFrom(context),
-        summary: `Send the payment details for order #${orderNumber}`,
+        summary: `Send the payment details for order #${orderNumber}${askAdvance ? ', asking the advance' : ''}`,
         payload: { orderId: order.id, orderNumber },
       })
       return {

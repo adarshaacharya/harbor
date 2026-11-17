@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "ask_advance" boolean DEFAULT false NOT NULL;
