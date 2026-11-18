@@ -26,6 +26,16 @@ export const ORDER_STOPS: Record<OrderStop, { event: ShopEventType; holds: SQL; 
     holds: sql`o.status = 'fulfilled'`,
     ending: { status: 'done', outcome: 'The order went out' },
   },
+  delivered: {
+    event: 'order.delivered',
+    holds: sql`o.delivered_at is not null`,
+    ending: { status: 'done', outcome: 'The order was delivered' },
+  },
+  returned: {
+    event: 'order.returned',
+    holds: sql`o.returned_at is not null`,
+    ending: { status: 'cancelled', outcome: 'The order came back' },
+  },
 }
 
 /** A customer who writes back is a conversation again; the sales AI takes it from there. */
@@ -45,7 +55,7 @@ async function endAll(rows: { id: string }[], ending: Ending) {
   return ended
 }
 
-/** A shop event in the current shop ends the follow-ups it settles: their order was paid, cancelled or went out. */
+/** A shop event in the current shop ends the follow-ups it settles: their order was paid, cancelled, sent, delivered or back. */
 export async function followUpsOnEvent(event: { type: ShopEventType; subjectId: string }) {
   const entry = Object.entries(ORDER_STOPS).find(([, s]) => s.event === event.type)
   if (!entry) return 0

@@ -10,6 +10,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  markAttemptFailed,
   markDelivered,
   markReturned,
   ne,
@@ -197,11 +198,23 @@ const CHECK_EVERY_MS = 3 * 60 * 60 * 1000
 
 /**
  * Asks each courier where its booked parcels are, a few hours apart: a delivered one is marked delivered (the
- * customer got it), a returned one is marked returned and tells the team. One courier failing doesn't stop the others.
+ * customer got it), a returned one is marked returned and tells the team, and a failed attempt (the courier still has
+ * it) is recorded once per attempt, so the shop can reach the customer before it comes back. One courier failing
+ * doesn't stop the others. `plugFor` is the shop's courier by id (made-up ones in checks).
  */
-export async function trackDeliveries(db: Db, now = new Date()) {
+export async function trackDeliveries(
+  db: Db,
+  now = new Date(),
+  plugFor: (id: string) => Promise<CourierPlug | null> = (id) => enabledCourier(db, id),
+) {
   const due = await db
-    .select({ id: orders.id, number: orders.number, plug: orders.courierPlug, tracking: orders.trackingNumber })
+    .select({
+      id: orders.id,
+      number: orders.number,
+      plug: orders.courierPlug,
+      tracking: orders.trackingNumber,
+      stage: orders.courierStage,
+    })
     .from(orders)
     .where(
       and(
@@ -215,18 +228,31 @@ export async function trackDeliveries(db: Db, now = new Date()) {
     )
     .limit(200)
   const plugs = new Map<string, CourierPlug | null>()
-  const result = { checked: 0, delivered: 0, returned: 0, failed: 0 }
+  const result = { checked: 0, delivered: 0, attemptFailed: 0, returned: 0, failed: 0 }
   for (const order of due) {
     if (!order.plug || !order.tracking) continue
-    if (!plugs.has(order.plug)) plugs.set(order.plug, await enabledCourier(db, order.plug))
+    if (!plugs.has(order.plug)) plugs.set(order.plug, await plugFor(order.plug))
     const plug = plugs.get(order.plug)
     if (!plug) continue
     try {
       const { status, stage } = await plug.track(order.tracking)
       result.checked++
-      await db.update(orders).set({ courierStatus: status, courierCheckedAt: now }).where(eq(orders.id, order.id))
+      await db
+        .update(orders)
+        .set({ courierStatus: status, courierStage: stage, courierCheckedAt: now })
+        .where(eq(orders.id, order.id))
       const courier = COURIER_INFO[plug.id].label
-      if (stage === 'delivered') {
+      if (stage === 'attempt_failed' && order.stage !== 'attempt_failed') {
+        // Once per attempt: the courier keeps saying so until it moves again or gives up.
+        await markAttemptFailed(db, order.id, { ai: true, name: courier }, `${courier}: ${status}`)
+        await notifyTeam(db, {
+          kind: 'order',
+          orderId: order.id,
+          actorType: 'system',
+          body: `Order #${order.number}: ${courier} couldn’t deliver it (${status})`,
+        })
+        result.attemptFailed++
+      } else if (stage === 'delivered') {
         await markDelivered(db, order.id, { ai: true, name: courier }, `${courier}: ${status}`)
         result.delivered++
       } else if (stage === 'returned' || stage === 'cancelled') {

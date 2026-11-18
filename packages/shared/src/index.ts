@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CourierStage } from './couriers.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
@@ -1458,6 +1459,7 @@ export const ORDER_EVENT_KINDS = [
   'delivered',
   'returned',
   'customer_confirmed',
+  'attempt_failed',
 ] as const
 export type OrderEvent = {
   id: string
@@ -1518,6 +1520,9 @@ export type OrderView = {
   /** It came back undelivered, and why (refused, not reachable, wrong address). */
   returnedAt: string | null
   returnReason: string | null
+  /** The booked courier's last word on a parcel that is out, and what it means. */
+  courierStatus: string | null
+  courierStage: CourierStage | null
   /** For an open cash-on-delivery order: what this shop's own records say about it (see CodCheck). */
   codChecks: CodCheck[]
 }
@@ -3202,6 +3207,7 @@ export const ROUTINE_EVENTS = {
   'order.cancelled': 'An order is cancelled',
   'order.fulfilled': 'An order is fulfilled',
   'order.customer_confirmed': 'A customer confirms their order in chat',
+  'order.attempt_failed': 'The courier couldn’t deliver an order',
   'order.returned': 'An order comes back undelivered',
   'stock.low': 'A product runs low on stock',
   'stock.back': 'Something sold out is back in stock',
@@ -3240,7 +3246,7 @@ export type HandoverKind = (typeof HANDOVER_KINDS)[number]
  * Everything recorded in shop_events: the events routines can start on, plus the chat events the app's own
  * features listen to (memory and quality checks on `chat.idle` and `chat.busy`; handovers for reports).
  */
-export type ShopEventType = RoutineEvent | 'chat.idle' | 'chat.busy' | 'chat.handover' | 'stock.out'
+export type ShopEventType = RoutineEvent | 'order.delivered' | 'chat.idle' | 'chat.busy' | 'chat.handover' | 'stock.out'
 export type ShopEventData = {
   handover?: HandoverKind
   /** A checkout left on the online store, matched to the customer's chat. */
@@ -3256,6 +3262,7 @@ export const CUSTOMER_EVENTS = [
   'order.cancelled',
   'order.fulfilled',
   'order.customer_confirmed',
+  'order.attempt_failed',
   'order.returned',
   'chat.quiet',
   'restock.requested',
@@ -3283,6 +3290,8 @@ export const FOLLOW_UP_STOPS = {
   cancelled: { label: 'The order is cancelled', order: true },
   confirmed: { label: 'They confirm the order', order: true },
   fulfilled: { label: 'The order goes out', order: true },
+  delivered: { label: 'The order is delivered', order: true },
+  returned: { label: 'The order comes back', order: true },
   replied: { label: 'They write back', order: false },
 } as const
 export type FollowUpStop = keyof typeof FOLLOW_UP_STOPS

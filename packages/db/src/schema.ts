@@ -24,6 +24,7 @@ import type {
   BuyingRhythm,
   ChatReviewIssue,
   ChatReviewSignals,
+  CourierStage,
   CustomerAttributes,
   CustomerStage,
   EmailMeta,
@@ -444,6 +445,7 @@ export const orderEventKindEnum = pgEnum('order_event_kind', [
   'delivered',
   'returned',
   'customer_confirmed',
+  'attempt_failed',
 ])
 
 /**
@@ -507,8 +509,9 @@ export const orders = pgTable(
     trackingUrl: text('tracking_url'),
     /** The courier plug that booked it (packages/couriers), so tracking knows whom to ask; null for typed-in ones. */
     courierPlug: text('courier_plug'),
-    /** The courier's last status in its own words ("In Transit"), and when it was last asked. */
+    /** The courier's last status in its own words ("In Transit"), what it means, and when it was last asked. */
     courierStatus: text('courier_status'),
+    courierStage: text('courier_stage').$type<CourierStage>(),
     courierCheckedAt: timestamp('courier_checked_at', { withTimezone: true }),
     /**
      * When a courier booking started. Set before the courier is called, so a second booking of the same order is

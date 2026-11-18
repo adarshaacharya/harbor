@@ -650,7 +650,9 @@ const forCustomer = (
     ? `sent, but came back undelivered${o.returnReason ? ` (${o.returnReason})` : ''}`
     : o.deliveredAt
       ? 'delivered'
-      : orderStatusText[o.status],
+      : o.courierStage === 'attempt_failed'
+        ? `sent, but the courier couldn’t deliver it yet (${o.courierStatus}); it still has the parcel`
+        : orderStatusText[o.status],
   items: o.lines.map(
     (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
   ),

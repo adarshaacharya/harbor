@@ -89,6 +89,8 @@ const SHOP_EVENTS = {
   cancelled: 'order.cancelled',
   fulfilled: 'order.fulfilled',
   returned: 'order.returned',
+  delivered: 'order.delivered',
+  attempt_failed: 'order.attempt_failed',
   customer_confirmed: 'order.customer_confirmed',
 } as const
 
@@ -354,6 +356,8 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
       returnedAt: o.returnedAt?.toISOString() ?? null,
       returnReason: o.returnReason,
+      courierStatus: o.courierStatus,
+      courierStage: o.courierStage,
       codChecks: checks.get(o.id) ?? [],
     }),
   )
@@ -613,6 +617,21 @@ export async function markReturned(db: Db, id: string, actor: OrderActor, reason
       order.conversationId,
       `Order #${order.number} came back undelivered${why ? `: ${why}` : ''} (${actor.name})`,
     )
+    return order.id
+  })
+}
+
+/**
+ * The courier tried to deliver a sent order and couldn't, in its own words (`reason`), but still has the parcel: a
+ * chance to reach the customer before it comes back. Nothing changes on a parcel already delivered or back.
+ */
+export async function markAttemptFailed(db: Db, id: string, actor: OrderActor, reason: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['fulfilled'], 'marked as not delivered yet')
+    if (!order || order.deliveredAt || order.returnedAt) return undefined
+    const why = reason.trim().slice(0, 300)
+    await addEvent(tx, { orderId: id, kind: 'attempt_failed', ...actorOf(actor), detail: why })
+    await addNote(tx, order.conversationId, `Order #${order.number} couldn’t be delivered yet: ${why} (${actor.name})`)
     return order.id
   })
 }

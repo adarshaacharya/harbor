@@ -126,6 +126,7 @@ const pathaoTokens = new Map<string, { token: string; until: number }>()
 export function pathaoStage(slug: string): CourierStage {
   const s = slug.toLowerCase()
   if (s === 'delivered' || s === 'partial_delivery') return 'delivered'
+  if (s === 'delivery_failed' || s === 'on_hold') return 'attempt_failed'
   if (s.includes('return')) return 'returned'
   if (s.includes('cancel')) return 'cancelled'
   if (s === 'pending' || s === 'order_created' || s === 'pickup_requested') return 'booked'
@@ -237,6 +238,7 @@ const SteadfastStatus = Schema.Struct({ status: Schema.Unknown, delivery_status:
 export function steadfastStage(status: string): CourierStage {
   const s = status.toLowerCase()
   if (s.includes('delivered')) return 'delivered'
+  if (s === 'hold') return 'attempt_failed'
   if (s.includes('cancel')) return 'returned'
   if (s === 'pending' || s === 'in_review') return 'booked'
   return 'moving'
@@ -379,6 +381,8 @@ const RedxAreas = Schema.Struct({
 export function redxStage(status: string): CourierStage {
   const s = status.toLowerCase()
   if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
+  // On hold with the rider: not reachable or put off; it goes out again.
+  if (s === 'agent-hold') return 'attempt_failed'
   if (s.includes('return')) return 'returned'
   if (s.includes('cancel')) return 'cancelled'
   if (s === 'pickup-pending' || s === 'ready-for-pickup') return 'booked'
@@ -456,8 +460,10 @@ const shiprocketTokens = new Map<string, { token: string; until: number }>()
 export function shiprocketStage(status: string): CourierStage {
   const s = status.toLowerCase()
   // "RTO Delivered" is the parcel back at the shop: a return, so it's checked before delivered.
-  if (s.includes('rto') || s.includes('return')) return 'returned'
-  if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
+  if (s.includes('rto') || s.includes('return') || s.includes('reached_back')) return 'returned'
+  // NDR: the attempt failed and Shiprocket still has it.
+  if (s.includes('undelivered') || s.includes('issue_related_to_the_recipient')) return 'attempt_failed'
+  if (s.includes('delivered')) return 'delivered'
   if (s.includes('cancel')) return 'cancelled'
   if (s.includes('awb assigned') || s.includes('pickup')) return 'booked'
   return 'moving'

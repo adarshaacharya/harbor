@@ -226,6 +226,27 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Only for a cash on delivery order that is not paid yet; otherwise give up. Before {order} is sent, ask the customer to confirm it in one short message: the items, the total to pay on delivery, the address and phone. If the shop has a skill about addresses, check the address by it first and ask in the same message for anything missing (or a location pin). A repeat customer whose details match their last order only needs a quick "same address?". If check-orders lists reasons for care, do what the shop’s skills say about them. Fix anything they change, then note their yes and you are done. No answer: one reminder about 4 hours later. If they want to cancel, give up and say why, so a teammate can handle it.',
   },
   {
+    key: 'rescue-failed-delivery',
+    name: 'Save a missed delivery',
+    description: 'When the courier can’t deliver, asks the customer when and where they can receive it.',
+    trigger: { type: 'event', event: 'order.attempt_failed' },
+    followUp: {
+      firstAfterHours: 0,
+      gapHours: 4,
+      maxMessages: 2,
+      giveUpAfterDays: 2,
+      onlyIf: [],
+      stopWhen: ['delivered', 'returned'],
+      cooldownDays: 0,
+    },
+    toolsets: [],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: true,
+    instructions:
+      'The courier tried to deliver {order} and couldn’t; check-orders says what it reported. Message the customer kindly, without blaming them: the parcel is on its way to them and the courier will try again. Ask if they still want it, and when and where they can receive it (a good time, a phone the courier can reach, a landmark or location pin). Put what they say in a team note (add-team-note) so a teammate can pass it to the courier, then you are done. No answer: one reminder about 4 hours later. If they no longer want it, don’t argue: give up and say why, so a teammate can handle it.',
+  },
+  {
     key: 'back-in-stock',
     name: 'Back-in-stock alerts',
     description: 'When a customer wants something sold out, tells them as soon as it is back.',
