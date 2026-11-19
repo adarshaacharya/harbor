@@ -26,11 +26,13 @@ export const isOwnUpload = (url: string) => UPLOAD_LINK.test(url)
 
 /** The same model, saying it opens our own upload links (see above). */
 export function opensOwnUploads(config: MastraModelConfig): MastraModelConfig {
+  // Read as plain data: narrowing the model config's own type (every model id there is) is too much for TypeScript.
+  const given: unknown = config
+  if (typeof given !== 'object' || given === null) return config
   const model =
-    config instanceof ModelRouterLanguageModel || typeof config !== 'object' || !('providerId' in config)
-      ? config
-      : new ModelRouterLanguageModel(config as ConstructorParameters<typeof ModelRouterLanguageModel>[0])
-  if (typeof model !== 'object') return model
+    given instanceof ModelRouterLanguageModel || !('providerId' in given)
+      ? given
+      : new ModelRouterLanguageModel(given as ConstructorParameters<typeof ModelRouterLanguageModel>[0])
   return new Proxy(model, {
     get(target, key) {
       if (key === 'supportedUrls') {
@@ -41,7 +43,7 @@ export function opensOwnUploads(config: MastraModelConfig): MastraModelConfig {
       const value = Reflect.get(target, key, target)
       return typeof value === 'function' ? value.bind(target) : value
     },
-  })
+  }) as unknown as MastraModelConfig
 }
 
 /** Our own upload links in the prompt become the files themselves, for FileUploadProcessor to place in the sandbox. */

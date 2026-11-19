@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Agent } from '@mastra/core/agent'
+import { createDurableAgent } from '@mastra/core/agent/durable'
 import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
 import { FileUploadProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
 import type { RequestContext } from '@mastra/core/request-context'
@@ -2219,6 +2220,9 @@ async function ownerInstructions(database: Db, requestContext: RequestContext, l
 }
 
 /** The owner's assistant: answers questions about the shop from live data and makes confirmed changes. */
+/** As many steps as a job needs (reading a file in the sandbox and checking it takes more than a few). */
+const MAX_STEPS = 16
+
 export function shopAssistant(database: Db = getDb()) {
   // One workspace for the agent and its file uploads, so files land where its tools look.
   const workspace = shopWorkspace()
@@ -2281,17 +2285,12 @@ export function shopAssistant(database: Db = getDb()) {
     tools: { [JOB_AGENT_KEY]: { enabled: true, timeoutMs: JOB_TIMEOUT_MS } },
   }
   const team = specialistTeam(database, specialist, background)
-  return new Agent({
+  const agent = new Agent({
     id: 'shop-assistant',
     name: 'Operations agent',
-    // A durable agent (Mastra wraps it at registration): each run is published as it happens and kept until
-    // shortly after it ends, so a reloaded chat reconnects to a reply still being written (observe), a run keeps
-    // going when the owner closes the tab, and Stop ends it from any request (abortRunStream).
-    durable: true,
-    // As many steps as a job needs (reading a file in the sandbox and checking it takes more than a few), the same
-    // in the app, Telegram, Studio and experiments.
+    // The same in the app, Telegram, Studio and experiments.
     defaultOptions: {
-      maxSteps: 16,
+      maxSteps: MAX_STEPS,
       stopWhen: answered,
       // A task for the team or a background job: each is checked before it starts.
       delegation: {
@@ -2330,6 +2329,11 @@ export function shopAssistant(database: Db = getDb()) {
     signals: [new TaskSignalProvider()],
     skills,
   })
+  // A durable agent: each run is published as it happens and kept until shortly after it ends, so a reloaded chat
+  // reconnects to a reply still being written (observe), a run keeps going when the owner closes the tab, and Stop
+  // ends it from any request (abortRunStream). A run still going when the process stops is saved at its next step
+  // and carried on after the restart (recoverAssistantRuns); Mastra's default keeps no checkpoints while running.
+  return createDurableAgent({ agent, maxSteps: MAX_STEPS })
 }
 
 /** The assistant's tools, for outside agents over MCP (see mcp.ts), which preview a change before making it. */

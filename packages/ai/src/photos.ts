@@ -69,7 +69,9 @@ export function parseAmount(printed: string | null) {
 async function modelFor({ requestContext }: { requestContext: RequestContext }): Promise<MastraModelConfig> {
   const given = requestContext.get('model') as MastraModelConfig | undefined
   if (given) return given
-  return (await photoModel(getDb())) ?? (await shopWritingModel())
+  const photo = await photoModel(getDb())
+  if (photo) return photo
+  return shopWritingModel()
 }
 
 /** Describes one customer photo; registered with Mastra so its cost is recorded like other agents. */

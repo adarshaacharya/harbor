@@ -192,8 +192,11 @@ const modelCheckAgent = new Agent({
   name: 'Model check',
   instructions: 'Reply with the single word OK.',
   // The model being checked; from Studio, the shop's writing model.
-  model: async ({ requestContext }) =>
-    (requestContext.get('model') as MastraModelConfig | undefined) ?? (await shopWritingModel()),
+  model: async ({ requestContext }) => {
+    const given = requestContext.get('model') as MastraModelConfig | undefined
+    if (given) return given
+    return shopWritingModel()
+  },
   // Gateways hold the model's whole output limit against the balance; a small cap lets a low balance pass the check.
   // Room for a thinking model's reasoning before its "OK".
   defaultOptions: { modelSettings: { maxOutputTokens: 1000 } },
