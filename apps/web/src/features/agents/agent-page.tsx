@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openAssistant } from '@/features/assistant/open'
+import { VersionHistory } from '@/features/changes/history'
 import { BarChart, type BarRow, Legend, type Series } from '@/features/reports/charts'
 import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
 import { AttachDialog, PlaybookDialog, SettingsPlaybooks } from '@/features/settings/playbooks'
@@ -381,6 +382,7 @@ function AgentTabs({ id }: { id: AgentId }) {
           <div className="flex flex-col gap-8">
             {id === 'sales' ? <Personality /> : <AgentInstructions key={agent.instructions} agent={agent} />}
             <BuiltInInstructions agent={agent} />
+            <InstructionsHistory id={id} />
           </div>
         )}
         {current === 'skills' && <SettingsPlaybooks agent={id} />}
@@ -564,6 +566,38 @@ function PauseButton({ paused }: { paused: boolean }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  )
+}
+
+/** Earlier versions of the agent's instructions (and for Sales, of the shop's AI settings its personality lives in). */
+function InstructionsHistory({ id }: { id: AgentId }) {
+  const canEdit = useAbility().can('update', 'Workspace')
+  if (!canEdit) return null
+  const wrap = (title: string) => (list: React.ReactNode) => (
+    <section className="flex max-w-3xl flex-col gap-3">
+      <h3 className="font-semibold text-foreground">{title}</h3>
+      {list}
+    </section>
+  )
+  return (
+    <>
+      <VersionHistory
+        kind="agent"
+        itemId={id}
+        canEdit
+        refresh={[agentsQuery.queryKey]}
+        wrap={wrap(id === 'sales' ? 'Instructions history' : 'History')}
+      />
+      {id === 'sales' && (
+        <VersionHistory
+          kind="ai_settings"
+          itemId="shop"
+          canEdit
+          refresh={[aiSettingsQuery.queryKey]}
+          wrap={wrap('Personality and rules history')}
+        />
+      )}
     </>
   )
 }

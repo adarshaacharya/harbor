@@ -135,6 +135,7 @@ export {
 export { runPracticeChat } from './practice.ts'
 export { reviewChat } from './quality.ts'
 export { describeReturn, ReturnProblem, receiveReturn } from './returns.ts'
+export { bringBack } from './revisions.ts'
 export {
   addRoutineFromTemplate,
   dropRoutineSchedule,

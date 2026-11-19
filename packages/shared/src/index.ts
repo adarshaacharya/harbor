@@ -2630,6 +2630,57 @@ export type RevisionActor = {
   restoredFrom?: string
 }
 
+/** Settings as the owner reads them in History; others are named from the column. */
+const REVISION_FIELD_NAMES: Record<string, string> = {
+  name: 'Name',
+  instructions: 'Instructions',
+  trigger: 'When',
+  extra_triggers: 'When',
+  agent_key: 'Agent',
+  agents: 'Agents',
+  enabled: 'On or off',
+  paused_reason: 'Paused',
+  follow_up: 'Follow-up',
+  toolsets: 'Can use',
+  notify: 'Tells you',
+  channels: 'Where',
+  title: 'Title',
+  content: 'Text',
+  checks: 'Checks',
+  tone: 'Tone',
+  language: 'Language',
+  avoid: 'Words to avoid',
+  business: 'Shop details',
+  permissions: 'Permissions and limits',
+  assistant_name: 'AI’s name',
+  autopilot_paused: 'Jobs paused',
+  monthly_limit: 'Monthly limit',
+  chat_daily_limit: 'Daily chat limit',
+  task_limit: 'Job limit',
+  model: 'Model',
+  cheap_model: 'Cheap model',
+  decisions_model: 'Decisions model',
+  delivery_fee: 'Delivery charge',
+  business_hours: 'Opening hours',
+  away_message: 'Away message',
+  shop_page: 'Shop page',
+  account: 'Account',
+  holder: 'Account holder',
+  advance: 'Advance',
+  qr_image: 'QR code',
+  test_mode: 'Test mode',
+  modes: 'Ask first or not',
+  money_tools: 'Money tools',
+  keywords: 'Keywords',
+  message: 'Message',
+  public_reply: 'Public reply',
+  reply_mode: 'Reply',
+}
+
+/** A changed setting's name for the owner: "agent_key" → "Agent", "max_open_chats" → "Max open chats". */
+export const revisionFieldName = (key: string) =>
+  REVISION_FIELD_NAMES[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1).replaceAll('_', ' ')}`
+
 /** One saved version of something that decides how the shop runs, newest first in a history. */
 export type Revision = {
   id: string

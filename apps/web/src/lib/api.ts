@@ -122,6 +122,8 @@ import type {
   ReturnOrderBody,
   ReturnSummary,
   RevealSecretBody,
+  Revision,
+  RevisionKind,
   RoutineBody,
   RoutineHealth,
   RoutineItem,
@@ -964,6 +966,19 @@ export const suggestSkillChecks = (skill: SuggestChecksBody) =>
   request<{ checks: SkillCheck[] }>('/playbooks/suggest-checks', { method: 'POST', body: JSON.stringify(skill) })
 
 export const deletePlaybook = (id: string) => request<{ ok: true }>(`/playbooks/${id}`, { method: 'DELETE' })
+
+/** An item's saved versions (routine, skill, rules…), newest first. */
+export const revisionsQuery = (kind: RevisionKind, itemId: string) =>
+  queryOptions({
+    queryKey: ['revisions', kind, itemId],
+    queryFn: () => request<Revision[]>(`/revisions/${kind}/${encodeURIComponent(itemId)}`),
+  })
+
+/** Brings a saved version back; it becomes the newest, so it can be undone the same way. */
+export const restoreRevision = (id: string) =>
+  request<{ ok: true; version: number; replaced: number; recreated: boolean }>(`/revisions/${id}/restore`, {
+    method: 'POST',
+  })
 
 export const playbookVersionsQuery = (id: string) =>
   queryOptions({

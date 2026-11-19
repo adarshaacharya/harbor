@@ -56,6 +56,7 @@ import { qualityRoutes } from './routes/quality.ts'
 import { questionRoutes } from './routes/questions.ts'
 import { reportRoutes } from './routes/reports.ts'
 import { returnRoutes } from './routes/returns.ts'
+import { revisionRoutes } from './routes/revisions.ts'
 import { routineRoutes } from './routes/routines.ts'
 import { secretRoutes } from './routes/secrets.ts'
 import { securityRoutes } from './routes/security.ts'
@@ -229,6 +230,7 @@ app.route('/api/telegram', telegramRoutes({ db }))
 app.route('/api', apiRoutes({ db, boss }))
 app.route('/api/products', productRoutes({ db }))
 app.route('/api/changes', changeRoutes({ db }))
+app.route('/api/revisions', revisionRoutes({ db }))
 app.route('/api/contacts', contactRoutes({ db }))
 app.route('/api/inboxes', inboxRoutes({ db }))
 app.route('/api/orders', orderRoutes({ db, boss }))

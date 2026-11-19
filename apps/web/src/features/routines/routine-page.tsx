@@ -35,6 +35,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { useAgents } from '@/features/agents/use-agents'
+import { VersionHistory } from '@/features/changes/history'
 import { FollowUps } from '@/features/goals'
 import { GoalSheet } from '@/features/goals/goal-sheet'
 import { useAbility } from '@/hooks/use-ability'
@@ -268,6 +269,23 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
           </Section>
         ) : (
           <Runs routine={routine} />
+        )}
+
+        {canEdit && (
+          <VersionHistory
+            wrap={(list) => <Section title="History">{list}</Section>}
+            kind="routine"
+            itemId={routine.id}
+            canEdit={canEdit}
+            refresh={[routinesQuery.queryKey]}
+            format={(key, value) =>
+              key === 'trigger'
+                ? describeTrigger(value as RoutineTrigger)
+                : key === 'agent_key' && typeof value === 'string'
+                  ? nameOf(value)
+                  : undefined
+            }
+          />
         )}
 
         {canEdit && (

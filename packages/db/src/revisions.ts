@@ -29,7 +29,7 @@ const PLACES: Record<RevisionKind, { table: PgTable; id: PgColumn }> = {
   routine: { table: routines, id: routines.id },
   skill: { table: playbooks, id: playbooks.id },
   knowledge: { table: knowledgeSources, id: knowledgeSources.id },
-  agent: { table: agents, id: agents.id },
+  agent: { table: agents, id: agents.key },
   ai_settings: { table: aiSettings, id: aiSettings.shopId },
   shop: { table: workspaceSettings, id: workspaceSettings.shopId },
   payment_method: { table: paymentMethods, id: paymentMethods.id },
