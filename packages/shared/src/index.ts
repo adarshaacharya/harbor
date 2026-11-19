@@ -2494,6 +2494,13 @@ export function advanceFor(total: number, rule: AdvanceRule | null | undefined, 
   return amount > 0 && amount < total ? amount : null
 }
 
+/**
+ * Cash the rider collects on delivery: what's still owed, nothing when the order was paid first. An order whose
+ * payment way isn't known (`paysOnDelivery` null) counts as cash on delivery, as couriers book it.
+ */
+export const cashToCollect = (order: { total: number; amountPaid: number; paysOnDelivery: boolean | null }) =>
+  order.paysOnDelivery === false ? 0 : Math.max(0, order.total - order.amountPaid)
+
 /** The advance rule in plain words, e.g. "20% advance on orders of NPR 5,000 or more". */
 export const describeAdvance = (rule: AdvanceRule, currency: string) =>
   `${rule.type === 'fixed' ? formatMoney(rule.value, currency) : `${rule.value}%`} advance${

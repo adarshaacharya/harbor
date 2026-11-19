@@ -59,6 +59,7 @@ import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import { advanceRule, paymentOptions } from '@omni/payments/service'
 import {
+  cashToCollect,
   describePaymentMethod,
   formatMoney,
   type HandoverKind,
@@ -618,8 +619,11 @@ const orderView = z.object({
   deliveryAddress: z.string().optional(),
   status: z.string(),
   items: z.array(z.string()),
+  /** Everything the customer pays, with its parts when the order has a delivery charge or free delivery. */
   total: z.string(),
   payment: z.string(),
+  /** Cash on delivery not yet paid in full: what the rider collects, delivery included. */
+  toPayOnDelivery: z.string().optional(),
   /** How they chose to pay, as the order says (e.g. "Cash on delivery", "eSewa"). */
   paymentMethod: z.string().nullable().optional(),
   /** Cash on delivery (true), paying first (false), or not known. */
@@ -640,6 +644,17 @@ const orderView = z.object({
   checks: z.array(z.string()).optional(),
 })
 
+/**
+ * The order's total as one fact: with a delivery charge its parts are spelled out, so nobody adds delivery on top of a
+ * total that already has it; free delivery says so. A zero charge with no rule is left unsaid (not set yet).
+ */
+const totalText = (o: Awaited<ReturnType<typeof listOrders>>[number]) => {
+  const total = formatMoney(o.total, o.currency)
+  if (o.deliveryFee > 0)
+    return `${total} (items ${formatMoney(o.subtotal, o.currency)} + delivery ${formatMoney(o.deliveryFee, o.currency)})`
+  return o.deliveryFeeRule ? `${total} (free delivery)` : total
+}
+
 const forCustomer = (
   o: Awaited<ReturnType<typeof listOrders>>[number],
   /** The customer's own order in this chat (check-orders), not one found by number and phone. */
@@ -658,7 +673,7 @@ const forCustomer = (
   items: o.lines.map(
     (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
   ),
-  total: formatMoney(o.total, o.currency),
+  total: totalText(o),
   payment:
     o.paymentStatus === 'paid'
       ? 'paid'
@@ -667,6 +682,10 @@ const forCustomer = (
         : 'not paid yet',
   paymentMethod: o.paymentMethod,
   paysOnDelivery: o.paysOnDelivery,
+  toPayOnDelivery:
+    o.paysOnDelivery && o.status !== 'cancelled' && !o.deliveredAt && cashToCollect(o) > 0
+      ? formatMoney(cashToCollect(o), o.currency)
+      : undefined,
   deliveryTown: o.city,
   placedAt: o.createdAt.slice(0, 10),
   tracking:

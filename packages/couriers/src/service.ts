@@ -22,7 +22,7 @@ import {
   workspaceSettings,
 } from '@omni/db'
 import { log } from '@omni/log'
-import { COURIER_INFO, COURIERS, type CourierId } from '@omni/shared'
+import { COURIER_INFO, COURIERS, type CourierId, cashToCollect } from '@omni/shared'
 import { type Booking, CourierError, type CourierPlug, courierPlug } from './index.ts'
 
 /** A courier the shop turned on with its keys, as a plug; null when it isn't set up. */
@@ -70,9 +70,6 @@ export async function deliveryFor(db: Db, orderId: string): Promise<Ready> {
   if (!phone) return { error: `Order #${order.number} has no phone number for the courier` }
   if (!order.address) return { error: `Order #${order.number} has no delivery address` }
   const [shop] = await db.select({ country: workspaceSettings.country }).from(workspaceSettings)
-  // Cash the courier collects: what's still owed on a cash-on-delivery order, nothing on a paid one.
-  const owed = Math.max(0, order.total - order.amountPaid)
-  const cashToCollect = order.paysOnDelivery === false ? 0 : owed
   return {
     order,
     booking: {
@@ -82,7 +79,7 @@ export async function deliveryFor(db: Db, orderId: string): Promise<Ready> {
       address: order.address,
       city: order.city,
       country: shop?.country ?? null,
-      cashToCollect,
+      cashToCollect: cashToCollect(order),
       weightKg: 1,
       items: order.lines.reduce((n, l) => n + l.quantity, 0),
       description: order.lines.map((l) => `${l.quantity}× ${l.productName}`).join(', '),
