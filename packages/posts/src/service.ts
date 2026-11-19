@@ -1,4 +1,5 @@
 import {
+  addShopEvent,
   and,
   type Db,
   decryptSecret,
@@ -43,6 +44,12 @@ import {
   type PublishPlug,
   telegramChannel,
 } from './index.ts'
+
+/** Tells routines and webhooks a post was scheduled, went out or couldn't, by its first words. */
+function postEvent(db: Db, type: 'post.scheduled' | 'post.published' | 'post.failed', row: Row, detail = '') {
+  const words = row.caption.split('\n')[0]?.slice(0, 80) || 'A post with photos'
+  return addShopEvent(db, { type, subjectId: row.id, summary: detail ? `${words}: ${detail}` : words })
+}
 
 /** Something about a post the owner can fix, in their words. */
 export class PostProblem extends Error {}
@@ -211,13 +218,15 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
     ? await db
         .update(posts)
         .set({ ...values, ...schedule, updatedAt: new Date() })
-        .where(eq(posts.id, id))
+        // Not once the worker has claimed it to send.
+        .where(and(eq(posts.id, id), inArray(posts.status, [...EDITABLE])))
         .returning()
     : await db
         .insert(posts)
         .values({ ...values, ...schedule, createdByUserId: userId })
         .returning()
-  if (!row) throw new PostProblem('Couldn’t save the post')
+  if (!row) throw new PostProblem(id ? 'This post already went out' : 'Couldn’t save the post')
+  if (row.status === 'scheduled') await postEvent(db, 'post.scheduled', row)
   return (await toPosts(db, [row]))[0] as Post
 }
 
@@ -278,6 +287,7 @@ export async function approvePost(db: Db, id: string, userId: string, scheduledA
     .where(and(eq(posts.id, id), eq(posts.status, 'approval')))
     .returning()
   if (!updated) throw new PostProblem('Someone already decided this one')
+  await postEvent(db, 'post.scheduled', updated)
   return (await toPosts(db, [updated]))[0] as Post
 }
 
@@ -373,6 +383,7 @@ async function publishPost(db: Db, row: Row) {
     .update(posts)
     .set({ status: failed.length ? 'failed' : 'posted', results, updatedAt: new Date() })
     .where(eq(posts.id, row.id))
+  await postEvent(db, failed.length ? 'post.failed' : 'post.published', row, failed[0]?.error ?? '')
   if (failed.length) {
     await notifyTeam(db, {
       kind: 'post',

@@ -10,6 +10,7 @@ import {
   members,
   notifyUsers,
   organizations,
+  posts,
   requireShopId,
   sql,
   webhookDeliveries,
@@ -135,6 +136,28 @@ async function dataOf(db: Db, event: ShopEvent): Promise<Record<string, unknown>
         lastMessage: c.last?.slice(0, 1000) ?? null,
         ...(event.data?.handover ? { handoverReason: event.data.handover } : {}),
         link: link(`/inbox/${event.subjectId}`),
+      },
+    }
+  }
+  if (event.type.startsWith('post.')) {
+    const [p] = await db.select().from(posts).where(eq(posts.id, event.subjectId))
+    if (!p) return null
+    return {
+      post: {
+        id: p.id,
+        status: p.status,
+        caption: p.caption,
+        captions: p.captions,
+        photos: p.images.length,
+        scheduledAt: p.scheduledAt?.toISOString() ?? null,
+        writtenBy: p.source === 'ai' ? 'ai' : 'person',
+        accounts: p.results.map((r) => ({
+          channel: r.channel,
+          url: r.url ?? null,
+          postedAt: r.postedAt ?? null,
+          error: r.error ?? null,
+        })),
+        link: link(`/posts?post=${p.id}`),
       },
     }
   }

@@ -29,6 +29,7 @@ const {
   posts,
   productVariants,
   products,
+  shopEvents,
   sql,
   telegramBots,
   telegramChannelChanged,
@@ -39,6 +40,8 @@ const { approvePost, draftAiPost, postAccounts, publishDuePosts, retryPost, save
 )
 
 const db = getDb()
+const eventsOf = async (id: string) =>
+  (await db.select({ type: shopEvents.type }).from(shopEvents).where(eq(shopEvents.subjectId, id))).map((e) => e.type)
 let passed = 0
 let total = 0
 const check = (name: string, ok: boolean, detail = '') => {
@@ -91,9 +94,20 @@ await inShop(shop.shop_id, async () => {
         done.results[0]?.url === 'https://www.facebook.com/p/1',
       JSON.stringify(done?.results),
     )
+    const events = await eventsOf(approved.id)
+    check(
+      'approving and posting tell routines and webhooks',
+      events.includes('post.scheduled') && events.includes('post.published'),
+      events.join(', '),
+    )
     sent.length = 0
     await publishDuePosts(db)
     check('a posted post is never sent again', sent.length === 0)
+    const edited = await savePost(db, { ...base, action: 'draft' }, shop.user_id, approved.id).then(
+      () => null,
+      (err: Error) => err,
+    )
+    check('a post that went out can’t be edited', /already went out/.test(edited?.message ?? ''), edited?.message)
 
     fail = true
     const mine = await savePost(db, { ...base, action: 'now' }, shop.user_id)
@@ -104,6 +118,7 @@ await inShop(shop.shop_id, async () => {
       'a refused post is failed, with Meta’s words',
       broken?.status === 'failed' && /Token expired/.test(broken.results[0]?.error ?? ''),
     )
+    check('a failed post tells routines and webhooks', (await eventsOf(mine.id)).includes('post.failed'))
     fail = false
     await retryPost(db, mine.id)
     await publishDuePosts(db)
@@ -181,7 +196,10 @@ await inShop(shop.shop_id, async () => {
       if (!hadBot) await db.delete(telegramBots).where(eq(telegramBots.botId, '1'))
     }
   } finally {
-    for (const id of ids) await db.delete(posts).where(eq(posts.id, id))
+    for (const id of ids) {
+      await db.delete(shopEvents).where(eq(shopEvents.subjectId, id))
+      await db.delete(posts).where(eq(posts.id, id))
+    }
     await db.delete(inboxes).where(eq(inboxes.id, inbox.id))
   }
 })

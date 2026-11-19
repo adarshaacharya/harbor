@@ -2772,6 +2772,9 @@ export const WEBHOOK_EVENTS = {
   'stock.back': 'Back in stock',
   'chat.waiting': 'Chat waiting over an hour',
   'chat.handover': 'Chat handed to a person',
+  'post.scheduled': 'Post scheduled',
+  'post.published': 'Post went out',
+  'post.failed': 'Post couldn’t go out',
 } as const
 export type WebhookEvent = keyof typeof WEBHOOK_EVENTS
 export const isWebhookEvent = (type: string): type is WebhookEvent => type in WEBHOOK_EVENTS
@@ -3352,6 +3355,8 @@ export const ROUTINE_EVENTS = {
   'restock.requested': 'A customer asks to hear when something is back',
   'price.requested': 'A customer asks to hear when something gets cheaper',
   'checkout.abandoned': 'A customer who chatted leaves a checkout on your website unpaid',
+  'post.published': 'A post goes out',
+  'post.failed': 'A post couldn’t go out',
 } as const
 export type RoutineEvent = keyof typeof ROUTINE_EVENTS
 
@@ -3382,7 +3387,14 @@ export type HandoverKind = (typeof HANDOVER_KINDS)[number]
  * Everything recorded in shop_events: the events routines can start on, plus the chat events the app's own
  * features listen to (memory and quality checks on `chat.idle` and `chat.busy`; handovers for reports).
  */
-export type ShopEventType = RoutineEvent | 'order.delivered' | 'chat.idle' | 'chat.busy' | 'chat.handover' | 'stock.out'
+export type ShopEventType =
+  | RoutineEvent
+  | 'post.scheduled'
+  | 'order.delivered'
+  | 'chat.idle'
+  | 'chat.busy'
+  | 'chat.handover'
+  | 'stock.out'
 export type ShopEventData = {
   handover?: HandoverKind
   /** A checkout left on the online store, matched to the customer's chat. */
