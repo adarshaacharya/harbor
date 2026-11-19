@@ -19,7 +19,13 @@ import {
   sql,
 } from '@omni/db'
 import { log } from '@omni/log'
-import { type Channel, ROUTINE_EVERY_HOURS, ROUTINE_TOOLSETS, type RoutineToolset } from '@omni/shared'
+import {
+  type Channel,
+  type PostChannel,
+  ROUTINE_EVERY_HOURS,
+  ROUTINE_TOOLSETS,
+  type RoutineToolset,
+} from '@omni/shared'
 import { z } from 'zod'
 import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'
@@ -418,13 +424,10 @@ export async function templateValues(input: {
 
 /**
  * Words for a post from the composer's Write with AI: by the shop's Brand voice and Posting skills, from the products
- * it shows (their real facts and prices) and the owner's line about it. Returns Instagram and Facebook words when
- * the skills say they differ. The checks run when the post is saved, like any other.
+ * it shows (their real facts and prices) and the owner's line about it. Returns each app's own words when the skills
+ * say they differ. The checks run when the post is saved, like any other.
  */
-export async function writePostWords(
-  db: Db,
-  input: { productIds: string[]; channels: ('facebook' | 'instagram')[]; idea?: string },
-) {
+export async function writePostWords(db: Db, input: { productIds: string[]; channels: PostChannel[]; idea?: string }) {
   const facts = input.productIds.length
     ? (
         await db.execute<{
@@ -464,6 +467,7 @@ export async function writePostWords(
     words: z.string(),
     instagram: z.string().optional(),
     facebook: z.string().optional(),
+    telegram: z.string().optional(),
   })
   const result = await agent.generate(
     JSON.stringify({
@@ -478,9 +482,6 @@ export async function writePostWords(
   const tidy = (text?: string) => text?.trim() || undefined
   return {
     caption: out.words.trim(),
-    captions: {
-      ...(input.channels.includes('instagram') && tidy(out.instagram) ? { instagram: tidy(out.instagram) } : {}),
-      ...(input.channels.includes('facebook') && tidy(out.facebook) ? { facebook: tidy(out.facebook) } : {}),
-    },
+    captions: Object.fromEntries(input.channels.flatMap((c) => (tidy(out[c]) ? [[c, tidy(out[c])]] : []))),
   }
 }

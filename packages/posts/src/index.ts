@@ -5,9 +5,10 @@ import { type HttpClient, HttpClientRequest } from 'effect/http'
 
 /**
  * Publishing to the shop's own Facebook Page and Instagram account through Meta's Graph API, with the token the shop
- * saved for that channel. A publish is sent once: a failed one is never resent on its own, since a second try can be a
- * second post. Calls follow Meta's docs: Pages API posts and photos (multi-photo posts via attached_media), and
- * Instagram content publishing (a container per photo, a carousel container, then media_publish).
+ * saved for that channel, and to its Telegram channels through the shop's bot. A publish is sent once: a failed one
+ * is never resent on its own, since a second try can be a second post. Calls follow Meta's docs: Pages API posts and
+ * photos (multi-photo posts via attached_media), and Instagram content publishing (a container per photo, a carousel
+ * container, then media_publish); and the Telegram Bot API (sendMessage, sendPhoto, sendMediaGroup).
  */
 export class PublishError extends Error {}
 
@@ -18,7 +19,8 @@ export type Published = { externalId: string; url?: string }
 export interface PublishPlug {
   channel: PostChannel
   publish(post: { caption: string; photos: PostPhoto[] }): Promise<Published>
-  stats(externalId: string): Promise<PostStats>
+  /** Likes, comments and the like; absent where the app doesn't give them (Telegram gives bots no view counts). */
+  stats?(externalId: string): Promise<PostStats>
 }
 
 const MetaError = Schema.Struct({
@@ -227,6 +229,75 @@ export function instagramAccount(account: Account): PublishPlug {
             shares: r.shares_count,
           })),
         ),
+      ),
+  }
+}
+
+// --- Telegram channel ---------------------------------------------------------------------------------------------
+
+const TelegramReply = Schema.Struct({ ok: Schema.Boolean, description: Schema.optional(Schema.String) })
+const Sent = Schema.Struct({ result: Schema.Struct({ message_id: Schema.Number }) })
+const SentAlbum = Schema.Struct({ result: Schema.Array(Schema.Struct({ message_id: Schema.Number })) })
+
+/** The channel a post goes to, through the shop's bot (an admin there). */
+export type TelegramChannelAccount = { apiUrl: string; token: string; chatId: string; username: string | null }
+
+/**
+ * Posts in a Telegram channel: words alone as a message, one photo with its caption, or several photos as an album
+ * (the caption on the first). Public channels get a link to the post.
+ */
+export function telegramChannel(account: TelegramChannelAccount): PublishPlug {
+  const url = (method: string) => `${account.apiUrl.replace(/\/$/, '')}/bot${account.token}/${method}`
+  const telegramCall = <S extends Schema.Top>(method: string, form: FormData, schema: S) =>
+    Effect.gen(function* () {
+      const res = yield* send(HttpClientRequest.post(url(method)).pipe(HttpClientRequest.bodyFormData(form)), {
+        name: 'Telegram',
+        timeout: '60 seconds',
+      })
+      if (res.status >= 400) {
+        const reply = yield* decodeBody(res, TelegramReply, '').pipe(Effect.orElseSucceed(() => null))
+        return yield* statusProblem(res.status, `Telegram: ${reply?.description ?? `request failed (${res.status})`}`)
+      }
+      return yield* decodeBody(res, schema, 'Telegram answered in a way we didn’t expect.')
+    })
+  const form = (fields: Record<string, string>) => {
+    const f = new FormData()
+    f.set('chat_id', account.chatId)
+    for (const [k, v] of Object.entries(fields)) f.set(k, v)
+    return f
+  }
+  const blob = (photo: PostPhoto) => new Blob([Uint8Array.from(photo.bytes)], { type: photo.type })
+  return {
+    channel: 'telegram',
+    publish: ({ caption, photos }) =>
+      runPublish(
+        Effect.gen(function* () {
+          let messageId: number
+          if (!photos.length) {
+            messageId = (yield* telegramCall('sendMessage', form({ text: caption }), Sent)).result.message_id
+          } else if (photos.length === 1) {
+            const f = form(caption ? { caption } : {})
+            f.set('photo', blob(photos[0] as PostPhoto), 'photo')
+            messageId = (yield* telegramCall('sendPhoto', f, Sent)).result.message_id
+          } else {
+            const media = photos.map((_, i) => ({
+              type: 'photo',
+              media: `attach://p${i}`,
+              ...(i === 0 && caption ? { caption } : {}),
+            }))
+            const f = form({ media: JSON.stringify(media) })
+            photos.forEach((photo, i) => {
+              f.set(`p${i}`, blob(photo), `p${i}`)
+            })
+            const [first] = (yield* telegramCall('sendMediaGroup', f, SentAlbum)).result
+            if (!first) return yield* Effect.fail(problem('Telegram didn’t post the photos.'))
+            messageId = first.message_id
+          }
+          return {
+            externalId: String(messageId),
+            url: account.username ? `https://t.me/${account.username}/${messageId}` : undefined,
+          }
+        }),
       ),
   }
 }

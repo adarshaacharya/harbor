@@ -51,6 +51,7 @@ export * from './schema.ts'
 export * from './secrets.ts'
 export * from './shops.ts'
 export * from './table-query.ts'
+export * from './telegram-channels.ts'
 export { asActor, currentActor, currentShopId, inShop, requireShopId } from './tenant.ts'
 export * from './usage.ts'
 export { schema }

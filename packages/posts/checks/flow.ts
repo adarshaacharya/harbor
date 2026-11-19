@@ -3,8 +3,9 @@ import { log } from '@omni/log'
 /**
  * Checks the post flow on the dev database against a fake Meta: an AI post waits and isn't sent until approved,
  * an approved post goes out when due and records each account's result, a failed account is kept with Meta's words
- * and retrying doesn't post twice where it worked, and a wrong price stops a post. Its channel and posts are
- * removed afterwards.
+ * and retrying doesn't post twice where it worked, and a wrong price stops a post. Then a Telegram channel: the shop's
+ * bot made an admin of it adds it as an account, a post goes out there through a fake Telegram, and removing the
+ * bot takes the account away. Its channels and posts are removed afterwards.
  *
  *   pnpm --filter @omni/posts check:flow
  */
@@ -13,13 +14,29 @@ const sent: string[] = []
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
   sent.push(`${request.method} ${new URL(request.url).pathname}`)
+  if (request.url.includes('/bot')) return Response.json({ ok: true, result: { message_id: 7 } })
   if (fail) return Response.json({ error: { message: 'Token expired' } }, { status: 400 })
   if (request.method === 'GET') return Response.json({ permalink_url: 'https://www.facebook.com/p/1' })
   return Response.json({ id: `fb_${sent.length}` })
 }) as typeof fetch
 
-const { encryptSecret, eq, getDb, inShop, inboxes, posts, productVariants, products, sql } = await import('@omni/db')
-const { approvePost, draftAiPost, publishDuePosts, retryPost, savePost } = await import('../src/service.ts')
+const {
+  encryptSecret,
+  eq,
+  getDb,
+  inShop,
+  inboxes,
+  posts,
+  productVariants,
+  products,
+  sql,
+  telegramBots,
+  telegramChannelChanged,
+  telegramChannels,
+} = await import('@omni/db')
+const { approvePost, draftAiPost, postAccounts, publishDuePosts, retryPost, savePost } = await import(
+  '../src/service.ts'
+)
 
 const db = getDb()
 let passed = 0
@@ -53,7 +70,7 @@ await inShop(shop.shop_id, async () => {
       caption: 'New kurtas are in',
       captions: {},
       images: [],
-      inboxIds: [inbox.id],
+      accountIds: [inbox.id],
       productIds: [],
       scheduledAt: null,
     }
@@ -119,6 +136,49 @@ await inShop(shop.shop_id, async () => {
       )
       ids.push(right.id)
       check('the catalogue price is fine', right.status === 'draft')
+    }
+
+    // A Telegram channel, through the shop's bot (a stand-in one when the shop has none).
+    const [hadBot] = await db.select({ shopId: telegramBots.shopId }).from(telegramBots)
+    if (!hadBot)
+      await db
+        .insert(telegramBots)
+        .values({ tokenEncrypted: encryptSecret('1:check'), botId: '1', username: 'check_bot' })
+    const chat = { id: -100_123_456, type: 'channel', title: 'Check channel', username: 'checkchannel' }
+    try {
+      await telegramChannelChanged(db, { chat, new_chat_member: { status: 'administrator', can_post_messages: true } })
+      const channel = (await postAccounts(db)).find((a) => a.channel === 'telegram' && a.name === 'Check channel')
+      check('making the bot an admin adds the channel as an account', Boolean(channel && !channel.problem))
+      sent.length = 0
+      const tgPost = await savePost(
+        db,
+        { ...base, accountIds: [channel?.accountId as string], action: 'now' },
+        shop.user_id,
+      )
+      ids.push(tgPost.id)
+      await publishDuePosts(db)
+      const [out] = await db.select().from(posts).where(eq(posts.id, tgPost.id))
+      check(
+        'a post goes out in the channel through the bot, with a link',
+        out?.status === 'posted' &&
+          sent.some((s) => s.endsWith('/sendMessage')) &&
+          out.results[0]?.channel === 'telegram' &&
+          out.results[0]?.url === 'https://t.me/checkchannel/7',
+        JSON.stringify(out?.results),
+      )
+      await telegramChannelChanged(db, { chat, new_chat_member: { status: 'administrator', can_post_messages: false } })
+      check(
+        'without the right to post, it says so',
+        (await postAccounts(db)).some((a) => a.name === 'Check channel' && /post messages/.test(a.problem ?? '')),
+      )
+      await telegramChannelChanged(db, { chat, new_chat_member: { status: 'left' } })
+      check(
+        'removing the bot takes the channel away',
+        !(await postAccounts(db)).some((a) => a.name === 'Check channel'),
+      )
+    } finally {
+      await db.delete(telegramChannels).where(eq(telegramChannels.chatId, String(chat.id)))
+      if (!hadBot) await db.delete(telegramBots).where(eq(telegramBots.botId, '1'))
     }
   } finally {
     for (const id of ids) await db.delete(posts).where(eq(posts.id, id))

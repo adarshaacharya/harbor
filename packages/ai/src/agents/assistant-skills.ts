@@ -43,9 +43,9 @@ export const ASSISTANT_SKILLS = [
   createSkill({
     name: 'social-posts',
     description:
-      'Facebook and Instagram posts. Use when: the owner wants posts written, planned or scheduled for the Facebook Page or Instagram.',
+      'Social posts. Use when: the owner wants posts written, planned or scheduled for the Facebook Page, Instagram or a Telegram channel.',
     instructions:
-      'For posts on the shop’s Facebook Page or Instagram ("post the new kurtas tomorrow evening", "plan this week’s posts"): read recent-posts first, follow the Brand voice and Posting skills, write from real products with their own photos (or photos the owner sent here, after save-post-photos), then schedule-post, one card per post; the owner approves each. Never state a price the catalogue doesn’t have. To have posts planned every week, offer the Plan posts routine on the Routines page. Its tools are off until found: search_tools for them (recentPosts, savePostPhotos, schedulePost).',
+      'For posts on the shop’s Facebook Page, Instagram or Telegram channel ("post the new kurtas tomorrow evening", "plan this week’s posts"): read recent-posts first, follow the Brand voice and Posting skills, write from real products with their own photos (or photos the owner sent here, after save-post-photos), then schedule-post, one card per post; the owner approves each. Never state a price the catalogue doesn’t have. To have posts planned every week, offer the Plan posts routine on the Routines page. Its tools are off until found: search_tools for them (recentPosts, savePostPhotos, schedulePost).',
   }),
   createSkill({
     name: 'country-setup',

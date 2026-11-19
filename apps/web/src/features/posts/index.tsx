@@ -35,7 +35,7 @@ const firstLine = (p: Post) =>
   'Photo post'
 
 /**
- * Posts for the shop's Facebook Page and Instagram: what needs the owner (the AI's posts to approve, ones that
+ * Posts for the shop's Facebook Page, Instagram and Telegram channels: what needs the owner (the AI's posts to approve, ones that
  * failed), what's coming, drafts, and how recent posts did. A list by default, a month calendar as the other view.
  */
 export function Posts() {
@@ -60,7 +60,7 @@ export function Posts() {
     <div className="@container/posts flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Posts"
-        description="Posts for your Facebook Page and Instagram. The AI’s posts wait for your OK."
+        description="Posts for your Facebook Page, Instagram and Telegram. The AI’s posts wait for your OK."
         actions={
           <>
             <fieldset aria-label="View" className="flex rounded-lg bg-muted p-0.5 text-xs">
@@ -99,8 +99,8 @@ export function Posts() {
         </div>
       ) : !accounts.length && !posts.length ? (
         <Empty
-          title="Connect Facebook or Instagram to post"
-          text="Posts go out from the Page and Instagram account you connected for chats."
+          title="Connect an account to post"
+          text="Your Facebook Page or Instagram from chats, or a Telegram channel where your bot is an admin."
           action={
             <Button asChild>
               <Link to="/settings/channels">Connect</Link>
@@ -251,7 +251,9 @@ function Thumb({ post, className }: { post: Post; className?: string }) {
 }
 
 function AccountMarks({ post, accounts }: { post: Post; accounts: PostAccount[] }) {
-  const channels = [...new Set(post.inboxIds.flatMap((id) => accounts.find((a) => a.inboxId === id)?.channel ?? []))]
+  const channels = [
+    ...new Set(post.accountIds.flatMap((id) => accounts.find((a) => a.accountId === id)?.channel ?? [])),
+  ]
   return (
     <span className="flex items-center gap-1">
       {channels.map((c) => {

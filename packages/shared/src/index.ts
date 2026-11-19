@@ -486,11 +486,15 @@ export function declinedBecause(said?: string) {
 export const postBody = z.object({
   caption: z.string().trim().max(5000),
   captions: z
-    .object({ facebook: z.string().trim().max(5000), instagram: z.string().trim().max(2200) })
+    .object({
+      facebook: z.string().trim().max(5000),
+      instagram: z.string().trim().max(2200),
+      telegram: z.string().trim().max(4096),
+    })
     .partial()
     .default({}),
   images: z.array(z.string().regex(UPLOAD_PATH)).max(10),
-  inboxIds: z.array(z.string().uuid()).max(10),
+  accountIds: z.array(z.string().uuid()).max(10),
   productIds: z.array(z.string().uuid()).max(20).default([]),
   scheduledAt: z.string().datetime({ offset: true }).nullable(),
   action: z.enum(['draft', 'schedule', 'now']),

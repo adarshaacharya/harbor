@@ -35,6 +35,7 @@ import {
   sendQuestionDraft,
   sql,
   telegramBots,
+  telegramChannelChanged,
   telegramLinks,
   users,
 } from '@omni/db'
@@ -432,6 +433,7 @@ function groupAlbums(updates: TelegramUpdate[]) {
 async function handle(db: Db, boss: PgBoss, bot: Bot, [update, ...rest]: TelegramUpdate[]) {
   if (!update) return
   if (update.callback_query) return button(db, boss, bot, update.callback_query)
+  if (update.my_chat_member) return telegramChannelChanged(db, update.my_chat_member)
   const message = update.message
   // Private chats only: the bot is a one-to-one line, not a group member.
   if (message?.chat.type !== 'private') return

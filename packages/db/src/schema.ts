@@ -1689,6 +1689,27 @@ export const telegramLinks = pgTable(
 )
 
 /**
+ * A Telegram channel the shop posts to: found when the owner makes the shop's bot an admin of it (the bot hears it
+ * was added), and gone again when the bot is removed. Posts go out through the bot.
+ */
+export const telegramChannels = pgTable(
+  'telegram_channels',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Telegram's id for the channel (a negative number, kept as text). */
+    chatId: text('chat_id').notNull(),
+    title: text('title').notNull(),
+    /** Its public @name, for links to posts; private channels have none. */
+    username: text('username'),
+    /** Whether the bot may post there (an admin allowed to post messages). */
+    canPost: boolean('can_post').notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('telegram_channels_chat_uq').on(t.shopId, t.chatId)],
+)
+
+/**
  * A question the AI asked the team about a chat, e.g. a wholesale price, without handing the chat over. A teammate
  * answers in the app or by replying on Telegram and the AI passes the answer on to the customer, or sends the AI's
  * own draft as it is. Nothing goes to the customer while nobody answers.
@@ -1883,8 +1904,11 @@ export const posts = pgTable(
     caption: text('caption').notNull().default(''),
     captions: jsonb('captions').$type<Partial<Record<PostChannel, string>>>().notNull().default({}),
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
-    /** The channels (inboxes) it goes to: a Messenger inbox posts on its Page, an Instagram one on that account. */
-    inboxIds: uuid('inbox_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    /**
+     * The accounts it goes to: a Messenger inbox posts on its Page, an Instagram one on that account, a Telegram
+     * channel (telegram_channels) in that channel.
+     */
+    accountIds: uuid('account_ids').array().notNull().default(sql`'{}'::uuid[]`),
     productIds: uuid('product_ids').array().notNull().default(sql`'{}'::uuid[]`),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     source: text('source').$type<'user' | 'ai'>().notNull().default('user'),

@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { FacebookIcon, InstagramIcon } from '@/assets/brand-icons'
+import { FacebookIcon, InstagramIcon, TelegramIcon } from '@/assets/brand-icons'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -40,8 +40,12 @@ import { cn } from '@/lib/utils'
 import { postPhoto } from './photo'
 import { PostPreview } from './preview'
 
-export const CHANNEL_ICON = { facebook: FacebookIcon, instagram: InstagramIcon } as const
-export const CHANNEL_TINT = { facebook: 'text-[#0866FF]', instagram: 'text-[#DD2A7B]' } as const
+export const CHANNEL_ICON = { facebook: FacebookIcon, instagram: InstagramIcon, telegram: TelegramIcon } as const
+export const CHANNEL_TINT = {
+  facebook: 'text-[#0866FF]',
+  instagram: 'text-[#DD2A7B]',
+  telegram: 'text-[#26A5E4]',
+} as const
 
 /** "Today 6:00 pm", "Tomorrow 11:00 am", "Thu 7 Nov, 6:00 pm". */
 export function whenLabel(date: Date) {
@@ -52,7 +56,7 @@ export function whenLabel(date: Date) {
 }
 
 type Draft = {
-  inboxIds: string[]
+  accountIds: string[]
   images: string[]
   products: { id: string; name: string }[]
   caption: string
@@ -62,7 +66,7 @@ type Draft = {
 }
 
 const startOf = (post: Post | undefined, accounts: PostAccount[], day?: Date): Draft => ({
-  inboxIds: post?.inboxIds ?? accounts.filter((a) => !a.problem).map((a) => a.inboxId),
+  accountIds: post?.accountIds ?? accounts.filter((a) => !a.problem).map((a) => a.accountId),
   images: post?.images ?? [],
   products: post?.products ?? [],
   caption: post?.caption ?? '',
@@ -109,14 +113,14 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
 
   const status = post?.status
   const readOnly = status === 'posted' || status === 'publishing'
-  const chosen = accounts.filter((a) => draft.inboxIds.includes(a.inboxId))
+  const chosen = accounts.filter((a) => draft.accountIds.includes(a.accountId))
   const channels = [...new Set(chosen.map((a) => a.channel))]
   const problems = [
     ...postProblems(draft, channels),
     ...chosen.flatMap((a) => (a.problem ? [`${a.name}: ${a.problem}`] : [])),
   ]
   const [previewOn, setPreviewOn] = useState<string | undefined>()
-  const previewAccount = chosen.find((a) => a.inboxId === previewOn) ?? chosen[0]
+  const previewAccount = chosen.find((a) => a.accountId === previewOn) ?? chosen[0]
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: postsQuery.queryKey })
   const body = (action: PostBody['action']): PostBody => ({
@@ -125,7 +129,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
       Object.entries(draft.captions).filter(([c, v]) => v?.trim() && channels.includes(c as PostChannel)),
     ),
     images: draft.images,
-    inboxIds: draft.inboxIds,
+    accountIds: draft.accountIds,
     productIds: draft.products.map((p) => p.id),
     scheduledAt: draft.at?.toISOString() ?? null,
     action,
@@ -185,7 +189,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
             ) : readOnly && post?.scheduledAt ? (
               `Posted ${whenLabel(new Date(post.scheduledAt))}`
             ) : (
-              'Facebook and Instagram'
+              'Facebook, Instagram and Telegram'
             )}
           </SheetDescription>
         </div>
@@ -198,7 +202,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
             <Results post={post as Post} accounts={accounts} />
           ) : (
             <>
-              <Accounts accounts={accounts} picked={draft.inboxIds} onChange={(inboxIds) => set({ inboxIds })} />
+              <Accounts accounts={accounts} picked={draft.accountIds} onChange={(accountIds) => set({ accountIds })} />
               <Photos
                 images={draft.images}
                 products={draft.products}
@@ -217,13 +221,13 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
             <fieldset aria-label="Preview" className="flex self-start rounded-lg bg-muted p-0.5 text-xs">
               {chosen.map((a) => {
                 const Icon = CHANNEL_ICON[a.channel]
-                const on = previewAccount?.inboxId === a.inboxId
+                const on = previewAccount?.accountId === a.accountId
                 return (
                   <button
-                    key={a.inboxId}
+                    key={a.accountId}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setPreviewOn(a.inboxId)}
+                    onClick={() => setPreviewOn(a.accountId)}
                     className={cn(
                       'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-muted-foreground hover:text-foreground',
                       on && 'bg-background text-foreground shadow-xs',
@@ -332,7 +336,7 @@ function Accounts({
           <a href="/settings/channels" className="text-foreground underline underline-offset-2">
             Settings → Channels
           </a>
-          .
+          , or make your Telegram bot an admin of your channel.
         </p>
       </Section>
     )
@@ -342,13 +346,13 @@ function Accounts({
       <div className="flex flex-wrap gap-2">
         {accounts.map((a) => {
           const Icon = CHANNEL_ICON[a.channel]
-          const on = picked.includes(a.inboxId)
+          const on = picked.includes(a.accountId)
           const chip = (
             <button
-              key={a.inboxId}
+              key={a.accountId}
               type="button"
               aria-pressed={on}
-              onClick={() => onChange(on ? picked.filter((id) => id !== a.inboxId) : [...picked, a.inboxId])}
+              onClick={() => onChange(on ? picked.filter((id) => id !== a.accountId) : [...picked, a.accountId])}
               className={cn(
                 'flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] transition-colors',
                 on
@@ -363,12 +367,12 @@ function Accounts({
             </button>
           )
           return a.problem ? (
-            <Tooltip key={a.inboxId}>
+            <Tooltip key={a.accountId}>
               <TooltipTrigger asChild>{chip}</TooltipTrigger>
               <TooltipContent>{a.problem}</TooltipContent>
             </Tooltip>
           ) : (
-            <span key={a.inboxId}>{chip}</span>
+            <span key={a.accountId}>{chip}</span>
           )
         })}
       </div>
@@ -762,8 +766,8 @@ function Failures({ post, accounts }: { post: Post; accounts: PostAccount[] }) {
     <div className="flex flex-col gap-1.5 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-3">
       <span className="font-medium">Didn’t go out</span>
       {failed.map((r) => (
-        <span key={r.inboxId} className="text-muted-foreground">
-          {accounts.find((a) => a.inboxId === r.inboxId)?.name ?? POST_RULES[r.channel].label}: {r.error}
+        <span key={r.accountId} className="text-muted-foreground">
+          {accounts.find((a) => a.accountId === r.accountId)?.name ?? POST_RULES[r.channel].label}: {r.error}
         </span>
       ))}
       <span className="text-xs text-muted-foreground">
@@ -781,10 +785,10 @@ function Results({ post, accounts }: { post: Post; accounts: PostAccount[] }) {
         {post.results.map((r) => {
           const Icon = CHANNEL_ICON[r.channel]
           return (
-            <li key={r.inboxId} className="flex items-center gap-3 px-3.5 py-3">
+            <li key={r.accountId} className="flex items-center gap-3 px-3.5 py-3">
               <Icon className={cn('size-4', CHANNEL_TINT[r.channel])} />
               <span className="min-w-0 flex-1 truncate">
-                {accounts.find((a) => a.inboxId === r.inboxId)?.name ?? POST_RULES[r.channel].label}
+                {accounts.find((a) => a.accountId === r.accountId)?.name ?? POST_RULES[r.channel].label}
               </span>
               {r.error && !r.externalId ? (
                 <span className="text-destructive">{r.error}</span>

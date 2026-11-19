@@ -1,9 +1,10 @@
 import { log } from '@omni/log'
 
 /**
- * Checks posting against a fake Meta, no real Page or Instagram account needed: each kind of post is sent the way
+ * Checks posting against a fake Meta and a fake Telegram, no real Page, Instagram account or channel needed: each kind of post is sent the way
  * Meta's docs say (words, one photo, several photos; an Instagram photo, a carousel), Meta's refusals come through
- * in its words, results read as likes and comments, and the apps' rules and the price check catch what they should.
+ * in its words, results read as likes and comments, a Telegram channel gets words, a photo or an album through the
+ * bot, and the apps' rules and the price check catch what they should.
  *
  *   pnpm --filter @omni/posts check:http
  */
@@ -31,7 +32,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch
 
 const { Duration } = await import('effect')
-const { facebookPage, instagramAccount, instagramWait, PublishError } = await import('../src/index.ts')
+const { facebookPage, instagramAccount, instagramWait, PublishError, telegramChannel } = await import('../src/index.ts')
 const { postProblems, wrongCaptionPrices, captionPrices } = await import('@omni/shared')
 instagramWait.between = Duration.millis(0)
 
@@ -184,6 +185,58 @@ check(
   igStats.likes === 40 && igStats.comments === 5 && igStats.saves === 7 && igStats.shares === 1,
 )
 
+log.info('\n## Telegram channel')
+const tgAccount = { apiUrl: 'https://tg.example', token: '123:abc', chatId: '-100777', username: 'kurtahouse' }
+const tg = telegramChannel(tgAccount)
+given({ body: { ok: true, result: { message_id: 41 } } })
+r = await outcome(tg.publish({ caption: 'New kurtas are in', photos: [] }))
+check(
+  'words alone go as a message to the channel, through the bot',
+  calls[0]?.url === 'https://tg.example/bot123:abc/sendMessage' &&
+    calls[0]?.form?.get('chat_id') === '-100777' &&
+    calls[0]?.form?.get('text') === 'New kurtas are in',
+)
+check(
+  'a public channel gets a link to the post',
+  r.value?.externalId === '41' && r.value?.url === 'https://t.me/kurtahouse/41',
+)
+
+given({ body: { ok: true, result: { message_id: 42 } } })
+r = await outcome(tg.publish({ caption: 'Blue set', photos: [photo(1)] }))
+check(
+  'one photo goes with its caption',
+  path(0).endsWith('/sendPhoto') &&
+    calls[0]?.form?.get('caption') === 'Blue set' &&
+    calls[0]?.form?.get('photo') instanceof Blob,
+)
+
+given({ body: { ok: true, result: [{ message_id: 43 }, { message_id: 44 }] } })
+r = await outcome(tg.publish({ caption: 'Two looks', photos: [photo(1), photo(2)] }))
+const media = JSON.parse(String(calls[0]?.form?.get('media') ?? '[]')) as { media: string; caption?: string }[]
+check(
+  'several photos go as one album, the caption on the first',
+  path(0).endsWith('/sendMediaGroup') &&
+    media.length === 2 &&
+    media[0]?.media === 'attach://p0' &&
+    media[0]?.caption === 'Two looks' &&
+    media[1]?.caption === undefined &&
+    calls[0]?.form?.get('p1') instanceof Blob,
+)
+check('an album is known by its first message', r.value?.externalId === '43')
+
+const privateTg = telegramChannel({ ...tgAccount, username: null })
+given({ body: { ok: true, result: { message_id: 45 } } })
+r = await outcome(privateTg.publish({ caption: 'Hi', photos: [] }))
+check('a private channel has no link', r.value?.externalId === '45' && r.value?.url === undefined)
+
+given({ status: 403, body: { ok: false, description: 'Forbidden: bot is not a member of the channel chat' } })
+r = await outcome(tg.publish({ caption: 'x', photos: [] }))
+check(
+  "Telegram's refusal comes through in its words",
+  r.error instanceof PublishError && /not a member of the channel/.test(r.error.message),
+)
+check('Telegram gives no stats', tg.stats === undefined)
+
 log.info('\n## Rules and prices')
 const ok = { caption: 'Hi', captions: {}, images: ['/uploads/a.jpg'] }
 check('a good post has no problems', postProblems(ok, ['instagram', 'facebook']).length === 0)
@@ -210,6 +263,15 @@ check(
   postProblems({ ...ok, caption: 'x'.repeat(3000), captions: { instagram: 'short' } }, ['instagram']).length === 0,
 )
 check('no account picked', postProblems(ok, []).includes('Pick where to post'))
+check(
+  'Telegram: 4,096 characters for words alone',
+  postProblems({ ...ok, images: [], caption: 'x'.repeat(4096) }, ['telegram']).length === 0 &&
+    postProblems({ ...ok, images: [], caption: 'x'.repeat(4097) }, ['telegram']).length === 1,
+)
+check(
+  'Telegram: 1,024 characters under photos',
+  postProblems({ ...ok, caption: 'x'.repeat(1025) }, ['telegram']).some((p) => /1,024 at most/.test(p)),
+)
 check(
   'prices read from captions',
   JSON.stringify(captionPrices('Now Rs 1,800! Was Rs. 2,200 · $24.99 · 1500 NPR · ₹999 · 3 colours')) ===

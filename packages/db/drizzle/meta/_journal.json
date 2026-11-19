@@ -1065,6 +1065,13 @@
       "when": 1795095350938,
       "tag": "0151_powerful_black_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1795105132112,
+      "tag": "0152_post_accounts_telegram_channels",
+      "breakpoints": true
     }
   ]
 }

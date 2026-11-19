@@ -13,7 +13,7 @@ import {
   searchProducts,
 } from '@omni/db'
 import { checkPost, draftAiPost, postAccounts } from '@omni/posts/service'
-import { captionFor, POST_CHANNELS, type PostChannel } from '@omni/shared'
+import { captionFor, POST_CHANNELS, POST_RULES, type PostChannel } from '@omni/shared'
 import { defineAbilityFor } from '@omni/shared/ability'
 import { saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
@@ -21,7 +21,7 @@ import { type ChangeCheck, changeTool } from './change-tool.ts'
 import { ownerFilePath, readSandboxFile } from './sandbox.ts'
 
 /**
- * The AI's posting tools for the shop's Facebook Page and Instagram. It plans and writes posts by the shop's own
+ * The AI's posting tools for the shop's Facebook Page, Instagram and Telegram channels. It plans and writes posts by the shop's own
  * skills (Brand voice, Posting), which the owner edits; code checks every post (each app's rules, the catalogue's
  * prices, accounts that can post) and nothing goes out without the owner's yes: on a card in Ask, or in Posts for
  * the ones a routine wrote.
@@ -41,7 +41,7 @@ const mayPost = (c: Ctx) => {
 const POSTING_SKILLS = [
   {
     name: 'Brand voice',
-    trigger: 'Writing a post, caption or announcement for the shop’s Facebook or Instagram',
+    trigger: 'Writing a post, caption or announcement for the shop’s Facebook, Instagram or Telegram channel',
     instructions: [
       '1. Sound like the shop talking to a regular customer: warm, short, plain words, in the language its customers use.',
       '2. Start with what’s new or useful (a new arrival, back in stock, an offer), not with hype.',
@@ -52,12 +52,12 @@ const POSTING_SKILLS = [
   },
   {
     name: 'Posting',
-    trigger: 'Planning, writing or scheduling posts for Facebook or Instagram',
+    trigger: 'Planning, writing or scheduling posts for Facebook, Instagram or Telegram',
     instructions: [
       '1. Look at recent posts first: don’t post the same product twice in two weeks, and learn from what got the most likes and comments.',
       '2. Prefer new arrivals, items back in stock and best sellers that are in stock.',
       '3. Use the product’s own photos, the best one first.',
-      '4. Instagram: up to about 120 words, with 3 to 5 fitting hashtags at the end. Facebook: shorter, 2 hashtags at most.',
+      '4. Instagram: up to about 120 words, with 3 to 5 fitting hashtags at the end. Facebook: shorter, 2 hashtags at most. Telegram: like Facebook, no hashtags.',
       '5. One post a day at most, around 11am–1pm or 6–9pm shop time, unless results show better times.',
     ].join('\n'),
   },
@@ -170,6 +170,7 @@ const postInput = z.object({
   words: z.string().trim().min(1).max(2200).describe('The caption, in the shop’s Brand voice'),
   instagramWords: z.string().trim().max(2200).optional().describe('Different words for Instagram, if they differ'),
   facebookWords: z.string().trim().max(5000).optional().describe('Different words for Facebook, if they differ'),
+  telegramWords: z.string().trim().max(4096).optional().describe('Different words for Telegram, if they differ'),
   products: z
     .array(z.string())
     .max(10)
@@ -216,18 +217,19 @@ async function planned(input: PostInput) {
     return {
       error: accounts.length
         ? 'No account can post right now; see recent-posts for why'
-        : 'Connect a Facebook Page or Instagram in Settings → Channels first',
+        : 'Connect a Facebook Page or Instagram in Settings → Channels, or make the shop’s Telegram bot an admin of a channel, first',
     }
   }
   const captions: Partial<Record<PostChannel, string>> = {
     ...(input.instagramWords ? { instagram: input.instagramWords } : {}),
     ...(input.facebookWords ? { facebook: input.facebookWords } : {}),
+    ...(input.telegramWords ? { telegram: input.telegramWords } : {}),
   }
   const values = {
     caption: input.words,
     captions,
     images,
-    inboxIds: wanted.map((a) => a.inboxId),
+    accountIds: wanted.map((a) => a.accountId),
     productIds: found.map((p) => p.id),
   }
   const problems = await checkPost(db, values)
@@ -247,7 +249,7 @@ const cardOf = (p: Extract<Awaited<ReturnType<typeof planned>>, { values: unknow
     images: p.values.images,
     rows: same
       ? [{ name: 'Words', to: words[0]?.text ?? '' }]
-      : words.map((w) => ({ name: w.c === 'instagram' ? 'Instagram' : 'Facebook', to: w.text })),
+      : words.map((w) => ({ name: POST_RULES[w.c].label, to: w.text })),
     notes: [input.why, ...(p.found.length ? [`Shows ${p.found.map((f) => f.name).join(', ')}`] : [])],
   }
 }
@@ -255,7 +257,7 @@ const cardOf = (p: Extract<Awaited<ReturnType<typeof planned>>, { values: unknow
 const schedulePost = changeTool({
   id: 'schedule-post',
   description:
-    'Post on the shop’s Facebook Page and Instagram, now or at a time: write it by the Brand voice and Posting ' +
+    'Post on the shop’s Facebook Page, Instagram and Telegram channels, now or at a time: write it by the Brand voice and Posting ' +
     'skills, from real products. Each app’s rules and the catalogue’s prices are checked first.',
   inputSchema: postInput,
   check: async (input): Promise<ChangeCheck> => {

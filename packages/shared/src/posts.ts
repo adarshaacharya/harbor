@@ -1,9 +1,10 @@
 /**
- * Posts the shop puts on its Facebook Page and Instagram from the app: the words people see in each app's rules,
- * so the composer, the server and the AI check a post the same way before anything goes out. Limits follow Meta's
- * docs (Instagram media reference: 2,200 characters, 30 hashtags, 20 @ tags, JPEG photos, 4:5 to 1.91:1).
+ * Posts the shop puts on its Facebook Page, Instagram and Telegram channels from the app: the words people see in
+ * each app's rules, so the composer, the server and the AI check a post the same way before anything goes out.
+ * Limits follow each app's docs (Instagram media reference: 2,200 characters, 30 hashtags, 20 @ tags, JPEG photos,
+ * 4:5 to 1.91:1; Telegram Bot API: 4,096 characters in a message, 1,024 in a photo's caption).
  */
-export const POST_CHANNELS = ['facebook', 'instagram'] as const
+export const POST_CHANNELS = ['facebook', 'instagram', 'telegram'] as const
 export type PostChannel = (typeof POST_CHANNELS)[number]
 
 /**
@@ -17,7 +18,7 @@ export type PostStats = { likes: number; comments: number; reach?: number; share
 
 /** How a post went on one account. */
 export type PostResult = {
-  inboxId: string
+  accountId: string
   channel: PostChannel
   externalId?: string
   url?: string
@@ -26,9 +27,9 @@ export type PostResult = {
   stats?: PostStats
 }
 
-/** An account posts can go to: the Facebook Page or Instagram account of a connected channel. */
+/** An account posts can go to: the Facebook Page or Instagram account of a connected channel, or a Telegram channel. */
 export type PostAccount = {
-  inboxId: string
+  accountId: string
   channel: PostChannel
   name: string
   /** Why it can't post now, in the owner's words; absent when it can. */
@@ -42,7 +43,7 @@ export type Post = {
   /** Words for one app in place of the shared caption. */
   captions: Partial<Record<PostChannel, string>>
   images: string[]
-  inboxIds: string[]
+  accountIds: string[]
   products: { id: string; name: string }[]
   scheduledAt: string | null
   source: 'user' | 'ai'
@@ -57,6 +58,8 @@ export type Post = {
 type Rule = {
   label: string
   maxCaption?: number
+  /** A shorter limit when the post has photos (Telegram's caption). */
+  maxPhotoCaption?: number
   maxHashtags?: number
   maxMentions?: number
   needsPhoto: boolean
@@ -73,6 +76,7 @@ export const POST_RULES: Record<PostChannel, Rule> = {
     needsPhoto: true,
     jpegOnly: true,
   },
+  telegram: { label: 'Telegram', maxCaption: 4096, maxPhotoCaption: 1024, needsPhoto: false, jpegOnly: false },
 }
 
 /** Photos in one post; Instagram allows more in a carousel, but more than this rarely helps a shop. */
@@ -98,10 +102,9 @@ export function postProblems(post: Pick<Post, 'caption' | 'captions' | 'images'>
     if (!text && !post.images.length) problems.push(`${rule.label}: add words or a photo`)
     if (rule.jpegOnly && post.images.some((p) => !/\.jpe?g$/i.test(p)))
       problems.push(`${rule.label} takes JPEG photos only`)
-    if (rule.maxCaption && text.length > rule.maxCaption)
-      problems.push(
-        `${rule.label}: ${text.length.toLocaleString()} characters, ${rule.maxCaption.toLocaleString()} at most`,
-      )
+    const max = (post.images.length && rule.maxPhotoCaption) || rule.maxCaption
+    if (max && text.length > max)
+      problems.push(`${rule.label}: ${text.length.toLocaleString()} characters, ${max.toLocaleString()} at most`)
     if (rule.maxHashtags && hashtagCount(text) > rule.maxHashtags)
       problems.push(`${rule.label}: ${rule.maxHashtags} hashtags at most`)
     if (rule.maxMentions && mentionCount(text) > rule.maxMentions)

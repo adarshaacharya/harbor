@@ -1,8 +1,9 @@
 import { env } from '@omni/env'
 
 /**
- * Telegram Bot API: the shop's private bot for its team (not customers). Plain HTTPS calls with the
- * bot token; the worker polls getUpdates, so it works without a public address.
+ * Telegram Bot API: the shop's private bot for its team (not customers), which also posts in the shop's channels
+ * (packages/posts). Plain HTTPS calls with the bot token; the worker polls getUpdates, so it works without a public
+ * address.
  */
 const API = () => env.TELEGRAM_API_URL
 
@@ -30,6 +31,11 @@ export type TelegramUpdate = {
     media_group_id?: string
     /** Set when they used Telegram's Reply on one of the bot's messages. */
     reply_to_message?: { message_id: number; text?: string }
+  }
+  /** The bot was added to, changed in or removed from a chat, e.g. made an admin of the shop's channel. */
+  my_chat_member?: {
+    chat: { id: number; type: string; title?: string; username?: string }
+    new_chat_member: { status: string; can_post_messages?: boolean }
   }
   callback_query?: {
     id: string
@@ -79,7 +85,11 @@ export const telegram = {
   getMe: (token: string) => call<{ id: number; username: string; first_name: string }>(token, 'getMe'),
 
   getUpdates: (token: string, offset: number) =>
-    call<TelegramUpdate[]>(token, 'getUpdates', { offset, timeout: 0, allowed_updates: ['message', 'callback_query'] }),
+    call<TelegramUpdate[]>(token, 'getUpdates', {
+      offset,
+      timeout: 0,
+      allowed_updates: ['message', 'callback_query', 'my_chat_member'],
+    }),
 
   /** `html` is Telegram's HTML subset: <b>, <i>, <a href>, <code>. */
   sendMessage: (token: string, chatId: string, html: string, buttons?: TelegramButton[][]) =>

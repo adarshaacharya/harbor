@@ -1,6 +1,7 @@
 import {
   and,
   type Db,
+  decryptSecret,
   desc,
   eq,
   gte,
@@ -17,6 +18,8 @@ import {
   products,
   productVariants,
   sql,
+  telegramBots,
+  telegramChannels,
   users,
 } from '@omni/db'
 import { env } from '@omni/env'
@@ -32,7 +35,14 @@ import {
   wrongCaptionPrices,
 } from '@omni/shared'
 import { publicLink, readUpload } from '@omni/storage'
-import { facebookPage, instagramAccount, type PostPhoto, PublishError, type PublishPlug } from './index.ts'
+import {
+  facebookPage,
+  instagramAccount,
+  type PostPhoto,
+  PublishError,
+  type PublishPlug,
+  telegramChannel,
+} from './index.ts'
 
 /** Something about a post the owner can fix, in their words. */
 export class PostProblem extends Error {}
@@ -42,14 +52,29 @@ type Row = typeof posts.$inferSelect
 /** A Messenger channel posts on its Facebook Page; an Instagram channel on that account. */
 const CHANNEL_OF: Record<string, PostChannel> = { messenger: 'facebook', instagram: 'instagram' }
 
-/** The accounts the shop can post to: its connected Messenger (Page) and Instagram channels. */
+/**
+ * The accounts the shop can post to: its connected Messenger (Page) and Instagram channels, and the Telegram channels
+ * its bot is an admin of.
+ */
 export async function postAccounts(db: Db): Promise<PostAccount[]> {
-  const rows = await db
-    .select({ id: inboxes.id, channel: inboxes.channel, name: inboxes.name, config: inboxes.config })
-    .from(inboxes)
-    .where(inArray(inboxes.channel, ['messenger', 'instagram']))
+  const [rows, channels, [bot]] = await Promise.all([
+    db
+      .select({ id: inboxes.id, channel: inboxes.channel, name: inboxes.name, config: inboxes.config })
+      .from(inboxes)
+      .where(inArray(inboxes.channel, ['messenger', 'instagram'])),
+    db.select().from(telegramChannels).orderBy(telegramChannels.title),
+    db.select({ shopId: telegramBots.shopId }).from(telegramBots),
+  ])
   const local = !publicLink('/uploads/x.jpg')
-  return rows.map((r) => {
+  const telegram = channels.map((c): PostAccount => {
+    const problem = !bot
+      ? 'Connect your Telegram bot in Settings'
+      : !c.canPost
+        ? 'Let your bot post messages in this channel'
+        : undefined
+    return { accountId: c.id, channel: 'telegram', name: c.title, ...(problem ? { problem } : {}) }
+  })
+  const meta = rows.map((r) => {
     const channel = CHANNEL_OF[r.channel] as PostChannel
     const config = r.config as { accessTokenEncrypted?: string; problem?: string }
     const problem = !config.accessTokenEncrypted
@@ -59,8 +84,9 @@ export async function postAccounts(db: Db): Promise<PostAccount[]> {
         : channel === 'instagram' && local
           ? 'Needs the app on a public address'
           : undefined
-    return { inboxId: r.id, channel, name: r.name, ...(problem ? { problem } : {}) }
+    return { accountId: r.id, channel, name: r.name, ...(problem ? { problem } : {}) }
   })
+  return [...meta, ...telegram]
 }
 
 /** Prices of the products a post shows: their sizes, so a caption can't state a price the catalogue doesn't have. */
@@ -79,10 +105,10 @@ async function productPrices(db: Db, productIds: string[]) {
  */
 export async function checkPost(
   db: Db,
-  post: Pick<Row, 'caption' | 'captions' | 'images' | 'inboxIds' | 'productIds'>,
+  post: Pick<Row, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds'>,
 ): Promise<string[]> {
   const accounts = await postAccounts(db)
-  const chosen = post.inboxIds.map((id) => accounts.find((a) => a.inboxId === id))
+  const chosen = post.accountIds.map((id) => accounts.find((a) => a.accountId === id))
   const problems = postProblems(
     post,
     chosen.flatMap((a) => (a ? [a.channel] : [])),
@@ -117,7 +143,7 @@ async function toPosts(db: Db, rows: Row[]): Promise<Post[]> {
     caption: r.caption,
     captions: r.captions,
     images: r.images,
-    inboxIds: r.inboxIds,
+    accountIds: r.accountIds,
     products: r.productIds.flatMap((id) => named.filter((p) => p.id === id)),
     scheduledAt: r.scheduledAt?.toISOString() ?? null,
     source: r.source,
@@ -161,7 +187,7 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
     caption: body.caption,
     captions: body.captions,
     images: body.images,
-    inboxIds: body.inboxIds,
+    accountIds: body.accountIds,
     productIds: body.productIds,
   }
   if (id) {
@@ -201,7 +227,7 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
  */
 export async function draftAiPost(
   db: Db,
-  input: Pick<PostBody, 'caption' | 'captions' | 'images' | 'inboxIds' | 'productIds' | 'scheduledAt'> & {
+  input: Pick<PostBody, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds' | 'scheduledAt'> & {
     note: string
     routineId?: string
   },
@@ -210,7 +236,7 @@ export async function draftAiPost(
     caption: input.caption,
     captions: input.captions,
     images: input.images,
-    inboxIds: input.inboxIds,
+    accountIds: input.accountIds,
     productIds: input.productIds,
   }
   const problems = await checkPost(db, values)
@@ -266,15 +292,31 @@ export async function retryPost(db: Db, id: string) {
   return (await toPosts(db, [row]))[0] as Post
 }
 
-/** Removes a post from the app. One that went out stays on Facebook and Instagram. */
+/** Removes a post from the app. One that went out stays where it was posted. */
 export async function deletePost(db: Db, id: string) {
   const [row] = await db.select({ status: posts.status }).from(posts).where(eq(posts.id, id))
   if (row?.status === 'publishing') throw new PostProblem('It’s going out right now; try again in a minute')
   await db.delete(posts).where(eq(posts.id, id))
 }
 
-/** The plug for one of the shop's accounts, with that channel's saved token; null when it can't post. */
-async function plugFor(db: Db, inboxId: string): Promise<PublishPlug | null> {
+/** The plug for one of the shop's accounts, with its saved token; null when it can't post. */
+async function plugFor(db: Db, accountId: string): Promise<PublishPlug | null> {
+  const [channel] = await db.select().from(telegramChannels).where(eq(telegramChannels.id, accountId))
+  if (channel) {
+    const [bot] = await db.select({ tokenEncrypted: telegramBots.tokenEncrypted }).from(telegramBots)
+    if (!bot || !channel.canPost) return null
+    return telegramChannel({
+      apiUrl: env.TELEGRAM_API_URL,
+      token: decryptSecret(bot.tokenEncrypted),
+      chatId: channel.chatId,
+      username: channel.username,
+    })
+  }
+  return metaPlug(db, accountId)
+}
+
+/** A Messenger inbox posts on its Facebook Page, an Instagram one on that account, with the channel's token. */
+async function metaPlug(db: Db, inboxId: string): Promise<PublishPlug | null> {
   const [inbox] = await db
     .select({ channel: inboxes.channel, accountId: inboxes.externalAccountId })
     .from(inboxes)
@@ -306,21 +348,21 @@ const photosOf = (paths: string[]): Promise<PostPhoto[]> =>
 async function publishPost(db: Db, row: Row) {
   const results: PostResult[] = [...row.results]
   const photos = await photosOf(row.images).catch(() => null)
-  for (const inboxId of row.inboxIds) {
-    const done = results.find((r) => r.inboxId === inboxId && r.externalId)
+  for (const accountId of row.accountIds) {
+    const done = results.find((r) => r.accountId === accountId && r.externalId)
     if (done) continue
-    const plug = await plugFor(db, inboxId)
-    const at = results.findIndex((r) => r.inboxId === inboxId)
+    const plug = await plugFor(db, accountId)
+    const at = results.findIndex((r) => r.accountId === accountId)
     const channel = plug?.channel ?? 'facebook'
     let result: PostResult
-    if (!plug) result = { inboxId, channel, error: 'This account is no longer connected' }
-    else if (!photos) result = { inboxId, channel, error: 'A photo is missing from storage' }
+    if (!plug) result = { accountId, channel, error: 'This account is no longer connected' }
+    else if (!photos) result = { accountId, channel, error: 'A photo is missing from storage' }
     else {
       try {
         const published = await plug.publish({ caption: captionFor(row, plug.channel), photos })
-        result = { inboxId, channel, ...published, postedAt: new Date().toISOString() }
+        result = { accountId, channel, ...published, postedAt: new Date().toISOString() }
       } catch (err) {
-        result = { inboxId, channel, error: err instanceof PublishError ? err.message : 'Couldn’t post' }
+        result = { accountId, channel, error: err instanceof PublishError ? err.message : 'Couldn’t post' }
       }
     }
     if (at >= 0) results[at] = result
@@ -383,8 +425,8 @@ export async function refreshPostStats(db: Db, now = new Date()) {
     const results = await Promise.all(
       row.results.map(async (r) => {
         if (!r.externalId) return r
-        const plug = await plugFor(db, r.inboxId)
-        const stats = await plug?.stats(r.externalId).catch(() => undefined)
+        const plug = await plugFor(db, r.accountId)
+        const stats = await plug?.stats?.(r.externalId).catch(() => undefined)
         return stats ? { ...r, stats } : r
       }),
     )

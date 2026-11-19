@@ -159,6 +159,31 @@ function FacebookPreview({ name, text, images }: { name: string; text: string; i
   )
 }
 
+function TelegramPreview({ name, text, images }: { name: string; text: string; images: string[] }) {
+  return (
+    <div className="rounded-xl border bg-[#E6EBEE] p-3 text-[13px] text-foreground dark:bg-[#0E1621]">
+      <div className="max-w-[92%] overflow-hidden rounded-xl bg-background shadow-xs">
+        {images.length > 0 && (
+          <div className={cn('grid gap-0.5', images.length > 1 && 'grid-cols-2')}>
+            {images.slice(0, 4).map((src) => (
+              <img key={src} src={src} alt="" className="max-h-[320px] w-full bg-muted object-cover" />
+            ))}
+          </div>
+        )}
+        <div className="px-3 pt-2 pb-1.5">
+          <span className="font-semibold text-[#3A8BD4]">{name}</span>
+          {text ? (
+            <Words text={text} lines={8} className="leading-snug" />
+          ) : (
+            !images.length && <span className="block text-muted-foreground">Your words show here</span>
+          )}
+          <span className="block text-end text-[11px] text-muted-foreground">just now</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** The post as it will look in each app, so the owner sees what goes out before it does. */
 export function PostPreview({
   channel,
@@ -171,9 +196,7 @@ export function PostPreview({
   text: string
   images: string[]
 }) {
-  return channel === 'instagram' ? (
-    <InstagramPreview name={name} text={text} images={images} />
-  ) : (
-    <FacebookPreview name={name} text={text} images={images} />
-  )
+  if (channel === 'instagram') return <InstagramPreview name={name} text={text} images={images} />
+  if (channel === 'telegram') return <TelegramPreview name={name} text={text} images={images} />
+  return <FacebookPreview name={name} text={text} images={images} />
 }
