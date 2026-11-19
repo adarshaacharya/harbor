@@ -372,13 +372,29 @@ async function publishPost(db: Db, row: Row) {
         const published = await plug.publish({ caption: captionFor(row, plug.channel), photos })
         result = { accountId, channel, ...published, postedAt: new Date().toISOString() }
       } catch (err) {
-        result = { accountId, channel, error: err instanceof PublishError ? err.message : 'Couldn’t post' }
+        const again = err instanceof PublishError && err.again
+        const tries = (results[at]?.tries ?? 0) + (again ? 1 : 0)
+        result = {
+          accountId,
+          channel,
+          error: err instanceof PublishError ? err.message : 'Couldn’t post',
+          ...(again ? { tries } : {}),
+        }
       }
     }
     if (at >= 0) results[at] = result
     else results.push(result)
   }
   const failed = results.filter((r) => r.error && !r.externalId)
+  // Every failure posted nothing and may pass later (Instagram busy, slow down): it goes again in a while.
+  const later = failed.length > 0 && failed.every((r) => r.tries && r.tries < PUBLISH_TRIES)
+  if (later) {
+    await db
+      .update(posts)
+      .set({ status: 'scheduled', scheduledAt: new Date(Date.now() + RETRY_AFTER_MS), results, updatedAt: new Date() })
+      .where(eq(posts.id, row.id))
+    return { posted: results.length - failed.length, failed: 0 }
+  }
   await db
     .update(posts)
     .set({ status: failed.length ? 'failed' : 'posted', results, updatedAt: new Date() })
@@ -393,6 +409,10 @@ async function publishPost(db: Db, row: Row) {
   }
   return { posted: results.length - failed.length, failed: failed.length }
 }
+
+/** How many times a post that posted nothing goes again on its own, and how long it waits between. */
+const PUBLISH_TRIES = 3
+const RETRY_AFTER_MS = 10 * 60_000
 
 /** Claims this shop's due posts (so two workers can't send one twice) and sends them. */
 export async function publishDuePosts(db: Db, now = new Date()) {
@@ -446,17 +466,56 @@ export async function refreshPostStats(db: Db, now = new Date()) {
   return due.length
 }
 
+/**
+ * Posts due within the hour that an account can't take (disconnected, or the bot can't post): the team hears once,
+ * while there's still time to fix it.
+ */
+export async function warnDisconnected(db: Db, now = new Date()) {
+  const soon = await db
+    .select()
+    .from(posts)
+    .where(
+      and(
+        eq(posts.status, 'scheduled'),
+        isNull(posts.connectionWarnedAt),
+        lte(posts.scheduledAt, new Date(now.getTime() + 60 * 60_000)),
+        gte(posts.scheduledAt, now),
+      ),
+    )
+  if (!soon.length) return 0
+  const accounts = await postAccounts(db)
+  let warned = 0
+  for (const row of soon) {
+    const trouble = row.accountIds.flatMap((id) => {
+      const account = accounts.find((a) => a.accountId === id)
+      if (!account) return ['An account it goes to is no longer connected']
+      return account.problem ? [`${account.name}: ${account.problem}`] : []
+    })
+    if (!trouble.length) continue
+    await db.update(posts).set({ connectionWarnedAt: now }).where(eq(posts.id, row.id))
+    const words = row.caption.split('\n')[0]?.slice(0, 60) || 'A post with photos'
+    await notifyTeam(db, {
+      kind: 'post',
+      actorType: 'system',
+      body: `A post due within the hour can’t go out yet: ${words}\n${trouble[0]}`,
+    })
+    warned++
+  }
+  return warned
+}
+
 /** Every shop with posts due or to read results for, each in its own shop; run by the worker. */
 export async function runAllPosts(db: Db, what: 'publish' | 'stats') {
   const shops = await db.execute<{ shop_id: string }>(
     what === 'publish'
-      ? sql`select distinct shop_id from posts where status in ('scheduled', 'publishing') and scheduled_at <= now()`
+      ? sql`select distinct shop_id from posts where status in ('scheduled', 'publishing') and scheduled_at <= now() + interval '1 hour'`
       : sql`select distinct shop_id from posts where status = 'posted' and updated_at > now() - interval '30 days'`,
   )
   for (const { shop_id } of shops.rows) {
     await inShop(shop_id, async () => {
       if (what === 'stats') return void (await refreshPostStats(db))
       await releaseStuck(db)
+      await warnDisconnected(db)
       await publishDuePosts(db)
     }).catch((err) => log.warn(`[posts] ${what} failed:`, err instanceof Error ? err.message : err))
   }

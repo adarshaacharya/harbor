@@ -174,6 +174,24 @@ given({ body: { id: 'c1' } }, { body: { status_code: 'ERROR' } })
 r = await outcome(ig.publish({ caption: 'x', photos: [photo(1)] }))
 check('a photo Instagram can’t use fails, before publishing', r.error instanceof PublishError && calls.length === 2)
 
+given({ status: 500, body: { error: { message: 'Busy' } } })
+r = await outcome(ig.publish({ caption: 'x', photos: [photo(1)] }))
+check(
+  'Instagram busy while preparing: nothing was posted, so it may go again',
+  r.error instanceof PublishError && (r.error as InstanceType<typeof PublishError>).again,
+)
+
+given(
+  { body: { id: 'c1' } },
+  { body: { status_code: 'FINISHED' } },
+  { status: 500, body: { error: { message: 'Busy' } } },
+)
+r = await outcome(ig.publish({ caption: 'x', photos: [photo(1)] }))
+check(
+  'Instagram failing at publishing may have posted, so it never goes again on its own',
+  r.error instanceof PublishError && !(r.error as InstanceType<typeof PublishError>).again,
+)
+
 given({ body: {} })
 r = await outcome(ig.publish({ caption: 'x', photos: [{ ...photo(1), url: undefined }] }))
 check('no public address: nothing is sent', r.error instanceof PublishError && calls.length === 0)

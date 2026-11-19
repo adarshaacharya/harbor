@@ -10,12 +10,14 @@ import { log } from '@omni/log'
  *   pnpm --filter @omni/posts check:flow
  */
 let fail = false
+let busy = false
 const sent: string[] = []
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
   sent.push(`${request.method} ${new URL(request.url).pathname}`)
   if (request.url.includes('/bot')) return Response.json({ ok: true, result: { message_id: 7 } })
   if (fail) return Response.json({ error: { message: 'Token expired' } }, { status: 400 })
+  if (busy) return Response.json({ error: { message: 'Slow down' } }, { status: 429 })
   if (request.method === 'GET') return Response.json({ permalink_url: 'https://www.facebook.com/p/1' })
   return Response.json({ id: `fb_${sent.length}` })
 }) as typeof fetch
@@ -35,7 +37,7 @@ const {
   telegramChannelChanged,
   telegramChannels,
 } = await import('@omni/db')
-const { approvePost, draftAiPost, postAccounts, publishDuePosts, retryPost, savePost } = await import(
+const { approvePost, draftAiPost, postAccounts, publishDuePosts, retryPost, savePost, warnDisconnected } = await import(
   '../src/service.ts'
 )
 
@@ -125,6 +127,26 @@ await inShop(shop.shop_id, async () => {
     const [fixed] = await db.select().from(posts).where(eq(posts.id, mine.id))
     check('trying again posts it', fixed?.status === 'posted' && Boolean(fixed.results[0]?.externalId))
 
+    busy = true
+    const later = await savePost(db, { ...base, action: 'now' }, shop.user_id)
+    ids.push(later.id)
+    await publishDuePosts(db)
+    const [waiting] = await db.select().from(posts).where(eq(posts.id, later.id))
+    check(
+      'a post the app said slow down to goes again in 10 minutes, not failed',
+      waiting?.status === 'scheduled' &&
+        waiting.results[0]?.tries === 1 &&
+        (waiting.scheduledAt?.getTime() ?? 0) > Date.now() + 9 * 60_000,
+      JSON.stringify(waiting?.results),
+    )
+    for (let i = 0; i < 2; i++) {
+      await db.update(posts).set({ scheduledAt: new Date() }).where(eq(posts.id, later.id))
+      await publishDuePosts(db)
+    }
+    const [gaveUp] = await db.select().from(posts).where(eq(posts.id, later.id))
+    check('after 3 tries it fails and tells the team', gaveUp?.status === 'failed', JSON.stringify(gaveUp?.results))
+    busy = false
+
     const [product] = await db
       .select({ id: products.id, price: productVariants.price })
       .from(products)
@@ -186,6 +208,19 @@ await inShop(shop.shop_id, async () => {
         'without the right to post, it says so',
         (await postAccounts(db)).some((a) => a.name === 'Check channel' && /post messages/.test(a.problem ?? '')),
       )
+      const soon = await savePost(
+        db,
+        { ...base, accountIds: [channel?.accountId as string], action: 'draft' },
+        shop.user_id,
+      )
+      ids.push(soon.id)
+      await db
+        .update(posts)
+        .set({ status: 'scheduled', scheduledAt: new Date(Date.now() + 30 * 60_000) })
+        .where(eq(posts.id, soon.id))
+      const first = await warnDisconnected(db)
+      const second = await warnDisconnected(db)
+      check('a post due within the hour on an account that can’t post warns the team once', first === 1 && second === 0)
       await telegramChannelChanged(db, { chat, new_chat_member: { status: 'left' } })
       check(
         'removing the bot takes the channel away',

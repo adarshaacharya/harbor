@@ -1919,6 +1919,8 @@ export const posts = pgTable(
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     results: jsonb('results').$type<PostResult[]>().notNull().default([]),
     statsAt: timestamp('stats_at', { withTimezone: true }),
+    /** When the team was told an account it goes to can't post, an hour before it's due; once per post. */
+    connectionWarnedAt: timestamp('connection_warned_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [index('posts_status_idx').on(t.shopId, t.status, t.scheduledAt)],

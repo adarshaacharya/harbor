@@ -1,0 +1,1 @@
+ALTER TABLE "posts" ADD COLUMN "connection_warned_at" timestamp with time zone;

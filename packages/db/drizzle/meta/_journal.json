@@ -1072,6 +1072,13 @@
       "when": 1795105132112,
       "tag": "0152_post_accounts_telegram_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1795115649314,
+      "tag": "0153_post_connection_warning",
+      "breakpoints": true
     }
   ]
 }

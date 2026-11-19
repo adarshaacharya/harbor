@@ -10,7 +10,21 @@ import { type HttpClient, HttpClientRequest } from 'effect/http'
  * photos (multi-photo posts via attached_media), and Instagram content publishing (a container per photo, a carousel
  * container, then media_publish); and the Telegram Bot API (sendMessage, sendPhoto, sendMediaGroup).
  */
-export class PublishError extends Error {}
+export class PublishError extends Error {
+  /** Nothing was posted (it failed before the publishing call, or the app said slow down), and it may pass later. */
+  readonly again: boolean
+  constructor(message: string, again = false) {
+    super(message)
+    this.again = again
+  }
+}
+
+/**
+ * A step before anything is posted (Instagram's containers, Facebook's unpublished photos): failing here posted
+ * nothing, so the post may be tried again later without a second post.
+ */
+const beforePosting = <A, R>(step: Effect.Effect<A, CallProblem, R>) =>
+  step.pipe(Effect.mapError((p) => problem(p.message, { status: p.status, retryable: p.retryable, notRun: true })))
 
 /** A photo to post: its bytes for Facebook (uploaded straight), its public address for Instagram (Meta fetches it). */
 export type PostPhoto = { bytes: Uint8Array; type: string; url?: string }
@@ -47,7 +61,7 @@ const call = <S extends Schema.Top>(name: string, request: HttpClientRequest.Htt
 const runtime = ManagedRuntime.make(fetchLayer())
 
 const runPublish = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
-  runtime.runPromise(effect.pipe(Effect.mapError((p) => new PublishError(p.message))))
+  runtime.runPromise(effect.pipe(Effect.mapError((p) => new PublishError(p.message, p.retryable && p.notRun))))
 
 type Account = { accountId: string; accessToken: string; graphVersion: string }
 
@@ -101,8 +115,9 @@ export function facebookPage(account: Account): PublishPlug {
             const ids: string[] = []
             for (const photo of photos) {
               ids.push(
-                (yield* call('Facebook', g.upload(`${page}/photos`, photoForm(photo, { published: 'false' })), PhotoId))
-                  .id,
+                (yield* beforePosting(
+                  call('Facebook', g.upload(`${page}/photos`, photoForm(photo, { published: 'false' })), PhotoId),
+                )).id,
               )
             }
             const params: Record<string, string> = { message: caption }
@@ -160,7 +175,9 @@ export function instagramAccount(account: Account): PublishPlug {
           return yield* Effect.fail(problem('Instagram couldn’t use this photo. Try a JPEG between 4:5 and 1.91:1.'))
         yield* Effect.sleep(instagramWait.between)
       }
-      return yield* Effect.fail(problem('Instagram is still working on this post. Try again in a few minutes.'))
+      return yield* Effect.fail(
+        problem('Instagram is still working on this post. Try again in a few minutes.', { retryable: true }),
+      )
     })
   return {
     channel: 'instagram',
@@ -172,14 +189,13 @@ export function instagramAccount(account: Account): PublishPlug {
             return yield* Effect.fail(
               problem('Instagram fetches photos from your app’s public address, and this app isn’t on one yet.'),
             )
-          let containerId: string
-          if (photos.length === 1) {
-            containerId = (yield* call(
-              'Instagram',
-              g.post(`${ig}/media`, { image_url: photos[0]?.url as string, caption }),
-              Id,
-            )).id
-          } else {
+          const container = Effect.gen(function* () {
+            if (photos.length === 1)
+              return (yield* call(
+                'Instagram',
+                g.post(`${ig}/media`, { image_url: photos[0]?.url as string, caption }),
+                Id,
+              )).id
             const children: string[] = []
             for (const photo of photos) {
               children.push(
@@ -191,13 +207,14 @@ export function instagramAccount(account: Account): PublishPlug {
               )
             }
             for (const child of children) yield* ready(child)
-            containerId = (yield* call(
+            return (yield* call(
               'Instagram',
               g.post(`${ig}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption }),
               Id,
             )).id
-          }
-          yield* ready(containerId)
+          })
+          const containerId = yield* beforePosting(container)
+          yield* beforePosting(ready(containerId))
           const { id } = yield* call('Instagram', g.post(`${ig}/media_publish`, { creation_id: containerId }), Id)
           const url = yield* call(
             'Instagram',

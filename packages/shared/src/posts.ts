@@ -25,6 +25,8 @@ export type PostResult = {
   error?: string
   postedAt?: string
   stats?: PostStats
+  /** Tries that failed before anything was posted; it goes again on its own a few times. */
+  tries?: number
 }
 
 /** An account posts can go to: the Facebook Page or Instagram account of a connected channel, or a Telegram channel. */
