@@ -102,8 +102,6 @@ export const TOOL_LABEL: Record<string, string> = {
   customerInsightsTool: 'Looked at customers',
   readPhoto: 'Read a photo',
   checkChanges: 'Checked the changes',
-  prepareChanges: 'Prepared changes',
-  applyPrepared: 'Changes from the team',
   checkPayout: 'Checked the payout',
   draftProduct: 'Drafted a product',
   returnReceived: 'Return received',

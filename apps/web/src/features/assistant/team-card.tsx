@@ -1,4 +1,3 @@
-import { withoutPreparedId } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
@@ -50,7 +49,7 @@ export function TeamCard({ part, name }: { part: ToolPart; name: string }) {
       .split('\n')
       .find((l) => l.trim())
       ?.trim() ?? ''
-  const answer = withoutPreparedId(String((part.output as { text?: string } | undefined)?.text ?? ''))
+  const answer = String((part.output as { text?: string } | undefined)?.text ?? '').trim()
   const [open, setOpen] = useState(false)
   const router = useRouter()
   return (

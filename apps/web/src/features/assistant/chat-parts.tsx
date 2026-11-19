@@ -45,7 +45,7 @@ export type ToolPart = Extract<Part, { type: `tool-${string}` }>
 export const isToolPart = (part: Part): part is ToolPart => part.type.startsWith('tool-')
 export const toolName = (part: ToolPart) => part.type.slice(5)
 
-/** A step with no label of its own, in words rather than its code name: "applyPrepared" reads "Apply prepared". */
+/** A step with no label of its own, in words rather than its code name: "updateStock" reads "Update stock". */
 export const stepWords = (name: string) => {
   const words = name
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')

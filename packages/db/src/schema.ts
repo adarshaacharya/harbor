@@ -1459,24 +1459,6 @@ export const revisions = pgTable(
   ],
 )
 
-/**
- * Changes a specialist prepared while it worked in the background, waiting for the operations agent to put them on
- * the owner's card (apply-prepared). A background task can't pause for the owner's OK itself, so it hands them over.
- */
-export const preparedChanges = pgTable('prepared_changes', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  shopId: shopId(),
-  /** The teammate whose chat the task ran from. */
-  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
-  /** The specialist that prepared them. */
-  agentKey: text('agent_key').notNull(),
-  /** Change tools by name with their input, in the order to run them (as plan-changes takes them). */
-  steps: jsonb('steps').$type<{ tool: string; input: Record<string, unknown> }[]>().notNull(),
-  /** Set once they were applied, so they run only once. */
-  usedAt: timestamp('used_at', { withTimezone: true }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
-
 /** Every call the AI (or a test) made to a custom tool. */
 export const aiToolCalls = pgTable(
   'ai_tool_calls',

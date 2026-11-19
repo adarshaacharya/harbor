@@ -1058,6 +1058,13 @@
       "when": 1795078165428,
       "tag": "0150_legal_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1795095350938,
+      "tag": "0151_powerful_black_queen",
+      "breakpoints": true
     }
   ]
 }

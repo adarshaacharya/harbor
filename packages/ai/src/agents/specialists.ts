@@ -1,6 +1,5 @@
 import type { Agent, DelegationStartContext, DelegationStartResult } from '@mastra/core/agent'
 import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
-import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors'
 import type { RequestContext } from '@mastra/core/request-context'
 import { type AgentRow, aiLimitCached, currentShopId, type Db, specialistAgents } from '@omni/db'
 
@@ -67,7 +66,7 @@ export async function teamGuide(database: Db) {
   return [
     `Your team: ${team.map((a) => `${a.name} (agent-${specialistToolKey(a.key)}): ${a.job || 'no job written yet'}`).join('; ')}.`,
     'When a request is clearly one of their jobs (a campaign or posts for Marketing, a stock check for Stock, a payments report for Money), hand it to that agent with the whole task in one prompt, then pass its answer on in a few words of your own; never redo its work. This holds for big jobs too: a job that is clearly one agent’s (planning posts, a catalogue check, a money report) goes to that agent rather than to your own plan, and you do not ask the owner questions it can settle. Quick questions and one or two changes you answer yourself. A task that spans two of them goes to each in turn. Only you hand out work, and nobody on the team talks to customers.',
-    'A hand-off answers inline by default. For long work (planning many posts, going through the whole catalogue, a month of payments), send it to the background instead by adding _background: { disposition: "deferred" } to the call, with a short title on the prompt\'s first line (under 8 words; the owner sees it on Tasks). Then tell the owner in one line who is on it and that it shows on Tasks; when its answer comes back, sum it up. Work in the background prepares its changes instead of making them: when the answer has a preparedId, call apply-prepared with it at once, so the owner approves them on a card.',
+    'A hand-off answers inline by default. For long work (planning many posts, going through the whole catalogue, a month of payments), send it to the background instead by adding _background: { disposition: "deferred" } to the call, with a short title on the prompt\'s first line (under 8 words; the owner sees it on Tasks). Then tell the owner in one line who is on it and that it shows on Tasks; when its answer comes back, sum it up. Work in the background still asks the owner before each change: they answer on Tasks, and the task carries on.',
   ].join('\n')
 }
 
@@ -86,42 +85,5 @@ export async function startSpecialist(
   if ((await aiLimitCached(database)).paused)
     return { proceed: false, rejectionReason: 'The shop reached its AI budget this month, so the team is paused.' }
   context.requestContext.set('agentKey', key)
-  context.requestContext.set(IN_BACKGROUND, await inBackground(context.toolCallId))
   return { proceed: true, modifiedMaxSteps: SPECIALIST_MAX_STEPS }
-}
-
-/** Set on a specialist's request when its task runs in the background (a Task) rather than inline in the chat. */
-export const IN_BACKGROUND = 'teamBackground'
-
-/** Whether Mastra runs this hand-off as a background task: it has started one for the call by now. */
-async function inBackground(toolCallId: string) {
-  const manager = (await import('../index.ts')).getMastra().backgroundTaskManager
-  const found = await manager?.listTasks({ toolCallId, status: ['pending', 'running'] })
-  return Boolean(found?.tasks.length)
-}
-
-/** The tool a specialist prepares changes with in the background; the operations agent applies them. */
-export const PREPARE_TOOL = 'prepare-changes'
-
-/** A tool that would pause for the owner's answer: a change, an "ask me" connector, a plan to approve. */
-const pauses = (tool: unknown) => {
-  const t = tool as { id?: string; requireApproval?: unknown }
-  return Boolean(t.requireApproval) || t.id === 'submit_plan'
-}
-
-/**
- * A specialist in the background works without tools that pause for the owner: it prepares its changes instead
- * (prepare-changes), and the operations agent puts them on the owner's card once the task is done. A background
- * task that pauses fails on our durable operations agent (Mastra bug #30182). Inline, it changes things as usual.
- */
-export class TeamWork implements Processor<'team-work'> {
-  readonly id = 'team-work'
-  processInputStep({ requestContext, tools }: ProcessInputStepArgs) {
-    if (!tools) return
-    const background = requestContext?.get(IN_BACKGROUND) === true
-    const kept = Object.entries(tools).filter(([, tool]) =>
-      background ? !pauses(tool) : (tool as { id?: string }).id !== PREPARE_TOOL,
-    )
-    return { tools: Object.fromEntries(kept) }
-  }
 }
