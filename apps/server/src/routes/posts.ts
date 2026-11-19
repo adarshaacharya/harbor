@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
-import { rewritePostWords, writePostWords } from '@omni/ai'
-import type { Db } from '@omni/db'
+import { type PostFinding, postFindings, rewritePostWords, writePostWords } from '@omni/ai'
+import { currentShopId, type Db } from '@omni/db'
+import { log } from '@omni/log'
 import { postInsights } from '@omni/posts/insights'
 import {
   approvePost,
@@ -27,6 +28,9 @@ const handled = async <T>(c: Context, run: () => Promise<T>): Promise<Response> 
     throw err
   }
 }
+
+/** What worked, by shop, period and day: the AI reads each period's numbers once a day. */
+const findings = new Map<string, PostFinding[]>()
 
 /** Posts for the shop's Facebook Page and Instagram: the owner's own, and the AI's waiting for approval. */
 export function postRoutes({ db }: { db: Db }) {
@@ -63,6 +67,28 @@ export function postRoutes({ db }: { db: Db }) {
     can('read', 'Workspace'),
     zValidator('query', z.object({ range: z.enum(INSIGHTS_RANGES).default('7d') })),
     async (c) => c.json(await postInsights(db, c.req.valid('query').range)),
+  )
+
+  // What worked in the period: up to three findings, each with a request the owner can send to the AI.
+  app.get(
+    '/insights/findings',
+    can('read', 'Workspace'),
+    zValidator('query', z.object({ range: z.enum(INSIGHTS_RANGES).default('7d') })),
+    async (c) => {
+      const { range } = c.req.valid('query')
+      const key = `${currentShopId()}:${range}:${new Date().toISOString().slice(0, 10)}`
+      let found = findings.get(key)
+      if (!found) {
+        found = await postFindings(db, await postInsights(db, range)).catch((err) => {
+          log.warn('[posts] findings failed:', err instanceof Error ? err.message : err)
+          return []
+        })
+        const today = key.slice(-10)
+        for (const old of findings.keys()) if (!old.endsWith(today)) findings.delete(old)
+        findings.set(key, found)
+      }
+      return c.json({ findings: found })
+    },
   )
 
   // The composer's rewrite options for one app's words: shorter, longer, casual, formal, another version, or to fit.

@@ -437,6 +437,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Help the shop’s posts get better from their results. The owner approves every suggestion.',
       'Read recent-posts: compare the likes, comments, saves and shares of posts from the last weeks, and what set the best ones apart (products, words, photos, time of day, day of week).',
       'Only with a clear pattern across at least 4 posted posts, suggest one change with suggest: kind "skill", changes "Brand voice" or "Posting", content = all the skill’s steps with the change made, reason = the numbers behind it (e.g. "Evening posts got 2× the likes of morning ones, 6 posts"). Check already-known first.',
+      'When the results point to a post worth making (a kind of post that did well, a product people asked about under posts), keep it with save-post-idea, at most 2 a week.',
       'Report in 2 short lines: how posts did this week, and what you suggested, if anything.',
     ].join('\n'),
   },

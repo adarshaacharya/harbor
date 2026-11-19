@@ -319,7 +319,38 @@ const draftPost = createTool({
   },
 })
 
+/**
+ * An idea for a post, kept for later with no time and nowhere to go yet: from what customers keep asking, or what
+ * did well. It shows in Posts' No date column, where the owner (or the AI, when asked) turns it into a post.
+ */
+const savePostIdea = createTool({
+  id: 'save-post-idea',
+  description:
+    'Keep an idea for a future post in Posts, with no time yet: something customers keep asking about, a product to ' +
+    'show, or what did well before. It posts nothing. Say in why where the idea came from.',
+  inputSchema: z.object({
+    idea: z.string().trim().min(3).max(300).describe('The idea in one or two lines, as a first draft of the words'),
+    why: z.string().trim().min(3).max(200).describe('Where it came from, e.g. "Asked 3 times in chats this week"'),
+    products: z.array(z.string()).max(5).optional().describe('Names of products it would show'),
+  }),
+  execute: async (input) => {
+    const db = getDb()
+    const found = (await Promise.all((input.products ?? []).map((name) => searchProducts(db, name, 1)))).flat()
+    const [row] = await db
+      .insert(posts)
+      .values({
+        status: 'draft',
+        source: 'ai',
+        caption: input.idea,
+        note: input.why,
+        productIds: found.map((p) => p.id),
+      })
+      .returning({ id: posts.id })
+    return row ? { ok: true, done: 'Saved in Posts under No date.', link: `/posts?post=${row.id}` } : { ok: false }
+  },
+})
+
 /** In Ask: the owner approves each post on its card. */
-export const postTools = { recentPosts, savePostPhotos, schedulePost }
+export const postTools = { recentPosts, savePostPhotos, schedulePost, savePostIdea }
 /** In routines: posts wait in Posts for approval. */
-export const routinePostTools = { recentPosts, draftPost }
+export const routinePostTools = { recentPosts, draftPost, savePostIdea }

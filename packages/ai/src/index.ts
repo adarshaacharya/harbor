@@ -55,6 +55,8 @@ export {
 export {
   draftJob,
   type JobDraft,
+  type PostFinding,
+  postFindings,
   REWRITE_MODES,
   type RewriteMode,
   rememberChat,

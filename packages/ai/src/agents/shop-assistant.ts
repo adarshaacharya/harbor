@@ -1789,6 +1789,7 @@ const setupForCountry = createTool({
 const readTools = {
   recentPosts: postTools.recentPosts,
   savePostPhotos: postTools.savePostPhotos,
+  savePostIdea: postTools.savePostIdea,
   checkListings,
   findConnections,
   findDeliveryArea,
