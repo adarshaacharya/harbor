@@ -1,5 +1,6 @@
 import {
   captionFor,
+  captionLimit,
   hashtagCount,
   MAX_POST_PHOTOS,
   POST_RULES,
@@ -7,6 +8,7 @@ import {
   type PostAccount,
   type PostBody,
   type PostChannel,
+  type PostRewriteMode,
   postProblems,
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,7 +37,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { deletePost, postsQuery, productsQuery, retryPost, savePost, uploadImage, writePost } from '@/lib/api'
+import {
+  deletePost,
+  postsQuery,
+  productsQuery,
+  retryPost,
+  rewritePost,
+  savePost,
+  uploadImage,
+  writePost,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { postPhoto } from './photo'
 import { PostPreview } from './preview'
@@ -71,7 +82,13 @@ const startOf = (post: Post | undefined, accounts: PostAccount[], day?: Date): D
   products: post?.products ?? [],
   caption: post?.caption ?? '',
   captions: post?.captions ?? {},
-  at: post?.scheduledAt ? new Date(post.scheduledAt) : day ? setMinutes(setHours(day, 18), 0) : null,
+  at: post?.scheduledAt
+    ? new Date(post.scheduledAt)
+    : day
+      ? day.getHours() || day.getMinutes()
+        ? day
+        : setMinutes(setHours(day, 18), 0)
+      : null,
 })
 
 /**
@@ -562,7 +579,10 @@ function Words({
   const current = tab !== 'all' && channels.includes(tab) ? tab : 'all'
   const value = current === 'all' ? draft.caption : (draft.captions[current] ?? '')
   const shown = current === 'all' ? draft.caption : captionFor(draft, current)
-  const rule = POST_RULES[current === 'all' ? (channels.includes('instagram') ? 'instagram' : 'facebook') : current]
+  const target: PostChannel =
+    current === 'all' ? (channels.includes('instagram') ? 'instagram' : (channels[0] ?? 'facebook')) : current
+  const rule = POST_RULES[target]
+  const limit = captionLimit(target, draft.images.length > 0)
   return (
     <Section
       label="Words"
@@ -606,15 +626,99 @@ function Words({
         }
         className="min-h-40 resize-y text-[13px] leading-relaxed"
       />
-      <div className="flex justify-end gap-3 text-xs text-muted-foreground tabular-nums">
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 text-xs text-muted-foreground tabular-nums">
+        {value.trim() && (
+          <Rewrite
+            text={value}
+            channel={target}
+            hasPhotos={draft.images.length > 0}
+            tooLong={Boolean(limit && shown.length > limit)}
+            onText={(text) =>
+              current === 'all'
+                ? onChange({ caption: text })
+                : onChange({ captions: { ...draft.captions, [current]: text } })
+            }
+          />
+        )}
+        <span className="flex-1" />
         {rule.maxHashtags && hashtagCount(shown) > 0 && <span>{hashtagCount(shown)} hashtags</span>}
-        {rule.maxCaption && (
-          <span className={cn(shown.length > rule.maxCaption && 'text-destructive')}>
-            {shown.length.toLocaleString()} / {rule.maxCaption.toLocaleString()}
+        {limit && (
+          <span className={cn(shown.length > limit && 'text-destructive')}>
+            {shown.length.toLocaleString()} / {limit.toLocaleString()}
           </span>
         )}
       </div>
     </Section>
+  )
+}
+
+const REWRITES: { mode: PostRewriteMode; label: string }[] = [
+  { mode: 'shorter', label: 'Shorter' },
+  { mode: 'longer', label: 'Longer' },
+  { mode: 'casual', label: 'More casual' },
+  { mode: 'formal', label: 'More formal' },
+  { mode: 'again', label: 'Try again' },
+]
+
+/**
+ * Changes the words without changing what they say (same language, no new prices); Shorten to fit shows when they're
+ * over the app's limit. The last words can be put back.
+ */
+function Rewrite({
+  text,
+  channel,
+  hasPhotos,
+  tooLong,
+  onText,
+}: {
+  text: string
+  channel: PostChannel
+  hasPhotos: boolean
+  tooLong: boolean
+  onText: (text: string) => void
+}) {
+  const [before, setBefore] = useState<string | null>(null)
+  const rewrite = useMutation({
+    mutationFn: (mode: PostRewriteMode) => rewritePost({ text, channel, mode, hasPhotos }),
+    onSuccess: (out) => {
+      setBefore(text)
+      onText(out.text)
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Couldn’t change the words'),
+  })
+  const busy = rewrite.isPending ? rewrite.variables : undefined
+  const chip = (mode: PostRewriteMode, label: string, className?: string) => (
+    <button
+      key={mode}
+      type="button"
+      disabled={rewrite.isPending}
+      onClick={() => rewrite.mutate(mode)}
+      className={cn(
+        'flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground disabled:opacity-60',
+        className,
+      )}
+    >
+      {busy === mode && <Loader2 className="size-3 animate-spin" />}
+      {label}
+    </button>
+  )
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {tooLong && chip('fit', 'Shorten to fit', 'border-destructive/40 text-destructive hover:text-destructive')}
+      {REWRITES.map((r) => chip(r.mode, r.label))}
+      {before !== null && !rewrite.isPending && (
+        <button
+          type="button"
+          onClick={() => {
+            onText(before)
+            setBefore(null)
+          }}
+          className="h-6 px-1 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          Undo
+        </button>
+      )}
+    </span>
   )
 }
 

@@ -8,6 +8,7 @@ import {
   deletePost,
   getPost,
   listPosts,
+  movePost,
   PostProblem,
   postAccounts,
   retryPost,
@@ -130,6 +131,12 @@ export function postRoutes({ db }: { db: Db }) {
     (c) => handled(c, () => approvePost(db, c.req.param('id'), c.get('user').id, c.req.valid('json').scheduledAt)),
   )
 
+  app.put(
+    '/:id/time',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ scheduledAt: z.string().datetime({ offset: true }) })),
+    (c) => handled(c, () => movePost(db, c.req.param('id'), new Date(c.req.valid('json').scheduledAt))),
+  )
   app.post('/:id/retry', can('update', 'Workspace'), (c) => handled(c, () => retryPost(db, c.req.param('id'))))
 
   app.delete('/:id', can('update', 'Workspace'), (c) =>

@@ -214,7 +214,8 @@ export async function postInsights(db: Db, range: InsightsRange): Promise<PostIn
         likes: num(row?.likes),
         comments: num(row?.comments),
         // Likes and comments per post, against followers, as a percentage.
-        engagement: followers && postsThere ? (interactions / postsThere / followers) * 100 : null,
+        engagement:
+          a.channel !== 'telegram' && followers && postsThere ? (interactions / postsThere / followers) * 100 : null,
       }
     }),
     bestTimes: [1, 2, 3, 4, 5, 6, 7].map((dow) =>

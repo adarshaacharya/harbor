@@ -213,3 +213,142 @@ export function HourHeatmap({ hours }: { hours: number[][] }) {
     </div>
   )
 }
+
+export type LinePoint = { key: string; label: string; title: string; value: number; before?: number }
+
+/**
+ * A line over days on one axis, with the period before as a dashed grey line when given. Hovering or focusing a day
+ * shows both numbers; the area under the main line is lightly filled.
+ */
+export function LineChart({
+  points,
+  label,
+  valueLabel,
+  beforeLabel,
+  format = (n) => n.toLocaleString(),
+  floor,
+}: {
+  points: LinePoint[]
+  label: string
+  valueLabel: string
+  beforeLabel?: string
+  format?: (value: number) => string
+  /** Start the axis here instead of 0, for totals that move little (followers). */
+  floor?: number
+}) {
+  const values = points.flatMap((p) => [p.value, ...(p.before !== undefined ? [p.before] : [])])
+  const low = floor ?? 0
+  const max = low + niceMax(Math.max(...values, low + 1) - low)
+  const ticks = [max, (max + low) / 2, low]
+  const x = (i: number) => (points.length < 2 ? 50 : (i / (points.length - 1)) * 100)
+  const y = (v: number) => 100 - ((v - low) / (max - low)) * 100
+  const line = (pick: (p: LinePoint) => number | undefined) =>
+    points
+      .map((p, i) => [x(i), pick(p)] as const)
+      .filter(([, v]) => v !== undefined)
+      .map(([px, v]) => `${px},${y(v as number)}`)
+      .join(' ')
+  const every = Math.max(1, Math.ceil(points.length / LABEL_COUNT))
+  const hasBefore = points.some((p) => p.before !== undefined)
+  return (
+    <figure aria-label={label} className="flex flex-col gap-2">
+      <div className="flex h-44 gap-2 md:h-52">
+        <div className="flex w-12 shrink-0 flex-col justify-between text-end text-[11px] text-muted-foreground tabular-nums">
+          {ticks.map((t) => (
+            <span key={t} className="-my-1.5 leading-3">
+              {format(Math.round(t))}
+            </span>
+          ))}
+        </div>
+        <div className="relative min-w-0 flex-1">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+            {ticks.map((t, i) => (
+              <span key={t} className={cn('h-px', i === ticks.length - 1 ? 'bg-border' : 'bg-border/60')} />
+            ))}
+          </div>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 size-full overflow-visible"
+          >
+            {hasBefore && (
+              <polyline
+                points={line((p) => p.before)}
+                fill="none"
+                className="stroke-muted-foreground/60"
+                strokeWidth="2"
+                strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <polygon points={`0,100 ${line((p) => p.value)} 100,100`} className="fill-primary/8" />
+            <polyline
+              points={line((p) => p.value)}
+              fill="none"
+              className="stroke-primary"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <div className="absolute inset-0 flex">
+            {points.map((p, i) => {
+              const edge = i < points.length / 5 ? 'start' : i > (points.length * 4) / 5 ? 'end' : 'center'
+              return (
+                <button
+                  type="button"
+                  key={p.key}
+                  aria-label={`${p.title}: ${format(p.value)}`}
+                  className="group relative h-full min-w-0 flex-1 cursor-default outline-none"
+                >
+                  <span className="absolute inset-y-0 start-1/2 hidden w-px bg-foreground/20 group-hover:block group-focus-visible:block" />
+                  <span
+                    className="absolute start-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary group-hover:block group-focus-visible:block"
+                    style={{ top: `${y(p.value)}%` }}
+                  />
+                  <span
+                    role="tooltip"
+                    className={cn(
+                      'pointer-events-none absolute top-0 z-10 hidden min-w-36 flex-col gap-1 rounded-lg border bg-popover px-2.5 py-2 text-xs whitespace-nowrap text-popover-foreground shadow-md group-hover:flex group-focus-visible:flex',
+                      edge === 'start' && 'start-0',
+                      edge === 'end' && 'end-0',
+                      edge === 'center' && 'start-1/2 -translate-x-1/2',
+                    )}
+                  >
+                    <span className="font-medium">{p.title}</span>
+                    <span className="flex justify-between gap-4 tabular-nums">
+                      <span className="text-muted-foreground">{valueLabel}</span>
+                      <span className="font-medium">{format(p.value)}</span>
+                    </span>
+                    {p.before !== undefined && (
+                      <span className="flex justify-between gap-4 tabular-nums">
+                        <span className="text-muted-foreground">{beforeLabel}</span>
+                        <span>{format(p.before)}</span>
+                      </span>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex gap-2 ps-14 text-[11px] text-muted-foreground">
+        <div className="relative h-3 flex-1">
+          {points.map((p, i) =>
+            i % every === 0 ? (
+              <span
+                key={p.key}
+                style={{ insetInlineStart: `${x(i)}%` }}
+                className={cn('absolute -translate-x-1/2 whitespace-nowrap', (i / every) % 2 === 1 && 'max-md:hidden')}
+              >
+                {p.label}
+              </span>
+            ) : null,
+          )}
+        </div>
+      </div>
+    </figure>
+  )
+}

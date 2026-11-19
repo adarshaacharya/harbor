@@ -77,6 +77,7 @@ import type {
   ImportContactsBody,
   ImportProductsBody,
   InboxItem,
+  InsightsRange,
   JobDraftItem,
   KnowledgeSource,
   KnowledgeSourceDetail,
@@ -111,6 +112,8 @@ import type {
   PostAccount,
   PostBody,
   PostChannel,
+  PostInsights,
+  PostRewriteMode,
   PracticePersonaId,
   PracticeResult,
   ProductItem,
@@ -1495,6 +1498,28 @@ export const savePost = (body: PostBody, id?: string) =>
 
 export const approvePost = (id: string, scheduledAt?: string | null) =>
   request<Post>(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify({ scheduledAt }) })
+
+export const movePost = (id: string, scheduledAt: Date) =>
+  request<Post>(`/posts/${id}/time`, {
+    method: 'PUT',
+    body: JSON.stringify({ scheduledAt: scheduledAt.toISOString() }),
+  })
+
+export const postInsightsQuery = (range: InsightsRange) =>
+  queryOptions({
+    queryKey: ['posts', 'insights', range],
+    queryFn: () => request<PostInsights>(`/posts/insights?range=${range}`),
+  })
+
+export const postFindingsQuery = (range: InsightsRange) =>
+  queryOptions({
+    queryKey: ['posts', 'findings', range],
+    queryFn: () => request<{ findings: { text: string; ask: string }[] }>(`/posts/insights/findings?range=${range}`),
+    staleTime: 60 * 60_000,
+  })
+
+export const rewritePost = (body: { text: string; channel: PostChannel; mode: PostRewriteMode; hasPhotos: boolean }) =>
+  request<{ text: string }>('/posts/rewrite', { method: 'POST', body: JSON.stringify(body) })
 
 export const retryPost = (id: string) => request<Post>(`/posts/${id}/retry`, { method: 'POST' })
 

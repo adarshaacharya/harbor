@@ -294,6 +294,22 @@ export async function approvePost(db: Db, id: string, userId: string, scheduledA
   return (await toPosts(db, [updated]))[0] as Post
 }
 
+/**
+ * Moves a post to another time from the calendar. A draft or idea gets a time and stays a draft; one waiting for the
+ * owner keeps waiting at its new suggested time; a scheduled one goes out at the new time (it was already approved).
+ */
+export async function movePost(db: Db, id: string, at: Date) {
+  if (at.getTime() < Date.now() - 60_000) throw new PostProblem('Pick a time that hasn’t passed')
+  const [row] = await db
+    .update(posts)
+    .set({ scheduledAt: at, connectionWarnedAt: null, updatedAt: new Date() })
+    .where(and(eq(posts.id, id), inArray(posts.status, ['draft', 'approval', 'scheduled'])))
+    .returning()
+  if (!row) throw new PostProblem('This post can’t be moved now')
+  if (row.status === 'scheduled') await postEvent(db, 'post.scheduled', row)
+  return (await toPosts(db, [row]))[0] as Post
+}
+
 /** Tries the accounts a post couldn't reach again; the ones it reached aren't posted twice. */
 export async function retryPost(db: Db, id: string) {
   const [row] = await db
