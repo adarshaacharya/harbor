@@ -2702,6 +2702,28 @@ export type Revision = {
   current: boolean
 }
 
+/** One line on the Changes page: a saved version of a setting, or one save of catalogue changes. */
+export type ShopChange = {
+  id: string
+  at: string
+  actor: RevisionActorKind
+  /** The person who made or approved it. */
+  userName: string | null
+  agentKey: string | null
+  kind: RevisionKind | 'catalogue'
+  itemId: string
+  /** What it is: the routine's or skill's name, "AI settings", "3 products". */
+  item: string
+  source: RevisionSource
+  /** Settings that changed, or catalogue lines like "Red kurta (M): Price Rs 1,800 → Rs 2,000". */
+  what: string[]
+  reason: string | null
+  /** How to take it back from here; null when it changed again since, or can't be undone here. */
+  undo: { revision: string } | { batch: string } | null
+  /** A catalogue save already undone. */
+  undone: boolean
+}
+
 /** A saved version of a typed knowledge entry, newest first; `current` is the one in use. */
 export type KnowledgeVersion = {
   id: string

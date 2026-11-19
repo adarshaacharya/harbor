@@ -1,4 +1,4 @@
-import { getDb, inShop, sql } from '@omni/db'
+import { forgetTemporaryItems, getDb, inShop, sql } from '@omni/db'
 
 /** The dev database's shop with an AI model set up, else its first shop. */
 export async function devShopId() {
@@ -11,7 +11,17 @@ export async function devShopId() {
   return id
 }
 
-/** Runs a test's body inside the dev shop, as the app runs shop code (row-level security on). */
+/**
+ * Runs a test's body inside the dev shop, as the app runs shop code (row-level security on). Settings the test made
+ * and removed again leave no history behind.
+ */
 export async function inDevShop<T>(fn: () => Promise<T>) {
-  return inShop(await devShopId(), fn)
+  const since = new Date()
+  return inShop(await devShopId(), async () => {
+    try {
+      return await fn()
+    } finally {
+      await forgetTemporaryItems(getDb(), since)
+    }
+  })
 }

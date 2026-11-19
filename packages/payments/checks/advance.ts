@@ -12,6 +12,7 @@ import {
   askOrderAdvance,
   contacts,
   eq,
+  forgetTemporaryItems,
   getDb,
   inArray,
   inShop,
@@ -34,6 +35,7 @@ const check = (name: string, ok: boolean, detail = '') => {
   log.info(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n        ${detail}`}`)
 }
 
+const since = new Date()
 await inShop(shop.id, async () => {
   const made = { orders: [] as string[], contacts: [] as string[] }
   const [cash] = await db.select().from(paymentMethods).where(eq(paymentMethods.kind, 'cash')).limit(1)
@@ -130,6 +132,7 @@ await inShop(shop.id, async () => {
         .where(eq(paymentMethods.id, cash.id))
     }
     if (added) await db.delete(paymentMethods).where(eq(paymentMethods.id, added.id))
+    await forgetTemporaryItems(db, since)
   }
 })
 

@@ -1,6 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
-import { bringBack } from '@omni/ai'
-import { type Db, listRevisions, shopItemId } from '@omni/db'
+import { bringBack, undoChange } from '@omni/ai'
+import { type Db, listRevisions, shopChanges, shopItemId } from '@omni/db'
 import { REVISION_KINDS } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -13,6 +13,22 @@ import { can } from '../authorize.ts'
  */
 export function revisionRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
+
+  // The Changes page: everything changed in the shop, newest first, the AI's or people's only if asked.
+  app.get(
+    '/',
+    can('update', 'Workspace'),
+    zValidator('query', z.object({ actor: z.enum(['ai', 'owner']).optional(), before: z.iso.datetime().optional() })),
+    async (c) => {
+      const { actor, before } = c.req.valid('query')
+      return c.json(await shopChanges(db, { actor, before: before ? new Date(before) : undefined }))
+    },
+  )
+
+  app.post('/:id/undo', can('update', 'Workspace'), zValidator('param', z.object({ id: z.uuid() })), async (c) => {
+    const result = await undoChange(c.req.valid('param').id)
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409)
+  })
 
   app.get(
     '/:kind/:itemId',

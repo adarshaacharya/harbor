@@ -59,6 +59,7 @@ import { Route as AuthenticatedSettingsAiToolsRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsAiUsageRouteImport } from './routes/_authenticated/settings/ai-usage'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAuditLogRouteImport } from './routes/_authenticated/settings/audit-log'
+import { Route as AuthenticatedSettingsChangesRouteImport } from './routes/_authenticated/settings/changes'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated/settings/knowledge'
@@ -366,6 +367,12 @@ const AuthenticatedSettingsAuditLogRoute =
     path: '/audit-log',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsChangesRoute =
+  AuthenticatedSettingsChangesRouteImport.update({
+    id: '/changes',
+    path: '/changes',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsChannelsRoute =
   AuthenticatedSettingsChannelsRouteImport.update({
     id: '/channels',
@@ -569,6 +576,7 @@ export interface FileRoutesByFullPath {
   '/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
+  '/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -646,6 +654,7 @@ export interface FileRoutesByTo {
   '/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
+  '/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -727,6 +736,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/ai-usage': typeof AuthenticatedSettingsAiUsageRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
+  '/_authenticated/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -808,6 +818,7 @@ export interface FileRouteTypes {
     | '/settings/ai-usage'
     | '/settings/appearance'
     | '/settings/audit-log'
+    | '/settings/changes'
     | '/settings/channels'
     | '/settings/comments'
     | '/settings/knowledge'
@@ -885,6 +896,7 @@ export interface FileRouteTypes {
     | '/settings/ai-usage'
     | '/settings/appearance'
     | '/settings/audit-log'
+    | '/settings/changes'
     | '/settings/channels'
     | '/settings/comments'
     | '/settings/knowledge'
@@ -965,6 +977,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/ai-usage'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/audit-log'
+    | '/_authenticated/settings/changes'
     | '/_authenticated/settings/channels'
     | '/_authenticated/settings/comments'
     | '/_authenticated/settings/knowledge'
@@ -1378,6 +1391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAuditLogRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/changes': {
+      id: '/_authenticated/settings/changes'
+      path: '/changes'
+      fullPath: '/settings/changes'
+      preLoaderRoute: typeof AuthenticatedSettingsChangesRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/channels': {
       id: '/_authenticated/settings/channels'
       path: '/channels'
@@ -1604,6 +1624,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAiUsageRoute: typeof AuthenticatedSettingsAiUsageRoute
   AuthenticatedSettingsAppearanceRoute: typeof AuthenticatedSettingsAppearanceRoute
   AuthenticatedSettingsAuditLogRoute: typeof AuthenticatedSettingsAuditLogRoute
+  AuthenticatedSettingsChangesRoute: typeof AuthenticatedSettingsChangesRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
@@ -1642,6 +1663,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsAiUsageRoute: AuthenticatedSettingsAiUsageRoute,
     AuthenticatedSettingsAppearanceRoute: AuthenticatedSettingsAppearanceRoute,
     AuthenticatedSettingsAuditLogRoute: AuthenticatedSettingsAuditLogRoute,
+    AuthenticatedSettingsChangesRoute: AuthenticatedSettingsChangesRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
     AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,
     AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,

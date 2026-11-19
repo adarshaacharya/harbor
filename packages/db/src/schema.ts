@@ -1388,7 +1388,7 @@ export const webhookDeliveries = pgTable(
 
 /**
  * What the owner or the AI changed in the shop (a price, stock, a product's details, the shop page), before and
- * after, so it can be undone. One approval or one save is one batch. Kept 7 days.
+ * after, so it can be undone. One approval or one save is one batch. Kept 7 days; `via` 'ask' is the AI's.
  */
 export const changeLog = pgTable(
   'change_log',
@@ -1408,6 +1408,8 @@ export const changeLog = pgTable(
     shown: jsonb('shown').$type<{ name: string; option?: string; field: string; from: string; to: string }>().notNull(),
     userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
     via: text('via').$type<'ask' | 'app' | 'undo'>().notNull(),
+    /** Why, when the AI made it: the card the owner approved. */
+    reason: text('reason'),
     /** Set while it's undone: the batch that undid it (undoing that batch is Redo). */
     undoneBy: uuid('undone_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

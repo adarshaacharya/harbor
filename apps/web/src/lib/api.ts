@@ -137,6 +137,7 @@ import type {
   SetupAnswers,
   SetupProposal,
   SheetPreview,
+  ShopChange,
   ShopifyConnectBody,
   ShopSummary,
   ShopTeammate,
@@ -973,6 +974,22 @@ export const revisionsQuery = (kind: RevisionKind, itemId: string) =>
     queryKey: ['revisions', kind, itemId],
     queryFn: () => request<Revision[]>(`/revisions/${kind}/${encodeURIComponent(itemId)}`),
   })
+
+/** Everything changed in the shop, newest first (Settings → Changes); `actor` keeps the AI's or people's. */
+export const shopChangesQuery = (actor?: 'ai' | 'owner') =>
+  infiniteQueryOptions({
+    queryKey: ['revisions', 'feed', actor ?? 'all'],
+    queryFn: ({ pageParam }) => {
+      const q = new URLSearchParams({ ...(actor ? { actor } : {}), ...(pageParam ? { before: pageParam } : {}) })
+      return request<ShopChange[]>(`/revisions?${q}`)
+    },
+    initialPageParam: '',
+    getNextPageParam: (last) => (last.length >= 50 ? last.at(-1)?.at : undefined),
+  })
+
+/** Takes back one setting change (its fields only), from the Changes page. */
+export const undoSettingChange = (revisionId: string) =>
+  request<{ ok: true }>(`/revisions/${revisionId}/undo`, { method: 'POST' })
 
 /** Brings a saved version back; it becomes the newest, so it can be undone the same way. */
 export const restoreRevision = (id: string) =>

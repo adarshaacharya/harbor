@@ -10,6 +10,7 @@ import {
   Cpu,
   CreditCard,
   FileText,
+  History,
   MessageSquareReply,
   Palette,
   Plug,
@@ -52,7 +53,12 @@ export function Settings() {
         { title: 'Channels', href: '/settings/channels', icon: Radio, count: inboxes?.length },
         { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
         { title: 'Assignment & hours', href: '/settings/routing', icon: Clock },
-        ...(canManage ? [{ title: 'Audit log', href: '/settings/audit-log', icon: ScrollText }] : []),
+        ...(canManage
+          ? [
+              { title: 'Changes', href: '/settings/changes', icon: History },
+              { title: 'Audit log', href: '/settings/audit-log', icon: ScrollText },
+            ]
+          : []),
       ],
     },
     {

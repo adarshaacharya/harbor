@@ -3,7 +3,8 @@
  * by the AI each keep a version saying who and why; a save that changes nothing keeps none; restoring an old version
  * brings it back as the newest, marked restore; a deleted routine comes back under its id; a secret never reaches a
  * version and changing only a secret keeps none; five saves at once get five numbers; another shop sees none of it;
- * and skill history and restore read from the same versions. Writes what it saw to revisions.report.json.
+ * skill history and restore read from the same versions; the Changes page lists the AI's change with why; and a
+ * check's own made-and-deleted item leaves no history. Writes what it saw to revisions.report.json.
  *
  *   pnpm --filter @omni/db check:revisions
  */
@@ -15,6 +16,7 @@ import {
   and,
   asActor,
   eq,
+  forgetTemporaryItems,
   getDb,
   inArray,
   inShop,
@@ -25,6 +27,7 @@ import {
   restoreRevision,
   revisions,
   routines,
+  shopChanges,
   sql,
 } from '../src/index.ts'
 
@@ -168,6 +171,28 @@ await inShop(shop.id, async () => {
     check(
       'restoring a skill version puts its words back and keeps it off',
       row?.instructions === 'Old steps' && row.enabled === false,
+    )
+
+    // The Changes page lists the AI's change with its reason, and only the AI's when asked.
+    const aiOnly = await shopChanges(db, { actor: 'ai' })
+    const line = aiOnly.find((c) => c.itemId === routine.id && c.reason === 'Send it at 9 instead')
+    check(
+      'the Changes page lists the AI’s change with why, and only the AI’s when asked',
+      Boolean(line) && aiOnly.every((c) => c.actor === 'ai') && line?.what.join() === 'When',
+      JSON.stringify(line),
+    )
+
+    // A check's own made-and-deleted item leaves no history.
+    const since = new Date()
+    const [temp] = await db
+      .insert(playbooks)
+      .values({ name: 'Revisions check temp', trigger: 'Never', instructions: 'Temp' })
+      .returning({ id: playbooks.id })
+    if (temp) await db.delete(playbooks).where(eq(playbooks.id, temp.id))
+    await forgetTemporaryItems(db, since)
+    check(
+      'an item made and deleted by a test leaves no history',
+      (await listRevisions(db, 'skill', temp?.id ?? '')).length === 0,
     )
   } finally {
     const ids = Object.values(made).filter((id): id is string => Boolean(id))

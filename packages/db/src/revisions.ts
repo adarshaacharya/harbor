@@ -1,5 +1,5 @@
-import type { Revision, RevisionKind } from '@omni/shared'
-import { and, desc, eq, getTableColumns, max } from 'drizzle-orm'
+import { type Revision, type RevisionKind, revisionFieldName, type ShopChange } from '@omni/shared'
+import { and, desc, eq, getTableColumns, max, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { rebuildChunks } from './ai.ts'
 import { users } from './auth-schema.ts'
@@ -152,3 +152,125 @@ export async function restoreRevision(
 
 /** Shop-wide settings are named by the shop, so their history is found without knowing the id. */
 export const shopItemId = () => requireShopId()
+
+/** Kinds whose "made it" can be undone by deleting the item again (it stays in history, to bring back). */
+export const UNDO_CREATE: RevisionKind[] = ['routine', 'skill', 'knowledge', 'comment_rule']
+
+/** Deletes an item undone from the Changes page; the trigger keeps it as a delete version. */
+export async function removeRevisionItem(db: Db, kind: RevisionKind, itemId: string) {
+  const place = PLACES[kind]
+  const actor = currentActor()
+  await asActor({ kind: actor?.kind ?? 'system', reason: 'Undid making it' }, () =>
+    db.delete(place.table).where(eq(place.id, itemId)),
+  )
+}
+
+const ITEM_NAMES: Partial<Record<RevisionKind, string>> = { ai_settings: 'AI settings', shop: 'Shop settings' }
+
+const itemName = (kind: RevisionKind, itemId: string, snapshot: Record<string, unknown>) =>
+  ITEM_NAMES[kind] ??
+  String(snapshot.name ?? snapshot.title ?? snapshot.provider ?? snapshot.courier ?? itemId).slice(0, 80)
+
+/**
+ * The shop's changes for the Changes page, newest first: saved versions of settings (not the starting ones) and
+ * catalogue saves, each with who, what and why, and how to undo it if it's still the latest change to that item.
+ * `actor` keeps only the AI's (with the person's own AI app) or only people's.
+ */
+export async function shopChanges(
+  db: Db,
+  { actor, before, limit = 50 }: { actor?: 'ai' | 'owner'; before?: Date; limit?: number } = {},
+): Promise<ShopChange[]> {
+  const until = before ?? new Date(Date.now() + 60_000)
+  const { rows: versions } = await db.execute<{
+    id: string
+    kind: RevisionKind
+    item_id: string
+    version: number
+    snapshot: Record<string, unknown>
+    changed_keys: string[]
+    source: ShopChange['source']
+    actor: ShopChange['actor']
+    user_name: string | null
+    agent_key: string | null
+    reason: string | null
+    created_at: string
+    latest: boolean
+  }>(sql`
+    select r.id, r.kind, r.item_id, r.version, r.snapshot, r.changed_keys, r.source, r.actor, u.name as user_name,
+      r.agent_key, r.reason, r.created_at,
+      r.version = (select max(version) from revisions l where l.kind = r.kind and l.item_id = r.item_id) as latest
+    from revisions r left join users u on u.id = r.user_id
+    where r.source <> 'baseline' and r.created_at < ${until}
+      ${actor ? sql`and r.actor = ${actor}` : sql``}
+    order by r.created_at desc limit ${limit}`)
+  const { rows: batches } = await db.execute<{
+    batch_id: string
+    created_at: string
+    via: 'ask' | 'app'
+    user_name: string | null
+    reason: string | null
+    shown: { name: string; option?: string; field: string; from: string; to: string }[]
+    undone: boolean
+  }>(sql`
+    select c.batch_id, min(c.created_at) as created_at, min(c.via) as via, min(u.name) as user_name,
+      min(c.reason) as reason, jsonb_agg(c.shown order by c.created_at) as shown, bool_or(c.undone_by is not null) as undone
+    from change_log c left join users u on u.id = c.user_id
+    where c.via <> 'undo' and c.kind <> 'shop_page' and c.created_at < ${until}
+      ${actor === 'ai' ? sql`and c.via = 'ask'` : actor === 'owner' ? sql`and c.via = 'app'` : sql``}
+    group by c.batch_id order by min(c.created_at) desc limit ${limit}`)
+
+  const fromVersions: ShopChange[] = versions.map((r) => ({
+    id: r.id,
+    at: new Date(r.created_at).toISOString(),
+    actor: r.actor,
+    userName: r.user_name,
+    agentKey: r.agent_key,
+    kind: r.kind,
+    itemId: r.item_id,
+    item: itemName(r.kind, r.item_id, r.snapshot),
+    source: r.source,
+    what: [...new Set(r.changed_keys.map(revisionFieldName))],
+    reason: r.reason,
+    undo: r.latest && (r.source !== 'create' || UNDO_CREATE.includes(r.kind)) ? { revision: r.id } : null,
+    undone: false,
+  }))
+  const fromCatalogue: ShopChange[] = batches.map((b) => {
+    const names = [...new Set(b.shown.map((s) => s.name))]
+    return {
+      id: b.batch_id,
+      at: new Date(b.created_at).toISOString(),
+      actor: b.via === 'ask' ? 'ai' : 'owner',
+      userName: b.user_name,
+      agentKey: null,
+      kind: 'catalogue',
+      itemId: b.batch_id,
+      item: names.length === 1 ? (names[0] ?? '') : `${names.length} products`,
+      source: 'update',
+      what: b.shown.map((s) => `${s.option ? `${s.option}: ` : ''}${s.field} ${s.from} → ${s.to}`),
+      reason: b.reason,
+      undo: { batch: b.batch_id },
+      undone: b.undone,
+    }
+  })
+  return [...fromVersions, ...fromCatalogue].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
+}
+
+/**
+ * Forgets what a test or check did to settings since `since`, so it doesn't fill the shop's history: items it made
+ * and deleted again, and changes it put back exactly as they were. Anything else stays.
+ */
+export async function forgetTemporaryItems(db: Db, since: Date) {
+  await db.execute(sql`
+    with touched as (
+      select kind, item_id, max(version) as latest, min(version) as first from revisions
+      where created_at >= ${since} group by kind, item_id
+    ), gone as (
+      select t.kind, t.item_id from touched t
+      join revisions f on f.kind = t.kind and f.item_id = t.item_id and f.version = t.first
+      join revisions l on l.kind = t.kind and l.item_id = t.item_id and l.version = t.latest
+      left join revisions b on b.kind = t.kind and b.item_id = t.item_id and b.version = t.first - 1
+      where (f.source = 'create' and l.source = 'delete') or (b.id is not null and b.snapshot = l.snapshot)
+    )
+    delete from revisions r using gone g
+    where r.kind = g.kind and r.item_id = g.item_id and r.created_at >= ${since}`)
+}

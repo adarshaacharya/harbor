@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
 import { changeLog, products, productVariants, workspaceSettings } from './schema.ts'
+import { currentActor } from './tenant.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -97,6 +98,7 @@ export async function makeChanges(db: Db | Tx, changes: Change[], by: By) {
         },
         userId: by.userId,
         via: by.via,
+        reason: by.via === 'ask' ? (currentActor()?.reason?.slice(0, 500) ?? null) : null,
       })
 
     for (const change of changes) {
