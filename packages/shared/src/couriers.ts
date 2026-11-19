@@ -92,10 +92,19 @@ export const COURIER_INFO: Record<CourierId, CourierInfo> = {
 }
 
 /**
- * Where the delivery stands, the same words for every courier. `attempt_failed`: the courier tried and couldn't
- * deliver (not reachable, refused at the door, wrong address) but still has the parcel, so it can try again.
+ * Where the delivery stands, the same words for every courier. `out_for_delivery`: with the rider, arriving today.
+ * `attempt_failed`: the courier tried and couldn't deliver (not reachable, refused at the door, wrong address) but
+ * still has the parcel, so it can try again.
  */
-export const COURIER_STAGES = ['booked', 'moving', 'attempt_failed', 'delivered', 'returned', 'cancelled'] as const
+export const COURIER_STAGES = [
+  'booked',
+  'moving',
+  'out_for_delivery',
+  'attempt_failed',
+  'delivered',
+  'returned',
+  'cancelled',
+] as const
 export type CourierStage = (typeof COURIER_STAGES)[number]
 
 /** One courier as the settings page sees it: keys are never sent back, only whether they're saved. */

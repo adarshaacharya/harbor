@@ -122,10 +122,17 @@ const PathaoInfo = Schema.Struct({
 /** Access tokens by account, reused until shortly before they expire. */
 const pathaoTokens = new Map<string, { token: string; until: number }>()
 
-/** Pathao's statuses (its webhook list) in our words. */
+/**
+ * Pathao's statuses in our words. It writes them as webhook events ("order.delivery-failed"), slugs
+ * ("Delivery_Failed") or labels ("Delivery Failed") depending on where they come from, so all three read the same.
+ */
 export function pathaoStage(slug: string): CourierStage {
-  const s = slug.toLowerCase()
+  const s = slug
+    .toLowerCase()
+    .replace(/^order\./, '')
+    .replace(/[\s-]+/g, '_')
   if (s === 'delivered' || s === 'partial_delivery') return 'delivered'
+  if (s === 'assigned_for_delivery') return 'out_for_delivery'
   if (s === 'delivery_failed' || s === 'on_hold') return 'attempt_failed'
   if (s.includes('return')) return 'returned'
   if (s.includes('cancel')) return 'cancelled'
@@ -297,6 +304,7 @@ export function ncmStage(status: string): CourierStage {
   if (s.includes('return')) return 'returned'
   if (s.includes('cancel')) return 'cancelled'
   if (s.includes('pickup order created') || s === 'pending') return 'booked'
+  if (s === 'sent for delivery') return 'out_for_delivery'
   return 'moving'
 }
 
@@ -383,6 +391,7 @@ export function redxStage(status: string): CourierStage {
   if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
   // On hold with the rider: not reachable or put off; it goes out again.
   if (s === 'agent-hold') return 'attempt_failed'
+  if (s === 'delivery-in-progress') return 'out_for_delivery'
   if (s.includes('return')) return 'returned'
   if (s.includes('cancel')) return 'cancelled'
   if (s === 'pickup-pending' || s === 'ready-for-pickup') return 'booked'
@@ -463,6 +472,7 @@ export function shiprocketStage(status: string): CourierStage {
   if (s.includes('rto') || s.includes('return') || s.includes('reached_back')) return 'returned'
   // NDR: the attempt failed and Shiprocket still has it.
   if (s.includes('undelivered') || s.includes('issue_related_to_the_recipient')) return 'attempt_failed'
+  if (s.includes('out for delivery')) return 'out_for_delivery'
   if (s.includes('delivered')) return 'delivered'
   if (s.includes('cancel')) return 'cancelled'
   if (s.includes('awb assigned') || s.includes('pickup')) return 'booked'

@@ -91,6 +91,7 @@ const SHOP_EVENTS = {
   returned: 'order.returned',
   delivered: 'order.delivered',
   attempt_failed: 'order.attempt_failed',
+  out_for_delivery: 'order.out_for_delivery',
   customer_confirmed: 'order.customer_confirmed',
 } as const
 
@@ -632,6 +633,21 @@ export async function markAttemptFailed(db: Db, id: string, actor: OrderActor, r
     const why = reason.trim().slice(0, 300)
     await addEvent(tx, { orderId: id, kind: 'attempt_failed', ...actorOf(actor), detail: why })
     await addNote(tx, order.conversationId, `Order #${order.number} couldn’t be delivered yet: ${why} (${actor.name})`)
+    return order.id
+  })
+}
+
+/** The courier says a sent order is with the rider and arrives today, in its own words. History only, no note. */
+export async function markOutForDelivery(db: Db, id: string, actor: OrderActor, status: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['fulfilled'], 'marked out for delivery')
+    if (!order || order.deliveredAt || order.returnedAt) return undefined
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'out_for_delivery',
+      ...actorOf(actor),
+      detail: status.trim().slice(0, 300),
+    })
     return order.id
   })
 }

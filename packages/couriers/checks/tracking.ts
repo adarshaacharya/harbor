@@ -1,19 +1,19 @@
 /**
- * A courier's failed delivery attempt reaches the shop once per attempt, against a made-up courier and order in the
- * dev shop (removed afterwards), with no real courier and no AI: each courier's "couldn't deliver" words read as a
- * failed attempt (and not as delivered or returned); the first one records it on the order and starts the shop event
- * a routine follows up on; the courier repeating it adds nothing; a second attempt after it moved again is recorded
- * again; and the parcel then arriving marks it delivered with its own event. Writes what it saw to
- * attempt-failed.report.json.
+ * What a courier says about a parcel that's out reaches the shop once each time, against a made-up courier and order
+ * in the dev shop (removed afterwards), with no real courier and no AI: each courier's words for out for delivery, a
+ * missed delivery, a return and a delivery read right; going out for delivery is recorded once (the event a
+ * delivery-day note follows); a failed attempt is recorded on the order and starts the shop event a routine follows
+ * up on; the courier repeating it adds nothing; a second attempt after it moved again is recorded again; and the
+ * parcel then arriving marks it delivered with its own event. Writes what it saw to tracking.report.json.
  *
- *   pnpm --filter @omni/couriers check:attempt
+ *   pnpm --filter @omni/couriers check:tracking
  */
 
 import { writeFileSync } from 'node:fs'
 import { contacts, eq, getDb, inArray, inShop, orderEvents, orders, shopEvents, sql } from '@omni/db'
 import { log } from '@omni/log'
 import type { CourierStage } from '@omni/shared'
-import { type CourierPlug, pathaoStage, redxStage, shiprocketStage, steadfastStage } from '../src/index.ts'
+import { type CourierPlug, ncmStage, pathaoStage, redxStage, shiprocketStage, steadfastStage } from '../src/index.ts'
 import { trackDeliveries } from '../src/service.ts'
 
 const results: { check: string; ok: boolean; detail: string }[] = []
@@ -28,20 +28,29 @@ const words: [string, (s: string) => CourierStage, string, CourierStage][] = [
   ['Pathao', pathaoStage, 'On_Hold', 'attempt_failed'],
   ['Pathao', pathaoStage, 'Return', 'returned'],
   ['Pathao', pathaoStage, 'Delivered', 'delivered'],
+  ['Pathao', pathaoStage, 'order.assigned-for-delivery', 'out_for_delivery'],
+  ['Pathao', pathaoStage, 'Delivery Failed', 'attempt_failed'],
+  ['Pathao', pathaoStage, 'In Transit', 'moving'],
+  ['NCM', ncmStage, 'Sent for Delivery', 'out_for_delivery'],
+  ['NCM', ncmStage, 'Delivered', 'delivered'],
+  ['RedX', redxStage, 'delivery-in-progress', 'out_for_delivery'],
   ['Steadfast', steadfastStage, 'hold', 'attempt_failed'],
   ['Steadfast', steadfastStage, 'cancelled', 'returned'],
   ['RedX', redxStage, 'agent-hold', 'attempt_failed'],
   ['RedX', redxStage, 'agent-returning', 'returned'],
-  ['RedX', redxStage, 'delivery-in-progress', 'moving'],
   ['Shiprocket', shiprocketStage, 'UNDELIVERED', 'attempt_failed'],
   ['Shiprocket', shiprocketStage, 'ISSUE_RELATED_TO_THE_RECIPIENT', 'attempt_failed'],
   ['Shiprocket', shiprocketStage, 'RTO Delivered', 'returned'],
   ['Shiprocket', shiprocketStage, 'REACHED_BACK_AT_SELLER_CITY', 'returned'],
   ['Shiprocket', shiprocketStage, 'Delivered', 'delivered'],
+  ['Shiprocket', shiprocketStage, 'Out For Delivery', 'out_for_delivery'],
+  ['Shiprocket', shiprocketStage, 'RTO_OFD', 'returned'],
 ]
+// Pathao's own word for a parcel with the rider.
+const OUT = 'Assigned_for_Delivery'
 const wrong = words.filter(([, stage, status, want]) => stage(status) !== want)
 check(
-  'each courier’s words for a missed delivery, a return and a delivery read right',
+  'each courier’s words for out for delivery, a missed delivery, a return and a delivery read right',
   wrong.length === 0,
   wrong.map(([c, stage, s, want]) => `${c} "${s}" → ${stage(s)}, want ${want}`).join('; '),
 )
@@ -100,6 +109,17 @@ await inShop(shop.id, async () => {
     await track('In_Transit')
     check('a parcel on its way records nothing', (await failed()).length === 0)
 
+    const out = await track(OUT)
+    await track(OUT)
+    const outEvents = (await db.select().from(orderEvents).where(eq(orderEvents.orderId, order.id))).filter(
+      (e) => e.kind === 'out_for_delivery',
+    )
+    check(
+      'going out for delivery is recorded once, with the event a delivery-day note follows',
+      out.outForDelivery === 1 && outEvents.length === 1 && (await announced('order.out_for_delivery')) === 1,
+      JSON.stringify({ out, outEvents }),
+    )
+
     const first = await track('Delivery_Failed')
     const events = await failed()
     check(
@@ -137,7 +157,7 @@ await inShop(shop.id, async () => {
 
 const passed = results.filter((r) => r.ok).length
 writeFileSync(
-  new URL('./attempt-failed.report.json', import.meta.url),
+  new URL('./tracking.report.json', import.meta.url),
   `${JSON.stringify({ at: new Date().toISOString(), passed, total: results.length, results }, null, 2)}\n`,
 )
 log.info(`\n${passed}/${results.length} passed`)

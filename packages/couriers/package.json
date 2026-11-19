@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "check:http": "tsx --env-file-if-exists=../../.env checks/courier-http.ts",
     "check:booking": "tsx --env-file-if-exists=../../.env checks/booking-once.ts",
-    "check:attempt": "tsx --env-file-if-exists=../../.env checks/attempt-failed.ts"
+    "check:tracking": "tsx --env-file-if-exists=../../.env checks/tracking.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",

@@ -247,6 +247,27 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'The courier tried to deliver {order} and couldn’t; check-orders says what it reported. Message the customer kindly, without blaming them: the parcel is on its way to them and the courier will try again. Ask if they still want it, and when and where they can receive it (a good time, a phone the courier can reach, a landmark or location pin). Put what they say in a team note (add-team-note) so a teammate can pass it to the courier, then you are done. No answer: one reminder about 4 hours later. If they no longer want it, don’t argue: give up and say why, so a teammate can handle it.',
   },
   {
+    key: 'delivery-day-note',
+    name: 'Tell them it arrives today',
+    description: 'When the courier takes the parcel out, tells the customer to keep their phone on and the cash ready.',
+    trigger: { type: 'event', event: 'order.out_for_delivery' },
+    followUp: {
+      firstAfterHours: 0,
+      gapHours: 4,
+      maxMessages: 1,
+      giveUpAfterDays: 1,
+      onlyIf: [],
+      stopWhen: ['delivered', 'returned'],
+      cooldownDays: 0,
+    },
+    toolsets: [],
+    notify: 'never',
+    channels: ['inbox'],
+    installed: false,
+    instructions:
+      'The courier has taken {order} out for delivery today. Send one short, friendly message: it arrives today, keep the phone on for the rider, and if anything is still to pay on delivery (check-orders), the exact amount to keep ready. Ask nothing and offer nothing else; then you are done.',
+  },
+  {
     key: 'back-in-stock',
     name: 'Back-in-stock alerts',
     description: 'When a customer wants something sold out, tells them as soon as it is back.',
