@@ -92,6 +92,7 @@ const SHOP_EVENTS = {
   delivered: 'order.delivered',
   attempt_failed: 'order.attempt_failed',
   out_for_delivery: 'order.out_for_delivery',
+  late: 'order.late',
   customer_confirmed: 'order.customer_confirmed',
 } as const
 
@@ -648,6 +649,26 @@ export async function markOutForDelivery(db: Db, id: string, actor: OrderActor, 
       ...actorOf(actor),
       detail: status.trim().slice(0, 300),
     })
+    return order.id
+  })
+}
+
+/**
+ * A sent order is taking longer than the shop's parcels usually do (`usual`, e.g. "usually arrives in 3 days"): once
+ * per order, so the team can chase the courier and the customer hears before they worry.
+ */
+export async function markLate(db: Db, id: string, usual: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['fulfilled'], 'marked late')
+    if (!order || order.deliveredAt || order.returnedAt) return undefined
+    const [seen] = await tx
+      .select({ id: orderEvents.id })
+      .from(orderEvents)
+      .where(and(eq(orderEvents.orderId, id), eq(orderEvents.kind, 'late')))
+      .limit(1)
+    if (seen) return undefined
+    await addEvent(tx, { orderId: id, kind: 'late', actorType: 'system', detail: usual })
+    await addNote(tx, order.conversationId, `Order #${order.number} is taking longer than usual to arrive: ${usual}`)
     return order.id
   })
 }

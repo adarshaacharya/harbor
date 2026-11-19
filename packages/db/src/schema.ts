@@ -447,6 +447,7 @@ export const orderEventKindEnum = pgEnum('order_event_kind', [
   'customer_confirmed',
   'attempt_failed',
   'out_for_delivery',
+  'late',
 ])
 
 /**

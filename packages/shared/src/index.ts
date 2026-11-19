@@ -1461,6 +1461,7 @@ export const ORDER_EVENT_KINDS = [
   'customer_confirmed',
   'attempt_failed',
   'out_for_delivery',
+  'late',
 ] as const
 export type OrderEvent = {
   id: string
@@ -3210,6 +3211,7 @@ export const ROUTINE_EVENTS = {
   'order.customer_confirmed': 'A customer confirms their order in chat',
   'order.out_for_delivery': 'An order is out for delivery',
   'order.attempt_failed': 'The courier couldn’t deliver an order',
+  'order.late': 'An order takes longer than usual to arrive',
   'order.returned': 'An order comes back undelivered',
   'stock.low': 'A product runs low on stock',
   'stock.back': 'Something sold out is back in stock',
@@ -3266,6 +3268,7 @@ export const CUSTOMER_EVENTS = [
   'order.customer_confirmed',
   'order.out_for_delivery',
   'order.attempt_failed',
+  'order.late',
   'order.returned',
   'chat.quiet',
   'restock.requested',

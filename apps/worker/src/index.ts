@@ -20,6 +20,7 @@ import {
   broadcasts,
   catalogSources,
   conversations,
+  findAllLateDeliveries,
   getDb,
   inShop,
   messages,
@@ -179,9 +180,14 @@ const postStats = setInterval(
   () => void runAllPosts(db, 'stats').catch((err) => log.error('[posts]', err)),
   60 * 60_000,
 )
-// Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team.
+// Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team. Then any
+// parcel past the shop's usual delivery time is marked late, once.
 const deliveryCheck = setInterval(
-  () => void trackAllDeliveries(db).catch((err) => log.error('[couriers]', err)),
+  () =>
+    void trackAllDeliveries(db)
+      .catch((err) => log.error('[couriers]', err))
+      .then(() => findAllLateDeliveries(db))
+      .catch((err) => log.error('[orders] late parcels', err)),
   60 * 60_000,
 )
 

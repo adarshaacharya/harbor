@@ -16,7 +16,8 @@
     "check:phone": "tsx --env-file-if-exists=../../.env checks/phone.ts",
     "check:chat-limit": "tsx --env-file-if-exists=../../.env checks/chat-limit.ts",
     "check:skill-history": "tsx --env-file-if-exists=../../.env checks/skill-history.ts",
-    "check:cod": "tsx --env-file-if-exists=../../.env checks/cod-checks.ts"
+    "check:cod": "tsx --env-file-if-exists=../../.env checks/cod-checks.ts",
+    "check:late": "tsx --env-file-if-exists=../../.env checks/late.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",

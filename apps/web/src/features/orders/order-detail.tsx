@@ -68,6 +68,8 @@ function historySteps(order: OrderView): Step[] {
         return [{ key: e.id, time, text: `${first} confirmed the delivery details`, quote: e.quote }]
       case 'out_for_delivery':
         return [{ key: e.id, time, text: `Out for delivery${e.detail ? ` · ${e.detail}` : ''}` }]
+      case 'late':
+        return [{ key: e.id, time, text: `Running late${e.detail ? ` · ${e.detail}` : ''}` }]
       case 'attempt_failed':
         return [{ key: e.id, time, text: `Not delivered yet${e.detail ? ` · ${e.detail}` : ''}` }]
       case 'returned':

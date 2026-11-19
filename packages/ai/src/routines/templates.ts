@@ -268,6 +268,27 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'The courier has taken {order} out for delivery today. Send one short, friendly message: it arrives today, keep the phone on for the rider, and if anything is still to pay on delivery (check-orders), the exact amount to keep ready. Ask nothing and offer nothing else; then you are done.',
   },
   {
+    key: 'late-parcel',
+    name: 'Tell them a parcel is running late',
+    description: 'When a parcel takes longer than your usual delivery time, says sorry and that you’re on it.',
+    trigger: { type: 'event', event: 'order.late' },
+    followUp: {
+      firstAfterHours: 0,
+      gapHours: 20,
+      maxMessages: 1,
+      giveUpAfterDays: 2,
+      onlyIf: [],
+      stopWhen: ['delivered', 'returned'],
+      cooldownDays: 0,
+    },
+    toolsets: [],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: true,
+    instructions:
+      '{order} is taking longer than the shop’s parcels usually do. Send one short, kind message: sorry it’s taking longer, the team is checking with the courier, and the tracking link if check-orders has one. Don’t promise a day. If they say it already arrived, or anything else needs the team, put it in a team note (add-team-note); then you are done.',
+  },
+  {
     key: 'back-in-stock',
     name: 'Back-in-stock alerts',
     description: 'When a customer wants something sold out, tells them as soon as it is back.',
