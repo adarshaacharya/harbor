@@ -33,6 +33,13 @@ const words: [string, (s: string) => CourierStage, string, CourierStage][] = [
   ['Pathao', pathaoStage, 'In Transit', 'moving'],
   ['NCM', ncmStage, 'Sent for Delivery', 'out_for_delivery'],
   ['NCM', ncmStage, 'Delivered', 'delivered'],
+  ['NCM', ncmStage, 'RTV Delivered', 'returned'],
+  ['NCM', ncmStage, 'Returned to Warehouse', 'attempt_failed'],
+  ['NCM', ncmStage, 'Sent to Vendor', 'returned'],
+  ['NCM', ncmStage, 'Dispatched to RETURN ( TINKUNE)', 'returned'],
+  ['NCM', ncmStage, 'Sent for Pickup', 'booked'],
+  // A finished return reads plain "Delivered" on an order NCM marks as a return to the shop.
+  ['NCM', (s) => ncmStage(s, true), 'Delivered', 'returned'],
   ['RedX', redxStage, 'delivery-in-progress', 'out_for_delivery'],
   ['Steadfast', steadfastStage, 'hold', 'attempt_failed'],
   ['Steadfast', steadfastStage, 'cancelled', 'returned'],

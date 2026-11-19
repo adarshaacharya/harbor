@@ -296,15 +296,29 @@ export function steadfast(creds: SteadfastCredentials): CourierPlug {
 export type NcmCredentials = { token: string; pickupBranch: string }
 
 const NcmCreated = Schema.Struct({ orderid: Schema.Unknown })
-const NcmOrder = Schema.Struct({ last_delivery_status: Schema.optional(Schema.NullOr(Schema.String)) })
+const NcmOrder = Schema.Struct({
+  last_delivery_status: Schema.optional(Schema.NullOr(Schema.String)),
+  // Undocumented, but NCM's own plugin reads it: the order is a return to the shop. Sent as "True"/"False".
+  vendor_return: Schema.optional(Schema.Unknown),
+})
 
-export function ncmStage(status: string): CourierStage {
-  const s = status.toLowerCase()
-  if (s.includes('delivered') && !s.includes('undelivered')) return 'delivered'
-  if (s.includes('return')) return 'returned'
+/**
+ * NCM's statuses (no public list: its webhook guide and production reports). A return reads "RTV Delivered", or
+ * plain "Delivered" on an order that is a return to the shop (`vendorReturn`); "Returned to Warehouse" is NCM holding
+ * a parcel it couldn't deliver, which it can still send out again.
+ */
+export function ncmStage(status: string, vendorReturn = false): CourierStage {
+  const s = status.toLowerCase().replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (s === 'rtv delivered') return 'returned'
+  if (s === 'delivered') return vendorReturn ? 'returned' : 'delivered'
   if (s.includes('cancel')) return 'cancelled'
-  if (s.includes('pickup order created') || s === 'pending') return 'booked'
-  if (s === 'sent for delivery') return 'out_for_delivery'
+  if (s === 'returned to warehouse' || s === 'delivery attempted') return 'attempt_failed'
+  // On its way back to the shop: nothing left to deliver.
+  if (s === 'order marked return' || s.endsWith('to vendor') || /^(dispatched to|arrived at) return\b/.test(s))
+    return 'returned'
+  if (s === 'sent for delivery' || s === 'out for delivery') return 'out_for_delivery'
+  if (['pickup order created', 'drop off order created', 'order created', 'sent for pickup', 'pending'].includes(s))
+    return 'booked'
   return 'moving'
 }
 
@@ -364,7 +378,7 @@ export function ncm(creds: NcmCredentials, test: boolean): CourierPlug {
       const request = auth(HttpClientRequest.get(`${base}/api/v1/order?id=${encodeURIComponent(trackingNumber)}`))
       const body = await runCourier(call('Nepal Can Move', request, NcmOrder).pipe(retryCall('safe')))
       const status = body.last_delivery_status ?? 'Pickup Order Created'
-      return { status, stage: ncmStage(status) }
+      return { status, stage: ncmStage(status, String(body.vendor_return).toLowerCase() === 'true') }
     },
     async areas() {
       const request = auth(HttpClientRequest.get(`${base}/api/v2/branches`))
@@ -468,8 +482,10 @@ const shiprocketTokens = new Map<string, { token: string; until: number }>()
 
 export function shiprocketStage(status: string): CourierStage {
   const s = status.toLowerCase()
-  // "RTO Delivered" is the parcel back at the shop: a return, so it's checked before delivered.
-  if (s.includes('rto') || s.includes('return') || s.includes('reached_back')) return 'returned'
+  // RTO (return to origin, after delivery failed) is checked before delivered: "RTO Delivered" is the parcel back at
+  // the shop. A customer's own return is a separate Shiprocket order with its own AWB, so its "Return …" statuses
+  // never reach this shipment's tracking.
+  if (s.includes('rto') || s.includes('reached_back')) return 'returned'
   // NDR: the attempt failed and Shiprocket still has it.
   if (s.includes('undelivered') || s.includes('issue_related_to_the_recipient')) return 'attempt_failed'
   if (s.includes('out for delivery')) return 'out_for_delivery'
