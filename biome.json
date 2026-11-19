@@ -37,9 +37,14 @@
     }
   },
   "linter": {
-    "enabled": true
+    "enabled": true,
+    "domains": { "playwright": "none" }
   },
   "overrides": [
+    {
+      "includes": ["apps/web/e2e/**"],
+      "linter": { "domains": { "playwright": "recommended" } }
+    },
     {
       "includes": ["apps/web/src/assets/**", "apps/web/src/components/**"],
       "linter": {

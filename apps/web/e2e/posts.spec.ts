@@ -1,0 +1,125 @@
+import { expect, type Page, test } from '@playwright/test'
+
+/**
+ * The Posts section end to end on the sample data (packages/posts/scripts/demo.ts): the week and month calendar,
+ * dragging an idea onto a time, the posts list and its filters, the composer's rewrite options, Insights with what
+ * worked, and the accounts. AI answers are given by the test.
+ */
+
+const FINDINGS = {
+  findings: [
+    { text: 'Draping reels got 2× the likes of photo posts.', ask: 'Draft a draping reel for Friday 6 PM' },
+    { text: 'Thursday 6 PM got 451 likes per post.', ask: 'Schedule the next post for Thursday 6 PM' },
+  ],
+}
+
+async function answerAi(page: Page) {
+  await page.route('**/api/posts/insights/findings*', (route) => route.fulfill({ json: FINDINGS }))
+  await page.route('**/api/posts/rewrite', async (route) => {
+    const body = route.request().postDataJSON() as { text: string; mode: string }
+    await route.fulfill({ json: { text: `${body.mode === 'shorter' ? 'Short:' : 'New:'} ${body.text.slice(0, 20)}` } })
+  })
+}
+
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+test.beforeEach(async ({ page }) => {
+  await answerAi(page)
+})
+
+test('the calendar shows the week by hour, and the month', async ({ page }) => {
+  await page.goto('/posts')
+  await expect(page.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByText('Your best times')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'No date' })).toContainText('Draping reels got the most likes')
+  await expect(page.locator('[data-slot]').first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('week.png') })
+
+  await page.getByRole('button', { name: 'month', exact: true }).click()
+  await expect(page).toHaveURL(/view=month/)
+  await expect(page.getByText('Needs your OK').first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('month.png') })
+})
+
+test('an idea dragged onto a time gets that time', async ({ page, request }) => {
+  const nextMonday = new Date()
+  nextMonday.setDate(nextMonday.getDate() + ((8 - nextMonday.getDay()) % 7 || 7))
+  await page.goto(`/posts?date=${iso(nextMonday)}`)
+  const idea = page.getByRole('button', { name: /Draping reels got the most likes/ })
+  const slot = page.locator(`[data-slot="${iso(nextMonday)}T10"]`)
+  await slot.scrollIntoViewIfNeeded()
+  const from = await idea.boundingBox()
+  const to = await slot.boundingBox()
+  if (!from || !to) throw new Error('The idea or the slot isn’t on screen')
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2, { steps: 4 })
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
+  await page.mouse.up()
+  await expect(page.getByText(/Moved to .* 10:00 AM/)).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('dragged.png') })
+
+  const { posts } = (await (await request.get('/api/posts')).json()) as {
+    posts: { caption: string; scheduledAt: string | null; status: string }[]
+  }
+  const moved = posts.find((p) => p.caption.startsWith('Draping reels got the most likes'))
+  expect(moved?.status).toBe('draft')
+  expect(new Date(moved?.scheduledAt ?? 0).getHours()).toBe(10)
+})
+
+test('posts are grouped by what they need, and an AI post opens to approve', async ({ page }) => {
+  await page.goto('/posts?tab=posts')
+  const waiting = page.getByRole('tab', { name: /Needs your OK/ })
+  await expect(waiting).toHaveAttribute('aria-selected', 'true')
+  await expect(waiting).toContainText('2')
+  await expect(page.getByRole('tab', { name: /Failed/ })).toContainText('1')
+  await page.screenshot({ path: test.info().outputPath('needs-ok.png') })
+
+  await page.getByRole('button', { name: /Weekend offer: free delivery/ }).click()
+  await expect(page.getByRole('button', { name: /^Approve/ })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('approve.png') })
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('tab', { name: /Posted/ }).click()
+  await expect(page.getByRole('list').getByRole('button').first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('posted.png') })
+})
+
+test('rewrite options change the words, and Undo puts them back', async ({ page }) => {
+  await page.goto('/posts?tab=posts&filter=drafts')
+  await page.getByRole('button', { name: /Customers keep asking for kids/ }).click()
+  const words = page.getByRole('textbox').filter({ hasText: /Customers keep asking/ })
+  await expect(words).toBeVisible()
+  await page.getByRole('button', { name: 'Shorter' }).click()
+  await expect(page.getByRole('textbox').filter({ hasText: /^Short:/ })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('rewritten.png') })
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('textbox').filter({ hasText: /Customers keep asking/ })).toBeVisible()
+})
+
+test('insights show totals, charts and what worked, and a finding goes to the AI', async ({ page }) => {
+  await page.goto('/posts?tab=insights')
+  for (const label of ['Posts', 'Followers', 'Likes', 'Comments', 'Views', 'Sales from posts'])
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('figure', { name: /Likes per day/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Best times to post' })).toBeVisible()
+  await expect(page.getByText('Draping reels got 2× the likes of photo posts.')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('insights.png'), fullPage: true })
+
+  await page.getByRole('button', { name: '30 days' }).click()
+  await expect(page).toHaveURL(/range=30d/)
+  await expect(page.getByRole('heading', { name: 'Top posts' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Draft a draping reel for Friday 6 PM' }).click()
+  await expect(page.getByRole('textbox').filter({ hasText: 'Draft a draping reel for Friday 6 PM' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('asked.png') })
+})
+
+test('accounts say which are ready and what to fix', async ({ page }) => {
+  await page.goto('/posts?tab=accounts')
+  await expect(page.getByText('Kurta House News')).toBeVisible()
+  await expect(page.getByText('Ready').first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Set up the bot' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('accounts.png') })
+})

@@ -18,3 +18,8 @@ dist
 .agents/skills/design-taste-frontend/
 .claude/skills/design-taste-frontend
 *.report.json
+
+# Browser test output (the report is the record of a run, not source)
+apps/web/e2e/.auth/
+apps/web/e2e/results/
+apps/web/e2e/report/

@@ -1,0 +1,24 @@
+import { execSync } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { chromium, type FullConfig } from '@playwright/test'
+
+const root = new URL('../../..', import.meta.url).pathname
+const run = (dir: string, script: string) =>
+  execSync(`npx tsx --env-file=${root}.env ${script}`, { cwd: `${root}${dir}`, stdio: 'inherit' })
+
+/** Sample posting data and the test owner, then one sign-in kept for every test. */
+export default async function setup(config: FullConfig) {
+  run('packages/posts', 'scripts/demo.ts')
+  run('apps/server', 'scripts/e2e-owner.ts')
+  const baseURL = config.projects[0]?.use.baseURL ?? 'http://localhost:5173'
+  mkdirSync(new URL('./.auth', import.meta.url), { recursive: true })
+  const browser = await chromium.launch()
+  const page = await browser.newPage({ baseURL })
+  await page.goto('/sign-in')
+  await page.getByLabel('Email').fill('e2e-owner@omni.test')
+  await page.getByLabel('Password').fill(process.env.E2E_PASSWORD ?? 'e2e-owner-local-only')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'), { timeout: 20_000 })
+  await page.context().storageState({ path: new URL('./.auth/owner.json', import.meta.url).pathname })
+  await browser.close()
+}

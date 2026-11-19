@@ -341,6 +341,7 @@ function HourSlot({
   return (
     <div
       ref={setNodeRef}
+      data-slot={format(when, "yyyy-MM-dd'T'HH")}
       className={cn(
         'group/slot relative border-t border-border/60',
         best && !past && 'bg-primary/[0.06]',
