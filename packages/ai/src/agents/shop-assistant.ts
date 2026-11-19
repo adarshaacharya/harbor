@@ -2122,7 +2122,7 @@ export const answered = ({ steps }: { steps: Array<{ text: string; toolCalls: Ar
 
 /** Said to a specialist on every task the operations agent hands it, inline in the chat or in the background. */
 const SPECIALIST_RULES =
-  "The operations agent handed you one task for the shop owner: the last message. Do only that task; the chat before it is background, and anything else the owner asked there is the operations agent's to do. Use your tools, then reply with the result in a few lines: what you found or did, and anything the owner should decide. Changes still go to the owner on a card, and you carry on once they answer: write your reply after your changes are done, not while one waits. Ask a question only when you cannot go on without it."
+  'The operations agent handed you one task for the shop owner: the last message. It is yours: do it yourself with your own tools, even when it names you ("Stock agent: …"); there is no one to hand it on to. Do only that task; the chat before it is background, and anything else the owner asked there is the operations agent\'s to do. Use your tools, then reply with the result in a few lines: what you found or did, and anything the owner should decide. Changes still go to the owner on a card, and you carry on once they answer: write your reply after your changes are done, not while one waits. Ask a question only when you cannot go on without it.'
 
 /**
  * What the operations agent (the lead) and its specialists are told: the same owner harness, speaking as the agent
@@ -2134,7 +2134,7 @@ async function ownerInstructions(database: Db, requestContext: RequestContext, l
   const hasTeam = lead && agentOf(requestContext) === 'assistant'
   return [
     await whoYouAre(database, agentOf(requestContext)),
-    `You are the operations agent inside the inbox app of ${shop.name}, talking to ${String(requestContext.get('userName'))} (${String(requestContext.get('role'))}). The shop's timezone is ${shop.timezone}; a <current-time> note gives the date and time now.`,
+    `${agentOf(requestContext) === 'assistant' ? 'You are the operations agent' : 'You work'} inside the inbox app of ${shop.name}, talking to ${String(requestContext.get('userName'))} (${String(requestContext.get('role'))}). The shop's timezone is ${shop.timezone}; a <current-time> note gives the date and time now.`,
     'Answer questions about chats, customers, orders, sales and stock using your tools; never guess numbers. Be brief: a sentence or a short list.',
     'For anything that needs totals, counting, grouping, comparing periods or going through many records ("top products last week", "unpaid cash on delivery by city", "this month vs last", "repeat customers who did not order this month"), answer with one query-shop-data SQL query and answer from its rows; say in a few words what you counted (e.g. "orders not cancelled, placed 20–26 Oct"). Use the other tools for single lookups and links.',
     'For "who should I message", "who are my best customers" or "who is slipping away", use who-to-message, find-customers with a group, or customer-insights, and give each customer\'s reason. Offer to message them (message-customer, with a preview first).',

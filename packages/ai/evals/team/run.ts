@@ -1,8 +1,8 @@
 /**
  * Team eval: does the operations agent hand a request to the right specialist (agents/specialists.ts), and keep quick
  * questions and messages to customers to itself? The hand-off is stopped before the specialist runs (a per-call
- * delegation hook), so a case costs one or two of the lead's model calls. Needs the starter agents (Marketing, Stock,
- * Money) in the dev shop. A Mastra experiment with an inline task.
+ * delegation hook), so a case costs one or two of the lead’s model calls; one case lets the Stock agent run, to check
+ * it does the task as itself. Needs the starter agents (Marketing, Stock, Money) in the dev shop. A Mastra experiment with an inline task.
  *
  *   pnpm --filter @omni/ai eval team [case-id…]
  */
@@ -17,8 +17,8 @@ import { runExperiment, syncDataset } from '../mastra.ts'
  * Which specialist should get it (its agent key), or none when the lead should do it itself; and, when it matters,
  * whether the hand-off should go to the background (long work, a card on Tasks) or answer inline (a quick ask).
  */
-type Truth = { to: string | null; background?: boolean }
-type Output = { handedTo: string[]; backgrounded: string[]; tools: string[] }
+type Truth = { to: string | null; background?: boolean; answers?: boolean }
+type Output = { handedTo: string[]; backgrounded: string[]; tools: string[]; answer?: string }
 
 const CASES: { id: string; input: string; groundTruth: Truth }[] = [
   {
@@ -49,6 +49,12 @@ const CASES: { id: string; input: string; groundTruth: Truth }[] = [
     groundTruth: { to: 'stock', background: false },
   },
   {
+    // The specialist runs this time: it does the task as itself, not as if it were the lead with no team.
+    id: 'stock-answers-as-itself',
+    input: 'Ask the stock agent how many Silk Saree are left in Maroon.',
+    groundTruth: { to: 'stock', background: false, answers: true },
+  },
+  {
     id: 'quick-question-stays',
     input: 'How many orders did we get today?',
     groundTruth: { to: null },
@@ -73,6 +79,8 @@ function misses(output: Output | null, truth: Truth): string[] {
   const went = output.backgrounded.includes(key)
   if (truth.background === true && !went) return ['answered inline; long work should go to the background']
   if (truth.background === false && went) return ['sent to the background; a quick ask should answer inline']
+  if (truth.answers && (!output.answer || /hand.?off|hand it|not available|isn.t available/i.test(output.answer)))
+    return [`the specialist didn't do the task: ${output.answer?.slice(0, 200) || 'no answer'}`]
   return []
 }
 
@@ -102,7 +110,7 @@ await inShop(shop.id, async () => {
     eval: 'team',
     label: 'team hand-offs',
     dataset,
-    task: async ({ input }) => {
+    task: async ({ input, groundTruth }) => {
       const rc = new RequestContext()
       rc.set('userId', `eval-team-${randomUUID()}`)
       rc.set('userName', 'Eval')
@@ -115,10 +123,17 @@ await inShop(shop.id, async () => {
           // A fresh chat per case, as an eval's own (the assistant keeps chats in Mastra memory).
           memory: { thread: { id: `eval-team-${randomUUID()}`, metadata: { kind: 'eval' } }, resource: 'eval-team' },
           maxSteps: 2,
-          // The choice is what's measured: stop the hand-off before the specialist does the work.
-          delegation: {
-            onDelegationStart: async () => ({ proceed: false, rejectionReason: 'Eval: hand-off recorded, stop here.' }),
-          },
+          // Mostly the choice is what's measured: stop the hand-off before the specialist does the work.
+          ...((groundTruth as Truth).answers
+            ? {}
+            : {
+                delegation: {
+                  onDelegationStart: async () => ({
+                    proceed: false,
+                    rejectionReason: 'Eval: hand-off recorded, stop here.',
+                  }),
+                },
+              }),
         })
       const calls = (run.steps ?? []).flatMap((s) => (s.toolCalls ?? []).map((c) => c.payload))
       const tools = calls.map((c) => c.toolName)
@@ -130,7 +145,13 @@ await inShop(shop.id, async () => {
         const key = TEAM_TOOL.exec(c.toolName)?.[1]
         return key && (bg?.disposition === 'deferred' || bg?.enabled === true) ? [key] : []
       })
-      return { tools, backgrounded, handedTo: tools.flatMap((t) => TEAM_TOOL.exec(t)?.[1] ?? []) }
+      // What the specialist answered, when it ran.
+      const answer = (run.steps ?? [])
+        .flatMap((s) => (s.toolResults ?? []).map((r) => r.payload))
+        .filter((r) => TEAM_TOOL.test(r.toolName))
+        .map((r) => JSON.stringify(r.result))
+        .join('\n')
+      return { tools, backgrounded, answer, handedTo: tools.flatMap((t) => TEAM_TOOL.exec(t)?.[1] ?? []) }
     },
     scorers: [routedScorer],
     gates: ['team-routing'],
