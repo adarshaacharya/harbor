@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { createTestChat, listTestChats, runRoutine, runTestChats, runTestChatsWith, tryLearning } from '@omni/ai'
 import {
   and,
+  asActor,
   clearAiSettingsCache,
   type Db,
   desc,
@@ -139,50 +140,54 @@ export function learningRoutes({ db }: { db: Db }) {
     if (!item) return c.json({ error: 'Already decided' }, 409)
     const { title, trigger, content, saveAs } = c.req.valid('json')
     const decided = { status: 'approved' as const, decidedByUserId: c.get('user').id, decidedAt: new Date() }
-    if (item.kind === 'retire') {
-      // Turned off, not deleted: it can be turned back on in Skills.
-      if (item.playbookId)
-        await db
-          .update(playbooks)
-          .set({ enabled: false, updatedAt: new Date() })
-          .where(eq(playbooks.id, item.playbookId))
-      await db.update(learnings).set(decided).where(eq(learnings.id, item.id))
-    } else if (item.kind === 'skill' || (item.kind === 'gap' && saveAs === 'skill')) {
-      if (!trigger) return c.json({ error: 'Say when the skill applies' }, 400)
-      // A suggestion for a skill the shop has changes that skill (its old words stay in its history, to undo).
-      const [playbook] = item.playbookId
-        ? await db
+    const asSkill = item.kind === 'skill' || (item.kind === 'gap' && saveAs === 'skill')
+    if (asSkill && !trigger) return c.json({ error: 'Say when the skill applies' }, 400)
+    // The AI wrote it and the owner approved it: its versions say so, with the suggestion as the reason.
+    await asActor({ kind: 'ai', agentKey: 'learning', reason: `Suggestion approved: ${item.title}` }, async () => {
+      if (item.kind === 'retire') {
+        // Turned off, not deleted: it can be turned back on in Skills.
+        if (item.playbookId)
+          await db
             .update(playbooks)
-            .set({ trigger, instructions: content, source: 'ai', updatedAt: new Date() })
+            .set({ enabled: false, updatedAt: new Date() })
             .where(eq(playbooks.id, item.playbookId))
-            .returning({ id: playbooks.id })
-        : await db
-            .insert(playbooks)
-            .values({ name: title.slice(0, 80), trigger, instructions: content, source: 'ai', enabled: true })
-            .returning({ id: playbooks.id })
-      await db
-        .update(learnings)
-        .set({ ...decided, playbookId: playbook?.id })
-        .where(eq(learnings.id, item.id))
-    } else {
-      // A gap is approved with the team's answer: the question is the title, the answer the knowledge. A suggestion
-      // for knowledge the shop has changes that knowledge instead.
-      const [source] = item.knowledgeSourceId
-        ? await db
-            .update(knowledgeSources)
-            .set({ title, content, updatedAt: new Date() })
-            .where(eq(knowledgeSources.id, item.knowledgeSourceId))
-            .returning()
-        : await db
-            .insert(knowledgeSources)
-            .values({ kind: 'text', title, content, createdByUserId: c.get('user').id })
-            .returning()
-      if (source) await rebuildChunks(db, source.id, content, title)
-      await db
-        .update(learnings)
-        .set({ ...decided, knowledgeSourceId: source?.id })
-        .where(eq(learnings.id, item.id))
-    }
+        await db.update(learnings).set(decided).where(eq(learnings.id, item.id))
+      } else if (asSkill && trigger) {
+        // A suggestion for a skill the shop has changes that skill (its old words stay in its history, to undo).
+        const [playbook] = item.playbookId
+          ? await db
+              .update(playbooks)
+              .set({ trigger, instructions: content, source: 'ai', updatedAt: new Date() })
+              .where(eq(playbooks.id, item.playbookId))
+              .returning({ id: playbooks.id })
+          : await db
+              .insert(playbooks)
+              .values({ name: title.slice(0, 80), trigger, instructions: content, source: 'ai', enabled: true })
+              .returning({ id: playbooks.id })
+        await db
+          .update(learnings)
+          .set({ ...decided, playbookId: playbook?.id })
+          .where(eq(learnings.id, item.id))
+      } else {
+        // A gap is approved with the team's answer: the question is the title, the answer the knowledge. A suggestion
+        // for knowledge the shop has changes that knowledge instead.
+        const [source] = item.knowledgeSourceId
+          ? await db
+              .update(knowledgeSources)
+              .set({ title, content, updatedAt: new Date() })
+              .where(eq(knowledgeSources.id, item.knowledgeSourceId))
+              .returning()
+          : await db
+              .insert(knowledgeSources)
+              .values({ kind: 'text', title, content, createdByUserId: c.get('user').id })
+              .returning()
+        if (source) await rebuildChunks(db, source.id, content, title)
+        await db
+          .update(learnings)
+          .set({ ...decided, knowledgeSourceId: source?.id })
+          .where(eq(learnings.id, item.id))
+      }
+    })
     clearAiSettingsCache()
     return c.json({ ok: true })
   })

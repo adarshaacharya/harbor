@@ -5,7 +5,7 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { recoverAssistantRuns, setJobQueue, stopAi, watchInterruptedJobs } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
-import { getDb, inShop, listShops, migrateDb } from '@omni/db'
+import { asActor, getDb, inShop, listShops, migrateDb } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
 import { log } from '@omni/log'
 import { QUEUE_POLICIES, QUEUES } from '@omni/shared'
@@ -202,7 +202,8 @@ const requireSession = createMiddleware<AuthEnv>(async (c, next) => {
     return c.json({ error: 'You are not in any shop yet', code: 'NO_SHOP' }, 403)
   }
   c.set('shop', shop)
-  await inShop(shop.id, () => next())
+  // What they change is saved as theirs; an AI change they approve here stays the AI's, with them as approver.
+  await inShop(shop.id, () => asActor({ kind: 'owner', userId: user.id }, () => next()))
 })
 app.use('/api/*', requireSession)
 app.use('/ws', requireSession)

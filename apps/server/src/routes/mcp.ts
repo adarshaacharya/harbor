@@ -7,6 +7,7 @@ import { runAsMcpCaller, shopMcpServer } from '@omni/ai'
 import {
   and,
   apiTokens,
+  asActor,
   type Db,
   desc,
   eq,
@@ -92,12 +93,15 @@ export function mcpEndpoint({ db }: { db: Db }) {
       }
       await inShop(shop.id, () =>
         runAsMcpCaller(caller, () =>
-          shopMcpServer().startHTTP({
-            url: new URL(c.req.url),
-            httpPath: '/mcp',
-            req: c.env.incoming,
-            res: c.env.outgoing,
-          }),
+          // Changes come from the person's own AI app (Claude, ChatGPT), on their behalf.
+          asActor({ kind: 'ai', agentKey: 'mcp', userId: caller.userId }, () =>
+            shopMcpServer().startHTTP({
+              url: new URL(c.req.url),
+              httpPath: '/mcp',
+              req: c.env.incoming,
+              res: c.env.outgoing,
+            }),
+          ),
         ),
       )
       return RESPONSE_ALREADY_SENT
@@ -123,12 +127,14 @@ export function mcpEndpoint({ db }: { db: Db }) {
     const caller = { userId: row.userId, userName: person.name, role: shop.role, scope: row.scope }
     await inShop(row.shopId, () =>
       runAsMcpCaller(caller, () =>
-        shopMcpServer().startHTTP({
-          url: new URL(c.req.url),
-          httpPath: '/mcp',
-          req: c.env.incoming,
-          res: c.env.outgoing,
-        }),
+        asActor({ kind: 'ai', agentKey: 'mcp', userId: caller.userId }, () =>
+          shopMcpServer().startHTTP({
+            url: new URL(c.req.url),
+            httpPath: '/mcp',
+            req: c.env.incoming,
+            res: c.env.outgoing,
+          }),
+        ),
       ),
     )
     return RESPONSE_ALREADY_SENT

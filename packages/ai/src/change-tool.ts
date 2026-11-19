@@ -1,4 +1,5 @@
 import { createTool, type ToolStream } from '@mastra/core/tools'
+import { asActor } from '@omni/db'
 import type { ApprovalCard } from '@omni/shared'
 import type { z } from 'zod'
 
@@ -8,7 +9,7 @@ export type ChangeCheck = { card: ApprovalCard } | { error: string }
 type Ctx = {
   requestContext?: { get(key: string): unknown }
   writer?: ToolStream
-  agent?: { toolCallId: string }
+  agent?: { toolCallId: string; threadId?: string }
   /** Set by a plan, so all its steps' changes are one batch to undo. */
   changeBatch?: string
 }
@@ -46,7 +47,25 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
         },
       },
     },
-    execute: (input, context) => spec.execute(input as In, context),
+    // Saved versions say the AI made it, where (the chat thread or routine), and why: the card the owner approved.
+    execute: async (input, context) => {
+      const checked = await spec.check(input as In).catch(() => undefined)
+      const get = (key: string) => {
+        const value = context.requestContext?.get(key)
+        return typeof value === 'string' ? value : undefined
+      }
+      return asActor(
+        {
+          kind: 'ai',
+          agentKey: get('agentKey'),
+          threadId: context.agent?.threadId,
+          routineId: get('routineId'),
+          conversationId: get('conversationId'),
+          reason: checked && 'card' in checked ? checked.card.title : undefined,
+        },
+        () => spec.execute(input as In, context),
+      )
+    },
   })
   // `run` makes the change without asking again: only for a plan the owner approved as a whole (plan-changes).
   return Object.assign(tool, { check: spec.check, run: spec.execute, schema: spec.inputSchema })

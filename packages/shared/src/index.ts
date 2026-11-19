@@ -2593,6 +2593,64 @@ export type PlaybookVersion = {
   current: boolean
 }
 
+/**
+ * What keeps saved versions (revisions): the things that decide how the shop runs. Each maps to one table with a
+ * trigger that saves a version on every change.
+ */
+export const REVISION_KINDS = [
+  'routine',
+  'skill',
+  'knowledge',
+  'agent',
+  'ai_settings',
+  'shop',
+  'payment_method',
+  'payment_provider',
+  'courier',
+  'tool',
+  'connector',
+  'comment_rule',
+] as const
+export type RevisionKind = (typeof REVISION_KINDS)[number]
+/** baseline: the item as it stood when versions started being kept. */
+export type RevisionSource = 'baseline' | 'create' | 'update' | 'delete' | 'restore'
+/** owner: a person saved it; ai: the AI wrote it (a person may have approved it); system: the app did (a template, an auto-pause). */
+export type RevisionActorKind = 'owner' | 'ai' | 'system'
+
+/** Who is changing the shop right now, carried to the database so every saved version says who and why. */
+export type RevisionActor = {
+  kind: RevisionActorKind
+  userId?: string
+  agentKey?: string
+  threadId?: string
+  conversationId?: string
+  routineId?: string
+  reason?: string
+  /** Set while restoring: the version being brought back. */
+  restoredFrom?: string
+}
+
+/** One saved version of something that decides how the shop runs, newest first in a history. */
+export type Revision = {
+  id: string
+  kind: RevisionKind
+  itemId: string
+  version: number
+  /** The item's settings as saved (database column names), without secrets. */
+  snapshot: Record<string, unknown>
+  changedKeys: string[]
+  source: RevisionSource
+  actor: RevisionActorKind
+  /** The person who saved or approved it. */
+  userName: string | null
+  agentKey: string | null
+  reason: string | null
+  restoredFrom: string | null
+  createdAt: string
+  /** The version in use now (none when the item was deleted). */
+  current: boolean
+}
+
 /** A saved version of a typed knowledge entry, newest first; `current` is the one in use. */
 export type KnowledgeVersion = {
   id: string

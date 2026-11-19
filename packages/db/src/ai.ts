@@ -1,7 +1,8 @@
 import { type KnowledgeVersion, ONE_KEY_GATEWAYS } from '@omni/shared'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { type AiEachSetup, aiSettings, knowledgeChunks, knowledgeSources, knowledgeVersions } from './schema.ts'
+import { restoreRevision } from './revisions.ts'
+import { type AiEachSetup, aiSettings, knowledgeChunks, knowledgeSources, revisions } from './schema.ts'
 import { requireShopId } from './tenant.ts'
 
 // --- Settings ------------------------------------------------------------------------------------
@@ -254,35 +255,39 @@ export async function knowledgeForPrompt(
   return { inline: null, titles: sources.map((s) => s.title) }
 }
 
-/** A typed knowledge entry's saved versions, newest first. */
+/** A typed knowledge entry's saved versions of its words, newest first (turning it on or off isn't listed). */
 export async function knowledgeHistory(db: Db, sourceId: string): Promise<KnowledgeVersion[]> {
   const rows = await db
-    .select()
-    .from(knowledgeVersions)
-    .where(eq(knowledgeVersions.sourceId, sourceId))
-    .orderBy(desc(knowledgeVersions.createdAt))
+    .select({ id: revisions.id, snapshot: revisions.snapshot, createdAt: revisions.createdAt })
+    .from(revisions)
+    .where(
+      and(
+        eq(revisions.kind, 'knowledge'),
+        eq(revisions.itemId, sourceId),
+        sql`${revisions.source} <> 'delete'`,
+        sql`(cardinality(${revisions.changedKeys}) = 0 or ${revisions.changedKeys} && array['title', 'content'])`,
+      ),
+    )
+    .orderBy(desc(revisions.version))
     .limit(50)
   return rows.map((r, i) => ({
     id: r.id,
-    title: r.title,
-    content: r.content,
+    title: String(r.snapshot.title ?? ''),
+    content: String(r.snapshot.content ?? ''),
     createdAt: r.createdAt.toISOString(),
     current: i === 0,
   }))
 }
 
 /**
- * Puts an earlier version's words back and re-indexes them for search; the database keeps that as the newest
- * version, so a restore can be undone too.
+ * Puts an earlier version's words back (re-indexed for search); it is saved as the newest version, so a restore can
+ * be undone too.
  */
 export async function restoreKnowledgeVersion(db: Db, sourceId: string, versionId: string) {
-  const [version] = await db.select().from(knowledgeVersions).where(eq(knowledgeVersions.id, versionId))
-  if (!version || version.sourceId !== sourceId) return undefined
-  const [row] = await db
-    .update(knowledgeSources)
-    .set({ title: version.title, content: version.content, error: null, updatedAt: new Date() })
-    .where(eq(knowledgeSources.id, sourceId))
-    .returning()
-  if (row) await rebuildChunks(db, row.id, row.content, row.title)
+  const [version] = await db.select({ itemId: revisions.itemId }).from(revisions).where(eq(revisions.id, versionId))
+  if (version?.itemId !== sourceId) return undefined
+  const restored = await restoreRevision(db, versionId, ['title', 'content'])
+  if (!restored.ok) return undefined
+  const [row] = await db.select().from(knowledgeSources).where(eq(knowledgeSources.id, sourceId))
   return row
 }

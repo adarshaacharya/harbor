@@ -46,6 +46,9 @@ import type {
   ReturnItem,
   ReturnState,
   ReturnWant,
+  RevisionActorKind,
+  RevisionKind,
+  RevisionSource,
   RoutineChannel,
   RoutineFollowUp,
   RoutineNotify,
@@ -910,26 +913,6 @@ export const toolRuns = pgTable(
   (t) => [uniqueIndex('tool_runs_key_uq').on(t.shopId, t.key), index('tool_runs_created_idx').on(t.createdAt)],
 )
 
-/**
- * Every saved version of a typed knowledge entry (title and text), kept by a database trigger whatever saved it: the
- * owner, the AI's weekly review or an agent. Restoring one saves it again as the newest. Pages and files aren't kept:
- * they are read again from where they came from.
- */
-export const knowledgeVersions = pgTable(
-  'knowledge_versions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    shopId: shopId(),
-    sourceId: uuid('source_id')
-      .notNull()
-      .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    content: text('content').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('knowledge_versions_source_idx').on(t.sourceId, t.createdAt)],
-)
-
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
 
 /**
@@ -1138,28 +1121,6 @@ export const playbooks = pgTable('playbooks', {
   checks: jsonb('checks').$type<SkillCheck[]>().notNull().default([]),
   ...timestamps,
 })
-
-/**
- * Every saved version of a skill's words (name, when, steps), kept by a database trigger whatever saved it: the
- * owner, the AI's learning, a template or an agent. Restoring one saves it again as the newest.
- */
-export const playbookVersions = pgTable(
-  'playbook_versions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    shopId: shopId(),
-    playbookId: uuid('playbook_id')
-      .notNull()
-      .references(() => playbooks.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    trigger: text('trigger').notNull(),
-    instructions: text('instructions').notNull(),
-    /** Who it came from, as the skill said when saved: 'user' or 'ai' (learned). */
-    source: text('source').$type<'user' | 'ai'>().notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('playbook_versions_playbook_idx').on(t.playbookId, t.createdAt)],
-)
 
 /** Each time the AI followed a playbook in a chat. */
 export const playbookRuns = pgTable(
@@ -1452,6 +1413,48 @@ export const changeLog = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('change_log_batch_idx').on(t.batchId), index('change_log_product_idx').on(t.productId, t.createdAt)],
+)
+
+/**
+ * Every saved version of how the shop runs (a routine, skill, knowledge entry, agent, the AI's rules and settings,
+ * payment ways, couriers, tools, connectors, comment rules), kept forever by one database trigger on each of those
+ * tables, whatever wrote it. Each row is the item as it stood after the change (before it, for a delete), without
+ * secrets, with who made it and why: the actor comes from `asActor()` through the connection. Restoring one saves it
+ * again as the newest, so history only moves forward and a deleted item can come back.
+ */
+export const revisions = pgTable(
+  'revisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    kind: text('kind').$type<RevisionKind>().notNull(),
+    /** The item's id (its uuid; the courier or payment provider; the shop for shop-wide settings). */
+    itemId: text('item_id').notNull(),
+    /** 1, 2, 3… per item. */
+    version: integer('version').notNull(),
+    /** The row's columns as stored (snake_case), secrets and bookkeeping left out. */
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    /** Columns that differ from the version before; empty for the first. */
+    changedKeys: text('changed_keys').array().notNull().default(sql`'{}'::text[]`),
+    source: text('source').$type<RevisionSource>().notNull(),
+    /** Who wrote it: the owner or a teammate, the AI (approved or on its own), or the app itself. */
+    actor: text('actor').$type<RevisionActorKind>().notNull(),
+    /** The person: who saved it, or who approved the AI's change. */
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    agentKey: text('agent_key'),
+    /** Where the AI was when it made it: an owner chat thread, a customer chat, a routine. */
+    threadId: text('thread_id'),
+    conversationId: uuid('conversation_id'),
+    routineId: uuid('routine_id'),
+    /** Why, in the words of whoever made it (the AI's card, a suggestion's title). */
+    reason: text('reason'),
+    restoredFrom: uuid('restored_from'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('revisions_item_version_idx').on(t.shopId, t.kind, t.itemId, t.version),
+    index('revisions_created_idx').on(t.createdAt),
+  ],
 )
 
 /**

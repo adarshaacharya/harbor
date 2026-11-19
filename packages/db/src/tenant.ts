@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { RevisionActor } from '@omni/shared'
 import type pg from 'pg'
 
 /**
@@ -20,6 +21,23 @@ export function inShop<T>(shopId: string, fn: () => T | PromiseLike<T>): Promise
 /** The shop the code runs in, if any. */
 export const currentShopId = () => store.getStore()
 
+const actors = new AsyncLocalStorage<RevisionActor>()
+
+/**
+ * Runs `fn` as someone changing the shop: the owner saving a setting, the AI making a change (with why and from where),
+ * the app itself. Every connection taken inside carries it (`app.actor`), so the revisions trigger saves who and why
+ * with each version. Nested calls add to the outer one (an approved AI change keeps the approver as `userId`). Without
+ * an actor a change is saved as the app's.
+ */
+export function asActor<T>(actor: RevisionActor, fn: () => T | PromiseLike<T>): Promise<T> {
+  const outer = actors.getStore()
+  const merged = outer ? { ...outer, ...actor, userId: actor.userId ?? outer.userId } : actor
+  return actors.run(merged, async () => await fn())
+}
+
+/** Who is changing the shop right now, if anyone said. */
+export const currentActor = () => actors.getStore()
+
 export function requireShopId() {
   const shopId = store.getStore()
   if (!shopId) throw new Error('No shop: this code must run inside inShop()')
@@ -36,9 +54,10 @@ export function scopePoolToShops(pool: pg.Pool) {
     const client = await connect()
     if (!shopId) return client
     try {
-      await client.query("select set_config('app.shop_id', $1, false), set_config('role', 'omni_tenant', false)", [
-        shopId,
-      ])
+      await client.query(
+        "select set_config('app.shop_id', $1, false), set_config('app.actor', $2, false), set_config('role', 'omni_tenant', false)",
+        [shopId, JSON.stringify(actors.getStore() ?? null)],
+      )
     } catch (err) {
       client.release(err as Error)
       throw err
@@ -47,7 +66,7 @@ export function scopePoolToShops(pool: pg.Pool) {
     // pg-pool sets a fresh release on every checkout, so this wrapper only lives for this one.
     client.release = ((err?: Error | boolean) => {
       if (err) return release(err)
-      client.query('reset role; reset app.shop_id').then(
+      client.query('reset role; reset app.shop_id; reset app.actor').then(
         () => release(),
         (resetError: Error) => release(resetError),
       )
