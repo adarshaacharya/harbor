@@ -87,6 +87,30 @@ export const INSTAGRAM_RATIO = [0.8, 1.91] as const
 export const captionFor = (post: Pick<Post, 'caption' | 'captions'>, channel: PostChannel) =>
   post.captions[channel]?.trim() || post.caption.trim()
 
+/** The most characters one app takes for these words: Telegram allows fewer under a photo. */
+export function captionLimit(channel: PostChannel, hasPhotos: boolean): number | undefined {
+  const rule = POST_RULES[channel]
+  return (hasPhotos && rule.maxPhotoCaption) || rule.maxCaption
+}
+
+/** Keeps the first `max` hashtags and drops the rest, tidying the spaces they leave. */
+export function capHashtags(text: string, max: number) {
+  let seen = 0
+  return text
+    .replace(/(^|\s)#[\p{L}\p{N}_]+/gu, (tag) => (++seen > max ? '' : tag))
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
+/** Cuts at the last space that fits, ending with "…", for words that are still too long. */
+export function cutAtWord(text: string, limit: number) {
+  if (text.length <= limit) return text
+  const room = text.slice(0, limit - 1)
+  const space = room.search(/\s\S*$/)
+  return `${(space > limit * 0.6 ? room.slice(0, space) : room).trimEnd()}…`
+}
+
 export const hashtagCount = (text: string) => text.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0
 export const mentionCount = (text: string) => text.match(/(^|\s)@[\w.]+/g)?.length ?? 0
 
@@ -112,6 +136,10 @@ export function postProblems(post: Pick<Post, 'caption' | 'captions' | 'images'>
   }
   return problems
 }
+
+/** Ways to change a caption's words from the composer: none of them adds facts, prices or another language. */
+export const POST_REWRITE_MODES = ['shorter', 'longer', 'casual', 'formal', 'again', 'fit'] as const
+export type PostRewriteMode = (typeof POST_REWRITE_MODES)[number]
 
 const CURRENCY = String.raw`(?:rs\.?|npr|inr|pkr|bdt|lkr|usd|aud|cad|sgd|nzd|eur|gbp|aed|myr|php|idr|ngn|kes|zar|रु\.?|₹|\$|€|£|৳)`
 const AMOUNT = String.raw`(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)`

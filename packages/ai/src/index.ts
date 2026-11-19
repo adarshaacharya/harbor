@@ -59,6 +59,7 @@ export {
   type RewriteMode,
   rememberChat,
   rewriteDraft,
+  rewritePostWords,
   suggestReply,
   summarizeChat,
   templateValues,

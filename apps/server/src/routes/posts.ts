@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { writePostWords } from '@omni/ai'
+import { rewritePostWords, writePostWords } from '@omni/ai'
 import type { Db } from '@omni/db'
 import {
   approvePost,
@@ -11,7 +11,7 @@ import {
   retryPost,
   savePost,
 } from '@omni/posts/service'
-import { POST_CHANNELS, postBody } from '@omni/shared'
+import { POST_CHANNELS, POST_REWRITE_MODES, postBody } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -53,6 +53,25 @@ export function postRoutes({ db }: { db: Db }) {
       if (!input.productIds.length && !input.idea)
         return c.json({ error: 'Pick the products it shows, or write a line about it' }, 400)
       return c.json(await writePostWords(db, input))
+    },
+  )
+
+  // The composer's rewrite options for one app's words: shorter, longer, casual, formal, another version, or to fit.
+  app.post(
+    '/rewrite',
+    can('update', 'Workspace'),
+    zValidator(
+      'json',
+      z.object({
+        text: z.string().trim().min(1, 'Write something first').max(8000),
+        channel: z.enum(POST_CHANNELS),
+        mode: z.enum(POST_REWRITE_MODES),
+        hasPhotos: z.boolean(),
+      }),
+    ),
+    async (c) => {
+      const out = await rewritePostWords(db, c.req.valid('json'))
+      return 'error' in out ? c.json(out, 422) : c.json(out)
     },
   )
 

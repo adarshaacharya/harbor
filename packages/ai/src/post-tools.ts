@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools'
 import {
+  addShopEvent,
   type Db,
   desc,
   getDb,
@@ -270,7 +271,7 @@ const schedulePost = changeTool({
     if (p.error !== undefined) return { ok: false, error: p.error }
     const at = input.at && new Date(input.at).getTime() > Date.now() ? new Date(input.at) : new Date()
     const userId = userOf(context).id || null
-    await getDb()
+    const [row] = await getDb()
       .insert(posts)
       .values({
         ...p.values,
@@ -282,6 +283,11 @@ const schedulePost = changeTool({
         approvedByUserId: userId,
         approvedAt: new Date(),
       })
+      .returning({ id: posts.id })
+    if (row) {
+      const words = p.values.caption.split('\n')[0]?.slice(0, 80) || 'A post with photos'
+      await addShopEvent(getDb(), { type: 'post.scheduled', subjectId: row.id, summary: words })
+    }
     return { ok: true, done: `Scheduled for ${when(at.toISOString(), p.timezone)}.`, link: '/posts' }
   },
 })
