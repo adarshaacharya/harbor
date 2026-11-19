@@ -168,6 +168,7 @@ import {
   jobRefused,
   jobReport,
   jobResult,
+  jobStep,
   jobStepIds,
   jobSteps,
   jobTitle,
@@ -882,6 +883,63 @@ export function assistantJobEvents(who: ChatOf, signal: AbortSignal) {
   if (!manager) return null
   const thread = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
   return manager.stream({ ...thread, abortSignal: signal })
+}
+
+/** What the Tasks page hears while open: a step one of this teammate's running jobs took, or that something changed. */
+export type TaskEvent = { type: 'step'; toolCallId: string; tool: string } | { type: 'change' }
+
+/**
+ * Live events for this teammate's Tasks page, from every agent they chat with: each step their own running jobs take
+ * (the tool it called), and a `change` whenever any task starts, waits, ends or is stopped, so the list refreshes at
+ * once instead of on its next poll. Other teammates' jobs send changes only, never their steps.
+ */
+export function teammateTaskEvents(userId: string, signal: AbortSignal): ReadableStream<TaskEvent> | null {
+  const manager = getMastra().backgroundTaskManager
+  if (!manager) return null
+  const shopId = requireShopId()
+  return new ReadableStream<TaskEvent>({
+    async start(controller) {
+      const db = getDb()
+      // The hand-offs this teammate's jobs started from, refreshed when a task changes.
+      let mine = new Set<string>()
+      const refresh = async () => {
+        mine = new Set(
+          (await inShop(shopId, () => teammateTasks(userId))).flatMap((t) =>
+            t.status === 'running' && t.toolCallId ? [t.toolCallId] : [],
+          ),
+        )
+      }
+      await refresh()
+      const leads = (await inShop(shopId, () => specialistAgents(db))).map((a) => a.key)
+      const resources = [...new Set(['assistant', ...leads])].map((key) => inShop(shopId, () => agentResource(key)))
+      const send = (event: TaskEvent) => {
+        if (!signal.aborted) controller.enqueue(event)
+      }
+      await Promise.all(
+        resources.map(async (resource) => {
+          const reader = manager.stream({ resourceId: await resource, abortSignal: signal }).getReader()
+          try {
+            for (;;) {
+              const { value, done } = await reader.read()
+              if (done || signal.aborted) break
+              // A running job's output (every word it writes) carries its steps; only its starts and ends are changes.
+              if (value.type === 'background-task-output') {
+                const step = jobStep(value)
+                if (step && mine.has(step.toolCallId))
+                  send({ type: 'step', toolCallId: step.toolCallId, tool: step.tool })
+                continue
+              }
+              await refresh().catch(() => undefined)
+              send({ type: 'change' })
+            }
+          } finally {
+            reader.releaseLock()
+          }
+        }),
+      )
+      if (!signal.aborted) controller.close()
+    },
+  })
 }
 
 export async function assistantChatMessages(who: ChatOf) {

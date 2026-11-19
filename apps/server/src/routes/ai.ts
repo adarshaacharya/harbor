@@ -23,6 +23,7 @@ import {
   stopShopAssistantChat,
   streamShopAssistantChat,
   streamTestReply,
+  teammateTaskEvents,
   teammateTasks,
   testEmbedder,
   testModel,
@@ -844,6 +845,27 @@ export function aiRoutes({ db }: { db: Db }) {
 
   // The Tasks page: this teammate's background jobs from every chat, and the shop's routine runs.
   app.get('/tasks', async (c) => c.json(await teammateTasks(c.get('user').id)))
+
+  // The Tasks page's live feed: steps of this teammate's running jobs, and a ping whenever any task changes.
+  app.get('/tasks/stream', async (c) => {
+    const user = c.get('user')
+    return streamSSE(c, async (sse) => {
+      const stop = new AbortController()
+      sse.onAbort(() => stop.abort())
+      const events = teammateTaskEvents(user.id, stop.signal)
+      if (!events) return
+      const reader = events.getReader()
+      try {
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done || stop.signal.aborted) break
+          await sse.writeSSE({ event: value.type, data: JSON.stringify(value) })
+        }
+      } finally {
+        reader.releaseLock()
+      }
+    })
+  })
 
   // Approve or Decline the change a background task waits on (a specialist's, on Tasks).
   app.post(

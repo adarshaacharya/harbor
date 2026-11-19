@@ -57,6 +57,8 @@ export function TasksPage() {
   const working = agents.filter((a) => tasks?.some((t) => t.agentKey === a.id))
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey })
+  const { live, openedAt } = useTaskFeed()
+  const liveOf = (t: TaskItem) => (t.toolCallId ? live[t.toolCallId] : undefined)
   // Opening a routine run's report counts as reading it.
   const pick = (id: string | undefined) => {
     void navigate({ search: (s) => ({ ...s, task: id }) })
@@ -131,6 +133,8 @@ export function TasksPage() {
                     <TaskRow
                       key={t.id}
                       task={t}
+                      live={liveOf(t)}
+                      openedAt={openedAt}
                       agentName={nameOf(t.agentKey)}
                       selected={t.id === open?.id}
                       onOpen={() => pick(t.id)}
@@ -143,7 +147,13 @@ export function TasksPage() {
         </div>
       </section>
       {open ? (
-        <TaskDetail key={open.id} task={open} agentName={nameOf(open.agentKey)} onBack={() => pick(undefined)} />
+        <TaskDetail
+          key={open.id}
+          task={open}
+          live={liveOf(open)?.steps ?? []}
+          agentName={nameOf(open.agentKey)}
+          onBack={() => pick(undefined)}
+        />
       ) : (
         <div className="hidden flex-1 items-center justify-center bg-background md:flex">
           <p className="max-w-64 text-center text-muted-foreground">
@@ -173,11 +183,15 @@ function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => voi
 
 function TaskRow({
   task,
+  live,
+  openedAt,
   agentName,
   selected,
   onOpen,
 }: {
   task: TaskItem
+  live: Live | undefined
+  openedAt: number
   agentName: string
   selected: boolean
   onOpen: () => void
@@ -213,7 +227,9 @@ function TaskRow({
           )}
         >
           {running ? (
-            <span className="shimmer [--shimmer-color:var(--foreground)]">{task.line || 'Working on it'}</span>
+            <span className="shimmer [--shimmer-color:var(--foreground)]">
+              {task.kind === 'routine' ? task.line || 'Working on it' : nowLine(task, live, openedAt)}
+            </span>
           ) : (
             (task.line ?? (task.kind === 'routine' ? 'Routine run' : 'Background job'))
           )}
@@ -223,21 +239,46 @@ function TaskRow({
   )
 }
 
-/** A running job's steps as they happen, from its chat's live events (the same feed its card in the chat uses). */
-function useLiveSteps(task: TaskItem) {
-  const [steps, setSteps] = useState<string[]>([])
+/** A running job's steps so far, and when it last did something. */
+type Live = { steps: string[]; at: number }
+
+/** Quiet this long, a running job shows how long it has been quiet. */
+const QUIET_MS = 5 * 60_000
+
+/**
+ * The Tasks page's live feed (one stream for all of the teammate's tasks): each running job's steps as they happen,
+ * by its hand-off, and a refresh of the list the moment any task starts, waits, ends or stops.
+ */
+function useTaskFeed() {
+  const queryClient = useQueryClient()
+  const [live, setLive] = useState<Record<string, Live>>({})
+  // Steps from before the page opened aren't known, so quiet time counts from here at the earliest.
+  const [openedAt] = useState(() => Date.now())
   const onStep = useEffectEvent((data: string) => {
     const step = JSON.parse(data) as { toolCallId: string; tool: string }
-    if (step.toolCallId === task.toolCallId) setSteps((s) => [...s, step.tool])
+    setLive((all) => ({
+      ...all,
+      [step.toolCallId]: { steps: [...(all[step.toolCallId]?.steps ?? []), step.tool], at: Date.now() },
+    }))
   })
-  const live = task.kind === 'job' && task.status === 'running' && Boolean(task.chatId)
+  const onChange = useEffectEvent(() => void queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey }))
   useEffect(() => {
-    if (!live) return
-    const events = new EventSource(`/api/ai/assistant/chats/${task.chatId}/jobs/stream`)
+    const events = new EventSource('/api/ai/tasks/stream')
     events.addEventListener('step', (e) => onStep((e as MessageEvent<string>).data))
+    events.addEventListener('change', () => onChange())
     return () => events.close()
-  }, [live, task.chatId])
-  return steps
+  }, [])
+  return { live, openedAt }
+}
+
+/** A running task's line in the list: what it's doing now, or how long it has been quiet. */
+function nowLine(task: TaskItem, live: Live | undefined, openedAt: number) {
+  const last = live?.at ?? Math.max(Date.parse(task.startedAt), openedAt)
+  const quiet = Date.now() - last
+  // Only jobs say each step; a teammate's task may work for a while without a word.
+  if (quiet > QUIET_MS && (live || task.kind === 'job')) return `Quiet for ${Math.round(quiet / 60_000)} min`
+  const tool = live?.steps.at(-1)
+  return tool ? stepWords(tool) : task.line || 'Working on it'
 }
 
 /** Reports open with their result line, so it isn't shown twice. */
@@ -253,9 +294,19 @@ const reportOpensWith = (task: TaskItem) => {
 
 const stepWords = (tool: string) => TOOL_LABEL[tool] ?? STEP_WORDS[tool] ?? 'Worked on it'
 
-function TaskDetail({ task, agentName, onBack }: { task: TaskItem; agentName: string; onBack: () => void }) {
+function TaskDetail({
+  task,
+  live,
+  agentName,
+  onBack,
+}: {
+  task: TaskItem
+  /** Its steps so far, while it runs. */
+  live: string[]
+  agentName: string
+  onBack: () => void
+}) {
   const queryClient = useQueryClient()
-  const live = useLiveSteps(task)
   const running = task.status === 'running'
   const routineAsks = task.status === 'needs' && task.kind === 'routine' && Boolean(task.report)
   const [stopping, setStopping] = useState(false)

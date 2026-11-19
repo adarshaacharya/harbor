@@ -579,7 +579,8 @@ export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/
 export const tasksQuery = queryOptions({
   queryKey: ['tasks'],
   queryFn: () => request<TaskItem[]>('/ai/tasks'),
-  refetchInterval: (query) => (query.state.data?.some((t) => t.status === 'running') ? 4_000 : 30_000),
+  // Tasks hears changes live (/ai/tasks/stream); polling only covers a dropped stream.
+  refetchInterval: (query) => (query.state.data?.some((t) => t.status === 'running') ? 15_000 : 30_000),
 })
 
 /** Approve or Decline the change a background task waits on. */
