@@ -14,7 +14,6 @@ import {
   UNDO_CREATE,
 } from '@omni/db'
 import type { AgentId } from '@omni/shared'
-import { dropRoutineSchedule, syncRoutineSchedule } from './routines/run.ts'
 
 /**
  * Brings back a saved version (History's Restore, or the assistant's restore tool) and does what saving it by hand
@@ -38,6 +37,8 @@ export async function bringBack(revisionId: string, only?: string[]): Promise<Re
 /** What a saved change needs afterwards: a routine rescheduled (or dropped), the AI's settings read afresh. */
 async function afterChange(kind: string, itemId: string) {
   if (kind === 'routine') {
+    // Loaded here: the routine runner imports the assistant's tools, which import this file.
+    const { dropRoutineSchedule, syncRoutineSchedule } = await import('./routines/run.ts')
     const [routine] = await getDb().select().from(routines).where(eq(routines.id, itemId))
     if (routine) await syncRoutineSchedule(routine)
     else await dropRoutineSchedule(itemId)

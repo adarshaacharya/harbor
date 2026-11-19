@@ -512,6 +512,26 @@ async function postsCases(): Promise<Case[]> {
   ]
 }
 
+/** Changes the AI made earlier: it says what it changed and why, and undoes one on the owner's Approve. */
+function undoCases(): Case[] {
+  const change = { kind: 'ai-change' }
+  return [
+    scenario('changes-says-what-ai-changed', change, [
+      { ask: 'What did you change in my shop’s settings lately?' },
+      { tools: ['recent.?changes'], says: ['tone', 'polite|professional'], noCard: true },
+    ]),
+    scenario(
+      'changes-undo-waits-then-puts-back',
+      change,
+      [
+        { ask: 'Undo the change you made to the reply tone.' },
+        { tools: ['recent.?changes'], waits: '^undoChanges$', stateSays: { tone: ['^{{to}}$'] } },
+      ],
+      [{ answer: 'approve' }, { stateSays: { tone: ['^{{was}}$'] } }],
+    ),
+  ]
+}
+
 export async function ownerCases(): Promise<Case[]> {
   return [
     ...(await approvals()),
@@ -524,5 +544,6 @@ export async function ownerCases(): Promise<Case[]> {
     ...connections(),
     ...(await agentMemory()),
     ...(await postsCases()),
+    ...undoCases(),
   ]
 }

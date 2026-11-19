@@ -255,30 +255,6 @@ export async function productChanges(db: Db, productId: string): Promise<ChangeI
   return rows.map(toItem)
 }
 
-/** The latest changes in the shop, one line each, for the AI to find the one to undo. */
-export async function recentChanges(db: Db, limit = 30): Promise<ChangeItem[]> {
-  const rows = await db
-    .select(itemFields)
-    .from(changeLog)
-    .leftJoin(users, eq(users.id, changeLog.userId))
-    .where(and(ne(changeLog.via, 'undo'), isNull(changeLog.undoneBy)))
-    .orderBy(desc(changeLog.createdAt))
-    .limit(limit)
-  return rows.map(toItem)
-}
-
-/** A batch's fields as the owner reads them, for a card. */
-export async function batchChanges(db: Db, batchIds: string[]): Promise<ChangeItem[]> {
-  if (!batchIds.length) return []
-  const rows = await db
-    .select(itemFields)
-    .from(changeLog)
-    .leftJoin(users, eq(users.id, changeLog.userId))
-    .where(inArray(changeLog.batchId, batchIds))
-    .orderBy(changeLog.createdAt)
-  return rows.map(toItem)
-}
-
 /** Drops changes too old to undo. */
 export async function dropOldChanges(db: Db) {
   await db.delete(changeLog).where(lt(changeLog.createdAt, sql`now() - make_interval(days => ${KEEP_CHANGES_DAYS})`))

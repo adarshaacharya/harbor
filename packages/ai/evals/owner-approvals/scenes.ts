@@ -7,11 +7,13 @@ import {
   aiSettings,
   aiToolCalls,
   aiTools,
+  asActor,
   catalogSources,
   contacts,
   courierAccounts,
   encryptSecret,
   eq,
+  forgetTemporaryItems,
   getDb,
   getWorkspace,
   gte,
@@ -314,6 +316,28 @@ const SCENES: Record<string, (input: Scenario, owner: Owner) => Promise<Scene>> 
   },
 
   /** A Facebook Page to post to (added for the case when the shop has none); the posts written since. */
+  /**
+   * The AI changed the reply tone earlier (as a change it made, with its reason); the probe reads the tone now. Put
+   * back afterwards, and the versions it made are forgotten.
+   */
+  async 'ai-change'() {
+    const since = new Date()
+    const [before] = await db.select({ tone: aiSettings.tone }).from(aiSettings)
+    const was = before?.tone ?? 'friendly'
+    const to = was === 'professional' ? 'casual' : 'professional'
+    await asActor({ kind: 'ai', agentKey: 'assistant', reason: 'Sound more polite with new customers' }, () =>
+      db.update(aiSettings).set({ tone: to }),
+    )
+    return {
+      vars: { was, to },
+      probe: async () => ({ tone: (await db.select({ tone: aiSettings.tone }).from(aiSettings))[0]?.tone }),
+      undo: async () => {
+        await db.update(aiSettings).set({ tone: was })
+        await forgetTemporaryItems(db, since)
+      },
+    }
+  },
+
   async posts() {
     const started = new Date()
     const [page] = await db.select({ id: inboxes.id }).from(inboxes).where(eq(inboxes.channel, 'messenger')).limit(1)

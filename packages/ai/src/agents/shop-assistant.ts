@@ -14,7 +14,6 @@ import {
   aiSettings,
   aiTools,
   and,
-  batchChanges,
   cancelOrder,
   clearAiSettingsCache,
   confirmOrder,
@@ -42,11 +41,12 @@ import {
   payouts,
   playbooks,
   products,
-  recentChanges,
   returns,
+  revisions,
   SYNCED_PRODUCT_ERROR,
   savePreparedChanges,
   searchProducts,
+  shopChanges,
   sql,
   syncedVariantIds,
   undoChanges,
@@ -83,6 +83,7 @@ import { playbookSkills } from '../playbooks.ts'
 import { postTools } from '../post-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
+import { undoChange } from '../revisions.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
 import {
   copyToSandbox,
@@ -1466,31 +1467,74 @@ const updateShopPage = changeTool({
 const recentChangesTool = createTool({
   id: 'recent-changes',
   description:
-    'The latest changes to prices, stock, product details and the shop page (last 7 days, newest first), each with ' +
-    'its batchId: one approval or one save is one batch. Use it to find what to undo.',
-  inputSchema: z.object({}),
+    'What changed in how the shop runs, newest first: routines, skills, knowledge, agents, rules and AI settings, ' +
+    'payments and tools (kept for good), and prices, stock, product details (last 7 days). Each has who made it ' +
+    '(a teammate, an AI agent and who approved it, or the app), what changed, why, and an id with canUndo. Use it ' +
+    'for "what did you change this week" and to find what to undo. onlyAi keeps the AI\'s changes.',
+  inputSchema: z.object({ onlyAi: z.boolean().optional() }),
   outputSchema: z.array(
-    z.object({ batchId: z.string(), what: z.string(), by: z.string(), via: z.string(), at: z.string() }),
+    z.object({
+      id: z.string(),
+      item: z.string(),
+      kind: z.string(),
+      did: z.string(),
+      what: z.array(z.string()),
+      why: z.string().nullable(),
+      by: z.string(),
+      at: z.string(),
+      canUndo: z.boolean(),
+    }),
   ),
   outputValidation: 'warn',
-  execute: async () =>
-    (await recentChanges(db())).map((c) => ({
-      batchId: c.batchId,
-      what: `${c.shown.name}: ${c.shown.field} ${c.shown.from} → ${c.shown.to}`,
-      by: c.by ?? 'a teammate',
-      via: c.via === 'ask' ? 'Ask' : 'the app',
+  execute: async ({ onlyAi }) =>
+    (await shopChanges(db(), { actor: onlyAi ? 'ai' : undefined, limit: 30 })).map((c) => ({
+      id: c.undo ? ('revision' in c.undo ? c.undo.revision : c.undo.batch) : c.id,
+      item: c.item,
+      kind: c.kind,
+      did: c.source,
+      what: c.what.slice(0, 6),
+      why: c.reason,
+      by:
+        c.actor === 'ai'
+          ? `AI (${c.agentKey ?? 'agent'})${c.userName ? `, approved by ${c.userName}` : ''}`
+          : c.actor === 'owner'
+            ? (c.userName ?? 'a teammate')
+            : 'the app',
       at: c.at,
+      canUndo: Boolean(c.undo) && !c.undone,
     })),
 })
 
-async function checkUndo({ batchIds }: { batchIds: string[] }): Promise<ChangeCheck> {
-  const items = (await batchChanges(db(), batchIds)).filter((c) => !c.undoneBy && c.via !== 'undo')
-  if (!items.length) return { error: 'Nothing to undo there: it was undone already, or is over 7 days old' }
+/** An id from recent-changes: a saved setting change (revision) or a catalogue save (batch). */
+async function changeOf(id: string) {
+  const [revision] = await db().select({ id: revisions.id }).from(revisions).where(eq(revisions.id, id))
+  return revision ? ('setting' as const) : ('catalogue' as const)
+}
+
+async function checkUndo({ ids }: { ids: string[] }): Promise<ChangeCheck> {
+  const listed = await shopChanges(db(), { limit: 200 })
+  const rows: { name: string; from?: string; to: string }[] = []
+  for (const id of ids) {
+    const c = listed.find((x) => x.undo && ('revision' in x.undo ? x.undo.revision : x.undo.batch) === id)
+    if (!c || c.undone) return { error: `Nothing to undo for ${id}: it changed again since, was undone, or is too old` }
+    if (c.kind === 'catalogue') {
+      for (const line of c.what) rows.push({ name: c.item, to: `Undo ${line}` })
+    } else
+      rows.push({
+        name: c.item,
+        to:
+          c.source === 'create'
+            ? 'Delete it again'
+            : c.source === 'delete'
+              ? 'Bring it back'
+              : `Put back ${c.what.join(', ').toLowerCase()} as before`,
+      })
+  }
   return {
     card: {
-      title: `Undo ${items.length} ${items.length === 1 ? 'change' : 'changes'}?`,
-      rows: items.map((c) => ({ name: `${c.shown.name}: ${c.shown.field}`, from: c.shown.to, to: c.shown.from })),
-      notes: ['Anything changed again since stays as it is.'],
+      title: `Undo ${ids.length} ${ids.length === 1 ? 'change' : 'changes'}?`,
+      rows,
+      notes: ['Only these go back; anything else stays. Messages sent and money moved can’t be undone.'],
     },
   }
 }
@@ -1498,24 +1542,37 @@ async function checkUndo({ batchIds }: { batchIds: string[] }): Promise<ChangeCh
 const undoChangesTool = changeTool({
   id: 'undo-changes',
   description:
-    'Put back changes from recent-changes, by their batchIds ("undo the price change from this morning"). Only ' +
-    'prices, stock, product details and the shop page can be undone; sent messages, payments and orders can’t.',
-  inputSchema: z.object({ batchIds: z.array(z.uuid()).min(1).max(20) }),
+    'Undo changes from recent-changes by their ids, only ones with canUndo ("undo the tone change you made", "put ' +
+    'back this morning\'s prices"). Each goes back to how it was before that change, and nothing else moves. Sent ' +
+    "messages, payments and orders can't be undone.",
+  inputSchema: z.object({ ids: z.array(z.uuid()).min(1).max(20) }),
   check: checkUndo,
-  execute: async ({ batchIds }, context) => {
-    if (!allowed(context, 'update', 'Product'))
-      return { ok: false, error: 'You do not have permission to change products' }
-    let undone = 0
-    const skipped: string[] = []
-    for (const id of batchIds) {
-      const result = await undoChanges(db(), id, who(context).id || null)
-      undone += result?.undone ?? 0
-      skipped.push(...(result?.skipped ?? []))
+  execute: async ({ ids }, context) => {
+    const done: string[] = []
+    const failed: string[] = []
+    for (const id of ids) {
+      if ((await changeOf(id)) === 'setting') {
+        if (!allowed(context, 'update', 'Workspace')) {
+          failed.push('You do not have permission to change the shop’s settings')
+          continue
+        }
+        const result = await undoChange(id)
+        if (result.ok) done.push(id)
+        else failed.push(result.error)
+      } else {
+        if (!allowed(context, 'update', 'Product')) {
+          failed.push('You do not have permission to change products')
+          continue
+        }
+        const result = await undoChanges(db(), id, who(context).id || null)
+        if (result?.undone) done.push(id)
+        if (result?.skipped.length) failed.push(`Changed since, so left as they are: ${result.skipped.join('; ')}`)
+      }
     }
     return {
-      ok: true,
-      done: `Put back ${undone} ${undone === 1 ? 'change' : 'changes'}.`,
-      ...(skipped.length ? { notUndone: `Changed since, so left as they are: ${skipped.join('; ')}` } : {}),
+      ok: done.length > 0,
+      done: `Undid ${done.length} of ${ids.length}.`,
+      ...(failed.length ? { notUndone: failed.join(' ') } : {}),
     }
   },
 })
