@@ -14,7 +14,14 @@ export type PostChannel = (typeof POST_CHANNELS)[number]
 export const POST_STATUSES = ['draft', 'approval', 'scheduled', 'publishing', 'posted', 'failed'] as const
 export type PostStatus = (typeof POST_STATUSES)[number]
 
-export type PostStats = { likes: number; comments: number; reach?: number; shares?: number; saves?: number }
+export type PostStats = {
+  likes: number
+  comments: number
+  reach?: number
+  views?: number
+  shares?: number
+  saves?: number
+}
 
 /** How a post went on one account. */
 export type PostResult = {
@@ -158,4 +165,59 @@ export function captionPrices(text: string): number[] {
  */
 export function wrongCaptionPrices(text: string, allowed: number[]): number[] {
   return captionPrices(text).filter((amount) => !allowed.some((p) => Math.abs(p - amount) < 0.01))
+}
+
+export const INSIGHTS_RANGES = ['7d', '30d', 'month'] as const
+export type InsightsRange = (typeof INSIGHTS_RANGES)[number]
+
+/** A number for the period and the one before it, of the same length. */
+export type Compared = { now: number; before: number }
+
+/** The Posts page's Insights, in the shop's own days (YYYY-MM-DD). */
+export type PostInsights = {
+  range: InsightsRange
+  from: string
+  to: string
+  previous: { from: string; to: string }
+  currency: string
+  totals: {
+    posts: Compared
+    followers: Compared
+    likes: Compared
+    comments: Compared
+    views: Compared
+    /** Orders with a posted product, placed within saleWindowDays of the post. */
+    orders: Compared
+    sales: Compared
+  }
+  likesPerDay: { day: string; likes: number; before: number }[]
+  followersPerDay: { day: string; followers: number }[]
+  topPosts: {
+    id: string
+    words: string
+    image: string | null
+    channels: PostChannel[]
+    postedAt: string
+    likes: number
+    comments: number
+    orders: number
+    sales: number
+  }[]
+  accounts: {
+    accountId: string
+    channel: PostChannel
+    name: string
+    problem?: string
+    posts: number
+    followers: number | null
+    followersGained: number | null
+    likes: number
+    comments: number
+    engagement: number | null
+  }[]
+  /** Likes and comments per post, by weekday (Monday first) and hour block; null where nothing was posted. */
+  bestTimes: (number | null)[][]
+  hourBlocks: number[]
+  saleWindowDays: number
+  days: number
 }

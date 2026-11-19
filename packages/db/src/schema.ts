@@ -74,6 +74,7 @@ import {
   type AnyPgColumn,
   boolean,
   customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -1924,6 +1925,50 @@ export const posts = pgTable(
     ...timestamps,
   },
   (t) => [index('posts_status_idx').on(t.shopId, t.status, t.scheduledAt)],
+)
+
+/**
+ * Each posting account's followers (Telegram: subscribers), saved once a day, so Insights can show growth and compare
+ * periods; Meta only keeps a few weeks of daily follower numbers, and none for small accounts.
+ */
+export const postAccountDays = pgTable(
+  'post_account_days',
+  {
+    shopId: shopId(),
+    /** The Messenger or Instagram inbox, or the Telegram channel, as in posts.account_ids. */
+    accountId: uuid('account_id').notNull(),
+    channel: text('channel').$type<PostChannel>().notNull(),
+    /** The day in the shop's timezone. */
+    day: date('day').notNull(),
+    followers: integer('followers').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.day] })],
+)
+
+/**
+ * How one post did on one account by the end of each day: running totals as the app last read them that day, so a
+ * day's gain is the difference from the day before. Telegram gives bots no likes or views, so it has no rows.
+ */
+export const postDays = pgTable(
+  'post_days',
+  {
+    shopId: shopId(),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').notNull(),
+    channel: text('channel').$type<PostChannel>().notNull(),
+    day: date('day').notNull(),
+    likes: integer('likes').notNull().default(0),
+    comments: integer('comments').notNull().default(0),
+    shares: integer('shares'),
+    saves: integer('saves'),
+    views: integer('views'),
+    reach: integer('reach'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.accountId, t.day] }), index('post_days_day_idx').on(t.shopId, t.day)],
 )
 
 /** Something the AI wants to do that waits for a teammate (AI permissions set to "Ask me"). */

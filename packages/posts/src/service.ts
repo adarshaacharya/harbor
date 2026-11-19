@@ -5,6 +5,7 @@ import {
   decryptSecret,
   desc,
   eq,
+  getWorkspace,
   gte,
   inArray,
   inboxes,
@@ -15,6 +16,8 @@ import {
   metaCredentials,
   notifyTeam,
   or,
+  postAccountDays,
+  postDays,
   posts,
   products,
   productVariants,
@@ -462,8 +465,54 @@ export async function refreshPostStats(db: Db, now = new Date()) {
       }),
     )
     await db.update(posts).set({ results, statsAt: now }).where(eq(posts.id, row.id))
+    const today = await shopDay(db, now)
+    for (const r of results) {
+      if (!r.stats) continue
+      const numbers = {
+        likes: r.stats.likes,
+        comments: r.stats.comments,
+        shares: r.stats.shares ?? null,
+        saves: r.stats.saves ?? null,
+        views: r.stats.views ?? null,
+        reach: r.stats.reach ?? null,
+        updatedAt: now,
+      }
+      await db
+        .insert(postDays)
+        .values({ postId: row.id, accountId: r.accountId, channel: r.channel, day: today, ...numbers })
+        .onConflictDoUpdate({ target: [postDays.postId, postDays.accountId, postDays.day], set: numbers })
+    }
   }
   return due.length
+}
+
+/** Today's date in the shop's timezone, as Postgres dates are written. */
+async function shopDay(db: Db, now: Date) {
+  const { timezone } = await getWorkspace(db)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(now)
+}
+
+/** Each account's followers, once a day: the first stats run of the day saves them. */
+export async function saveFollowers(db: Db, now = new Date()) {
+  const today = await shopDay(db, now)
+  const have = await db
+    .select({ accountId: postAccountDays.accountId })
+    .from(postAccountDays)
+    .where(eq(postAccountDays.day, today))
+  const done = new Set(have.map((h) => h.accountId))
+  let saved = 0
+  for (const account of await postAccounts(db)) {
+    if (account.problem || done.has(account.accountId)) continue
+    const plug = await plugFor(db, account.accountId)
+    const followers = await plug?.followers().catch(() => undefined)
+    if (followers === undefined) continue
+    await db
+      .insert(postAccountDays)
+      .values({ accountId: account.accountId, channel: account.channel, day: today, followers })
+      .onConflictDoNothing()
+    saved++
+  }
+  return saved
 }
 
 /**
@@ -509,11 +558,14 @@ export async function runAllPosts(db: Db, what: 'publish' | 'stats') {
   const shops = await db.execute<{ shop_id: string }>(
     what === 'publish'
       ? sql`select distinct shop_id from posts where status in ('scheduled', 'publishing') and scheduled_at <= now() + interval '1 hour'`
-      : sql`select distinct shop_id from posts where status = 'posted' and updated_at > now() - interval '30 days'`,
+      : sql`select distinct shop_id from posts`,
   )
   for (const { shop_id } of shops.rows) {
     await inShop(shop_id, async () => {
-      if (what === 'stats') return void (await refreshPostStats(db))
+      if (what === 'stats') {
+        await saveFollowers(db)
+        return void (await refreshPostStats(db))
+      }
       await releaseStuck(db)
       await warnDisconnected(db)
       await publishDuePosts(db)

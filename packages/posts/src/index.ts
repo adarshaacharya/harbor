@@ -35,6 +35,8 @@ export interface PublishPlug {
   publish(post: { caption: string; photos: PostPhoto[] }): Promise<Published>
   /** Likes, comments and the like; absent where the app doesn't give them (Telegram gives bots no view counts). */
   stats?(externalId: string): Promise<PostStats>
+  /** The account's followers (a Telegram channel's subscribers) now, saved once a day for Insights. */
+  followers(): Promise<number>
 }
 
 const MetaError = Schema.Struct({
@@ -101,6 +103,14 @@ export function facebookPage(account: Account): PublishPlug {
     )
   return {
     channel: 'facebook',
+    followers: () =>
+      runPublish(
+        call(
+          'Facebook',
+          g.get(`${page}?fields=followers_count`),
+          Schema.Struct({ followers_count: Schema.optional(Schema.Number) }),
+        ).pipe(Effect.map((r) => r.followers_count ?? 0)),
+      ),
     publish: ({ caption, photos }) =>
       runPublish(
         Effect.gen(function* () {
@@ -227,25 +237,47 @@ export function instagramAccount(account: Account): PublishPlug {
           return { externalId: id, url }
         }),
       ),
-    stats: (mediaId) =>
+    followers: () =>
       runPublish(
         call(
           'Instagram',
-          g.get(`${encodeURIComponent(mediaId)}?fields=like_count,comments_count,saved_count,shares_count`),
-          Schema.Struct({
-            like_count: Schema.optional(Schema.Number),
-            comments_count: Schema.optional(Schema.Number),
-            saved_count: Schema.optional(Schema.Number),
-            shares_count: Schema.optional(Schema.Number),
-          }),
-        ).pipe(
-          Effect.map((r) => ({
-            likes: r.like_count ?? 0,
-            comments: r.comments_count ?? 0,
-            saves: r.saved_count,
-            shares: r.shares_count,
-          })),
-        ),
+          g.get(`${ig}?fields=followers_count`),
+          Schema.Struct({ followers_count: Schema.optional(Schema.Number) }),
+        ).pipe(Effect.map((r) => r.followers_count ?? 0)),
+      ),
+    // Likes and comments from the media's fields; reach, views, saves and shares from its insights, which need the
+    // insights permission and can lag a day: without them the counts still come back.
+    stats: (mediaId) =>
+      runPublish(
+        Effect.gen(function* () {
+          const id = encodeURIComponent(mediaId)
+          const counts = yield* call(
+            'Instagram',
+            g.get(`${id}?fields=like_count,comments_count`),
+            Schema.Struct({
+              like_count: Schema.optional(Schema.Number),
+              comments_count: Schema.optional(Schema.Number),
+            }),
+          )
+          const insights = yield* call(
+            'Instagram',
+            g.get(`${id}/insights?metric=reach,views,saved,shares`),
+            Schema.Struct({
+              data: Schema.Array(
+                Schema.Struct({ name: Schema.String, values: Schema.Array(Schema.Struct({ value: Schema.Number })) }),
+              ),
+            }),
+          ).pipe(Effect.orElseSucceed(() => ({ data: [] })))
+          const metric = (name: string) => insights.data.find((m) => m.name === name)?.values[0]?.value
+          return {
+            likes: counts.like_count ?? 0,
+            comments: counts.comments_count ?? 0,
+            reach: metric('reach'),
+            views: metric('views'),
+            saves: metric('saved'),
+            shares: metric('shares'),
+          }
+        }),
       ),
   }
 }
@@ -286,6 +318,12 @@ export function telegramChannel(account: TelegramChannelAccount): PublishPlug {
   const blob = (photo: PostPhoto) => new Blob([Uint8Array.from(photo.bytes)], { type: photo.type })
   return {
     channel: 'telegram',
+    followers: () =>
+      runPublish(
+        telegramCall('getChatMemberCount', form({}), Schema.Struct({ result: Schema.Number })).pipe(
+          Effect.map((r) => r.result),
+        ),
+      ),
     publish: ({ caption, photos }) =>
       runPublish(
         Effect.gen(function* () {

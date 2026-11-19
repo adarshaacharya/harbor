@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { rewritePostWords, writePostWords } from '@omni/ai'
 import type { Db } from '@omni/db'
+import { postInsights } from '@omni/posts/insights'
 import {
   approvePost,
   deletePost,
@@ -11,7 +12,7 @@ import {
   retryPost,
   savePost,
 } from '@omni/posts/service'
-import { POST_CHANNELS, POST_REWRITE_MODES, postBody } from '@omni/shared'
+import { INSIGHTS_RANGES, POST_CHANNELS, POST_REWRITE_MODES, postBody } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -54,6 +55,14 @@ export function postRoutes({ db }: { db: Db }) {
         return c.json({ error: 'Pick the products it shows, or write a line about it' }, 400)
       return c.json(await writePostWords(db, input))
     },
+  )
+
+  // Insights for the period asked for, against the one before it.
+  app.get(
+    '/insights',
+    can('read', 'Workspace'),
+    zValidator('query', z.object({ range: z.enum(INSIGHTS_RANGES).default('7d') })),
+    async (c) => c.json(await postInsights(db, c.req.valid('query').range)),
   )
 
   // The composer's rewrite options for one app's words: shorter, longer, casual, formal, another version, or to fit.

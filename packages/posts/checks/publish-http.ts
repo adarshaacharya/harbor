@@ -196,12 +196,35 @@ given({ body: {} })
 r = await outcome(ig.publish({ caption: 'x', photos: [{ ...photo(1), url: undefined }] }))
 check('no public address: nothing is sent', r.error instanceof PublishError && calls.length === 0)
 
-given({ body: { like_count: 40, comments_count: 5, saved_count: 7, shares_count: 1 } })
+given(
+  { body: { like_count: 40, comments_count: 5 } },
+  {
+    body: {
+      data: [
+        { name: 'reach', values: [{ value: 900 }] },
+        { name: 'views', values: [{ value: 1500 }] },
+        { name: 'saved', values: [{ value: 7 }] },
+        { name: 'shares', values: [{ value: 1 }] },
+      ],
+    },
+  },
+)
 const igStats = await ig.stats('m1')
 check(
-  'results read as likes, comments, saves and shares',
-  igStats.likes === 40 && igStats.comments === 5 && igStats.saves === 7 && igStats.shares === 1,
+  'results read as likes and comments, with reach, views, saves and shares from insights',
+  igStats.likes === 40 &&
+    igStats.comments === 5 &&
+    igStats.reach === 900 &&
+    igStats.views === 1500 &&
+    igStats.saves === 7 &&
+    igStats.shares === 1 &&
+    path(1).endsWith('/m1/insights'),
 )
+given({ body: { like_count: 40, comments_count: 5 } }, { status: 403, body: { error: { message: 'No permission' } } })
+const bare = await ig.stats('m1')
+check('without the insights permission the counts still come back', bare.likes === 40 && bare.reach === undefined)
+given({ body: { followers_count: 3410 } })
+check('followers read from the account', (await ig.followers()) === 3410)
 
 log.info('\n## Telegram channel')
 const tgAccount = { apiUrl: 'https://tg.example', token: '123:abc', chatId: '-100777', username: 'kurtahouse' }
@@ -254,6 +277,11 @@ check(
   r.error instanceof PublishError && /not a member of the channel/.test(r.error.message),
 )
 check('Telegram gives no stats', tg.stats === undefined)
+given({ body: { ok: true, result: 230 } })
+check(
+  'a channel’s subscribers are its followers',
+  (await tg.followers()) === 230 && path(0).endsWith('/getChatMemberCount'),
+)
 
 log.info('\n## Rules and prices')
 const ok = { caption: 'Hi', captions: {}, images: ['/uploads/a.jpg'] }

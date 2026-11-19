@@ -15,7 +15,11 @@ const sent: string[] = []
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
   sent.push(`${request.method} ${new URL(request.url).pathname}`)
+  if (request.url.includes('/getChatMemberCount')) return Response.json({ ok: true, result: 230 })
   if (request.url.includes('/bot')) return Response.json({ ok: true, result: { message_id: 7 } })
+  if (request.url.includes('reactions.summary'))
+    return Response.json({ reactions: { summary: { total_count: 12 } }, comments: { summary: { total_count: 3 } } })
+  if (request.url.includes('fields=followers_count')) return Response.json({ followers_count: 1200 })
   if (fail) return Response.json({ error: { message: 'Token expired' } }, { status: 400 })
   if (busy) return Response.json({ error: { message: 'Slow down' } }, { status: 429 })
   if (request.method === 'GET') return Response.json({ permalink_url: 'https://www.facebook.com/p/1' })
@@ -28,6 +32,8 @@ const {
   getDb,
   inShop,
   inboxes,
+  postAccountDays,
+  postDays,
   posts,
   productVariants,
   products,
@@ -37,9 +43,18 @@ const {
   telegramChannelChanged,
   telegramChannels,
 } = await import('@omni/db')
-const { approvePost, draftAiPost, postAccounts, publishDuePosts, retryPost, savePost, warnDisconnected } = await import(
-  '../src/service.ts'
-)
+const {
+  approvePost,
+  draftAiPost,
+  postAccounts,
+  publishDuePosts,
+  refreshPostStats,
+  retryPost,
+  saveFollowers,
+  savePost,
+  warnDisconnected,
+} = await import('../src/service.ts')
+const { postInsights } = await import('../src/insights.ts')
 
 const db = getDb()
 const eventsOf = async (id: string) =>
@@ -105,6 +120,28 @@ await inShop(shop.shop_id, async () => {
     sent.length = 0
     await publishDuePosts(db)
     check('a posted post is never sent again', sent.length === 0)
+    await refreshPostStats(db)
+    const [day] = await db.select().from(postDays).where(eq(postDays.postId, approved.id))
+    check(
+      'reading a post’s numbers saves the day’s likes and comments',
+      day?.likes === 12 && day.comments === 3,
+      JSON.stringify(day),
+    )
+    await db.delete(postAccountDays).where(eq(postAccountDays.accountId, inbox.id))
+    await saveFollowers(db)
+    await saveFollowers(db)
+    const followers = await db.select().from(postAccountDays).where(eq(postAccountDays.accountId, inbox.id))
+    check('followers are saved once a day', followers.length === 1 && followers[0]?.followers === 1200)
+    const insights = await postInsights(db, '7d')
+    const mineThere = insights.accounts.find((a) => a.accountId === inbox.id)
+    check(
+      'Insights counts the post, its likes and the account’s followers',
+      insights.totals.likes.now >= 12 &&
+        mineThere?.posts === 1 &&
+        mineThere.likes === 12 &&
+        mineThere.followers === 1200,
+      JSON.stringify(mineThere),
+    )
     const edited = await savePost(db, { ...base, action: 'draft' }, shop.user_id, approved.id).then(
       () => null,
       (err: Error) => err,
@@ -235,6 +272,7 @@ await inShop(shop.shop_id, async () => {
       await db.delete(shopEvents).where(eq(shopEvents.subjectId, id))
       await db.delete(posts).where(eq(posts.id, id))
     }
+    await db.delete(postAccountDays).where(eq(postAccountDays.accountId, inbox.id))
     await db.delete(inboxes).where(eq(inboxes.id, inbox.id))
   }
 })
