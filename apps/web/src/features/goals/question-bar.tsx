@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { useAbility } from '@/hooks/use-ability'
-import { answerQuestion, dismissQuestion, questionsQuery } from '@/lib/api'
+import { answerQuestion, dismissQuestion, questionsQuery, sendQuestionDraft } from '@/lib/api'
 
 /** A question the AI asked the team about this chat, answered right here; the AI passes it on. */
 export function QuestionBar({ conversationId }: { conversationId: string }) {
@@ -20,6 +20,7 @@ export function QuestionBar({ conversationId }: { conversationId: string }) {
           key={q.id}
           id={q.id}
           question={q.question}
+          draft={q.draft}
           conversationId={conversationId}
           canAnswer={canAnswer}
         />
@@ -31,11 +32,13 @@ export function QuestionBar({ conversationId }: { conversationId: string }) {
 function QuestionCard({
   id,
   question,
+  draft,
   conversationId,
   canAnswer,
 }: {
   id: string
   question: string
+  draft: string | null
   conversationId: string
   canAnswer: boolean
 }) {
@@ -52,6 +55,14 @@ function QuestionCard({
     },
   })
   const dismiss = useMutation({ mutationFn: () => dismissQuestion(id), onSuccess: refresh })
+  const send = useMutation({
+    mutationFn: () => sendQuestionDraft(id),
+    onSuccess: () => {
+      toast.success('Sent')
+      refresh()
+    },
+    onError: (err) => toast.error(err.message),
+  })
   const form = useAppForm({
     defaultValues: { answer: '' },
     validators: { onSubmit: answerQuestionBody },
@@ -65,6 +76,18 @@ function QuestionCard({
           <span className="font-medium">The AI is asking you:</span> {question}
         </span>
       </span>
+      {draft && (
+        <div className="ms-5.5 flex items-start gap-2 rounded-md bg-background px-2.5 py-2">
+          <p className="flex-1 whitespace-pre-wrap text-muted-foreground">
+            <span className="text-foreground">It would reply:</span> {draft}
+          </p>
+          {canAnswer && (
+            <Button size="sm" variant="outline" disabled={send.isPending} onClick={() => send.mutate()}>
+              Send it
+            </Button>
+          )}
+        </div>
+      )}
       {canAnswer && (
         <form.AppForm>
           <form onSubmit={submitWith(form)} noValidate className="flex items-start gap-2 ps-5.5">
@@ -72,7 +95,11 @@ function QuestionCard({
               {(field) => (
                 <field.TextField
                   label={<span className="sr-only">Your answer</span>}
-                  placeholder="Your answer, e.g. NPR 2,000 each for 20+"
+                  placeholder={
+                    draft
+                      ? 'Or tell it what to change, e.g. NPR 2,000 each'
+                      : 'Your answer, e.g. NPR 2,000 each for 20+'
+                  }
                   className="flex-1 gap-1 [&_input]:h-8 [&_input]:bg-background"
                 />
               )}

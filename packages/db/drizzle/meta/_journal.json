@@ -1051,6 +1051,13 @@
       "when": 1795077018504,
       "tag": "0149_ai_settings_revision_noise",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1795078165428,
+      "tag": "0150_legal_silvermane",
+      "breakpoints": true
     }
   ]
 }

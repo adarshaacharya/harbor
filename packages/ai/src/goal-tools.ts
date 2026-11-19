@@ -173,7 +173,9 @@ export const askOwnerTool = createTool({
     'Ask the shop team something only they can decide or know: a special or wholesale price, a discount, a custom ' +
     'order, delivery somewhere unusual, a stock question not in the catalogue. They get it on their phone; when ' +
     'they answer you will pass it on in this chat. Tell the customer you are checking with the team. Do not use it ' +
-    'for things your tools or knowledge already answer.',
+    'for things your tools or knowledge already answer. When you know what you would say if the team agrees, give ' +
+    'it as draft: they can send it as it is with one tap, or answer so you write it again. Nothing is sent until ' +
+    'they do.',
   inputSchema: z.object({
     question: z
       .string()
@@ -182,13 +184,20 @@ export const askOwnerTool = createTool({
       .describe(
         'Self-contained, with the details the owner needs, e.g. "Sita wants 20 cotton kurtas (blue, M) for her boutique. What price per piece?"',
       ),
+    draft: z
+      .string()
+      .max(1000)
+      .optional()
+      .describe(
+        'Your reply to the customer, word for word, if the team agrees, e.g. "Good news, Sita: for 20 pieces we can do NPR 1,800 each."',
+      ),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
-  execute: async ({ question }, context) => {
+  execute: async ({ question, draft }, context) => {
     if (isTest(context)) return { ok: true }
     const conversationId = context.requestContext?.get('conversationId') as string | undefined
     if (!conversationId) return { ok: false }
-    await askOwner(getDb(), conversationId, question)
+    await askOwner(getDb(), conversationId, question, draft)
     return { ok: true }
   },
 })

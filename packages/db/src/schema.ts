@@ -1707,8 +1707,9 @@ export const telegramLinks = pgTable(
 )
 
 /**
- * A question the AI asked the team about a chat, e.g. a wholesale price. A teammate answers in the app or
- * by replying on Telegram, and the AI passes the answer on to the customer.
+ * A question the AI asked the team about a chat, e.g. a wholesale price, without handing the chat over. A teammate
+ * answers in the app or by replying on Telegram and the AI passes the answer on to the customer, or sends the AI's
+ * own draft as it is. Nothing goes to the customer while nobody answers.
  */
 export const ownerQuestions = pgTable(
   'owner_questions',
@@ -1719,6 +1720,8 @@ export const ownerQuestions = pgTable(
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
     question: text('question').notNull(),
+    /** The reply the AI would send if the team agrees: a teammate can send it as is instead of answering. */
+    draft: text('draft'),
     status: text('status').$type<'pending' | 'answered' | 'dismissed'>().notNull().default('pending'),
     answer: text('answer'),
     answeredByUserId: text('answered_by_user_id').references(() => users.id, { onDelete: 'set null' }),

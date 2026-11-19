@@ -3328,6 +3328,8 @@ export type OwnerQuestion = {
   id: string
   conversationId: string
   question: string
+  /** The reply the AI would send if the team agrees. */
+  draft: string | null
   status: 'pending' | 'answered' | 'dismissed'
   answer: string | null
   answeredBy: string | null

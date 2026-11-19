@@ -1207,6 +1207,10 @@ export const answerQuestion = (id: string, answer: string) =>
 
 export const dismissQuestion = (id: string) => request<{ ok: true }>(`/questions/${id}/dismiss`, { method: 'POST' })
 
+/** Sends the AI's draft for a question to the customer as it is. */
+export const sendQuestionDraft = (id: string) =>
+  request<{ ok: true }>(`/questions/${id}/send-draft`, { method: 'POST' })
+
 // --- Routines ------------------------------------------------------------------------------------
 
 export const routinesQuery = queryOptions({

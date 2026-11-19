@@ -1,0 +1,1 @@
+ALTER TABLE "owner_questions" ADD COLUMN "draft" text;

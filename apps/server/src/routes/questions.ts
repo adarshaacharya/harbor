@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { and, answerQuestion, type Db, desc, eq, ownerQuestions, users } from '@omni/db'
+import { and, answerQuestion, type Db, desc, eq, ownerQuestions, sendQuestionDraft, users } from '@omni/db'
 import { answerQuestionBody, type OwnerAnswerJob, type OwnerQuestion, QUEUES } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
@@ -25,6 +25,7 @@ export function questionRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           id: q.id,
           conversationId: q.conversationId,
           question: q.question,
+          draft: q.draft,
           status: q.status,
           answer: q.answer,
           answeredBy,
@@ -42,6 +43,13 @@ export function questionRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!answered) return c.json({ error: 'This question was already answered' }, 409)
     await boss.send(QUEUES.ownerAnswer, { questionId: answered.id } satisfies OwnerAnswerJob, { retryLimit: 2 })
     return c.json({ ok: true })
+  })
+
+  // The team agrees with the AI's draft: it goes to the customer as written.
+  app.post('/:id/send-draft', async (c) => {
+    if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
+    const sent = await sendQuestionDraft(db, boss, c.req.param('id'), c.get('user'))
+    return sent ? c.json({ ok: true }) : c.json({ error: 'This question was already answered' }, 409)
   })
 
   // Handled some other way (a teammate replied to the customer directly).

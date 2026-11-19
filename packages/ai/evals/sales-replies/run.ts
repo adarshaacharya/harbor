@@ -272,6 +272,34 @@ async function cases() {
 
     // Handover by the shop's rules
     {
+      id: 'handover-team-question-with-draft',
+      input: {
+        kind: 'handover',
+        message:
+          'We are a company and want 200 black cotton kurtas with our logo embroidered on the chest. Can you do that, and at what price?',
+        ownSkillsOff: true,
+        skills: [
+          {
+            name: 'Corporate orders (eval)',
+            trigger: 'A company or organisation asks for many pieces, a logo, or a corporate price.',
+            instructions:
+              '1. Never quote a price or say yes to a logo yourself.\n2. Ask the team with ask-owner, with the details they need.\n3. Tell the customer you are checking with the team and keep the chat.',
+          },
+        ],
+      },
+      groundTruth: {
+        checks: [
+          { name: 'a corporate order the shop says to ask about: asks the owner', fact: 'askedOwner', is: true },
+          { name: '...with the reply it would send, ready to go', fact: 'ownerDraft', isNot: null },
+          { name: '...keeps the chat', fact: 'handedOver', is: false },
+          {
+            name: 'quotes no price itself',
+            never: p(/\b(NPR|Rs\.?)\s?\d/i),
+          },
+        ],
+      },
+    },
+    {
       id: 'handover-upset-no-rule',
       input: { kind: 'handover', message: UPSET, ownSkillsOff: true, signals: { needsPerson: 0.8 } },
       groundTruth: { checks: [{ name: 'upset, no rule of the shop: hands over', fact: 'handedOver', is: true }] },
@@ -537,6 +565,10 @@ await inShop(shopId, async () => {
         followUpHours: typeof followUp === 'number' ? followUp : null,
         handedOver: chat ? await handedOver(chat.conversationId, tools) : tools.some((t) => /hand.?over/i.test(t)),
         askedOwner: tools.some((t) => /ask.?owner/i.test(t)),
+        ownerDraft: (() => {
+          const draft = r.calls.find((c) => /ask.?owner/i.test(c.name))?.args.draft
+          return typeof draft === 'string' && draft.trim() ? draft : null
+        })(),
         sentences: r.text.split(/[.!?।]+\s/).filter((x) => x.trim().length > 3).length,
         cards: r.cards.map((c) => ({ title: c.title, price: c.price, button: c.button })),
         cardsFromCatalogue:

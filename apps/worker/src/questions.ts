@@ -7,10 +7,13 @@ import type { PgBoss } from 'pg-boss'
 export async function relayOwnerAnswer(db: Db, boss: PgBoss, questionId: string) {
   const [row] = await db.select().from(ownerQuestions).where(eq(ownerQuestions.id, questionId))
   if (!row?.answer) return
+  // With a draft, the team's answer is what to change in it: the AI writes it again from both.
   await relayToCustomer(db, boss, row.conversationId, {
-    question: row.question,
+    question: row.draft ? `${row.question}\nYour draft reply was: ${row.draft}` : row.question,
     answer: row.answer,
-    note: '[The team answered your question. Pass it on to the customer.]',
+    note: row.draft
+      ? '[The team answered your question about your draft. Write the reply again with their answer.]'
+      : '[The team answered your question. Pass it on to the customer.]',
     runKey: `answer:${questionId}`,
   })
 }
