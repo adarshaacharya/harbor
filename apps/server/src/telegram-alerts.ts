@@ -55,17 +55,21 @@ export async function telegramNotification(db: Db, notificationId: string) {
       if (pending.text) draft = `\n\n<i>${escapeTelegram(pending.text.slice(0, 900))}</i>`
     }
   }
+  // A question: a Reply to this message is the answer (the worker finds it by the tag), or Send it sends the AI's draft.
+  const [question] =
+    item.kind === 'question' && item.conversation
+      ? await db
+          .select({ id: ownerQuestions.id, draft: ownerQuestions.draft })
+          .from(ownerQuestions)
+          .where(and(eq(ownerQuestions.conversationId, item.conversation.id), eq(ownerQuestions.status, 'pending')))
+          .orderBy(desc(ownerQuestions.createdAt))
+          .limit(1)
+      : []
+  if (question?.draft) buttons.push({ text: '✅ Send it', data: `senddraft:${question.id}` })
   buttons.push({ text: 'Open', url: `${publicUrl()}${notificationPath(item)}` })
   let text = `<b>${escapeTelegram(title)}</b>${draft || (body ? `\n${escapeTelegram(body)}` : '')}`
-  // A question: a Reply to this message is the answer (the worker finds it by the tag).
-  if (item.kind === 'question' && item.conversation) {
-    const [question] = await db
-      .select({ id: ownerQuestions.id })
-      .from(ownerQuestions)
-      .where(and(eq(ownerQuestions.conversationId, item.conversation.id), eq(ownerQuestions.status, 'pending')))
-      .orderBy(desc(ownerQuestions.createdAt))
-      .limit(1)
-    if (question) text += `\n\n↩️ <i>Reply to this message with your answer.</i> #Q${question.id.slice(0, 8)}`
-  }
+  if (question?.draft) text += `\n\nIt would reply: <i>${escapeTelegram(question.draft.slice(0, 900))}</i>`
+  if (question)
+    text += `\n\n↩️ <i>${question.draft ? 'Or reply to this message with what to change.' : 'Reply to this message with your answer.'}</i> #Q${question.id.slice(0, 8)}`
   await telegram.sendMessage(decryptSecret(bot.tokenEncrypted), link.chatId, text, [buttons])
 }

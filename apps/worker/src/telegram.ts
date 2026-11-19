@@ -32,6 +32,7 @@ import {
   OrderError,
   ownerQuestions,
   requireShopId,
+  sendQuestionDraft,
   sql,
   telegramBots,
   telegramLinks,
@@ -322,6 +323,23 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
         bot.token,
         update.id,
         err instanceof ApprovalError ? err.message : 'Could not do that',
+      )
+    }
+    return
+  }
+  // The team agrees with the AI's draft for a question: it goes to the customer as written.
+  if (action === 'senddraft') {
+    if (!defineAbilityFor({ id: teammate.id, role: teammate.role }).can('update', 'Conversation')) {
+      return telegram.answerCallback(bot.token, update.id, 'Your role cannot do that')
+    }
+    const sent = await sendQuestionDraft(db, boss, id, { id: teammate.id, name: teammate.name })
+    await telegram.answerCallback(bot.token, update.id, sent ? 'Sent' : 'Someone already answered that one')
+    if (sent && update.message) {
+      await telegram.editMessage(
+        bot.token,
+        chatId,
+        update.message.message_id,
+        `✅ Sent the AI’s reply, by ${escapeTelegram(teammate.name)}.`,
       )
     }
     return
