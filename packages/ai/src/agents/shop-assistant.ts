@@ -2279,6 +2279,24 @@ export function shopAssistant(database: Db = getDb()) {
 
 /** The assistant's tools, for outside agents over MCP (see mcp.ts), which preview a change before making it. */
 export const assistantTools = {
-  read: { shopStats, findOrders, findCustomers, customerInsightsTool, whoToMessage, findChats, stockLevels },
-  write: { updateStock, updatePrice, orderAction, setAi, messageCustomer, returnReceived },
+  read: {
+    shopStats,
+    findOrders,
+    findCustomers,
+    customerInsightsTool,
+    whoToMessage,
+    findChats,
+    stockLevels,
+    recentPosts: postTools.recentPosts,
+    savePostIdea: postTools.savePostIdea,
+  },
+  write: {
+    updateStock,
+    updatePrice,
+    orderAction,
+    setAi,
+    messageCustomer,
+    returnReceived,
+    schedulePost: postTools.schedulePost,
+  },
 }

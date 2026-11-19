@@ -90,9 +90,9 @@ export function shopMcpServer() {
     id: 'shop',
     name: 'Shop',
     version: '1.0.0',
-    description: 'Chats, customers, orders, sales and stock of one shop, with confirmed changes.',
+    description: 'Chats, customers, orders, sales, stock and social posts of one shop, with confirmed changes.',
     instructions:
-      'You are connected to one shop as one of its teammates. Look things up freely. Before any change (stock, price, orders, AI switch, messaging a customer), call the tool with confirmed=false, show the preview to your user, and only call with confirmed=true after a clear yes. Links in results are paths in the shop app.',
+      'You are connected to one shop as one of its teammates. Look things up freely. Before any change (stock, price, orders, AI switch, messaging a customer, a post), call the tool with confirmed=false, show the preview to your user, and only call with confirmed=true after a clear yes. Links in results are paths in the shop app.',
     tools: {
       ask_shop: askShop,
       ...Object.fromEntries(Object.values(assistantTools.read).map((t) => [t.id, expose(t as AnyTool, false)])),
