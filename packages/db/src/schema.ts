@@ -212,6 +212,8 @@ export const conversations = pgTable(
     buying: text('buying').$type<BuyingIntent>(),
     buyingAt: timestamp('buying_at', { withTimezone: true }),
     aiEnabled: boolean('ai_enabled').notNull().default(true),
+    /** A teammate just replied: the AI stays quiet in this chat until then, so it doesn't talk over them. */
+    aiPausedUntil: timestamp('ai_paused_until', { withTimezone: true }),
     /** Old: labels moved to the customer (contacts.labels) in migration 0067. Kept, not used. */
     labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }),

@@ -1,0 +1,1 @@
+ALTER TABLE "conversations" ADD COLUMN "ai_paused_until" timestamp with time zone;

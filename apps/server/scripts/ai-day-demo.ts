@@ -311,6 +311,11 @@ await inShop(shopId, async () => {
     summary: 'Sent the eSewa link',
     createdAt: ago(149),
   })
+  // A teammate answered Mina a moment ago, so the AI is holding back in her chat.
+  await db
+    .update(conversations)
+    .set({ aiPausedUntil: new Date(Date.now() + 40 * 60_000) })
+    .where(eq(conversations.id, mina.conversationId))
   const bikash = await chat('Bikash Karki', 'whatsapp', [
     { who: 'customer', text: 'I want the blue set in L, can you deliver to Pokhara?', at: ago(120), ready: true },
   ])

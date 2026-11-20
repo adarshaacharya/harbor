@@ -103,7 +103,8 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         return c.json({ error: `Order #${placed.number} was saved but not confirmed: ${err.message}` }, 409)
       }
     }
-    if (input.conversationId && notify) await queueTeammateMessage({ db, boss }, input.conversationId, notify, user.id)
+    if (input.conversationId && notify)
+      await queueTeammateMessage({ db, boss }, input.conversationId, notify, user.id, { pauseAi: false })
     return c.json(await getOrder(db, placed.id), 201)
   })
 
@@ -117,6 +118,7 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       if (order?.conversationId) {
         await queueTeammateMessage({ db, boss }, order.conversationId, paymentDetailsText(options), user.id, {
           images: options.methods.flatMap((m) => (m.qrImage ? [m.qrImage] : [])),
+          pauseAi: false,
         })
       }
       return c.json({ url: options.link?.url ?? null, sent: Boolean(order?.conversationId) })
@@ -140,7 +142,8 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       throw err
     }
     const order = await getOrder(db, id)
-    if (order?.conversationId && notify) await queueTeammateMessage({ db, boss }, order.conversationId, notify, userId)
+    if (order?.conversationId && notify)
+      await queueTeammateMessage({ db, boss }, order.conversationId, notify, userId, { pauseAi: false })
     return { order }
   }
 

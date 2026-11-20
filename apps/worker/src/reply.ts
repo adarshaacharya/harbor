@@ -71,6 +71,8 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId))
   const [inbound] = await db.select().from(messages).where(eq(messages.id, messageId))
   if (!conversation?.aiEnabled || !inbound) return
+  // A teammate just replied here: the AI stays quiet a while so it doesn't talk over them.
+  if (conversation.aiPausedUntil && conversation.aiPausedUntil > new Date()) return
   // The master switch in Settings → AI assistant turns the AI off on every channel, as does having no model.
   if (!aiOn(await getAiSettingsCached(db))) return
 

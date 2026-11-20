@@ -242,7 +242,12 @@ export const updateConversationBody = z.object({
   status: z.enum(CONVERSATION_STATUSES).optional(),
   assigneeUserId: z.string().max(64).nullable().optional(),
   labels: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  /** "Resume now": the AI answers again before its pause after a teammate's reply ends. */
+  resumeAi: z.literal(true).optional(),
 })
+
+/** How long the AI stays quiet in a chat after a teammate replies there. */
+export const AI_PAUSE_AFTER_TEAMMATE_MS = 60 * 60_000
 export type UpdateConversationBody = z.infer<typeof updateConversationBody>
 
 export type ConversationListItem = {
@@ -250,6 +255,8 @@ export type ConversationListItem = {
   channel: Channel
   status: ConversationStatus
   aiEnabled: boolean
+  /** While a teammate's reply pauses the AI in this chat: when it answers again. */
+  aiPausedUntil: string | null
   lastMessageAt: string | null
   contact: { id: string; name: string | null; phone: string | null }
   lastMessage: string | null

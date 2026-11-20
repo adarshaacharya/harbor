@@ -457,12 +457,25 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
             {statusText[conversation.status]}
             <span className="text-faint-foreground">
               ·{' '}
-              {conversation.aiEnabled
-                ? `${nameOf('sales')} replying`
-                : conversation.assignee
-                  ? `${conversation.assignee.name} has it`
-                  : 'Handed over'}
+              {conversation.aiEnabled && conversation.aiPausedUntil
+                ? `${nameOf('sales')} back at ${format(new Date(conversation.aiPausedUntil), 'HH:mm')}`
+                : conversation.aiEnabled
+                  ? `${nameOf('sales')} replying`
+                  : conversation.assignee
+                    ? `${conversation.assignee.name} has it`
+                    : 'Handed over'}
             </span>
+            {/* A teammate's reply paused the AI here; it can come back sooner. */}
+            {conversation.aiEnabled && conversation.aiPausedUntil && canUpdate && (
+              <button
+                type="button"
+                disabled={update.isPending}
+                onClick={() => update.mutate({ resumeAi: true })}
+                className="font-medium text-foreground underline-offset-2 hover:underline disabled:opacity-50"
+              >
+                Resume now
+              </button>
+            )}
           </span>
         </DetailRow>
         {/* While the sales agent handles a chat, the backup is who gets it if the AI hands over. */}

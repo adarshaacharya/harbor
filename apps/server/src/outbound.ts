@@ -1,5 +1,12 @@
 import { conversations, type Db, eq, messages } from '@omni/db'
-import { type Attachment, fileKind, QUEUES, type SendMessageJob, type SentTemplate } from '@omni/shared'
+import {
+  AI_PAUSE_AFTER_TEAMMATE_MS,
+  type Attachment,
+  fileKind,
+  QUEUES,
+  type SendMessageJob,
+  type SentTemplate,
+} from '@omni/shared'
 import { mimeTypeOf } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 
@@ -24,7 +31,14 @@ export async function queueTeammateMessage(
     images = [],
     files = [],
     template,
-  }: { images?: string[]; files?: { path: string; name: string }[]; template?: SentTemplate } = {},
+    pauseAi = true,
+  }: {
+    images?: string[]
+    files?: { path: string; name: string }[]
+    template?: SentTemplate
+    /** Off for messages the app sends for a teammate (an order update), which aren't them joining the chat. */
+    pauseAi?: boolean
+  } = {},
 ) {
   const [message] = await db
     .insert(messages)
@@ -41,7 +55,14 @@ export async function queueTeammateMessage(
     .returning({ id: messages.id })
   if (!message) throw new Error('message insert failed')
 
-  await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conversationId))
+  // The AI steps back for a while in a chat a teammate just answered, so it doesn't talk over them.
+  await db
+    .update(conversations)
+    .set({
+      lastMessageAt: new Date(),
+      ...(pauseAi ? { aiPausedUntil: new Date(Date.now() + AI_PAUSE_AFTER_TEAMMATE_MS) } : {}),
+    })
+    .where(eq(conversations.id, conversationId))
   await boss.send(QUEUES.sendMessage, { messageId: message.id } satisfies SendMessageJob, { retryLimit: 3 })
   return message
 }

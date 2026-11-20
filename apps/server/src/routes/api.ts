@@ -118,6 +118,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         channel: inboxes.channel,
         status: conversations.status,
         aiEnabled: conversations.aiEnabled,
+        aiPausedUntil: conversations.aiPausedUntil,
         buying: conversations.buying,
         lastMessageAt: conversations.lastMessageAt,
         windowExpiresAt: conversations.windowExpiresAt,
@@ -148,6 +149,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       channel: r.channel,
       status: r.status,
       aiEnabled: r.aiEnabled,
+      aiPausedUntil: r.aiPausedUntil && r.aiPausedUntil > new Date() ? r.aiPausedUntil.toISOString() : null,
       lastMessageAt: r.lastMessageAt?.toISOString() ?? null,
       contact: { id: r.contactId, name: r.contactName, phone: r.contactPhone },
       lastMessage: r.lastMessage,
@@ -359,6 +361,8 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
     const set: Partial<typeof conversations.$inferInsert> = {}
     const notes: string[] = []
+
+    if (body.resumeAi && current.aiPausedUntil) set.aiPausedUntil = null
 
     if (body.status && body.status !== current.status) {
       set.status = body.status
