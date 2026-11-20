@@ -1525,7 +1525,7 @@ export const retryPost = (id: string) => request<Post>(`/posts/${id}/retry`, { m
 
 export const deletePost = (id: string) => request<{ ok: true }>(`/posts/${id}`, { method: 'DELETE' })
 
-export const writePost = (body: { productIds: string[]; channels: PostChannel[]; idea?: string }) =>
+export const writePost = (body: { productIds: string[]; channels: PostChannel[]; idea?: string; hasPhotos: boolean }) =>
   request<{ caption: string; captions: Partial<Record<PostChannel, string>> }>('/posts/write', {
     method: 'POST',
     body: JSON.stringify(body),

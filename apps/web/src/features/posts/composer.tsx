@@ -738,6 +738,7 @@ function WriteWithAi({
       writePost({
         productIds: draft.products.map((p) => p.id),
         channels: channels.length ? channels : ['instagram', 'facebook'],
+        hasPhotos: draft.images.length > 0,
         ...(idea.trim() ? { idea: idea.trim() } : {}),
       }),
     onSuccess: (out) => {

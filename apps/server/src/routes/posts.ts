@@ -52,13 +52,15 @@ export function postRoutes({ db }: { db: Db }) {
         productIds: z.array(z.string().uuid()).max(10),
         channels: z.array(z.enum(POST_CHANNELS)).min(1),
         idea: z.string().trim().max(500).optional(),
+        hasPhotos: z.boolean().optional(),
       }),
     ),
     async (c) => {
       const input = c.req.valid('json')
       if (!input.productIds.length && !input.idea)
         return c.json({ error: 'Pick the products it shows, or write a line about it' }, 400)
-      return c.json(await writePostWords(db, input))
+      const out = await writePostWords(db, input)
+      return 'error' in out ? c.json(out, 422) : c.json(out)
     },
   )
 
