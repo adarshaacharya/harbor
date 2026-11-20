@@ -1,4 +1,4 @@
-import type { Channel } from '@omni/shared'
+import type { ApprovalStatus, Channel } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Check } from 'lucide-react'
@@ -16,7 +16,14 @@ const CHANNEL: Record<Channel, string> = {
   widget: 'Website chat',
 }
 
-const DECIDED = { approved: 'Approved', rejected: 'Declined', expired: 'Expired', pending: '' } as const
+const DECIDED: Record<ApprovalStatus, string> = {
+  approved: 'Approved',
+  rejected: 'Declined',
+  expired: 'Expired',
+  failed: 'Couldn’t be done',
+  applying: 'Being done',
+  pending: '',
+}
 
 /**
  * One held draft or action on its own, where a phone notification lands: what the customer said, what the AI wants
@@ -39,14 +46,16 @@ export function ApprovePage({ approvalId }: { approvalId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-4 pb-16">
-        <Link
-          to="/inbox/$conversationId"
-          params={{ conversationId: item.conversationId }}
-          className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Open the chat
-        </Link>
+        {item.conversationId && (
+          <Link
+            to="/inbox/$conversationId"
+            params={{ conversationId: item.conversationId }}
+            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Open the chat
+          </Link>
+        )}
         <div className="flex flex-col gap-0.5">
           <h1 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{who}</h1>
           {channel && <p className="text-xs text-muted-foreground">{channel}</p>}

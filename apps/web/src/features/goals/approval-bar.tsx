@@ -18,6 +18,8 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
   refund: 'The AI asks to refund an order',
   return: 'Return request',
   order_change: 'The AI asks to change an order',
+  change: 'The AI asks to make a change',
+  question: 'The AI has a question',
 }
 
 /** What "Always allow" turns on, said after it's done. */
@@ -48,7 +50,7 @@ export function ApprovalCard({
   canDecide,
 }: {
   item: ApprovalItem
-  conversationId: string
+  conversationId: string | null
   canDecide: boolean
 }) {
   const queryClient = useQueryClient()

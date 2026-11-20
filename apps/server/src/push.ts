@@ -82,19 +82,17 @@ export async function pushToUser(db: Db, userId: string, payload: PushPayload) {
 export async function pushNotification(db: Db, notificationId: string) {
   const [item] = await loadNotifications(db, eq(notifications.id, notificationId), 1)
   const [owner] = await db
-    .select({ userId: notifications.userId })
+    .select({ userId: notifications.userId, approvalId: notifications.approvalId })
     .from(notifications)
     .where(eq(notifications.id, notificationId))
   if (!item || !owner || item.read) return
   const { title, body } = describeNotification(item)
   // Something held for approval opens its own approve screen; a draft reply can be approved from the notification.
-  if (item.kind === 'approval' && item.conversation) {
+  if (item.kind === 'approval' && owner.approvalId) {
     const [pending] = await db
       .select({ id: approvals.id, kind: approvals.kind, text: approvals.text, shopId: approvals.shopId })
       .from(approvals)
-      .where(and(eq(approvals.conversationId, item.conversation.id), eq(approvals.status, 'pending')))
-      .orderBy(desc(approvals.createdAt))
-      .limit(1)
+      .where(and(eq(approvals.id, owner.approvalId), eq(approvals.status, 'pending')))
     if (pending) {
       await pushToUser(db, owner.userId, {
         title,

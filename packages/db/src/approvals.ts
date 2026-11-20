@@ -1,11 +1,14 @@
 import {
   type AiPermissions,
   type ApprovalKind,
+  askExpiresAt,
   DEFAULT_GUARDRAILS,
   DEFAULT_PERMISSIONS,
   type ProductCard,
   QUEUES,
+  riskOfKind,
   type SendMessageJob,
+  undoOfKind,
 } from '@omni/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
@@ -132,9 +135,18 @@ export async function requestApproval(
       payload: input.payload ?? {},
       goalId: input.goalId,
       aiTraceId: input.traceId ?? null,
+      risk: riskOfKind(input.kind),
+      undo: undoOfKind(input.kind),
+      expiresAt: askExpiresAt(input.kind),
     })
     .returning()
-  await notifyTeam(db, { kind: 'approval', conversationId: input.conversationId, actorType: 'ai', body: input.summary })
+  await notifyTeam(db, {
+    kind: 'approval',
+    conversationId: input.conversationId,
+    approvalId: row?.id,
+    actorType: 'ai',
+    body: input.summary,
+  })
   return row
 }
 

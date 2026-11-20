@@ -104,7 +104,7 @@ function withPayments(fn: (shop: Shop) => Promise<void>) {
             payload: { orderId: o.id, ...(expected ? { expected } : {}) },
           })
           if (!card) throw new Error('No approval')
-          return decideApproval(db, queue, card.id, teammate, { approve })
+          return decideApproval(db, queue, card.id, { ...teammate, money: true }, { approve })
         },
       })
     } finally {

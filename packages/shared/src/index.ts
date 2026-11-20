@@ -3,6 +3,7 @@ import type { CourierStage } from './couriers.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
+export * from './asks.ts'
 export * from './country-packs.ts'
 export * from './couriers.ts'
 export * from './examples.ts'
@@ -469,7 +470,19 @@ export type ApprovalCard = {
   notes?: string[]
   /** A plan's changes, each its own card, approved together and run in this order. */
   steps?: ApprovalCard[]
+  /** How much is at stake, set in code from the action and its values (see `@omni/ai` risk.ts), never by the model. */
+  risk?: AskRisk
+  /** Whether Undo can put it back: yes, partly (some of it), or no (a sent message, money moved). */
+  undo?: AskUndo
+  /** Why nobody may approve this as it stands (a zero price, a 95% discount); the card shows it instead of Approve. */
+  blocked?: string
 }
+
+/** low: everyday changes; medium: prices moving a lot, orders, returns; high: money, deletions, many customers. */
+export const ASK_RISKS = ['low', 'medium', 'high'] as const
+export type AskRisk = (typeof ASK_RISKS)[number]
+export const ASK_UNDO = ['yes', 'partly', 'no'] as const
+export type AskUndo = (typeof ASK_UNDO)[number]
 
 /**
  * What the agent reads when the owner declines a tool call it asked to run: plainly the owner's answer, so it
@@ -3913,7 +3926,11 @@ export const aiPermissionsBody = z.object({
   }),
 })
 
-/** `payment_check`: a customer sent a payment screenshot; a teammate checks the money arrived before it counts. */
+/**
+ * `payment_check`: a customer sent a payment screenshot; a teammate checks the money arrived before it counts.
+ * `change`: an owner-side change the assistant, a specialist or a routine wants to make (a change tool's card).
+ * `question`: an agent asks the team something with choices and waits for the answer.
+ */
 export const APPROVAL_KINDS = [
   'reply',
   'nudge',
@@ -3923,7 +3940,23 @@ export const APPROVAL_KINDS = [
   'refund',
   'return',
   'order_change',
+  'change',
+  'question',
 ] as const
+
+/** Kinds that move money: only an owner or admin decides them, they never get a wider scope than Once. */
+export const MONEY_APPROVALS: readonly ApprovalKind[] = ['payment_link', 'payment_check', 'refund']
+
+/** Where an ask came from: a customer chat, the owner's assistant, a specialist's background task, or a routine. */
+export const ASK_SOURCES = ['chat', 'assistant', 'task', 'routine'] as const
+export type AskSource = (typeof ASK_SOURCES)[number]
+
+/**
+ * applying: approved, the action is running; failed: approved but the action couldn't be done (the error says why).
+ * expired: nobody decided in time, which counts as no.
+ */
+export const APPROVAL_STATUSES = ['pending', 'applying', 'approved', 'rejected', 'expired', 'failed'] as const
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number]
 
 /** What a customer wants back for a returned item. */
 export const RETURN_WANTS = ['refund', 'exchange', 'replace'] as const
@@ -3979,12 +4012,12 @@ export const permissionModeBody = z.object({
 export type ApprovalItem = {
   id: string
   kind: ApprovalKind
-  conversationId: string
+  conversationId: string | null
   /** The draft text (reply, nudge) or what will happen (payment link, action). */
   summary: string
   text: string | null
   photos: string[]
-  status: 'pending' | 'approved' | 'rejected' | 'expired'
+  status: ApprovalStatus
   hasTrace: boolean
   createdAt: string
 }

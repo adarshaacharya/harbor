@@ -13,7 +13,12 @@ import type {
   AiToolAgent,
   AiToolParam,
   AiUsageSource,
+  ApprovalCard,
   ApprovalKind,
+  ApprovalStatus,
+  AskRisk,
+  AskSource,
+  AskUndo,
   Attachment,
   AutoAssignMode,
   BroadcastAudience,
@@ -1518,6 +1523,8 @@ export const notifications = pgTable(
     chatId: text('chat_id'),
     /** A specialist's background task, so the bell opens it on Tasks. */
     taskId: text('task_id'),
+    /** The ask an approval item is about, so its Approve button acts on that one, not the chat's newest. */
+    approvalId: uuid('approval_id').references(() => approvals.id, { onDelete: 'cascade' }),
     actorType: senderTypeEnum('actor_type').notNull(),
     actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
     /** The note text, handover reason or order summary. */
@@ -1976,30 +1983,73 @@ export const postDays = pgTable(
   (t) => [primaryKey({ columns: [t.postId, t.accountId, t.day] }), index('post_days_day_idx').on(t.shopId, t.day)],
 )
 
-/** Something the AI wants to do that waits for a teammate (AI permissions set to "Ask me"). */
+/**
+ * Everything waiting for a person to decide, whatever made it: a customer-chat ask (a draft reply, a refund), an
+ * owner-side change card from the assistant, a specialist's task or a routine, or an agent's question. Mastra keeps a
+ * paused run's state; this row is what lets any allowed teammate see it on Today, Telegram or push and decide it.
+ */
 export const approvals = pgTable(
   'approvals',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     shopId: shopId(),
     kind: text('kind').$type<ApprovalKind>().notNull(),
-    conversationId: uuid('conversation_id')
-      .notNull()
-      .references(() => conversations.id, { onDelete: 'cascade' }),
+    source: text('source').$type<AskSource>().notNull().default('chat'),
+    /** The customer chat it's about; none for an owner-side change that isn't about one chat. */
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
     summary: text('summary').notNull(),
     /** Reply and nudge drafts: the text and photos to send. Others: what to run. */
     text: text('text'),
     photos: text('photos').array().notNull().default(sql`'{}'::text[]`),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    /** The card as the teammate sees it: what changes from what to what, risk, whether Undo can put it back. */
+    card: jsonb('card').$type<ApprovalCard>(),
+    risk: text('risk').$type<AskRisk>().notNull().default('low'),
+    undo: text('undo').$type<AskUndo>().notNull().default('no'),
+    /** What the card was made from (a hash of the order, product or chat state); approving checks it still matches. */
+    fingerprint: text('fingerprint'),
+    /** The paused Mastra run and tool call an owner-side card resumes. */
+    runId: text('run_id'),
+    toolCallId: text('tool_call_id'),
+    /** The teammate whose chat or task paused (owner-side cards); others with the right role may still decide. */
+    requestedByUserId: text('requested_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
     aiTraceId: text('ai_trace_id'),
-    /** 'expired' when nobody decided in time (see the worker's approval expiry). */
-    status: text('status').$type<'pending' | 'approved' | 'rejected' | 'expired'>().notNull().default('pending'),
+    status: text('status').$type<ApprovalStatus>().notNull().default('pending'),
+    /** Why an approved ask couldn't be done ('failed'). */
+    error: text('error'),
+    /** When silence becomes no (see the worker's approval expiry). */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('approvals_conversation_idx').on(t.conversationId, t.status)],
+  (t) => [
+    index('approvals_conversation_idx').on(t.conversationId, t.status),
+    index('approvals_waiting_idx').on(t.shopId, t.status, t.expiresAt),
+    uniqueIndex('approvals_tool_call_uq').on(t.runId, t.toolCallId),
+  ],
+)
+
+/**
+ * A wider yes the owner gave from a card: approve this kind of ask on its own for one run, one routine or one agent,
+ * until a date. Never for money (code refuses it). Shown and removable on the AI permissions page.
+ */
+export const allowRules = pgTable(
+  'allow_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** The ask kind, or for a change card the tool it allows ("update-price"). */
+    action: text('action').notNull(),
+    /** run: the rest of one assistant run; routine or agent: that routine or agent, until `until`. */
+    scope: text('scope').$type<'run' | 'routine' | 'agent'>().notNull(),
+    scopeId: text('scope_id').notNull(),
+    until: timestamp('until', { withTimezone: true }).notNull(),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('allow_rules_lookup_idx').on(t.shopId, t.action, t.scope, t.scopeId)],
 )
 
 /** One line of a payout statement, as matched to the shop's orders. */

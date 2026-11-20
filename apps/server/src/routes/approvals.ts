@@ -79,24 +79,23 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const [row] = await db
       .select({ a: approvals, contactName: contacts.name, channel: inboxes.channel, decidedBy: users.name })
       .from(approvals)
-      .innerJoin(conversations, eq(conversations.id, approvals.conversationId))
-      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
-      .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+      .leftJoin(conversations, eq(conversations.id, approvals.conversationId))
+      .leftJoin(contacts, eq(contacts.id, conversations.contactId))
+      .leftJoin(inboxes, eq(inboxes.id, conversations.inboxId))
       .leftJoin(users, eq(users.id, approvals.decidedByUserId))
       .where(eq(approvals.id, c.req.valid('param').id))
     if (!row) return c.json({ error: 'Not found' }, 404)
-    const [last] = await db
-      .select({ content: messages.content })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.conversationId, row.a.conversationId),
-          eq(messages.direction, 'inbound'),
-          eq(messages.isPrivate, false),
-        ),
-      )
-      .orderBy(desc(messages.createdAt))
-      .limit(1)
+    const chatId = row.a.conversationId
+    const [last] = !chatId
+      ? []
+      : await db
+          .select({ content: messages.content })
+          .from(messages)
+          .where(
+            and(eq(messages.conversationId, chatId), eq(messages.direction, 'inbound'), eq(messages.isPrivate, false)),
+          )
+          .orderBy(desc(messages.createdAt))
+          .limit(1)
     return c.json({
       ...toItem(row.a),
       contactName: row.contactName,
@@ -111,7 +110,14 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     // Approving can carry an edited draft; declining, a reason (a declined return tells the customer why).
     const body = approveBody.parse(await c.req.json().catch(() => ({})))
     try {
-      const done = await decideApproval(db, boss, c.req.param('id') ?? '', c.get('user'), { approve, text: body.text })
+      const user = c.get('user')
+      const done = await decideApproval(
+        db,
+        boss,
+        c.req.param('id') ?? '',
+        { id: user.id, name: user.name, money: c.get('ability').can('manage', 'Money') },
+        { approve, text: body.text },
+      )
       return c.json({ ok: true, done })
     } catch (err) {
       if (err instanceof ApprovalError) return c.json({ error: err.message }, 409)

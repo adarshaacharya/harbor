@@ -1,54 +1,43 @@
 import { handOver } from '@omni/ai'
-import { and, approvals, type Db, eq, inArray, inShop, lt, messages, organizations } from '@omni/db'
+import { and, approvals, type Db, eq, inShop, lt, messages, organizations } from '@omni/db'
 import { log } from '@omni/log'
+import { ASK_EXPIRY_MS } from '@omni/shared'
 
 const CHECK_MS = 5 * 60_000
-/** A payment link or action nobody approved in this long is refused, and the chat goes to the team. */
-const ACTION_TTL_MS = 2 * 60 * 60_000
-/** A follow-up draft older than this is out of date: it is dropped rather than sent late. */
-const NUDGE_TTL_MS = 24 * 60 * 60_000
 
-/** Refuses what waited too long, like Hermes and OpenClaw do: nothing goes ahead without an answer. */
+/** How long each kind waited, as the hand-over note says it. */
+const waited = (ms: number) =>
+  ms >= 48 * 60 * 60_000 ? `${Math.round(ms / (24 * 60 * 60_000))} days` : `${Math.round(ms / (60 * 60_000))} hours`
+
+/**
+ * Refuses every ask whose deadline passed, like Hermes and OpenClaw do: nothing goes ahead without an answer.
+ * A draft is dropped with a note; anything else in a customer chat hands the chat to the team, since the customer
+ * is still waiting. Owner-side cards just expire here; their paused runs are told elsewhere.
+ */
 async function expireShop(db: Db) {
-  const now = Date.now()
-  const actions = await db
+  const expired = await db
     .update(approvals)
     .set({ status: 'expired', decidedAt: new Date() })
-    .where(
-      and(
-        eq(approvals.status, 'pending'),
-        inArray(approvals.kind, ['payment_link', 'custom_action']),
-        lt(approvals.createdAt, new Date(now - ACTION_TTL_MS)),
-      ),
-    )
-    .returning({ conversationId: approvals.conversationId, summary: approvals.summary })
-  for (const a of actions) {
+    .where(and(eq(approvals.status, 'pending'), lt(approvals.expiresAt, new Date())))
+    .returning({ kind: approvals.kind, conversationId: approvals.conversationId, summary: approvals.summary })
+  for (const a of expired) {
+    if (!a.conversationId) continue
+    if (a.kind === 'reply' || a.kind === 'nudge') {
+      await db.insert(messages).values({
+        conversationId: a.conversationId,
+        direction: 'outbound',
+        senderType: 'system',
+        content: `A ${a.kind === 'reply' ? 'reply' : 'follow-up'} draft waited a day without approval and was dropped.`,
+        status: 'sent',
+      })
+      continue
+    }
     await handOver(
       db,
       a.conversationId,
       'approval-expired',
-      `Nobody approved this in 2 hours, so it was cancelled: ${a.summary}. Please reply to the customer.`,
+      `Nobody approved this in ${waited(ASK_EXPIRY_MS[a.kind])}, so it was cancelled: ${a.summary}. Please reply to the customer.`,
     )
-  }
-  const nudges = await db
-    .update(approvals)
-    .set({ status: 'expired', decidedAt: new Date() })
-    .where(
-      and(
-        eq(approvals.status, 'pending'),
-        eq(approvals.kind, 'nudge'),
-        lt(approvals.createdAt, new Date(now - NUDGE_TTL_MS)),
-      ),
-    )
-    .returning({ conversationId: approvals.conversationId })
-  for (const n of nudges) {
-    await db.insert(messages).values({
-      conversationId: n.conversationId,
-      direction: 'outbound',
-      senderType: 'system',
-      content: 'A follow-up draft waited a day without approval and was dropped.',
-      status: 'sent',
-    })
   }
 }
 

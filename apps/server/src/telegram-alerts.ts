@@ -23,7 +23,12 @@ const publicUrl = () => base
  */
 export async function telegramNotification(db: Db, notificationId: string) {
   const [row] = await db
-    .select({ userId: notifications.userId, shopId: notifications.shopId, orderId: notifications.orderId })
+    .select({
+      userId: notifications.userId,
+      shopId: notifications.shopId,
+      orderId: notifications.orderId,
+      approvalId: notifications.approvalId,
+    })
     .from(notifications)
     .where(eq(notifications.id, notificationId))
   if (!row) return
@@ -40,13 +45,11 @@ export async function telegramNotification(db: Db, notificationId: string) {
   if (item.kind === 'order' && row.orderId) buttons.push({ text: '✅ Confirm order', data: `confirm:${row.orderId}` })
   // A held draft or action: approve or discard it from Telegram.
   let draft = ''
-  if (item.kind === 'approval' && item.conversation) {
+  if (item.kind === 'approval' && row.approvalId) {
     const [pending] = await db
       .select({ id: approvals.id, text: approvals.text })
       .from(approvals)
-      .where(and(eq(approvals.conversationId, item.conversation.id), eq(approvals.status, 'pending')))
-      .orderBy(desc(approvals.createdAt))
-      .limit(1)
+      .where(and(eq(approvals.id, row.approvalId), eq(approvals.status, 'pending')))
     if (pending) {
       buttons.push(
         { text: '✅ Approve', data: `approve:${pending.id}` },

@@ -269,6 +269,8 @@ const APPROVE: Record<ApprovalKind, string> = {
   nudge: 'Send follow-up',
   custom_action: 'Do it',
   reply: 'Send',
+  change: 'Approve',
+  question: 'Answer',
 }
 const HELD_CHIP: Record<ApprovalKind, string> = {
   refund: 'Money',
@@ -279,6 +281,8 @@ const HELD_CHIP: Record<ApprovalKind, string> = {
   nudge: 'Follow-up',
   custom_action: 'Action',
   reply: 'Draft',
+  change: 'Change',
+  question: 'Question',
 }
 /** Approved this often, an action that doesn't move money asks to run on its own. */
 const TRUST_AFTER = 5

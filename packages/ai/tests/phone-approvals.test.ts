@@ -55,8 +55,10 @@ it('handles a draft decided twice once', () =>
     if (!draft) throw new Error('No draft')
     const queue = { send: async () => undefined } as never
     try {
-      await decideApproval(db, queue, draft.id, owner, { approve: false })
-      await expect(decideApproval(db, queue, draft.id, owner, { approve: false })).rejects.toBeInstanceOf(ApprovalError)
+      await decideApproval(db, queue, draft.id, { ...owner, money: true }, { approve: false })
+      await expect(
+        decideApproval(db, queue, draft.id, { ...owner, money: true }, { approve: false }),
+      ).rejects.toBeInstanceOf(ApprovalError)
     } finally {
       await db.delete(approvals).where(eq(approvals.id, draft.id))
     }

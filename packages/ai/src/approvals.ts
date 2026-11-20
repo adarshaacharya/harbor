@@ -14,6 +14,7 @@ import {
   getCustomerProfile,
   getOrder,
   getWorkspace,
+  gt,
   logAiActivity,
   markOrderPaid,
   messages,
@@ -25,7 +26,7 @@ import {
 } from '@omni/db'
 import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
-import { formatMoney, type OwnerAnswerJob, type ProductCard, QUEUES } from '@omni/shared'
+import { formatMoney, MONEY_APPROVALS, type OwnerAnswerJob, type ProductCard, QUEUES } from '@omni/shared'
 import { callTool } from './custom-tools.ts'
 import { recordFeedback } from './feedback.ts'
 import { acceptReturn, closeReturn, declineReturn, ReturnProblem } from './returns.ts'
@@ -44,20 +45,36 @@ const note = (db: Db, conversationId: string, userId: string, content: string) =
   })
 
 /**
- * A teammate's decision on something the AI held for approval (from the app or a Telegram button). Approving
- * sends the draft (edited if they changed it), sends the payment link, or runs the custom action and has the
- * AI tell the customer how it went. Returns what happened, for a toast.
+ * A teammate's decision on something the AI held for approval (from the app, Today, a phone or Telegram). Approving
+ * sends the draft (edited if they changed it), sends the payment link, or runs the action and has the AI tell the
+ * customer how it went. The ask reads "applying" while that runs, then "approved", or "failed" with the reason, so a
+ * failed action never looks done. Expired asks can't be approved (silence meant no), and money waits for an owner or
+ * admin. Returns what happened, for a toast.
  */
 export async function decideApproval(
   db: Db,
   queue: Queue,
   approvalId: string,
-  teammate: { id: string; name: string },
+  teammate: { id: string; name: string /** May approve money (owner or admin). */; money: boolean },
   decision: { approve: boolean; text?: string },
 ) {
+  const [found] = await db.select().from(approvals).where(eq(approvals.id, approvalId))
+  if (!found) throw new ApprovalError('That one is gone')
+  if (found.status !== 'pending') throw new ApprovalError('Someone already decided this one')
+  if (found.expiresAt && found.expiresAt < new Date()) {
+    await db
+      .update(approvals)
+      .set({ status: 'expired', decidedAt: new Date() })
+      .where(and(eq(approvals.id, found.id), eq(approvals.status, 'pending')))
+    throw new ApprovalError('This one expired, so nothing was done')
+  }
+  if (decision.approve && MONEY_APPROVALS.includes(found.kind) && !teammate.money)
+    throw new ApprovalError('Only an owner or admin can approve money')
+  const chatId = found.conversationId
+  if (!chatId) throw new ApprovalError('Answer this one from Today')
   const [item] = await db
     .update(approvals)
-    .set({ status: decision.approve ? 'approved' : 'rejected', decidedByUserId: teammate.id, decidedAt: new Date() })
+    .set({ status: decision.approve ? 'applying' : 'rejected', decidedByUserId: teammate.id, decidedAt: new Date() })
     .where(and(eq(approvals.id, approvalId), eq(approvals.status, 'pending')))
     .returning()
   if (!item) throw new ApprovalError('Someone already decided this one')
@@ -74,7 +91,7 @@ export async function decideApproval(
   })
   if (draft) {
     await logAiActivity(db, {
-      conversationId: item.conversationId,
+      conversationId: chatId,
       kind: !decision.approve ? 'draft_rejected' : edited ? 'draft_edited' : 'draft_approved',
       summary: item.text ?? item.summary,
       data: edited ? { sentText: decision.text?.trim() } : {},
@@ -93,21 +110,54 @@ export async function decideApproval(
       return 'Declined'
     }
     if (item.kind === 'payment_check') {
-      await note(
-        db,
-        item.conversationId,
-        teammate.id,
-        `${teammate.name} said the money did not arrive: ${item.summary}`,
-      )
+      await note(db, chatId, teammate.id, `${teammate.name} said the money did not arrive: ${item.summary}`)
     } else if (item.kind === 'custom_action' || item.kind === 'payment_link' || item.kind === 'order_change') {
-      await note(db, item.conversationId, teammate.id, `${teammate.name} declined: ${item.summary}`)
+      await note(db, chatId, teammate.id, `${teammate.name} declined: ${item.summary}`)
     }
     return 'Discarded'
   }
 
+  try {
+    const done = await applyApproval(db, queue, item, chatId, teammate, decision)
+    await db.update(approvals).set({ status: 'approved' }).where(eq(approvals.id, item.id))
+    return done
+  } catch (err) {
+    const why = err instanceof ApprovalError ? err.message : 'Something went wrong, so it wasn’t done'
+    await db.update(approvals).set({ status: 'failed', error: why }).where(eq(approvals.id, item.id))
+    throw err
+  }
+}
+
+/** Does what an approved ask asked for; throws ApprovalError with what to tell the teammate when it can't. */
+async function applyApproval(
+  db: Db,
+  queue: Queue,
+  item: typeof approvals.$inferSelect,
+  chatId: string,
+  teammate: { id: string; name: string },
+  decision: { approve: boolean; text?: string },
+) {
+  const edited = Boolean(decision.text?.trim() && decision.text.trim() !== (item.text ?? '').trim())
   if (item.kind === 'reply' || item.kind === 'nudge') {
+    // A draft answers the chat as it was: if the customer wrote again since, it may answer the wrong thing. An
+    // edited draft is the teammate's own answer, so it goes.
+    if (!edited) {
+      const [newer] = await db
+        .select({ id: messages.id })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.conversationId, chatId),
+            eq(messages.direction, 'inbound'),
+            gt(messages.createdAt, item.createdAt),
+          ),
+        )
+        .limit(1)
+      if (newer)
+        throw new ApprovalError('The customer wrote again after this draft, so it wasn’t sent. Read the chat first.')
+    }
     await sendAiMessage(db, queue, {
-      conversationId: item.conversationId,
+      conversationId: chatId,
       // Same id as the AI's memory gave the draft; the next memory sync stores the text actually sent.
       id: typeof item.payload.memoryMessageId === 'string' ? item.payload.memoryMessageId : undefined,
       text: decision.text?.trim() || item.text || '',
@@ -134,7 +184,7 @@ export async function decideApproval(
         const plan = await changeOrder(db, p.orderId, teammate, p.change)
         const money = (n: number) => formatMoney(n, plan.currency)
         await sendAiMessage(db, queue, {
-          conversationId: item.conversationId,
+          conversationId: chatId,
           text: `Your order #${plan.number} is updated: ${plan.changes.join('; ')}.${
             plan.refundOwed
               ? ` ${money(plan.refundOwed)} will come back to you; a teammate will send it.`
@@ -152,7 +202,7 @@ export async function decideApproval(
         await confirmOrder(db, p.orderId, teammate, { deliveryFee })
       } else await cancelOrder(db, p.orderId, teammate, p.reason)
       await sendAiMessage(db, queue, {
-        conversationId: item.conversationId,
+        conversationId: chatId,
         text:
           p.action === 'confirm'
             ? `Your order #${order.number} is confirmed. Thank you!`
@@ -193,7 +243,7 @@ export async function decideApproval(
       if (p.returnId) await closeReturn(db, p.returnId)
       const money = formatMoney(p.amount, p.currency || 'USD')
       await sendAiMessage(db, queue, {
-        conversationId: item.conversationId,
+        conversationId: chatId,
         text:
           done.via === 'gateway'
             ? `Your refund of ${money} for order #${p.orderNumber} is approved. It goes back the way you paid; banks can take a few days to show it.`
@@ -210,7 +260,7 @@ export async function decideApproval(
     try {
       const options = await paymentOptions(db, String(item.payload.orderId))
       await sendAiMessage(db, queue, {
-        conversationId: item.conversationId,
+        conversationId: chatId,
         text: paymentDetailsText(options),
         photos: options.methods.flatMap((m) => (m.qrImage ? [m.qrImage] : [])),
       })
@@ -250,7 +300,7 @@ export async function decideApproval(
   const [chat] = await db
     .select({ contactId: conversations.contactId })
     .from(conversations)
-    .where(eq(conversations.id, item.conversationId))
+    .where(eq(conversations.id, chatId))
   const profile = chat ? await getCustomerProfile(db, chat.contactId) : undefined
   const result = await callTool(tool, tool.secretEncrypted ? decryptSecret(tool.secretEncrypted) : null, input, {
     name: profile?.name,
@@ -259,7 +309,7 @@ export async function decideApproval(
   })
   await db.insert(aiToolCalls).values({
     toolId: tool.id,
-    conversationId: item.conversationId,
+    conversationId: chatId,
     input,
     ok: result.ok,
     status: result.status,
@@ -269,7 +319,7 @@ export async function decideApproval(
   const [question] = await db
     .insert(ownerQuestions)
     .values({
-      conversationId: item.conversationId,
+      conversationId: chatId,
       question: `May I ${item.summary.charAt(0).toLowerCase()}${item.summary.slice(1)}?`,
       status: 'answered',
       answer: result.ok

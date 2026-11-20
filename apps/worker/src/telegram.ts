@@ -307,7 +307,11 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
         db,
         boss,
         id,
-        { id: teammate.id, name: teammate.name },
+        {
+          id: teammate.id,
+          name: teammate.name,
+          money: defineAbilityFor({ id: teammate.id, role: teammate.role }).can('manage', 'Money'),
+        },
         { approve: action === 'approve' },
       )
       await telegram.answerCallback(bot.token, update.id, done)

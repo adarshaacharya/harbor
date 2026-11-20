@@ -1100,6 +1100,20 @@
       "when": 1795165882318,
       "tag": "0156_parched_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1795178910183,
+      "tag": "0157_elite_naoko",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1795179197189,
+      "tag": "0158_easy_arachne",
+      "breakpoints": true
     }
   ]
 }
