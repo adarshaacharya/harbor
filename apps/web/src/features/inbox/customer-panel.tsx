@@ -117,6 +117,9 @@ function ProfileView({
         <Row label="Address" value={a.address} />
         <Row label="City" value={a.city} />
         <Row label="Language" value={a.language} />
+        {profile.fields.map((f) => (
+          <Row key={f.id} label={f.name} value={f.value} />
+        ))}
       </dl>
 
       <Chips label="Sizes" values={sizes} />
@@ -173,7 +176,11 @@ const profileForm = z.object({
   sizes: z.string(),
   preferences: z.string(),
   notes: z.string(),
+  fields: z.record(z.string(), z.string().max(200)),
 })
+
+/** Radix selects can't hold an empty value, so "not known" has its own. */
+const UNKNOWN = '__unknown'
 
 function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: () => void }) {
   const queryClient = useQueryClient()
@@ -198,6 +205,7 @@ function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: ()
       sizes: sizesToText(a.sizes),
       preferences: toLines(a.preferences),
       notes: toLines(a.notes),
+      fields: Object.fromEntries(profile.fields.map((f) => [f.id, f.value ?? ''])),
     },
     validators: { onChange: profileForm },
     onSubmit: ({ value }) =>
@@ -211,6 +219,7 @@ function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: ()
         sizes: textToSizes(value.sizes),
         preferences: fromLines(value.preferences),
         notes: fromLines(value.notes),
+        fields: Object.fromEntries(Object.entries(value.fields).map(([id, v]) => [id, v === UNKNOWN ? '' : v])),
       }),
   })
 
@@ -233,6 +242,24 @@ function ProfileForm({ profile, onDone }: { profile: CustomerProfile; onDone: ()
           <form.AppField name="notes">
             {(field) => <field.TextareaField label="Notes" rows={3} description="One per line." />}
           </form.AppField>
+          {profile.fields.map((f) => (
+            <form.AppField key={f.id} name={`fields.${f.id}`}>
+              {(field) =>
+                f.options.length > 0 ? (
+                  <field.SelectField
+                    label={f.name}
+                    placeholder="Not known"
+                    options={[
+                      { value: UNKNOWN, label: 'Not known' },
+                      ...f.options.map((o) => ({ value: o, label: o })),
+                    ]}
+                  />
+                ) : (
+                  <field.TextField label={f.name} />
+                )
+              }
+            </form.AppField>
+          ))}
         </FieldGroup>
         <form.FormError error={save.error} />
         <div className="flex gap-2">

@@ -2323,3 +2323,23 @@ export const reviews = pgTable(
     index('reviews_created_idx').on(t.shopId, t.createdAt),
   ],
 )
+
+/**
+ * The shop's own customer fields ("Skin type", "Wedding date"), on top of the built-in ones. The AI fills them from
+ * the chat, going by the description; values live in contacts.attributes.fields by field id. With options, only one
+ * of them is accepted.
+ */
+export const customerFields = pgTable(
+  'customer_fields',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    name: text('name').notNull(),
+    /** What the AI looks for, e.g. "Their skin type, if they say it". */
+    description: text('description'),
+    /** The allowed values; empty means any short text. */
+    options: text('options').array().notNull().default(sql`'{}'::text[]`),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('customer_fields_name_uq').on(t.shopId, t.name)],
+)

@@ -339,7 +339,7 @@ export const updateCustomerProfileTool = createTool({
   outputValidation: 'warn',
   description:
     'Save details the customer has clearly shared about themselves, so you remember them next time: ' +
-    'name, email, phone, delivery address, city, preferred language, sizes, preferences or useful notes. ' +
+    "name, email, phone, delivery address, city, preferred language, sizes, preferences, useful notes, or the shop's own fields. " +
     'Only save what the customer actually said; never guess. Send only the fields that are new or changed. ' +
     'When a preference or note is no longer true, put a phrase from it in forget (and the new fact in preferences or notes).',
   inputSchema: z.object({
@@ -360,6 +360,12 @@ export const updateCustomerProfileTool = createTool({
       .max(5)
       .optional()
       .describe('Phrases from preferences or notes that are no longer true, e.g. "prefers cash on delivery"'),
+    fields: z
+      .record(z.string(), z.string().max(200))
+      .optional()
+      .describe(
+        'The shop\'s own fields by exact name, from "Not known yet" in the customer profile, e.g. { "Skin type": "dry" }; one of its options when it lists them',
+      ),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async (input, context) => {

@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { forgetChats } from '@omni/ai'
 import {
   and,
+  checkFieldValues,
   contactIdentities,
   contacts,
   conversations,
@@ -28,6 +29,7 @@ import {
   tableOffset,
   tableOrderBy,
   tableWhere,
+  withFieldValues,
   workspaceSettings,
 } from '@omni/db'
 import {
@@ -360,14 +362,16 @@ export function contactRoutes({ db }: { db: Db }) {
   // Staff edits replace each given field as-is (unlike the AI tool, which appends).
   app.patch('/:id', can('update', 'Contact'), zValidator('json', updateContactBody), async (c) => {
     const id = c.req.param('id')
-    const { name, phone, email, labels, optedOut, ...attributes } = c.req.valid('json')
+    const { name, phone, email, labels, optedOut, fields, ...attributes } = c.req.valid('json')
     const current = await getCustomerProfile(db, id)
     if (!current) return c.json({ error: 'Contact not found' }, 404)
+    // The shop's own fields, checked like the AI's: only fields the shop has, values from their options.
+    const checked = fields && withFieldValues(current.attributes.fields, await checkFieldValues(db, fields, 'id'))
 
     await db
       .update(contacts)
       .set({
-        attributes: { ...current.attributes, ...attributes },
+        attributes: { ...current.attributes, ...attributes, ...(checked && { fields: checked }) },
         ...(name !== undefined && { name }),
         ...(phone !== undefined && { phone }),
         ...(email !== undefined && { email }),

@@ -72,6 +72,8 @@ import type {
   CreateTemplateBody,
   CreateTestChatBody,
   CreateWidgetInboxBody,
+  CustomerFieldBody,
+  CustomerFieldItem,
   CustomerInsights,
   CustomerProfile,
   catalogSettingsBody,
@@ -1638,3 +1640,18 @@ export const handoverNoteQuery = (conversationId: string) =>
         `/conversations/${conversationId}/handover-note`,
       ),
   })
+
+/** The shop's own customer fields, which the AI fills in from chats. */
+export const customerFieldsQuery = queryOptions({
+  queryKey: ['customer-fields'],
+  queryFn: () => request<CustomerFieldItem[]>('/customer-fields'),
+  staleTime: 30_000,
+})
+
+export const createCustomerField = (body: CustomerFieldBody) =>
+  request<CustomerFieldItem>('/customer-fields', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateCustomerField = (id: string, body: Partial<CustomerFieldBody>) =>
+  request<CustomerFieldItem>(`/customer-fields/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteCustomerField = (id: string) => request<void>(`/customer-fields/${id}`, { method: 'DELETE' })

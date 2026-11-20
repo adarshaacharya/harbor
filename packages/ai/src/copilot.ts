@@ -19,7 +19,7 @@ import {
   sql,
 } from '@omni/db'
 import { log } from '@omni/log'
-import type { HandoverNote } from '@omni/shared'
+import type { CustomerAttributes, HandoverNote } from '@omni/shared'
 import {
   type Channel,
   capHashtags,
@@ -204,6 +204,7 @@ Return:
   - preferences: new likes and dislikes, a few words each, e.g. "likes maroon", "no polyester".
   - notes: other lasting facts worth knowing next time, e.g. "prefers cash on delivery", "buys gifts for her sister".
   - forget: phrases from the current preferences or notes that are no longer true or are now covered by a merged note.
+  - fields: the shop's own fields listed under "Not known yet" (or already filled, when it changed), by their exact name, e.g. { "field": "Skin type", "value": "dry" }. Use one of the listed options when a field has them. Only these fields.
 - When something changed (moved city, no longer wants something), forget the old fact and add the new one.
 - The profile keeps at most 12 preferences and 12 notes. When it is near full, merge related ones into one shorter line (forget the old ones) instead of dropping something important.
 - Skip one-off details of this order (those are in the order itself) and anything already in the profile. Empty lists when nothing changed.
@@ -221,6 +222,7 @@ const memoryUpdate = z.object({
   preferences: z.array(z.string()),
   notes: z.array(z.string()),
   forget: z.array(z.string()),
+  fields: z.array(z.object({ field: z.string(), value: z.string() })),
 })
 type MemoryUpdate = z.infer<typeof memoryUpdate>
 
@@ -237,6 +239,9 @@ function profileChanges(update: MemoryUpdate): ProfileUpdate | undefined {
   const sizes = Object.fromEntries(
     update.sizes.filter((s) => s.item.trim() && s.size.trim()).map((s) => [cut(s.item, 40), cut(s.size, 20)]),
   )
+  const fields = Object.fromEntries(
+    update.fields.filter((f) => f.field.trim() && f.value.trim()).map((f) => [f.field.trim(), cut(f.value, 200)]),
+  )
   const changes: ProfileUpdate = {
     name: text(update.name, 200),
     phone: text(update.phone, 40),
@@ -249,6 +254,7 @@ function profileChanges(update: MemoryUpdate): ProfileUpdate | undefined {
     preferences: list(update.preferences, 120, 12),
     notes: list(update.notes, 300, 12),
     forget: list(update.forget, 120, 24).filter((f) => f.length >= 3),
+    fields: Object.keys(fields).length ? fields : undefined,
   }
   const empty = Object.values(changes).every((v) => v === undefined || (Array.isArray(v) && v.length === 0))
   return empty ? undefined : changes
@@ -258,7 +264,9 @@ function profileChanges(update: MemoryUpdate): ProfileUpdate | undefined {
  * One activity line for the team, e.g. "AI remembered: city Pokhara · likes maroon · forgot "lives in Kathmandu"".
  * A merge of many old lines is told as a count, so the line stays readable.
  */
-function describeChanges(c: ProfileUpdate) {
+function describeChanges(c: ProfileUpdate, saved: CustomerAttributes) {
+  // Only field values the shop's fields accepted (a value outside a field's options isn't saved).
+  const kept = new Set(Object.values(saved.fields ?? {}))
   const forget = c.forget ?? []
   const learned = [
     c.name && `name ${c.name}`,
@@ -270,6 +278,9 @@ function describeChanges(c: ProfileUpdate) {
     ...Object.entries(c.sizes ?? {}).map(([item, size]) => `${item} size ${size}`),
     ...(c.preferences ?? []),
     ...(c.notes ?? []),
+    ...Object.entries(c.fields ?? {})
+      .filter(([, value]) => kept.has(value))
+      .map(([field, value]) => `${field} ${value}`),
     ...(forget.length > 3 ? [`tidied ${forget.length} older lines`] : forget.map((f) => `forgot "${f}"`)),
   ].filter(Boolean)
   return `AI remembered: ${learned.join(' · ')}`
@@ -349,12 +360,13 @@ export async function rememberChat(db: Db, conversationId: string) {
     return false
   }
   const changes = profileChanges(update)
-  if (changes && (await mergeCustomerProfile(db, chat.contactId, changes))) {
+  const saved = changes && (await mergeCustomerProfile(db, chat.contactId, changes))
+  if (changes && saved) {
     await db.insert(messages).values({
       conversationId,
       direction: 'outbound',
       senderType: 'system',
-      content: describeChanges(changes),
+      content: describeChanges(changes, saved),
       status: 'sent',
     })
   }

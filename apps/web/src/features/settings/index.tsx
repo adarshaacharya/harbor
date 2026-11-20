@@ -19,11 +19,20 @@ import {
   Send,
   Store,
   Tag,
+  TextCursorInput,
   Users,
   Zap,
 } from 'lucide-react'
 import { useAbility } from '@/hooks/use-ability'
-import { cannedResponsesQuery, inboxesQuery, labelsQuery, systemQuery, templatesQuery, usersQuery } from '@/lib/api'
+import {
+  cannedResponsesQuery,
+  customerFieldsQuery,
+  inboxesQuery,
+  labelsQuery,
+  systemQuery,
+  templatesQuery,
+  usersQuery,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { SidebarNav } from './components/sidebar-nav'
 
@@ -40,6 +49,7 @@ export function Settings() {
   const { data: inboxes } = useQuery(inboxesQuery)
   const { data: users } = useQuery(usersQuery)
   const { data: labels } = useQuery(labelsQuery)
+  const { data: fields } = useQuery(customerFieldsQuery)
   const { data: replies } = useQuery(cannedResponsesQuery)
   const { data: templates } = useQuery(templatesQuery)
   const canManage = useAbility().can('update', 'Workspace')
@@ -73,6 +83,7 @@ export function Settings() {
         },
         { title: 'Comment replies', href: '/settings/comments', icon: MessageSquareReply },
         { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
+        { title: 'Customer fields', href: '/settings/customer-fields', icon: TextCursorInput, count: fields?.length },
       ],
     },
     {

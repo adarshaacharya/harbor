@@ -63,6 +63,7 @@ import { Route as AuthenticatedSettingsAuditLogRouteImport } from './routes/_aut
 import { Route as AuthenticatedSettingsChangesRouteImport } from './routes/_authenticated/settings/changes'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
+import { Route as AuthenticatedSettingsCustomerFieldsRouteImport } from './routes/_authenticated/settings/customer-fields'
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated/settings/knowledge'
 import { Route as AuthenticatedSettingsLabelsRouteImport } from './routes/_authenticated/settings/labels'
 import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes/_authenticated/settings/notifications'
@@ -393,6 +394,12 @@ const AuthenticatedSettingsCommentsRoute =
     path: '/comments',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsCustomerFieldsRoute =
+  AuthenticatedSettingsCustomerFieldsRouteImport.update({
+    id: '/customer-fields',
+    path: '/customer-fields',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsKnowledgeRoute =
   AuthenticatedSettingsKnowledgeRouteImport.update({
     id: '/knowledge',
@@ -592,6 +599,7 @@ export interface FileRoutesByFullPath {
   '/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
+  '/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
@@ -672,6 +680,7 @@ export interface FileRoutesByTo {
   '/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
+  '/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
@@ -756,6 +765,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
+  '/_authenticated/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/_authenticated/settings/labels': typeof AuthenticatedSettingsLabelsRoute
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
@@ -840,6 +850,7 @@ export interface FileRouteTypes {
     | '/settings/changes'
     | '/settings/channels'
     | '/settings/comments'
+    | '/settings/customer-fields'
     | '/settings/knowledge'
     | '/settings/labels'
     | '/settings/notifications'
@@ -920,6 +931,7 @@ export interface FileRouteTypes {
     | '/settings/changes'
     | '/settings/channels'
     | '/settings/comments'
+    | '/settings/customer-fields'
     | '/settings/knowledge'
     | '/settings/labels'
     | '/settings/notifications'
@@ -1003,6 +1015,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/changes'
     | '/_authenticated/settings/channels'
     | '/_authenticated/settings/comments'
+    | '/_authenticated/settings/customer-fields'
     | '/_authenticated/settings/knowledge'
     | '/_authenticated/settings/labels'
     | '/_authenticated/settings/notifications'
@@ -1444,6 +1457,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsCommentsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/customer-fields': {
+      id: '/_authenticated/settings/customer-fields'
+      path: '/customer-fields'
+      fullPath: '/settings/customer-fields'
+      preLoaderRoute: typeof AuthenticatedSettingsCustomerFieldsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/knowledge': {
       id: '/_authenticated/settings/knowledge'
       path: '/knowledge'
@@ -1666,6 +1686,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsChangesRoute: typeof AuthenticatedSettingsChangesRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
+  AuthenticatedSettingsCustomerFieldsRoute: typeof AuthenticatedSettingsCustomerFieldsRoute
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
   AuthenticatedSettingsLabelsRoute: typeof AuthenticatedSettingsLabelsRoute
   AuthenticatedSettingsNotificationsRoute: typeof AuthenticatedSettingsNotificationsRoute
@@ -1705,6 +1726,8 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsChangesRoute: AuthenticatedSettingsChangesRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
     AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,
+    AuthenticatedSettingsCustomerFieldsRoute:
+      AuthenticatedSettingsCustomerFieldsRoute,
     AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,
     AuthenticatedSettingsLabelsRoute: AuthenticatedSettingsLabelsRoute,
     AuthenticatedSettingsNotificationsRoute:

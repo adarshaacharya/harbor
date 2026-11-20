@@ -1,5 +1,6 @@
 import { type CustomerAttributes, type CustomerProfile, standardPhone } from '@omni/shared'
 import { and, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
+import { checkFieldValues, fieldsOf, withFieldValues } from './customer-fields.ts'
 import type { Db } from './index.ts'
 import { contactIdentities, contacts, conversations, inboxes, messages, workspaceSettings } from './schema.ts'
 
@@ -50,6 +51,7 @@ export async function getCustomerProfile(db: Db, contactId: string): Promise<Cus
     identities,
     labels: contact.labels,
     optedOut: contact.optedOutAt !== null,
+    fields: await fieldsOf(db, contact.attributes?.fields),
   }
 }
 
@@ -72,7 +74,9 @@ function without(values: string[] = [], forget: string[] = []) {
 }
 
 export type ProfileUpdate = Partial<Pick<CustomerProfile, 'name' | 'phone' | 'email'>> &
-  CustomerAttributes & {
+  Omit<CustomerAttributes, 'fields'> & {
+    /** The shop's own fields, by field name; checked against the shop's fields and their options. */
+    fields?: Record<string, string>
     /** Preferences or notes that are no longer true, matched by a phrase they contain. */
     forget?: string[]
   }
@@ -88,6 +92,7 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
     const [current] = await tx.select().from(contacts).where(eq(contacts.id, contactId)).for('update')
     if (!current) return undefined
     const attrs = current.attributes ?? {}
+    const fields = await checkFieldValues(tx, update.fields, 'name')
     const next: CustomerAttributes = {
       ...attrs,
       ...(update.address !== undefined && { address: update.address }),
@@ -96,6 +101,7 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
       sizes: { ...attrs.sizes, ...update.sizes },
       preferences: appendUnique(without(attrs.preferences, update.forget), update.preferences),
       notes: appendUnique(without(attrs.notes, update.forget), update.notes),
+      fields: withFieldValues(attrs.fields, fields),
     }
     await tx
       .update(contacts)
@@ -127,10 +133,20 @@ export function describeProfile(profile: CustomerProfile) {
         .join(', ')}`,
     a.preferences?.length && `Preferences: ${a.preferences.join('; ')}`,
     a.notes?.length && `Notes: ${a.notes.join('; ')}`,
+    ...profile.fields.filter((f) => f.value).map((f) => `${f.name}: ${f.value}`),
     profile.identities.length > 0 && `Channels: ${profile.identities.map((i) => i.channel).join(', ')}`,
   ].filter(Boolean)
+  const missing = profile.fields.filter((f) => !f.value)
+  if (missing.length)
+    lines.push(
+      `Not known yet (the shop's own fields; save them under fields once the customer says):\n${missing.map(describeField).join('\n')}`,
+    )
   return lines.join('\n')
 }
+
+/** One of the shop's fields as the AI reads it: "- Skin type: what skin they have (one of: dry, oily, normal)". */
+const describeField = (f: CustomerProfile['fields'][number]) =>
+  `- ${f.name}${f.description ? `: ${f.description}` : ''}${f.options.length ? ` (one of: ${f.options.join(', ')})` : ''}`
 
 /** The customer's other chats, newest first, with the summary the AI keeps of each. */
 export async function pastChats(

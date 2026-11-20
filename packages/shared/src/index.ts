@@ -882,8 +882,35 @@ export const customerAttributes = z.object({
   sizes: z.record(z.string().trim().max(40), z.string().trim().max(20)).optional(),
   preferences: z.array(z.string().trim().max(120)).max(30).optional(),
   notes: z.array(z.string().trim().max(300)).max(30).optional(),
+  /** Values for the shop's own customer fields, by field id. */
+  fields: z.record(z.string(), z.string().trim().max(200)).optional(),
 })
 export type CustomerAttributes = z.infer<typeof customerAttributes>
+
+/** One of the shop's own customer fields, with one customer's value (null when not known yet). */
+export type CustomerFieldValue = {
+  id: string
+  name: string
+  description: string | null
+  options: string[]
+  value: string | null
+}
+
+/** A customer field the shop adds: what to call it, what the AI looks for, and the allowed values (any text if none). */
+export const customerFieldBody = z.object({
+  name: z.string().trim().min(1, 'Name it').max(60),
+  description: z.string().trim().max(300).nullable().optional(),
+  options: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+})
+export type CustomerFieldBody = z.infer<typeof customerFieldBody>
+export type CustomerFieldItem = {
+  id: string
+  name: string
+  description: string | null
+  options: string[]
+  /** How many customers have a value. */
+  count: number
+}
 
 export type CustomerProfile = {
   id: string
@@ -894,6 +921,8 @@ export type CustomerProfile = {
   identities: { channel: Channel; externalId: string }[]
   labels: string[]
   optedOut: boolean
+  /** The shop's own fields, filled or not. */
+  fields: CustomerFieldValue[]
 }
 
 /** One of a customer's chats with the AI's summary of it ('' until the chat has gone quiet once). */
