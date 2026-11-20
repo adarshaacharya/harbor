@@ -390,7 +390,7 @@ function Needs({ needs, onChat }: { needs: AiDayNeed[]; onChat: (id: string) => 
           actions: (
             <>
               {chat(n.conversationId, 'What happened')}
-              <Button asChild size="sm">
+              <Button asChild size="sm" variant="secondary">
                 <Link to="/inbox/$conversationId" params={{ conversationId: n.conversationId }}>
                   Reply now
                 </Link>

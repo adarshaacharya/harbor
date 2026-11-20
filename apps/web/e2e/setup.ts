@@ -6,9 +6,10 @@ const root = new URL('../../..', import.meta.url).pathname
 const run = (dir: string, script: string) =>
   execSync(`npx tsx --env-file=${root}.env ${script}`, { cwd: `${root}${dir}`, stdio: 'inherit' })
 
-/** Sample posting data and the test owner, then one sign-in kept for every test. */
+/** Sample posting and AI's day data and the test owner, then one sign-in kept for every test. */
 export default async function setup(config: FullConfig) {
   run('packages/posts', 'scripts/demo.ts')
+  run('apps/server', 'scripts/ai-day-demo.ts')
   run('apps/server', 'scripts/e2e-owner.ts')
   const baseURL = config.projects[0]?.use.baseURL ?? 'http://localhost:5173'
   mkdirSync(new URL('./.auth', import.meta.url), { recursive: true })
