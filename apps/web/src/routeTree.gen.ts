@@ -77,6 +77,7 @@ import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_aut
 import { Route as AuthenticatedSettingsTemplatesRouteImport } from './routes/_authenticated/settings/templates'
 import { Route as AuthenticatedSkillsIndexRouteImport } from './routes/_authenticated/skills/index'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks/index'
+import { Route as AuthenticatedTodayIndexRouteImport } from './routes/_authenticated/today/index'
 import { Route as AuthenticatedTrainIndexRouteImport } from './routes/_authenticated/train/index'
 import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './routes/_authenticated/settings/connectors/index'
 import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
@@ -474,6 +475,11 @@ const AuthenticatedTasksIndexRoute = AuthenticatedTasksIndexRouteImport.update({
   path: '/tasks/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTodayIndexRoute = AuthenticatedTodayIndexRouteImport.update({
+  id: '/today/',
+  path: '/today/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTrainIndexRoute = AuthenticatedTrainIndexRouteImport.update({
   id: '/train/',
   path: '/train/',
@@ -608,6 +614,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/skills/': typeof AuthenticatedSkillsIndexRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
+  '/today/': typeof AuthenticatedTodayIndexRoute
   '/train/': typeof AuthenticatedTrainIndexRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
@@ -686,6 +693,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/skills': typeof AuthenticatedSkillsIndexRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
+  '/today': typeof AuthenticatedTodayIndexRoute
   '/train': typeof AuthenticatedTrainIndexRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
@@ -768,6 +776,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/skills/': typeof AuthenticatedSkillsIndexRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
+  '/_authenticated/today/': typeof AuthenticatedTodayIndexRoute
   '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
@@ -850,6 +859,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/skills/'
     | '/tasks/'
+    | '/today/'
     | '/train/'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
@@ -928,6 +938,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/tasks'
+    | '/today'
     | '/train'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
@@ -1009,6 +1020,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/'
     | '/_authenticated/skills/'
     | '/_authenticated/tasks/'
+    | '/_authenticated/today/'
     | '/_authenticated/train/'
     | '/_authenticated/settings/connectors/$connectorId'
     | '/_authenticated/settings/connectors/new'
@@ -1517,6 +1529,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/today/': {
+      id: '/_authenticated/today/'
+      path: '/today'
+      fullPath: '/today/'
+      preLoaderRoute: typeof AuthenticatedTodayIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/train/': {
       id: '/_authenticated/train/'
       path: '/train'
@@ -1732,6 +1751,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRoutinesIndexRoute: typeof AuthenticatedRoutinesIndexRoute
   AuthenticatedSkillsIndexRoute: typeof AuthenticatedSkillsIndexRoute
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
+  AuthenticatedTodayIndexRoute: typeof AuthenticatedTodayIndexRoute
   AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
   AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
@@ -1764,6 +1784,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRoutinesIndexRoute: AuthenticatedRoutinesIndexRoute,
   AuthenticatedSkillsIndexRoute: AuthenticatedSkillsIndexRoute,
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
+  AuthenticatedTodayIndexRoute: AuthenticatedTodayIndexRoute,
   AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
   AuthenticatedAgentsAgentIdEventsNewRoute:
     AuthenticatedAgentsAgentIdEventsNewRoute,

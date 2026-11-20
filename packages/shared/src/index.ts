@@ -10,6 +10,7 @@ export * from './examples.ts'
 export * from './phone.ts'
 export * from './posts.ts'
 export * from './sheet.ts'
+export * from './today.ts'
 
 export const CHANNELS = ['whatsapp', 'instagram', 'messenger', 'email', 'widget'] as const
 export type Channel = (typeof CHANNELS)[number]

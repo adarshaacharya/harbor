@@ -67,6 +67,7 @@ import { systemRoutes } from './routes/system.ts'
 import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
 import { templateRoutes } from './routes/templates.ts'
+import { todayRoutes } from './routes/today.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
@@ -215,6 +216,7 @@ app.route('/api/me', meRoutes({ db }))
 app.route('/api/secrets', secretRoutes({ db }))
 app.route('/api/security', securityRoutes({ db }))
 app.route('/api/ai-day', aiDayRoutes({ db }))
+app.route('/api/today', todayRoutes({ db }))
 app.route('/api/agents', agentRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))

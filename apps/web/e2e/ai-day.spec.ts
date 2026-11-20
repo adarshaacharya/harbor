@@ -26,12 +26,12 @@ test('the day shows its numbers and what needs the owner, most urgent first', as
 
 test('Always allow lets an often-approved action run on its own', async ({ page }) => {
   await page.route('**/api/approvals/*/always-allow', (route) =>
-    route.fulfill({ json: { ok: true, done: 'Booked', key: 'customActions', was: 'ask' } }),
+    route.fulfill({ json: { ok: true, done: 'Booked', key: 'customActions', ruleId: crypto.randomUUID() } }),
   )
   await page.goto('/ai-day?days=1')
   const card = page.getByRole('listitem').filter({ hasText: 'Book Pathao for 3 Kathmandu orders' })
   await card.getByRole('button', { name: 'Always allow' }).click()
-  await expect(page.getByText('Done. From now on it won’t ask')).toBeVisible()
+  await expect(page.getByText('Done. It won’t ask for 30 days')).toBeVisible()
 })
 
 test('the timeline filters by kind, and a routine run opens with where it stopped', async ({ page }) => {

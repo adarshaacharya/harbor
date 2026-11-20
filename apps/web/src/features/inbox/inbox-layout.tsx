@@ -30,9 +30,9 @@ export { contactLabel } from './channel'
 
 const route = getRouteApi('/_authenticated/inbox')
 
-// "Needs you" is chats the AI handed over: every view, handled by a person. Unassigned is in Filter.
+// "Handed over" is chats the AI handed over: every view, handled by a person. Unassigned is in Filter.
 const views = [
-  { value: 'needsYou', label: 'Needs you' },
+  { value: 'needsYou', label: 'Handed over' },
   { value: 'mine', label: 'Mine' },
   { value: 'all', label: 'All' },
 ] as const
@@ -74,7 +74,7 @@ export function InboxLayout() {
     return () => clearTimeout(timer)
   })
 
-  // The Needs you tab is a handler filter; it isn't counted or shown again as a chip.
+  // The Handed over tab is a handler filter; it isn't counted or shown again as a chip.
   const needsYouTab = search.handler === 'human' && search.view === 'all'
   const activeFilters = [
     search.channel,
@@ -307,7 +307,7 @@ function FilterMenu({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onChange({ handler: 'human' })}>
               <UserRound className="text-warning" />
-              Needs you
+              Handed over
               {tick(search.handler === 'human')}
             </DropdownMenuItem>
           </DropdownMenuSubContent>
@@ -345,7 +345,7 @@ function ActiveFilters({ search, onChange }: { search: Filters; onChange: (patch
       )}
       {search.handler &&
         !(search.handler === 'human' && search.view === 'all') &&
-        chip(search.handler === 'ai' ? 'AI replying' : 'Needs you', () => onChange({ handler: undefined }))}
+        chip(search.handler === 'ai' ? 'AI replying' : 'Handed over', () => onChange({ handler: undefined }))}
       {search.review && chip('Needs a look', () => onChange({ review: undefined, status: 'active' }))}
       {search.view === 'unassigned' && chip('Unassigned', () => onChange({ view: 'all' }))}
     </div>
@@ -407,7 +407,7 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
             </span>
           ) : c.assignee ? null : (
             <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning/15 px-1.5 text-[11px] font-medium text-warning-foreground">
-              Needs you
+              Handed over
             </span>
           )}
         </div>
@@ -459,7 +459,7 @@ export function InboxEmptyState() {
             <MessagesSquare />
           </EmptyMedia>
           <EmptyTitle>Pick a conversation</EmptyTitle>
-          <EmptyDescription>Chats marked “Needs you” are waiting for a person.</EmptyDescription>
+          <EmptyDescription>Chats the AI handed over wait here for a person.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     </div>

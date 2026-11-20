@@ -1,0 +1,348 @@
+import { aiLimitCached, type Db, getWorkspace, sql } from '@omni/db'
+import {
+  type ApprovalCard,
+  type ApprovalKind,
+  type AskRisk,
+  formatMoney,
+  type TodayAction,
+  type TodayData,
+  type TodayItem,
+  type TodayKind,
+  type TodayNumber,
+} from '@omni/shared'
+import { Hono } from 'hono'
+import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
+
+/** Handed-over chats older than this drop off Today (they're still in the inbox). */
+const HANDED_OVER_DAYS = 7
+
+/** The chip each kind of ask gets on Today. */
+const ASK_KIND: Record<ApprovalKind, TodayKind> = {
+  refund: 'money',
+  payment_check: 'money',
+  payment_link: 'money',
+  order_change: 'order',
+  return: 'return',
+  reply: 'draft',
+  nudge: 'draft',
+  custom_action: 'action',
+  change: 'change',
+  question: 'question',
+}
+
+/** What Approve does for each kind, as its button says it. */
+const APPROVE: Record<ApprovalKind, string> = {
+  refund: 'Refund',
+  payment_link: 'Send link',
+  payment_check: 'Money arrived',
+  return: 'Accept return',
+  order_change: 'Approve',
+  nudge: 'Open chat',
+  custom_action: 'Do it',
+  reply: 'Open chat',
+  change: 'Approve',
+  question: 'Answer',
+}
+
+type AskRow = {
+  id: string
+  kind: ApprovalKind
+  summary: string
+  card: ApprovalCard | null
+  risk: AskRisk
+  expires_at: string | null
+  created_at: string
+  payload: Record<string, unknown>
+  conversation_id: string | null
+  name: string | null
+  total: number | null
+  currency: string | null
+  number: number | null
+}
+
+/** Postgres timestamps as ISO strings, the shape the web app reads. */
+const iso = (v: string | Date | null) => (v == null ? null : new Date(v).toISOString())
+const isoNow = (v: string | Date) => new Date(v).toISOString()
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+
+/** One ask as a Today item: what it is, the money at stake, its deadline and its one button. */
+function askItem(a: AskRow): TodayItem {
+  const who = a.name ?? 'a customer'
+  const amount =
+    a.kind === 'refund'
+      ? num(a.payload.amount)
+      : a.kind === 'payment_check'
+        ? (num(a.payload.expected) ?? a.total)
+        : a.total
+  const currency = (typeof a.payload.currency === 'string' && a.payload.currency) || a.currency
+  const money = amount != null && currency ? formatMoney(amount, currency) : null
+  const order = a.number ? `order #${a.number}` : 'an order'
+  const title =
+    a.card?.title ??
+    {
+      refund: `Refund ${money ?? ''} to ${who}`.replace('  ', ' '),
+      payment_check: `Check ${who}’s payment for ${order}`,
+      payment_link: `Send payment details to ${who}`,
+      return: `Return from ${who}`,
+      reply: `Reply to ${who}`,
+      nudge: `Follow-up to ${who}`,
+      order_change: a.summary,
+      custom_action: a.summary,
+      change: a.summary,
+      question: a.summary,
+    }[a.kind]
+  const chat = a.conversation_id ? `/inbox/${a.conversation_id}` : null
+  const kind: TodayKind = a.kind === 'change' && a.risk === 'high' ? 'money' : ASK_KIND[a.kind]
+  const action: TodayAction =
+    a.kind === 'question'
+      ? { do: 'answer', askId: a.id, label: 'Answer', options: a.card?.notes ?? [] }
+      : (a.kind === 'reply' || a.kind === 'nudge') && chat
+        ? { do: 'open', href: chat, label: 'Open chat' }
+        : {
+            do: 'approve',
+            askId: a.id,
+            label: a.kind === 'refund' && money ? `Refund ${money}` : APPROVE[a.kind],
+          }
+  const detail = a.card?.rows?.[0]
+    ? `${a.card.rows[0].name}: ${a.card.rows[0].from ? `${a.card.rows[0].from} → ` : ''}${a.card.rows[0].to}${
+        (a.card.rows.length ?? 0) > 1 ? ` and ${a.card.rows.length - 1} more` : ''
+      }`
+    : a.card?.notes?.[0] && a.kind !== 'question'
+      ? a.card.notes[0]
+      : title === a.summary
+        ? null
+        : a.summary
+  return {
+    id: `ask:${a.id}`,
+    kind,
+    askKind: a.kind,
+    title,
+    detail,
+    amount,
+    currency: currency ?? null,
+    risk: a.risk,
+    dueAt: iso(a.expires_at),
+    since: isoNow(a.created_at),
+    action,
+    href: chat ?? `/approve/${a.id}`,
+  }
+}
+
+const RISK_ORDER: Record<AskRisk, number> = { high: 0, medium: 1, low: 2 }
+
+/** Riskiest first (money), then whatever closes soonest, then the most money, then the oldest. */
+export function rankToday(items: TodayItem[]) {
+  return [...items].sort(
+    (a, b) =>
+      RISK_ORDER[a.risk] - RISK_ORDER[b.risk] ||
+      (a.dueAt ? Date.parse(a.dueAt) : Number.POSITIVE_INFINITY) -
+        (b.dueAt ? Date.parse(b.dueAt) : Number.POSITIVE_INFINITY) ||
+      (b.amount ?? 0) - (a.amount ?? 0) ||
+      Date.parse(a.since) - Date.parse(b.since),
+  )
+}
+
+/** The Today page: everything waiting for a person, ranked, and how the shop did since yesterday. */
+export function todayRoutes({ db }: { db: Db }) {
+  const app = new Hono<AuthEnv>()
+
+  app.get('/', can('read', 'Report'), async (c) => {
+    const { currency } = await getWorkspace(db)
+    const [asks, questions, posts, orders, handed] = await Promise.all([
+      db.execute<AskRow>(sql`
+        select a.id, a.kind, a.summary, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
+          ct.name, o.total::float as total, o.currency, o.number
+        from approvals a
+        left join conversations c on c.id = a.conversation_id
+        left join contacts ct on ct.id = c.contact_id
+        left join orders o on o.id::text = a.payload->>'orderId'
+        where a.status = 'pending' and (a.expires_at is null or a.expires_at > now())
+        order by a.created_at desc limit 200`),
+      db.execute<{ id: string; question: string; conversation_id: string; created_at: string; name: string | null }>(
+        sql`
+        select q.id, q.question, q.conversation_id, q.created_at, ct.name
+        from owner_questions q
+        join conversations c on c.id = q.conversation_id
+        left join contacts ct on ct.id = c.contact_id
+        where q.status = 'pending' order by q.created_at limit 50`,
+      ),
+      db.execute<{ id: string; caption: string; note: string; scheduled_at: string | null; created_at: string }>(sql`
+        select id, caption, note, scheduled_at, created_at from posts where status = 'approval'
+        order by coalesce(scheduled_at, created_at) limit 30`),
+      db.execute<{
+        id: string
+        number: number
+        customer_name: string | null
+        total: number
+        currency: string
+        created_at: string
+        conversation_id: string | null
+      }>(sql`
+        select id, number, customer_name, total::float as total, currency, created_at, conversation_id
+        from orders where status = 'pending' order by created_at limit 50`),
+      // Handed over and still waiting: no teammate has written since.
+      db.execute<{ conversation_id: string; reason: string; at: string; name: string | null }>(sql`
+        select distinct on (a.conversation_id) a.conversation_id, coalesce(a.data->>'reason', a.summary) as reason,
+          a.created_at as at, ct.name
+        from ai_activity a
+        join conversations c on c.id = a.conversation_id
+        left join contacts ct on ct.id = c.contact_id
+        where a.kind = 'handed_over' and a.created_at > now() - make_interval(days => ${HANDED_OVER_DAYS})
+          and a.reviewed_at is null and c.status <> 'resolved'
+          and not exists (select 1 from messages r where r.conversation_id = a.conversation_id
+            and r.sender_type = 'user' and r.direction = 'outbound' and not r.is_private and r.created_at > a.created_at)
+        order by a.conversation_id, a.created_at desc`),
+    ])
+
+    const needs: TodayItem[] = [
+      ...asks.rows.map(askItem),
+      ...questions.rows.map(
+        (q): TodayItem => ({
+          id: `question:${q.id}`,
+          kind: 'question',
+          askKind: null,
+          title: q.question,
+          detail: `${q.name ?? 'A customer'} is waiting for the answer`,
+          amount: null,
+          currency: null,
+          risk: 'low',
+          dueAt: null,
+          since: isoNow(q.created_at),
+          action: { do: 'open', href: `/inbox/${q.conversation_id}`, label: 'Answer' },
+          href: `/inbox/${q.conversation_id}`,
+        }),
+      ),
+      ...posts.rows.map(
+        (p): TodayItem => ({
+          id: `post:${p.id}`,
+          kind: 'post',
+          askKind: null,
+          title: (p.caption || p.note || 'A post').split('\n')[0]?.slice(0, 90) ?? 'A post',
+          detail: p.scheduled_at ? 'Goes out at its time once you approve. Silence means it stays.' : null,
+          amount: null,
+          currency: null,
+          risk: 'low',
+          dueAt: iso(p.scheduled_at),
+          since: isoNow(p.created_at),
+          action: { do: 'approve_post', postId: p.id, label: 'Approve' },
+          href: '/posts',
+        }),
+      ),
+      ...orders.rows.map(
+        (o): TodayItem => ({
+          id: `order:${o.id}`,
+          kind: 'order',
+          askKind: null,
+          title: `Confirm order #${o.number}${o.customer_name ? ` for ${o.customer_name}` : ''}`,
+          detail: null,
+          amount: o.total,
+          currency: o.currency,
+          risk: 'medium',
+          dueAt: null,
+          since: isoNow(o.created_at),
+          action: { do: 'confirm_order', orderId: o.id, label: 'Confirm' },
+          href: `/orders?order=${o.number}`,
+        }),
+      ),
+      ...handed.rows.map(
+        (h): TodayItem => ({
+          id: `chat:${h.conversation_id}`,
+          kind: 'handed_over',
+          askKind: null,
+          title: `${h.name ?? 'A customer'} is waiting for a person`,
+          detail: h.reason,
+          amount: null,
+          currency: null,
+          risk: 'low',
+          dueAt: null,
+          since: isoNow(h.at),
+          action: { do: 'open', href: `/inbox/${h.conversation_id}`, label: 'Open chat' },
+          href: `/inbox/${h.conversation_id}`,
+        }),
+      ),
+    ]
+
+    const [sold, chats, customers, paid, cost, month] = await Promise.all([
+      db.execute<{ total: number; orders: number; week_ago: number }>(sql`
+        select
+          coalesce(sum(total) filter (where created_at > now() - interval '1 day' and currency = ${currency}), 0)::float as total,
+          count(*) filter (where created_at > now() - interval '1 day')::int as orders,
+          coalesce(sum(total) filter (where created_at > now() - interval '8 days'
+            and created_at <= now() - interval '7 days' and currency = ${currency}), 0)::float as week_ago
+        from orders where status <> 'cancelled' and created_at > now() - interval '8 days'`),
+      db.execute<{ chats: number; alone: number }>(sql`
+        with chats as (
+          select distinct conversation_id as id from messages
+          where direction = 'inbound' and created_at > now() - interval '1 day'
+        )
+        select (select count(*)::int from chats) as chats,
+          (select count(*)::int from chats ch
+            where exists (select 1 from messages r where r.conversation_id = ch.id and r.sender_type = 'ai'
+              and r.direction = 'outbound' and r.created_at > now() - interval '1 day')
+            and not exists (select 1 from messages r where r.conversation_id = ch.id and r.sender_type = 'user'
+              and r.direction = 'outbound' and not r.is_private and r.created_at > now() - interval '1 day')
+            and not exists (select 1 from ai_activity h where h.conversation_id = ch.id and h.kind = 'handed_over'
+              and h.created_at > now() - interval '1 day')) as alone`),
+      db.execute<{ n: number }>(
+        sql`select count(*)::int as n from contacts where created_at > now() - interval '1 day'`,
+      ),
+      db.execute<{ total: number }>(sql`
+        select coalesce(sum(e.amount) filter (where o.currency = ${currency}), 0)::float as total
+        from order_events e join orders o on o.id = e.order_id
+        where e.kind = 'paid' and e.created_at > now() - interval '1 day'`),
+      db.execute<{ usd: number }>(sql`
+        select coalesce(sum(cost_usd), 0)::float as usd from ai_usage where created_at > now() - interval '1 day'`),
+      aiLimitCached(db),
+    ])
+    const s = sold.rows[0] ?? { total: 0, orders: 0, week_ago: 0 }
+    const ch = chats.rows[0] ?? { chats: 0, alone: 0 }
+    const usd = (n: number) => `US$${n.toFixed(2)}`
+    const all: (TodayNumber & { zero: boolean })[] = [
+      {
+        key: 'sold',
+        label: 'Sold',
+        value: formatMoney(s.total, currency),
+        note: `${s.orders} ${s.orders === 1 ? 'order' : 'orders'}`,
+        zero: s.orders === 0,
+      },
+      {
+        key: 'chats',
+        label: 'Chats',
+        value: String(ch.chats),
+        note: ch.chats ? `${ch.alone} solved by AI` : null,
+        zero: ch.chats === 0,
+      },
+      {
+        key: 'customers',
+        label: 'New customers',
+        value: String(customers.rows[0]?.n ?? 0),
+        note: null,
+        zero: !customers.rows[0]?.n,
+      },
+      {
+        key: 'paid',
+        label: 'Paid in',
+        value: formatMoney(paid.rows[0]?.total ?? 0, currency),
+        note: null,
+        zero: !paid.rows[0]?.total,
+      },
+      {
+        key: 'ai',
+        label: 'AI cost',
+        value: usd(cost.rows[0]?.usd ?? 0),
+        note: month.limit ? `${usd(month.spent)} of ${usd(month.limit)} this month` : null,
+        zero: !cost.rows[0]?.usd,
+      },
+    ]
+    return c.json({
+      sold: { total: s.total, orders: s.orders, weekAgo: s.week_ago, currency },
+      needs: rankToday(needs),
+      numbers: all.filter((n) => !n.zero).map(({ zero: _, ...n }) => n),
+      hidden: all.filter((n) => n.zero).map((n) => n.label),
+    } satisfies TodayData)
+  })
+
+  return app
+}

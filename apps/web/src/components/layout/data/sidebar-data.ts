@@ -11,6 +11,7 @@ import {
   Repeat,
   Settings,
   ShoppingBag,
+  Sunrise,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -21,6 +22,8 @@ export const sidebarData: SidebarData = {
     {
       title: '',
       items: [
+        // Everything waiting for a person, ranked, and how the shop did since yesterday.
+        { title: 'Today', url: '/today', icon: Sunrise },
         { title: 'Inbox', url: '/inbox', icon: Inbox },
         // The owner's own assistant (customers' chats are in Inbox).
         { title: 'Assistant', url: '/assistant', icon: MessageSquareText },

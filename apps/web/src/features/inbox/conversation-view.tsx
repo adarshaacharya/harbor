@@ -206,7 +206,7 @@ export function ConversationView() {
                       </span>
                     )}
                     <span className="hidden max-w-40 truncate sm:inline">
-                      {aiOn ? agentName : (conversation.assignee?.name ?? 'Needs you')}
+                      {aiOn ? agentName : (conversation.assignee?.name ?? 'Handed over')}
                       {aiOn && conversation.assignee && (
                         <span className="text-muted-foreground"> · backup {conversation.assignee.name}</span>
                       )}
@@ -461,7 +461,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
                 ? `${nameOf('sales')} replying`
                 : conversation.assignee
                   ? `${conversation.assignee.name} has it`
-                  : 'Needs you'}
+                  : 'Handed over'}
             </span>
           </span>
         </DetailRow>

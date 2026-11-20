@@ -54,7 +54,7 @@ export function LabelChip({
 
 /**
  * Who handles a chat, in one list: the sales agent (it replies by itself) or a teammate (the AI stops), or nobody
- * yet (it waits in Needs you). Replaces a separate assignee picker and "Take over" button.
+ * yet (it waits in Handed over). Replaces a separate assignee picker and "Take over" button.
  */
 export function HandledByPicker({
   aiEnabled,
@@ -120,7 +120,7 @@ export function HandledByPicker({
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <span>Nobody yet</span>
-                  <span className="text-[11px] text-muted-foreground">Waits in Needs you</span>
+                  <span className="text-[11px] text-muted-foreground">Waits in Handed over</span>
                 </span>
                 {!aiEnabled && !assigneeId && <Check className="ms-auto size-3.5" />}
               </CommandItem>

@@ -162,6 +162,7 @@ import type {
   TestChat,
   TestChatRunSummary,
   ToCollectOrder,
+  TodayData,
   TrackingBody,
   UndoResult,
   UpdateAiSettingsBody,
@@ -486,6 +487,13 @@ export const catalogActivityQuery = (kind: string) =>
     queryKey: ['catalog-source', 'activity', kind],
     queryFn: () => request<CatalogActivity>(`/catalog-source/activity${kind === 'all' ? '' : `?kind=${kind}`}`),
   })
+/** The Today page: everything waiting for a person, ranked, and the numbers since yesterday. */
+export const todayQuery = queryOptions({
+  queryKey: ['today'],
+  queryFn: () => request<TodayData>('/today'),
+  refetchInterval: 60_000,
+})
+
 export const aiDayQuery = (days: number, tz: string) =>
   queryOptions({
     queryKey: ['ai-day', days, tz],

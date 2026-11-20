@@ -473,9 +473,14 @@ function Needs({ needs, onChat }: { needs: AiDayNeed[]; onChat: (id: string) => 
 
   return (
     <section aria-labelledby="needs" className="flex flex-col gap-2">
-      <h2 id="needs" className="text-[11px] font-semibold tracking-[0.04em] text-primary uppercase">
-        Needs you · {needs.length}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="needs" className="flex-1 text-[11px] font-semibold tracking-[0.04em] text-primary uppercase">
+          Needs you · {needs.length}
+        </h2>
+        <Link to="/today" className="text-xs text-muted-foreground hover:text-foreground">
+          All on Today →
+        </Link>
+      </div>
       <ul className="flex flex-col gap-2">
         {shown.map((n) => {
           const c = card(n)

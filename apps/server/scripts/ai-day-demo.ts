@@ -7,6 +7,7 @@
  *   npx tsx --env-file=../../.env scripts/ai-day-demo.ts            add (first removing an earlier sample)
  *   npx tsx --env-file=../../.env scripts/ai-day-demo.ts --remove   remove
  */
+
 import {
   aiActivity,
   approvals,
@@ -26,6 +27,7 @@ import {
   routines,
   sql,
 } from '@omni/db'
+import { askExpiresAt, riskOfKind, undoOfKind } from '@omni/shared'
 
 /** Marks what this script made: the customers' label and the routine's name. */
 const MARK = 'ai-day-demo'
@@ -215,6 +217,10 @@ await inShop(shopId, async () => {
     conversationId: sita.conversationId,
     summary: `Refund NPR 2,450 for order #${torn.number}: arrived torn`,
     payload: { orderId: torn.id, amount: 2450 },
+    // Like requestApproval: risk, Undo and a deadline from the shared rules.
+    risk: riskOfKind('refund'),
+    undo: undoOfKind('refund'),
+    expiresAt: askExpiresAt('refund'),
     createdAt: ago(58),
   })
   await db.insert(aiActivity).values({
@@ -239,6 +245,9 @@ await inShop(shopId, async () => {
     kind: 'custom_action',
     conversationId: ram.conversationId,
     summary: 'Book Pathao for 3 Kathmandu orders',
+    risk: riskOfKind('custom_action'),
+    undo: undoOfKind('custom_action'),
+    expiresAt: askExpiresAt('custom_action'),
     createdAt: ago(40),
   })
   await db.insert(orderEvents).values({ orderId: ramOrder.id, kind: 'late', actorType: 'system', createdAt: ago(120) })
