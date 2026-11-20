@@ -25,7 +25,7 @@ export function NewAgentButton() {
         New agent
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">{open && <NewAgentForm onDone={() => setOpen(false)} />}</DialogContent>
+        <DialogContent className="sm:max-w-2xl">{open && <NewAgentForm onDone={() => setOpen(false)} />}</DialogContent>
       </Dialog>
     </>
   )
@@ -73,11 +73,10 @@ function NewAgentForm({ onDone }: { onDone: () => void }) {
         </form.AppField>
         <form.AppField name="instructions">
           {(field) => (
-            <field.TextareaField
+            <field.MarkdownField
               label="How it should work"
-              rows={4}
-              maxLength={8000}
-              placeholder={'Flag anything under 5 pieces.\nGroup by supplier.\nShow money in NPR.'}
+              minRows={10}
+              placeholder="e.g. Flag anything under 5 pieces, group by supplier, show money in NPR"
             />
           )}
         </form.AppField>
