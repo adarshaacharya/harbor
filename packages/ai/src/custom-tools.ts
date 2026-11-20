@@ -11,8 +11,16 @@ import {
   getPermissions,
   requestApproval,
 } from '@omni/db'
-import type { AiToolAgent, AiToolParam, AiToolTestResult } from '@omni/shared'
+import {
+  type AiToolAgent,
+  type AiToolParam,
+  type AiToolTestResult,
+  type ApprovalCard,
+  riskOfKind,
+  undoOfKind,
+} from '@omni/shared'
 import { z } from 'zod'
+import { askOwnerFirst, inputRows, settleAfterRun } from './owner-asks.ts'
 
 const TIMEOUT_MS = 10_000
 const MAX_RESPONSE_BYTES = 200_000
@@ -172,18 +180,20 @@ export async function ownerCustomTools(db: Db = getDb(), options: { unattended?:
         ...(row.kind === 'action'
           ? {
               requireApproval: true,
+              // Waiting on the owner like any change: an ask on Today, the bell and Telegram.
+              beforeApproval: askOwnerFirst(key, (input) => actionCard(row.name, input)),
               transform: {
                 display: {
-                  input: ({ input }: { input?: Record<string, unknown> }) =>
-                    input && {
-                      title: `${row.name}?`,
-                      rows: Object.entries(input).map(([k, v]) => ({ name: k.replaceAll('_', ' '), to: String(v) })),
-                    },
+                  input: ({ input }: { input?: Record<string, unknown> }) => input && actionCard(row.name, input),
                 },
               },
             }
           : {}),
-        execute: async (input: Record<string, unknown>) => runAndLog(db, row, input, {}, null),
+        execute: async (input: Record<string, unknown>, context) => {
+          const result = await runAndLog(db, row, input, {}, null)
+          if (row.kind === 'action') await settleAfterRun(context?.agent?.toolCallId, result)
+          return result
+        },
       })
       return [key, tool]
     }),
@@ -249,3 +259,11 @@ export async function customTools(db: Db = getDb()) {
     }),
   )
 }
+
+/** What an owner's action will do, as its card: its name and each value it sends. Medium risk, like any action. */
+const actionCard = (name: string, input: Record<string, unknown>): ApprovalCard => ({
+  title: `${name}?`,
+  rows: inputRows(input),
+  risk: riskOfKind('custom_action'),
+  undo: undoOfKind('custom_action'),
+})

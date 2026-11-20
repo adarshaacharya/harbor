@@ -90,3 +90,35 @@ export async function settleOwnerAsk(
     })
     .where(and(eq(approvals.toolCallId, toolCallId), inArray(approvals.status, ['pending', 'applying'])))
 }
+
+/**
+ * Mastra's `beforeApproval` for a tool that asks the owner first (an owner's custom action, a connector on "Ask
+ * me"): its card becomes an ask on Today, the bell and Telegram, like the shop's own changes. Never blocks the run.
+ */
+export function askOwnerFirst(toolName: string, cardOf: (input: Record<string, unknown>) => ApprovalCard) {
+  return async (input: unknown, context: { toolCallId: string; requestContext?: Ctx }) => {
+    await recordOwnerAsk({
+      toolCallId: context.toolCallId,
+      toolName,
+      card: cardOf((input ?? {}) as Record<string, unknown>),
+      requestContext: context.requestContext,
+    }).catch(() => undefined)
+  }
+}
+
+/** After an asked-first tool ran: its ask is approved, or failed with the tool's own error. */
+export async function settleAfterRun(toolCallId: string | undefined, result: unknown) {
+  if (!toolCallId) return
+  const failed = (result as { ok?: boolean } | null)?.ok === false
+  await settleOwnerAsk(toolCallId, {
+    status: failed ? 'failed' : 'approved',
+    error: failed ? (result as { error?: string }).error : undefined,
+  }).catch(() => undefined)
+}
+
+/** The card for a tool's input: each argument as a row, in plain words. */
+export const inputRows = (input: Record<string, unknown>) =>
+  Object.entries(input).map(([k, v]) => ({
+    name: k.replaceAll('_', ' '),
+    to: typeof v === 'string' ? v : JSON.stringify(v),
+  }))

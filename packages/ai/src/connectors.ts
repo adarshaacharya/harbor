@@ -4,6 +4,7 @@ import { assertPublicUrl } from '@omni/connectors'
 import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } from '@omni/db'
 import { moneyToolsOf } from './connector-money.ts'
 import { markOutsideWords } from './guardrails/untrusted-input.ts'
+import { askOwnerFirst, inputRows, settleAfterRun } from './owner-asks.ts'
 
 /**
  * Connectors: MCP servers a shop connects, through Mastra's MCPClient. Their tools go to the owner's assistant
@@ -248,27 +249,46 @@ export async function connectorToolsets(agentKey: string, { unattended = false }
     const tools = await clientFor(row).toolsFromDefinitions({ definitions: catalog })
     const prefix = slug(row.name)
     const set: Record<string, unknown> = {}
-    for (const [key, tool] of Object.entries(tools)) {
-      const name = key.replace(new RegExp(`^${SERVER}_`), '')
+    for (const [mcpKey, tool] of Object.entries(tools)) {
+      const name = mcpKey.replace(new RegExp(`^${SERVER}_`), '')
       const run = tool.execute?.bind(tool)
       if (!run) continue
+      const key = connectorToolKey(row.name, name)
+      const asks = modeOf(row, name) === 'ask'
+      // "Ask me" tools wait on the owner like any change: an ask on Today, the bell and Telegram.
+      if (asks) tool.beforeApproval = askOwnerFirst(key, (input) => connectorCard(row, name, input))
       tool.execute = (async (input: unknown, context: unknown) => {
+        const ctx = context as { requestContext?: RequestContext; agent?: { toolCallId?: string } } | undefined
         // An outside service's answer can carry words meant for the model: every change after it asks again.
-        markOutsideWords((context as { requestContext?: RequestContext } | undefined)?.requestContext)
+        markOutsideWords(ctx?.requestContext)
         const started = Date.now()
         try {
           const out = await (run as (i: unknown, c: unknown) => Promise<unknown>)(input, context)
           await logCall(db, row.id, name, started)
+          if (asks) await settleAfterRun(ctx?.agent?.toolCallId, out)
           return clean(out)
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err)
           await logCall(db, row.id, name, started, message)
-          return { ok: false, error: `${row.name} failed: ${message.slice(0, 200)}` }
+          const failed = { ok: false, error: `${row.name} failed: ${message.slice(0, 200)}` }
+          if (asks) await settleAfterRun(ctx?.agent?.toolCallId, failed)
+          return failed
         }
       }) as typeof tool.execute
-      set[connectorToolKey(row.name, name)] = tool
+      set[key] = tool
     }
     sets[prefix] = set
   }
   return sets
+}
+
+/** A connector's action as the owner's card: "Allow Shopify to create discount?", each value it sends, and its risk. */
+function connectorCard(row: Pick<ConnectorRow, 'name' | 'moneyTools'>, tool: string, input: Record<string, unknown>) {
+  const money = row.moneyTools?.includes(tool) ?? false
+  return {
+    title: `Allow ${row.name} to ${tool.replaceAll('_', ' ')}?`,
+    rows: inputRows(input),
+    risk: money ? ('high' as const) : ('medium' as const),
+    undo: 'no' as const,
+  }
 }
