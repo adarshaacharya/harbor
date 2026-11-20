@@ -17,6 +17,34 @@ const DOT = {
   event: 'bg-warning',
 } as const
 
+type Item = AiDayStory['items'][number]
+/** A step and how many times it happened in a row, with when the last one was. */
+type Folded = { item: Item; times: number; lastAt: string }
+
+/**
+ * Back-to-back steps that say the same thing (four discarded drafts, quiet after quiet) read as one, with how many
+ * times; what the customer, the AI or the team said is never folded.
+ */
+function fold(items: Item[]): Folded[] {
+  const out: Folded[] = []
+  for (const item of items) {
+    const prev = out.at(-1)
+    const same =
+      prev &&
+      item.who === 'event' &&
+      prev.item.who === 'event' &&
+      prev.item.kind === item.kind &&
+      prev.item.text === item.text &&
+      item.kind !== 'order_placed' &&
+      item.kind !== 'reply_stopped'
+    if (same) {
+      prev.times += 1
+      prev.lastAt = item.at
+    } else out.push({ item, times: 1, lastAt: item.at })
+  }
+  return out
+}
+
 /** One chat's day, step by step: what the customer said, what the AI did and why, and what the team did. */
 export function StoryBody({
   conversationId,
@@ -30,6 +58,7 @@ export function StoryBody({
   onClose?: () => void
 }) {
   const { data, isPending } = useQuery(aiDayStoryQuery(conversationId, days, tz))
+  const steps = fold(data?.items ?? [])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b px-5">
@@ -54,9 +83,9 @@ export function StoryBody({
           <p className="text-muted-foreground">Nothing happened in this chat in this time.</p>
         ) : (
           <ol className="flex flex-col">
-            {data.items.map((item, i) => (
+            {steps.map(({ item, times, lastAt }, i) => (
               <li key={item.id} className="relative grid grid-cols-[16px_minmax(0,1fr)] gap-3 pb-4">
-                {i < data.items.length - 1 && <span className="absolute start-[7px] top-4 bottom-0 w-px bg-border" />}
+                {i < steps.length - 1 && <span className="absolute start-[7px] top-4 bottom-0 w-px bg-border" />}
                 <span
                   className={cn(
                     'relative mt-1 ms-[3px] size-[9px] rounded-full',
@@ -67,7 +96,7 @@ export function StoryBody({
                         : DOT[item.who],
                   )}
                 />
-                <Step item={item} />
+                <Step item={item} times={times} lastAt={lastAt} />
               </li>
             ))}
           </ol>
@@ -77,9 +106,14 @@ export function StoryBody({
   )
 }
 
-function Step({ item }: { item: AiDayStory['items'][number] }) {
-  const time = format(new Date(item.at), 'HH:mm')
-  const label = (who: string) => <span className="text-[11px] text-muted-foreground">{`${time} · ${who}`}</span>
+function Step({ item, times = 1, lastAt }: { item: Item; times?: number; lastAt?: string }) {
+  const first = format(new Date(item.at), 'HH:mm')
+  const last = lastAt ? format(new Date(lastAt), 'HH:mm') : first
+  const time = times > 1 && last !== first ? `${first}–${last}` : first
+  const twice = times > 1 ? ` · ${times} times` : ''
+  const label = (who: string) => (
+    <span className="text-[11px] text-muted-foreground">{`${time} · ${who}${item.who === 'event' ? twice : ''}`}</span>
+  )
   if (item.who === 'customer') {
     return (
       <span className="flex flex-col gap-0.5">

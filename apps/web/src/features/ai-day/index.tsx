@@ -206,7 +206,8 @@ function Sentence({ day }: { day: AiDay }) {
 }
 
 function Tiles({ day }: { day: AiDay }) {
-  const usd = (n: number) => `$${n < 1 && n > 0 ? n.toFixed(2) : Math.round(n).toLocaleString('en-US')}`
+  // AI providers bill in US dollars, so AI cost stays in them; US$ keeps it apart from the shop's own money.
+  const usd = (n: number) => `US$${n < 1 && n > 0 ? n.toFixed(2) : Math.round(n).toLocaleString('en-US')}`
   const tiles = [
     {
       label: 'Sold by AI',
@@ -229,7 +230,7 @@ function Tiles({ day }: { day: AiDay }) {
     },
     {
       label: 'AI cost',
-      value: `$${day.costUsd.toFixed(2)}`,
+      value: `US$${day.costUsd.toFixed(2)}`,
       note:
         day.month.limitUsd !== null
           ? `${usd(day.month.spentUsd)} of ${usd(day.month.limitUsd)} this month`
