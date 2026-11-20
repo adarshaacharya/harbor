@@ -308,12 +308,14 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
       </div>
 
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
-          <DialogHeader>
-            <DialogTitle>Edit {event ? 'event' : 'job'}</DialogTitle>
-            <DialogDescription>Once saved, it runs on its own until you pause it.</DialogDescription>
+        <DialogContent
+          aria-describedby={undefined}
+          className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 text-[13px] sm:max-w-5xl"
+        >
+          <DialogHeader className="px-6 pt-6 pb-4">
+            <DialogTitle className="text-[15px]">Edit {routine.name}</DialogTitle>
           </DialogHeader>
-          {editing && <RoutineForm key={routine.id} routine={routine} onDone={() => setEditing(false)} />}
+          {editing && <RoutineForm key={routine.id} routine={routine} inDialog onDone={() => setEditing(false)} />}
         </DialogContent>
       </Dialog>
       <GoalSheet goalId={goal} onClose={() => setGoal(null)} />

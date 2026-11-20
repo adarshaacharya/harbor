@@ -352,6 +352,7 @@ export function RoutineForm({
   mode: asked,
   onDone,
   onCancel,
+  inDialog = false,
 }: {
   routine?: RoutineItem
   template?: RoutineTemplate
@@ -366,6 +367,8 @@ export function RoutineForm({
   onDone: (saved: RoutineItem) => void
   /** Leaves a new one without saving; an existing one discards its changes in place instead. */
   onCancel?: () => void
+  /** Shown in a dialog (editing), not on its own page: the save bar fits the dialog's edges. */
+  inDialog?: boolean
 }) {
   const source = routine ?? template
   const builtIn = Boolean(source?.builtIn)
@@ -472,8 +475,18 @@ export function RoutineForm({
 
   return (
     <form.AppForm>
-      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <form
+        onSubmit={submitWith(form)}
+        noValidate
+        className={cn('flex flex-col gap-5', inDialog && 'min-h-0 flex-1 gap-0')}
+      >
+        {/* In a dialog only this part scrolls; the title above and the save bar below stay put. */}
+        <div
+          className={cn(
+            'grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]',
+            inDialog && 'min-h-0 overflow-y-auto px-6 pb-6',
+          )}
+        >
           <div className="flex min-w-0 flex-col gap-6">
             {!routine && !template && mode === 'timed' && (
               <DescribeIt
@@ -491,7 +504,7 @@ export function RoutineForm({
               />
             )}
             {/* The agent comes first: the routine wakes it, and it does the job. */}
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+            <div className={cn('grid gap-4', !builtIn && 'sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]')}>
               {mode === 'event' ? (
                 <div className="flex flex-col gap-2">
                   <span className="text-sm font-medium text-foreground">Agent</span>
@@ -506,7 +519,7 @@ export function RoutineForm({
                     {nameOf('sales')}
                   </span>
                 </div>
-              ) : (
+              ) : builtIn ? null : (
                 <form.AppField name="agentKey">
                   {(field) => (
                     <field.SelectField label="Agent" options={jobAgents.map((a) => ({ value: a.id, label: a.name }))} />
@@ -935,12 +948,22 @@ export function RoutineForm({
           {followUp || when === 'event' ? (
             <Preview v={values} zone={shopZone} />
           ) : (
-            <JobSentence v={values} zone={shopZone} agent={nameOf(values.agentKey)} />
+            <JobSentence v={values} zone={shopZone} agent={builtIn ? 'the app' : nameOf(values.agentKey)} />
           )}
         </div>
-        <form.FormError error={save.error} />
+        {save.error && (
+          <div className={cn(inDialog && 'px-6 pb-3')}>
+            <form.FormError error={save.error} />
+          </div>
+        )}
         {/* Always there; for a saved job they wait until something changed. */}
-        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-7 md:px-7">
+        <div
+          className={cn(
+            'flex items-center justify-end gap-2 border-t bg-background/95 py-3',
+            // On the page it sticks to the bottom edge to edge; in a dialog it's the dialog's fixed last row.
+            inDialog ? 'px-6' : 'sticky bottom-0 z-10 -mx-4 px-4 backdrop-blur md:-mx-7 md:px-7',
+          )}
+        >
           <span className="me-auto text-muted-foreground">
             {routine
               ? dirty
@@ -950,13 +973,14 @@ export function RoutineForm({
           </span>
           <Button
             type="button"
+            size="sm"
             variant="ghost"
             disabled={Boolean(routine) && !dirty}
             onClick={() => (routine ? form.reset() : onCancel?.())}
           >
             {routine ? 'Discard' : 'Cancel'}
           </Button>
-          <form.SubmitButton disabled={Boolean(routine) && !dirty}>
+          <form.SubmitButton size="sm" disabled={Boolean(routine) && !dirty}>
             {routine ? 'Save changes' : template ? 'Turn on' : 'Create'}
           </form.SubmitButton>
         </div>
@@ -1089,7 +1113,7 @@ function JobSentence({ v, zone, agent }: { v: FormValues; zone: string; agent: s
   const job = v.name.trim() ? `“${v.name.trim()}”` : 'the job'
   return (
     <aside className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-4">
-      <p className="text-[15px] leading-relaxed text-pretty text-foreground">
+      <p className="text-[14px] leading-relaxed text-pretty text-foreground">
         <span className="font-semibold">{when}</span>, <span className="font-semibold text-primary">{agent}</span> does{' '}
         {job} and {notify}.
       </p>
