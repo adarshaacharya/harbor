@@ -410,6 +410,8 @@ export const createProductBody = z.object({
     .min(5)
     .max(24 * 60)
     .optional(),
+  /** What the AI must ask before booking it. */
+  bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10).optional(),
   variants: z.array(variantInput).min(1).max(100),
 })
 
@@ -579,6 +581,8 @@ export const updateProductBody = z
       .min(5)
       .max(24 * 60)
       .nullable(),
+    /** What the AI must ask before booking it. */
+    bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10),
   })
   .partial()
 export type UpdateProductBody = z.infer<typeof updateProductBody>
@@ -601,6 +605,8 @@ export type ProductItem = {
   category: string | null
   /** Set for a service customers book: how long it takes, in minutes. */
   durationMinutes: number | null
+  /** What the AI asks before booking it. */
+  bookingQuestions: string[]
   currency: string
   active: boolean
   images: string[]

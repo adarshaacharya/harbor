@@ -18,6 +18,7 @@ type ProductSet = Partial<{
   active: boolean
   images: string[]
   durationMinutes: number | null
+  bookingQuestions: string[]
 }>
 
 /** A change to make: only the fields given; ones already at that value are left alone. */
@@ -45,7 +46,7 @@ function show(kind: Change['kind'], field: string, value: unknown, currency = ''
   if (kind === 'product' && field === 'durationMinutes') return value ? `${value} min` : 'Not bookable'
   if (kind === 'shop_page' && field === 'enabled') return value ? 'On' : 'Off'
   if (Array.isArray(value)) {
-    const noun = field === 'images' ? 'photo' : 'product'
+    const noun = field === 'images' ? 'photo' : field === 'bookingQuestions' ? 'question' : 'product'
     return `${value.length} ${noun}${value.length === 1 ? '' : 's'}`
   }
   if (value === null || value === undefined || value === '') return 'None'
@@ -63,6 +64,7 @@ const FIELD_NAMES: Record<string, string> = {
   active: 'Sold',
   images: 'Photos',
   durationMinutes: 'Booking length',
+  bookingQuestions: 'Asked before booking',
 }
 
 /**

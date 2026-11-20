@@ -74,7 +74,7 @@ const stockRunningOut = createTool({
         coalesce(sum(oi.quantity) filter (where o.created_at > now() - interval '14 days' and o.status <> 'cancelled'), 0)::int as sold_14d
       from product_variants v join products p on p.id = v.product_id
       left join order_items oi on oi.variant_id = v.id left join orders o on o.id = oi.order_id
-      where p.active and v.stock <= 2 group by p.name, v.label, v.stock
+      where p.active and p.duration_minutes is null and v.stock <= 2 group by p.name, v.label, v.stock
       having coalesce(sum(oi.quantity) filter (where o.created_at > now() - interval '14 days' and o.status <> 'cancelled'), 0) > 0
       order by v.stock limit 10`),
 })

@@ -191,10 +191,11 @@ export async function detectShopEvents(db: Db) {
     select p.shop_id, 'stock.low', v.id::text,
       p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' has ' || v.stock || ' left'
     from product_variants v join products p on p.id = v.product_id
-    where p.active and v.stock <= ${LOW_STOCK}
+    where p.active and p.duration_minutes is null and v.stock <= ${LOW_STOCK}
       and ${listens(sql`p.shop_id`, 'stock.low')}
       and not exists (select 1 from shop_events e where e.shop_id = p.shop_id and e.type = 'stock.low'
         and e.subject_id = v.id::text and e.created_at > now() - interval '7 days')`)
+  // Services (a booking length) have no stock, so none of these are about them.
   // stock.back: an option that sold out has stock again. stock.out marks the sell-out so each comeback counts once;
   // both only where a routine listens for comebacks.
   const listening = listens(sql`p.shop_id`, 'stock.back')
@@ -205,14 +206,14 @@ export async function detectShopEvents(db: Db) {
     select p.shop_id, 'stock.out', v.id::text,
       p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' sold out'
     from product_variants v join products p on p.id = v.product_id
-    where p.active and v.stock <= 0 and ${listening} and coalesce(${lastStockEvent}, '') <> 'stock.out'`)
+    where p.active and p.duration_minutes is null and v.stock <= 0 and ${listening} and coalesce(${lastStockEvent}, '') <> 'stock.out'`)
   await db.execute(sql`
     insert into shop_events (shop_id, type, subject_id, summary)
     select p.shop_id, 'stock.back', v.id::text,
       p.name || case when v.label = 'Default' then '' else ' (' || v.label || ')' end || ' is back in stock ('
         || v.stock || ' now; option id ' || v.id::text || ')'
     from product_variants v join products p on p.id = v.product_id
-    where p.active and v.stock > 0 and ${listening} and ${lastStockEvent} = 'stock.out'`)
+    where p.active and p.duration_minutes is null and v.stock > 0 and ${listening} and ${lastStockEvent} = 'stock.out'`)
   // The app's own chat events, for every chat (not only where a routine listens): memory and quality checks.
   // chat.idle: quiet for 30 minutes, once per quiet spell.
   await db.execute(sql`

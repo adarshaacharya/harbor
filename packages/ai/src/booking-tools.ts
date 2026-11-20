@@ -48,7 +48,7 @@ async function serviceNamed(name: string) {
   if (ids.length === 0) return undefined
   const rows = await getDb().query.products.findMany({
     where: (p, { inArray, isNotNull, and }) => and(inArray(p.id, ids), isNotNull(p.durationMinutes)),
-    columns: { id: true, name: true, durationMinutes: true },
+    columns: { id: true, name: true, durationMinutes: true, bookingQuestions: true },
   })
   return ids.map((id) => rows.find((r) => r.id === id)).find(Boolean)
 }
@@ -65,6 +65,7 @@ export const findBookingTimesTool = createTool({
     ok: z.boolean(),
     service: z.string().optional(),
     minutes: z.number().optional(),
+    ask: z.array(z.string()).optional().describe('Ask the customer each of these before booking'),
     times: z.array(z.object({ id: z.string(), when: z.string() })).optional(),
     error: z.string().optional(),
   }),
@@ -78,6 +79,7 @@ export const findBookingTimesTool = createTool({
       ok: true,
       service: found.name,
       minutes: found.durationMinutes,
+      ask: found.bookingQuestions,
       times: slots.slice(0, 12).map((s) => ({ id: s.toISOString(), when: clock(s) })),
     }
   },
@@ -92,14 +94,22 @@ export const bookTool = createTool({
     service: z.string().min(2),
     time: z.string().describe('The id of the chosen time from find-booking-times'),
     note: z.string().max(300).optional().describe('Anything the shop should know, in a few words'),
+    answers: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe('The customer’s answer to each question find-booking-times said to ask, keyed by the question'),
   }),
   outputSchema: z.object({ ok: z.boolean(), booked: z.string().optional(), error: z.string().optional() }),
-  execute: async ({ service, time, note }, context) => {
+  execute: async ({ service, time, note, answers }, context) => {
     if (isTest(context)) return { ok: true, booked: time }
     const contactId = get(context, 'contactId')
     if (!contactId) return { ok: false, error: 'Not in a customer chat' }
     const found = await serviceNamed(service)
     if (!found) return { ok: false, error: `No bookable service matches “${service}”` }
+    // The shop's questions come first: checked here, not left to the model.
+    const missing = found.bookingQuestions.filter((q) => !answers?.[q]?.trim())
+    if (missing.length) return { ok: false, error: `Ask the customer first: ${missing.join(' · ')}` }
+    const told = found.bookingQuestions.map((q) => `${q} ${answers?.[q]?.trim()}`)
     try {
       const row = await createBooking(
         getDb(),
@@ -108,7 +118,7 @@ export const bookTool = createTool({
           contactId,
           conversationId: get(context, 'conversationId'),
           startsAt: new Date(time),
-          note,
+          note: [...told, note].filter(Boolean).join('\n') || undefined,
         },
         'ai',
       )

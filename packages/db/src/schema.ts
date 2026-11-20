@@ -409,6 +409,8 @@ export const products = pgTable(
     active: boolean('active').notNull().default(true),
     /** Set for a service customers book a time for (a haircut, a fitting): how long it takes, in minutes. */
     durationMinutes: integer('duration_minutes'),
+    /** What to ask before booking it ("Event date?"): the AI can't book until each is answered. */
+    bookingQuestions: text('booking_questions').array().notNull().default(sql`'{}'::text[]`),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
     /** Set when the product comes from the shop's catalogue source (a sheet, later a store): edit it there. */

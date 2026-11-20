@@ -9,6 +9,10 @@ export type CatalogProduct = {
   name: string
   description: string | null
   category: string | null
+  /** Set for a service customers book: how long it takes, in minutes. */
+  durationMinutes: number | null
+  /** What the AI asks before booking it. */
+  bookingQuestions: string[]
   currency: string
   /** From the online store's reviews, when it has any. */
   rating: number | null
@@ -41,6 +45,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     description: p.description,
     category: p.category,
     durationMinutes: p.durationMinutes,
+    bookingQuestions: p.bookingQuestions,
     currency: p.currency,
     rating: p.rating,
     ratingCount: p.ratingCount,
@@ -169,10 +174,11 @@ export async function queryProducts(
         )
       : undefined,
     scope.stock === 'low'
-      ? sql`exists (select 1 from product_variants v where v.product_id = ${products.id}
-          and v.stock > 0 and v.stock <= ${LOW_STOCK})`
+      ? sql`${products.durationMinutes} is null and exists (select 1 from product_variants v
+          where v.product_id = ${products.id} and v.stock > 0 and v.stock <= ${LOW_STOCK})`
       : scope.stock === 'out'
-        ? sql`exists (select 1 from product_variants v where v.product_id = ${products.id} and v.stock = 0)`
+        ? sql`${products.durationMinutes} is null and exists (select 1 from product_variants v
+            where v.product_id = ${products.id} and v.stock = 0)`
         : undefined,
     tableWhere(PRODUCT_FIELDS, q.filters),
   )
@@ -201,7 +207,8 @@ export async function productsSummary(db: Db): Promise<ProductsSummary> {
       (count(*) filter (where v.stock = 0))::int as "outVariants",
       (count(distinct v.product_id) filter (where v.stock > 0 and v.stock <= ${LOW_STOCK}))::int as "lowProducts",
       (count(distinct v.product_id) filter (where v.stock = 0))::int as "outProducts"
-    from product_variants v`)
+    -- Services (a booking length) are booked, not stocked, so they never count as low or out.
+    from product_variants v join products p on p.id = v.product_id and p.duration_minutes is null`)
   return (
     rows[0] ?? {
       products: 0,

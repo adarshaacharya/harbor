@@ -199,6 +199,10 @@ export const searchProductsTool = createTool({
         currency: z.string(),
         rating: z.string().nullable().describe('From the online store’s reviews; mention only as given'),
         photos: z.number().describe('How many photos send-product-photos can send'),
+        booking: z
+          .string()
+          .nullable()
+          .describe('Set for a service: how long it takes; book a time with find-booking-times, stock doesn’t apply'),
         variants: z.array(
           z.object({
             variantId: z.string(),
@@ -223,11 +227,13 @@ export const searchProductsTool = createTool({
           ? `${p.rating} out of 5 from ${p.ratingCount} review${p.ratingCount === 1 ? '' : 's'}`
           : null,
         photos: p.images.length,
+        booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,
         variants: p.variants.map((v) => ({
           variantId: v.id,
           label: v.label,
           price: v.price,
-          inStock: v.stock > 0,
+          // A service has no stock to run out of.
+          inStock: Boolean(p.durationMinutes) || v.stock > 0,
           stock: v.stock,
         })),
       })),

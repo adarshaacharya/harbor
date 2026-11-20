@@ -746,6 +746,9 @@ export function StockStepper({
     else setDraft(null)
   }
 
+  // A service is booked, not stocked.
+  if (product.durationMinutes)
+    return <span className="text-xs text-muted-foreground">{product.durationMinutes} min</span>
   const flag = isOut(variant) ? 'Sold out' : isLow(variant) ? 'Low' : null
   // Stock of a synced product changes in its sheet.
   if (product.synced) {

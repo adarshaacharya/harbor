@@ -1,6 +1,7 @@
 /**
  * The sales agent's booking tools, called directly (no AI). Ways they could go wrong: offering a time that isn't open;
- * booking a time that isn't open; changing another customer's booking; a cancelled booking still listed as upcoming.
+ * booking a time that isn't open; booking before the shop's questions are answered; changing another customer's
+ * booking; a cancelled booking still listed as upcoming.
  * Runs on its own test service and customer, removed afterwards.
  */
 import { RequestContext } from '@mastra/core/request-context'
@@ -16,11 +17,14 @@ const call = <T>(tool: Run, input: object, contactId?: string) => {
   return tool.execute?.(input as never, { requestContext } as never) as Promise<T>
 }
 
-it('finds open times, books one, and moves or cancels only the customer’s own booking', () =>
+it('finds open times, asks the shop’s questions first, books, and changes only the customer’s own booking', () =>
   inDevShop(async () => {
     const db = getDb()
     const name = `Zz test fitting ${crypto.randomUUID().slice(0, 6)}`
-    const [service] = await db.insert(products).values({ name, durationMinutes: 30 }).returning({ id: products.id })
+    const [service] = await db
+      .insert(products)
+      .values({ name, durationMinutes: 30, bookingQuestions: ['Event date?'] })
+      .returning({ id: products.id })
     const [mine] = await db.insert(contacts).values({ name: 'Test Booker' }).returning({ id: contacts.id })
     const [other] = await db.insert(contacts).values({ name: 'Someone Else' }).returning({ id: contacts.id })
     if (!service || !mine || !other) throw new Error('setup failed')
@@ -35,7 +39,13 @@ it('finds open times, books one, and moves or cancels only the customer’s own 
       const madeUp = await call<{ ok: boolean }>(bookTool, { service: name, time: '2026-01-01T03:00:00.000Z' }, mine.id)
       expect(madeUp.ok).toBe(false)
 
-      expect((await call<{ ok: boolean }>(bookTool, { service: name, time: first.id }, mine.id)).ok).toBe(true)
+      // The shop's question comes first: without its answer, nothing is booked.
+      const unasked = await call<{ ok: boolean; error: string }>(bookTool, { service: name, time: first.id }, mine.id)
+      expect(unasked).toMatchObject({ ok: false, error: 'Ask the customer first: Event date?' })
+      const answered = { service: name, time: first.id, answers: { 'Event date?': '12 Dec' } }
+      expect((await call<{ ok: boolean }>(bookTool, answered, mine.id)).ok).toBe(true)
+      const [saved] = await db.select({ note: bookings.note }).from(bookings).where(eq(bookings.productId, service.id))
+      expect(saved?.note).toBe('Event date? 12 Dec')
       // The same time is no longer offered.
       const after = await call<{ times: { id: string }[] }>(findBookingTimesTool, { service: name })
       expect(after.times.some((t) => t.id === first.id)).toBe(false)

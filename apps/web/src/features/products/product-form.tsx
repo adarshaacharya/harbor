@@ -61,6 +61,8 @@ const productForm = z.object({
   category: createProductBody.shape.category.unwrap(),
   /** Minutes, as typed; empty for an ordinary product. */
   durationMinutes: z.string().regex(/^\d{0,4}$/, 'Minutes, like 45'),
+  /** One question per line. */
+  bookingQuestions: z.string().max(1200),
   images: createProductBody.shape.images.unwrap(),
   variants: z.array(variantRow),
 })
@@ -100,6 +102,7 @@ export function ProductForm({
               category: body.category ?? '',
               images: body.images,
               durationMinutes: body.durationMinutes ?? null,
+              bookingQuestions: body.bookingQuestions ?? [],
             })
           : createProduct(body),
     onSuccess: (saved) => {
@@ -115,6 +118,7 @@ export function ProductForm({
       description: product?.description ?? '',
       category: product?.category ?? '',
       durationMinutes: product?.durationMinutes ? String(product.durationMinutes) : '',
+      bookingQuestions: product?.bookingQuestions.join('\n') ?? '',
       images: product?.images ?? [],
       variants: product
         ? product.variants.map((v) => ({
@@ -132,6 +136,7 @@ export function ProductForm({
         description: product ? value.description.trim() : value.description.trim() || undefined,
         category: value.category.trim() || undefined,
         durationMinutes: Number(value.durationMinutes) || undefined,
+        bookingQuestions: Number(value.durationMinutes) > 0 ? questionsOf(value.bookingQuestions) : [],
         currency,
         images: value.images,
         variants: value.variants
@@ -145,6 +150,7 @@ export function ProductForm({
       }),
   })
   const name = useStore(form.store, (s) => s.values.name)
+  const bookable = useStore(form.store, (s) => Number(s.values.durationMinutes) > 0)
   const rows = useStore(form.store, (s) => s.values.variants)
   const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
   const valid = rows.filter((r) => r.label.trim() && r.price)
@@ -199,6 +205,19 @@ export function ProductForm({
                     />
                   )}
                 </form.AppField>
+                {bookable && (
+                  <form.AppField name="bookingQuestions">
+                    {(field) => (
+                      <field.TextareaField
+                        label="Ask before booking"
+                        placeholder={'Event date?\nHair length?'}
+                        rows={3}
+                        className="gap-1.5"
+                        description="One per line. The AI won’t book until each is answered."
+                      />
+                    )}
+                  </form.AppField>
+                )}
                 <form.AppField name="description">
                   {(field) => (
                     <field.MarkdownField
@@ -354,3 +373,11 @@ function ReadOnly({ label, value }: { label: string; value: string | null }) {
     </div>
   )
 }
+
+/** The questions typed one per line, blanks dropped. */
+const questionsOf = (text: string) =>
+  text
+    .split('\n')
+    .map((q) => q.trim())
+    .filter((q) => q.length >= 2)
+    .slice(0, 10)
