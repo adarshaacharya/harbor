@@ -12,6 +12,7 @@ import {
   aiActivity,
   approvals,
   asActor,
+  bookings,
   contacts,
   conversations,
   customerThemes,
@@ -24,6 +25,8 @@ import {
   messages,
   orderEvents,
   orders,
+  products,
+  productVariants,
   routineRuns,
   routines,
   sql,
@@ -51,11 +54,19 @@ morning.setHours(0, 5, 0, 0)
 const ago = (minutes: number) => new Date(Math.max(Date.now() - minutes * 60_000, morning.getTime() + minutes * 1000))
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000)
 
+/** The sample service's name; its bookings go with it. */
+const SAMPLE_SERVICE = `Saree draping (${MARK})`
+
 /** The sample test chat's name; its runs go with it. */
 const SAMPLE_TEST = `Delivery to Pokhara (${MARK})`
 
 async function clear() {
   await db.delete(testChats).where(eq(testChats.name, SAMPLE_TEST))
+  const [service] = await db.select({ id: products.id }).from(products).where(eq(products.name, SAMPLE_SERVICE))
+  if (service) {
+    await db.delete(bookings).where(eq(bookings.productId, service.id))
+    await db.delete(products).where(eq(products.id, service.id))
+  }
   const people = await db.select({ id: contacts.id }).from(contacts).where(sql`${MARK} = any(${contacts.labels})`)
   const ids = people.map((p) => p.id)
   // Orders keep their customer when a chat goes, so they go first; chats, messages, activity and approvals follow
@@ -351,6 +362,39 @@ await inShop(shopId, async () => {
       { testId: test.id, passed: true, reply: 'Yes, NPR 150.', source: 'weekly', createdAt: daysAgo(2) },
       { testId: test.id, passed: false, reply: 'We only deliver in the valley.', source: 'edit', createdAt: ago(30) },
     ])
+  // A service customers book (a product with a length), and two bookings this week: one the AI moved.
+  const [draping] = await db
+    .insert(products)
+    .values({ name: SAMPLE_SERVICE, currency, durationMinutes: 45 })
+    .returning({ id: products.id })
+  if (draping) {
+    await db.insert(productVariants).values({ productId: draping.id, price: 800, stock: 0 })
+    const at = (dayOffset: number, hour: number) => {
+      const d = new Date()
+      d.setDate(d.getDate() + dayOffset)
+      d.setHours(hour, 0, 0, 0)
+      return d
+    }
+    await db.insert(bookings).values([
+      {
+        productId: draping.id,
+        contactId: mina.contactId,
+        conversationId: mina.conversationId,
+        startsAt: at(1, 11),
+        endsAt: new Date(at(1, 11).getTime() + 45 * 60_000),
+        by: 'ai',
+      },
+      {
+        productId: draping.id,
+        contactId: bikash.contactId,
+        conversationId: bikash.conversationId,
+        startsAt: at(2, 14),
+        endsAt: new Date(at(2, 14).getTime() + 45 * 60_000),
+        by: 'ai',
+        movedAt: new Date(),
+      },
+    ])
+  }
   console.log('Sample AI’s day data added')
 })
 process.exit(0)

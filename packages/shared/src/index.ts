@@ -403,6 +403,13 @@ export const createProductBody = z.object({
     .default('USD'),
   images: z.array(z.string().regex(UPLOAD_PATH)).max(MAX_PRODUCT_IMAGES).default([]),
   active: z.boolean().default(true),
+  /** Minutes it takes, for a service customers book a time for. */
+  durationMinutes: z
+    .number()
+    .int()
+    .min(5)
+    .max(24 * 60)
+    .optional(),
   variants: z.array(variantInput).min(1).max(100),
 })
 
@@ -565,6 +572,13 @@ export const updateProductBody = z
       .transform((v) => v || null),
     active: z.boolean(),
     images: z.array(z.string().regex(UPLOAD_PATH)).max(MAX_PRODUCT_IMAGES),
+    /** Minutes it takes, to make it a service customers book; null makes it an ordinary product again. */
+    durationMinutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60)
+      .nullable(),
   })
   .partial()
 export type UpdateProductBody = z.infer<typeof updateProductBody>
@@ -585,6 +599,8 @@ export type ProductItem = {
   name: string
   description: string | null
   category: string | null
+  /** Set for a service customers book: how long it takes, in minutes. */
+  durationMinutes: number | null
   currency: string
   active: boolean
   images: string[]
@@ -1228,6 +1244,38 @@ export type Weekday = (typeof WEEKDAYS)[number]
 export type DayHours = { open: boolean; from: string; to: string }
 /** Opening hours in the shop's time zone, one range per day ("10:00"–"19:00"). */
 export type BusinessHours = { enabled: boolean; days: Record<Weekday, DayHours> }
+
+// --- Bookings ------------------------------------------------------------------------------------
+
+export const BOOKING_STATUSES = ['booked', 'cancelled', 'done', 'no_show'] as const
+export type BookingStatus = (typeof BOOKING_STATUSES)[number]
+
+/** A booking as the Bookings page and the AI see it. */
+export type BookingItem = {
+  id: string
+  service: { id: string; name: string }
+  customer: { id: string; name: string | null }
+  conversationId: string | null
+  startsAt: string
+  endsAt: string
+  status: BookingStatus
+  note: string | null
+  by: 'ai' | 'user'
+  moved: boolean
+}
+
+export const createBookingBody = z.object({
+  productId: z.uuid(),
+  contactId: z.uuid(),
+  startsAt: z.iso.datetime({ offset: true }),
+  note: z.string().trim().max(500).optional(),
+})
+export type CreateBookingBody = z.infer<typeof createBookingBody>
+export const updateBookingBody = z.object({
+  startsAt: z.iso.datetime({ offset: true }).optional(),
+  status: z.enum(BOOKING_STATUSES).optional(),
+})
+export type UpdateBookingBody = z.infer<typeof updateBookingBody>
 
 export const AUTO_ASSIGN_MODES = ['off', 'needed', 'all'] as const
 /** "needed": chats the AI handed over or a channel without AI; "all": every new chat. */

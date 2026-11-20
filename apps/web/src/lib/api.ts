@@ -34,6 +34,7 @@ import type {
   ApproveLearningBody,
   AssistantJob,
   applySetupBody,
+  BookingItem,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -61,6 +62,7 @@ import type {
   ConversationListItem,
   CourierSetting,
   CreateAgentBody,
+  CreateBookingBody,
   CreateBroadcastBody,
   CreateContactBody,
   CreateGoalBody,
@@ -167,6 +169,7 @@ import type {
   TrackingBody,
   UndoResult,
   UpdateAiSettingsBody,
+  UpdateBookingBody,
   UpdateContactBody,
   UpdateConversationBody,
   UpdateInboxBody,
@@ -1590,3 +1593,28 @@ export const writePost = (body: {
       body: JSON.stringify(body),
     },
   )
+
+// --- Bookings --------------------------------------------------------------------------------------
+
+/** Bookings that start in a window (a week), earliest first. */
+export const bookingsQuery = (from: Date, to: Date) =>
+  queryOptions({
+    queryKey: ['bookings', from.toISOString(), to.toISOString()],
+    queryFn: () =>
+      request<BookingItem[]>(`/bookings?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })}`),
+  })
+/** Products with a duration: what customers can book. */
+export const bookingServicesQuery = queryOptions({
+  queryKey: ['bookings', 'services'],
+  queryFn: () => request<{ id: string; name: string; durationMinutes: number }[]>('/bookings/services'),
+})
+/** Open start times for a service over the next two weeks. */
+export const bookingSlotsQuery = (productId: string) =>
+  queryOptions({
+    queryKey: ['bookings', 'slots', productId],
+    queryFn: () => request<string[]>(`/bookings/slots?${new URLSearchParams({ productId })}`),
+  })
+export const createBooking = (body: CreateBookingBody) =>
+  request<{ id: string }>('/bookings', { method: 'POST', body: JSON.stringify(body) })
+export const updateBooking = (id: string, body: UpdateBookingBody) =>
+  request<{ ok: true }>(`/bookings/${id}`, { method: 'PATCH', body: JSON.stringify(body) })

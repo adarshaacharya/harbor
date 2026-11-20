@@ -34,6 +34,7 @@ import { Route as AuthenticatedAssistantIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedAssistantChatIdRouteImport } from './routes/_authenticated/assistant/$chatId'
 import { Route as AuthenticatedAutopilotIndexRouteImport } from './routes/_authenticated/autopilot/index'
 import { Route as AuthenticatedAutopilotSplatRouteImport } from './routes/_authenticated/autopilot/$'
+import { Route as AuthenticatedBookingsIndexRouteImport } from './routes/_authenticated/bookings/index'
 import { Route as AuthenticatedBroadcastsIndexRouteImport } from './routes/_authenticated/broadcasts/index'
 import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authenticated/customers/index'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
@@ -220,6 +221,12 @@ const AuthenticatedAutopilotSplatRoute =
   AuthenticatedAutopilotSplatRouteImport.update({
     id: '/autopilot/$',
     path: '/autopilot/$',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedBookingsIndexRoute =
+  AuthenticatedBookingsIndexRouteImport.update({
+    id: '/bookings/',
+    path: '/bookings/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedBroadcastsIndexRoute =
@@ -602,6 +609,7 @@ export interface FileRoutesByFullPath {
   '/ai-day/': typeof AuthenticatedAiDayIndexRoute
   '/assistant/': typeof AuthenticatedAssistantIndexRoute
   '/autopilot/': typeof AuthenticatedAutopilotIndexRoute
+  '/bookings/': typeof AuthenticatedBookingsIndexRoute
   '/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/customers/': typeof AuthenticatedCustomersIndexRoute
   '/inbox/': typeof AuthenticatedInboxIndexRoute
@@ -681,6 +689,7 @@ export interface FileRoutesByTo {
   '/ai-day': typeof AuthenticatedAiDayIndexRoute
   '/assistant': typeof AuthenticatedAssistantIndexRoute
   '/autopilot': typeof AuthenticatedAutopilotIndexRoute
+  '/bookings': typeof AuthenticatedBookingsIndexRoute
   '/broadcasts': typeof AuthenticatedBroadcastsIndexRoute
   '/customers': typeof AuthenticatedCustomersIndexRoute
   '/inbox': typeof AuthenticatedInboxIndexRoute
@@ -764,6 +773,7 @@ export interface FileRoutesById {
   '/_authenticated/ai-day/': typeof AuthenticatedAiDayIndexRoute
   '/_authenticated/assistant/': typeof AuthenticatedAssistantIndexRoute
   '/_authenticated/autopilot/': typeof AuthenticatedAutopilotIndexRoute
+  '/_authenticated/bookings/': typeof AuthenticatedBookingsIndexRoute
   '/_authenticated/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
   '/_authenticated/inbox/': typeof AuthenticatedInboxIndexRoute
@@ -847,6 +857,7 @@ export interface FileRouteTypes {
     | '/ai-day/'
     | '/assistant/'
     | '/autopilot/'
+    | '/bookings/'
     | '/broadcasts/'
     | '/customers/'
     | '/inbox/'
@@ -926,6 +937,7 @@ export interface FileRouteTypes {
     | '/ai-day'
     | '/assistant'
     | '/autopilot'
+    | '/bookings'
     | '/broadcasts'
     | '/customers'
     | '/inbox'
@@ -1008,6 +1020,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ai-day/'
     | '/_authenticated/assistant/'
     | '/_authenticated/autopilot/'
+    | '/_authenticated/bookings/'
     | '/_authenticated/broadcasts/'
     | '/_authenticated/customers/'
     | '/_authenticated/inbox/'
@@ -1226,6 +1239,13 @@ declare module '@tanstack/react-router' {
       path: '/autopilot/$'
       fullPath: '/autopilot/$'
       preLoaderRoute: typeof AuthenticatedAutopilotSplatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bookings/': {
+      id: '/_authenticated/bookings/'
+      path: '/bookings'
+      fullPath: '/bookings/'
+      preLoaderRoute: typeof AuthenticatedBookingsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/broadcasts/': {
@@ -1741,6 +1761,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAiDayIndexRoute: typeof AuthenticatedAiDayIndexRoute
   AuthenticatedAssistantIndexRoute: typeof AuthenticatedAssistantIndexRoute
   AuthenticatedAutopilotIndexRoute: typeof AuthenticatedAutopilotIndexRoute
+  AuthenticatedBookingsIndexRoute: typeof AuthenticatedBookingsIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
   AuthenticatedMoneyIndexRoute: typeof AuthenticatedMoneyIndexRoute
@@ -1774,6 +1795,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAiDayIndexRoute: AuthenticatedAiDayIndexRoute,
   AuthenticatedAssistantIndexRoute: AuthenticatedAssistantIndexRoute,
   AuthenticatedAutopilotIndexRoute: AuthenticatedAutopilotIndexRoute,
+  AuthenticatedBookingsIndexRoute: AuthenticatedBookingsIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
   AuthenticatedMoneyIndexRoute: AuthenticatedMoneyIndexRoute,

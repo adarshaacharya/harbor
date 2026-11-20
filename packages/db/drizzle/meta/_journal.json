@@ -1163,6 +1163,13 @@
       "when": 1795197094390,
       "tag": "0165_unusual_stature",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1795197654816,
+      "tag": "0166_abandoned_proudstar",
+      "breakpoints": true
     }
   ]
 }

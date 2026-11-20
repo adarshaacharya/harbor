@@ -21,6 +21,7 @@ import type {
   AskUndo,
   Attachment,
   AutoAssignMode,
+  BookingStatus,
   BroadcastAudience,
   BroadcastVariables,
   BusinessHours,
@@ -406,6 +407,8 @@ export const products = pgTable(
     ratingCount: integer('rating_count'),
     /** Off hides the product from the AI; staff still see it. */
     active: boolean('active').notNull().default(true),
+    /** Set for a service customers book a time for (a haircut, a fitting): how long it takes, in minutes. */
+    durationMinutes: integer('duration_minutes'),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
     /** Set when the product comes from the shop's catalogue source (a sheet, later a store): edit it there. */
@@ -2252,4 +2255,33 @@ export const customerThemes = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('customer_themes_day_idx').on(t.shopId, t.day)],
+)
+
+/**
+ * A time a customer booked for a service (a product with a duration): who, what, when, and how it stands. Made by
+ * the AI in the customer's chat or by a teammate; the reminder goes out the day before.
+ */
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    status: text('status').$type<BookingStatus>().notNull().default('booked'),
+    note: text('note'),
+    /** Who made or last moved it: the AI in a chat, or a teammate. */
+    by: text('by').$type<'ai' | 'user'>().notNull(),
+    movedAt: timestamp('moved_at', { withTimezone: true }),
+    reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index('bookings_starts_idx').on(t.shopId, t.startsAt)],
 )

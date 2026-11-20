@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Ellipsis } from 'lucide-react'
 import { useState } from 'react'
@@ -5,6 +6,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
 import { useAbility } from '@/hooks/use-ability'
+import { bookingServicesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { sidebarData } from './data/sidebar-data'
 import type { NavLink } from './types'
@@ -13,10 +15,13 @@ import { UserMenu } from './user-menu'
 
 const allItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
 
-/** The nav items this person may open. */
+/** The nav items this person may open, and that the shop has set up. */
 function useMainItems() {
   const ability = useAbility()
-  return allItems.filter((item) => !item.can || ability.can(...item.can))
+  const { data: services = [] } = useQuery(bookingServicesQuery)
+  return allItems.filter(
+    (item) => (!item.can || ability.can(...item.can)) && (item.needs !== 'services' || services.length > 0),
+  )
 }
 
 function RailItem({

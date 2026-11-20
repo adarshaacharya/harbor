@@ -59,6 +59,8 @@ const productForm = z.object({
   name: createProductBody.shape.name,
   description: createProductBody.shape.description.unwrap(),
   category: createProductBody.shape.category.unwrap(),
+  /** Minutes, as typed; empty for an ordinary product. */
+  durationMinutes: z.string().regex(/^\d{0,4}$/, 'Minutes, like 45'),
   images: createProductBody.shape.images.unwrap(),
   variants: z.array(variantRow),
 })
@@ -97,6 +99,7 @@ export function ProductForm({
               description: body.description ?? '',
               category: body.category ?? '',
               images: body.images,
+              durationMinutes: body.durationMinutes ?? null,
             })
           : createProduct(body),
     onSuccess: (saved) => {
@@ -111,6 +114,7 @@ export function ProductForm({
       name: product?.name ?? '',
       description: product?.description ?? '',
       category: product?.category ?? '',
+      durationMinutes: product?.durationMinutes ? String(product.durationMinutes) : '',
       images: product?.images ?? [],
       variants: product
         ? product.variants.map((v) => ({
@@ -127,6 +131,7 @@ export function ProductForm({
         name: value.name.trim(),
         description: product ? value.description.trim() : value.description.trim() || undefined,
         category: value.category.trim() || undefined,
+        durationMinutes: Number(value.durationMinutes) || undefined,
         currency,
         images: value.images,
         variants: value.variants
@@ -179,6 +184,18 @@ export function ProductForm({
                       maxLength={60}
                       className="gap-1.5"
                       description="Groups what each customer buys, e.g. “loves sneakers”."
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField name="durationMinutes">
+                  {(field) => (
+                    <field.TextField
+                      label="Booking length (minutes)"
+                      inputMode="numeric"
+                      placeholder="Leave empty for a product"
+                      maxLength={4}
+                      className="gap-1.5"
+                      description="For a service customers book a time for, like a haircut or a fitting."
                     />
                   )}
                 </form.AppField>

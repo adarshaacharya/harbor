@@ -40,6 +40,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     name: p.name,
     description: p.description,
     category: p.category,
+    durationMinutes: p.durationMinutes,
     currency: p.currency,
     rating: p.rating,
     ratingCount: p.ratingCount,

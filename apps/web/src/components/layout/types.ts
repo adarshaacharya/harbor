@@ -12,6 +12,8 @@ type NavLink = BaseNavItem & {
   items?: never
   /** Shown only to people allowed to do this (e.g. owners and admins for Money). */
   can?: [Action, Subject]
+  /** Shown only when the shop has it set up: services customers book (Bookings). */
+  needs?: 'services'
 }
 
 type NavCollapsible = BaseNavItem & {

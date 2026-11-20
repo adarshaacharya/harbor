@@ -26,6 +26,7 @@ import { aiDayRoutes } from './routes/ai-day.ts'
 import { aiToolRoutes } from './routes/ai-tools.ts'
 import { apiRoutes } from './routes/api.ts'
 import { approvalRoutes } from './routes/approvals.ts'
+import { bookingRoutes } from './routes/bookings.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { catalogRoutes } from './routes/catalog.ts'
@@ -217,6 +218,7 @@ app.route('/api/secrets', secretRoutes({ db }))
 app.route('/api/security', securityRoutes({ db }))
 app.route('/api/ai-day', aiDayRoutes({ db }))
 app.route('/api/today', todayRoutes({ db }))
+app.route('/api/bookings', bookingRoutes({ db }))
 app.route('/api/agents', agentRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
