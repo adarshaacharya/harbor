@@ -5,7 +5,6 @@ import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { channelMeta } from '@/features/inbox/channel'
 import { aiDayStoryQuery } from '@/lib/api'
@@ -75,28 +74,6 @@ export function StoryBody({
         )}
       </div>
     </div>
-  )
-}
-
-/** The story as a sheet, on phones. */
-export function StorySheet({
-  conversationId,
-  days,
-  tz,
-  onClose,
-}: {
-  conversationId: string | null
-  days: number
-  tz: string
-  onClose: () => void
-}) {
-  return (
-    <Sheet open={conversationId !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full gap-0 p-0 text-[13px] sm:max-w-md [&>button:last-child]:hidden">
-        <SheetTitle className="sr-only">Chat story</SheetTitle>
-        {conversationId && <StoryBody conversationId={conversationId} days={days} tz={tz} onClose={onClose} />}
-      </SheetContent>
-    </Sheet>
   )
 }
 

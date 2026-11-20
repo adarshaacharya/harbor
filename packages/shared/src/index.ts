@@ -4416,17 +4416,54 @@ export type AiDayNeed =
       summary: string
       at: string
     }
-export type AiDayItem = {
+  | {
+      /** Something the AI wants to do that waits for the owner. `id` is the approval's. */
+      kind: 'approval'
+      id: string
+      approvalKind: ApprovalKind
+      conversationId: string
+      name: string
+      channel: Channel | null
+      summary: string
+      /** Moves money: always asks, never "Always allow". */
+      money: boolean
+      /** How often the owner approved this kind before, for "Let it run on its own?". */
+      approvedBefore: number
+      at: string
+    }
+  | {
+      /** A post the AI wrote, waiting for the owner's OK. `id` is the post's. */
+      kind: 'post'
+      id: string
+      title: string
+      /** When it's set to go out; null goes out as soon as it's approved. */
+      scheduledAt: string | null
+      note: string
+      at: string
+    }
+/** What a line of the day is about, for the timeline's filters. */
+export const AI_DAY_GROUPS = ['chats', 'orders', 'money', 'posts', 'routines'] as const
+export type AiDayGroup = (typeof AI_DAY_GROUPS)[number]
+
+/**
+ * One thing that happened in the shop besides a chat (those come from `chatList`): an order moved, money came in, a
+ * post went out or waits, a routine ran. `opens` is what the side panel or a link shows for it.
+ */
+export type AiDayEvent = {
   id: string
-  /** `routine`: a routine ran (its id in routineId). */
-  kind: AiActivityKind | 'routine'
-  routineId?: string
+  group: Exclude<AiDayGroup, 'chats'>
   at: string
   title: string
   detail: string | null
-  conversationId: string | null
-  /** Several replies or quiet messages in a row, shown as one line. */
-  count?: number
+  /** A word on the right: "Paid", "84 likes", "Stopped". */
+  status: string | null
+  tone: 'good' | 'bad' | 'plain'
+  opens:
+    | { kind: 'run'; runId: string; routineId: string }
+    | { kind: 'order'; number: number }
+    | { kind: 'post'; postId: string }
+    | { kind: 'chat'; conversationId: string }
+    | null
 }
 /** One chat in the period: what the customer asked, and how it ended. */
 export type AiDayChat = {
@@ -4446,15 +4483,30 @@ export type AiDayChat = {
 }
 export type AiDay = {
   days: number
+  /** Right now: chats the AI is in, and whether it's working, waiting for messages, paused at its limit or off. */
+  live: { state: 'working' | 'idle' | 'paused' | 'off'; chatsNow: number }
   chatList: AiDayChat[]
   chats: number
   handledAlone: number
   handedOver: number
   sales: { total: number; currency: string; orders: number; confirmed: number }
+  /** Money received in the period, and payment slips the AI read and checked. */
+  paidIn: { total: number; currency: string; payments: number; slipsChecked: number }
   costUsd: number
+  /** This month's AI spend against the shop's monthly limit (none set: null). */
+  month: { spentUsd: number; limitUsd: number | null }
   needs: AiDayNeed[]
   reasons: { kind: HandoverKind; label: string; count: number }[]
-  timeline: AiDayItem[]
+  events: AiDayEvent[]
+}
+
+/** One routine run for the AI's day side panel: its steps, where it stopped, and what it changed (each undoable). */
+export type AiDayRun = {
+  routineId: string
+  name: string
+  run: RoutineRunItem
+  /** What it changed in the shop, as on the Changes page (with Undo where it's still the latest change). */
+  changes: ShopChange[]
 }
 /** One chat's story on a day: what the customer said, what the AI did and why, what the team did. */
 export type AiDayStory = {

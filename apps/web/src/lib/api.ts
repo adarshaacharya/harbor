@@ -6,6 +6,7 @@ import type {
   AgentSummary,
   AiChecksBody,
   AiDay,
+  AiDayRun,
   AiDayStory,
   AiDecisionsBody,
   AiEachBody,
@@ -494,6 +495,12 @@ export const aiDayStoryQuery = (conversationId: string, days: number, tz: string
   queryOptions({
     queryKey: ['ai-day', 'story', conversationId, days, tz],
     queryFn: () => request<AiDayStory>(`/ai-day/chat/${conversationId}?days=${days}&tz=${encodeURIComponent(tz)}`),
+  })
+/** One routine run for the AI's day side panel: steps, where it stopped, what it changed. */
+export const aiDayRunQuery = (runId: string) =>
+  queryOptions({
+    queryKey: ['ai-day', 'run', runId],
+    queryFn: () => request<AiDayRun>(`/ai-day/run/${runId}`),
   })
 export const markAiDayReviewed = (id: string) => request<{ ok: true }>(`/ai-day/${id}/reviewed`, { method: 'POST' })
 export const signInsQuery = queryOptions({

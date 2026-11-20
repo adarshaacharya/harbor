@@ -174,11 +174,17 @@ const itemName = (kind: RevisionKind, itemId: string, snapshot: Record<string, u
 /**
  * The shop's changes for the Changes page, newest first: saved versions of settings (not the starting ones) and
  * catalogue saves, each with who, what and why, and how to undo it if it's still the latest change to that item.
- * `actor` keeps only the AI's (with the person's own AI app) or only people's.
+ * `actor` keeps only the AI's (with the person's own AI app) or only people's; `run` keeps what one routine run
+ * changed (its routine's saves while it ran).
  */
 export async function shopChanges(
   db: Db,
-  { actor, before, limit = 50 }: { actor?: 'ai' | 'owner'; before?: Date; limit?: number } = {},
+  {
+    actor,
+    before,
+    limit = 50,
+    run,
+  }: { actor?: 'ai' | 'owner'; before?: Date; limit?: number; run?: { routineId: string; from: Date; to: Date } } = {},
 ): Promise<ShopChange[]> {
   const until = before ?? new Date(Date.now() + 60_000)
   const { rows: versions } = await db.execute<{
@@ -202,16 +208,20 @@ export async function shopChanges(
     from revisions r left join users u on u.id = r.user_id
     where r.source <> 'baseline' and r.created_at < ${until}
       ${actor ? sql`and r.actor = ${actor}` : sql``}
+      ${run ? sql`and r.routine_id = ${run.routineId} and r.created_at >= ${run.from} and r.created_at <= ${run.to}` : sql``}
     order by r.created_at desc limit ${limit}`)
-  const { rows: batches } = await db.execute<{
-    batch_id: string
-    created_at: string
-    via: 'ask' | 'app'
-    user_name: string | null
-    reason: string | null
-    shown: { name: string; option?: string; field: string; from: string; to: string }[]
-    undone: boolean
-  }>(sql`
+  // Catalogue saves aren't tied to a routine, so a run's changes are its saved versions alone.
+  const { rows: batches } = run
+    ? { rows: [] }
+    : await db.execute<{
+        batch_id: string
+        created_at: string
+        via: 'ask' | 'app'
+        user_name: string | null
+        reason: string | null
+        shown: { name: string; option?: string; field: string; from: string; to: string }[]
+        undone: boolean
+      }>(sql`
     select c.batch_id, min(c.created_at) as created_at, min(c.via) as via, min(u.name) as user_name,
       min(c.reason) as reason, jsonb_agg(c.shown order by c.created_at) as shown, bool_or(c.undone_by is not null) as undone
     from change_log c left join users u on u.id = c.user_id

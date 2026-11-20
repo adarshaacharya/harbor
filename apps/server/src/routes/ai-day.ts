@@ -1,13 +1,29 @@
 import { zValidator } from '@hono/zod-validator'
-import { aiActivity, type Db, eq, getWorkspace, sql } from '@omni/db'
+import {
+  aiActivity,
+  aiLimitCached,
+  aiMonthStatus,
+  costByTrace,
+  type Db,
+  eq,
+  getAiSettingsCached,
+  getWorkspace,
+  routineRuns,
+  routines,
+  shopChanges,
+  sql,
+  toRoutineRunItem,
+} from '@omni/db'
 import {
   type AiActivityData,
   type AiActivityKind,
   type AiDay,
   type AiDayChat,
-  type AiDayItem,
+  type AiDayEvent,
   type AiDayNeed,
+  type AiDayRun,
   type AiDayStory,
+  type ApprovalKind,
   aiDayQuery,
   type BuyingIntent,
   type Channel,
@@ -32,76 +48,64 @@ type Row = {
 
 const person = (name: string | null) => name?.trim() || 'a customer'
 const money = (n: number, currency: string) => `${currency} ${Math.round(n).toLocaleString('en-US')}`
+const firstLine = (text: string) => {
+  const line =
+    text
+      .split('\n')
+      .find((l) => l.trim())
+      ?.trim() ?? ''
+  return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line || 'Photo post'
+}
 
-/** One timeline line per action; several replies or quiet messages in a row become one line. */
-function timeline(rows: Row[]): AiDayItem[] {
-  const items: AiDayItem[] = []
-  for (const r of rows) {
-    const at = r.created_at.toISOString()
-    const who = person(r.name)
-    const last = items.at(-1)
-    if ((r.kind === 'replied' || r.kind === 'quiet') && last?.kind === r.kind) {
-      last.count = (last.count ?? 1) + 1
-      last.title = r.kind === 'replied' ? `Answered ${last.count} messages` : `Stayed quiet on ${last.count} messages`
-      last.conversationId = null
-      last.detail = null
-      continue
-    }
-    const base = { id: r.id, kind: r.kind, at, conversationId: r.conversation_id }
-    const d = r.data
-    switch (r.kind) {
-      case 'replied':
-        items.push({ ...base, title: `Answered ${who}`, detail: r.summary })
-        break
-      case 'quiet':
-        items.push({
-          ...base,
-          title: `Stayed quiet with ${who}`,
-          detail: d.customerText ? `“${d.customerText}”` : null,
-        })
-        break
-      case 'drafted':
-        items.push({ ...base, title: `Wrote a draft for ${who}`, detail: 'Waiting for a teammate' })
-        break
-      case 'nudged':
-        items.push({ ...base, title: `Followed up with ${who}`, detail: r.summary })
-        break
-      case 'handed_over':
-        items.push({ ...base, title: `Handed ${who} to you`, detail: d.reason ?? r.summary })
-        break
-      case 'reply_stopped':
-        items.push({ ...base, title: `Stopped a reply to ${who}`, detail: `${r.summary} · rewrote it` })
-        break
-      case 'order_placed':
-        items.push({
-          ...base,
-          title: `Sold ${r.summary} to ${who}`,
-          detail: `Order #${d.orderNumber}${d.total != null && d.currency ? ` · ${money(d.total, d.currency)}` : ''}`,
-        })
-        break
-      case 'payment_link':
-        items.push({ ...base, title: `Sent payment details to ${who}`, detail: `Order #${d.orderNumber}` })
-        break
-      case 'follow_up':
-        items.push({ ...base, title: `Will follow up with ${who}`, detail: r.summary })
-        break
-      case 'draft_approved':
-        items.push({ ...base, title: `A teammate sent the draft to ${who}`, detail: null })
-        break
-      case 'draft_edited':
-        items.push({ ...base, title: `A teammate edited the draft to ${who}`, detail: d.sentText ?? null })
-        break
-      case 'draft_rejected':
-        items.push({ ...base, title: `A teammate discarded the draft to ${who}`, detail: r.summary })
-        break
-    }
+/** Held actions that move money: they always ask the owner, however often they were approved. */
+const MONEY_KINDS: ApprovalKind[] = ['payment_link', 'payment_check', 'refund']
+
+const ORDER_WORDS: Record<string, { title: string; status: string; tone: AiDayEvent['tone'] }> = {
+  placed: { title: 'New order', status: 'Placed', tone: 'plain' },
+  confirmed: { title: 'Confirmed', status: 'Confirmed', tone: 'plain' },
+  fulfilled: { title: 'Sent out', status: 'Sent', tone: 'plain' },
+  out_for_delivery: { title: 'Out for delivery', status: 'On the way', tone: 'plain' },
+  delivered: { title: 'Delivered', status: 'Delivered', tone: 'good' },
+  late: { title: 'Running late', status: 'Late', tone: 'bad' },
+  attempt_failed: { title: 'Delivery attempt failed', status: 'Missed', tone: 'bad' },
+  returned: { title: 'Came back', status: 'Returned', tone: 'bad' },
+  cancelled: { title: 'Cancelled', status: 'Cancelled', tone: 'plain' },
+  paid: { title: 'Paid', status: 'Paid', tone: 'good' },
+}
+
+/** An order's step as a line of the day: money in under Money, the rest under Orders. */
+function orderEvent(e: {
+  id: string
+  order_id: string
+  kind: string
+  actor_type: string
+  detail: string | null
+  created_at: string
+  number: number
+  customer_name: string | null
+}): AiDayEvent {
+  const words = ORDER_WORDS[e.kind] ?? { title: e.kind, status: '', tone: 'plain' as const }
+  const who = e.customer_name?.trim()
+  const by = e.actor_type === 'ai' ? ' by the AI' : ''
+  return {
+    id: e.id,
+    group: e.kind === 'paid' ? 'money' : 'orders',
+    at: new Date(e.created_at).toISOString(),
+    title:
+      e.kind === 'paid'
+        ? `${who ?? 'A customer'} paid for order #${e.number}`
+        : `Order #${e.number}${who ? ` for ${who}` : ''}: ${words.title.toLowerCase()}${by}`,
+    detail: e.detail,
+    status: words.status || null,
+    tone: words.tone,
+    opens: { kind: 'order', number: e.number },
   }
-  return items
 }
 
 /**
- * The AI's day for the owner: what it did, what it sold, why it handed over, and what needs them. Reads the AI
- * activity log plus chats, orders and costs for one day in the owner's time zone.
+ * The AI's day for the owner, across the shop: what it's doing now, what it sold and took in, what needs them
+ * (chats, held actions, posts), and one timeline of chats, orders, money, posts and routines. Reads the AI activity
+ * log, chats, orders, payments, posts, routine runs and costs for the period in the owner's time zone.
  */
 export function aiDayRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
@@ -179,8 +183,18 @@ export function aiDayRoutes({ db }: { db: Db }) {
         select id, title, content, count, created_at from learnings
         where status = 'proposed' and kind in ('gap', 'knowledge') and count >= 2
         order by count desc, created_at desc limit 3`),
-      db.execute<{ id: string; routine_id: string; name: string; status: string; report: string; at: string }>(sql`
-        select rr.id, rr.routine_id, r.name, rr.status, rr.report, rr.started_at as at
+      db.execute<{
+        id: string
+        routine_id: string
+        name: string
+        status: string
+        report: string
+        error: string | null
+        steps: number
+        at: string
+      }>(sql`
+        select rr.id, rr.routine_id, r.name, rr.status, rr.report, rr.error,
+          jsonb_array_length(rr.actions)::int as steps, rr.started_at as at
         from routine_runs rr join routines r on r.id = rr.routine_id
         where rr.status in ('done', 'quiet', 'failed') and ${inDay(sql`rr.started_at`)}
         order by rr.started_at desc limit 50`),
@@ -227,6 +241,86 @@ export function aiDayRoutes({ db }: { db: Db }) {
         order by day.at desc limit 300`),
     ])
 
+    const [now, paid, slips, held, approvedBefore, waitingPosts, orderEvents, postRows, settings, limit, month] =
+      await Promise.all([
+        // Chats the AI has been in during the last 10 minutes.
+        db.execute<{ chats: number }>(sql`
+          select count(distinct conversation_id)::int as chats from (
+            select conversation_id from ai_activity where created_at > now() - interval '10 minutes'
+            union
+            select conversation_id from messages where sender_type = 'ai' and direction = 'outbound'
+              and created_at > now() - interval '10 minutes'
+          ) a where conversation_id is not null`),
+        db.execute<{ total: number; payments: number }>(sql`
+          select coalesce(sum(e.amount) filter (where o.currency = ${currency}), 0)::float as total,
+            count(*)::int as payments
+          from order_events e join orders o on o.id = e.order_id
+          where e.kind = 'paid' and ${inDay(sql`e.created_at`)}`),
+        // Payment slips the AI read and checked against an order, for a teammate to confirm.
+        db.execute<{ n: number }>(sql`
+          select count(*)::int as n from approvals where kind = 'payment_check' and ${inDay(sql`created_at`)}`),
+        db.execute<{
+          id: string
+          kind: ApprovalKind
+          conversation_id: string
+          summary: string
+          created_at: string
+          name: string | null
+          channel: Channel | null
+        }>(sql`
+          select a.id, a.kind, a.conversation_id, a.summary, a.created_at, ct.name, i.channel
+          from approvals a
+          join conversations c on c.id = a.conversation_id
+          left join contacts ct on ct.id = c.contact_id left join inboxes i on i.id = c.inbox_id
+          where a.status = 'pending' and a.kind <> 'reply'
+          order by a.created_at desc limit 30`),
+        db.execute<{ kind: ApprovalKind; n: number }>(sql`
+          select kind, count(*)::int as n from approvals
+          where status = 'approved' and decided_by_user_id is not null group by kind`),
+        db.execute<{ id: string; caption: string; note: string; scheduled_at: string | null; created_at: string }>(sql`
+          select id, caption, note, scheduled_at, created_at from posts where status = 'approval'
+          order by coalesce(scheduled_at, created_at) limit 10`),
+        db.execute<{
+          id: string
+          order_id: string
+          kind: string
+          actor_type: string
+          detail: string | null
+          created_at: string
+          number: number
+          customer_name: string | null
+          conversation_id: string | null
+        }>(sql`
+          select e.id, e.order_id, e.kind, e.actor_type, e.detail, e.created_at, o.number, o.customer_name,
+            o.conversation_id
+          from order_events e join orders o on o.id = e.order_id
+          where ${inDay(sql`e.created_at`)} and e.kind not in ('updated', 'customer_confirmed')
+          order by e.created_at desc limit 200`),
+        // Posts that went out in the period, and the AI's posts written in it.
+        db.execute<{
+          id: string
+          caption: string
+          status: string
+          source: string
+          at: string
+          likes: number
+          posted: boolean
+        }>(sql`
+          with latest as (
+            select distinct on (post_id, account_id) post_id, likes from post_days order by post_id, account_id, day desc)
+          select p.id, p.caption, p.status, p.source,
+            case when p.status = 'posted' then p.scheduled_at else p.created_at end as at,
+            coalesce((select sum(l.likes) from latest l where l.post_id = p.id), 0)::int as likes,
+            p.status = 'posted' as posted
+          from posts p
+          where (p.status = 'posted' and ${inDay(sql`p.scheduled_at`)})
+            or (p.source = 'ai' and p.status <> 'posted' and ${inDay(sql`p.created_at`)})
+          order by at desc limit 50`),
+        getAiSettingsCached(db),
+        aiLimitCached(db),
+        aiMonthStatus(db),
+      ])
+
     // Raw queries return times as text.
     const all = rows.rows.map((r) => ({ ...r, created_at: new Date(r.created_at) }))
     const sentAfter = (r: Row) =>
@@ -238,7 +332,22 @@ export function aiDayRoutes({ db }: { db: Db }) {
             x.created_at >= r.created_at,
         )
         .at(-1)?.summary ?? null
+    const approvedCount = new Map(approvedBefore.rows.map((r) => [r.kind, r.n]))
+    const heldNeed = (a: (typeof held.rows)[number]): AiDayNeed => ({
+      kind: 'approval',
+      id: a.id,
+      approvalKind: a.kind,
+      conversationId: a.conversation_id,
+      name: person(a.name),
+      channel: a.channel,
+      summary: a.summary,
+      money: MONEY_KINDS.includes(a.kind),
+      approvedBefore: approvedCount.get(a.kind) ?? 0,
+      at: new Date(a.created_at).toISOString(),
+    })
+    // Money first, then people waiting, posts to approve, other held actions, then things to look at.
     const needs: AiDayNeed[] = [
+      ...held.rows.filter((a) => MONEY_KINDS.includes(a.kind)).map(heldNeed),
       ...waiting.rows.map(
         (w): AiDayNeed => ({
           kind: 'waiting',
@@ -251,6 +360,17 @@ export function aiDayRoutes({ db }: { db: Db }) {
           at: new Date(w.at).toISOString(),
         }),
       ),
+      ...waitingPosts.rows.map(
+        (p): AiDayNeed => ({
+          kind: 'post',
+          id: p.id,
+          title: firstLine(p.caption),
+          scheduledAt: p.scheduled_at ? new Date(p.scheduled_at).toISOString() : null,
+          note: p.note,
+          at: new Date(p.created_at).toISOString(),
+        }),
+      ),
+      ...held.rows.filter((a) => !MONEY_KINDS.includes(a.kind)).map(heldNeed),
       ...all
         .filter((r) => r.kind === 'reply_stopped' && !r.reviewed_at)
         .map(
@@ -338,40 +458,92 @@ export function aiDayRoutes({ db }: { db: Db }) {
       reasonCounts.set(kind, (reasonCounts.get(kind) ?? 0) + 1)
     }
     const n = counts.rows[0]
-    const s = sales.rows[0]
+    const sl = sales.rows[0]
+    const chatsNow = now.rows[0]?.chats ?? 0
     return c.json({
       days,
+      live: {
+        state: !settings.enabled ? 'off' : limit.paused ? 'paused' : chatsNow > 0 ? 'working' : 'idle',
+        chatsNow,
+      },
       chatList,
       chats: n?.chats ?? 0,
       handledAlone: n?.handled_alone ?? 0,
       handedOver: n?.handed_over ?? 0,
-      sales: { total: s?.total ?? 0, currency, orders: s?.orders ?? 0, confirmed: s?.confirmed ?? 0 },
+      sales: { total: sl?.total ?? 0, currency, orders: sl?.orders ?? 0, confirmed: sl?.confirmed ?? 0 },
+      paidIn: {
+        total: paid.rows[0]?.total ?? 0,
+        currency,
+        payments: paid.rows[0]?.payments ?? 0,
+        slipsChecked: slips.rows[0]?.n ?? 0,
+      },
       costUsd: cost.rows[0]?.usd ?? 0,
+      month: { spentUsd: month.spent, limitUsd: month.limit },
       needs,
       reasons: [...reasonCounts]
         .map(([kind, count]) => ({ kind, label: HANDOVER_LABELS[kind], count }))
         .sort((a, b) => b.count - a.count),
-      timeline: [
-        ...timeline(all),
+      events: [
+        ...orderEvents.rows.map(orderEvent),
+        ...postRows.rows.map(
+          (p): AiDayEvent => ({
+            id: `post-${p.id}`,
+            group: 'posts',
+            at: new Date(p.at).toISOString(),
+            title: p.posted ? `Posted “${firstLine(p.caption)}”` : `Wrote a post: “${firstLine(p.caption)}”`,
+            detail: null,
+            status: p.posted
+              ? `${p.likes} ${p.likes === 1 ? 'like' : 'likes'}`
+              : p.status === 'approval'
+                ? 'Needs your OK'
+                : 'Draft',
+            tone: 'plain',
+            opens: { kind: 'post', postId: p.id },
+          }),
+        ),
         ...runs.rows.map(
-          (r): AiDayItem => ({
+          (r): AiDayEvent => ({
             id: r.id,
-            kind: 'routine',
-            routineId: r.routine_id,
+            group: 'routines',
             at: new Date(r.at).toISOString(),
             title: r.name,
             detail:
               r.status === 'failed'
-                ? 'Didn’t finish'
+                ? (r.error ?? 'Didn’t finish')
                 : r.status === 'quiet'
-                  ? 'Nothing to report'
+                  ? 'Nothing needed doing'
                   : (r.report.split('\n').find((l) => l.trim()) ?? '').replace(/^[#*\-\s]+/, '').slice(0, 160) ||
-                    'Done',
-            conversationId: null,
+                    `${r.steps} ${r.steps === 1 ? 'step' : 'steps'}`,
+            status: r.status === 'failed' ? 'Stopped' : r.status === 'quiet' ? 'Quiet' : 'Done',
+            tone: r.status === 'failed' ? 'bad' : 'plain',
+            opens: { kind: 'run', runId: r.id, routineId: r.routine_id },
           }),
         ),
       ].sort((a, b) => b.at.localeCompare(a.at)),
     } satisfies AiDay)
+  })
+
+  // One routine run for the side panel: its steps, where it stopped, and what it changed in the shop.
+  app.get('/run/:runId', can('read', 'Report'), async (c) => {
+    const [row] = await db
+      .select({ run: routineRuns, name: routines.name })
+      .from(routineRuns)
+      .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+      .where(eq(routineRuns.id, c.req.param('runId')))
+    if (!row) return c.json({ error: 'Run not found' }, 404)
+    const { run } = row
+    const [costs, changes] = await Promise.all([
+      costByTrace(db, run.aiTraceId ? [run.aiTraceId] : []),
+      shopChanges(db, {
+        run: { routineId: run.routineId, from: run.startedAt, to: run.finishedAt ?? new Date() },
+      }),
+    ])
+    return c.json({
+      routineId: run.routineId,
+      name: row.name,
+      run: toRoutineRunItem(run, costs.get(run.aiTraceId ?? '') ?? null),
+      changes,
+    } satisfies AiDayRun)
   })
 
   // One chat's story on that day: the customer's messages, the AI's replies and what it did, the team's replies.

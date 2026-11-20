@@ -1093,6 +1093,13 @@
       "when": 1795164280885,
       "tag": "0155_unknown_shocker",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1795165882318,
+      "tag": "0156_parched_romulus",
+      "breakpoints": true
     }
   ]
 }

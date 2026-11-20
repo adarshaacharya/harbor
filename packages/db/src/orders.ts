@@ -844,6 +844,7 @@ export async function markOrderPaid(
       actorType: online ? 'system' : 'user',
       actorUserId: online ? null : actor.id,
       detail: `${money(received)}${online ? ` via ${actor.via}` : ''}${rest}`,
+      amount: received,
     })
     await addNote(
       tx,

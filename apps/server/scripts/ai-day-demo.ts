@@ -1,0 +1,285 @@
+/**
+ * Sample data for the AI's day page on the dev database: four customers' chats from today (a sale paid by eSewa, a
+ * slip checked, a handover, a torn parcel), a refund the AI is holding, an action approved 12 times before (so the
+ * page asks to let it run on its own), a few order steps, and a restock routine that stopped halfway after changing
+ * its own notes. Run it again to start fresh; --remove takes it all out. The browser tests use the same data.
+ *
+ *   npx tsx --env-file=../../.env scripts/ai-day-demo.ts            add (first removing an earlier sample)
+ *   npx tsx --env-file=../../.env scripts/ai-day-demo.ts --remove   remove
+ */
+import {
+  aiActivity,
+  approvals,
+  asActor,
+  contacts,
+  conversations,
+  eq,
+  getDb,
+  getWorkspace,
+  inArray,
+  inboxes,
+  inShop,
+  messages,
+  orderEvents,
+  orders,
+  routineRuns,
+  routines,
+  sql,
+} from '@omni/db'
+
+/** Marks what this script made: the customers' label and the routine's name. */
+const MARK = 'ai-day-demo'
+const ROUTINE = 'Restock check (sample)'
+const remove = process.argv.includes('--remove')
+
+const db = getDb()
+const { rows } = await db.execute<{ shop_id: string; user_id: string }>(sql`
+  select m.organization_id as shop_id, m.user_id from members m join users u on u.id = m.user_id
+  where m.role = 'owner' and u.email <> 'e2e-owner@omni.test' order by m.created_at limit 1`)
+const shopId = rows[0]?.shop_id
+const ownerId = rows[0]?.user_id
+if (!shopId || !ownerId) throw new Error('The dev database needs a shop with an owner')
+
+// Today's times, spread back from now but never before this morning, so "Today" shows them all.
+const morning = new Date()
+morning.setHours(0, 5, 0, 0)
+const ago = (minutes: number) => new Date(Math.max(Date.now() - minutes * 60_000, morning.getTime() + minutes * 1000))
+const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000)
+
+async function clear() {
+  const people = await db.select({ id: contacts.id }).from(contacts).where(sql`${MARK} = any(${contacts.labels})`)
+  const ids = people.map((p) => p.id)
+  // Orders keep their customer when a chat goes, so they go first; chats, messages, activity and approvals follow
+  // the customers.
+  if (ids.length) {
+    await db.delete(orders).where(inArray(orders.contactId, ids))
+    await db.delete(contacts).where(inArray(contacts.id, ids))
+  }
+  const [routine] = await db.select({ id: routines.id }).from(routines).where(eq(routines.name, ROUTINE))
+  if (routine) {
+    await db.execute(sql`delete from revisions where kind = 'routine' and item_id = ${routine.id}`)
+    await db.delete(routines).where(eq(routines.id, routine.id))
+    await db.execute(sql`delete from revisions where kind = 'routine' and item_id = ${routine.id}`)
+  }
+}
+
+await inShop(shopId, async () => {
+  await clear()
+  if (remove) {
+    console.log('Sample AI’s day data removed')
+    return
+  }
+  const { currency } = await getWorkspace(db)
+  const inboxOf = async (channel: 'instagram' | 'messenger' | 'whatsapp') => {
+    const [found] = await db.select({ id: inboxes.id }).from(inboxes).where(eq(inboxes.channel, channel)).limit(1)
+    const [any] = found ? [found] : await db.select({ id: inboxes.id }).from(inboxes).limit(1)
+    if (!any) throw new Error('The dev shop needs an inbox')
+    return any.id
+  }
+
+  /** A customer, their chat today, and what was said. */
+  const chat = async (
+    name: string,
+    channel: 'instagram' | 'messenger' | 'whatsapp',
+    lines: { who: 'customer' | 'ai'; text: string; at: Date }[],
+  ) => {
+    const [contact] = await db
+      .insert(contacts)
+      .values({ name, labels: [MARK] })
+      .returning({ id: contacts.id })
+    const [conversation] = await db
+      .insert(conversations)
+      .values({ inboxId: await inboxOf(channel), contactId: contact?.id as string, status: 'open' })
+      .returning({ id: conversations.id })
+    for (const l of lines)
+      await db.insert(messages).values({
+        conversationId: conversation?.id as string,
+        direction: l.who === 'customer' ? 'inbound' : 'outbound',
+        senderType: l.who === 'customer' ? 'contact' : 'ai',
+        status: l.who === 'customer' ? 'received' : 'sent',
+        content: l.text,
+        createdAt: l.at,
+      })
+    return { contactId: contact?.id as string, conversationId: conversation?.id as string }
+  }
+  const [{ next }] = (
+    await db.execute<{ next: number }>(sql`select coalesce(max(number), 1000) + 1 as next from orders`)
+  ).rows as [{ next: number }]
+  let number = next
+  const order = async (
+    who: { contactId: string; conversationId: string },
+    name: string,
+    total: number,
+    status: 'pending' | 'confirmed' | 'fulfilled',
+    at: Date,
+  ) => {
+    const [o] = await db
+      .insert(orders)
+      .values({
+        number: number++,
+        contactId: who.contactId,
+        conversationId: who.conversationId,
+        customerName: name,
+        currency,
+        subtotal: total,
+        total,
+        status,
+        createdBy: 'ai',
+        createdAt: at,
+      })
+      .returning({ id: orders.id, number: orders.number })
+    await db.insert(orderEvents).values({ orderId: o?.id as string, kind: 'placed', actorType: 'ai', createdAt: at })
+    return o as { id: string; number: number }
+  }
+
+  // A sale the AI made, paid online.
+  const anish = await chat('Anish Shrestha', 'messenger', [
+    { who: 'customer', text: 'Is the maroon kurta set there in L?', at: ago(240) },
+    { who: 'ai', text: 'Yes, L is in stock: Rs 2,450 a set. Shall I place the order?', at: ago(239) },
+    { who: 'customer', text: 'Yes please, I’ll pay by eSewa', at: ago(236) },
+  ])
+  const sold = await order(anish, 'Anish Shrestha', 2450, 'confirmed', ago(235))
+  await db.insert(aiActivity).values([
+    { conversationId: anish.conversationId, kind: 'replied', summary: 'Said L is in stock', createdAt: ago(239) },
+    {
+      conversationId: anish.conversationId,
+      kind: 'order_placed',
+      summary: 'Maroon kurta set (L)',
+      data: { orderNumber: sold.number, total: 2450, currency },
+      createdAt: ago(235),
+    },
+  ])
+  await db.insert(orderEvents).values({
+    orderId: sold.id,
+    kind: 'paid',
+    actorType: 'system',
+    detail: 'NPR 2,450 via eSewa',
+    amount: 2450,
+    createdAt: ago(230),
+  })
+  await db.execute(sql`update orders set payment_status = 'paid', amount_paid = total where id = ${sold.id}`)
+
+  // A transfer slip the AI read and matched to an order; a teammate said the money arrived.
+  const ram = await chat('Ram Thapa', 'whatsapp', [
+    { who: 'customer', text: 'Sent the money, here is the Khalti slip', at: ago(180) },
+    { who: 'ai', text: 'Thanks Ram, it matches your order. Your parcel goes out tomorrow.', at: ago(178) },
+  ])
+  const ramOrder = await order(ram, 'Ram Thapa', 3100, 'confirmed', ago(200))
+  await db.insert(approvals).values({
+    kind: 'payment_check',
+    conversationId: ram.conversationId,
+    summary: `Khalti slip for NPR 3,100 matches order #${ramOrder.number}`,
+    status: 'approved',
+    decidedByUserId: ownerId,
+    decidedAt: ago(170),
+    createdAt: ago(178),
+  })
+  await db.insert(orderEvents).values({
+    orderId: ramOrder.id,
+    kind: 'paid',
+    actorType: 'user',
+    actorUserId: ownerId,
+    detail: 'NPR 3,100',
+    amount: 3100,
+    createdAt: ago(170),
+  })
+  await db.insert(aiActivity).values({
+    conversationId: ram.conversationId,
+    kind: 'replied',
+    summary: 'Checked the slip against the order',
+    createdAt: ago(178),
+  })
+
+  // Handed over: a discount the AI can't give.
+  const priya = await chat('Priya Rai', 'instagram', [
+    { who: 'customer', text: 'Can I get 20% off if I buy three?', at: ago(90) },
+    { who: 'ai', text: 'Let me check with the team and come back to you.', at: ago(89) },
+  ])
+  await db.insert(aiActivity).values({
+    conversationId: priya.conversationId,
+    kind: 'handed_over',
+    summary: 'Asked for 20% off',
+    data: { reason: 'Asked for 20% off three sets; discounts need the team.', handover: 'ai-chose' },
+    createdAt: ago(89),
+  })
+
+  // A torn parcel: the AI asked her to keep it and holds the refund for the owner.
+  const sita = await chat('Sita Gurung', 'instagram', [
+    { who: 'customer', text: 'The kurta set came torn at the sleeve, see the photo', at: ago(60) },
+    { who: 'ai', text: 'I’m sorry, Sita. Please keep it; I’ve asked the owner to refund you today.', at: ago(58) },
+  ])
+  const torn = await order(sita, 'Sita Gurung', 2450, 'fulfilled', daysAgo(3))
+  await db.insert(orderEvents).values({ orderId: torn.id, kind: 'delivered', actorType: 'system', createdAt: ago(300) })
+  await db.insert(approvals).values({
+    kind: 'refund',
+    conversationId: sita.conversationId,
+    summary: `Refund NPR 2,450 for order #${torn.number}: arrived torn`,
+    payload: { orderId: torn.id, amount: 2450 },
+    createdAt: ago(58),
+  })
+  await db.insert(aiActivity).values({
+    conversationId: sita.conversationId,
+    kind: 'replied',
+    summary: 'Asked her to keep the torn set',
+    createdAt: ago(58),
+  })
+
+  // Booking couriers: approved 12 times before, so the page asks to let it run on its own.
+  for (let i = 0; i < 12; i++)
+    await db.insert(approvals).values({
+      kind: 'custom_action',
+      conversationId: ram.conversationId,
+      summary: 'Book Pathao for Kathmandu orders',
+      status: 'approved',
+      decidedByUserId: ownerId,
+      decidedAt: daysAgo(14 - i),
+      createdAt: daysAgo(14 - i),
+    })
+  await db.insert(approvals).values({
+    kind: 'custom_action',
+    conversationId: ram.conversationId,
+    summary: 'Book Pathao for 3 Kathmandu orders',
+    createdAt: ago(40),
+  })
+  await db.insert(orderEvents).values({ orderId: ramOrder.id, kind: 'late', actorType: 'system', createdAt: ago(120) })
+
+  // A restock routine that found what's running out, wrote the supplier's order, noted it, and stopped.
+  const [routine] = await db
+    .insert(routines)
+    .values({
+      name: ROUTINE,
+      instructions: 'Every afternoon, find what will run out within a week and write the supplier’s order.',
+      trigger: { type: 'daily', time: '14:00' },
+      toolsets: ['shop', 'team'],
+    })
+    .returning({ id: routines.id })
+  const routineId = routine?.id as string
+  const started = new Date()
+  await asActor({ kind: 'ai', agentKey: 'assistant', routineId, reason: 'Ask for the supplier’s number first' }, () =>
+    db
+      .update(routines)
+      .set({
+        instructions:
+          'Every afternoon, find what will run out within a week and write the supplier’s order. If a supplier’s WhatsApp number isn’t saved, ask the owner for it first.',
+      })
+      .where(eq(routines.id, routineId)),
+  )
+  await db.insert(routineRuns).values({
+    routineId,
+    source: 'schedule',
+    key: `${MARK}:${started.toISOString()}`,
+    status: 'failed',
+    outcome: 'failed',
+    report:
+      'Namaste dai, 20 mustard kurta sets please: S 4, M 8, L 6, XL 2. Same as last time. Can you send by Friday?',
+    actions: [
+      { kind: 'found', detail: 'Mustard kurta, size M: 2 left, about 4 days at this pace.' },
+      { kind: 'drafted', detail: 'Wrote the order for Bhaktapur Textiles: 20 sets, sizes S–XL.' },
+    ],
+    error: 'Didn’t send it: the supplier’s WhatsApp number isn’t saved.',
+    startedAt: new Date(started.getTime() - 40_000),
+    finishedAt: new Date(Date.now() + 1000),
+  })
+  console.log('Sample AI’s day data added')
+})
+process.exit(0)

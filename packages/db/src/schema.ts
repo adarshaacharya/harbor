@@ -643,6 +643,8 @@ export const orderEvents = pgTable(
     detail: text('detail'),
     /** The customer's own words when they confirmed in chat. */
     quote: text('quote'),
+    /** Money received, in the order's currency: set on 'paid' events, so a day's takings add up. */
+    amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)],
