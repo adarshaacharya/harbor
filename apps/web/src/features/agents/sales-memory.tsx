@@ -22,6 +22,7 @@ import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
 import {
   approveLearning,
@@ -37,7 +38,9 @@ import {
   runLearning,
   runTestChats,
   runTestChatsWith,
+  setTestsAfterEdits,
   testChatsQuery,
+  testsAfterEditsQuery,
   tryLearning,
   updateTestChat,
 } from '@/lib/api'
@@ -684,12 +687,39 @@ function TestChatsSection() {
           </Button>
         )}
       </div>
+      {canEdit && <AfterEdits />}
       <ul className="flex flex-col divide-y rounded-xl border">
         {tests.map((t) => (
           <TestChatRow key={t.id} test={t} canEdit={canEdit} />
         ))}
       </ul>
     </section>
+  )
+}
+
+/** Rerun every test after price, product, skill or knowledge edits; off by default, since each run uses AI. */
+function AfterEdits() {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(testsAfterEditsQuery)
+  const set = useMutation({
+    mutationFn: setTestsAfterEdits,
+    onSuccess: (saved) => queryClient.setQueryData(testsAfterEditsQuery.queryKey, saved),
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return null
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <Switch
+        id="tests-after-edits"
+        checked={data.on}
+        disabled={set.isPending}
+        onCheckedChange={(on) => set.mutate(on)}
+      />
+      <label htmlFor="tests-after-edits">
+        Run after price, product or skill edits
+        {data.costUsd != null && ` · about US$${data.costUsd.toFixed(2)} a run`}
+      </label>
+    </div>
   )
 }
 

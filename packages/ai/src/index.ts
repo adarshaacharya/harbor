@@ -45,7 +45,7 @@ import { type AssistantContext, approvalCard, shopAssistant } from './agents/sho
 import { specialistToolKey } from './agents/specialists.ts'
 import { ApprovalError, decideApproval } from './approvals.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
-import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
+import { dailyUpkeepWorkflow, frequentChecksWorkflow } from './daily-upkeep.ts'
 import { followUpSweeperWorkflow } from './follow-ups/sweeper.ts'
 import { followUpWorkflow } from './follow-ups/workflow.ts'
 import { fingerprintOf, ownerAskOf, settleOwnerAsk } from './owner-asks.ts'
@@ -149,7 +149,7 @@ export async function pruneAiLogs() {
   if (!storage) return []
   return storage.prune({ maxRows: 50_000, pauseMs: 50 })
 }
-export { onDailyUpkeep } from './daily-upkeep.ts'
+export { onDailyUpkeep, onFrequentChecks } from './daily-upkeep.ts'
 export { ownUploadLink } from './owner-files.ts'
 export {
   draftProductFromPhotos,
@@ -180,7 +180,14 @@ export { dropOldToolRuns } from './run-once.ts'
 export { putInSandbox, runInSandbox, sandboxHealth } from './sandbox.ts'
 export { proposeSetup } from './setup.ts'
 export { suggestSkillChecks } from './skill-checks.ts'
-export { createTestChat, listTestChats, runTestChats, runTestChatsWith } from './test-chats.ts'
+export {
+  createTestChat,
+  listTestChats,
+  runTestChats,
+  runTestChatsWith,
+  runTestsAfterEdits,
+  testsAfterEditsDue,
+} from './test-chats.ts'
 export { groupCustomerThemes } from './themes.ts'
 export { handOver } from './tools.ts'
 export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
@@ -295,6 +302,7 @@ export function getMastra(): Mastra {
       workflows: {
         runRoutine: runRoutineWorkflow,
         dailyUpkeep: dailyUpkeepWorkflow,
+        frequentChecks: frequentChecksWorkflow,
         followUp: followUpWorkflow,
         followUpSweeper: followUpSweeperWorkflow,
         triageJev: triageJevWorkflow,

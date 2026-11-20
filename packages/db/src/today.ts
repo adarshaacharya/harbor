@@ -17,6 +17,9 @@ import type { Db } from './index.ts'
 import { getWorkspace } from './routing.ts'
 import { aiLimitCached } from './usage.ts'
 
+/** Where the sales agent's tests live. */
+const TESTS_PAGE = '/agents/sales?tab=memory'
+
 /** Unmet demand looks back this far. */
 const DEMAND_DAYS = 7
 
@@ -170,7 +173,7 @@ export function rankToday(items: TodayItem[]) {
  */
 export async function todayData(db: Db): Promise<TodayData> {
   const { currency } = await getWorkspace(db)
-  const [asks, questions, posts, orders, handed] = await Promise.all([
+  const [asks, questions, posts, orders, handed, broken] = await Promise.all([
     db.execute<AskRow>(sql`
       select a.id, a.kind, a.summary, a.text, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
         ct.name, o.total::float as total, o.currency, o.number
@@ -214,6 +217,14 @@ export async function todayData(db: Db): Promise<TodayData> {
         and not exists (select 1 from messages r where r.conversation_id = a.conversation_id
           and r.sender_type = 'user' and r.direction = 'outbound' and not r.is_private and r.created_at > a.created_at)
       order by a.conversation_id, a.created_at desc`),
+      // Tests that passed before and fail on their latest run: something the owner changed broke them.
+      db.execute<{ id: string; name: string; at: string }>(sql`
+        select t.id, t.name, last.created_at as at from test_chats t
+        join lateral (select passed, created_at from test_chat_runs where test_id = t.id
+          order by created_at desc limit 1) last on true
+        join lateral (select passed from test_chat_runs where test_id = t.id
+          order by created_at desc offset 1 limit 1) prev on true
+        where not last.passed and prev.passed`),
   ])
 
   const needs: TodayItem[] = [
@@ -284,6 +295,23 @@ export async function todayData(db: Db): Promise<TodayData> {
         action: { do: 'open', href: `/inbox/${h.conversation_id}`, label: 'Open chat' },
         heldFromGroup: null,
         href: `/inbox/${h.conversation_id}`,
+      }),
+    ),
+    ...broken.rows.map(
+      (t): TodayItem => ({
+        id: `test:${t.id}`,
+        kind: 'test',
+        askKind: null,
+        title: `A test broke: ${t.name}`,
+        detail: 'It passed before. Check what changed.',
+        amount: null,
+        currency: null,
+        risk: 'medium',
+        dueAt: null,
+        since: isoNow(t.at),
+        action: { do: 'open', href: TESTS_PAGE, label: 'See test' },
+        heldFromGroup: null,
+        href: TESTS_PAGE,
       }),
     ),
   ]

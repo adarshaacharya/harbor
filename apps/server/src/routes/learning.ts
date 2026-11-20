@@ -1,12 +1,14 @@
 import { zValidator } from '@hono/zod-validator'
 import { createTestChat, listTestChats, runRoutine, runTestChats, runTestChatsWith, tryLearning } from '@omni/ai'
 import {
+  aiSettings,
   and,
   asActor,
   clearAiSettingsCache,
   type Db,
   desc,
   eq,
+  getAiSettings,
   inArray,
   knowledgeSources,
   learnings,
@@ -194,6 +196,26 @@ export function learningRoutes({ db }: { db: Db }) {
 
   // Test chats: saved chats rerun weekly and before a suggestion is approved (see test-chats.ts).
   app.get('/tests', can('read', 'Workspace'), async (c) => c.json(await listTestChats()))
+
+  // Whether tests rerun after the owner's edits, and what the last run of all of them cost.
+  const afterEdits = async () => {
+    const [row] = await db
+      .select({ on: aiSettings.testsAfterEdits, costUsd: aiSettings.testsRunCostUsd })
+      .from(aiSettings)
+    return { on: row?.on ?? false, costUsd: row?.costUsd ?? null }
+  }
+  app.get('/tests/after-edits', can('read', 'Workspace'), async (c) => c.json(await afterEdits()))
+  app.put(
+    '/tests/after-edits',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ on: z.boolean() })),
+    async (c) => {
+      await getAiSettings(db)
+      // Turning it on counts only edits from now, so it doesn't rerun for old ones at once.
+      await db.update(aiSettings).set({ testsAfterEdits: c.req.valid('json').on, testsAfterEditsAt: new Date() })
+      return c.json(await afterEdits())
+    },
+  )
 
   app.post('/tests', can('update', 'Workspace'), zValidator('json', createTestChatBody), async (c) => {
     try {

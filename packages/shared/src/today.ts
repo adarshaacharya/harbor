@@ -15,6 +15,7 @@ export const TODAY_KINDS = [
   'draft',
   'action',
   'handed_over',
+  'test',
 ] as const
 export type TodayKind = (typeof TODAY_KINDS)[number]
 

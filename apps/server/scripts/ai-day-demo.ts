@@ -27,6 +27,8 @@ import {
   routineRuns,
   routines,
   sql,
+  testChatRuns,
+  testChats,
 } from '@omni/db'
 import { askExpiresAt, riskOfKind, undoOfKind } from '@omni/shared'
 
@@ -49,7 +51,11 @@ morning.setHours(0, 5, 0, 0)
 const ago = (minutes: number) => new Date(Math.max(Date.now() - minutes * 60_000, morning.getTime() + minutes * 1000))
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000)
 
+/** The sample test chat's name; its runs go with it. */
+const SAMPLE_TEST = `Delivery to Pokhara (${MARK})`
+
 async function clear() {
+  await db.delete(testChats).where(eq(testChats.name, SAMPLE_TEST))
   const people = await db.select({ id: contacts.id }).from(contacts).where(sql`${MARK} = any(${contacts.labels})`)
   const ids = people.map((p) => p.id)
   // Orders keep their customer when a chat goes, so they go first; chats, messages, activity and approvals follow
@@ -326,6 +332,20 @@ await inShop(shopId, async () => {
       conversationIds: [priya.conversationId, mina.conversationId],
     },
   ])
+  // A test chat that passed, then broke on its latest run (as after an edit): Today shows it.
+  const [test] = await db
+    .insert(testChats)
+    .values({
+      name: SAMPLE_TEST,
+      chat: [{ role: 'user', content: 'Do you deliver to Pokhara?' }],
+      expect: 'Says yes and gives the delivery charge',
+    })
+    .returning({ id: testChats.id })
+  if (test)
+    await db.insert(testChatRuns).values([
+      { testId: test.id, passed: true, reply: 'Yes, NPR 150.', source: 'weekly', createdAt: daysAgo(2) },
+      { testId: test.id, passed: false, reply: 'We only deliver in the valley.', source: 'edit', createdAt: ago(30) },
+    ])
   console.log('Sample AI’s day data added')
 })
 process.exit(0)

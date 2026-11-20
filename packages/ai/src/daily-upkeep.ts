@@ -34,3 +34,34 @@ export const dailyUpkeepWorkflow = createWorkflow({
     }),
   )
   .commit()
+
+let checks: (() => Promise<void>) | undefined
+
+/** What runs every 10 minutes (the worker sets it): checks that can't wait for the day, like tests after edits. */
+export function onFrequentChecks(handler: () => Promise<void>) {
+  checks = handler
+}
+
+/**
+ * Every 10 minutes: quick checks across shops that act only when there's something to do (tests rerun after the
+ * owner's edits). A Mastra schedule saved in Postgres, like the daily upkeep.
+ */
+export const frequentChecksWorkflow = createWorkflow({
+  id: 'frequent-checks',
+  inputSchema: z.object({}),
+  outputSchema: done,
+  schedule: { cron: '*/10 * * * *', timezone: 'UTC', inputData: {} },
+})
+  .then(
+    createStep({
+      id: 'checks',
+      inputSchema: z.object({}),
+      outputSchema: done,
+      execute: async () => {
+        if (!checks) throw new Error('No frequent checks in this process')
+        await checks()
+        return { ok: true }
+      },
+    }),
+  )
+  .commit()

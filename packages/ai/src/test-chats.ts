@@ -1,4 +1,17 @@
-import { desc, eq, getDb, inArray, learnings, sql, testChatRuns, testChats } from '@omni/db'
+import {
+  aiSettings,
+  aiUsage,
+  type Db,
+  desc,
+  eq,
+  getDb,
+  gte,
+  inArray,
+  learnings,
+  sql,
+  testChatRuns,
+  testChats,
+} from '@omni/db'
 import {
   type ApproveLearningBody,
   type CreateTestChatBody,
@@ -112,11 +125,14 @@ async function lastResults(ids: string[]) {
  * Runs every test chat and saves each result (weekly, when the owner asks, or after they edit a skill and say yes
  * to checking it). `source` says which, for the history.
  */
-export async function runTestChats(source: 'weekly' | 'manual' | 'skill'): Promise<TestChatRunSummary> {
+export async function runTestChats(source: 'weekly' | 'manual' | 'skill' | 'edit'): Promise<TestChatRunSummary> {
   const db = getDb()
   const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
   const was = await lastResults(tests.map((t) => t.id))
+  const started = new Date()
   const runs = await inBatches(tests, (t) => runOne(t))
+  // What a run of every test costs, so the owner sees it before turning on reruns after edits.
+  if (tests.length) await db.update(aiSettings).set({ testsRunCostUsd: await costSince(started) })
   if (tests.length)
     await db
       .insert(testChatRuns)
@@ -184,4 +200,47 @@ export async function listTestChats(): Promise<TestChat[]> {
       previous: previous ? { passed: previous.passed } : null,
     }
   })
+}
+
+/** The shop's AI spend since a moment (a test run's own calls; anything else then is small next to it). */
+async function costSince(at: Date) {
+  const [row] = await getDb()
+    .select({ usd: sql<number>`coalesce(sum(${aiUsage.costUsd}), 0)::float` })
+    .from(aiUsage)
+    .where(gte(aiUsage.createdAt, at))
+  return row?.usd ?? 0
+}
+
+/** Edits settle this long before tests rerun, so a burst of changes runs them once. */
+const SETTLE_MS = 10 * 60_000
+/** Reruns after edits a day, at most. */
+const EDIT_RUNS_A_DAY = 5
+
+/**
+ * Whether the tests should rerun after the owner's edits: it's on, there are tests, prices, products, skills or
+ * knowledge changed since the last rerun and have settled for 10 minutes, and today's reruns aren't used up.
+ */
+export async function testsAfterEditsDue(db: Db = getDb(), now = new Date()) {
+  const [settings] = await db
+    .select({ on: aiSettings.testsAfterEdits, at: aiSettings.testsAfterEditsAt })
+    .from(aiSettings)
+  if (!settings?.on) return false
+  const { rows } = await db.execute<{ tests: number; edited: string | null; today: number }>(sql`
+    select (select count(*) from test_chats)::int as tests,
+      greatest(
+        (select max(created_at) from change_log),
+        (select max(created_at) from revisions where kind in ('skill', 'knowledge'))
+      ) as edited,
+      (select count(distinct date_trunc('minute', created_at)) from test_chat_runs
+        where source = 'edit' and created_at > now() - interval '1 day')::int as today`)
+  const r = rows[0]
+  if (!r?.tests || !r.edited || r.today >= EDIT_RUNS_A_DAY) return false
+  const edited = new Date(r.edited)
+  return (!settings.at || edited > settings.at) && now.getTime() - edited.getTime() >= SETTLE_MS
+}
+
+/** Reruns the tests after edits and remembers when, so the same edits don't run them again. */
+export async function runTestsAfterEdits(db: Db = getDb()) {
+  await db.update(aiSettings).set({ testsAfterEditsAt: new Date() })
+  return runTestChats('edit')
 }

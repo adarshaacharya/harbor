@@ -1337,6 +1337,17 @@ export const deleteTestChat = (id: string) => request<{ ok: true }>(`/learning/t
 
 export const runTestChats = () => request<TestChatRunSummary>('/learning/tests/run', { method: 'POST' })
 
+/** Whether tests rerun after edits, and what the last run of all of them cost (null before any run). */
+export const testsAfterEditsQuery = queryOptions({
+  queryKey: ['learning', 'tests', 'after-edits'],
+  queryFn: () => request<{ on: boolean; costUsd: number | null }>('/learning/tests/after-edits'),
+})
+export const setTestsAfterEdits = (on: boolean) =>
+  request<{ on: boolean; costUsd: number | null }>('/learning/tests/after-edits', {
+    method: 'PUT',
+    body: JSON.stringify({ on }),
+  })
+
 export const runTestChatsWith = (id: string, body: ApproveLearningBody) =>
   request<TestChatRunSummary>(`/learning/${id}/run-tests`, { method: 'POST', body: JSON.stringify(body) })
 

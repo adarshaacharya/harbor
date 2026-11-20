@@ -857,6 +857,11 @@ export const aiSettings = pgTable('ai_settings', {
   decisionsModel: text('decisions_model'),
   /** Ready-made routines already added to this shop, so each is added once (deleted ones stay deleted). */
   installedTemplates: text('installed_templates').array().notNull().default(sql`'{}'::text[]`),
+  /** Test chats rerun on their own after the owner edits prices, products, skills or knowledge. Off: it costs AI. */
+  testsAfterEdits: boolean('tests_after_edits').notNull().default(false),
+  /** When they last ran after edits, and what the last run of all tests cost (shown before turning it on). */
+  testsAfterEditsAt: timestamp('tests_after_edits_at', { withTimezone: true }),
+  testsRunCostUsd: doublePrecision('tests_run_cost_usd'),
   /** What the AI may do alone, with approval, or never (see DEFAULT_PERMISSIONS). Null: the defaults. */
   permissions: jsonb('permissions').$type<AiPermissions>(),
   /** Monthly AI spend limit in US dollars; null = no limit. */
@@ -1898,8 +1903,8 @@ export const testChatRuns = pgTable(
       .references(() => testChats.id, { onDelete: 'cascade' }),
     passed: boolean('passed').notNull(),
     reply: text('reply').notNull().default(''),
-    /** What ran it: the weekly run, the owner's Run, or a check the owner asked for after editing a skill. */
-    source: text('source').$type<'weekly' | 'manual' | 'skill'>().notNull(),
+    /** What ran it: the weekly run, the owner's Run, a check after a skill edit, or the rerun after any edit. */
+    source: text('source').$type<'weekly' | 'manual' | 'skill' | 'edit'>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('test_chat_runs_test_idx').on(t.testId, t.createdAt)],

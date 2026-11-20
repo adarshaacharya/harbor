@@ -1,6 +1,7 @@
 import {
   getMastra,
   onDailyUpkeep,
+  onFrequentChecks,
   onRoutineFire,
   recoverAssistantRuns,
   runSchedulesHere,
@@ -64,6 +65,7 @@ import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { sendRecoveredReplies, startTelegram } from './telegram.ts'
+import { testsAfterEdits } from './tests-after-edits.ts'
 import { cleanOldDeliveries, sendDelivery } from './webhooks.ts'
 
 const databaseUrl = env.DATABASE_URL
@@ -133,6 +135,8 @@ onDailyUpkeep(async () => {
   await dailyRoutineChecks(db)
   await nightlyCustomerThemes(db)
 })
+// Every 10 minutes, on a Mastra schedule (frequent-checks): tests rerun after the owner's edits.
+onFrequentChecks(() => testsAfterEdits(db))
 // Chat events (went quiet, still going) for memory and quality checks.
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
   if (job) await processChatEvent(db, job.data)

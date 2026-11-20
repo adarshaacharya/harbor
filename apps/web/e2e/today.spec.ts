@@ -83,3 +83,26 @@ test('Today shows unmet demand with its reasons, and what customers talked about
   await expect(themes.getByText(/“can you deliver to Pokhara\?” · B•••/)).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('today-insights.png'), fullPage: true })
 })
+
+test('a test that broke shows on Today, and tests can rerun after edits', async ({ page }) => {
+  let saved: unknown
+  await page.route('**/api/learning/tests/after-edits', (route) => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON()
+      return route.fulfill({ json: { on: true, costUsd: 0.03 } })
+    }
+    return route.fulfill({ json: { on: false, costUsd: 0.03 } })
+  })
+  await page.goto('/today')
+  const needs = page.getByRole('region', { name: /Needs you/ })
+  await needs
+    .getByRole('button', { name: /more/ })
+    .click()
+    .catch(() => undefined)
+  const broken = needs.getByRole('listitem').filter({ hasText: 'A test broke: Delivery to Pokhara' })
+  await expect(broken).toBeVisible()
+  await broken.getByRole('button', { name: 'See test' }).click()
+  await expect(page).toHaveURL(/\/agents\/sales\?tab=memory/)
+  await page.getByText('Run after price, product or skill edits · about US$0.03 a run').click()
+  await expect.poll(() => saved).toEqual({ on: true })
+})
