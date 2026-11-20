@@ -623,6 +623,8 @@ export const NOTIFICATION_KINDS = [
   'post',
   /** A background job the assistant ran finished or failed. */
   'job',
+  /** The AI kept failing to reply (its model or key isn't answering), so people are answering instead. */
+  'ai_failing',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -641,8 +643,9 @@ export const INTERRUPTING_ALERTS: readonly NotificationKind[] = [
   'order',
   'payment',
   'usage',
+  'ai_failing',
 ]
-export const QUIET_HOURS_ALERTS: readonly NotificationKind[] = ['usage']
+export const QUIET_HOURS_ALERTS: readonly NotificationKind[] = ['usage', 'ai_failing']
 
 /** One item in a teammate's bell. */
 export type NotificationItem = {
@@ -752,6 +755,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: `The AI handed over ${notificationChat(n)}`, body: n.body }
     case 'setup':
       return { title: 'Something in your setup needs a look', body: n.body }
+    case 'ai_failing':
+      return { title: 'The AI keeps failing to reply', body: n.body }
     case 'post': {
       // Its first line is the headline ("A post couldn’t go out"), the rest the detail.
       const [title = 'Posts', ...rest] = n.body.split('\n')
@@ -800,6 +805,7 @@ export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
+  if (n.kind === 'ai_failing') return '/settings/ai-model'
   if (n.kind === 'job' && n.taskId) return `/tasks?task=job%3A${encodeURIComponent(n.taskId)}`
   if (n.kind === 'job' && n.chatId) return `/assistant/${encodeURIComponent(n.chatId)}`
   if (n.conversation) return `/inbox/${n.conversation.id}`

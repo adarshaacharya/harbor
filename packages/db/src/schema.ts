@@ -1504,6 +1504,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'setup',
   'post',
   'job',
+  'ai_failing',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

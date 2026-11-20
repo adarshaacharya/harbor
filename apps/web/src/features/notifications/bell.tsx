@@ -39,6 +39,7 @@ const kindStyle = {
   routine: { icon: Repeat, tone: 'bg-muted text-muted-foreground' },
   usage: { icon: Gauge, tone: 'bg-warning/15 text-warning-foreground' },
   setup: { icon: TriangleAlert, tone: 'bg-warning/15 text-warning-foreground' },
+  ai_failing: { icon: TriangleAlert, tone: 'bg-destructive/10 text-destructive' },
   post: { icon: Megaphone, tone: 'bg-muted text-muted-foreground' },
   job: { icon: ListChecks, tone: 'bg-muted text-muted-foreground' },
 } as const

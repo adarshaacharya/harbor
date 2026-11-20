@@ -10,6 +10,7 @@ import {
 import {
   addChatLabels,
   addShopEvent,
+  alertIfAiFailing,
   and,
   askOrderAdvance,
   autoAssign,
@@ -176,6 +177,8 @@ export async function handOver(db: Db, conversationId: string, kind: HandoverKin
     data: { handover: kind },
   })
   await logAiActivity(db, { conversationId, kind: 'handed_over', summary: reason, data: { handover: kind, reason } })
+  // The AI itself failing (not one chat) again and again: the owners hear about it.
+  if (kind === 'ai-error') await alertIfAiFailing(db).catch((err) => log.warn('[ai] failing alert', err))
   log.info(`[ai] handover (${kind}) on ${conversationId}: ${reason}`)
 }
 
