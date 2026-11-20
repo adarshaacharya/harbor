@@ -4550,6 +4550,8 @@ export type AiActivityData = {
   /** handed_over: why, and the kind of handover. */
   handover?: HandoverKind
   reason?: string
+  /** handed_over: the note the AI left for whoever takes the chat. */
+  note?: HandoverNote
   /** reply_stopped: which checks failed, what the AI first wrote, and the note it got. */
   rules?: ('price' | 'promise' | 'leak')[]
   original?: string
@@ -4566,6 +4568,9 @@ export type AiActivityData = {
   /** draft_edited: what the team changed it to. */
   sentText?: string
 }
+
+/** What the AI leaves for the teammate taking a chat: what it checked, what the customer wants, what to do next. */
+export type HandoverNote = { checked: string; wants: string; next: string }
 
 /** Today, the last 7 days or the last 30, in the owner's time zone. */
 /** Days back from today, in the order shown; 0 is yesterday alone. */

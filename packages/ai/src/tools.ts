@@ -178,6 +178,8 @@ export async function handOver(db: Db, conversationId: string, kind: HandoverKin
     data: { handover: kind },
   })
   await logAiActivity(db, { conversationId, kind: 'handed_over', summary: reason, data: { handover: kind, reason } })
+  // A note for whoever takes it, written in the background so the handover itself never waits.
+  void noteHandover(db, conversationId).catch((err) => log.warn('[ai] handover note', err))
   // The AI itself failing (not one chat) again and again: the owners hear about it.
   if (kind === 'ai-error') await alertIfAiFailing(db).catch((err) => log.warn('[ai] failing alert', err))
   log.info(`[ai] handover (${kind}) on ${conversationId}: ${reason}`)
@@ -1378,3 +1380,15 @@ export const offerPriceTool = createTool({
     }
   },
 })
+
+/** Writes the AI's handover note onto the chat's latest handover, for the teammate who takes it. */
+async function noteHandover(db: Db, conversationId: string) {
+  // Loaded here, not at the top: copilot reaches the agents, which need these tools first.
+  const { writeHandoverNote } = await import('./copilot.ts')
+  const note = await writeHandoverNote(db, conversationId)
+  if (!note) return
+  await db.execute(sql`
+    update ai_activity set data = data || ${JSON.stringify({ note })}::jsonb
+    where id = (select id from ai_activity where conversation_id = ${conversationId} and kind = 'handed_over'
+      order by created_at desc limit 1)`)
+}

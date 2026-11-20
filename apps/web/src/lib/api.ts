@@ -79,6 +79,7 @@ import type {
   conversationHandlerBody,
   FulfillOrderBody,
   GoalItem,
+  HandoverNote,
   ImportContactsBody,
   ImportProductsBody,
   InboxItem,
@@ -1626,4 +1627,14 @@ export const productReviewsQuery = (productId: string) =>
     queryKey: ['products', productId, 'reviews'],
     queryFn: () =>
       request<{ items: ReviewItem[]; average: number | null; count: number }>(`/products/${productId}/reviews`),
+  })
+
+/** The AI's note on a chat's latest handover, while it's still with a person and nobody has replied. */
+export const handoverNoteQuery = (conversationId: string) =>
+  queryOptions({
+    queryKey: ['conversation', conversationId, 'handover-note'],
+    queryFn: () =>
+      request<{ reason: string | null; note: HandoverNote | null } | null>(
+        `/conversations/${conversationId}/handover-note`,
+      ),
   })

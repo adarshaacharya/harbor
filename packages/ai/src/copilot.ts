@@ -19,6 +19,7 @@ import {
   sql,
 } from '@omni/db'
 import { log } from '@omni/log'
+import type { HandoverNote } from '@omni/shared'
 import {
   type Channel,
   capHashtags,
@@ -109,6 +110,29 @@ export async function summarizeChat(db: Db, conversationId: string) {
   )
   const result = await agent.generate(transcript(turns), { requestContext })
   return result.text.trim()
+}
+
+const handoverNoteSchema = z.object({
+  checked: z.string().describe('What the AI already looked up or did, in a few words'),
+  wants: z.string().describe('What the customer wants, in a few words'),
+  next: z.string().describe('What the teammate should do now, in a few words'),
+})
+
+/** The note for whoever takes a chat the AI handed over: three short lines, so they don't read the whole chat. */
+export async function writeHandoverNote(db: Db, conversationId: string): Promise<HandoverNote | null> {
+  const turns = await chatHistory(db, conversationId)
+  if (turns.length === 0) return null
+  const { agent, requestContext } = helper(
+    'summary',
+    'The shop AI just handed this customer chat to a teammate. Write the note they read first: what the AI already ' +
+      'checked or did, what the customer wants, and what the teammate should do now. Each under 15 words, plain words, ' +
+      'facts from the chat only.',
+  )
+  const result = await agent.generate(transcript(turns), {
+    requestContext,
+    structuredOutput: { schema: handoverNoteSchema, jsonPromptInjection: 'auto' },
+  })
+  return handoverNoteSchema.parse(result.object)
 }
 
 /**

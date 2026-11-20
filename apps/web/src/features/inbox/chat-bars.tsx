@@ -6,6 +6,7 @@ import { approvalsQuery, goalsQuery, questionsQuery } from '@/lib/api'
 import { ApprovalBar } from '../goals/approval-bar'
 import { GoalBar } from '../goals/goal-bar'
 import { QuestionBar } from '../goals/question-bar'
+import { HandoverNoteCard } from './handover-note'
 
 /**
  * What sits above the composer, one thing at a time: first anything that needs a decision (an approval, else a
@@ -26,6 +27,8 @@ export function ChatBars({ conversationId }: { conversationId: string }) {
 
   return (
     <>
+      {/* The AI's note for whoever took the chat, unless something there needs a decision first. */}
+      {!decision && <HandoverNoteCard conversationId={conversationId} />}
       {decision === 'approval' && <ApprovalBar conversationId={conversationId} />}
       {decision === 'question' && <QuestionBar conversationId={conversationId} />}
       {working > 0 &&

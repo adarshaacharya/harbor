@@ -33,6 +33,7 @@ import {
   type ConversationListItem,
   conversationFilters,
   conversationHandlerBody,
+  type HandoverNote,
   type MessageItem,
   noteForAiBody,
   renderTemplate,
@@ -354,6 +355,19 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       { template: { name: template.name, language: template.language, params } },
     )
     return c.json({ id: message.id }, 201)
+  })
+
+  // The AI's note on the chat's latest handover, while the chat is still with a person and nobody has replied since.
+  app.get('/conversations/:id/handover-note', async (c) => {
+    const id = c.req.param('id')
+    const { rows } = await db.execute<{ reason: string | null; note: HandoverNote | null }>(sql`
+      select a.data->>'reason' as reason, a.data->'note' as note from ai_activity a
+      join conversations c on c.id = a.conversation_id
+      where a.conversation_id = ${id} and a.kind = 'handed_over' and not c.ai_enabled
+        and not exists (select 1 from messages m where m.conversation_id = a.conversation_id
+          and m.sender_type = 'user' and m.direction = 'outbound' and not m.is_private and m.created_at > a.created_at)
+      order by a.created_at desc limit 1`)
+    return c.json(rows[0] ?? null)
   })
 
   // Status, assignee and labels. Each change leaves an activity line in the thread.
