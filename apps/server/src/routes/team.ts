@@ -3,12 +3,12 @@ import { zValidator } from '@hono/zod-validator'
 import { and, conversations, type Db, eq, members, ne, requireShopId, sessions, sql, users } from '@omni/db'
 import { emailConfigured } from '@omni/env'
 import { log } from '@omni/log'
+import { sendMail } from '@omni/mail'
 import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { type AuthEnv, appUrl, auth, invites, sendPasswordChanged } from '../auth.ts'
 import { can } from '../authorize.ts'
-import { sendMail } from '../mail.ts'
 
 /**
  * The current shop's team. People are shared across shops (one login, many shops), so everything here

@@ -1,7 +1,9 @@
 import { emailConfigured, env } from '@omni/env'
 import nodemailer, { type Transporter } from 'nodemailer'
 import { render } from 'react-email'
-import { ActionEmail, type ActionEmailProps } from './emails/action-email.tsx'
+import { ActionEmail, type ActionEmailProps } from './action-email.tsx'
+
+export type { ActionEmailProps }
 
 /**
  * Email the app sends itself (password links, invites) through the install's SMTP_URL. Shops' own mailboxes

@@ -20,6 +20,7 @@ import {
   sql,
   telegramBots,
 } from '@omni/db'
+import { emailConfigured } from '@omni/env'
 import { log } from '@omni/log'
 import {
   ROUTINE_MAX_TRIGGERS,
@@ -604,8 +605,10 @@ export async function installRoutines() {
   if (missing.length === 0) return
   const [bot] = await db.select({ shopId: telegramBots.shopId }).from(telegramBots)
   for (const template of missing) {
-    const telegramOnly = !template.followUp && template.channels.length === 1 && template.channels[0] === 'telegram'
-    await addRoutineFromTemplate(template, { enabled: !telegramOnly || Boolean(bot) })
+    const only = (channel: string) => template.channels.length === 1 && template.channels[0] === channel
+    // One that can only reach the owner where the shop or install isn't set up yet starts off.
+    const unreachable = !template.followUp && ((only('telegram') && !bot) || (only('email') && !emailConfigured))
+    await addRoutineFromTemplate(template, { enabled: !unreachable })
     await markTemplatesInstalled(db, [template.key])
   }
 }

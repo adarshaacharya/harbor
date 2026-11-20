@@ -1,6 +1,7 @@
 import {
   describeTrigger,
   formatMoney,
+  ROUTINE_CHANNEL_WORDS,
   ROUTINE_EVERY_HOURS,
   ROUTINE_MAX_TRIGGERS,
   type RoutineItem,
@@ -71,7 +72,6 @@ export const RUN_DOT: Record<RoutineRunStatus, string> = {
 }
 
 const SOURCE = { schedule: 'On schedule', event: 'On an event', manual: 'Run by hand' } as const
-const CHANNEL = { inbox: 'the bell', telegram: 'Telegram' } as const
 const NOTIFY = { always: 'after every run', needed: 'when something needs you', never: 'never' } as const
 
 const _ACTION_LABEL: Record<string, string> = {
@@ -157,7 +157,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
   const zone = workspace?.timezone ?? 'UTC'
   const event = Boolean(routine.followUp) || routine.trigger.type === 'event'
   const agentKey = routine.followUp ? 'sales' : routine.agentKey
-  const reports = routine.channels.map((c) => CHANNEL[c]).join(' and ')
+  const reports = routine.channels.map((c) => ROUTINE_CHANNEL_WORDS[c]).join(' and ')
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">

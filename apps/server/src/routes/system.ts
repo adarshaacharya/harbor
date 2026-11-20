@@ -2,12 +2,12 @@ import { sandboxHealth } from '@omni/ai'
 import { googleReady } from '@omni/connectors'
 import { type Db, sql } from '@omni/db'
 import { emailConfigured, storageConfigured } from '@omni/env'
+import { verifyMail } from '@omni/mail'
 import type { SystemCheck } from '@omni/shared'
 import { deleteUpload, saveUpload } from '@omni/storage'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
-import { verifyMail } from '../mail.ts'
 
 const timed = async <T>(work: () => Promise<T>) => {
   const started = Date.now()

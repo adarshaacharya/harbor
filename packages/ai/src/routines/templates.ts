@@ -59,6 +59,21 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Sends the Today page as a short message: sales since yesterday, what needs you (with buttons to approve or confirm), and unmet demand. Mondays add last week’s sales and a question worth asking. Made by the app, so it costs no AI.',
   },
   {
+    key: 'monday-brief',
+    name: 'Monday brief',
+    description:
+      'Every Monday by email: last week against the week before, what needs you, and one question worth asking.',
+    trigger: { type: 'weekly', time: '07:00', days: [1] },
+    followUp: null,
+    toolsets: [],
+    notify: 'always',
+    channels: ['email'],
+    installed: true,
+    builtIn: 'today-brief',
+    instructions:
+      'Emails the week in short: last week’s sales against the week before, what needs you now, unmet demand, and one question worth asking the assistant. Made by the app, so it costs no AI.',
+  },
+  {
     key: 'daily-summary',
     name: 'Daily summary',
     description: 'Yesterday in numbers, and what needs someone today, written by the AI.',

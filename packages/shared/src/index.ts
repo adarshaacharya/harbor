@@ -3533,7 +3533,13 @@ export type RoutineTrigger =
 
 /** always: every run reports; needed: only runs that found something; never: just keep the history. */
 export type RoutineNotify = 'always' | 'needed' | 'never'
-export type RoutineChannel = 'inbox' | 'telegram'
+export type RoutineChannel = 'inbox' | 'telegram' | 'email'
+/** Where a routine tells the owners, in the words its sentence uses ("in the bell and by email"). */
+export const ROUTINE_CHANNEL_WORDS: Record<RoutineChannel, string> = {
+  inbox: 'the bell',
+  telegram: 'Telegram',
+  email: 'email',
+}
 /**
  * Routines the app runs in code instead of the AI, for a fixed job done the same way every time: the morning brief
  * (Today, sent where the owner is). Still an ordinary routine to switch off, move or send elsewhere.
@@ -3680,7 +3686,7 @@ const routineFields = z.object({
   followUp: routineFollowUpSchema.nullable(),
   toolsets: z.array(z.enum(Object.keys(ROUTINE_TOOLSETS) as [RoutineToolset, ...RoutineToolset[]])).max(4),
   notify: z.enum(['always', 'needed', 'never']),
-  channels: z.array(z.enum(['inbox', 'telegram'])).max(2),
+  channels: z.array(z.enum(['inbox', 'telegram', 'email'])).max(3),
   enabled: z.boolean(),
   /** Done by: the agent that runs it; the operations agent when left out. */
   agentKey: z.string().min(1).max(60).optional(),

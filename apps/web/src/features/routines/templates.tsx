@@ -36,7 +36,7 @@ const NOTIFY = {
   always: 'Every time',
   never: 'Never, it just keeps a history',
 } as const
-const CHANNEL = { inbox: 'Notifications', telegram: 'Telegram' } as const
+const CHANNEL = { inbox: 'Notifications', telegram: 'Telegram', email: 'Email' } as const
 
 /**
  * Ready-made routines: install one as it is, or adjust it first. Installed ones become ordinary routines the owner can

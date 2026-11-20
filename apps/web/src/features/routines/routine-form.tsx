@@ -4,6 +4,7 @@ import {
   FOLLOW_UP_CONDITIONS,
   FOLLOW_UP_STOPS,
   type JobDraftItem,
+  ROUTINE_CHANNEL_WORDS,
   ROUTINE_EVENTS,
   ROUTINE_EVERY_HOURS,
   ROUTINE_TOOLSETS,
@@ -31,6 +32,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAgents } from '@/features/agents/use-agents'
 import { TimezonePicker } from '@/features/settings/shop/timezone-picker'
 import { createRoutine, draftJob, templatesQuery, updateRoutine, workspaceQuery } from '@/lib/api'
+import { fetchAuthConfig } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -62,7 +64,7 @@ const formSchema = z
     toolsets: z.array(z.string()),
     agentKey: z.string(),
     notify: z.enum(['always', 'needed', 'never']),
-    channels: z.array(z.string()),
+    channels: z.array(z.enum(['inbox', 'telegram', 'email'])),
     firstAfter: number,
     firstUnit: z.enum(['hours', 'days']),
     gapHours: number,
@@ -185,14 +187,14 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 /** Toggle pills over a list of keys. */
-function Chips({
+function Chips<K extends string>({
   options,
   value,
   onChange,
 }: {
-  options: [string, string][]
-  value: string[]
-  onChange: (value: string[]) => void
+  options: [K, string][]
+  value: K[]
+  onChange: (value: K[]) => void
 }) {
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -305,7 +307,7 @@ export function Preview({ v, zone }: { v: FormValues; zone: string }) {
           detail:
             v.notify === 'never'
               ? undefined
-              : `In ${v.channels.map((c) => (c === 'telegram' ? 'Telegram' : 'the bell')).join(' and ') || 'nowhere yet'}.`,
+              : `In ${v.channels.map((c) => ROUTINE_CHANNEL_WORDS[c]).join(' and ') || 'nowhere yet'}.`,
         },
       ]
 
@@ -372,6 +374,11 @@ export function RoutineForm({
 }) {
   const source = routine ?? template
   const builtIn = Boolean(source?.builtIn)
+  const { data: canEmail = false } = useQuery({
+    queryKey: ['auth-config'],
+    queryFn: fetchAuthConfig,
+    select: (c) => c.email,
+  })
   const mode = source ? (source.followUp || source.trigger.type === 'event' ? 'event' : 'timed') : (asked ?? 'timed')
   const queryClient = useQueryClient()
   const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
@@ -933,6 +940,8 @@ export function RoutineForm({
                             options={[
                               ['inbox', 'In the bell'],
                               ['telegram', 'On Telegram'],
+                              // Only when this install can send email.
+                              ...(canEmail ? [['email', 'By email'] as ['email', string]] : []),
                             ]}
                             value={field.state.value}
                             onChange={field.handleChange}
@@ -1109,7 +1118,7 @@ function JobSentence({ v, zone, agent }: { v: FormValues; zone: string; agent: s
   const notify =
     v.notify === 'never'
       ? 'keeps a history without telling you'
-      : `tells you ${v.channels.includes('telegram') ? (v.channels.includes('inbox') ? 'in the bell and on Telegram' : 'on Telegram') : 'in the bell'} ${v.notify === 'always' ? 'every time' : 'only when something needs you'}`
+      : `tells you by ${v.channels.map((c) => ROUTINE_CHANNEL_WORDS[c]).join(' and ') || 'nothing yet'} ${v.notify === 'always' ? 'every time' : 'only when something needs you'}`
   const job = v.name.trim() ? `“${v.name.trim()}”` : 'the job'
   return (
     <aside className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-4">

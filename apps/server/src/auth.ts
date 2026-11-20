@@ -4,6 +4,7 @@ import { mcp } from '@better-auth/mcp'
 import { addStarterAgents, eq, getDb, inShop, schema, workspaceSettings } from '@omni/db'
 import { emailConfigured, env } from '@omni/env'
 import { log } from '@omni/log'
+import { sendMail } from '@omni/mail'
 import type { ShopRole, ShopSummary } from '@omni/shared'
 import type { AppAbility } from '@omni/shared/ability'
 import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
@@ -14,7 +15,6 @@ import { jwt } from 'better-auth/plugins'
 import { admin } from 'better-auth/plugins/admin'
 import { emailOTP } from 'better-auth/plugins/email-otp'
 import { organization } from 'better-auth/plugins/organization'
-import { sendMail } from './mail.ts'
 
 const db = getDb()
 /** Teammates just added by email, by address: their password link reads as an invite to this shop. */

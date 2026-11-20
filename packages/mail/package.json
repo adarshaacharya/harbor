@@ -1,0 +1,23 @@
+{
+  "name": "@omni/mail",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@omni/env": "workspace:*",
+    "nodemailer": "10.0.16",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-email": "6.11.6"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.0"
+  }
+}

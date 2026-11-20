@@ -26,9 +26,12 @@ import {
   sql,
   telegramBots,
   telegramLinks,
+  users,
+  workspaceSettings,
 } from '@omni/db'
-import { publicUrl as base } from '@omni/env'
+import { publicUrl as base, emailConfigured } from '@omni/env'
 import { log } from '@omni/log'
+import { sendMail } from '@omni/mail'
 import { type CatalogPushJob, type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@omni/shared'
 import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
@@ -54,6 +57,30 @@ async function owners(db: Db) {
   return rows.map((r) => r.id)
 }
 
+/** A report as plain lines for email: Markdown bold and links turned into their words (the button opens Today). */
+const plainLines = (text: string) =>
+  text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .split(/\n+/)
+    .filter((l) => l.trim())
+
+/** Emails a routine's report to the owners, when the install can send email. One failing never stops the rest. */
+async function emailOwners(db: Db, userIds: string[], subject: string, text: string) {
+  if (!emailConfigured || userIds.length === 0) return
+  const [shop] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
+  const people = await db.select({ email: users.email }).from(users).where(inArray(users.id, userIds))
+  for (const { email } of people) {
+    await sendMail({
+      to: email,
+      subject,
+      from: shop?.name ?? 'Your shop',
+      lines: plainLines(text),
+      action: { label: 'Open Today', url: `${publicUrl()}/today` },
+    }).catch((err) => log.warn('[routines] email', err instanceof Error ? err.message : err))
+  }
+}
+
 /**
  * Tells the owners about a run. Every run is in Updates on the Routines page; the bell rings only when it needs
  * them or failed, or the routine switched itself off. Telegram gets what the routine is set to tell.
@@ -76,7 +103,9 @@ async function deliver(db: Db, { routine, run, notify, paused, files, buttons }:
       body: `${routine.name}\n${text}`,
     })
   }
-  if (!(notify || paused) || !routine.channels.includes('telegram')) return
+  if (!(notify || paused)) return
+  if (routine.channels.includes('email')) await emailOwners(db, recipients, routine.name, text)
+  if (!routine.channels.includes('telegram')) return
   const [bot] = await db.select().from(telegramBots)
   if (!bot) return
   const links = await db
