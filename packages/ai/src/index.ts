@@ -31,7 +31,13 @@ import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
 import { followUpSweeperWorkflow } from './follow-ups/sweeper.ts'
 import { followUpWorkflow } from './follow-ups/workflow.ts'
-import { photoReaderAgent, photoSorterAgent, photoTranscriberAgent, productPhotoReaderAgent } from './photos.ts'
+import {
+  photoReaderAgent,
+  photoSorterAgent,
+  photoTranscriberAgent,
+  postPhotoReaderAgent,
+  productPhotoReaderAgent,
+} from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { SHOP_SCORERS } from './scorers.ts'
 import { TraceLabels } from './trace-labels.ts'
@@ -265,6 +271,7 @@ export function getMastra(): Mastra {
         photoTranscriber: photoTranscriberAgent,
         productPhotoReader: productPhotoReaderAgent,
         photoSorter: photoSorterAgent,
+        postPhotoReader: postPhotoReaderAgent,
       },
       workflows: {
         runRoutine: runRoutineWorkflow,

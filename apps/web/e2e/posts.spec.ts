@@ -98,6 +98,51 @@ test('rewrite options change the words, and Undo puts them back', async ({ page 
   await expect(page.getByRole('textbox').filter({ hasText: /Customers keep asking/ })).toBeVisible()
 })
 
+test('Write with AI gives 3 versions to pick, and describes the photos', async ({ page }) => {
+  await page.route('**/api/posts/write', async (route) => {
+    const body = route.request().postDataJSON() as { images: string[] }
+    await route.fulfill({
+      json: {
+        versions: [
+          {
+            angle: 'Straight to it',
+            caption: 'Kids kurta sets are in, sizes 2 to 10. Message us to order.',
+            captions: {},
+          },
+          { angle: 'A moment', caption: 'Dashain photos with the little ones? Kids kurta sets are in.', captions: {} },
+          {
+            angle: 'A question',
+            caption: 'Which colour for your kid this Dashain? Kids kurta sets are in.',
+            captions: {},
+          },
+        ],
+        photoNotes: Object.fromEntries(
+          body.images.map((src) => [
+            src,
+            { seen: 'Kids kurta set in maroon', alt: 'Maroon kids kurta set on a hanger.' },
+          ]),
+        ),
+        photosUnread: false,
+      },
+    })
+  })
+  await page.goto('/posts?tab=posts&filter=drafts')
+  await page.getByRole('button', { name: /Customer photo: Sita in the maroon saree/ }).click()
+  await page.getByRole('button', { name: 'Write with AI' }).click()
+  await page.getByRole('button', { name: 'Write', exact: true }).click()
+  const versions = page.getByRole('list', { name: 'Versions' })
+  await expect(versions.getByRole('listitem')).toHaveCount(3)
+  await expect(versions).toContainText('A moment')
+  await page.screenshot({ path: test.info().outputPath('versions.png') })
+
+  await page.getByRole('button', { name: 'Use A moment' }).click()
+  await expect(page.getByRole('textbox').filter({ hasText: /^Dashain photos with the little ones/ })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Describe photo' }).first()).toHaveValue(
+    'Maroon kids kurta set on a hanger.',
+  )
+  await page.screenshot({ path: test.info().outputPath('version-used.png') })
+})
+
 test('insights show totals, charts and what worked, and a finding goes to the AI', async ({ page }) => {
   await page.goto('/posts?tab=insights')
   for (const label of ['Posts', 'Followers', 'Likes', 'Comments', 'Views', 'Sales from posts'])

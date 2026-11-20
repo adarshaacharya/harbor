@@ -8,12 +8,14 @@ import {
   type PostAccount,
   type PostBody,
   type PostChannel,
+  type PostPhotoNote,
   type PostRewriteMode,
   postProblems,
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addDays, format, isToday, isTomorrow, setHours, setMinutes, startOfDay } from 'date-fns'
 import {
+  Bot,
   CalendarClock,
   ExternalLink,
   Heart,
@@ -21,8 +23,8 @@ import {
   Loader2,
   MessageCircle,
   Package,
+  PenLine,
   RotateCcw,
-  Sparkles,
   TriangleAlert,
   X,
 } from 'lucide-react'
@@ -35,10 +37,12 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   deletePost,
+  type PostVersion,
   postsQuery,
   productsQuery,
   retryPost,
@@ -69,6 +73,8 @@ export function whenLabel(date: Date) {
 type Draft = {
   accountIds: string[]
   images: string[]
+  /** What each photo shows and its alt text, from the AI or the owner. */
+  photoNotes: Record<string, PostPhotoNote>
   products: { id: string; name: string }[]
   caption: string
   captions: Partial<Record<PostChannel, string>>
@@ -79,6 +85,7 @@ type Draft = {
 const startOf = (post: Post | undefined, accounts: PostAccount[], day?: Date): Draft => ({
   accountIds: post?.accountIds ?? accounts.filter((a) => !a.problem).map((a) => a.accountId),
   images: post?.images ?? [],
+  photoNotes: post?.photoNotes ?? {},
   products: post?.products ?? [],
   caption: post?.caption ?? '',
   captions: post?.captions ?? {},
@@ -146,6 +153,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
       Object.entries(draft.captions).filter(([c, v]) => v?.trim() && channels.includes(c as PostChannel)),
     ),
     images: draft.images,
+    photoNotes: Object.fromEntries(Object.entries(draft.photoNotes).filter(([src]) => draft.images.includes(src))),
     accountIds: draft.accountIds,
     productIds: draft.products.map((p) => p.id),
     scheduledAt: draft.at?.toISOString() ?? null,
@@ -200,7 +208,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
           <SheetDescription className="flex items-center gap-1.5 text-[13px]">
             {post?.source === 'ai' && post.note ? (
               <>
-                <Sparkles className="size-3.5 shrink-0 text-ai" />
+                <Bot className="size-3.5 shrink-0 text-ai" />
                 <span className="truncate">{post.note}</span>
               </>
             ) : readOnly && post?.scheduledAt ? (
@@ -222,6 +230,10 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
               <Accounts accounts={accounts} picked={draft.accountIds} onChange={(accountIds) => set({ accountIds })} />
               <Photos
                 images={draft.images}
+                notes={draft.photoNotes}
+                onAlt={(src, alt) =>
+                  set({ photoNotes: { ...draft.photoNotes, [src]: { seen: draft.photoNotes[src]?.seen ?? '', alt } } })
+                }
                 products={draft.products}
                 onImages={(images) => set({ images })}
                 onProducts={(products, photos) =>
@@ -399,11 +411,15 @@ function Accounts({
 
 function Photos({
   images,
+  notes,
+  onAlt,
   products,
   onImages,
   onProducts,
 }: {
   images: string[]
+  notes: Record<string, PostPhotoNote>
+  onAlt: (src: string, alt: string) => void
   products: { id: string; name: string }[]
   onImages: (images: string[]) => void
   onProducts: (products: { id: string; name: string }[], photos?: string[]) => void
@@ -426,40 +442,51 @@ function Photos({
   }
   return (
     <Section label="Photos" aside={<ProductPicker products={products} onChange={onProducts} />}>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {images.map((src, i) => (
-          <div key={src} className="group relative size-20 overflow-hidden rounded-lg border bg-muted">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={i === 0 ? 'Cover photo' : 'Make it the cover'}
-                  onClick={() => onImages([src, ...images.filter((s) => s !== src)])}
-                  className="size-full"
-                >
-                  <img src={src} alt="" className="size-full object-cover" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{i === 0 ? 'Cover: shown first' : 'Make it the cover'}</TooltipContent>
-            </Tooltip>
-            {i === 0 && images.length > 1 && (
-              <span className="pointer-events-none absolute start-1 bottom-1 rounded bg-black/60 px-1 text-[10px] font-medium text-white">
-                Cover
-              </span>
-            )}
-            <button
-              type="button"
-              aria-label="Remove photo"
-              onClick={() => onImages(images.filter((s) => s !== src))}
-              className="absolute end-1 top-1 hidden size-5 items-center justify-center rounded-full bg-black/60 text-white group-hover:flex focus-visible:flex"
-            >
-              <X className="size-3" />
-            </button>
+          <div key={src} className="flex w-28 flex-col gap-1">
+            <div className="group relative size-28 overflow-hidden rounded-lg border bg-muted">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={i === 0 ? 'Cover photo' : 'Make it the cover'}
+                    onClick={() => onImages([src, ...images.filter((s) => s !== src)])}
+                    className="size-full"
+                  >
+                    <img src={src} alt="" className="size-full object-cover" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{i === 0 ? 'Cover: shown first' : 'Make it the cover'}</TooltipContent>
+              </Tooltip>
+              {i === 0 && images.length > 1 && (
+                <span className="pointer-events-none absolute start-1 bottom-1 rounded bg-black/60 px-1 text-[10px] font-medium text-white">
+                  Cover
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label="Remove photo"
+                onClick={() => onImages(images.filter((s) => s !== src))}
+                className="absolute end-1 top-1 hidden size-5 items-center justify-center rounded-full bg-black/60 text-white group-hover:flex focus-visible:flex"
+              >
+                <X className="size-3" />
+              </button>
+            </div>
+            <Textarea
+              aria-label="Describe photo"
+              placeholder="Describe photo"
+              value={notes[src]?.alt ?? ''}
+              onChange={(e) => onAlt(src, e.target.value)}
+              maxLength={1000}
+              rows={3}
+              className="min-h-0 resize-none px-2 py-1.5 text-xs leading-snug md:text-xs"
+            />
           </div>
         ))}
         {Array.from({ length: uploading }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: placeholders while uploading
-          <div key={i} className="flex size-20 items-center justify-center rounded-lg border bg-muted">
+          <div key={i} className="flex size-28 items-center justify-center rounded-lg border bg-muted">
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           </div>
         ))}
@@ -467,7 +494,7 @@ function Photos({
           <button
             type="button"
             onClick={() => input.current?.click()}
-            className="flex size-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+            className="flex size-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
           >
             <ImagePlus className="size-5" />
             Add
@@ -584,16 +611,7 @@ function Words({
   const rule = POST_RULES[target]
   const limit = captionLimit(target, draft.images.length > 0)
   return (
-    <Section
-      label="Words"
-      aside={
-        <WriteWithAi
-          draft={draft}
-          channels={channels}
-          onWritten={(caption, captions) => onChange({ caption, captions })}
-        />
-      }
-    >
+    <Section label="Words" aside={<WriteWithAi draft={draft} channels={channels} onChange={onChange} />}>
       {channels.length > 1 && (
         <div className="flex gap-4 border-b text-xs">
           {(['all', ...channels] as const).map((t) => (
@@ -725,11 +743,11 @@ function Rewrite({
 function WriteWithAi({
   draft,
   channels,
-  onWritten,
+  onChange,
 }: {
   draft: Draft
   channels: PostChannel[]
-  onWritten: (caption: string, captions: Partial<Record<PostChannel, string>>) => void
+  onChange: (patch: Partial<Draft>) => void
 }) {
   const [open, setOpen] = useState(false)
   const [idea, setIdea] = useState('')
@@ -738,25 +756,43 @@ function WriteWithAi({
       writePost({
         productIds: draft.products.map((p) => p.id),
         channels: channels.length ? channels : ['instagram', 'facebook'],
-        hasPhotos: draft.images.length > 0,
+        images: draft.images,
+        photoNotes: draft.photoNotes,
         ...(idea.trim() ? { idea: idea.trim() } : {}),
       }),
-    onSuccess: (out) => {
-      onWritten(out.caption, out.captions)
-      setOpen(false)
-    },
+    // What the photos show is kept for the next try; alt text the owner typed meanwhile stays theirs.
+    onSuccess: (out) =>
+      onChange({
+        photoNotes: Object.fromEntries(
+          Object.entries(out.photoNotes).map(([src, note]) => [
+            src,
+            { seen: note.seen, alt: draft.photoNotes[src]?.alt || note.alt },
+          ]),
+        ),
+      }),
   })
+  const use = (v: PostVersion) => {
+    onChange({ caption: v.caption, captions: v.captions })
+    setOpen(false)
+    write.reset()
+  }
+  const from = [
+    draft.images.length && !write.data?.photosUnread
+      ? `${Math.min(draft.images.length, 4)} photo${draft.images.length > 1 ? 's' : ''}`
+      : '',
+    ...draft.products.map((p) => p.name),
+  ].filter(Boolean)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="xs" className="text-ai hover:text-ai">
-          <Sparkles data-icon="inline-start" />
+          <PenLine data-icon="inline-start" />
           Write with AI
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-80 flex-col gap-2.5">
+      <PopoverContent align="end" className="flex w-[28rem] max-w-[calc(100vw-2rem)] flex-col gap-3">
         <form
-          className="flex flex-col gap-2.5"
+          className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             write.mutate()
@@ -766,23 +802,58 @@ function WriteWithAi({
             autoFocus
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
-            placeholder={draft.products.length ? 'Anything to say? (optional)' : 'What’s it about?'}
+            maxLength={500}
+            aria-label="What to say"
+            placeholder={
+              draft.images.length || draft.products.length ? 'Anything to say? (optional)' : 'What’s it about?'
+            }
           />
-          <p className="text-xs text-muted-foreground">
-            {draft.products.length
-              ? `Uses ${draft.products.map((p) => p.name).join(', ')} and your Brand voice skill.`
-              : 'Tip: pick the products first, so prices are right.'}
-          </p>
-          {write.error && <p className="text-xs text-destructive">{write.error.message}</p>}
-          <Button type="submit" size="sm" disabled={write.isPending} className="self-end">
+          <Button type="submit" size="sm" variant={write.data ? 'outline' : 'default'} disabled={write.isPending}>
             {write.isPending ? (
               <Loader2 data-icon="inline-start" className="animate-spin" />
             ) : (
-              <Sparkles data-icon="inline-start" />
+              <PenLine data-icon="inline-start" />
             )}
-            {draft.caption ? 'Write again' : 'Write'}
+            {write.data ? 'Write again' : 'Write'}
           </Button>
         </form>
+        {write.error ? (
+          <p className="text-xs text-destructive">{write.error.message}</p>
+        ) : write.data?.photosUnread ? (
+          <p className="text-xs text-muted-foreground">Couldn’t read the photos, so it’s written without them.</p>
+        ) : (
+          !write.data &&
+          !from.length && (
+            <p className="text-xs text-muted-foreground">Add a photo or pick products, so it’s about them.</p>
+          )
+        )}
+        {write.isPending && !write.data && (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-16 rounded-lg" />
+            <Skeleton className="h-16 rounded-lg" />
+            <Skeleton className="h-16 rounded-lg" />
+          </div>
+        )}
+        {write.data && (
+          <ul aria-label="Versions" className={cn('flex flex-col gap-2', write.isPending && 'opacity-50')}>
+            {write.data.versions.map((v, i) => (
+              <li key={v.caption} className="flex items-start gap-3 rounded-lg border px-3 py-2.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-[11px] font-medium text-ai">{v.angle}</span>
+                  <p className="line-clamp-4 whitespace-pre-line text-[13px] leading-snug">{v.caption}</p>
+                </div>
+                <Button
+                  size="xs"
+                  variant={i === 0 ? 'default' : 'outline'}
+                  aria-label={`Use ${v.angle}`}
+                  onClick={() => use(v)}
+                >
+                  Use
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </PopoverContent>
     </Popover>
   )

@@ -27,8 +27,13 @@ const beforePosting = <A, R>(step: Effect.Effect<A, CallProblem, R>) =>
   step.pipe(Effect.mapError((p) => problem(p.message, { status: p.status, retryable: p.retryable, notRun: true })))
 
 /** A photo to post: its bytes for Facebook (uploaded straight), its public address for Instagram (Meta fetches it). */
-export type PostPhoto = { bytes: Uint8Array; type: string; url?: string }
+/** A photo to post; alt is its description for people who can't see it, sent where the app takes one. */
+export type PostPhoto = { bytes: Uint8Array; type: string; url?: string; alt?: string }
 export type Published = { externalId: string; url?: string }
+
+/** Instagram's alt text on an image container (1,000 characters at most). */
+const altOf = (photo: PostPhoto | undefined): { alt_text?: string } =>
+  photo?.alt ? { alt_text: photo.alt.slice(0, 1000) } : {}
 
 export interface PublishPlug {
   channel: PostChannel
@@ -89,6 +94,7 @@ export function facebookPage(account: Account): PublishPlug {
   const photoForm = (photo: PostPhoto, fields: Record<string, string>) => {
     const form = new FormData()
     for (const [k, v] of Object.entries(fields)) form.set(k, v)
+    if (photo.alt) form.set('alt_text_custom', photo.alt)
     form.set('source', new Blob([Uint8Array.from(photo.bytes)], { type: photo.type }), 'photo')
     return form
   }
@@ -203,7 +209,7 @@ export function instagramAccount(account: Account): PublishPlug {
             if (photos.length === 1)
               return (yield* call(
                 'Instagram',
-                g.post(`${ig}/media`, { image_url: photos[0]?.url as string, caption }),
+                g.post(`${ig}/media`, { image_url: photos[0]?.url as string, caption, ...altOf(photos[0]) }),
                 Id,
               )).id
             const children: string[] = []
@@ -211,7 +217,7 @@ export function instagramAccount(account: Account): PublishPlug {
               children.push(
                 (yield* call(
                   'Instagram',
-                  g.post(`${ig}/media`, { image_url: photo.url as string, is_carousel_item: 'true' }),
+                  g.post(`${ig}/media`, { image_url: photo.url as string, is_carousel_item: 'true', ...altOf(photo) }),
                   Id,
                 )).id,
               )

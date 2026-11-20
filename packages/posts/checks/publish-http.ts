@@ -87,6 +87,14 @@ check(
     calls[0]?.form?.get('source') instanceof Blob,
 )
 check('a photo post gives its post id, not the photo id', r.value?.externalId === '1001_78')
+check('no alt text is sent when the photo has none', !calls[0]?.form?.has('alt_text_custom'))
+
+given({ body: { id: '502', post_id: '1001_80' } }, { body: {} })
+await outcome(fb.publish({ caption: 'Blue set', photos: [{ ...photo(1), alt: 'Blue cotton kurta set on a hanger.' }] }))
+check(
+  'a photo’s alt text goes as alt_text_custom',
+  calls[0]?.form?.get('alt_text_custom') === 'Blue cotton kurta set on a hanger.',
+)
 
 given({ body: { id: '601' } }, { body: { id: '602' } }, { body: { id: '1001_79' } }, { body: {} })
 r = await outcome(fb.publish({ caption: 'Two looks', photos: [photo(1), photo(2)] }))
@@ -138,6 +146,16 @@ check(
     params(0).get('caption') === 'Dashain drop #kurta',
 )
 check('waits until the container is ready', calls[1]?.url.includes('/c1?fields=status_code') === true)
+check('no alt text when the photo has none', !params(0).has('alt_text'))
+
+given(
+  { body: { id: 'c1' } },
+  { body: { status_code: 'FINISHED' } },
+  { body: { id: 'm1' } },
+  { body: { permalink: 'https://www.instagram.com/p/abc/' } },
+)
+await outcome(ig.publish({ caption: 'x', photos: [{ ...photo(1), alt: 'Maroon kurta set.' }] }))
+check('a photo’s alt text goes on its container as alt_text', params(0).get('alt_text') === 'Maroon kurta set.')
 check(
   'then media_publish with the container',
   path(2) === '/v23.0/1001/media_publish' && params(2).get('creation_id') === 'c1',
@@ -157,7 +175,11 @@ given(
   { body: { id: 'm2' } },
   { body: {} },
 )
-r = await outcome(ig.publish({ caption: 'Two looks', photos: [photo(1), photo(2)] }))
+r = await outcome(ig.publish({ caption: 'Two looks', photos: [{ ...photo(1), alt: 'First look.' }, photo(2)] }))
+check(
+  'each carousel photo carries its own alt text',
+  params(0).get('alt_text') === 'First look.' && !params(1).has('alt_text'),
+)
 check(
   'carousel photos are marked is_carousel_item, without a caption',
   params(0).get('is_carousel_item') === 'true' && !params(0).has('caption'),

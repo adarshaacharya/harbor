@@ -45,6 +45,9 @@ export type PostAccount = {
   problem?: string
 }
 
+/** What a post photo shows, as the AI read it (facts the words may use), and its alt text for Instagram and Facebook. */
+export type PostPhotoNote = { seen: string; alt: string }
+
 export type Post = {
   id: string
   status: PostStatus
@@ -52,6 +55,8 @@ export type Post = {
   /** Words for one app in place of the shared caption. */
   captions: Partial<Record<PostChannel, string>>
   images: string[]
+  /** Keyed by photo path; a photo without one wasn't read yet. */
+  photoNotes: Record<string, PostPhotoNote>
   accountIds: string[]
   products: { id: string; name: string }[]
   scheduledAt: string | null

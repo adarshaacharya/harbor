@@ -483,6 +483,14 @@ export function declinedBecause(said?: string) {
 }
 
 /** A post as the composer saves it: `action` says whether it's a draft, scheduled for `scheduledAt`, or going out now. */
+/** What each post photo shows and its alt text, keyed by the photo's path (Instagram takes alt text up to 1,000). */
+export const postPhotoNotes = z
+  .record(
+    z.string().regex(UPLOAD_PATH),
+    z.object({ seen: z.string().trim().max(600), alt: z.string().trim().max(1000) }),
+  )
+  .default({})
+
 export const postBody = z.object({
   caption: z.string().trim().max(5000),
   captions: z
@@ -494,6 +502,7 @@ export const postBody = z.object({
     .partial()
     .default({}),
   images: z.array(z.string().regex(UPLOAD_PATH)).max(10),
+  photoNotes: postPhotoNotes,
   accountIds: z.array(z.string().uuid()).max(10),
   productIds: z.array(z.string().uuid()).max(20).default([]),
   scheduledAt: z.string().datetime({ offset: true }).nullable(),

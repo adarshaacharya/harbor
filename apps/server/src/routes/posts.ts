@@ -14,7 +14,7 @@ import {
   retryPost,
   savePost,
 } from '@omni/posts/service'
-import { INSIGHTS_RANGES, POST_CHANNELS, POST_REWRITE_MODES, postBody } from '@omni/shared'
+import { INSIGHTS_RANGES, POST_CHANNELS, POST_REWRITE_MODES, postBody, postPhotoNotes, UPLOAD_PATH } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -52,13 +52,14 @@ export function postRoutes({ db }: { db: Db }) {
         productIds: z.array(z.string().uuid()).max(10),
         channels: z.array(z.enum(POST_CHANNELS)).min(1),
         idea: z.string().trim().max(500).optional(),
-        hasPhotos: z.boolean().optional(),
+        images: z.array(z.string().regex(UPLOAD_PATH)).max(10).default([]),
+        photoNotes: postPhotoNotes,
       }),
     ),
     async (c) => {
       const input = c.req.valid('json')
-      if (!input.productIds.length && !input.idea)
-        return c.json({ error: 'Pick the products it shows, or write a line about it' }, 400)
+      if (!input.productIds.length && !input.idea && !input.images.length)
+        return c.json({ error: 'Add a photo, pick products or write a line about it' }, 400)
       const out = await writePostWords(db, input)
       return 'error' in out ? c.json(out, 422) : c.json(out)
     },

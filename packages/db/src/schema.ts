@@ -40,6 +40,7 @@ import type {
   PaymentMethodKind,
   PhotoProviderId,
   PostChannel,
+  PostPhotoNote,
   PostResult,
   PostStatus,
   QuietHours,
@@ -1905,6 +1906,8 @@ export const posts = pgTable(
     caption: text('caption').notNull().default(''),
     captions: jsonb('captions').$type<Partial<Record<PostChannel, string>>>().notNull().default({}),
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
+    /** What each photo shows, read by the AI, and its alt text the owner can edit; keyed by the photo's path. */
+    photoNotes: jsonb('photo_notes').$type<Record<string, PostPhotoNote>>().notNull().default({}),
     /**
      * The accounts it goes to: a Messenger inbox posts on its Page, an Instagram one on that account, a Telegram
      * channel (telegram_channels) in that channel.

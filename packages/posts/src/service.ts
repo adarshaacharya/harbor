@@ -153,6 +153,7 @@ async function toPosts(db: Db, rows: Row[]): Promise<Post[]> {
     caption: r.caption,
     captions: r.captions,
     images: r.images,
+    photoNotes: r.photoNotes,
     accountIds: r.accountIds,
     products: r.productIds.flatMap((id) => named.filter((p) => p.id === id)),
     scheduledAt: r.scheduledAt?.toISOString() ?? null,
@@ -197,6 +198,8 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
     caption: body.caption,
     captions: body.captions,
     images: body.images,
+    // Only the photos the post still has.
+    photoNotes: Object.fromEntries(Object.entries(body.photoNotes).filter(([path]) => body.images.includes(path))),
     accountIds: body.accountIds,
     productIds: body.productIds,
   }
@@ -362,11 +365,12 @@ async function metaPlug(db: Db, inboxId: string): Promise<PublishPlug | null> {
   return channel === 'facebook' ? facebookPage(account) : instagramAccount(account)
 }
 
-const photosOf = (paths: string[]): Promise<PostPhoto[]> =>
+const photosOf = (paths: string[], notes: Row['photoNotes']): Promise<PostPhoto[]> =>
   Promise.all(
     paths.map(async (path) => {
       const { bytes, mimeType } = await readUpload(path)
-      return { bytes, type: mimeType, url: publicLink(path) }
+      const alt = notes[path]?.alt.trim()
+      return { bytes, type: mimeType, url: publicLink(path), ...(alt ? { alt } : {}) }
     }),
   )
 
@@ -376,7 +380,7 @@ const photosOf = (paths: string[]): Promise<PostPhoto[]> =>
  */
 async function publishPost(db: Db, row: Row) {
   const results: PostResult[] = [...row.results]
-  const photos = await photosOf(row.images).catch(() => null)
+  const photos = await photosOf(row.images, row.photoNotes).catch(() => null)
   for (const accountId of row.accountIds) {
     const done = results.find((r) => r.accountId === accountId && r.externalId)
     if (done) continue
