@@ -49,6 +49,12 @@ const ROWS: Row[] = [
   },
   { key: 'photos', title: 'Sending product photos', desc: 'Photos from your catalogue.', modes: ['auto', 'never'] },
   {
+    key: 'bookings',
+    title: 'Bookings',
+    desc: 'Booking, moving and cancelling a customer’s own appointments, at open times only.',
+    modes: ['auto', 'never'],
+  },
+  {
     key: 'orderChanges',
     title: 'Confirming and cancelling orders',
     desc: 'Following your Orders skill. Marking orders paid is always yours.',

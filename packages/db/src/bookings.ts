@@ -1,5 +1,5 @@
 import { type BookingItem, type BookingStatus, openSlots } from '@omni/shared'
-import { and, asc, eq, gt, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, isNotNull, lt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { getWorkspace } from './routing.ts'
 import { bookings, contacts, products } from './schema.ts'
@@ -160,4 +160,14 @@ export async function updateBooking(
     const [row] = await tx.update(bookings).set(set).where(eq(bookings.id, id)).returning()
     return row ?? current
   })
+}
+
+/** Whether the shop has a service customers can book (an active product with a booking length). */
+export async function hasServices(db: Db) {
+  const [row] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(and(isNotNull(products.durationMinutes), eq(products.active, true)))
+    .limit(1)
+  return Boolean(row)
 }

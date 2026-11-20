@@ -24,6 +24,7 @@ import {
   getDb,
   getPermissions,
   getWorkspace,
+  hasServices,
   knowledgeForPrompt,
   labels,
   notesForAi,
@@ -32,6 +33,7 @@ import {
   workspaceSettings,
 } from '@omni/db'
 import { type AiTone, shopStatus } from '@omni/shared'
+import { bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
 import { DEFAULT_FOLLOW_UP_RULE, DEFAULT_HANDOVER_RULE } from '../default-rules.ts'
@@ -233,6 +235,8 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange) {
  * chats this kept accuracy and cut input tokens by about a tenth against showing every tool. Tools the AI
  * permissions set to "never" can't be found.
  */
+const BOOKING_TOOL_IDS = new Set<string>(Object.values(bookingTools).map((t) => t.id))
+
 const toolSearch = new ToolSearchProcessor({
   tools: {
     sendPaymentLinkTool,
@@ -246,6 +250,7 @@ const toolSearch = new ToolSearchProcessor({
     notifyWhenCheaperTool,
     goalDoneTool,
     storeCheckoutTool,
+    ...bookingTools,
   },
   search: { topK: 3, autoLoad: true },
   filter: async ({ toolName }) => {
@@ -256,6 +261,8 @@ const toolSearch = new ToolSearchProcessor({
     if (toolName === storeCheckoutTool.id) {
       return (await getPermissions(db)).paymentLinks === 'auto' && (await hasOnlineStore(db, 'checkout'))
     }
+    // Booking only for a shop with a service to book, and when the owner lets the AI book.
+    if (BOOKING_TOOL_IDS.has(toolName)) return (await getPermissions(db)).bookings === 'auto' && (await hasServices(db))
     return true
   },
 })

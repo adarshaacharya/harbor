@@ -3976,6 +3976,8 @@ export type AiPermissions = {
   returns: PermissionMode
   /** The Sales agent confirming or cancelling a customer's order (ask = a teammate approves each). Marking paid is never the AI's. */
   orderChanges: PermissionMode
+  /** The Sales agent booking, moving and cancelling a customer's own appointments at open times. */
+  bookings: 'auto' | 'never'
   guardrails: Guardrails
 }
 
@@ -4015,6 +4017,7 @@ export const DEFAULT_PERMISSIONS: AiPermissions = {
   photos: 'auto',
   returns: 'ask',
   orderChanges: 'ask',
+  bookings: 'auto',
   guardrails: DEFAULT_GUARDRAILS,
 }
 
@@ -4027,6 +4030,7 @@ export const aiPermissionsBody = z.object({
   photos: z.enum(['auto', 'never']),
   returns: mode.default('ask'),
   orderChanges: mode.default('ask'),
+  bookings: z.enum(['auto', 'never']).default('auto'),
   guardrails: z.object({
     prices: z.boolean(),
     promises: z.boolean(),
