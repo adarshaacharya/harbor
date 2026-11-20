@@ -44,7 +44,19 @@ export type TodayItem = {
   action: TodayAction
   /** Somewhere to read more (the chat, the order). */
   href: string | null
+  /**
+   * Why it must be decided on its own rather than in a group approve (money, high risk, a blocked card, a draft
+   * with an empty value); null when it can go with others of its kind. Only items with a one-tap action group at all.
+   */
+  heldFromGroup: string | null
 }
+
+/** Drafts and messages that still hold a blank to fill ("Hi {name}"), which never go out in a group. */
+export const hasEmptyValue = (text: string | null | undefined) => !text?.trim() || /\{[\w .-]*\}/.test(text)
+
+/** Whether an item can be ticked for a group approve: a one-tap action and nothing holding it back. */
+export const groupable = (item: TodayItem) =>
+  item.heldFromGroup === null && ['approve', 'confirm_order', 'approve_post'].includes(item.action.do)
 
 export type TodayNumber = { key: string; label: string; value: string; note: string | null }
 

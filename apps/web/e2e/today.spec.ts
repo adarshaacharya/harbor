@@ -40,3 +40,34 @@ test('the inbox calls chats the AI handed over "Handed over"; only Today says Ne
   await page.goto('/inbox')
   await expect(page.getByRole('tab', { name: /Handed over/ }).first()).toBeVisible()
 })
+
+test('group approve waits five seconds, Undo stops it, and then each one runs on its own', async ({ page }) => {
+  const confirmed: string[] = []
+  await page.route('**/api/orders/*/confirm', (route) => {
+    confirmed.push(route.request().url())
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/today')
+  await page.getByRole('button', { name: /^\d+ orders$/ }).click()
+  const group = page.getByRole('region', { name: 'Group approve' })
+  await expect(group.getByRole('checkbox', { name: /Select Confirm order/ }).first()).toBeChecked()
+  await page.screenshot({ path: test.info().outputPath('group.png') })
+
+  // Undo inside the five seconds: nothing reaches the server.
+  await group.getByRole('button', { name: /^Approve \d+ orders$/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Nothing done yet.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.waitForTimeout(5500)
+  expect(confirmed).toHaveLength(0)
+
+  // Untick one, approve the rest, and let the five seconds run out.
+  await group
+    .getByRole('checkbox', { name: /Select Confirm order/ })
+    .first()
+    .uncheck()
+  const button = group.getByRole('button', { name: /^Approve \d+ orders$/ })
+  const count = Number((await button.textContent())?.match(/\d+/)?.[0])
+  await button.click()
+  await expect(page.getByText(`${count} orders done`)).toBeVisible({ timeout: 10_000 })
+  expect(confirmed).toHaveLength(count)
+})

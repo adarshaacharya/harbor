@@ -4,6 +4,8 @@ import {
   type ApprovalKind,
   type AskRisk,
   formatMoney,
+  hasEmptyValue,
+  MONEY_APPROVALS,
   type TodayAction,
   type TodayData,
   type TodayItem,
@@ -38,9 +40,9 @@ const APPROVE: Record<ApprovalKind, string> = {
   payment_check: 'Money arrived',
   return: 'Accept return',
   order_change: 'Approve',
-  nudge: 'Open chat',
+  nudge: 'Send',
   custom_action: 'Do it',
-  reply: 'Open chat',
+  reply: 'Send',
   change: 'Approve',
   question: 'Answer',
 }
@@ -49,6 +51,7 @@ type AskRow = {
   id: string
   kind: ApprovalKind
   summary: string
+  text: string | null
   card: ApprovalCard | null
   risk: AskRisk
   expires_at: string | null
@@ -95,25 +98,28 @@ function askItem(a: AskRow): TodayItem {
     }[a.kind]
   const chat = a.conversation_id ? `/inbox/${a.conversation_id}` : null
   const kind: TodayKind = a.kind === 'change' && a.risk === 'high' ? 'money' : ASK_KIND[a.kind]
+  const draft = a.kind === 'reply' || a.kind === 'nudge'
   const action: TodayAction =
     a.kind === 'question'
       ? { do: 'answer', askId: a.id, label: 'Answer', options: a.card?.notes ?? [] }
-      : (a.kind === 'reply' || a.kind === 'nudge') && chat
+      : draft && hasEmptyValue(a.text) && chat
         ? { do: 'open', href: chat, label: 'Open chat' }
         : {
             do: 'approve',
             askId: a.id,
             label: a.kind === 'refund' && money ? `Refund ${money}` : APPROVE[a.kind],
           }
-  const detail = a.card?.rows?.[0]
-    ? `${a.card.rows[0].name}: ${a.card.rows[0].from ? `${a.card.rows[0].from} → ` : ''}${a.card.rows[0].to}${
-        (a.card.rows.length ?? 0) > 1 ? ` and ${a.card.rows.length - 1} more` : ''
-      }`
-    : a.card?.notes?.[0] && a.kind !== 'question'
-      ? a.card.notes[0]
-      : title === a.summary
-        ? null
-        : a.summary
+  const detail = draft
+    ? a.text
+    : a.card?.rows?.[0]
+      ? `${a.card.rows[0].name}: ${a.card.rows[0].from ? `${a.card.rows[0].from} → ` : ''}${a.card.rows[0].to}${
+          (a.card.rows.length ?? 0) > 1 ? ` and ${a.card.rows.length - 1} more` : ''
+        }`
+      : a.card?.notes?.[0] && a.kind !== 'question'
+        ? a.card.notes[0]
+        : title === a.summary
+          ? null
+          : a.summary
   return {
     id: `ask:${a.id}`,
     kind,
@@ -127,7 +133,17 @@ function askItem(a: AskRow): TodayItem {
     since: isoNow(a.created_at),
     action,
     href: chat ?? `/approve/${a.id}`,
+    heldFromGroup: heldFromGroup(a, draft),
   }
+}
+
+/** Why an ask is decided on its own, never in a group approve; null when it can go with others of its kind. */
+function heldFromGroup(a: AskRow, draft: boolean): string | null {
+  if ((MONEY_APPROVALS as readonly string[]).includes(a.kind)) return 'Money: approve alone'
+  if (a.risk === 'high') return 'High risk: approve alone'
+  if (a.card?.blocked) return 'Can’t be approved as it is'
+  if (draft && hasEmptyValue(a.text)) return 'Has a blank to fill'
+  return null
 }
 
 const RISK_ORDER: Record<AskRisk, number> = { high: 0, medium: 1, low: 2 }
@@ -152,7 +168,7 @@ export function todayRoutes({ db }: { db: Db }) {
     const { currency } = await getWorkspace(db)
     const [asks, questions, posts, orders, handed] = await Promise.all([
       db.execute<AskRow>(sql`
-        select a.id, a.kind, a.summary, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
+        select a.id, a.kind, a.summary, a.text, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
           ct.name, o.total::float as total, o.currency, o.number
         from approvals a
         left join conversations c on c.id = a.conversation_id
@@ -211,6 +227,7 @@ export function todayRoutes({ db }: { db: Db }) {
           dueAt: null,
           since: isoNow(q.created_at),
           action: { do: 'open', href: `/inbox/${q.conversation_id}`, label: 'Answer' },
+          heldFromGroup: null,
           href: `/inbox/${q.conversation_id}`,
         }),
       ),
@@ -227,6 +244,7 @@ export function todayRoutes({ db }: { db: Db }) {
           dueAt: iso(p.scheduled_at),
           since: isoNow(p.created_at),
           action: { do: 'approve_post', postId: p.id, label: 'Approve' },
+          heldFromGroup: null,
           href: '/posts',
         }),
       ),
@@ -243,6 +261,7 @@ export function todayRoutes({ db }: { db: Db }) {
           dueAt: null,
           since: isoNow(o.created_at),
           action: { do: 'confirm_order', orderId: o.id, label: 'Confirm' },
+          heldFromGroup: null,
           href: `/orders?order=${o.number}`,
         }),
       ),
@@ -259,6 +278,7 @@ export function todayRoutes({ db }: { db: Db }) {
           dueAt: null,
           since: isoNow(h.at),
           action: { do: 'open', href: `/inbox/${h.conversation_id}`, label: 'Open chat' },
+          heldFromGroup: null,
           href: `/inbox/${h.conversation_id}`,
         }),
       ),

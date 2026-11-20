@@ -9,8 +9,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
-import { approvePost, decideApproval, todayQuery, updateOrderStatus } from '@/lib/api'
+import { todayQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { runTodayAction } from './act'
+import { GroupApprove, GroupChips } from './group-approve'
 
 /** How many items show before "N more": the few that matter most today. */
 const TOP = 5
@@ -99,13 +101,19 @@ function due(item: TodayItem) {
 
 function Needs({ items }: { items: TodayItem[] }) {
   const [all, setAll] = useState(false)
+  const [group, setGroup] = useState<TodayKind | null>(null)
   const shown = all ? items : items.slice(0, TOP)
   return (
     <section aria-labelledby="needs-you" className="flex flex-col gap-2">
-      <h2 id="needs-you" className="text-[11px] font-semibold tracking-[0.04em] text-primary uppercase">
-        Needs you · {items.length}
-      </h2>
-      {items.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="needs-you" className="text-[11px] font-semibold tracking-[0.04em] text-primary uppercase">
+          Needs you · {items.length}
+        </h2>
+        {!group && <GroupChips items={items} onPick={setGroup} />}
+      </div>
+      {group ? (
+        <GroupApprove kind={group} items={items} onClose={() => setGroup(null)} />
+      ) : items.length === 0 ? (
         <p className="rounded-lg border px-3.5 py-3 text-muted-foreground">Nothing waits for you right now.</p>
       ) : (
         <ol className="flex flex-col gap-1.5">
@@ -114,7 +122,7 @@ function Needs({ items }: { items: TodayItem[] }) {
           ))}
         </ol>
       )}
-      {!all && items.length > TOP && (
+      {!group && !all && items.length > TOP && (
         <button
           type="button"
           onClick={() => setAll(true)}
@@ -132,20 +140,7 @@ function Row({ item }: { item: TodayItem }) {
   const navigate = useNavigate()
   const chip = CHIP[item.kind]
   const act = useMutation({
-    mutationFn: async (answer?: string) => {
-      const a = item.action
-      if (a.do === 'approve') return (await decideApproval(a.askId, true)).done
-      if (a.do === 'answer') return (await decideApproval(a.askId, true, answer)).done
-      if (a.do === 'confirm_order') {
-        await updateOrderStatus(a.orderId, 'confirm', {})
-        return 'Order confirmed'
-      }
-      if (a.do === 'approve_post') {
-        await approvePost(a.postId)
-        return 'Post approved'
-      }
-      return ''
-    },
+    mutationFn: (answer?: string) => runTodayAction(item, answer),
     onSuccess: (done) => {
       if (done) toast.success(done)
       void queryClient.invalidateQueries({ queryKey: todayQuery.queryKey })
