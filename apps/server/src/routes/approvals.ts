@@ -1,8 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
 import { ApprovalError, decideAsk } from '@omni/ai'
 import {
-  addAllowRule,
   aiSettings,
+  allowFromAsk,
+  allowOptionsOf,
   and,
   approvals,
   contacts,
@@ -16,35 +17,16 @@ import {
   listAllowRules,
   messages,
   removeAllowRules,
+  toApprovalItem,
   users,
+  withRequesters,
 } from '@omni/db'
-import {
-  type ApprovalDetail,
-  type ApprovalItem,
-  aiPermissionsBody,
-  allowRuleBody,
-  alwaysAllowKeyOf,
-  approveBody,
-  CHAT_ALLOW_MS,
-  permissionModeBody,
-} from '@omni/shared'
+import { type ApprovalDetail, aiPermissionsBody, allowChoice, approveBody, permissionModeBody } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can, forbidden } from '../authorize.ts'
-
-const toItem = (a: typeof approvals.$inferSelect): ApprovalItem => ({
-  id: a.id,
-  kind: a.kind,
-  conversationId: a.conversationId,
-  summary: a.summary,
-  text: a.text,
-  photos: a.photos,
-  status: a.status,
-  hasTrace: Boolean(a.aiTraceId),
-  createdAt: a.createdAt.toISOString(),
-})
 
 /** What the AI may do alone, and the drafts and actions waiting for a teammate's OK. */
 export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
@@ -76,7 +58,7 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       )
       .orderBy(desc(approvals.createdAt))
       .limit(100)
-    return c.json(rows.map(toItem))
+    return c.json(await withRequesters(db, rows))
   })
 
   // The owner's wider yeses still in force (before '/:id', which would take 'rules' as an id).
@@ -104,8 +86,9 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
           )
           .orderBy(desc(messages.createdAt))
           .limit(1)
+    const [item] = await withRequesters(db, [row.a])
     return c.json({
-      ...toItem(row.a),
+      ...(item ?? toApprovalItem(row.a, null)),
       contactName: row.contactName,
       channel: row.channel,
       lastMessage: last?.content ?? null,
@@ -115,52 +98,45 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   const decide = (approve: boolean) => async (c: Context<AuthEnv>) => {
     if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
-    // Approving can carry an edited draft; declining, a reason (a declined return tells the customer why).
+    // Approving can carry an edited draft and a wider yes; declining, a reason (a declined return tells the customer).
     const body = approveBody.parse(await c.req.json().catch(() => ({})))
+    const user = c.get('user')
+    const id = c.req.param('id') ?? ''
+    const allow = approve ? body.allow : undefined
+    if (allow && !c.get('ability').can('update', 'Workspace'))
+      return c.json({ error: 'Only owners and admins can stop it asking' }, 403)
+    const [ask] = allow ? await db.select().from(approvals).where(eq(approvals.id, id)) : []
+    const options = ask && allowOptionsOf(ask)
+    if (allow && !(options && (allow.scope === 'agent' || options.chat)))
+      return c.json({ error: 'This one always asks you' }, 400)
     try {
-      const user = c.get('user')
       const done = await decideAsk(
         db,
         boss,
-        c.req.param('id') ?? '',
+        id,
         { id: user.id, name: user.name, role: user.role, money: c.get('ability').can('manage', 'Money') },
         { approve, text: body.text },
       )
-      return c.json({ ok: true, done })
+      const rule = ask && allow ? await allowFromAsk(db, ask, allow, user.id) : null
+      return c.json({ ok: true, done, ruleId: rule?.id ?? null })
     } catch (err) {
       if (err instanceof ApprovalError) return c.json({ error: err.message }, 409)
       throw err
     }
   }
   app.post('/:id/approve', decide(true))
-  // Approves it and lets the sales agent do this kind on its own for 30 days (a rule, shown on AI permissions, with
-  // Undo). Never for money.
-  app.post('/:id/always-allow', can('update', 'Workspace'), async (c) => {
-    const [row] = await db
-      .select({ kind: approvals.kind })
-      .from(approvals)
-      .where(eq(approvals.id, c.req.param('id')))
-    const key = row && alwaysAllowKeyOf(row.kind)
-    if (!key) return c.json({ error: 'This one always asks you' }, 400)
-    const res = await decide(true)(c)
-    if (!res.ok) return res
-    const rule = await addAllowRule(db, {
-      action: key,
-      scope: 'agent',
-      scopeId: 'sales',
-      until: new Date(Date.now() + 30 * 24 * 60 * 60_000),
-      userId: c.get('user').id,
-    })
-    const { done } = (await res.json()) as { done: string }
-    return c.json({ ok: true, done, key, ruleId: rule.id })
-  })
-
   // The owner's wider yeses: listed on AI permissions, added from a card's menu, removed any time.
-  app.post('/rules', can('update', 'Workspace'), zValidator('json', allowRuleBody), async (c) => {
-    const body = c.req.valid('json')
-    const until = new Date(Date.now() + (body.scope === 'chat' ? CHAT_ALLOW_MS : (body.days ?? 30) * 24 * 60 * 60_000))
+  // A wider yes picked on an assistant card, which the chat itself approves: saved from the ask its tool call wrote.
+  app.post('/tool-call/:toolCallId/allow', can('update', 'Workspace'), zValidator('json', allowChoice), async (c) => {
+    const [ask] = await db
+      .select()
+      .from(approvals)
+      .where(and(eq(approvals.toolCallId, c.req.param('toolCallId')), eq(approvals.status, 'pending')))
+      .limit(1)
+    if (!ask) return c.json({ error: 'This one was already answered' }, 409)
     try {
-      return c.json(await addAllowRule(db, { ...body, until, userId: c.get('user').id }))
+      const rule = await allowFromAsk(db, ask, c.req.valid('json'), c.get('user').id)
+      return c.json({ ok: true, ruleId: rule.id })
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Not allowed' }, 400)
     }

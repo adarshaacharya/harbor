@@ -4,9 +4,8 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Check } from 'lucide-react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAbility } from '@/hooks/use-ability'
 import { approvalQuery } from '@/lib/api'
-import { ApprovalCard } from './approval-bar'
+import { ChatAskCard } from './approval-bar'
 
 const CHANNEL: Record<Channel, string> = {
   whatsapp: 'WhatsApp',
@@ -31,7 +30,6 @@ const DECIDED: Record<ApprovalStatus, string> = {
  */
 export function ApprovePage({ approvalId }: { approvalId: string }) {
   const { data: item, isPending, error } = useQuery(approvalQuery(approvalId))
-  const canDecide = useAbility().can('update', 'Conversation')
 
   if (isPending) return <Skeleton className="m-4 h-64 max-w-lg rounded-xl" />
   if (error || !item)
@@ -66,7 +64,7 @@ export function ApprovePage({ approvalId }: { approvalId: string }) {
           </Bubble>
         )}
         {item.status === 'pending' ? (
-          <ApprovalCard item={item} conversationId={item.conversationId} canDecide={canDecide} />
+          <ChatAskCard item={item} />
         ) : (
           <div className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-muted-foreground">
             <Check className="size-3.5" />

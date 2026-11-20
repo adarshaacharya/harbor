@@ -7,11 +7,12 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { StatusPill } from '@/components/agents/status-pill'
+import { AskCard, CardBody } from '@/components/ask-card'
 import { Rich } from '@/components/rich-text'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAgents } from '@/features/agents/use-agents'
-import { Answers, Card } from '@/features/assistant/approvals'
+import { Answers } from '@/features/assistant/approvals'
 import { TOOL_LABEL } from '@/features/assistant/assistant-sheet'
 import { SharedFile } from '@/features/assistant/files'
 import { STEP_WORDS } from '@/features/assistant/jobs'
@@ -381,17 +382,24 @@ function TaskDetail({
           {task.status === 'needs' &&
             (task.approval && task.jobId ? (
               // A specialist's change, answered here: the task carries on (or hears what to change).
-              <div className="flex flex-col gap-2.5 rounded-xl border border-warning/40 bg-card p-3.5">
-                <Card card={task.approval} />
-                <Answers
-                  id={task.jobId}
-                  onAnswer={({ approved, reason }) =>
-                    void answerTask(task.jobId ?? '', { approved, reason })
-                      .then(() => queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey }))
-                      .catch(() => toast.error('That change no longer waits. Refresh the page.'))
-                  }
-                />
-              </div>
+              <AskCard
+                risk={task.approval.risk}
+                undo={task.approval.undo}
+                title={task.approval.title}
+                from={task.from.label}
+                state={task.approval.blocked ? { is: 'blocked', why: task.approval.blocked } : undefined}
+                actions={
+                  <Answers
+                    onAnswer={({ approved, reason }) =>
+                      void answerTask(task.jobId ?? '', { approved, reason })
+                        .then(() => queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey }))
+                        .catch(() => toast.error('That change no longer waits. Refresh the page.'))
+                    }
+                  />
+                }
+              >
+                <CardBody card={task.approval} />
+              </AskCard>
             ) : (
               <div className="flex flex-col gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5">
                 {/* A routine's report says what's waiting and links where to act (the order, the chat). */}

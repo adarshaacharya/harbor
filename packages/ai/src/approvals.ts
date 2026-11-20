@@ -24,6 +24,7 @@ import {
   type Queue,
   sendAiMessage,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
 import { formatMoney, MONEY_APPROVALS, type OwnerAnswerJob, type ProductCard, QUEUES } from '@omni/shared'
@@ -122,9 +123,11 @@ export async function decideApproval(
     await db.update(approvals).set({ status: 'approved' }).where(eq(approvals.id, item.id))
     return done
   } catch (err) {
+    // The card shows why it failed; an unexpected error is logged and told plainly, never as a server error.
+    if (!(err instanceof ApprovalError)) log.error(`[approvals] ${item.id} failed`, err)
     const why = err instanceof ApprovalError ? err.message : 'Something went wrong, so it wasn’t done'
     await db.update(approvals).set({ status: 'failed', error: why }).where(eq(approvals.id, item.id))
-    throw err
+    throw err instanceof ApprovalError ? err : new ApprovalError(why, { cause: err })
   }
 }
 
@@ -291,10 +294,8 @@ async function applyApproval(
   }
 
   // A custom action: run it now, then the AI tells the customer the outcome in its own words.
-  const [tool] = await db
-    .select()
-    .from(aiTools)
-    .where(eq(aiTools.id, String(item.payload.toolId)))
+  const toolId = item.payload.toolId
+  const [tool] = typeof toolId === 'string' ? await db.select().from(aiTools).where(eq(aiTools.id, toolId)) : []
   if (!tool) throw new ApprovalError('That tool no longer exists')
   const input = (item.payload.input ?? {}) as Record<string, unknown>
   const [chat] = await db

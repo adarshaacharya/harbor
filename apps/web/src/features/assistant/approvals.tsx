@@ -1,18 +1,14 @@
-import { type ApprovalCard, type ConnectorItem, declinedBecause } from '@omni/shared'
+import { type ApprovalCard, type ConnectorItem, declinedBecause, MONEY_ALLOW_ACTIONS } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
-import { useState } from 'react'
 import { toast } from 'sonner'
+import { ApproveMenu, AskCard, CardBody, DeclineButton, PageLink, toastAllowed } from '@/components/ask-card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useAbility } from '@/hooks/use-ability'
-import { changeConnector, connectorsQuery } from '@/lib/api'
+import { allowToolCall, changeConnector, connectorsQuery } from '@/lib/api'
 import { isToolPart, toolName } from './chat-parts'
 
 type Answer = { id: string; approved: boolean; reason?: string }
-
-const SHOWN_ROWS = 30
-const LONG_VALUE = 32
 
 /** Tool calls waiting for the owner's OK in this message, each as a card with Approve and Decline. */
 export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAnswer: (answer: Answer) => void }) {
@@ -27,15 +23,24 @@ export function ToolApprovals({ message, onAnswer }: { message: UIMessage; onAns
     <div className="flex flex-col gap-2">
       {waiting.map((part) => {
         const { name, input } = asked(message, part)
-        return (
-          <div key={part.approval.id} className="flex flex-col gap-2.5 rounded-xl border bg-card p-3">
-            {isCard(input) ? <Card card={input} /> : <ConnectorCall name={name} input={input} />}
-            <Answers
-              id={part.approval.id}
-              onAnswer={onAnswer}
-              allowable={isCard(input) ? undefined : allowableTool(connectors, name)}
+        if (!isCard(input))
+          return (
+            <ConnectorCall
+              key={part.approval.id}
+              name={name}
+              input={input}
+              allowable={allowableTool(connectors, name)}
+              onAnswer={(a) => onAnswer({ id: part.approval.id, ...a })}
             />
-          </div>
+          )
+        return (
+          <ChangeCard
+            key={part.approval.id}
+            card={input}
+            tool={name}
+            toolCallId={part.toolCallId}
+            onAnswer={(a) => onAnswer({ id: part.approval.id, ...a })}
+          />
         )
       })}
     </div>
@@ -62,77 +67,61 @@ function asked(message: UIMessage, part: Waiting): { name: string; input: unknow
 const isCard = (input: unknown): input is ApprovalCard =>
   typeof input === 'object' && input !== null && typeof (input as ApprovalCard).title === 'string'
 
-/** What will happen: a title, photos, short notes, and each change old → new; a plan lists its changes in order. */
-export function Card({ card }: { card: ApprovalCard }) {
-  const rows = card.rows ?? []
+/** A change the assistant asked to make, on the shared card; its Approve menu can widen the yes for this chat. */
+function ChangeCard({
+  card,
+  tool,
+  toolCallId,
+  onAnswer,
+}: {
+  card: ApprovalCard
+  tool: string
+  toolCallId: string
+  onAnswer: (a: { approved: boolean; reason?: string }) => void
+}) {
+  const queryClient = useQueryClient()
+  const money = MONEY_ALLOW_ACTIONS.includes(tool)
+  const plan = Boolean(card.steps?.length)
+  // The chat approves the card itself; a wider yes is saved first from the ask its tool call wrote.
+  const widen = useMutation({
+    mutationFn: (choice: Parameters<typeof allowToolCall>[1]) => allowToolCall(toolCallId, choice),
+    onSuccess: (r, choice) => toastAllowed(queryClient, 'Approved', choice, r.ruleId),
+    onError: (err) => toast.error(`Approved, but it will still ask: ${err.message}`),
+    onSettled: () => onAnswer({ approved: true }),
+  })
   return (
-    <>
-      <p className="text-[13px] font-medium text-foreground">
-        <PageLink href={card.link}>{card.title}</PageLink>
-      </p>
-      {card.steps?.length ? (
-        <ol className="flex max-h-80 flex-col gap-2.5 overflow-y-auto">
-          {card.steps.map((step, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: steps run in this order
-            <li key={i} className="flex gap-2">
-              <span className="w-4 shrink-0 text-[13px] text-muted-foreground tabular-nums">{i + 1}</span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <Card card={{ ...step, title: step.title.replace(/\?$/, '') }} />
-              </div>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {card.images?.length ? (
-        <div className="flex gap-1.5 overflow-x-auto">
-          {card.images.map((src) => (
-            <img key={src} src={src} alt="" className="size-16 shrink-0 rounded-md bg-muted object-cover" />
-          ))}
+    <AskCard
+      kind={money ? 'Money' : undefined}
+      risk={card.risk}
+      undo={card.undo}
+      title={<PageLink href={card.link}>{card.title}</PageLink>}
+      state={card.blocked ? { is: 'blocked', why: card.blocked } : undefined}
+    >
+      <CardBody card={card} />
+      {!card.blocked && (
+        <div className="flex flex-wrap gap-2">
+          <ApproveMenu
+            allow={money || plan || card.risk === 'high' ? null : { chat: true, agent: 'assistant' }}
+            disabled={widen.isPending}
+            onApprove={(choice) => (choice ? widen.mutate(choice) : onAnswer({ approved: true }))}
+          />
+          <DeclineButton onDecline={(reason) => onAnswer({ approved: false, reason: declinedBecause(reason) })} />
         </div>
-      ) : null}
-      {card.notes?.map((note) => (
-        <p key={note} className="text-[13px] whitespace-pre-line text-muted-foreground">
-          {note}
-        </p>
-      ))}
-      {rows.length > 0 && (
-        <ul className="max-h-64 divide-y overflow-y-auto text-[13px]">
-          {rows.slice(0, SHOWN_ROWS).map((r) =>
-            // Words (an intro, a list of products) go under their label; numbers stay on the same line.
-            r.to.length > LONG_VALUE || (r.from?.length ?? 0) > LONG_VALUE ? (
-              <li key={r.name} className="flex flex-col gap-0.5 py-1.5">
-                <span className="text-xs text-muted-foreground">
-                  <PageLink href={r.link}>{r.name}</PageLink>
-                </span>
-                {r.from && <span className="text-muted-foreground line-through">{r.from}</span>}
-                <span className="text-foreground">{r.to}</span>
-              </li>
-            ) : (
-              <li key={r.name} className="flex items-baseline gap-2 py-1.5">
-                <span className="min-w-0 flex-1 truncate">
-                  <PageLink href={r.link}>{r.name}</PageLink>
-                </span>
-                {r.from && <span className="text-muted-foreground tabular-nums line-through">{r.from}</span>}
-                <span className="font-medium tabular-nums">{r.to}</span>
-              </li>
-            ),
-          )}
-          {rows.length > SHOWN_ROWS && (
-            <li className="py-1.5 text-muted-foreground">and {rows.length - SHOWN_ROWS} more</li>
-          )}
-        </ul>
       )}
-    </>
+    </AskCard>
   )
 }
 
-/** Opens the page in a new tab, so the card stays here while the owner looks. */
-function PageLink({ href, children }: { href?: string; children: React.ReactNode }) {
-  if (!href) return children
+/**
+ * Approve or Decline (with a note the agent reads) for a change answered somewhere other than its chat, like a
+ * specialist's task.
+ */
+export function Answers({ onAnswer }: { onAnswer: (a: { approved: boolean; reason?: string }) => void }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
-      {children}
-    </a>
+    <div className="flex flex-wrap gap-2">
+      <ApproveMenu allow={null} onApprove={() => onAnswer({ approved: true })} />
+      <DeclineButton onDecline={(reason) => onAnswer({ approved: false, reason: declinedBecause(reason) })} />
+    </div>
   )
 }
 
@@ -148,21 +137,23 @@ function allowableTool(connectors: ConnectorItem[], key: string): Allowable | un
 }
 
 /**
- * Approve, or Decline with an optional note the agent reads ("price is 2000"). A connected service's tool also gets
- * Always allow: approved, and set to Auto on the connector, with Undo.
+ * A connected app's action on "Ask me": what it wants to do, with what it would send. Always allow sets the tool to
+ * Auto on the connector, with Undo.
  */
-export function Answers({
-  id,
-  onAnswer,
+function ConnectorCall({
+  name,
+  input,
   allowable,
+  onAnswer,
 }: {
-  id: string
-  onAnswer: (a: Answer) => void
+  name: string
+  input: unknown
   allowable?: Allowable
+  onAnswer: (a: { approved: boolean; reason?: string }) => void
 }) {
   const queryClient = useQueryClient()
-  const [declining, setDeclining] = useState(false)
-  const [reason, setReason] = useState('')
+  const [connector, ...rest] = name.split('_')
+  const shown = JSON.stringify(input ?? {}, null, 1)
   const setMode = (a: Allowable, mode: 'auto' | 'ask') =>
     changeConnector(a.connector.id, { modes: { [a.tool]: mode } }).then(() =>
       queryClient.invalidateQueries({ queryKey: ['connectors'] }),
@@ -170,7 +161,7 @@ export function Answers({
   const allow = useMutation({
     mutationFn: (a: Allowable) => setMode(a, 'auto'),
     onSuccess: (_, a) => {
-      onAnswer({ id, approved: true })
+      onAnswer({ approved: true })
       toast.success(`${a.connector.name} now does this on its own`, {
         action: {
           label: 'Undo',
@@ -184,65 +175,28 @@ export function Answers({
     },
     onError: (err) => toast.error(err.message),
   })
-  if (declining) {
-    return (
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onAnswer({ id, approved: false, reason: declinedBecause(reason) })
-        }}
-      >
-        <Input
-          autoFocus
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="What to change (optional)"
-          className="h-8 text-[13px]"
-        />
-        <Button size="sm" type="submit" variant="secondary">
-          Decline
-        </Button>
-      </form>
-    )
-  }
   return (
-    <div className="flex gap-2">
-      <Button size="sm" disabled={allow.isPending} onClick={() => onAnswer({ id, approved: true })}>
-        Approve
-      </Button>
-      {allowable && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={allow.isPending}
-          title="Approve, and stop asking for this"
-          onClick={() => allow.mutate(allowable)}
-        >
-          Always allow
-        </Button>
-      )}
-      <Button size="sm" variant="ghost" disabled={allow.isPending} onClick={() => setDeclining(true)}>
-        Decline
-      </Button>
-    </div>
-  )
-}
-
-/** A connected app's action on "Ask me": what it wants to do, with what it would send. */
-function ConnectorCall({ name, input }: { name: string; input: unknown }) {
-  const [connector, ...rest] = name.split('_')
-  const shown = JSON.stringify(input ?? {}, null, 1)
-  return (
-    <>
-      <p className="text-[13px] font-medium text-foreground">
-        Allow {connector} to {rest.join(' ').replaceAll('_', ' ')}?
-      </p>
+    <AskCard title={`Allow ${connector} to ${rest.join(' ').replaceAll('_', ' ')}?`}>
       {shown !== '{}' && (
         <pre className="max-h-32 overflow-auto rounded-md bg-muted px-2.5 py-2 text-xs whitespace-pre-wrap text-muted-foreground">
           {shown}
         </pre>
       )}
-    </>
+      <div className="flex flex-wrap gap-2">
+        <ApproveMenu allow={null} disabled={allow.isPending} onApprove={() => onAnswer({ approved: true })} />
+        {allowable && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={allow.isPending}
+            title="Approve, and stop asking for this"
+            onClick={() => allow.mutate(allowable)}
+          >
+            Always allow
+          </Button>
+        )}
+        <DeclineButton onDecline={(reason) => onAnswer({ approved: false, reason: declinedBecause(reason) })} />
+      </div>
+    </AskCard>
   )
 }

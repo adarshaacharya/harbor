@@ -2,6 +2,7 @@ import {
   type AiPermissions,
   ALWAYS_ALLOW,
   type AlwaysAllowKey,
+  type ApprovalItem,
   type ApprovalKind,
   askExpiresAt,
   DEFAULT_GUARDRAILS,
@@ -12,12 +13,13 @@ import {
   type SendMessageJob,
   undoOfKind,
 } from '@omni/shared'
-import { and, eq, gt, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import { logAiActivity } from './ai-activity.ts'
+import { allowOptionsOf } from './allow-rules.ts'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
-import { allowRules, approvals, conversations, inboxes, messages } from './schema.ts'
+import { allowRules, approvals, conversations, inboxes, messages, users } from './schema.ts'
 
 /** Anything that can queue a job (pg-boss, or a stand-in in tests). */
 export type Queue = { send(name: string, data: object, options?: object): Promise<unknown> }
@@ -228,4 +230,47 @@ export async function deliverAiMessage(
     summary: input.text,
   })
   return { held: false as const, messageId }
+}
+
+/** One ask as every card shows it, with who asked (by name) and the wider yeses its Approve menu may offer. */
+export function toApprovalItem(a: typeof approvals.$inferSelect, requestedBy: string | null): ApprovalItem {
+  return {
+    id: a.id,
+    kind: a.kind,
+    conversationId: a.conversationId,
+    summary: a.summary,
+    text: a.text,
+    photos: a.photos,
+    status: a.status,
+    card: a.card,
+    risk: a.risk,
+    undo: a.undo,
+    source: a.source,
+    expiresAt: a.expiresAt?.toISOString() ?? null,
+    error: a.error,
+    requestedBy,
+    allow: allowOptionsOf(a),
+    hasTrace: Boolean(a.aiTraceId),
+    createdAt: a.createdAt.toISOString(),
+  }
+}
+
+/** Asks matching `where`, newest first, as cards. */
+export async function listApprovalItems(db: Db, where: SQL | undefined, limit = 100): Promise<ApprovalItem[]> {
+  const rows = await db.select().from(approvals).where(where).orderBy(desc(approvals.createdAt)).limit(limit)
+  return withRequesters(db, rows)
+}
+
+/** Turns ask rows into cards, naming who asked in one lookup. */
+export async function withRequesters(db: Db, rows: (typeof approvals.$inferSelect)[]): Promise<ApprovalItem[]> {
+  const ids = [...new Set(rows.flatMap((r) => (r.requestedByUserId ? [r.requestedByUserId] : [])))]
+  const names = new Map(
+    ids.length
+      ? (await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids))).map((u) => [
+          u.id,
+          u.name,
+        ])
+      : [],
+  )
+  return rows.map((r) => toApprovalItem(r, (r.requestedByUserId && names.get(r.requestedByUserId)) || null))
 }

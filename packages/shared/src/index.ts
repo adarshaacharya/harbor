@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { type AllowOptions, allowChoice } from './asks.ts'
 import type { CourierStage } from './couriers.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
@@ -4019,6 +4020,19 @@ export type ApprovalItem = {
   text: string | null
   photos: string[]
   status: ApprovalStatus
+  /** The card: what changes from what to what (owner-side asks; customer-chat asks have their text instead). */
+  card: ApprovalCard | null
+  risk: AskRisk
+  undo: AskUndo
+  source: AskSource
+  /** When silence becomes no. */
+  expiresAt: string | null
+  /** Why it couldn't be done, once approved ('failed'). */
+  error: string | null
+  /** Who asked: the teammate whose assistant chat or task paused, when it wasn't a customer chat. */
+  requestedBy: string | null
+  /** The wider yeses its Approve menu may offer. */
+  allow: AllowOptions
   hasTrace: boolean
   createdAt: string
 }
@@ -4035,7 +4049,11 @@ export type ApprovalDetail = ApprovalItem & {
   decidedBy: string | null
 }
 
-export const approveBody = z.object({ text: z.string().trim().min(1).max(4000).optional() })
+/** Approving can carry an edited draft, a decline its reason, and an Approve a wider yes for the next ones. */
+export const approveBody = z.object({
+  text: z.string().trim().min(1).max(4000).optional(),
+  allow: allowChoice.optional(),
+})
 
 // --- Outside AI agents (MCP) ---------------------------------------------------------------------
 

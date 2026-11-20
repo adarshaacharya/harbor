@@ -1,117 +1,88 @@
-import { type AlwaysAllowKey, type ApprovalItem, alwaysAllowKeyOf } from '@omni/shared'
+import type { AllowChoice, ApprovalItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { ApproveMenu, AskCard, CardBody, DeclineButton, toastAllowed } from '@/components/ask-card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
-import { alwaysAllowApproval, approvalsQuery, decideApproval, removeAllowRule } from '@/lib/api'
+import { approvalsQuery, decideApproval } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const TITLE: Record<ApprovalItem['kind'], string> = {
   reply: 'AI draft reply',
   nudge: 'AI draft follow-up',
-  payment_link: 'The AI wants to send payment details',
+  payment_link: 'Send payment details',
   payment_check: 'Customer says they paid',
-  custom_action: 'The AI wants to run an action',
-  refund: 'The AI asks to refund an order',
+  custom_action: 'Run an action',
+  refund: 'Refund an order',
   return: 'Return request',
-  order_change: 'The AI asks to change an order',
-  change: 'The AI asks to make a change',
+  order_change: 'Change an order',
+  change: 'Make a change',
   question: 'The AI has a question',
 }
 
-/** What "Always allow" turns on, said after it's done. */
-const ALLOWED: Record<AlwaysAllowKey, string> = {
-  nudges: 'Follow-ups go out on their own for 30 days.',
-  orderChanges: 'The AI confirms and cancels orders on its own for 30 days.',
-  returns: 'The AI accepts returns that fit your rules for 30 days.',
-  customActions: 'Your custom actions run on their own for 30 days.',
+/** What each kind's Approve and Decline say. */
+const VERBS: Partial<Record<ApprovalItem['kind'], { approve: string; decline: string }>> = {
+  reply: { approve: 'Send', decline: 'Discard' },
+  nudge: { approve: 'Send', decline: 'Discard' },
+  payment_check: { approve: 'Mark paid', decline: 'Not received' },
+  refund: { approve: 'Refund', decline: 'Decline' },
+  return: { approve: 'Accept', decline: 'Decline' },
 }
+
+const MONEY = new Set<ApprovalItem['kind']>(['payment_link', 'payment_check', 'refund'])
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
 export function ApprovalBar({ conversationId }: { conversationId: string }) {
   const { data = [] } = useQuery(approvalsQuery(conversationId))
-  const canDecide = useAbility().can('update', 'Conversation')
   if (data.length === 0) return null
   return (
     <div className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-1.5 px-4">
       {data.map((item) => (
-        <ApprovalCard key={item.id} item={item} conversationId={conversationId} canDecide={canDecide} />
+        <ChatAskCard key={item.id} item={item} />
       ))}
     </div>
   )
 }
 
-export function ApprovalCard({
-  item,
-  conversationId,
-  canDecide,
-}: {
-  item: ApprovalItem
-  conversationId: string | null
-  canDecide: boolean
-}) {
+/** One ask on the shared card: a draft to edit and send, or an action with its rows; Approve can widen the yes. */
+export function ChatAskCard({ item }: { item: ApprovalItem }) {
   const queryClient = useQueryClient()
-  const canChangeSettings = useAbility().can('update', 'Workspace')
-  const allowKey = alwaysAllowKeyOf(item.kind)
+  const canDecide = useAbility().can('update', 'Conversation')
   const draft = item.kind === 'reply' || item.kind === 'nudge'
-  const paid = item.kind === 'payment_check'
-  const isReturn = item.kind === 'return'
+  const verbs = VERBS[item.kind] ?? { approve: 'Approve', decline: 'Decline' }
   const [text, setText] = useState(item.text ?? '')
-  // Declining a return asks why first (optional), so the agent can tell the customer.
-  const [declining, setDeclining] = useState(false)
-  const [why, setWhy] = useState('')
+  const edited = draft && text !== item.text ? text : undefined
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['approvals'] })
-    void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
-    void queryClient.invalidateQueries({ queryKey: ['returns', conversationId] })
+    for (const key of ['approvals', 'messages', 'returns', 'today', 'ai-day'])
+      void queryClient.invalidateQueries({ queryKey: [key] })
   }
   const decide = useMutation({
-    mutationFn: (approve: boolean) =>
-      decideApproval(
-        item.id,
-        approve,
-        draft && text !== item.text ? text : isReturn && !approve && why.trim() ? why.trim() : undefined,
-      ),
-    onSuccess: ({ done }) => {
-      toast.success(done)
+    mutationFn: (d: { approve: boolean; reason?: string; allow?: AllowChoice }) =>
+      decideApproval(item.id, d.approve, d.approve ? edited : d.reason, d.allow),
+    onSuccess: ({ done, ruleId }, d) => {
+      if (d.allow && ruleId) toastAllowed(queryClient, done, d.allow, ruleId)
+      else toast.success(done)
       refresh()
     },
-    onError: (err) => toast.error(err.message),
-  })
-  // Approves this one and turns its kind to Auto, with Undo for the setting (this one stays approved).
-  const allow = useMutation({
-    mutationFn: () => alwaysAllowApproval(item.id, draft && text !== item.text ? text : undefined),
-    onSuccess: ({ done, key, ruleId }) => {
-      toast.success(done, {
-        description: ALLOWED[key],
-        action: {
-          label: 'Undo',
-          onClick: () =>
-            void removeAllowRule(ruleId).then(
-              () => {
-                toast.success('It asks you again')
-                void queryClient.invalidateQueries({ queryKey: ['ai-permissions'] })
-              },
-              (err: Error) => toast.error(err.message),
-            ),
-        },
-      })
+    onError: (err) => {
+      toast.error(err.message)
       refresh()
-      void queryClient.invalidateQueries({ queryKey: ['ai-permissions'] })
     },
-    onError: (err) => toast.error(err.message),
   })
-  const busy = decide.isPending || allow.isPending
+  const busy = decide.isPending
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-ai-border bg-ai-soft px-3 py-2.5 text-xs text-foreground">
-      <span className="flex items-center gap-2">
-        <ShieldCheck className="size-3.5 shrink-0 text-ai" />
-        <span className="font-medium">{TITLE[item.kind]}</span>
-        {!draft && <span className="text-muted-foreground">· {item.summary}</span>}
-      </span>
+    <AskCard
+      kind={MONEY.has(item.kind) ? 'Money' : undefined}
+      risk={item.risk}
+      undo={item.undo}
+      expiresAt={item.expiresAt}
+      title={draft ? TITLE[item.kind] : `${TITLE[item.kind]} · ${item.summary}`}
+      from={item.requestedBy ? `${item.requestedBy} asked` : undefined}
+      state={item.status === 'failed' ? { is: 'failed', why: item.error ?? '' } : undefined}
+      className="border-ai-border bg-ai-soft text-xs"
+    >
       {draft && (
         <Textarea
           aria-label="Draft"
@@ -121,75 +92,46 @@ export function ApprovalCard({
           className="min-h-16 resize-y bg-background text-[13px]"
         />
       )}
-      {(paid || isReturn) && item.text && <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>}
-      {declining && (
-        <Textarea
-          aria-label="Why"
-          autoFocus
-          value={why}
-          onChange={(e) => setWhy(e.target.value)}
-          placeholder="Why? (optional) e.g. sale items can't be returned"
-          className="min-h-12 resize-y bg-background text-[13px]"
-        />
-      )}
+      {!draft && item.text && <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>}
+      {item.card && <CardBody card={item.card} />}
       {item.photos.length > 0 && (
         <div className="flex gap-1.5">
           {item.photos.map((src) => (
             <a key={src} href={src} target="_blank" rel="noreferrer" aria-label="Open photo">
-              <img src={src} alt="" className={cn('rounded-md border object-cover', paid ? 'h-28 w-20' : 'size-12')} />
+              <img
+                src={src}
+                alt=""
+                className={cn(
+                  'rounded-md border object-cover',
+                  item.kind === 'payment_check' ? 'h-28 w-20' : 'size-12',
+                )}
+              />
             </a>
           ))}
         </div>
       )}
-      {canDecide && (
-        <div className="flex gap-2">
-          {declining ? (
-            <>
-              <Button size="sm" variant="destructive" disabled={busy} onClick={() => decide.mutate(false)}>
-                Decline
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeclining(false)}>
-                Back
-              </Button>
-            </>
+      {canDecide && item.status === 'pending' && (
+        <div className="flex flex-wrap gap-2">
+          <ApproveMenu
+            label={verbs.approve}
+            allow={item.allow}
+            disabled={busy || (draft && !text.trim())}
+            onApprove={(allow) => decide.mutate({ approve: true, allow })}
+          />
+          {draft || item.kind === 'payment_check' ? (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide.mutate({ approve: false })}>
+              {verbs.decline}
+            </Button>
           ) : (
-            <>
-              <Button size="sm" disabled={busy || (draft && !text.trim())} onClick={() => decide.mutate(true)}>
-                {draft
-                  ? 'Send'
-                  : paid
-                    ? 'Mark paid'
-                    : item.kind === 'refund'
-                      ? 'Refund'
-                      : isReturn
-                        ? 'Accept'
-                        : 'Approve'}
-              </Button>
-              {allowKey && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy || !canChangeSettings || (draft && !text.trim())}
-                  title={
-                    canChangeSettings ? 'Approve, and stop asking for these' : 'Only owners and admins can change this'
-                  }
-                  onClick={() => allow.mutate()}
-                >
-                  Always allow
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => (isReturn ? setDeclining(true) : decide.mutate(false))}
-              >
-                {draft ? 'Discard' : paid ? 'Not received' : 'Decline'}
-              </Button>
-            </>
+            <DeclineButton
+              label={verbs.decline}
+              placeholder={item.kind === 'return' ? 'Why? e.g. sale items can’t be returned' : undefined}
+              disabled={busy}
+              onDecline={(reason) => decide.mutate({ approve: false, reason })}
+            />
           )}
         </div>
       )}
-    </div>
+    </AskCard>
   )
 }

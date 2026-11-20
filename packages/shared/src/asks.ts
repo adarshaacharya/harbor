@@ -110,9 +110,18 @@ export type AllowRule = {
 export const CHAT_ALLOW_MS = 2 * HOUR
 export const AGENT_ALLOW_DAYS = [7, 30, 90] as const
 
-export const allowRuleBody = z.object({
-  action: z.string().min(1).max(60),
-  scope: z.enum(['chat', 'agent']),
-  scopeId: z.string().min(1).max(200),
-  days: z.union([z.literal(7), z.literal(30), z.literal(90)]).optional(),
-})
+/**
+ * A wider yes picked from a card's Approve menu: this assistant chat for a couple of hours, or the agent that asked
+ * for some days. The server works out the rule's action and place from the ask itself, never from the browser.
+ */
+export const allowChoice = z.discriminatedUnion('scope', [
+  z.object({ scope: z.literal('chat') }),
+  z.object({ scope: z.literal('agent'), days: z.union([z.literal(7), z.literal(30), z.literal(90)]) }),
+])
+export type AllowChoice = z.infer<typeof allowChoice>
+
+/** Where a card's wider yes can apply; null when it can't (money, high risk, a question, a plan). */
+export type AllowOptions = { chat: boolean; agent: string } | null
+
+export const allowUntil = (choice: AllowChoice, now = Date.now()) =>
+  new Date(now + (choice.scope === 'chat' ? CHAT_ALLOW_MS : choice.days * 24 * HOUR))

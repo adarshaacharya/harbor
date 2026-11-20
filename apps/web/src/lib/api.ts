@@ -25,6 +25,7 @@ import type {
   AiToolTestResult,
   AiUsageReport,
   AiVoiceBody,
+  AllowChoice,
   AllowRule,
   AlwaysAllowKey,
   ApiTokenItem,
@@ -1374,17 +1375,21 @@ export const approvalQuery = (id: string) =>
     queryFn: () => request<ApprovalDetail>(`/approvals/${id}`),
   })
 
-export const decideApproval = (id: string, approve: boolean, text?: string) =>
-  request<{ ok: true; done: string }>(`/approvals/${id}/${approve ? 'approve' : 'reject'}`, {
+/**
+ * Approves or declines an ask. Approving can carry an edited draft and a wider yes (`allow`, owners and admins);
+ * declining, a reason. `ruleId` is the wider yes saved, for Undo.
+ */
+export const decideApproval = (id: string, approve: boolean, text?: string, allow?: AllowChoice) =>
+  request<{ ok: true; done: string; ruleId: string | null }>(`/approvals/${id}/${approve ? 'approve' : 'reject'}`, {
     method: 'POST',
-    body: JSON.stringify(text ? { text } : {}),
+    body: JSON.stringify({ ...(text ? { text } : {}), ...(allow ? { allow } : {}) }),
   })
 
-/** Approves it and lets the AI do this kind on its own for 30 days; `ruleId` is for Undo. */
-export const alwaysAllowApproval = (id: string, text?: string) =>
-  request<{ ok: true; done: string; key: AlwaysAllowKey; ruleId: string }>(`/approvals/${id}/always-allow`, {
+/** Saves a wider yes picked on an assistant card (the chat approves the card itself). */
+export const allowToolCall = (toolCallId: string, allow: AllowChoice) =>
+  request<{ ok: true; ruleId: string }>(`/approvals/tool-call/${encodeURIComponent(toolCallId)}/allow`, {
     method: 'POST',
-    body: JSON.stringify(text ? { text } : {}),
+    body: JSON.stringify(allow),
   })
 export const allowRulesQuery = queryOptions({
   queryKey: ['allow-rules'],

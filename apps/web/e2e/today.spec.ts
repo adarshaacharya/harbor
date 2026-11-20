@@ -27,7 +27,10 @@ test('approving from Today decides the ask and the list refreshes', async ({ pag
     return route.fulfill({ json: { ok: true, done: 'Refunded through the store' } })
   })
   await page.goto('/today')
-  const first = page.getByRole('region', { name: /Needs you/ }).getByRole('listitem').first()
+  const first = page
+    .getByRole('region', { name: /Needs you/ })
+    .getByRole('listitem')
+    .first()
   await first.getByRole('button', { name: /Refund NPR 2,450/ }).click()
   await expect(page.getByText('Refunded through the store')).toBeVisible()
   expect(decided).toMatch(/\/api\/approvals\/[0-9a-f-]+\/approve$/)

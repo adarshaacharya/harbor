@@ -13,7 +13,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar } from '@/features/inbox/channel'
 import {
   aiDayQuery,
-  alwaysAllowApproval,
   approvePost,
   decideApproval,
   markAiDayReviewed,
@@ -316,11 +315,11 @@ function Needs({ needs, onChat }: { needs: AiDayNeed[]; onChat: (id: string) => 
     onError: fail,
   })
   const always = useMutation({
-    mutationFn: (id: string) => alwaysAllowApproval(id),
+    mutationFn: (id: string) => decideApproval(id, true, undefined, { scope: 'agent', days: 30 }),
     onSuccess: (r) => {
       refresh()
       toast.success('Done. It won’t ask for 30 days', {
-        action: { label: 'Undo', onClick: () => void removeAllowRule(r.ruleId).then(refresh) },
+        action: { label: 'Undo', onClick: () => void (r.ruleId && removeAllowRule(r.ruleId).then(refresh)) },
       })
     },
     onError: fail,

@@ -1,7 +1,14 @@
-import { type AllowRule, MONEY_ALLOW_ACTIONS } from '@omni/shared'
+import {
+  type AllowChoice,
+  type AllowOptions,
+  type AllowRule,
+  allowUntil,
+  alwaysAllowKeyOf,
+  MONEY_ALLOW_ACTIONS,
+} from '@omni/shared'
 import { and, desc, eq, gt, inArray, or } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { allowRules } from './schema.ts'
+import { allowRules, type approvals } from './schema.ts'
 
 const toRule = (r: typeof allowRules.$inferSelect): AllowRule => ({
   id: r.id,
@@ -65,4 +72,45 @@ export async function addAllowRule(
 
 export async function removeAllowRules(db: Db, ids: string[]) {
   if (ids.length) await db.delete(allowRules).where(inArray(allowRules.id, ids))
+}
+
+type Ask = Pick<typeof approvals.$inferSelect, 'kind' | 'source' | 'risk' | 'payload' | 'requestedByUserId'>
+
+/**
+ * The rule a wider yes on this ask would save: what it allows, and where (the asking teammate's assistant chat, the
+ * agent that asked). A customer-chat ask allows its kind for the Sales agent; an owner card, its tool for the agent
+ * that called it. Money, high risk, questions and plans never get one.
+ */
+function allowTargetOf(ask: Ask): { action: string; chat: string | null; agent: string } | null {
+  if (ask.risk === 'high') return null
+  if (ask.source === 'chat') {
+    const key = alwaysAllowKeyOf(ask.kind)
+    return key ? { action: key, chat: null, agent: 'sales' } : null
+  }
+  const { toolName, agentKey, chat, plan } = ask.payload as {
+    toolName?: string
+    agentKey?: string
+    chat?: string
+    plan?: boolean
+  }
+  if (ask.kind !== 'change' || plan || !toolName || MONEY_ALLOW_ACTIONS.includes(toolName)) return null
+  return {
+    action: toolName,
+    chat: chat && ask.requestedByUserId ? `${ask.requestedByUserId}:${chat}` : null,
+    agent: agentKey ?? 'assistant',
+  }
+}
+
+/** What a card's Approve menu may offer for this ask. */
+export function allowOptionsOf(ask: Ask): AllowOptions {
+  const target = allowTargetOf(ask)
+  return target && { chat: target.chat !== null, agent: target.agent }
+}
+
+/** Saves the wider yes the teammate picked on this ask's card; refuses one the ask can't carry. */
+export async function allowFromAsk(db: Db, ask: Ask, choice: AllowChoice, userId: string) {
+  const target = allowTargetOf(ask)
+  const scopeId = choice.scope === 'chat' ? target?.chat : target?.agent
+  if (!target || !scopeId) throw new Error('This one always asks you')
+  return addAllowRule(db, { action: target.action, scope: choice.scope, scopeId, until: allowUntil(choice), userId })
 }
