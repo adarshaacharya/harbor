@@ -662,6 +662,19 @@ export async function decideOwnerAsk(
     .listSuspendedRuns(threadOf(key, who.userId, who.chat))
   const run = runs.find((r) => r.toolCalls.some((c) => c.toolCallId === ask.toolCallId))
   if (!run) {
+    // A change from a job the assistant handed off (a background task, a specialist): resume that task instead.
+    const job = await jobWaitingOn(ask.toolCallId)
+    if (job && !plan && p.toolName !== 'ask_question') {
+      await db
+        .update(approvals)
+        .set({ status: decision.approve ? 'applying' : 'rejected', decidedByUserId: decider.id, decidedAt: new Date() })
+        .where(eq(approvals.id, ask.id))
+      await getMastra().backgroundTaskManager?.resume(
+        job,
+        decision.approve ? { approved: true } : { approved: false, reason: declinedBecause(decision.text) },
+      )
+      return decision.approve ? 'Approved' : 'Declined'
+    }
     await db.update(approvals).set({ status: 'expired', decidedAt: new Date() }).where(eq(approvals.id, ask.id))
     throw new ApprovalError('This card isn’t waiting any more')
   }
@@ -908,6 +921,26 @@ const teamAnswer = (t: BackgroundTask) => String((t.result as { text?: string } 
  * The change a paused background task waits on: a specialist's change pauses its hand-off, and Mastra keeps the
  * change (its tool and input) on the task, so the owner gets its card on Tasks.
  */
+/** The shop's background job paused on this tool call, if one is (its id, for resuming it). */
+async function jobWaitingOn(toolCallId: string) {
+  const manager = getMastra().backgroundTaskManager
+  if (!manager) return undefined
+  const shop = `shop:${requireShopId()}:agent:`
+  const { tasks } = await manager.listTasks({
+    agentId: 'shop-assistant',
+    fromDate: new Date(Date.now() - 7 * 86_400_000),
+    perPage: 100,
+  })
+  const waiting = tasks.find(
+    (t) =>
+      t.status === 'suspended' &&
+      t.resourceId?.startsWith(shop) &&
+      (t as { suspendPayload?: { requireToolApproval?: { toolCallId?: string } } }).suspendPayload?.requireToolApproval
+        ?.toolCallId === toolCallId,
+  )
+  return waiting?.id
+}
+
 async function waitingChange(t: BackgroundTask) {
   const pause = (t as { suspendPayload?: { requireToolApproval?: { toolName?: string; args?: unknown } } })
     .suspendPayload?.requireToolApproval
@@ -1043,6 +1076,12 @@ export async function answerTask(userId: string, taskId: string, answer: { appro
   const manager = getMastra().backgroundTaskManager
   const task = (await teammateTasks(userId)).find((t) => t.jobId === taskId && t.status === 'needs')
   if (!manager || !task) return false
+  // Its ask on Today is decided too, so it doesn't wait there after.
+  const paused = (await manager.getTask(taskId)) as {
+    suspendPayload?: { requireToolApproval?: { toolCallId?: string } }
+  }
+  const toolCallId = paused?.suspendPayload?.requireToolApproval?.toolCallId
+  if (toolCallId) await settleOwnerAsk(toolCallId, { status: answer.approved ? 'applying' : 'rejected', userId })
   await manager.resume(taskId, answer.approved ? { approved: true } : { approved: false, reason: answer.reason ?? '' })
   return true
 }
