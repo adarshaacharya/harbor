@@ -10,6 +10,7 @@ import {
   desc,
   eq,
   getAgent,
+  getWorkspace,
   ilike,
   inArray,
   inboxes,
@@ -87,7 +88,13 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   async function listConversations(userId: string, f: z.output<typeof conversationFilters>, id?: string) {
     const filters: (SQL | undefined)[] = [
       id ? eq(conversations.id, id) : undefined,
-      f.status === 'active' ? inArray(conversations.status, ['open', 'pending']) : undefined,
+      f.status === 'active'
+        ? and(
+            inArray(conversations.status, ['open', 'pending']),
+            sql`(${conversations.snoozedUntil} is null or ${conversations.snoozedUntil} <= now())`,
+          )
+        : undefined,
+      f.status === 'snoozed' ? sql`${conversations.snoozedUntil} > now()` : undefined,
       f.status === 'resolved' ? eq(conversations.status, 'resolved') : undefined,
       f.view === 'mine' ? eq(conversations.assigneeUserId, userId) : undefined,
       f.view === 'unassigned' ? isNull(conversations.assigneeUserId) : undefined,
@@ -119,6 +126,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         status: conversations.status,
         aiEnabled: conversations.aiEnabled,
         aiPausedUntil: conversations.aiPausedUntil,
+        snoozedUntil: conversations.snoozedUntil,
         buying: conversations.buying,
         lastMessageAt: conversations.lastMessageAt,
         windowExpiresAt: conversations.windowExpiresAt,
@@ -150,6 +158,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       status: r.status,
       aiEnabled: r.aiEnabled,
       aiPausedUntil: r.aiPausedUntil && r.aiPausedUntil > new Date() ? r.aiPausedUntil.toISOString() : null,
+      snoozedUntil: r.snoozedUntil && r.snoozedUntil > new Date() ? r.snoozedUntil.toISOString() : null,
       lastMessageAt: r.lastMessageAt?.toISOString() ?? null,
       contact: { id: r.contactId, name: r.contactName, phone: r.contactPhone },
       lastMessage: r.lastMessage,
@@ -363,6 +372,22 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const notes: string[] = []
 
     if (body.resumeAi && current.aiPausedUntil) set.aiPausedUntil = null
+    if (body.snoozeUntil !== undefined) {
+      set.snoozedUntil = body.snoozeUntil ? new Date(body.snoozeUntil) : null
+      const { timezone } = await getWorkspace(db)
+      const until = body.snoozeUntil
+        ? new Intl.DateTimeFormat('en-GB', {
+            timeZone: timezone,
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          }).format(new Date(body.snoozeUntil))
+        : null
+      notes.push(until ? `Snoozed by ${user.name} until ${until}` : `Brought back by ${user.name}`)
+    }
 
     if (body.status && body.status !== current.status) {
       set.status = body.status

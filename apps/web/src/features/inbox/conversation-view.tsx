@@ -8,6 +8,7 @@ import {
   Bot,
   Check,
   ChevronDown,
+  Clock,
   FlaskConical,
   Info,
   Lock,
@@ -23,7 +24,15 @@ import {
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -250,6 +259,24 @@ export function ConversationView() {
                       <Target />
                       Give the AI a goal
                     </DropdownMenuItem>
+                  )}
+                  {canUpdate && (
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Clock />
+                        Snooze
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent>
+                        {snoozeChoices().map((c) => (
+                          <DropdownMenuItem
+                            key={c.label}
+                            onClick={() => update.mutate({ snoozeUntil: c.at.toISOString() })}
+                          >
+                            {c.label}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
                   )}
                   {canTrain && (
                     <DropdownMenuItem onClick={() => setKeepingAsTest(true)}>
@@ -492,6 +519,23 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
             )}
           </span>
         </DetailRow>
+        {conversation.snoozedUntil && (
+          <DetailRow label="Snoozed">
+            <span className="flex items-center gap-1.5 text-[13px]">
+              Until {format(new Date(conversation.snoozedUntil), 'EEE d MMM, HH:mm')}
+              {canUpdate && (
+                <button
+                  type="button"
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ snoozeUntil: null })}
+                  className="font-medium text-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  Bring back
+                </button>
+              )}
+            </span>
+          </DetailRow>
+        )}
         {/* While the sales agent handles a chat, the backup is who gets it if the AI hands over. */}
         {conversation.aiEnabled && (
           <DetailRow label="Backup">
@@ -783,4 +827,19 @@ function SystemLine({ message: m }: { message: MessageItem }) {
       )}
     </div>
   )
+}
+
+/** Snooze lengths: back in an hour, tomorrow morning, or later. */
+function snoozeChoices(now = new Date()) {
+  const tomorrow = new Date(now)
+  tomorrow.setDate(now.getDate() + 1)
+  tomorrow.setHours(9, 0, 0, 0)
+  const days = (n: number) => new Date(now.getTime() + n * 86_400_000)
+  return [
+    { label: '1 hour', at: new Date(now.getTime() + 3_600_000) },
+    { label: 'Tomorrow, 9:00', at: tomorrow },
+    { label: '3 days', at: days(3) },
+    { label: '1 week', at: days(7) },
+    { label: '30 days', at: days(30) },
+  ]
 }

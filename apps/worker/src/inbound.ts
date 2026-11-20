@@ -329,6 +329,8 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       .update(conversations)
       .set({
         lastMessageAt: m.timestamp,
+        // The customer writing brings a snoozed chat back.
+        snoozedUntil: null,
         windowExpiresAt: WINDOWED_CHANNELS.includes(m.channel) ? new Date(m.timestamp.getTime() + WINDOW_MS) : null,
       })
       .where(eq(conversations.id, conversation.id))

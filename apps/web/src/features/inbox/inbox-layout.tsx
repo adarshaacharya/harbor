@@ -37,7 +37,7 @@ const views = [
   { value: 'all', label: 'All' },
 ] as const
 
-const statusLabel = { active: 'Active', resolved: 'Resolved', all: 'All statuses' } as const
+const statusLabel = { active: 'Active', snoozed: 'Snoozed', resolved: 'Resolved', all: 'All statuses' } as const
 const senderPrefix = { user: 'You: ', ai: 'AI: ', system: '', contact: '' } as const
 
 type Filters = InboxSearch & { view: NonNullable<InboxSearch['view']>; status: NonNullable<InboxSearch['status']> }
@@ -249,7 +249,7 @@ function FilterMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuLabel className="text-xs text-muted-foreground">Status</DropdownMenuLabel>
-        {(['active', 'resolved', 'all'] as const).map((s) => (
+        {(['active', 'snoozed', 'resolved', 'all'] as const).map((s) => (
           <DropdownMenuItem key={s} onClick={() => onChange({ status: s })}>
             {statusLabel[s]}
             {tick(search.status === s)}

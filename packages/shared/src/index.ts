@@ -215,7 +215,8 @@ export const noteForAiBody = z.object({ forAi: z.boolean() })
 /** Inbox list filters. "active" = open or pending. */
 export const conversationFilters = z.object({
   view: z.enum(['mine', 'unassigned', 'all']).default('all'),
-  status: z.enum(['active', 'resolved', 'all']).default('active'),
+  /** active leaves out snoozed chats until they wake; snoozed lists them. */
+  status: z.enum(['active', 'snoozed', 'resolved', 'all']).default('active'),
   channel: z.enum(CHANNELS).optional(),
   label: z.string().max(60).optional(),
   handler: z.enum(['ai', 'human']).optional(),
@@ -247,6 +248,8 @@ export const updateConversationBody = z.object({
   labels: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   /** "Resume now": the AI answers again before its pause after a teammate's reply ends. */
   resumeAi: z.literal(true).optional(),
+  /** Out of the inbox until then; null brings it back now. */
+  snoozeUntil: z.iso.datetime({ offset: true }).nullable().optional(),
 })
 
 /** How long the AI stays quiet in a chat after a teammate replies there. */
@@ -260,6 +263,8 @@ export type ConversationListItem = {
   aiEnabled: boolean
   /** While a teammate's reply pauses the AI in this chat: when it answers again. */
   aiPausedUntil: string | null
+  /** While snoozed: when it comes back to the inbox. */
+  snoozedUntil: string | null
   lastMessageAt: string | null
   contact: { id: string; name: string | null; phone: string | null }
   lastMessage: string | null
