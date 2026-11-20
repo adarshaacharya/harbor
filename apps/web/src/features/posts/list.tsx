@@ -1,6 +1,6 @@
 import type { Post, PostAccount } from '@omni/shared'
 import { format, isBefore } from 'date-fns'
-import { Heart, MessageCircle, Sparkles } from 'lucide-react'
+import { Bot, Heart, MessageCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { whenLabel } from './composer'
 import { AccountMarks, at, firstLine, isIdea, type PostFilter, StatusChip, Thumb, totals } from './parts'
@@ -110,7 +110,7 @@ export function PostRow({
             <AccountMarks post={post} accounts={accounts} />
             {post.source === 'ai' && (
               <span className="flex shrink-0 items-center gap-1 text-ai">
-                <Sparkles className="size-3" />
+                <Bot className="size-3" />
                 AI
               </span>
             )}

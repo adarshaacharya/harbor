@@ -2,7 +2,7 @@ import { formatMoney, type InsightsRange, type PostInsights } from '@omni/shared
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
-import { ArrowDown, ArrowUp, Sparkles, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, Lightbulb, Type } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -229,7 +229,7 @@ function Findings({ range }: { range: InsightsRange }) {
   return (
     <section className="flex flex-col gap-2.5 rounded-xl border border-ai/25 bg-ai-soft/50 p-4">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        <Sparkles className="size-4 text-ai" />
+        <Lightbulb className="size-4 text-ai" />
         What worked
       </h2>
       {isPending ? (

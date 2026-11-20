@@ -1,6 +1,6 @@
 import { SKILL_CHECK_ACTIONS, type SkillCheck, type SkillCheckAction } from '@omni/shared'
 import { useMutation } from '@tanstack/react-query'
-import { Check, Plus, Sparkles, X } from 'lucide-react'
+import { Check, Lightbulb, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -174,7 +174,7 @@ export function SkillChecks({
           disabled={!canSuggest || suggest.isPending}
           onClick={() => suggest.mutate()}
         >
-          {suggest.isPending ? <Spinner data-icon="inline-start" /> : <Sparkles data-icon="inline-start" />}
+          {suggest.isPending ? <Spinner data-icon="inline-start" /> : <Lightbulb data-icon="inline-start" />}
           {suggest.isPending ? 'Reading…' : 'Suggest from “Do”'}
         </Button>
       </div>

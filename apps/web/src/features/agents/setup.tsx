@@ -1,6 +1,6 @@
 import { type ApplySetupBody, type SetupAnswers, type SetupProposal, setupAnswersBody } from '@omni/shared'
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Sparkles } from 'lucide-react'
+import { Lightbulb } from 'lucide-react'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
@@ -259,7 +259,7 @@ export function SuggestSetupButton() {
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        <Sparkles data-icon="inline-start" />
+        <Lightbulb data-icon="inline-start" />
         Suggest setup
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

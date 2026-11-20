@@ -31,7 +31,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react'
+import { Bot, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -582,7 +582,7 @@ function NoDateCard({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: post.id, disabled: !can })
   const kind: ReactNode = isIdea(post) ? (
     <span className="flex items-center gap-1 text-ai">
-      <Sparkles className="size-3" />
+      <Bot className="size-3" />
       Idea
     </span>
   ) : post.status === 'approval' ? (
