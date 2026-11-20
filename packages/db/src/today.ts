@@ -217,8 +217,8 @@ export async function todayData(db: Db): Promise<TodayData> {
         and not exists (select 1 from messages r where r.conversation_id = a.conversation_id
           and r.sender_type = 'user' and r.direction = 'outbound' and not r.is_private and r.created_at > a.created_at)
       order by a.conversation_id, a.created_at desc`),
-      // Tests that passed before and fail on their latest run: something the owner changed broke them.
-      db.execute<{ id: string; name: string; at: string }>(sql`
+    // Tests that passed before and fail on their latest run: something the owner changed broke them.
+    db.execute<{ id: string; name: string; at: string }>(sql`
         select t.id, t.name, last.created_at as at from test_chats t
         join lateral (select passed, created_at from test_chat_runs where test_id = t.id
           order by created_at desc limit 1) last on true
