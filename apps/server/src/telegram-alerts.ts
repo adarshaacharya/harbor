@@ -6,6 +6,7 @@ import {
   decryptSecret,
   desc,
   eq,
+  interruptsNow,
   loadNotifications,
   notifications,
   ownerQuestions,
@@ -39,7 +40,8 @@ export async function telegramNotification(db: Db, notificationId: string) {
   if (!link?.chatId) return
   const [bot] = await db.select().from(telegramBots).where(eq(telegramBots.shopId, row.shopId))
   const [item] = await loadNotifications(db, eq(notifications.id, notificationId), 1)
-  if (!bot || !item) return
+  // Only urgent items message the teammate; the rest wait in the bell and the morning brief.
+  if (!bot || !item || !(await interruptsNow(db, row.shopId, item.kind))) return
   const { title, body } = describeNotification(item)
   const buttons: TelegramButton[] = []
   if (item.kind === 'order' && row.orderId) buttons.push({ text: '✅ Confirm order', data: `confirm:${row.orderId}` })

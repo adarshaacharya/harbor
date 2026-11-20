@@ -49,6 +49,7 @@ export function toRoutineItem(r: Routine, runs: RoutineRun[] = [], running = 0):
     instructions: r.instructions,
     trigger: r.trigger,
     followUp: r.followUp,
+    builtIn: r.builtIn,
     toolsets: r.toolsets,
     notify: r.notify,
     channels: r.channels,

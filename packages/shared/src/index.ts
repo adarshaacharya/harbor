@@ -5,6 +5,7 @@ import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
 export * from './asks.ts'
+export * from './clock.ts'
 export * from './country-packs.ts'
 export * from './couriers.ts'
 export * from './examples.ts'
@@ -624,6 +625,24 @@ export const NOTIFICATION_KINDS = [
   'job',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+/**
+ * Bell items that also interrupt (push, Telegram) the moment they happen: someone is waiting on a person now (a
+ * customer, a teammate, an ask), or the AI is about to hit its money limit. The rest (routines, goals, setup, posts,
+ * jobs) wait in the bell and the morning brief. In the shop's quiet hours only the money limit interrupts.
+ */
+export const INTERRUPTING_ALERTS: readonly NotificationKind[] = [
+  'mention',
+  'assigned',
+  'handover',
+  'buying',
+  'question',
+  'approval',
+  'order',
+  'payment',
+  'usage',
+]
+export const QUIET_HOURS_ALERTS: readonly NotificationKind[] = ['usage']
 
 /** One item in a teammate's bell. */
 export type NotificationItem = {
@@ -3515,6 +3534,12 @@ export type RoutineTrigger =
 /** always: every run reports; needed: only runs that found something; never: just keep the history. */
 export type RoutineNotify = 'always' | 'needed' | 'never'
 export type RoutineChannel = 'inbox' | 'telegram'
+/**
+ * Routines the app runs in code instead of the AI, for a fixed job done the same way every time: the morning brief
+ * (Today, sent where the owner is). Still an ordinary routine to switch off, move or send elsewhere.
+ */
+export const ROUTINE_BUILT_INS = ['today-brief'] as const
+export type RoutineBuiltIn = (typeof ROUTINE_BUILT_INS)[number]
 export type RoutineRunSource = 'schedule' | 'event' | 'manual'
 export type RoutineRunStatus = 'running' | 'done' | 'quiet' | 'failed' | 'skipped'
 /**
@@ -3559,6 +3584,8 @@ export type RoutineItem = {
   instructions: string
   trigger: RoutineTrigger
   followUp: RoutineFollowUp | null
+  /** Run in code by the app (the morning brief), not by an agent. */
+  builtIn: RoutineBuiltIn | null
   toolsets: RoutineToolset[]
   notify: RoutineNotify
   channels: RoutineChannel[]
@@ -3599,6 +3626,8 @@ export type RoutineTemplate = {
   channels: RoutineChannel[]
   /** Installed (and on) in every shop. */
   installed: boolean
+  /** Run in code rather than by the AI. */
+  builtIn?: RoutineBuiltIn
 }
 
 const routineClock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')

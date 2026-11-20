@@ -45,6 +45,7 @@ import { routinePostTools } from '../post-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { TaskCostCap } from '../task-cost.ts'
+import { type BriefButton, buildBrief } from './brief.ts'
 import { startFollowUp } from './follow-up.ts'
 import { ROUTINE_MAX_BLOCKS, routineAsksFor } from './guard.ts'
 import { learningTools } from './learning-tools.ts'
@@ -159,6 +160,8 @@ export type RoutineRunResult = {
   files?: { url: string; name: string }[]
   /** It failed too often and switched itself off. */
   paused: boolean
+  /** One-tap answers to send with the report on Telegram (the brief's). */
+  buttons?: BriefButton[][]
 }
 
 /** The shop event a run started on. */
@@ -258,6 +261,7 @@ export async function runRoutine(input: {
         gte(routineRuns.startedAt, new Date(Date.now() - 86_400_000)),
         sql`${routineRuns.status} <> 'skipped'`,
         sql`${routines.followUp} is null`,
+        sql`${routines.builtIn} is null`,
       ),
     )
   // Skip a scheduled or event run while the last one is still going (a stuck one counts for 30 minutes at most).
@@ -288,6 +292,23 @@ export async function runRoutine(input: {
       .where(eq(routineRuns.id, run.id))
       .returning()
     return done ?? run
+  }
+
+  // Built in: the app does the job in code (the morning brief), so it never touches the AI or its caps.
+  if (routine.builtIn) {
+    const brief = await buildBrief(db)
+    const done = await finish({
+      status: 'done',
+      report: brief.report,
+      outcome: brief.needsYou ? 'needs_you' : 'nothing',
+    })
+    return {
+      routine,
+      run: done,
+      notify: routine.notify === 'always' || brief.needsYou > 0,
+      paused: false,
+      buttons: brief.buttons,
+    }
   }
 
   if (recent >= ROUTINE_DAILY_CAP) {
@@ -559,6 +580,7 @@ export async function addRoutineFromTemplate(
       instructions: template.instructions,
       trigger: template.trigger,
       followUp: template.followUp,
+      builtIn: template.builtIn ?? null,
       toolsets: template.toolsets,
       notify: template.notify,
       channels: template.channels,

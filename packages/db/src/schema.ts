@@ -55,6 +55,7 @@ import type {
   RevisionActorKind,
   RevisionKind,
   RevisionSource,
+  RoutineBuiltIn,
   RoutineChannel,
   RoutineFollowUp,
   RoutineNotify,
@@ -1765,6 +1766,8 @@ export const routines = pgTable(
     extraTriggers: jsonb('extra_triggers').$type<RoutineTrigger[]>().notNull().default([]),
     /** Set for a routine that follows up with the customer its event is about. */
     followUp: jsonb('follow_up').$type<RoutineFollowUp>(),
+    /** Set for one the app runs in code (the morning brief), not the AI. */
+    builtIn: text('built_in').$type<RoutineBuiltIn>(),
     toolsets: text('toolsets').array().$type<RoutineToolset[]>().notNull().default(sql`'{}'::text[]`),
     notify: text('notify').$type<RoutineNotify>().notNull().default('needed'),
     channels: text('channels').array().$type<RoutineChannel[]>().notNull().default(sql`'{inbox}'::text[]`),

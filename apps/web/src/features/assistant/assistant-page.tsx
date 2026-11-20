@@ -11,10 +11,10 @@ import { type Attachment, SharedFile, sharedFiles } from './files'
  * the bell and Telegram open it). Your chats on the left, the chat in the middle, and on wide screens what this chat
  * produced on the right. Smaller goes back to the side panel, on the same chat.
  */
-export function AssistantPage({ chatId, agent }: { chatId: string; agent?: string }) {
+export function AssistantPage({ chatId, agent, draft }: { chatId: string; agent?: string; draft?: string }) {
   const navigate = useNavigate()
-  // The message box outlives a chat switch, like a draft.
-  const [text, setText] = useState('')
+  // The message box outlives a chat switch, like a draft; a link can start it with a question.
+  const [text, setText] = useState(draft ?? '')
   const [files, setFiles] = useState<Attachment[]>([])
   const surface: Surface = {
     kind: 'page',

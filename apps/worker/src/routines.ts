@@ -58,7 +58,7 @@ async function owners(db: Db) {
  * Tells the owners about a run. Every run is in Updates on the Routines page; the bell rings only when it needs
  * them or failed, or the routine switched itself off. Telegram gets what the routine is set to tell.
  */
-async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineRunResult) {
+async function deliver(db: Db, { routine, run, notify, paused, files, buttons }: RoutineRunResult) {
   const urgent = run.outcome === 'needs_you' || run.outcome === 'failed'
   const bell = paused || (urgent && run.source !== 'manual' && routine.channels.includes('inbox'))
   if (!notify && !bell) return
@@ -93,7 +93,10 @@ async function deliver(db: Db, { routine, run, notify, paused, files }: RoutineR
   ).catch(() => [])
   for (const { chatId } of links) {
     if (!chatId) continue
-    await telegram.sendMessage(token, chatId, html).catch((err) => log.warn('[routines] telegram', err.message))
+    // The brief's one-tap buttons (approve, confirm) work like the ones on alerts.
+    await telegram
+      .sendMessage(token, chatId, html, buttons)
+      .catch((err) => log.warn('[routines] telegram', err.message))
     for (const file of attachments) {
       await telegram.sendDocument(token, chatId, file).catch((err) => log.warn('[routines] telegram file', err.message))
     }

@@ -27,6 +27,7 @@ export {
 export * from './agents.ts'
 export * from './ai.ts'
 export * from './ai-activity.ts'
+export * from './alerts.ts'
 export * from './allow-rules.ts'
 export * from './analyst.ts'
 export * from './approvals.ts'
@@ -55,6 +56,7 @@ export * from './shops.ts'
 export * from './table-query.ts'
 export * from './telegram-channels.ts'
 export { asActor, currentActor, currentShopId, inShop, requireShopId } from './tenant.ts'
+export * from './today.ts'
 export * from './usage.ts'
 export { schema }
 

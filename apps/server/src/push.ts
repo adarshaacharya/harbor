@@ -6,6 +6,7 @@ import {
   encryptSecret,
   eq,
   inArray,
+  interruptsNow,
   loadNotifications,
   notifications,
   pushKeys,
@@ -81,10 +82,12 @@ export async function pushToUser(db: Db, userId: string, payload: PushPayload) {
 export async function pushNotification(db: Db, notificationId: string) {
   const [item] = await loadNotifications(db, eq(notifications.id, notificationId), 1)
   const [owner] = await db
-    .select({ userId: notifications.userId, approvalId: notifications.approvalId })
+    .select({ userId: notifications.userId, approvalId: notifications.approvalId, shopId: notifications.shopId })
     .from(notifications)
     .where(eq(notifications.id, notificationId))
   if (!item || !owner || item.read) return
+  // Only urgent items buzz the phone; the rest wait in the bell and the morning brief.
+  if (!(await interruptsNow(db, owner.shopId, item.kind))) return
   const { title, body } = describeNotification(item)
   // Something held for approval opens its own approve screen; a draft reply can be approved from the notification.
   if (item.kind === 'approval' && owner.approvalId) {

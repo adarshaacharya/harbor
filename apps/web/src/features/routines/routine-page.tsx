@@ -215,11 +215,15 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
 
         <Section title="Properties">
           <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            <Property label="Agent">
-              <span className="flex items-center gap-2">
-                <AgentAvatar agentKey={agentKey} name={nameOf(agentKey)} size="sm" />
-                {nameOf(agentKey)}
-              </span>
+            <Property label={routine.builtIn ? 'Made by' : 'Agent'}>
+              {routine.builtIn ? (
+                'The app, so it costs no AI'
+              ) : (
+                <span className="flex items-center gap-2">
+                  <AgentAvatar agentKey={agentKey} name={nameOf(agentKey)} size="sm" />
+                  {nameOf(agentKey)}
+                </span>
+              )}
             </Property>
             <Property label={routine.followUp ? 'Messages' : 'Tells you'}>
               {routine.followUp
@@ -228,7 +232,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
                   ? 'Never, keeps a history'
                   : `In ${reports}, ${NOTIFY[routine.notify]}`}
             </Property>
-            {!routine.followUp && (
+            {!routine.followUp && !routine.builtIn && (
               <Property label="Can use">
                 {routine.toolsets.length ? routine.toolsets.map((t) => TOOLSET_SHORT[t]).join(', ') : 'Nothing extra'}
               </Property>
@@ -238,8 +242,8 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
         </Section>
 
         <Section
-          title={routine.followUp ? 'Goal' : 'Runbook'}
-          hint={routine.followUp ? undefined : 'Read by the agent on every run'}
+          title={routine.followUp ? 'Goal' : routine.builtIn ? 'What it sends' : 'Runbook'}
+          hint={routine.followUp || routine.builtIn ? undefined : 'Read by the agent on every run'}
         >
           <div className="rounded-xl border px-4 py-3.5 text-pretty text-foreground">
             <Rich text={routine.instructions} onLink={() => undefined} />

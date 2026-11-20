@@ -21,8 +21,8 @@ import {
   sql,
 } from '@omni/db'
 import type { FollowUpStop } from '@omni/shared'
+import { quietUntil } from '@omni/shared'
 import { afterAll, expect, it, vi } from 'vitest'
-import { quietUntil } from '../src/follow-ups/gates.ts'
 import { scheduleFollowUpTool } from '../src/tools.ts'
 import { inDevShop } from './shop.ts'
 

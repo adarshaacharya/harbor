@@ -368,6 +368,7 @@ export function RoutineForm({
   onCancel?: () => void
 }) {
   const source = routine ?? template
+  const builtIn = Boolean(source?.builtIn)
   const mode = source ? (source.followUp || source.trigger.type === 'event' ? 'event' : 'timed') : (asked ?? 'timed')
   const queryClient = useQueryClient()
   const shopZone = useQuery(workspaceQuery).data?.timezone ?? 'UTC'
@@ -860,40 +861,44 @@ export function RoutineForm({
                   )}
                 </Step>
 
-                <Step
-                  n={2}
-                  title="Runbook"
-                  hint="Read by the agent on every run. Plain words, like you’d brief a teammate."
-                >
-                  <form.AppField name="instructions">
-                    {(field) => (
-                      <field.MarkdownField
-                        label="Runbook"
-                        className="[&>label]:sr-only"
-                        minRows={9}
-                        placeholder={
-                          when === 'hourly'
-                            ? 'Goal: keep an eye on waiting chats. Check: chats waiting over an hour. Report: only if one is stuck, and which.'
-                            : 'Goal: what this job is for. Check: what to look at. Report: what to tell you, in a few lines.'
-                        }
-                      />
-                    )}
-                  </form.AppField>
-                </Step>
+                {/* A built-in routine (the brief) is made by the app: no runbook, nothing for an agent to use. */}
+                {!builtIn && (
+                  <>
+                    <Step
+                      n={2}
+                      title="Runbook"
+                      hint="Read by the agent on every run. Plain words, like you’d brief a teammate."
+                    >
+                      <form.AppField name="instructions">
+                        {(field) => (
+                          <field.MarkdownField
+                            label="Runbook"
+                            className="[&>label]:sr-only"
+                            minRows={9}
+                            placeholder={
+                              when === 'hourly'
+                                ? 'Goal: keep an eye on waiting chats. Check: chats waiting over an hour. Report: only if one is stuck, and which.'
+                                : 'Goal: what this job is for. Check: what to look at. Report: what to tell you, in a few lines.'
+                            }
+                          />
+                        )}
+                      </form.AppField>
+                    </Step>
 
-                <Step n={3} title="It may">
-                  <form.Field name="toolsets">
-                    {(field) => (
-                      <Chips
-                        options={Object.entries(ROUTINE_TOOLSETS)}
-                        value={field.state.value}
-                        onChange={field.handleChange}
-                      />
-                    )}
-                  </form.Field>
-                </Step>
-
-                <Step n={4} title="Tell me">
+                    <Step n={3} title="It may">
+                      <form.Field name="toolsets">
+                        {(field) => (
+                          <Chips
+                            options={Object.entries(ROUTINE_TOOLSETS)}
+                            value={field.state.value}
+                            onChange={field.handleChange}
+                          />
+                        )}
+                      </form.Field>
+                    </Step>
+                  </>
+                )}
+                <Step n={builtIn ? 2 : 4} title="Tell me">
                   <div className="flex flex-wrap items-end gap-3">
                     <form.AppField name="notify">
                       {(field) => (
