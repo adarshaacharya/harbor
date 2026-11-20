@@ -85,4 +85,6 @@ export type TodayData = {
   demand: UnmetDemand
   /** Null until the first night with enough chats. */
   themes: CustomerThemes | null
+  /** Today's bookings that are still on, earliest first; empty for a shop without bookings. */
+  bookings: { id: string; startsAt: string; customer: string; service: string }[]
 }

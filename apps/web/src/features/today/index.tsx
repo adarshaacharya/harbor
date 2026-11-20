@@ -13,7 +13,7 @@ import { todayQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { runTodayAction } from './act'
 import { GroupApprove, GroupChips } from './group-approve'
-import { Demand, Themes } from './insights'
+import { BookingsToday, Demand, Themes } from './insights'
 
 /** How many items show before "N more": the few that matter most today. */
 const TOP = 5
@@ -60,8 +60,9 @@ export function TodayPage() {
             <Needs items={data.needs} />
             <Numbers data={data} />
           </div>
-          {(data.demand.asked > 0 || data.themes?.items.length) && (
+          {(data.demand.asked > 0 || data.themes?.items.length || data.bookings.length > 0) && (
             <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 border-l bg-muted/20 px-4 pt-5 pb-10 md:px-6">
+              <BookingsToday items={data.bookings} />
               <Demand demand={data.demand} />
               <Themes themes={data.themes} />
             </aside>

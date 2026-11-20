@@ -1,4 +1,4 @@
-import type { CustomerThemes, UnmetDemand } from '@omni/shared'
+import type { CustomerThemes, TodayData, UnmetDemand } from '@omni/shared'
 import { format } from 'date-fns'
 
 const heading = 'text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase'
@@ -75,6 +75,29 @@ export function Themes({ themes }: { themes: CustomerThemes | null }) {
           </div>
         ))}
       </div>
+    </section>
+  )
+}
+
+/** Today's bookings still to come, by time; nothing for a shop without bookings. */
+export function BookingsToday({ items }: { items: TodayData['bookings'] }) {
+  if (items.length === 0) return null
+  return (
+    <section aria-labelledby="bookings-today" className="flex flex-col gap-2">
+      <h2 id="bookings-today" className={heading}>
+        Bookings today
+      </h2>
+      <ul className="divide-y rounded-lg border bg-card">
+        {items.map((b) => (
+          <li key={b.id} className="flex gap-3 px-3.5 py-2">
+            <span className="w-11 shrink-0 text-muted-foreground tabular-nums">
+              {format(new Date(b.startsAt), 'HH:mm')}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-foreground">{b.customer}</span>
+            <span className="shrink-0 truncate text-muted-foreground">{b.service}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

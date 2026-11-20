@@ -90,6 +90,20 @@ export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = pu
   lines.push('', needs.length ? `**Needs you · ${needs.length}**` : 'Nothing needs you right now.')
   lines.push(...needs.slice(0, LISTED).map((item, i) => `${i + 1}. ${line(item, now)}`))
   if (needs.length > LISTED) lines.push(`…and ${needs.length - LISTED} more on Today.`)
+  if (data.bookings.length) {
+    const { timezone: tz } = await getWorkspace(db)
+    const time = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+    lines.push(
+      '',
+      `**Bookings today · ${data.bookings.length}**`,
+      ...data.bookings.map((b) => `${time.format(new Date(b.startsAt))} ${b.customer} · ${b.service}`),
+    )
+  }
   const missed = data.demand.asked - data.demand.linked
   if (missed > 0) {
     const top = data.demand.reasons[0]

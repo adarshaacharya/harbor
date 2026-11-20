@@ -396,5 +396,23 @@ export async function todayData(db: Db): Promise<TodayData> {
     hidden: all.filter((n) => n.zero).map((n) => n.label),
     demand: await unmetDemand(db, DEMAND_DAYS),
     themes: await latestThemes(db),
+    bookings: await bookingsToday(db),
   } satisfies TodayData
+}
+
+/** The shop's bookings still on for the rest of its day, for Today and the morning brief. */
+async function bookingsToday(db: Db) {
+  const { timezone } = await getWorkspace(db)
+  const { rows } = await db.execute<{ id: string; starts_at: string; customer: string | null; service: string }>(sql`
+    select b.id, b.starts_at, c.name as customer, p.name as service
+    from bookings b join contacts c on c.id = b.contact_id join products p on p.id = b.product_id
+    where b.status = 'booked' and b.starts_at >= now()
+      and b.starts_at < (date_trunc('day', now() at time zone ${timezone}) + interval '1 day') at time zone ${timezone}
+    order by b.starts_at limit 20`)
+  return rows.map((r) => ({
+    id: r.id,
+    startsAt: new Date(r.starts_at).toISOString(),
+    customer: r.customer ?? 'A customer',
+    service: r.service,
+  }))
 }
