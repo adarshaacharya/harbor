@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton'
 import { templateLabel } from '@/features/templates/names'
 import { useAbility } from '@/hooks/use-ability'
-import { broadcastsQuery, cancelBroadcast, inboxesQuery, templatesQuery } from '@/lib/api'
+import { broadcastsQuery, cancelBroadcast, inboxesQuery, retryFailedBroadcast, templatesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { NewBroadcastDialog } from './new-broadcast'
 
@@ -21,6 +21,7 @@ const ROW_GRID =
 
 export function audienceText(a: BroadcastAudience) {
   if (a.type === 'label') return `Label: ${a.label}`
+  if (a.type === 'retry') return 'The ones that failed before'
   return a.type === 'all' ? 'All customers' : BROADCAST_GROUPS[a.type]
 }
 
@@ -167,7 +168,17 @@ function StatusPill({ broadcast: b }: { broadcast: BroadcastItem }) {
 }
 
 function Delivery({ broadcast: b }: { broadcast: BroadcastItem }) {
+  const queryClient = useQueryClient()
+  const canSend = useAbility().can('create', 'Broadcast')
   const { recipients, delivered, read, failed } = b.counts
+  const retry = useMutation({
+    mutationFn: () => retryFailedBroadcast(b.id),
+    onSuccess: ({ count }) => {
+      toast.success(`Sending again to ${count}`)
+      void queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+    },
+    onError: (err) => toast.error(err.message),
+  })
   if (!recipients) return <span className="text-faint-foreground">—</span>
   return (
     <span className="flex flex-col gap-1">
@@ -180,6 +191,16 @@ function Delivery({ broadcast: b }: { broadcast: BroadcastItem }) {
         {pct(delivered, recipients)}% delivered · {pct(read, recipients)}% read
         {failed > 0 && <span className="text-destructive"> · {failed} failed</span>}
       </span>
+      {failed > 0 && b.status === 'sent' && canSend && (
+        <button
+          type="button"
+          disabled={retry.isPending}
+          onClick={() => retry.mutate()}
+          className="w-fit text-xs font-medium text-foreground underline-offset-2 hover:underline disabled:opacity-50"
+        >
+          Send again to the {failed} that failed
+        </button>
+      )}
     </span>
   )
 }

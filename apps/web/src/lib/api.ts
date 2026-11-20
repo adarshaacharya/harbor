@@ -713,6 +713,9 @@ export const createBroadcast = (body: CreateBroadcastBody) =>
   request<{ id: string }>('/broadcasts', { method: 'POST', body: JSON.stringify(body) })
 
 export const cancelBroadcast = (id: string) => request<{ ok: true }>(`/broadcasts/${id}/cancel`, { method: 'POST' })
+/** Sends a finished broadcast again to the customers it failed to reach. */
+export const retryFailedBroadcast = (id: string) =>
+  request<{ id: string; count: number }>(`/broadcasts/${id}/retry-failed`, { method: 'POST' })
 
 export const contactQuery = (contactId: string) =>
   queryOptions({

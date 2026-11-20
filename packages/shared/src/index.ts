@@ -1100,7 +1100,11 @@ export const BROADCAST_GROUPS = {
 export type BroadcastGroup = keyof typeof BROADCAST_GROUPS
 const BROADCAST_GROUP_IDS = Object.keys(BROADCAST_GROUPS) as [BroadcastGroup, ...BroadcastGroup[]]
 
-export type BroadcastAudience = { type: 'all' | BroadcastGroup } | { type: 'label'; label: string }
+export type BroadcastAudience =
+  | { type: 'all' | BroadcastGroup }
+  | { type: 'label'; label: string }
+  /** The customers an earlier broadcast failed to reach ("Send again to the ones that failed"). */
+  | { type: 'retry'; broadcastId: string }
 /** One source per variable, in order: a customer field or fixed text. */
 export type BroadcastVariable = { source: 'first_name' | 'name' | 'text'; text?: string }
 export type BroadcastVariables = { header: BroadcastVariable[]; body: BroadcastVariable[] }

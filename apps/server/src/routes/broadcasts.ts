@@ -140,6 +140,32 @@ export function broadcastRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json({ id: created.id }, 201)
   })
 
+  // Sends a finished broadcast again, the same template and words, to the customers it failed to reach.
+  app.post('/:id/retry-failed', can('create', 'Broadcast'), async (c) => {
+    const id = c.req.param('id')
+    const [row] = await db.select().from(broadcasts).where(eq(broadcasts.id, id))
+    if (!row) return c.json({ error: 'Broadcast not found' }, 404)
+    if (row.status !== 'sent') return c.json({ error: 'Wait until it has finished sending' }, 400)
+    const audience: BroadcastAudience = { type: 'retry', broadcastId: row.id }
+    const count = (await audienceContacts(db, audience)).length
+    if (count === 0) return c.json({ error: 'Nobody to send it to again' }, 400)
+    const [created] = await db
+      .insert(broadcasts)
+      .values({
+        name: `${row.name} (again)`,
+        inboxId: row.inboxId,
+        template: row.template,
+        variables: row.variables,
+        audience,
+        scheduledAt: new Date(),
+        createdByUserId: c.get('user').id,
+      })
+      .returning({ id: broadcasts.id })
+    if (!created) throw new Error('broadcast insert failed')
+    await boss.send(QUEUES.broadcast, { broadcastId: created.id } satisfies BroadcastJob, { retryLimit: 2 })
+    return c.json({ id: created.id, count }, 201)
+  })
+
   app.post('/:id/cancel', can('update', 'Broadcast'), async (c) => {
     const id = c.req.param('id')
     const [row] = await db.select({ status: broadcasts.status }).from(broadcasts).where(eq(broadcasts.id, id))

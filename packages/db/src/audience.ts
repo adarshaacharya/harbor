@@ -36,6 +36,11 @@ export function segmentFilter(segment: ContactSegment): SQL | undefined {
 export const labelFilter = (label: string) => sql`${label} = any("contacts"."labels")`
 
 /** Who a broadcast reaches: customers with a WhatsApp number who have not opted out. */
+/** Customers a broadcast's message failed to reach. */
+const failedIn = (broadcastId: string) =>
+  sql`${contacts.id} in (select r.contact_id from broadcast_recipients r join messages m on m.id = r.message_id
+    where r.broadcast_id = ${broadcastId} and m.status = 'failed')`
+
 export async function audienceContacts(db: Db, audience: BroadcastAudience) {
   return db
     .select({ id: contacts.id, name: contacts.name, waId: contactIdentities.externalId })
@@ -47,7 +52,11 @@ export async function audienceContacts(db: Db, audience: BroadcastAudience) {
     .where(
       and(
         isNull(contacts.optedOutAt),
-        audience.type === 'label' ? labelFilter(audience.label) : segmentFilter(audience.type),
+        audience.type === 'label'
+          ? labelFilter(audience.label)
+          : audience.type === 'retry'
+            ? failedIn(audience.broadcastId)
+            : segmentFilter(audience.type),
       ),
     )
 }
