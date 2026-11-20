@@ -6,7 +6,16 @@ import { expect, test } from '@playwright/test'
  */
 test('the week shows bookings, and a customer can be booked at an open time', async ({ page }) => {
   await page.goto('/bookings')
-  await expect(page.getByRole('button', { name: /Bikash Karki/ })).toBeVisible()
+  // The sample bookings are tomorrow and the day after, which can fall in next week's view.
+  const bikash = page.getByRole('button', { name: /Bikash Karki/ })
+  // Wait for the week to load: a sample booking, or the empty week.
+  await page
+    .getByRole('button', { name: /Mina Lama|Bikash Karki/ })
+    .first()
+    .or(page.getByText('Nothing booked this week.'))
+    .waitFor()
+  if ((await bikash.count()) === 0) await page.getByRole('button', { name: 'Next week' }).click()
+  await expect(bikash).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('week.png'), fullPage: true })
 
   await page.getByRole('button', { name: 'Book', exact: true }).click()

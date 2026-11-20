@@ -51,17 +51,32 @@ if (!shopId || !ownerId) throw new Error('The dev database needs a shop with an 
 // Today's times, spread back from now but never before this morning, so "Today" shows them all.
 const morning = new Date()
 morning.setHours(0, 5, 0, 0)
-const ago = (minutes: number) => new Date(Math.max(Date.now() - minutes * 60_000, morning.getTime() + minutes * 1000))
+/** The furthest back any sample time goes, in minutes. */
+const LONGEST_AGO = 600
+/**
+ * A time that many minutes ago, but never before this morning: early in the day, times spread between morning and
+ * now in the same order, so a reply still comes after the message it answers.
+ */
+const ago = (minutes: number) => {
+  const now = Date.now()
+  const real = now - minutes * 60_000
+  if (real >= morning.getTime()) return new Date(real)
+  return new Date(now - (now - morning.getTime()) * Math.min(minutes / LONGEST_AGO, 1))
+}
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000)
 
 /** The sample service's name; its bookings go with it. */
 const SAMPLE_SERVICE = `Saree draping (${MARK})`
+
+/** The sample customer topics, by title. */
+const SAMPLE_THEMES = ['Delivery outside the valley', 'Discounts for more than one']
 
 /** The sample test chat's name; its runs go with it. */
 const SAMPLE_TEST = `Delivery to Pokhara (${MARK})`
 
 async function clear() {
   await db.delete(testChats).where(eq(testChats.name, SAMPLE_TEST))
+  await db.delete(customerThemes).where(inArray(customerThemes.title, SAMPLE_THEMES))
   const [service] = await db.select({ id: products.id }).from(products).where(eq(products.name, SAMPLE_SERVICE))
   if (service) {
     await db.delete(bookings).where(eq(bookings.productId, service.id))
@@ -72,8 +87,6 @@ async function clear() {
   // Orders keep their customer when a chat goes, so they go first; chats, messages, activity and approvals follow
   // the customers.
   if (ids.length) {
-    await db.execute(sql`delete from customer_themes where conversation_ids && array(
-      select c.id from conversations c join contacts ct on ct.id = c.contact_id where ${MARK} = any(ct.labels))`)
     await db.delete(orders).where(inArray(orders.contactId, ids))
     await db.delete(contacts).where(inArray(contacts.id, ids))
   }
