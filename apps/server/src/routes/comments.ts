@@ -25,6 +25,7 @@ const toRule = (row: typeof commentRules.$inferSelect, stats?: CommentRule['stat
   postImage: row.postImage,
   keywords: row.keywords,
   replyMode: row.replyMode,
+  route: row.route,
   message: row.message,
   productId: row.productId,
   publicReply: row.publicReply,

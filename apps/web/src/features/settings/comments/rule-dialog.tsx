@@ -37,6 +37,7 @@ export const ruleBody = (r: CommentRule): CommentRuleBody => ({
   postImage: r.postImage,
   keywords: r.keywords,
   replyMode: r.replyMode,
+  route: r.route,
   message: r.message,
   productId: r.productId,
   publicReply: r.publicReply,
@@ -51,6 +52,7 @@ const blank: CommentRuleBody = {
   postImage: null,
   keywords: ['price', 'pm', 'how much'],
   replyMode: 'template',
+  route: 'reply',
   message:
     'Hi {name}! {product} is {price} ({stock}). Which size would you like? Reply here and we’ll set it aside for you.',
   productId: null,
@@ -143,7 +145,7 @@ function PostPicker({
 // The server's rules, plus a post when the rule watches one.
 const ruleForm = z
   .object({ ...commentRuleBody.shape, scope: z.enum(['all', 'one']) })
-  .refine((r) => r.replyMode === 'ai' || r.message.trim().length > 0, {
+  .refine((r) => r.route === 'team' || r.replyMode === 'ai' || r.message.trim().length > 0, {
     message: 'Write the message',
     path: ['message'],
   })
@@ -340,89 +342,117 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
         </form.Field>
 
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium">Private message</span>
+          <span className="text-[13px] font-medium">When it matches</span>
           <ViewTabs
-            label="Message"
-            value={values.replyMode}
-            onChange={(v) => form.setFieldValue('replyMode', v)}
+            label="When it matches"
+            value={values.route}
+            onChange={(v) => form.setFieldValue('route', v)}
             tabs={[
-              { value: 'template', label: 'Fixed message' },
-              { value: 'ai', label: 'Let the AI write it' },
+              { value: 'reply', label: 'Reply' },
+              { value: 'ask', label: 'Ask me first' },
+              { value: 'team', label: 'Send to team' },
             ]}
             className="self-start"
           />
-          {values.replyMode === 'template' ? (
-            <>
-              <form.Field name="message">
-                {(field) => {
-                  const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
-                  return (
-                    <Field data-invalid={invalid}>
-                      <Textarea
-                        aria-label="Private message"
-                        className="min-h-24"
-                        maxLength={1000}
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                        aria-invalid={invalid}
-                      />
-                      {invalid && <FieldError errors={field.state.meta.errors} />}
-                    </Field>
-                  )
-                }}
-              </form.Field>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                Insert:
-                {PLACEHOLDERS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => form.setFieldValue('message', (m) => `${m}${m.endsWith(' ') || !m ? '' : ' '}${p}`)}
-                    className="rounded-full border px-2 py-0.5 font-mono text-[11px] hover:bg-accent hover:text-foreground"
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-              <p className="rounded-lg bg-muted px-3 py-2 text-[13px] whitespace-pre-wrap text-foreground">
-                {fillCommentMessage(values.message, sample) || ' '}
-              </p>
-            </>
-          ) : (
-            <p className="rounded-lg bg-muted px-3 py-2.5 text-[13px] text-foreground">
-              The assistant reads the comment and answers it in a short DM, using the product above, your catalogue,
-              knowledge and AI settings, in the customer’s language.
+          {values.route !== 'reply' && (
+            <p className="text-xs text-muted-foreground">
+              {values.route === 'ask'
+                ? 'The reply waits on Today for you to edit and send.'
+                : 'No reply. Your team sees the comment in the bell and the morning brief.'}
             </p>
           )}
         </div>
 
-        <form.Field name="publicReply">
-          {(field) => (
-            <>
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldLabel htmlFor="cr-public">Also reply publicly</FieldLabel>
-                  <FieldDescription>Shows others you answered, and brings more comments.</FieldDescription>
-                </FieldContent>
-                <Switch
-                  id="cr-public"
-                  checked={field.state.value !== null}
-                  onCheckedChange={(on) => field.handleChange(on ? 'Sent you a DM 📩' : null)}
-                />
-              </Field>
-              {field.state.value !== null && (
-                <Input
-                  aria-label="Public reply"
-                  maxLength={300}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
+        {values.route !== 'team' && (
+          <>
+            <div className="flex flex-col gap-2">
+              <span className="text-[13px] font-medium">Private message</span>
+              <ViewTabs
+                label="Message"
+                value={values.replyMode}
+                onChange={(v) => form.setFieldValue('replyMode', v)}
+                tabs={[
+                  { value: 'template', label: 'Fixed message' },
+                  { value: 'ai', label: 'Let the AI write it' },
+                ]}
+                className="self-start"
+              />
+              {values.replyMode === 'template' ? (
+                <>
+                  <form.Field name="message">
+                    {(field) => {
+                      const invalid = (field.state.meta.isBlurred || submitted) && !field.state.meta.isValid
+                      return (
+                        <Field data-invalid={invalid}>
+                          <Textarea
+                            aria-label="Private message"
+                            className="min-h-24"
+                            maxLength={1000}
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            aria-invalid={invalid}
+                          />
+                          {invalid && <FieldError errors={field.state.meta.errors} />}
+                        </Field>
+                      )
+                    }}
+                  </form.Field>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    Insert:
+                    {PLACEHOLDERS.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() =>
+                          form.setFieldValue('message', (m) => `${m}${m.endsWith(' ') || !m ? '' : ' '}${p}`)
+                        }
+                        className="rounded-full border px-2 py-0.5 font-mono text-[11px] hover:bg-accent hover:text-foreground"
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="rounded-lg bg-muted px-3 py-2 text-[13px] whitespace-pre-wrap text-foreground">
+                    {fillCommentMessage(values.message, sample) || ' '}
+                  </p>
+                </>
+              ) : (
+                <p className="rounded-lg bg-muted px-3 py-2.5 text-[13px] text-foreground">
+                  The assistant reads the comment and answers it in a short DM, using the product above, your catalogue,
+                  knowledge and AI settings, in the customer’s language.
+                </p>
               )}
-            </>
-          )}
-        </form.Field>
+            </div>
+
+            <form.Field name="publicReply">
+              {(field) => (
+                <>
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldLabel htmlFor="cr-public">Also reply publicly</FieldLabel>
+                      <FieldDescription>Shows others you answered, and brings more comments.</FieldDescription>
+                    </FieldContent>
+                    <Switch
+                      id="cr-public"
+                      checked={field.state.value !== null}
+                      onCheckedChange={(on) => field.handleChange(on ? 'Sent you a DM 📩' : null)}
+                    />
+                  </Field>
+                  {field.state.value !== null && (
+                    <Input
+                      aria-label="Public reply"
+                      maxLength={300}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  )}
+                </>
+              )}
+            </form.Field>
+          </>
+        )}
 
         <form.FormError error={save.error} />
         <DialogFooter>

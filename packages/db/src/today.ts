@@ -35,6 +35,7 @@ const ASK_KIND: Record<ApprovalKind, TodayKind> = {
   return: 'return',
   reply: 'draft',
   nudge: 'draft',
+  comment_reply: 'draft',
   custom_action: 'action',
   change: 'change',
   question: 'question',
@@ -50,6 +51,7 @@ const APPROVE: Record<ApprovalKind, string> = {
   nudge: 'Send',
   custom_action: 'Do it',
   reply: 'Send',
+  comment_reply: 'Send',
   change: 'Approve',
   question: 'Answer',
 }
@@ -98,6 +100,7 @@ function askItem(a: AskRow): TodayItem {
       return: `Return from ${who}`,
       reply: `Reply to ${who}`,
       nudge: `Follow-up to ${who}`,
+      comment_reply: `Reply to ${a.payload.fromName ?? 'a comment'}’s comment`,
       order_change: a.summary,
       custom_action: a.summary,
       change: a.summary,
@@ -105,7 +108,7 @@ function askItem(a: AskRow): TodayItem {
     }[a.kind]
   const chat = a.conversation_id ? `/inbox/${a.conversation_id}` : null
   const kind: TodayKind = a.kind === 'change' && a.risk === 'high' ? 'money' : ASK_KIND[a.kind]
-  const draft = a.kind === 'reply' || a.kind === 'nudge'
+  const draft = a.kind === 'reply' || a.kind === 'nudge' || a.kind === 'comment_reply'
   const action: TodayAction =
     a.kind === 'question'
       ? { do: 'answer', askId: a.id, label: 'Answer', options: a.card?.notes ?? [] }

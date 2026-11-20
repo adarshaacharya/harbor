@@ -27,7 +27,14 @@ import {
 import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
-import { formatMoney, MONEY_APPROVALS, type OwnerAnswerJob, type ProductCard, QUEUES } from '@omni/shared'
+import {
+  type CommentReplyJob,
+  formatMoney,
+  MONEY_APPROVALS,
+  type OwnerAnswerJob,
+  type ProductCard,
+  QUEUES,
+} from '@omni/shared'
 import { callTool } from './custom-tools.ts'
 import { recordFeedback } from './feedback.ts'
 import { acceptReturn, closeReturn, declineReturn, ReturnProblem } from './returns.ts'
@@ -71,6 +78,7 @@ export async function decideApproval(
   }
   if (decision.approve && MONEY_APPROVALS.includes(found.kind) && !teammate.money)
     throw new ApprovalError('Only an owner or admin can approve money')
+  if (found.kind === 'comment_reply') return decideCommentReply(db, queue, found, teammate, decision)
   const chatId = found.conversationId
   if (!chatId) throw new ApprovalError('Answer this one from Today')
   const [item] = await db
@@ -335,4 +343,36 @@ async function applyApproval(
   return result.ok
     ? 'Done. The AI is telling the customer.'
     : 'The action failed; the AI will tell the customer a teammate will follow up.'
+}
+
+/**
+ * A held reply to a comment: approving queues it (with the teammate's edit) for the worker, which sends it on the
+ * channel and marks the ask approved or failed; declining leaves the comment unanswered.
+ */
+async function decideCommentReply(
+  db: Db,
+  queue: Queue,
+  found: typeof approvals.$inferSelect,
+  teammate: { id: string; name: string },
+  decision: { approve: boolean; text?: string },
+) {
+  const text = decision.text?.trim() || found.text?.trim() || ''
+  if (decision.approve && !text) throw new ApprovalError('Write the reply first')
+  const [item] = await db
+    .update(approvals)
+    .set({ status: decision.approve ? 'applying' : 'rejected', decidedByUserId: teammate.id, decidedAt: new Date() })
+    .where(and(eq(approvals.id, found.id), eq(approvals.status, 'pending')))
+    .returning()
+  if (!item) throw new ApprovalError('Someone already decided this one')
+  await recordFeedback({
+    traceId: item.aiTraceId,
+    type: 'draft',
+    value: !decision.approve ? 0 : text !== (item.text ?? '').trim() ? 0.5 : 1,
+    comment: `comment_reply: ${decision.approve ? 'approved' : 'declined'}`,
+  })
+  if (!decision.approve) return 'Discarded'
+  await queue.send(QUEUES.commentReply, { shopId: item.shopId, approvalId: item.id, text } satisfies CommentReplyJob, {
+    retryLimit: 3,
+  })
+  return 'Sending'
 }

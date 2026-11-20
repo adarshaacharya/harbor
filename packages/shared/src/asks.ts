@@ -12,6 +12,8 @@ const HOUR = 60 * 60_000
 export const ASK_EXPIRY_MS: Record<ApprovalKind, number> = {
   reply: 24 * HOUR,
   nudge: 24 * HOUR,
+  // Meta lets a page answer a comment privately for 7 days; a day keeps it timely.
+  comment_reply: 24 * HOUR,
   payment_link: 2 * HOUR,
   custom_action: 2 * HOUR,
   order_change: 48 * HOUR,
@@ -34,6 +36,7 @@ const KIND_RISK: Record<ApprovalKind, AskRisk> = {
   custom_action: 'medium',
   reply: 'low',
   nudge: 'low',
+  comment_reply: 'low',
   change: 'low',
   question: 'low',
 }
@@ -48,6 +51,7 @@ const KIND_UNDO: Record<ApprovalKind, AskUndo> = {
   custom_action: 'no',
   reply: 'no',
   nudge: 'no',
+  comment_reply: 'no',
   change: 'yes',
   question: 'no',
 }

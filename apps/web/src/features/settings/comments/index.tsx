@@ -180,6 +180,16 @@ const statusStyle = {
   sent: 'bg-success/12 text-success-foreground',
   failed: 'bg-destructive/10 text-destructive',
   skipped: 'bg-muted text-muted-foreground',
+  held: 'bg-warning/15 text-warning-foreground',
+  team: 'bg-muted text-muted-foreground',
+} as const
+
+const STATUS_WORDS = {
+  sent: 'DM sent',
+  failed: 'Not sent',
+  skipped: 'No DM',
+  held: 'Waiting for OK',
+  team: 'With team',
 } as const
 
 function RecentComments() {
@@ -218,7 +228,7 @@ function RecentComments() {
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1.5">
                 <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', statusStyle[c.dmStatus])}>
-                  {c.dmStatus === 'sent' ? 'DM sent' : c.dmStatus === 'failed' ? 'Not sent' : 'No DM'}
+                  {STATUS_WORDS[c.dmStatus]}
                 </span>
                 {c.conversationId && (
                   <Link

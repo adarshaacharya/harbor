@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 const TITLE: Record<ApprovalItem['kind'], string> = {
   reply: 'AI draft reply',
   nudge: 'AI draft follow-up',
+  comment_reply: 'AI reply to a comment',
   payment_link: 'Send payment details',
   payment_check: 'Customer says they paid',
   custom_action: 'Run an action',
@@ -26,6 +27,7 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
 const VERBS: Partial<Record<ApprovalItem['kind'], { approve: string; decline: string }>> = {
   reply: { approve: 'Send', decline: 'Discard' },
   nudge: { approve: 'Send', decline: 'Discard' },
+  comment_reply: { approve: 'Send', decline: 'Discard' },
   payment_check: { approve: 'Mark paid', decline: 'Not received' },
   refund: { approve: 'Refund', decline: 'Decline' },
   return: { approve: 'Accept', decline: 'Decline' },
@@ -50,7 +52,7 @@ export function ApprovalBar({ conversationId }: { conversationId: string }) {
 export function ChatAskCard({ item }: { item: ApprovalItem }) {
   const queryClient = useQueryClient()
   const canDecide = useAbility().can('update', 'Conversation')
-  const draft = item.kind === 'reply' || item.kind === 'nudge'
+  const draft = item.kind === 'reply' || item.kind === 'nudge' || item.kind === 'comment_reply'
   const verbs = VERBS[item.kind] ?? { approve: 'Approve', decline: 'Decline' }
   const [text, setText] = useState(item.text ?? '')
   const edited = draft && text !== item.text ? text : undefined

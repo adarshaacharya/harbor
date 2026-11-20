@@ -40,6 +40,7 @@ import {
   type CatalogPushJob,
   type CatalogSyncJob,
   type ChatEventJob,
+  type CommentReplyJob,
   type InboundWebhookJob,
   type OwnerAnswerJob,
   QUEUE_POLICIES,
@@ -55,6 +56,7 @@ import { processBroadcast } from './broadcast.ts'
 import { startCatalogSync, startLeftCartChecks } from './catalog-sync.ts'
 import { cleanOldChanges } from './changes.ts'
 import { processChatEvent } from './chat-events.ts'
+import { sendApprovedCommentReply } from './comments.ts'
 import { nightlyCustomerThemes } from './customer-themes.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
@@ -137,6 +139,10 @@ onDailyUpkeep(async () => {
 })
 // Every 10 minutes, on a Mastra schedule (frequent-checks): tests rerun after the owner's edits.
 onFrequentChecks(() => testsAfterEdits(db))
+// A held comment reply a teammate approved: sent on the channel, and its ask marked done.
+await boss.work<CommentReplyJob>(QUEUES.commentReply, async ([job]) => {
+  if (job) await inShop(job.data.shopId, () => sendApprovedCommentReply(db, adapters, job.data))
+})
 // Chat events (went quiet, still going) for memory and quality checks.
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
   if (job) await processChatEvent(db, job.data)

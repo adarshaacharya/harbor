@@ -268,6 +268,7 @@ const APPROVE: Record<ApprovalKind, string> = {
   nudge: 'Send follow-up',
   custom_action: 'Do it',
   reply: 'Send',
+  comment_reply: 'Send reply',
   change: 'Approve',
   question: 'Answer',
 }
@@ -280,6 +281,7 @@ const HELD_CHIP: Record<ApprovalKind, string> = {
   nudge: 'Follow-up',
   custom_action: 'Action',
   reply: 'Draft',
+  comment_reply: 'Comment',
   change: 'Change',
   question: 'Question',
 }

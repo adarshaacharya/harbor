@@ -13,7 +13,7 @@ import {
   type SendMessageJob,
   undoOfKind,
 } from '@omni/shared'
-import { and, desc, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import { logAiActivity } from './ai-activity.ts'
 import { allowOptionsOf } from './allow-rules.ts'
@@ -108,7 +108,8 @@ export async function requestApproval(
   db: Db,
   input: {
     kind: ApprovalKind
-    conversationId: string
+    /** The chat it's about; none for a comment that has no chat yet. */
+    conversationId: string | null
     summary: string
     text?: string
     photos?: string[]
@@ -124,7 +125,7 @@ export async function requestApproval(
       .set({ status: 'rejected', decidedAt: new Date() })
       .where(
         and(
-          eq(approvals.conversationId, input.conversationId),
+          input.conversationId ? eq(approvals.conversationId, input.conversationId) : isNull(approvals.conversationId),
           eq(approvals.kind, input.kind),
           eq(approvals.status, 'pending'),
         ),
@@ -136,7 +137,7 @@ export async function requestApproval(
       .from(approvals)
       .where(
         and(
-          eq(approvals.conversationId, input.conversationId),
+          input.conversationId ? eq(approvals.conversationId, input.conversationId) : isNull(approvals.conversationId),
           eq(approvals.kind, input.kind),
           eq(approvals.status, 'pending'),
           sql`${approvals.payload} = ${JSON.stringify(input.payload ?? {})}::jsonb`,
@@ -163,7 +164,7 @@ export async function requestApproval(
     .returning()
   await notifyTeam(db, {
     kind: 'approval',
-    conversationId: input.conversationId,
+    conversationId: input.conversationId ?? undefined,
     approvalId: row?.id,
     actorType: 'ai',
     body: input.summary,

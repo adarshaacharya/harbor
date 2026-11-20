@@ -3,6 +3,7 @@ import { ChannelError, type InboundComment } from '@omni/channels'
 import {
   addChatLabels,
   and,
+  approvals,
   asc,
   commentRules,
   contactIdentities,
@@ -18,12 +19,14 @@ import {
   labels,
   messages,
   ne,
+  notifyTeam,
   or,
+  requestApproval,
   socialComments,
   sql,
 } from '@omni/db'
 import { log } from '@omni/log'
-import { fillCommentMessage, formatMoney } from '@omni/shared'
+import { type CommentReplyJob, fillCommentMessage, formatMoney } from '@omni/shared'
 import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
 
@@ -203,49 +206,123 @@ export async function processComment(db: Db, adapters: Adapters, c: InboundComme
     .limit(1)
   if (recent) return skip('Already sent this person a DM for this post today')
 
-  const adapter = await adapterFor(db, adapters, c.channel, c.accountId)
-  try {
-    if (!adapter?.sendPrivateReply) throw new ChannelError(`${c.channel} cannot send private replies`, true)
-    const product = await productFacts(db, rule.productId)
-    const values = {
-      name: c.fromName,
-      product: product?.name,
-      price: product?.price,
-      stock: product ? (product.stock > 0 ? `${product.stock} in stock` : 'out of stock') : undefined,
-    }
-    const context: CommentContext = {
-      text: c.text,
-      customerName: c.fromName,
-      product: product && {
-        name: product.name,
-        price: product.price,
-        inStock: product.stock > 0,
-        description: product.description,
-      },
-    }
-    const text = rule.replyMode === 'ai' ? await commentReply(context) : fillCommentMessage(rule.message, values)
-    if (!text) throw new Error('The message came out empty')
-
-    const sent = await adapter.sendPrivateReply({ accountId: c.accountId, commentId: c.commentId, text })
-    if (rule.publicReply && adapter.replyToComment) {
-      // Best effort: the DM is what matters.
-      await adapter
-        .replyToComment({ commentId: c.commentId, text: fillCommentMessage(rule.publicReply, values) })
-        .catch((err) => log.warn('[comments] public reply failed:', err instanceof Error ? err.message : err))
-    }
-    const conversationId = await recordDm(db, c, sent.recipientId ?? c.from, {
-      text,
-      externalId: sent.externalId,
-      byAi: rule.replyMode === 'ai',
+  const product = await productFacts(db, rule.productId)
+  const values = commentValues(c.fromName, product)
+  // Its rule sends it to the team: no reply, and they see it in the bell and the morning brief.
+  if (rule.route === 'team') {
+    await notifyTeam(db, {
+      kind: 'post',
+      actorType: 'system',
+      body: `${c.fromName ?? 'Someone'} commented on a post\n“${c.text.slice(0, 300)}”`,
     })
-    await db
-      .update(socialComments)
-      .set({ dmStatus: 'sent', dmError: null, conversationId })
-      .where(eq(socialComments.id, row.id))
+    return db.update(socialComments).set({ dmStatus: 'team', dmError: null }).where(eq(socialComments.id, row.id))
+  }
+  try {
+    const text =
+      rule.replyMode === 'ai'
+        ? await commentReply({
+            text: c.text,
+            customerName: c.fromName,
+            product: product && {
+              name: product.name,
+              price: product.price,
+              inStock: product.stock > 0,
+              description: product.description,
+            },
+          } satisfies CommentContext)
+        : fillCommentMessage(rule.message, values)
+    if (!text) throw new Error('The message came out empty')
+    // Its rule says ask first: the reply waits on Today for a teammate to edit and send.
+    if (rule.route === 'ask') {
+      await requestApproval(db, {
+        kind: 'comment_reply',
+        conversationId: null,
+        summary: `${c.fromName ?? 'Someone'} commented: “${c.text.slice(0, 200)}”`,
+        text,
+        payload: { commentRowId: row.id, fromName: c.fromName },
+      })
+      return db.update(socialComments).set({ dmStatus: 'held', dmError: null }).where(eq(socialComments.id, row.id))
+    }
+    await sendCommentReply(db, adapters, c, rule, text, row.id)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     await db.update(socialComments).set({ dmStatus: 'failed', dmError: message }).where(eq(socialComments.id, row.id))
     // Network trouble is worth another try; a refusal from Meta is not.
     if (!(err instanceof ChannelError && err.permanent)) throw err
+  }
+}
+
+/** The values a rule's message fills in: who commented and the product it's about. */
+function commentValues(name: string | undefined, product: Awaited<ReturnType<typeof productFacts>>) {
+  return {
+    name,
+    product: product?.name,
+    price: product?.price,
+    stock: product ? (product.stock > 0 ? `${product.stock} in stock` : 'out of stock') : undefined,
+  }
+}
+
+/**
+ * Answers a comment: the private reply (which opens the chat), the rule's public reply if it has one (best effort),
+ * and the DM recorded in the customer's chat. Used for automatic replies and for held ones a teammate approved.
+ */
+async function sendCommentReply(
+  db: Db,
+  adapters: Adapters,
+  c: InboundComment,
+  rule: Rule,
+  text: string,
+  rowId: string,
+) {
+  const adapter = await adapterFor(db, adapters, c.channel, c.accountId)
+  if (!adapter?.sendPrivateReply) throw new ChannelError(`${c.channel} cannot send private replies`, true)
+  const sent = await adapter.sendPrivateReply({ accountId: c.accountId, commentId: c.commentId, text })
+  if (rule.publicReply && adapter.replyToComment) {
+    const values = commentValues(c.fromName, await productFacts(db, rule.productId))
+    // Best effort: the DM is what matters.
+    await adapter
+      .replyToComment({ commentId: c.commentId, text: fillCommentMessage(rule.publicReply, values) })
+      .catch((err) => log.warn('[comments] public reply failed:', err instanceof Error ? err.message : err))
+  }
+  const conversationId = await recordDm(db, c, sent.recipientId ?? c.from, {
+    text,
+    externalId: sent.externalId,
+    byAi: rule.replyMode === 'ai',
+  })
+  await db
+    .update(socialComments)
+    .set({ dmStatus: 'sent', dmError: null, conversationId })
+    .where(eq(socialComments.id, rowId))
+}
+
+/** A held comment reply a teammate approved (CommentReplyJob): sent now, and the ask marked approved or failed. */
+export async function sendApprovedCommentReply(db: Db, adapters: Adapters, job: CommentReplyJob) {
+  const [ask] = await db.select().from(approvals).where(eq(approvals.id, job.approvalId))
+  const rowId = (ask?.payload as { commentRowId?: string } | undefined)?.commentRowId
+  if (ask?.status !== 'applying' || !rowId) return
+  const finish = (status: 'approved' | 'failed', error: string | null = null) =>
+    db.update(approvals).set({ status, error }).where(eq(approvals.id, ask.id))
+  const [comment] = await db.select().from(socialComments).where(eq(socialComments.id, rowId))
+  const [rule] = comment?.ruleId ? await db.select().from(commentRules).where(eq(commentRules.id, comment.ruleId)) : []
+  if (!comment || !rule) return finish('failed', 'The comment or its rule is gone')
+  const inbound: InboundComment = {
+    kind: 'comment',
+    channel: comment.channel,
+    accountId: comment.accountId,
+    commentId: comment.commentId,
+    postId: comment.postId,
+    parentId: comment.parentId ?? undefined,
+    from: comment.fromId,
+    fromName: comment.fromName ?? undefined,
+    text: comment.text,
+    timestamp: comment.createdAt,
+  }
+  try {
+    await sendCommentReply(db, adapters, inbound, rule, job.text, comment.id)
+    await finish('approved')
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    await db.update(socialComments).set({ dmStatus: 'failed', dmError: message }).where(eq(socialComments.id, rowId))
+    await finish('failed', message)
   }
 }

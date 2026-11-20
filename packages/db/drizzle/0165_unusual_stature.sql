@@ -1,0 +1,1 @@
+ALTER TABLE "comment_rules" ADD COLUMN "route" text DEFAULT 'reply' NOT NULL;

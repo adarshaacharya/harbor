@@ -34,6 +34,7 @@ export const QUEUES = {
   catalogPush: 'catalog.push',
   catalogProduct: 'catalog.product',
   webhookSend: 'webhook.send',
+  commentReply: 'comment.reply',
 } as const
 
 /** Queues that need more than pg-boss's standard policy: one sync per sheet queued or running at a time. */
@@ -51,6 +52,8 @@ export type CatalogSyncJob = { sourceId: string; trigger: 'schedule' | 'manual' 
 export type CatalogProductJob = { shopId: string; sourceId: string; productId: string }
 export type CatalogPushJob = { shopId: string; orderId: string; event: string; eventId: string }
 export type AiReplyJob = { conversationId: string; messageId: string }
+/** Send a comment reply a teammate approved (with their edit, if any). */
+export type CommentReplyJob = { shopId: string; approvalId: string; text: string }
 export type SendMessageJob = { messageId: string }
 export type BroadcastJob = { broadcastId: string }
 /** A teammate answered a question the AI asked; the AI passes it on to the customer. */
@@ -2406,6 +2409,8 @@ export type CommentRule = {
   keywords: string[]
   /** "template" fills {name} {product} {price} {stock}; "ai" lets the assistant write it. */
   replyMode: 'template' | 'ai'
+  /** On a match: reply at once, ask a teammate first, or hand it to the team. */
+  route: CommentRoute
   message: string
   productId: string | null
   /** Optional public answer under the comment. */
@@ -2414,6 +2419,10 @@ export type CommentRule = {
   stats: { matched: number; sent: number; replied: number }
   createdAt: string
 }
+
+/** What a comment rule does on a match: reply at once, ask a teammate first, or hand the comment to the team. */
+export const COMMENT_ROUTES = ['reply', 'ask', 'team'] as const
+export type CommentRoute = (typeof COMMENT_ROUTES)[number]
 
 export const commentRuleBody = z
   .object({
@@ -2424,6 +2433,7 @@ export const commentRuleBody = z
     postImage: z.url().max(2000).nullable().optional(),
     keywords: z.array(z.string().trim().toLowerCase().min(1).max(60)).max(30),
     replyMode: z.enum(['template', 'ai']),
+    route: z.enum(COMMENT_ROUTES),
     message: z.string().trim().max(1000),
     productId: z.uuid().nullable(),
     publicReply: z.string().trim().max(300).nullable(),
@@ -2439,8 +2449,8 @@ export type SocialCommentItem = {
   fromName: string | null
   text: string
   ruleName: string | null
-  /** sent · failed · skipped (no rule matched, too old, a reply thread) */
-  dmStatus: 'sent' | 'failed' | 'skipped'
+  /** sent · failed · skipped (no rule matched, too old, a reply thread) · held (waits for OK) · team (handed over) */
+  dmStatus: 'sent' | 'failed' | 'skipped' | 'held' | 'team'
   dmError: string | null
   conversationId: string | null
   createdAt: string
@@ -3992,6 +4002,8 @@ export const APPROVAL_KINDS = [
   'order_change',
   'change',
   'question',
+  /** A reply to a comment on a post, held because its rule says to ask first. */
+  'comment_reply',
 ] as const
 
 /** Kinds that move money: only an owner or admin decides them, they never get a wider scope than Once. */

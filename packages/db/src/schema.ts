@@ -29,6 +29,7 @@ import type {
   BuyingRhythm,
   ChatReviewIssue,
   ChatReviewSignals,
+  CommentRoute,
   CourierStage,
   CustomerAttributes,
   CustomerStage,
@@ -996,6 +997,8 @@ export const commentRules = pgTable('comment_rules', {
   postImage: text('post_image'),
   keywords: text('keywords').array().notNull().default(sql`'{}'::text[]`),
   replyMode: text('reply_mode').$type<'template' | 'ai'>().notNull().default('template'),
+  /** What happens on a match: reply at once, ask a teammate first (an ask on Today), or hand it to the team. */
+  route: text('route').$type<CommentRoute>().notNull().default('reply'),
   message: text('message').notNull().default(''),
   productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
   publicReply: text('public_reply'),
@@ -1018,7 +1021,8 @@ export const socialComments = pgTable(
     fromName: text('from_name'),
     text: text('text').notNull(),
     ruleId: uuid('rule_id').references(() => commentRules.id, { onDelete: 'set null' }),
-    dmStatus: text('dm_status').$type<'sent' | 'failed' | 'skipped'>().notNull(),
+    /** held: waiting for a teammate's OK; team: its rule sent it to the team, unanswered. */
+    dmStatus: text('dm_status').$type<'sent' | 'failed' | 'skipped' | 'held' | 'team'>().notNull(),
     dmError: text('dm_error'),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
