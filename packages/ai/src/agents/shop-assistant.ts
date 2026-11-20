@@ -55,11 +55,14 @@ import {
 import { countryPackFor } from '@omni/payments'
 import {
   type ApprovalCard,
+  type AskRisk,
   COURIER_INFO,
   COURIERS,
   formatMoney,
+  higherRisk,
   parseCsv,
   playbookBody,
+  priceRisk,
   QUEUES,
   type SendMessageJob,
   templatesFor,
@@ -460,11 +463,19 @@ const stockLevels = createTool({
 })
 
 /** A variant as the owner reads it, or why it can't be changed here. */
-type VariantToChange = { productId: string; name: string; stock: number; price: number; currency: string }
+type VariantToChange = {
+  productId: string
+  name: string
+  stock: number
+  price: number
+  currency: string
+  cost: number | null
+}
 
 async function variantToChange(variantId: string): Promise<{ error: string } | { variant: VariantToChange }> {
   const [v] = await rows<VariantToChange>(sql`
-    select p.id as "productId", p.name || ' (' || v.label || ')' as name, v.stock, v.price::float as price, p.currency
+    select p.id as "productId", p.name || ' (' || v.label || ')' as name, v.stock, v.price::float as price, p.currency,
+      v.cost_price::float as cost
     from product_variants v join products p on p.id = v.product_id where v.id = ${variantId}`)
   if (!v) return { error: 'No such variant' }
   if ((await syncedVariantIds(db(), [variantId])).size) return { error: SYNCED_PRODUCT_ERROR }
@@ -504,6 +515,8 @@ const updatePrice = changeTool({
     const found = await variantToChange(variantId)
     if (!('variant' in found)) return found
     const v = found.variant
+    // Risk and values nobody may approve come from code (see asks.ts), never from the model.
+    const judged = priceRisk({ from: v.price, to: price, cost: v.cost })
     return {
       card: {
         title: 'Change price?',
@@ -515,6 +528,10 @@ const updatePrice = changeTool({
             link: `/products/${v.productId}`,
           },
         ],
+        risk: judged.risk,
+        undo: 'yes',
+        ...(judged.note ? { notes: [judged.note] } : {}),
+        ...(judged.blocked ? { blocked: judged.blocked } : {}),
       },
     }
   },
@@ -534,6 +551,8 @@ const updatePrice = changeTool({
 
 /** The most changes one approval applies. */
 const MAX_BULK = 500
+/** This many changes in one card is medium risk, whatever they are. */
+const BULK_MEDIUM = 20
 const CHECK_TTL_MS = 30 * 60_000
 
 /** Bulk changes checked against the shop, held for the owner's Approve (see `checked_changes`). */
@@ -603,16 +622,24 @@ const checkChanges = createTool({
       const value = Number((line[valueAt] ?? '').trim())
       const valid =
         kind === 'price'
-          ? Number.isFinite(value) && value >= 0 && value <= 10_000_000
+          ? Number.isFinite(value) && value > 0 && value <= 10_000_000
           : Number.isInteger(value) && value >= 0 && value <= 100_000
       if (!z.uuid().safeParse(id).success || !valid) problems.push(`row ${i + 2}`)
       else wanted.set(id, value)
     }
     // Only this shop's variants come back (row-level security), so another shop's ids just don't match.
     const found = wanted.size
-      ? await rows<{ id: string; productId: string; name: string; price: number; stock: number; currency: string }>(
+      ? await rows<{
+          id: string
+          productId: string
+          name: string
+          price: number
+          stock: number
+          currency: string
+          cost: number | null
+        }>(
           sql`select v.id::text as id, p.id::text as "productId", p.name || ' (' || v.label || ')' as name,
-            v.price::float as price, v.stock,
+            v.price::float as price, v.stock, v.cost_price::float as cost,
             p.currency from product_variants v join products p on p.id = v.product_id
             where v.id in (${sql.join(
               [...wanted.keys()].map((id) => sql`${id}::uuid`),
@@ -637,6 +664,7 @@ const checkChanges = createTool({
           from: kind === 'price' ? v.price : v.stock,
           to,
           currency: v.currency,
+          cost: v.cost,
         }
       })
       .filter((c) => c.from !== c.to)
@@ -648,6 +676,13 @@ const checkChanges = createTool({
       ...(unknown ? [`${unknown} variants not in this shop`] : []),
       ...(synced.size ? [`${synced.size} from the shop’s sheet (change them there)`] : []),
     ]
+    // A card is as risky as its riskiest change; many changes at once are at least medium.
+    const judged = kind === 'price' ? changes.map((c) => priceRisk({ from: c.from, to: c.to, cost: c.cost })) : []
+    const belowCost = judged.filter((j) => j.note).length
+    const risk = judged.reduce(
+      (r, j) => higherRisk(r, j.risk),
+      changes.length >= BULK_MEDIUM ? ('medium' as AskRisk) : ('low' as AskRisk),
+    )
     const checkId = await holdChecked(
       who(context).id,
       {
@@ -658,7 +693,12 @@ const checkChanges = createTool({
           to: show(c.to, c.currency),
           link: `/products/${c.productId}`,
         })),
-        notes: skipped.length ? [`Left out: ${skipped.join('; ')}.`] : [],
+        notes: [
+          ...(skipped.length ? [`Left out: ${skipped.join('; ')}.`] : []),
+          ...(belowCost ? [`${belowCost} would sell below what they cost you.`] : []),
+        ],
+        risk,
+        undo: 'yes',
       },
       { kind, changes: changes.map(({ id, to }) => ({ id, to })) },
     )
@@ -727,7 +767,9 @@ const orderAction = changeTool({
       },
       'mark-paid': { title: `Mark order #${orderNumber} paid?`, notes: [money(order.total)] },
     }[action]
-    return { card: { ...card, link: `/orders?order=${orderNumber}` } }
+    // Marking paid moves money on the books: high, and no Undo; the rest change one order and can be reversed by hand.
+    const risk: AskRisk = action === 'mark-paid' ? 'high' : 'medium'
+    return { card: { ...card, link: `/orders?order=${orderNumber}`, risk, undo: 'no' as const } }
   },
   execute: async ({ orderNumber, action, deliveryFee, reason }, context) => {
     if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
@@ -1045,7 +1087,11 @@ const checkPayout = createTool({
       'Lines that differ, are already paid or match no order are left as they are. Show this to the owner; on their yes, apply it.',
     ].filter(Boolean)
     const held: HeldPayout = { source, reference: reference ?? null, currency, lines, pay }
-    const checkId = await holdChecked(who(context).id, { title: `Mark ${pay.length} orders paid?`, notes }, held)
+    const checkId = await holdChecked(
+      who(context).id,
+      { title: `Mark ${pay.length} orders paid?`, notes, risk: 'high', undo: 'no' },
+      held,
+    )
     return {
       ok: true,
       checkId,
