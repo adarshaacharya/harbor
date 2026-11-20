@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import { remindForBooking } from '@omni/ai'
 import {
   and,
   BookingError,
@@ -11,6 +12,7 @@ import {
   products,
   updateBooking,
 } from '@omni/db'
+import { log } from '@omni/log'
 import { createBookingBody, updateBookingBody } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -58,6 +60,7 @@ export function bookingRoutes({ db }: { db: Db }) {
     const body = c.req.valid('json')
     try {
       const row = await createBooking(db, { ...body, startsAt: new Date(body.startsAt) }, 'user')
+      await remindForBooking(row.id).catch((err) => log.warn('[bookings] reminder', err))
       return c.json({ id: row.id }, 201)
     } catch (err) {
       return c.json({ error: refused(err) }, 409)
@@ -73,6 +76,7 @@ export function bookingRoutes({ db }: { db: Db }) {
         { status: body.status, startsAt: body.startsAt ? new Date(body.startsAt) : undefined },
         'user',
       )
+      await remindForBooking(c.req.param('id')).catch((err) => log.warn('[bookings] reminder', err))
       return c.json({ ok: true })
     } catch (err) {
       return c.json({ error: refused(err) }, 409)

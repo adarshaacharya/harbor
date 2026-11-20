@@ -12,6 +12,7 @@ import {
   updateBooking,
 } from '@omni/db'
 import { z } from 'zod'
+import { remindForBooking } from './routines/follow-up.ts'
 
 /**
  * The sales agent's bookings: find open times for a service, book one, and see, move or cancel the customer's own.
@@ -111,6 +112,7 @@ export const bookTool = createTool({
         },
         'ai',
       )
+      await remindForBooking(row.id).catch(() => undefined)
       return { ok: true, booked: (await shopClock())(row.startsAt) }
     } catch (err) {
       if (err instanceof BookingError) return { ok: false, error: err.message }
@@ -167,6 +169,7 @@ export const changeBookingTool = createTool({
         cancel ? { status: 'cancelled' } : { startsAt: new Date(time ?? '') },
         'ai',
       )
+      await remindForBooking(booking).catch(() => undefined)
       return { ok: true, done: cancel ? 'Cancelled' : `Moved to ${(await shopClock())(changed.startsAt)}` }
     } catch (err) {
       if (err instanceof BookingError) return { ok: false, error: err.message }

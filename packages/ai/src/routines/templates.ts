@@ -338,6 +338,26 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     instructions: 'Tell the customer {product} is back in stock, and offer to order it or keep one for them.',
   },
   {
+    key: 'booking-reminder',
+    name: 'Booking reminders',
+    description: 'The day before a booking, reminds the customer and offers to move or cancel it.',
+    trigger: { type: 'event', event: 'booking.made' },
+    followUp: {
+      firstAfterHours: 0,
+      gapHours: 20,
+      maxMessages: 1,
+      giveUpAfterDays: 2,
+      onlyIf: [],
+      stopWhen: [],
+      cooldownDays: 0,
+    },
+    toolsets: [],
+    notify: 'never',
+    channels: ['inbox'],
+    installed: true,
+    instructions: 'Remind the customer of {booking}, and say to reply here if they need to move or cancel it.',
+  },
+  {
     key: 'tell-askers',
     name: 'Tell people who asked',
     description:

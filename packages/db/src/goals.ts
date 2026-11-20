@@ -24,6 +24,7 @@ export type StartGoal = {
   contactId?: string | null
   orderId?: string | null
   variantId?: string | null
+  bookingId?: string | null
   belowPrice?: number | null
   routineId?: string | null
   stopWhen?: FollowUpStop[]

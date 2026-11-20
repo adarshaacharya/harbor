@@ -3472,6 +3472,7 @@ export const ROUTINE_EVENTS = {
   'chat.quiet': 'A customer stops replying',
   'restock.requested': 'A customer asks to hear when something is back',
   'price.requested': 'A customer asks to hear when something gets cheaper',
+  'booking.made': 'A customer books a time',
   'checkout.abandoned': 'A customer who chatted leaves a checkout on your website unpaid',
   'post.published': 'A post goes out',
   'post.failed': 'A post couldn’t go out',

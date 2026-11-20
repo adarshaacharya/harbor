@@ -1,6 +1,20 @@
-import { and, eq, getDb, goals, gt, routineRuns, routines, shopEvents, sql } from '@omni/db'
+import {
+  and,
+  bookings,
+  contacts,
+  eq,
+  getDb,
+  getWorkspace,
+  goals,
+  gt,
+  products,
+  routineRuns,
+  routines,
+  shopEvents,
+  sql,
+} from '@omni/db'
 import { type FollowUpCondition, type FollowUpStop, isOrderEvent, type RoutineEvent } from '@omni/shared'
-import { beginFollowUp } from '../follow-ups/run.ts'
+import { beginFollowUp, endFollowUp } from '../follow-ups/run.ts'
 
 type Routine = typeof routines.$inferSelect
 
@@ -120,9 +134,10 @@ const FAILED_CHECK: Record<FollowUpCondition, string> = {
  */
 export function fillObjective(
   instructions: string,
-  fill: { customer?: string; order?: number; product?: string; cart?: string },
+  fill: { customer?: string; order?: number; product?: string; cart?: string; booking?: string },
 ) {
   let text = instructions
+    .replaceAll('{booking}', fill.booking ?? 'their booking')
     .replaceAll('{customer}', fill.customer ?? 'the customer')
     .replaceAll('{order}', fill.order ? `order #${fill.order}` : 'the order')
     .replaceAll('{product}', fill.product ?? 'the product')
@@ -224,7 +239,9 @@ export async function startFollowUp(
 }
 
 /** The shop's switched-on routine for a customer's request (to hear about a restock or a price drop), if any. */
-export async function requestRoutine(event: 'restock.requested' | 'price.requested' = 'restock.requested') {
+export async function requestRoutine(
+  event: 'restock.requested' | 'price.requested' | 'booking.made' = 'restock.requested',
+) {
   const [routine] = await getDb()
     .select()
     .from(routines)
@@ -279,3 +296,58 @@ export async function startRequestFollowUp(input: {
 }
 export const startRestockFollowUp = (input: Omit<Parameters<typeof startRequestFollowUp>[0], 'belowPrice'>) =>
   startRequestFollowUp(input)
+
+/** A reminder this long before a booking; one booked sooner than this gets none. */
+const REMIND_BEFORE_MS = 24 * 60 * 60_000
+
+/**
+ * Keeps a booking's reminder in step with it: any reminder waiting for it ends, and while it's still booked (in a
+ * chat, far enough ahead) a new one waits until the day before, through the shop's "Booking reminders" routine, so
+ * the AI writes it in the chat's language, within its window and quiet hours. Call after a booking is made, moved or
+ * cancelled.
+ */
+export async function remindForBooking(bookingId: string) {
+  const db = getDb()
+  const waiting = await db
+    .select({ id: goals.id })
+    .from(goals)
+    .where(and(eq(goals.bookingId, bookingId), eq(goals.status, 'active')))
+  for (const goal of waiting) await endFollowUp(goal.id, { status: 'cancelled', outcome: 'The booking changed' })
+  const [row] = await db
+    .select({ b: bookings, service: products.name, customer: contacts.name })
+    .from(bookings)
+    .innerJoin(products, eq(products.id, bookings.productId))
+    .innerJoin(contacts, eq(contacts.id, bookings.contactId))
+    .where(eq(bookings.id, bookingId))
+  const remindAt = row ? new Date(row.b.startsAt.getTime() - REMIND_BEFORE_MS) : null
+  if (row?.b.status !== 'booked' || !row.b.conversationId || !remindAt || remindAt <= new Date()) return
+  const routine = await requestRoutine('booking.made')
+  if (!routine?.followUp) return
+  const { timezone } = await getWorkspace(db)
+  const when = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(row.b.startsAt)
+  await beginFollowUp({
+    kind: 'routine',
+    routineId: routine.id,
+    objective: fillObjective(routine.instructions, {
+      customer: row.customer ?? undefined,
+      booking: `their ${row.service} booking on ${when}`,
+    }),
+    conversationId: row.b.conversationId,
+    contactId: row.b.contactId,
+    bookingId,
+    stopWhen: routine.followUp.stopWhen,
+    nextCheckAt: remindAt,
+    maxAttempts: 1,
+    gapHours: routine.followUp.gapHours,
+    deadlineAt: row.b.startsAt,
+    createdBy: 'ai',
+  })
+}

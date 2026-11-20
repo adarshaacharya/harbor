@@ -163,6 +163,7 @@ export { runPracticeChat } from './practice.ts'
 export { reviewChat } from './quality.ts'
 export { describeReturn, ReturnProblem, receiveReturn } from './returns.ts'
 export { bringBack, undoChange } from './revisions.ts'
+export { remindForBooking } from './routines/follow-up.ts'
 export {
   addRoutineFromTemplate,
   dropRoutineSchedule,
