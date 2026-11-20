@@ -14,6 +14,7 @@ import {
 import { sql } from 'drizzle-orm'
 import { latestThemes, unmetDemand } from './demand.ts'
 import type { Db } from './index.ts'
+import { LOW_REVIEW } from './reviews.ts'
 import { getWorkspace } from './routing.ts'
 import { aiLimitCached } from './usage.ts'
 
@@ -176,7 +177,7 @@ export function rankToday(items: TodayItem[]) {
  */
 export async function todayData(db: Db): Promise<TodayData> {
   const { currency } = await getWorkspace(db)
-  const [asks, questions, posts, orders, handed, broken] = await Promise.all([
+  const [asks, questions, posts, orders, handed, broken, lowReviews] = await Promise.all([
     db.execute<AskRow>(sql`
       select a.id, a.kind, a.summary, a.text, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
         ct.name, o.total::float as total, o.currency, o.number
@@ -228,6 +229,19 @@ export async function todayData(db: Db): Promise<TodayData> {
         join lateral (select passed from test_chat_runs where test_id = t.id
           order by created_at desc offset 1 limit 1) prev on true
         where not last.passed and prev.passed`),
+    // Low reviews from the last week: the owner may want to make it right.
+    db.execute<{
+      id: string
+      rating: number
+      text: string | null
+      name: string | null
+      conversation_id: string | null
+      created_at: string
+    }>(sql`
+        select r.id, r.rating, r.text, c.name, r.conversation_id, r.created_at
+        from reviews r join contacts c on c.id = r.contact_id
+        where r.rating <= ${LOW_REVIEW} and not r.hidden and r.created_at > now() - interval '7 days'
+        order by r.created_at desc limit 10`),
   ])
 
   const needs: TodayItem[] = [
@@ -298,6 +312,25 @@ export async function todayData(db: Db): Promise<TodayData> {
         action: { do: 'open', href: `/inbox/${h.conversation_id}`, label: 'Open chat' },
         heldFromGroup: null,
         href: `/inbox/${h.conversation_id}`,
+      }),
+    ),
+    ...lowReviews.rows.map(
+      (r): TodayItem => ({
+        id: `review:${r.id}`,
+        kind: 'review',
+        askKind: null,
+        title: `${r.name ?? 'A customer'} gave ${r.rating}★`,
+        detail: r.text,
+        amount: null,
+        currency: null,
+        risk: 'medium',
+        dueAt: null,
+        since: isoNow(r.created_at),
+        action: r.conversation_id
+          ? { do: 'open', href: `/inbox/${r.conversation_id}`, label: 'Open chat' }
+          : { do: 'open', href: '/customers', label: 'Open' },
+        heldFromGroup: null,
+        href: r.conversation_id ? `/inbox/${r.conversation_id}` : null,
       }),
     ),
     ...broken.rows.map(

@@ -29,6 +29,7 @@ const CHIP: Record<TodayKind, { label: string; className: string }> = {
   action: { label: 'Action', className: 'bg-muted text-muted-foreground' },
   handed_over: { label: 'Handed over', className: 'bg-muted text-muted-foreground' },
   test: { label: 'Test', className: 'bg-warning/15 text-warning-foreground' },
+  review: { label: 'Review', className: 'bg-warning/15 text-warning-foreground' },
 }
 
 /**

@@ -49,6 +49,7 @@ import {
   priceOffers,
   products,
   productVariants,
+  quotableReviews,
   requestApproval,
   returns,
   searchKnowledge,
@@ -199,6 +200,9 @@ export const searchProductsTool = createTool({
         currency: z.string(),
         rating: z.string().nullable().describe('From the online store’s reviews; mention only as given'),
         photos: z.number().describe('How many photos send-product-photos can send'),
+        reviews: z
+          .array(z.object({ stars: z.number(), said: z.string() }))
+          .describe('Real customers’ words about it; quote only these, never make one up'),
         booking: z
           .string()
           .nullable()
@@ -217,8 +221,9 @@ export const searchProductsTool = createTool({
   }),
   execute: async ({ query }) => {
     const found = await searchProducts(getDb(), query)
+    const quotes = await Promise.all(found.map((p) => quotableReviews(getDb(), p.id)))
     return {
-      results: found.map((p) => ({
+      results: found.map((p, i) => ({
         productId: p.id,
         name: p.name,
         description: p.description,
@@ -227,6 +232,7 @@ export const searchProductsTool = createTool({
           ? `${p.rating} out of 5 from ${p.ratingCount} review${p.ratingCount === 1 ? '' : 's'}`
           : null,
         photos: p.images.length,
+        reviews: (quotes[i] ?? []).map((r) => ({ stars: r.rating, said: r.text ?? '' })),
         booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,
         variants: p.variants.map((v) => ({
           variantId: v.id,

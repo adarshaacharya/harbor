@@ -36,6 +36,7 @@ import { ChangeHistory, savedToast } from '../changes/undo'
 import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
 import { ProductForm } from './product-form'
+import { ProductReviews } from './reviews'
 
 type Variant = ProductItem['variants'][number]
 
@@ -129,6 +130,7 @@ export function ProductPage({ productId }: { productId?: string }) {
           <>
             {product && <VariantsEditor product={product} />}
             {product && <CostPrices product={product} />}
+            {product && <ProductReviews productId={product.id} />}
             <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />
             {product && <ChangeHistory productId={product.id} />}
           </>
@@ -161,7 +163,9 @@ function summary(p: ProductItem) {
   const max = Math.max(...prices)
   const price =
     min === max ? formatMoney(min, p.currency) : `${formatMoney(min, p.currency)}–${formatMoney(max, p.currency)}`
-  return `${p.variants.length} ${p.variants.length === 1 ? 'variant' : 'variants'} · ${units} in stock · ${price}`
+  // A service is booked by the time it takes, not kept in stock.
+  const stock = p.durationMinutes ? `${p.durationMinutes} min service` : `${units} in stock`
+  return `${p.variants.length} ${p.variants.length === 1 ? 'variant' : 'variants'} · ${stock} · ${price}`
 }
 
 const GRID =

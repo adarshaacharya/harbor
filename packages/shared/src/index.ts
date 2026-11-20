@@ -1251,6 +1251,18 @@ export type DayHours = { open: boolean; from: string; to: string }
 /** Opening hours in the shop's time zone, one range per day ("10:00"–"19:00"). */
 export type BusinessHours = { enabled: boolean; days: Record<Weekday, DayHours> }
 
+// --- Reviews -------------------------------------------------------------------------------------
+
+/** A review a customer gave in chat, as the product page shows it. */
+export type ReviewItem = {
+  id: string
+  rating: number
+  text: string | null
+  customer: string | null
+  conversationId: string | null
+  createdAt: string
+}
+
 // --- Bookings ------------------------------------------------------------------------------------
 
 export const BOOKING_STATUSES = ['booked', 'cancelled', 'done', 'no_show'] as const

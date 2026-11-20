@@ -27,6 +27,7 @@ import {
   orders,
   products,
   productVariants,
+  reviews,
   routineRuns,
   routines,
   sql,
@@ -408,6 +409,25 @@ await inShop(shopId, async () => {
       },
     ])
   }
+  // Reviews customers gave in chat, on the sample service: a happy one, and a low one that shows on Today.
+  await db.insert(reviews).values([
+    {
+      contactId: mina.contactId,
+      conversationId: mina.conversationId,
+      productId: draping?.id ?? null,
+      rating: 5,
+      text: 'Beautiful colour, fits perfectly. Will order again!',
+    },
+    {
+      contactId: sita.contactId,
+      conversationId: sita.conversationId,
+      orderId: torn.id,
+      productId: draping?.id ?? null,
+      rating: 2,
+      text: 'Arrived torn at the sleeve.',
+      createdAt: ago(55),
+    },
+  ])
   console.log('Sample AI’s day data added')
 })
 process.exit(0)

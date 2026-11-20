@@ -2294,3 +2294,30 @@ export const bookings = pgTable(
   },
   (t) => [index('bookings_starts_idx').on(t.shopId, t.startsAt)],
 )
+
+/**
+ * What a customer said about what they bought, in their chat (the AI recorded it when they rated it): stars, their
+ * words, and the product and order it's about. Low ones go to Today; the AI quotes real ones, never made-up ones.
+ */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    rating: integer('rating').notNull(),
+    text: text('text'),
+    /** Hidden by the owner: not shown or quoted. */
+    hidden: boolean('hidden').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('reviews_product_idx').on(t.productId, t.createdAt),
+    index('reviews_created_idx').on(t.shopId, t.createdAt),
+  ],
+)

@@ -64,6 +64,7 @@ import {
 import { playbookSkills, type TrialChange } from '../playbooks.ts'
 import { mockedTool } from '../replay.ts'
 import { checkReturnTool, returnStatusTool, startReturnTool } from '../returns-tools.ts'
+import { recordReviewTool } from '../review-tools.ts'
 import { liveReplyScorers } from '../scorers.ts'
 import { getShopContext } from '../shop-context.ts'
 import { beforeSkillAction } from '../skill-checks.ts'
@@ -251,6 +252,7 @@ const toolSearch = new ToolSearchProcessor({
     goalDoneTool,
     storeCheckoutTool,
     ...bookingTools,
+    recordReviewTool,
   },
   search: { topK: 3, autoLoad: true },
   filter: async ({ toolName }) => {

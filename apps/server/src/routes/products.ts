@@ -12,6 +12,7 @@ import {
   isSyncedProduct,
   listProducts,
   makeChanges,
+  productReviews,
   products,
   productsSummary,
   productVariants,
@@ -139,6 +140,9 @@ export function productRoutes({ db }: { db: Db }) {
     // The save's batch, for its Undo.
     return c.json({ ...product, ...(made.changed ? { changeId: made.batchId } : {}) })
   })
+
+  // What customers said about it in chat, newest first, with the average.
+  app.get('/:id/reviews', can('read', 'Product'), async (c) => c.json(await productReviews(db, c.req.param('id'))))
 
   app.delete('/:id', can('delete', 'Product'), async (c) => {
     if (await isSyncedProduct(db, c.req.param('id'))) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)

@@ -453,7 +453,8 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     notify: 'never',
     channels: ['inbox'],
     installed: false,
-    instructions: 'Ask how {order} went, invite a review or a photo, and mention anything that goes well with it.',
+    instructions:
+      'Ask how {order} went and invite a review or a photo; if they rate it, record their review in their own words. Mention anything that goes well with it.',
   },
   {
     key: 'plan-posts',

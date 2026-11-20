@@ -131,6 +131,7 @@ import type {
   ReturnOrderBody,
   ReturnSummary,
   RevealSecretBody,
+  ReviewItem,
   Revision,
   RevisionKind,
   RoutineBody,
@@ -1618,3 +1619,11 @@ export const createBooking = (body: CreateBookingBody) =>
   request<{ id: string }>('/bookings', { method: 'POST', body: JSON.stringify(body) })
 export const updateBooking = (id: string, body: UpdateBookingBody) =>
   request<{ ok: true }>(`/bookings/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+/** What customers said about a product in chat, newest first, with the average. */
+export const productReviewsQuery = (productId: string) =>
+  queryOptions({
+    queryKey: ['products', productId, 'reviews'],
+    queryFn: () =>
+      request<{ items: ReviewItem[]; average: number | null; count: number }>(`/products/${productId}/reviews`),
+  })

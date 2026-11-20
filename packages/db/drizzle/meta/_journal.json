@@ -1191,6 +1191,13 @@
       "when": 1795200124551,
       "tag": "0169_lush_warlock",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1795200480783,
+      "tag": "0170_magenta_nico_minoru",
+      "breakpoints": true
     }
   ]
 }
