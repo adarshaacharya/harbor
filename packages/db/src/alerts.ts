@@ -29,8 +29,9 @@ const FAILING_REPEAT_HOURS = 2
 /**
  * After an AI reply failed (its model or key didn't answer and a person took the chat): when that's the 3rd in 30
  * minutes, the owners and admins are told once, at any hour, so the shop doesn't run on people without knowing why.
+ * `to` replaces who's told (tests tell only the test owner, so nobody's phone buzzes).
  */
-export async function alertIfAiFailing(db: Db) {
+export async function alertIfAiFailing(db: Db, to?: string[]) {
   const { rows } = await db.execute<{ failed: number; told: number }>(sql`
     select
       (select count(*) from ai_activity where kind = 'handed_over' and data->>'handover' = 'ai-error'
@@ -39,18 +40,18 @@ export async function alertIfAiFailing(db: Db) {
         and created_at > now() - make_interval(hours => ${FAILING_REPEAT_HOURS}))::int as told`)
   const counts = rows[0]
   if (!counts || counts.failed < FAILING_COUNT || counts.told > 0) return false
-  const bosses = await db
-    .select({ id: members.userId })
-    .from(members)
-    .where(and(eq(members.organizationId, requireShopId()), inArray(members.role, ['owner', 'admin'])))
-  await notifyUsers(
-    db,
-    bosses.map((b) => b.id),
-    {
-      kind: 'ai_failing',
-      actorType: 'system',
-      body: `${counts.failed} replies failed in the last ${FAILING_WINDOW_MIN} minutes, so people are answering. Check the AI model and its key.`,
-    },
-  )
+  const bosses =
+    to ??
+    (
+      await db
+        .select({ id: members.userId })
+        .from(members)
+        .where(and(eq(members.organizationId, requireShopId()), inArray(members.role, ['owner', 'admin'])))
+    ).map((b) => b.id)
+  await notifyUsers(db, bosses, {
+    kind: 'ai_failing',
+    actorType: 'system',
+    body: `${counts.failed} replies failed in the last ${FAILING_WINDOW_MIN} minutes, so people are answering. Check the AI model and its key.`,
+  })
   return true
 }
