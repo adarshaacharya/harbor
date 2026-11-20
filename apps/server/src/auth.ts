@@ -175,8 +175,9 @@ export const auth = betterAuth({
   // Our own cookie names: browsers share cookies across every port of a host, so another Better Auth app on
   // localhost (or on the same domain) would otherwise overwrite or clear this one's session.
   advanced: { cookiePrefix: 'omni' },
-  // The Vite dev server proxies the API, so its origin must be trusted in development.
-  trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173'],
+  // The Vite dev server proxies the API, so its origin must be trusted in development. `*.localhost` names reach the
+  // same dev server with their own cookies, so a second account (the test owner) can stay signed in beside yours.
+  trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173', 'http://*.localhost:5173'],
   plugins: [
     // A 6-digit code confirms a new account's email right where they signed up or tried to sign in. Only
     // confirming is used: the plugin's code sign-in and password reset routes are closed in the hook below.
