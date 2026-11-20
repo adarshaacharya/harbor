@@ -77,6 +77,7 @@ import { connectorToolsets } from '../connectors.ts'
 import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
 import { ToolResultCleaner } from '../guardrails/tool-results.ts'
+import { toolNames, UntrustedInputLock } from '../guardrails/untrusted-input.ts'
 import { describeInsights } from '../insights.ts'
 import { jobQueue } from '../job-queue.ts'
 import { resolveModel } from '../model.ts'
@@ -2207,6 +2208,22 @@ const codeMode = createCodeMode(
   new QuickJsCodeModeTransport({ memoryLimitMb: 64 }),
 )
 
+/**
+ * Lookups whose results carry words from outside the team (customers' chats and photos, listing pages, payout
+ * statements), so the untrusted-input lock asks again for every change after one runs. Connectors mark it themselves.
+ */
+const outsideWords = new UntrustedInputLock(
+  toolNames({
+    findChats,
+    customerInsights: customerInsightsTool,
+    queryShopData,
+    readPhoto,
+    checkListings,
+    checkPayout,
+    combine_lookups: codeMode.tool,
+  }),
+)
+
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */
 export async function approvalCard(toolName: string, args: unknown): Promise<ApprovalCard | null> {
   const tool = (changeTools as Record<string, unknown>)[toolName]
@@ -2318,13 +2335,14 @@ export function shopAssistant(database: Db = getDb()) {
       inputProcessors: [
         // A task stuck in a loop stops at the shop's per-task limit.
         new TaskCostCap(),
+        outsideWords,
         toolSearch,
         new CurrentTime(async () => (await getWorkspace(database)).timezone),
         // Which language to answer in: the owner's latest message, not the memory note.
         new ReplyLanguage(),
         new TokenLimiterProcessor({ limit: 64_000, trimMode: 'contiguous' }),
       ],
-      outputProcessors: [new ToolResultCleaner()],
+      outputProcessors: [new ToolResultCleaner(), outsideWords],
     })
   // The job helper runs as a Mastra background task (the owner gets an answer at once and keeps chatting); the team
   // joins this record as it loads (specialists.ts).
@@ -2348,7 +2366,8 @@ export function shopAssistant(database: Db = getDb()) {
     },
     instructions: ({ requestContext }) => ownerInstructions(database, requestContext, true),
     // Every tool result (a customer's words in a chat, a connector's answer) is cleaned of hidden characters.
-    outputProcessors: [new ToolResultCleaner()],
+    // Once it has read a customer's or an outside service's words, every change asks again (untrusted-input.ts).
+    outputProcessors: [new ToolResultCleaner(), outsideWords],
     model,
     workspace,
     tools,
@@ -2360,6 +2379,7 @@ export function shopAssistant(database: Db = getDb()) {
     inputProcessors: [
       // A reply stuck in a loop stops at the shop's per-task limit.
       new TaskCostCap(),
+      outsideWords,
       toolSearch,
       new CurrentTime(async () => (await getWorkspace(database)).timezone),
       // Which language to answer in: the owner's latest message, not the memory note.

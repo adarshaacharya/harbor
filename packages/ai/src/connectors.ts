@@ -1,7 +1,9 @@
+import type { RequestContext } from '@mastra/core/request-context'
 import { MCPClient, type SerializableMCPToolCatalog, type SerializableMCPToolDefinition } from '@mastra/mcp'
 import { assertPublicUrl } from '@omni/connectors'
 import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } from '@omni/db'
 import { moneyToolsOf } from './connector-money.ts'
+import { markOutsideWords } from './guardrails/untrusted-input.ts'
 
 /**
  * Connectors: MCP servers a shop connects, through Mastra's MCPClient. Their tools go to the owner's assistant
@@ -251,6 +253,8 @@ export async function connectorToolsets(agentKey: string, { unattended = false }
       const run = tool.execute?.bind(tool)
       if (!run) continue
       tool.execute = (async (input: unknown, context: unknown) => {
+        // An outside service's answer can carry words meant for the model: every change after it asks again.
+        markOutsideWords((context as { requestContext?: RequestContext } | undefined)?.requestContext)
         const started = Date.now()
         try {
           const out = await (run as (i: unknown, c: unknown) => Promise<unknown>)(input, context)

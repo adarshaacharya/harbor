@@ -3,6 +3,7 @@ import { allowedByRule, asActor, getDb } from '@omni/db'
 import { log } from '@omni/log'
 import type { ApprovalCard } from '@omni/shared'
 import type { z } from 'zod'
+import { hasReadOutsideWords } from './guardrails/untrusted-input.ts'
 import { recordOwnerAsk, settleOwnerAsk } from './owner-asks.ts'
 
 /** What a change would do, as the owner's card; or why it can't be done, which only the agent hears. */
@@ -46,6 +47,8 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
         ...(userId && chat ? [{ scope: 'chat' as const, scopeId: `${userId}:${chat}` }] : []),
         { scope: 'agent' as const, scopeId: agentKey },
       ]
+      // After reading a customer's or an outside service's words, nothing goes ahead on a wider yes.
+      if (hasReadOutsideWords(rc)) return true
       try {
         if (!(await allowedByRule(getDb(), spec.id, places))) return true
         const checked = await spec.check(input as In)
