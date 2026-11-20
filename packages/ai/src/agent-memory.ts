@@ -120,7 +120,12 @@ export async function writeAgentMemory(memory: Memory, agentKey: string, note: s
   const saved = tidy(note)
   await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: saved })
   // The owner's own words aren't tidied; only what the agent changes later is.
-  await saveMemoryMeta(memory, agentKey, { ...(await memoryMeta(memory, agentKey)), checked: saved, tidy: undefined })
+  await saveMemoryMeta(memory, agentKey, {
+    ...(await memoryMeta(memory, agentKey)),
+    checked: saved,
+    seen: saved,
+    tidy: undefined,
+  })
 }
 
 /**
@@ -132,7 +137,19 @@ export async function cleanAgentMemory(memory: Memory, agentKey: string) {
   const note = await memory.getWorkingMemory(ids(agentKey))
   if (!note) return
   let clean = tidy(note)
+  // After it read outside words, what it newly wrote waits for the owner's OK instead of being remembered.
+  const meta = await memoryMeta(memory, agentKey)
+  if (meta.review) {
+    const held = holdNewLines(clean, meta.seen ?? meta.checked ?? '', await shopToday())
+    clean = held.note
+    await saveMemoryMeta(memory, agentKey, {
+      ...meta,
+      review: false,
+      pending: [...(meta.pending ?? []), ...held.pending].slice(-MAX_PENDING),
+    })
+  }
   if (clean !== note) await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: clean })
+  await saveMemoryMeta(memory, agentKey, { ...(await memoryMeta(memory, agentKey)), seen: clean })
   if (clean.length > AGENT_MEMORY_MAX) {
     await tidyAgentMemory(memory, agentKey).catch((err) => log.warn('[memory] tidy failed:', err))
     clean = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
@@ -147,8 +164,15 @@ export async function cleanAgentMemory(memory: Memory, agentKey: string) {
 
 /** The last tidy, so it can be undone: the note before and after, and what changed. */
 export type MemoryTidy = { before: string; after: string; at: string; merged: number; removed: number }
-/** Kept on the agent's memory record in Mastra: the note as last checked, and the last tidy. */
-type MemoryMeta = { checked?: string; tidy?: MemoryTidy }
+/** A line the agent added after reading outside words, held until the owner keeps or drops it. */
+export type PendingLine = { id: string; text: string; heading: string | null; at: string }
+
+/**
+ * Kept on the agent's memory record in Mastra: the note as last checked and as last seen after a run, the last tidy,
+ * whether lines it adds next need the owner's OK (it read a customer's or an outside service's words), and those
+ * lines while they wait.
+ */
+type MemoryMeta = { checked?: string; seen?: string; tidy?: MemoryTidy; review?: boolean; pending?: PendingLine[] }
 
 const memoryStore = async (memory: Memory) => {
   const store = await memory.storage.getStore('memory')
@@ -216,7 +240,7 @@ export async function tidyAgentMemory(memory: Memory, agentKey: string): Promise
   }
   await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: after })
   const record = { before: note, after, at: new Date().toISOString(), merged: out.merged, removed: out.removed }
-  await saveMemoryMeta(memory, agentKey, { checked: after, tidy: record })
+  await saveMemoryMeta(memory, agentKey, { ...meta, checked: after, seen: after, tidy: record })
   return record
 }
 
@@ -234,11 +258,83 @@ export async function undoMemoryTidy(memory: Memory, agentKey: string) {
   if (!meta.tidy || meta.tidy.after !== note) throw new Error('It changed since; edit it by hand')
   await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: meta.tidy.before })
   // Marked checked, so it isn't tidied straight back.
-  await saveMemoryMeta(memory, agentKey, { checked: meta.tidy.before })
+  await saveMemoryMeta(memory, agentKey, {
+    ...meta,
+    checked: meta.tidy.before,
+    seen: meta.tidy.before,
+    tidy: undefined,
+  })
 }
 
 /** Today on the shop's clock, YYYY-MM-DD (for "updated" lines the owner sees). */
 export async function shopToday() {
   const { timezone } = await getWorkspace(getDb())
   return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, dateStyle: 'short' }).format(new Date())
+}
+
+/** The most lines that wait for the owner at once; older ones drop off. */
+const MAX_PENDING = 20
+
+const isHeading = (line: string) => /^#{1,6}\s/.test(line)
+
+/**
+ * Takes the lines in `note` that weren't in `before` out of it, as lines waiting for the owner, each with the heading
+ * it was written under. Headings left empty go too.
+ */
+export function holdNewLines(note: string, before: string, today: string) {
+  const known = new Set(before.split('\n').map((l) => l.trim()))
+  const pending: PendingLine[] = []
+  let heading: string | null = null
+  const kept = note.split('\n').filter((line) => {
+    if (isHeading(line)) {
+      heading = line.replace(/^#+\s*/, '')
+      return true
+    }
+    if (!line.trim() || known.has(line.trim())) return true
+    pending.push({ id: crypto.randomUUID(), text: line.replace(/^\s*[-*]\s*/, '').trim(), heading, at: today })
+    return false
+  })
+  return { note: tidy(kept.join('\n')), pending }
+}
+
+/**
+ * Marks that the agent read a customer's or an outside service's words (the untrusted-input lock): what it writes to
+ * memory before its next clean waits for the owner's OK. Set on the shared memory record, so it holds across processes.
+ */
+export async function flagMemoryReview(memory: Memory, agentKey: string) {
+  const meta = await memoryMeta(memory, agentKey)
+  if (!meta.review) await saveMemoryMeta(memory, agentKey, { ...meta, review: true })
+}
+
+/** Lines waiting for the owner's OK, oldest first. */
+export async function pendingMemory(memory: Memory, agentKey: string) {
+  return (await memoryMeta(memory, agentKey)).pending ?? []
+}
+
+/** Keeps a waiting line (added under its heading) or drops it. */
+export async function decidePendingMemory(memory: Memory, agentKey: string, id: string, keep: boolean) {
+  const meta = await memoryMeta(memory, agentKey)
+  const line = meta.pending?.find((p) => p.id === id)
+  if (!line) throw new Error('That one was already decided')
+  const pending = (meta.pending ?? []).filter((p) => p.id !== id)
+  if (!keep) return saveMemoryMeta(memory, agentKey, { ...meta, pending })
+  if (isPrivate(line.text)) throw new Error('It looks like private data, so it can’t be kept')
+  const note = tidy((await memory.getWorkingMemory(ids(agentKey))) ?? '')
+  const next = tidy(addUnder(note, line.heading, `- ${line.text}`))
+  if (next.length > AGENT_MEMORY_MAX) throw new Error('Memory is full; remove something first')
+  await memory.updateWorkingMemory({ ...ids(agentKey), workingMemory: next })
+  await saveMemoryMeta(memory, agentKey, { ...meta, pending, seen: next })
+}
+
+/** The note with `line` at the end of the section `heading`, or a new section (or the end) when there isn't one. */
+function addUnder(note: string, heading: string | null, line: string) {
+  if (!heading) return `${note}\n${line}`
+  const lines = note.split('\n')
+  const at = lines.findIndex((l) => isHeading(l) && l.replace(/^#+\s*/, '') === heading)
+  if (at < 0) return `${note}\n\n## ${heading}\n${line}`
+  let end = at + 1
+  while (end < lines.length && !isHeading(lines[end] ?? '')) end++
+  while (end > at + 1 && !lines[end - 1]?.trim()) end--
+  lines.splice(end, 0, line)
+  return lines.join('\n')
 }

@@ -2222,6 +2222,8 @@ const outsideWords = new UntrustedInputLock(
     checkPayout,
     combine_lookups: codeMode.tool,
   }),
+  // What the agent then writes to its memory waits for the owner's OK (agent-memory.ts).
+  async (requestContext) => (await import('../index.ts')).agentNote.flagReview(agentOf(requestContext)),
 )
 
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */

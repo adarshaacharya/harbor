@@ -1485,8 +1485,16 @@ export const agentMemoryQuery = (id: AgentId) =>
   queryOptions({
     queryKey: ['agents', id, 'memory'],
     queryFn: () =>
-      request<{ text: string; tidied: { at: string; merged: number; removed: number } | null }>(`/agents/${id}/memory`),
+      request<{
+        text: string
+        tidied: { at: string; merged: number; removed: number } | null
+        /** Lines it wrote after reading a customer's or an outside service's words, waiting for the owner's OK. */
+        pending: { id: string; text: string; heading: string | null; at: string }[]
+      }>(`/agents/${id}/memory`),
   })
+/** Keeps a line waiting for the owner's OK in the agent's memory, or drops it. */
+export const decideMemoryLine = (id: AgentId, lineId: string, keep: boolean) =>
+  request<void>(`/agents/${id}/memory/pending/${lineId}`, { method: 'POST', body: JSON.stringify({ keep }) })
 /** Puts an agent's memory back as it was before the AI last tidied it. */
 export const undoMemoryTidy = (id: AgentId) => request<void>(`/agents/${id}/memory/undo-tidy`, { method: 'POST' })
 export const saveAgentMemory = (id: AgentId, text: string) =>

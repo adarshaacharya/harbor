@@ -3,6 +3,8 @@ import type { RequestContext } from '@mastra/core/request-context'
 
 /** Set on a run once the model has read words that came from outside the shop's team. */
 const READ_OUTSIDE_WORDS = 'readOutsideWords'
+/** Set once `onRead` has run for this run. */
+const TOLD = 'readOutsideWordsTold'
 
 /** A run's request context: Mastra's RequestContext, or the plain object approval checks get. */
 type Ctx = RequestContext | Record<string, unknown> | undefined
@@ -35,18 +37,36 @@ export class UntrustedInputLock implements Processor<'untrusted-input-lock'> {
   readonly id = 'untrusted-input-lock'
   readonly name = 'Untrusted input lock'
 
-  constructor(private readonly readers: ReadonlySet<string>) {}
+  /**
+   * @param readers the tools whose results carry outside words
+   * @param onRead called once per run when it has read some (whoever marked it: a reader here, or a connector), so
+   *   what the agent then writes to memory waits for the owner's OK
+   */
+  constructor(
+    private readonly readers: ReadonlySet<string>,
+    private readonly onRead?: (requestContext: RequestContext) => Promise<void>,
+  ) {}
 
-  processToolResult({ toolName, requestContext }: ProcessToolResultArgs) {
+  async processToolResult({ toolName, requestContext }: ProcessToolResultArgs) {
     if (this.readers.has(toolName)) markOutsideWords(requestContext)
+    await this.tell(requestContext)
   }
 
-  processInputStep({ messages, requestContext }: ProcessInputStepArgs) {
-    if (!requestContext || hasReadOutsideWords(requestContext)) return
-    const read = messages.some((m) =>
-      m.content.parts?.some((p) => p.type === 'tool-invocation' && this.readers.has(p.toolInvocation.toolName)),
-    )
+  async processInputStep({ messages, requestContext }: ProcessInputStepArgs) {
+    if (!requestContext) return
+    const read =
+      hasReadOutsideWords(requestContext) ||
+      messages.some((m) =>
+        m.content.parts?.some((p) => p.type === 'tool-invocation' && this.readers.has(p.toolInvocation.toolName)),
+      )
     if (read) markOutsideWords(requestContext)
+    await this.tell(requestContext)
+  }
+
+  private async tell(requestContext: RequestContext | undefined) {
+    if (!requestContext || !hasReadOutsideWords(requestContext) || requestContext.get(TOLD)) return
+    requestContext.set(TOLD, true)
+    await this.onRead?.(requestContext).catch(() => undefined)
   }
 }
 

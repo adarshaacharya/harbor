@@ -41,6 +41,7 @@ import {
   updateAgentBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { markTailored } from './onboarding.ts'
@@ -392,9 +393,28 @@ export function agentRoutes({ db }: { db: Db }) {
   app.get('/:id/memory', can('read', 'Workspace'), async (c) => {
     if (!(await teamAgent(c.req.param('id')))) return c.notFound()
     const id = c.req.param('id')
-    const [text, tidied] = await Promise.all([agentNote.read(id), agentNote.lastTidy(id).catch(() => null)])
-    return c.json({ text, tidied })
+    const [text, tidied, pending] = await Promise.all([
+      agentNote.read(id),
+      agentNote.lastTidy(id).catch(() => null),
+      agentNote.pending(id).catch(() => []),
+    ])
+    return c.json({ text, tidied, pending })
   })
+  // A line it wrote after reading a customer's or an outside service's words: kept in memory, or dropped.
+  app.post(
+    '/:id/memory/pending/:lineId',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ keep: z.boolean() })),
+    async (c) => {
+      if (!(await teamAgent(c.req.param('id')))) return c.notFound()
+      try {
+        await agentNote.decide(c.req.param('id'), c.req.param('lineId'), c.req.valid('json').keep)
+        return c.body(null, 204)
+      } catch (err) {
+        return c.json({ error: err instanceof Error ? err.message : 'Could not save' }, 409)
+      }
+    },
+  )
   // Puts the note back as it was before the AI last tidied it.
   app.post('/:id/memory/undo-tidy', can('update', 'Workspace'), async (c) => {
     if (!(await teamAgent(c.req.param('id')))) return c.notFound()

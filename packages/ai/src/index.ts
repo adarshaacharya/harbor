@@ -30,7 +30,10 @@ import {
   agentThread,
   assistantMemory,
   cleanAgentMemory,
+  decidePendingMemory,
+  flagMemoryReview,
   lastMemoryTidy,
+  pendingMemory,
   readAgentMemory,
   tidyAgentMemory,
   undoMemoryTidy,
@@ -1368,4 +1371,9 @@ export const agentNote = {
   lastTidy: async (agentKey: string) => lastMemoryTidy(await boundMemory(), agentKey),
   undoTidy: async (agentKey: string) => undoMemoryTidy(await boundMemory(), agentKey),
   tidy: async (agentKey: string) => tidyAgentMemory(await boundMemory(), agentKey),
+  /** It read outside words: what it writes next waits for the owner's OK. */
+  flagReview: async (agentKey: string) => flagMemoryReview(await boundMemory(), agentKey),
+  pending: async (agentKey: string) => pendingMemory(await boundMemory(), agentKey),
+  decide: async (agentKey: string, id: string, keep: boolean) =>
+    decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }

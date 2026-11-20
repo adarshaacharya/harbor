@@ -7,7 +7,7 @@ import { MarkdownEditor } from '@/components/markdown-editor'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { agentMemoryQuery, saveAgentMemory, undoMemoryTidy } from '@/lib/api'
+import { agentMemoryQuery, decideMemoryLine, saveAgentMemory, undoMemoryTidy } from '@/lib/api'
 
 const MAX = 4000
 
@@ -18,7 +18,71 @@ const MAX = 4000
 export function AgentMemory({ agent }: { agent: AgentSummary }) {
   const { data, isPending } = useQuery(agentMemoryQuery(agent.id))
   if (isPending || !data) return <Skeleton className="h-64 max-w-3xl rounded-xl" />
-  return <MemoryNote key={data.text} agent={agent} saved={data.text} tidied={data.tidied} />
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      {data.pending.length > 0 && <Waiting agent={agent} lines={data.pending} />}
+      <MemoryNote key={data.text} agent={agent} saved={data.text} tidied={data.tidied} />
+    </div>
+  )
+}
+
+type Line = { id: string; text: string; heading: string | null; at: string }
+
+/**
+ * What it wrote after reading a customer's or an outside service's words: held here until you keep it, so nobody's
+ * message can plant something in its memory.
+ */
+function Waiting({ agent, lines }: { agent: AgentSummary; lines: Line[] }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const decide = useMutation({
+    mutationFn: ({ id, keep }: { id: string; keep: boolean }) => decideMemoryLine(agent.id, id, keep),
+    onSuccess: (_, { keep }) => {
+      toast.success(keep ? 'Kept' : 'Dropped')
+      void queryClient.invalidateQueries({ queryKey: agentMemoryQuery(agent.id).queryKey })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <section aria-labelledby="memory-waiting" className="flex flex-col gap-2">
+      <div className="flex flex-col gap-0.5">
+        <h3 id="memory-waiting" className="font-semibold text-foreground">
+          Waiting for your OK · {lines.length}
+        </h3>
+        <p className="text-muted-foreground">It learned these after reading a customer’s words.</p>
+      </div>
+      <ul className="divide-y rounded-lg border">
+        {lines.map((line) => (
+          <li key={line.id} className="flex flex-wrap items-center gap-3 px-3.5 py-2.5">
+            <div className="min-w-0 flex-[1_1_16rem]">
+              <p className="text-foreground">{line.text}</p>
+              <p className="text-xs text-muted-foreground">{[line.heading, line.at].filter(Boolean).join(' · ')}</p>
+            </div>
+            {canEdit && (
+              <span className="flex gap-1.5">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate({ id: line.id, keep: true })}
+                >
+                  Keep
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate({ id: line.id, keep: false })}
+                >
+                  Drop
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 type Tidied = { at: string; merged: number; removed: number }
@@ -53,7 +117,7 @@ function MemoryNote({ agent, saved, tidied }: { agent: AgentSummary; saved: stri
     onError: (err) => toast.error(err.message),
   })
   return (
-    <section className="flex max-w-3xl flex-col gap-3">
+    <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
         <h3 className="font-semibold text-foreground">Memory</h3>
         <p className="text-muted-foreground">What it remembers between chats and jobs. Edit anything.</p>
@@ -97,6 +161,7 @@ function MemoryNote({ agent, saved, tidied }: { agent: AgentSummary; saved: stri
         {canEdit && (
           <span className="ms-auto flex gap-2">
             <Button
+              size="sm"
               variant="ghost"
               disabled={!dirty || save.isPending}
               onClick={() => {
@@ -106,7 +171,7 @@ function MemoryNote({ agent, saved, tidied }: { agent: AgentSummary; saved: stri
             >
               Discard
             </Button>
-            <Button disabled={!dirty || save.isPending || text.length > MAX} onClick={() => save.mutate()}>
+            <Button size="sm" disabled={!dirty || save.isPending || text.length > MAX} onClick={() => save.mutate()}>
               Save
             </Button>
           </span>
