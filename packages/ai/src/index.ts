@@ -8,7 +8,20 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { RetentionConfig } from '@mastra/core/storage'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 import { PostgresStoreVNext } from '@mastra/pg'
-import { getAgentCached, getDb, inShop, requireShopId, routineRunsForTasks, specialistAgents } from '@omni/db'
+import {
+  approvals,
+  type Db,
+  eq,
+  getAgentCached,
+  getDb,
+  inShop,
+  type Queue,
+  requireShopId,
+  routineRunsForTasks,
+  shopRole,
+  specialistAgents,
+  users,
+} from '@omni/db'
 import { env } from '@omni/env'
 import { type AssistantJob, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
 import {
@@ -27,10 +40,12 @@ import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
 import { specialistToolKey } from './agents/specialists.ts'
+import { ApprovalError, decideApproval } from './approvals.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow } from './daily-upkeep.ts'
 import { followUpSweeperWorkflow } from './follow-ups/sweeper.ts'
 import { followUpWorkflow } from './follow-ups/workflow.ts'
+import { fingerprintOf, ownerAskOf, settleOwnerAsk } from './owner-asks.ts'
 import {
   photoReaderAgent,
   photoSorterAgent,
@@ -440,6 +455,7 @@ function assistantRun(who: AssistantAsker) {
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
+  requestContext.set('askChat', who.chat)
   const key = who.agentKey ?? 'assistant'
   return { key, options: { requestContext, memory: memoryFor(key, who.userId, who.chat) } }
 }
@@ -531,7 +547,7 @@ export async function recoverAssistantRuns(kinds: ChatMeta['kind'][]): Promise<R
 /** The owner's Approve or Decline (with what to change) on a tool call a run paused for; the run carries on. */
 export async function answerShopAssistant(
   who: AssistantAsker,
-  answer: { runId: string; approved: boolean; reason?: string; plan?: boolean },
+  answer: { runId: string; approved: boolean; reason?: string; plan?: boolean; toolCallId?: string },
 ) {
   const { key, options } = assistantRun(who)
   await assertOwnRuns(key, who.userId, who.chat, [answer.runId])
@@ -539,7 +555,11 @@ export async function answerShopAssistant(
   // The tool call the run paused on: a durable run resumes that call by its id (the app's chat sends it with the
   // answer; a Telegram button only has room for the run).
   const { runs } = await agent.listSuspendedRuns(threadOf(key, who.userId, who.chat))
-  const toolCallId = runs.find((r) => r.runId === answer.runId)?.toolCalls?.[0]?.toolCallId
+  const toolCallId = answer.toolCallId ?? runs.find((r) => r.runId === answer.runId)?.toolCalls?.[0]?.toolCallId
+  if (toolCallId) await openAsk(toolCallId, answer.approved)
+  if (toolCallId) {
+    await settleOwnerAsk(toolCallId, { status: answer.approved ? 'applying' : 'rejected', userId: who.userId })
+  }
   const target = { ...options, runId: answer.runId, toolCallId }
   if (answer.plan) {
     const decision = answer.approved
@@ -551,6 +571,112 @@ export async function answerShopAssistant(
     ? await agent.approveToolCallGenerate(target)
     : await agent.declineToolCallGenerate({ ...target, reason: declinedBecause(answer.reason) })
   return assistantReply(key, result)
+}
+
+/** An owner card that can't be answered any more: it expired (silence meant no) or someone already decided it. */
+export class AskClosedError extends Error {}
+
+/** Refuses an Approve on a card whose ask expired or was decided elsewhere; a Decline of one is harmless. */
+async function openAsk(toolCallId: string, approving: boolean) {
+  const ask = await ownerAskOf(toolCallId)
+  if (!ask || ask.status === 'pending' || !approving) return
+  throw new AskClosedError(
+    ask.status === 'expired'
+      ? 'This card expired, so nothing was done. Ask again.'
+      : 'Someone already decided this one',
+  )
+}
+
+/**
+ * A decision on an owner card from anywhere but the chat that paused it (Today, the phone page, Telegram): the
+ * teammate who asked, or an owner or admin. The paused run carries on as the teammate who asked, so the change keeps
+ * their name and limits. Approving first checks the card still says the same: if the shop changed since, nothing is
+ * done and the agent is told to check again.
+ */
+export async function decideOwnerAsk(
+  db: Db,
+  approvalId: string,
+  decider: { id: string; name: string; role: string; money: boolean },
+  decision: { approve: boolean; text?: string },
+) {
+  const [ask] = await db.select().from(approvals).where(eq(approvals.id, approvalId))
+  if (!ask?.toolCallId || !ask.requestedByUserId) throw new ApprovalError('That one is gone')
+  if (ask.status !== 'pending') throw new ApprovalError('Someone already decided this one')
+  if (ask.expiresAt && ask.expiresAt < new Date()) {
+    await db.update(approvals).set({ status: 'expired', decidedAt: new Date() }).where(eq(approvals.id, ask.id))
+    throw new ApprovalError('This one expired, so nothing was done')
+  }
+  const boss = decider.role === 'owner' || decider.role === 'admin'
+  if (decider.id !== ask.requestedByUserId && !boss)
+    throw new ApprovalError('Only the teammate who asked, or an owner or admin, can decide this')
+  if (decision.approve && ask.risk === 'high' && !decider.money)
+    throw new ApprovalError('Only an owner or admin can approve money')
+  const p = ask.payload as { agentKey?: string; chat?: string; toolName?: string }
+  // A submitted plan resumes with an answer; every other card is a tool approval.
+  const plan = p.toolName === 'submit_plan'
+  const [asker] = await db
+    .select({ name: users.name, role: shopRole() })
+    .from(users)
+    .where(eq(users.id, ask.requestedByUserId))
+  if (!asker || !p.chat) throw new ApprovalError('That one is gone')
+  const who: AssistantAsker = {
+    userId: ask.requestedByUserId,
+    userName: asker.name,
+    role: asker.role ?? 'agent',
+    agentKey: p.agentKey,
+    chat: p.chat,
+  }
+  const key = p.agentKey ?? 'assistant'
+  const { runs } = await getMastra()
+    .getAgentById('shop-assistant')
+    .listSuspendedRuns(threadOf(key, who.userId, who.chat))
+  const run = runs.find((r) => r.toolCalls.some((c) => c.toolCallId === ask.toolCallId))
+  if (!run) {
+    await db.update(approvals).set({ status: 'expired', decidedAt: new Date() }).where(eq(approvals.id, ask.id))
+    throw new ApprovalError('This card isn’t waiting any more')
+  }
+  if (decision.approve && !plan) {
+    const call = run.toolCalls.find((c) => c.toolCallId === ask.toolCallId)
+    const fresh = await approvalCard(call?.toolName ?? '', call?.args)
+    if (fresh && ask.fingerprint && fingerprintOf(fresh) !== ask.fingerprint) {
+      await answerShopAssistant(who, {
+        runId: run.runId,
+        toolCallId: ask.toolCallId,
+        approved: false,
+        reason: 'The shop changed since this card was made, so nothing was done. Check again and ask again.',
+      })
+      await db
+        .update(approvals)
+        .set({ status: 'failed', error: 'Changed since you saw it', decidedByUserId: decider.id })
+        .where(eq(approvals.id, ask.id))
+      throw new ApprovalError('Changed since you saw it, so nothing was done. The AI will check again.')
+    }
+  }
+  await answerShopAssistant(who, {
+    runId: run.runId,
+    toolCallId: ask.toolCallId,
+    approved: decision.approve,
+    reason: decision.text,
+    plan,
+  })
+  // The answer above recorded who asked; this records who decided.
+  await db.update(approvals).set({ decidedByUserId: decider.id }).where(eq(approvals.id, ask.id))
+  return decision.approve ? 'Approved' : 'Declined'
+}
+
+/** A decision on any ask: a customer-chat ask runs here, an owner card resumes its paused run. */
+export async function decideAsk(
+  db: Db,
+  queue: Queue,
+  approvalId: string,
+  decider: { id: string; name: string; role: string; money: boolean },
+  decision: { approve: boolean; text?: string },
+) {
+  const [ask] = await db.select({ source: approvals.source }).from(approvals).where(eq(approvals.id, approvalId))
+  if (!ask) throw new ApprovalError('That one is gone')
+  return ask.source === 'chat'
+    ? decideApproval(db, queue, approvalId, decider, decision)
+    : decideOwnerAsk(db, approvalId, decider, decision)
 }
 
 /**
@@ -1010,18 +1136,23 @@ export async function askIsWaiting(who: { userId: string; agentKey?: string; cha
   return runs.some((r) => r.runId === runId)
 }
 
-/** The paused runs an Approve, Decline or plan answer in the chat would carry on (Mastra's `<runId>::<toolCallId>`). */
-function runsAnswered(messages: { role: string; parts?: unknown[] }[]) {
+/** The Approve and Decline answers in the chat: the paused run each carries on, and the tool call it answers. */
+function answersIn(messages: { role: string; parts?: unknown[] }[]) {
   return messages.flatMap((m) =>
     m.role !== 'assistant'
       ? []
       : (m.parts ?? []).flatMap((p) => {
-          const part = p as { state?: string; approval?: { id?: string } }
+          const part = p as { state?: string; approval?: { id?: string; approved?: boolean } }
           const id = part.state === 'approval-responded' ? part.approval?.id : undefined
-          return id?.includes('::') ? [id.slice(0, id.lastIndexOf('::'))] : []
+          if (!id?.includes('::')) return []
+          const at = id.lastIndexOf('::')
+          return [{ runId: id.slice(0, at), toolCallId: id.slice(at + 2), approved: part.approval?.approved === true }]
         }),
   )
 }
+
+/** The paused runs an Approve, Decline or plan answer in the chat would carry on (Mastra's `<runId>::<toolCallId>`). */
+const runsAnswered = (messages: { role: string; parts?: unknown[] }[]) => answersIn(messages).map((a) => a.runId)
 
 export async function streamShopAssistantChat(
   messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
@@ -1036,6 +1167,7 @@ export async function streamShopAssistantChat(
   requestContext.set('userName', who.userName)
   requestContext.set('role', who.role)
   requestContext.set('agentKey', who.agentKey ?? 'assistant')
+  requestContext.set('askChat', who.chat)
   // The shop's connected services, whose "ask first" cards this chat answers.
   requestContext.set('connectors', true)
   // Only the teammate whose chat paused a run may answer it.
@@ -1043,6 +1175,26 @@ export async function streamShopAssistantChat(
     ...(resume ? [resume.runId] : []),
     ...answered,
   ])
+  // Each card answered here: refused when it expired or was decided elsewhere, else recorded on its ask.
+  // Only answers to runs still paused are new: earlier ones stay in the chat's history.
+  const answers = answersIn(messages as { role: string; parts?: unknown[] }[])
+  const paused = answers.length
+    ? new Set(
+        (
+          await getMastra()
+            .getAgentById('shop-assistant')
+            .listSuspendedRuns({ resourceId: agentResource(who.agentKey ?? 'assistant') })
+        ).runs.map((r) => r.runId),
+      )
+    : new Set<string>()
+  for (const a of answers.filter((x) => paused.has(x.runId))) {
+    const ask = await ownerAskOf(a.toolCallId)
+    if (ask?.status !== 'pending') {
+      if (ask) await openAsk(a.toolCallId, a.approved)
+      continue
+    }
+    await settleOwnerAsk(a.toolCallId, { status: a.approved ? 'applying' : 'rejected', userId: who.userId })
+  }
   // The run this reply streams: a paused one it carries on, else a new one. The chat reconnects to it by this id.
   const runId = resume?.runId ?? answered.at(-1) ?? crypto.randomUUID()
   // Tidy what the last chat saved before this one reads it.

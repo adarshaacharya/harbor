@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  AskClosedError,
   addToShopAssistantReply,
   answerTask,
   assistantChatMessages,
@@ -55,7 +56,6 @@ import {
   messages,
   onOneKey,
   photoKeyOf,
-  requireShopId,
   saveAgent,
   saveAiLimit,
   savedKeyOf,
@@ -89,7 +89,6 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
-import { remindIfAskWaits } from '../ask-reminders.ts'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { markTried } from './onboarding.ts'
@@ -791,7 +790,6 @@ export function aiRoutes({ db }: { db: Db }) {
             }),
           },
     )
-    const shopId = requireShopId()
     let reply: Awaited<ReturnType<typeof streamShopAssistantChat>>
     try {
       reply = await streamShopAssistantChat(
@@ -801,7 +799,7 @@ export function aiRoutes({ db }: { db: Db }) {
         runId && resumeData ? { runId, resumeData } : undefined,
       )
     } catch (err) {
-      if (err instanceof NotYourRunError) return c.json({ error: err.message }, 409)
+      if (err instanceof NotYourRunError || err instanceof AskClosedError) return c.json({ error: err.message }, 409)
       throw err
     }
     if (chatId) replying.set(chatId, { runId: reply.runId, userId: user.id, at: Date.now() })
@@ -810,10 +808,9 @@ export function aiRoutes({ db }: { db: Db }) {
         originalMessages: messages,
         execute: ({ writer }) => writer.merge(reply.stream as never),
         onError: (err) => modelError(err),
-        onEnd: async ({ messages: all }) => {
+        onEnd: async () => {
           if (!chatId) return
           if (replying.get(chatId)?.runId === reply.runId) replying.delete(chatId)
-          remindIfAskWaits(db, { shopId, userId: user.id, agentKey, chatId, messages: all })
         },
       }),
       // Read to the end even when the owner closed the tab, so the finished reply is still saved.

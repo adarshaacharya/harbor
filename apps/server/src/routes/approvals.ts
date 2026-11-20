@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { ApprovalError, decideApproval } from '@omni/ai'
+import { ApprovalError, decideAsk } from '@omni/ai'
 import {
   aiSettings,
   and,
@@ -111,11 +111,11 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const body = approveBody.parse(await c.req.json().catch(() => ({})))
     try {
       const user = c.get('user')
-      const done = await decideApproval(
+      const done = await decideAsk(
         db,
         boss,
         c.req.param('id') ?? '',
-        { id: user.id, name: user.name, money: c.get('ability').can('manage', 'Money') },
+        { id: user.id, name: user.name, role: user.role, money: c.get('ability').can('manage', 'Money') },
         { approve, text: body.text },
       )
       return c.json({ ok: true, done })

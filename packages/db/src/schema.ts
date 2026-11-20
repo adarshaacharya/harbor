@@ -2032,6 +2032,23 @@ export const approvals = pgTable(
 )
 
 /**
+ * Bulk changes the owner assistant checked against the shop (a CSV of prices, a payout statement), waiting for the
+ * owner's Approve on the card that shows them. Applying uses exactly this, not the file again, so they approve what
+ * they saw. Kept here, not in memory, so a restart or the other process (Telegram) still has it; 30 minutes to live.
+ */
+export const checkedChanges = pgTable('checked_changes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
+  /** The teammate it was checked for: only they apply it. */
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  card: jsonb('card').$type<ApprovalCard>().notNull(),
+  apply: jsonb('apply').$type<unknown>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
  * A wider yes the owner gave from a card: approve this kind of ask on its own for one run, one routine or one agent,
  * until a date. Never for money (code refuses it). Shown and removable on the AI permissions page.
  */

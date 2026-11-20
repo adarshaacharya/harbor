@@ -3,7 +3,6 @@ import {
   approvals,
   type Db,
   decryptSecret,
-  desc,
   encryptSecret,
   eq,
   inArray,

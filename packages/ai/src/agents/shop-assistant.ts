@@ -16,6 +16,7 @@ import {
   aiTools,
   and,
   cancelOrder,
+  checkedChanges,
   clearAiSettingsCache,
   confirmOrder,
   conversations,
@@ -28,6 +29,7 @@ import {
   getCustomerInsights,
   getDb,
   getWorkspace,
+  gt,
   listOrders,
   makeChanges,
   markOrderPaid,
@@ -75,6 +77,7 @@ import { ToolResultCleaner } from '../guardrails/tool-results.ts'
 import { describeInsights } from '../insights.ts'
 import { jobQueue } from '../job-queue.ts'
 import { resolveModel } from '../model.ts'
+import { recordOwnerAsk, settleOwnerAsk } from '../owner-asks.ts'
 import { OwnUploads, opensOwnUploads } from '../owner-files.ts'
 import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
@@ -110,6 +113,8 @@ export type AssistantContext = {
    * Part of the request context (not passed per call) so a run picked up again after a restart still has them.
    */
   connectors?: boolean
+  /** The assistant chat this run belongs to (an app chat's id, or `telegram`), so a card it pauses on can be found. */
+  askChat?: string
 }
 
 type Ctx = { requestContext?: { get(key: string): unknown }; changeBatch?: string }
@@ -531,31 +536,34 @@ const updatePrice = changeTool({
 const MAX_BULK = 500
 const CHECK_TTL_MS = 30 * 60_000
 
-/**
- * Changes checked against the shop and waiting for the owner's Approve, by check id: what to apply, and the card
- * they see. Applying uses exactly this, not the file again, so they approve what they saw.
- */
-const checked = new Map<string, { user: string; at: number; card: ApprovalCard; apply: unknown }>()
-
-function holdChecked(user: string, card: ApprovalCard, apply: unknown) {
-  const id = randomUUID()
-  checked.set(id, { user, at: Date.now(), card, apply })
-  return id
+/** Bulk changes checked against the shop, held for the owner's Approve (see `checked_changes`). */
+async function holdChecked(user: string, card: ApprovalCard, apply: unknown) {
+  const [row] = await db()
+    .insert(checkedChanges)
+    .values({ userId: user, card, apply })
+    .returning({ id: checkedChanges.id })
+  if (!row) throw new Error('Could not hold the checked changes')
+  return row.id
 }
 
+const freshCheck = () => gt(checkedChanges.createdAt, new Date(Date.now() - CHECK_TTL_MS))
+
 /** The checked change, once, for the teammate it was checked for; null when it's gone or expired. */
-function takeChecked<T>(id: string, user: string) {
-  const held = checked.get(id)
-  checked.delete(id)
-  return held && held.user === user && Date.now() - held.at < CHECK_TTL_MS ? (held.apply as T) : null
+async function takeChecked<T>(id: string, user: string) {
+  const [held] = await db()
+    .delete(checkedChanges)
+    .where(and(eq(checkedChanges.id, id), eq(checkedChanges.userId, user), freshCheck()))
+    .returning({ apply: checkedChanges.apply })
+  return held ? (held.apply as T) : null
 }
 
 /** The card for a held check, or an error when it's gone (expired, or never made). */
 async function checkedCard(checkId: string): Promise<ChangeCheck> {
-  const held = checked.get(checkId)
-  return held && Date.now() - held.at < CHECK_TTL_MS
-    ? { card: held.card }
-    : { error: 'That check expired. Check it again.' }
+  const [held] = await db()
+    .select({ card: checkedChanges.card })
+    .from(checkedChanges)
+    .where(and(eq(checkedChanges.id, checkId), freshCheck()))
+  return held ? { card: held.card } : { error: 'That check expired. Check it again.' }
 }
 
 type BulkChange = { id: string; to: number }
@@ -640,7 +648,7 @@ const checkChanges = createTool({
       ...(unknown ? [`${unknown} variants not in this shop`] : []),
       ...(synced.size ? [`${synced.size} from the shop’s sheet (change them there)`] : []),
     ]
-    const checkId = holdChecked(
+    const checkId = await holdChecked(
       who(context).id,
       {
         title: `${kind === 'price' ? 'Change' : 'Set stock of'} ${changes.length} ${changes.length === 1 ? 'variant' : 'variants'}?`,
@@ -672,7 +680,7 @@ const applyChanges = changeTool({
   execute: async ({ checkId }, context) => {
     if (!allowed(context, 'update', 'Product'))
       return { ok: false, error: 'You do not have permission to change products' }
-    const held = takeChecked<{ kind: 'price' | 'stock'; changes: BulkChange[] }>(checkId, who(context).id)
+    const held = await takeChecked<{ kind: 'price' | 'stock'; changes: BulkChange[] }>(checkId, who(context).id)
     if (!held) return { ok: false, error: 'That check expired. Check the changes again.' }
     const made = await makeChanges(
       db(),
@@ -1037,7 +1045,7 @@ const checkPayout = createTool({
       'Lines that differ, are already paid or match no order are left as they are. Show this to the owner; on their yes, apply it.',
     ].filter(Boolean)
     const held: HeldPayout = { source, reference: reference ?? null, currency, lines, pay }
-    const checkId = holdChecked(who(context).id, { title: `Mark ${pay.length} orders paid?`, notes }, held)
+    const checkId = await holdChecked(who(context).id, { title: `Mark ${pay.length} orders paid?`, notes }, held)
     return {
       ok: true,
       checkId,
@@ -1055,7 +1063,7 @@ const applyPayout = changeTool({
   execute: async ({ checkId }, context) => {
     if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const user = who(context)
-    const shown = takeChecked<HeldPayout>(checkId, user.id)
+    const shown = await takeChecked<HeldPayout>(checkId, user.id)
     if (!shown) return { ok: false, error: 'That check expired. Check the payout again.' }
     for (const p of shown.pay) {
       try {
@@ -1992,6 +2000,13 @@ const submitPlan = createTool({
     // Answered (approved or revise): Mastra's tool tells the agent what to do next. The plan's title goes with the
     // answer, so a reopened chat still names it (Mastra keeps the pause only while it waits).
     if (context.agent?.resumeData !== undefined || !suspend) {
+      const toolCallId = context.agent?.toolCallId
+      const answered = (context.agent?.resumeData as { action?: string } | undefined)?.action
+      if (toolCallId && answered) {
+        await settleOwnerAsk(toolCallId, { status: answered === 'approved' ? 'approved' : 'rejected' }).catch(
+          () => undefined,
+        )
+      }
       const answer = await run(input, context)
       const title =
         context.requestContext && PLAN_FILE.test(input.path)
@@ -2008,6 +2023,16 @@ const submitPlan = createTool({
       .catch(() => null)
     if (!text?.trim()) return { ok: false, error: `${input.path} is missing or empty: write the plan there first` }
     const { title, plan } = readPlan(input.path, text)
+    // The plan's ask, so it waits on Today and the bell like any card.
+    if (context.agent?.toolCallId) {
+      await recordOwnerAsk({
+        toolCallId: context.agent.toolCallId,
+        toolName: 'submit_plan',
+        card: { title: `Plan: ${title}`, notes: [plan], undo: 'partly' },
+        requestContext: context.requestContext,
+        plan: true,
+      }).catch(() => undefined)
+    }
     return run(input, {
       ...context,
       agent: { ...context.agent, suspend: (payload, options) => suspend({ ...payload, title, plan }, options) },

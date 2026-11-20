@@ -1,9 +1,24 @@
 import { handOver } from '@omni/ai'
-import { and, approvals, type Db, eq, inShop, lt, messages, organizations } from '@omni/db'
+import {
+  and,
+  approvals,
+  type Db,
+  eq,
+  inShop,
+  lt,
+  messages,
+  ne,
+  notifications,
+  notifyUsers,
+  organizations,
+  sql,
+} from '@omni/db'
 import { log } from '@omni/log'
 import { ASK_EXPIRY_MS } from '@omni/shared'
 
 const CHECK_MS = 5 * 60_000
+/** An owner card still waiting this long reminds the teammate who asked (on their phone, Telegram, email). */
+const REMIND_AFTER_MS = 3 * 60_000
 
 /** How long each kind waited, as the hand-over note says it. */
 const waited = (ms: number) =>
@@ -41,11 +56,46 @@ async function expireShop(db: Db) {
   }
 }
 
+/**
+ * Reminds the teammate who asked about an owner card still waiting after a few minutes: once per card (the bell item
+ * points at the ask), through the bell's usual push, Telegram (with Approve and Decline) and email.
+ */
+async function remindShop(db: Db) {
+  const waiting = await db
+    .select({
+      id: approvals.id,
+      userId: approvals.requestedByUserId,
+      summary: approvals.summary,
+      payload: approvals.payload,
+    })
+    .from(approvals)
+    .where(
+      and(
+        eq(approvals.status, 'pending'),
+        ne(approvals.source, 'chat'),
+        lt(approvals.createdAt, new Date(Date.now() - REMIND_AFTER_MS)),
+        sql`not exists (select 1 from ${notifications} n where n.approval_id = ${approvals.id})`,
+      ),
+    )
+  for (const ask of waiting) {
+    if (!ask.userId) continue
+    const chat = typeof ask.payload.chat === 'string' ? ask.payload.chat : undefined
+    await notifyUsers(db, [ask.userId], {
+      kind: 'approval',
+      approvalId: ask.id,
+      chatId: chat,
+      actorType: 'ai',
+      body: ask.summary,
+    })
+  }
+}
+
 export async function runApprovalExpiry(db: Db) {
   for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
-    await inShop(shop.id, () => expireShop(db)).catch((err) =>
-      log.error('[approval-expiry] failed', { shopId: shop.id, error: err }),
-    )
+    await inShop(shop.id, async () => {
+      await expireShop(db)
+      await remindShop(db)
+    }).catch((err) => log.error('[approval-expiry] failed', { shopId: shop.id, error: err }))
   }
 }
 

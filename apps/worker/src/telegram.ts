@@ -2,7 +2,7 @@ import {
   ApprovalError,
   answerShopAssistant,
   askShopAssistant,
-  decideApproval,
+  decideAsk,
   ownUploadLink,
   type RecoveredReply,
   transcribe,
@@ -303,13 +303,14 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
       return telegram.answerCallback(bot.token, update.id, 'Your role cannot do that')
     }
     try {
-      const done = await decideApproval(
+      const done = await decideAsk(
         db,
         boss,
         id,
         {
           id: teammate.id,
           name: teammate.name,
+          role: teammate.role,
           money: defineAbilityFor({ id: teammate.id, role: teammate.role }).can('manage', 'Money'),
         },
         { approve: action === 'approve' },

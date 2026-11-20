@@ -1,7 +1,9 @@
 import { createTool, type ToolStream } from '@mastra/core/tools'
 import { asActor } from '@omni/db'
+import { log } from '@omni/log'
 import type { ApprovalCard } from '@omni/shared'
 import type { z } from 'zod'
+import { recordOwnerAsk, settleOwnerAsk } from './owner-asks.ts'
 
 /** What a change would do, as the owner's card; or why it can't be done, which only the agent hears. */
 export type ChangeCheck = { card: ApprovalCard } | { error: string }
@@ -33,9 +35,18 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
     description: `${spec.description} The owner approves or declines it on a card; a decline says what to change.`,
     inputSchema: spec.inputSchema,
     requireApproval: true,
-    beforeApproval: async (input) => {
+    beforeApproval: async (input, context) => {
       const checked = await spec.check(input as In)
       if ('error' in checked) return { proceed: false, output: { ok: false, error: checked.error } }
+      // A card nobody may approve (a zero price) goes back to the agent instead of waiting for a No.
+      if (checked.card.blocked) return { proceed: false, output: { ok: false, error: checked.card.blocked } }
+      await recordOwnerAsk({
+        toolCallId: context.toolCallId,
+        toolName: spec.id,
+        card: checked.card,
+        requestContext: context.requestContext,
+        plan: Boolean(checked.card.steps?.length),
+      }).catch((err) => log.warn('[asks] could not record an owner card', err))
     },
     // The card in place of the raw input (ids, numbers), so the owner reads what will happen.
     transform: {
@@ -54,7 +65,7 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
         const value = context.requestContext?.get(key)
         return typeof value === 'string' ? value : undefined
       }
-      return asActor(
+      const result = await asActor(
         {
           kind: 'ai',
           agentKey: get('agentKey'),
@@ -65,6 +76,16 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
         },
         () => spec.execute(input as In, context),
       )
+      // The card's ask: done, or failed with why (a tool says ok: false rather than throwing).
+      const toolCallId = context.agent?.toolCallId
+      if (toolCallId) {
+        const failed = (result as { ok?: boolean; error?: string } | null)?.ok === false
+        await settleOwnerAsk(toolCallId, {
+          status: failed ? 'failed' : 'approved',
+          error: failed ? (result as { error?: string }).error : undefined,
+        }).catch((err) => log.warn('[asks] could not record an owner card outcome', err))
+      }
+      return result
     },
   })
   // `run` makes the change without asking again: only for a plan the owner approved as a whole (plan-changes).
