@@ -8,6 +8,7 @@ import {
   Bot,
   Check,
   ChevronDown,
+  FlaskConical,
   Info,
   Lock,
   Mail,
@@ -60,6 +61,7 @@ import { ChatBars } from './chat-bars'
 import { Composer } from './composer'
 import { CustomerPanel } from './customer-panel'
 import { ExplainSheet } from './explain-sheet'
+import { KeepAsTestDialog } from './keep-as-test'
 import { PastChats } from './past-chats'
 import { AgentAvatar, AssigneePicker, HandledByPicker, LabelChip, LabelPicker, useLabelColors } from './pickers'
 import { ReviewBanner } from './review-banner'
@@ -129,6 +131,7 @@ export function ConversationView() {
   const [pickingTemplate, setPickingTemplate] = useState(false)
   const [explaining, setExplaining] = useState<string | null>(null)
   const [givingGoal, setGivingGoal] = useState(false)
+  const [keepingAsTest, setKeepingAsTest] = useState(false)
   const { update, handOff, summarize } = useConversationActions(conversationId)
   const { nameOf } = useAgents()
   const agentName = nameOf('sales')
@@ -163,6 +166,8 @@ export function ConversationView() {
   const aiOn = conversation?.aiEnabled ?? false
   const resolved = conversation?.status === 'resolved'
   const canUpdate = ability.can('update', 'Conversation')
+  // Tests train the shop's AI: owners and admins.
+  const canTrain = ability.can('update', 'Workspace')
   const canNote = ability.can('create', 'Message')
   const whatsapp = conversation?.channel === 'whatsapp'
   const windowClosed = Boolean(conversation?.windowExpiresAt && new Date(conversation.windowExpiresAt) < new Date())
@@ -244,6 +249,12 @@ export function ConversationView() {
                     <DropdownMenuItem onClick={() => setGivingGoal(true)}>
                       <Target />
                       Give the AI a goal
+                    </DropdownMenuItem>
+                  )}
+                  {canTrain && (
+                    <DropdownMenuItem onClick={() => setKeepingAsTest(true)}>
+                      <FlaskConical />
+                      Keep as test
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -331,6 +342,9 @@ export function ConversationView() {
         <ChatBars conversationId={conversationId} />
         <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
         <GiveGoalDialog conversationId={conversationId} open={givingGoal} onOpenChange={setGivingGoal} />
+        {keepingAsTest && (
+          <KeepAsTestDialog conversationId={conversationId} open={keepingAsTest} onOpenChange={setKeepingAsTest} />
+        )}
         {ability.can('create', 'Message') && (
           <Composer
             key={conversationId}

@@ -1,16 +1,22 @@
 import { chatIssueLabel } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Flag } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useAbility } from '@/hooks/use-ability'
 import { chatReviewQuery, setReviewVerdict } from '@/lib/api'
+import { KeepAsTestDialog } from './keep-as-test'
 
 /**
  * What a quality check found in this chat, while nobody has looked at it: the problems by AI reply, and two
- * answers. "Done" clears it; "Not a problem" clears it and the checker stops flagging the same thing.
+ * answers. "Done" clears it; "Not a problem" clears it and the checker stops flagging the same thing. "Keep as test"
+ * makes the chat a test, so the same mistake can't come back unnoticed.
  */
 export function ReviewBanner({ conversationId, canUpdate }: { conversationId: string; canUpdate: boolean }) {
   const queryClient = useQueryClient()
   const { data: review } = useQuery(chatReviewQuery(conversationId))
+  const canTrain = useAbility().can('update', 'Workspace')
+  const [keeping, setKeeping] = useState(false)
   const answer = useMutation({
     mutationFn: (verdict: 'done' | 'wrong') => setReviewVerdict(review?.id ?? '', verdict),
     onSuccess: () => {
@@ -47,8 +53,15 @@ export function ReviewBanner({ conversationId, canUpdate }: { conversationId: st
           <Button size="sm" variant="ghost" disabled={answer.isPending} onClick={() => answer.mutate('wrong')}>
             AI was fine
           </Button>
+          {/* So the same mistake can't come back unnoticed: every test run checks this chat. */}
+          {canTrain && (
+            <Button size="sm" variant="ghost" onClick={() => setKeeping(true)}>
+              Keep as test
+            </Button>
+          )}
         </div>
       )}
+      {keeping && <KeepAsTestDialog conversationId={conversationId} open={keeping} onOpenChange={setKeeping} />}
     </div>
   )
 }
