@@ -31,7 +31,7 @@ One inbox for every customer chat, with an AI agent that actually sells: it answ
 ## Capabilities and Constraints
 
 - Built: unified inbox, live updates, AI on/off per conversation, customer memory panel, products with variants and stock, orders with approval, website chat widget, WhatsApp Cloud API adapter, sign-in with admin/agent roles, team management.
-- Planned: the standard feature set of established omnichannel inboxes (see docs/feature-parity.md), e.g. assignment, canned replies, private notes, contacts, broadcasts, knowledge base, reports.
+- Planned: the standard feature set of established omnichannel inboxes, e.g. assignment, canned replies, private notes, contacts, broadcasts, knowledge base, reports.
 - Stack: Vite React SPA with TanStack Router/Query, shadcn/ui on Radix, Tailwind v4, Hono server, Postgres, Mastra. Only free, MIT-compatible UI libraries.
 - Interface language: English only. Customer-facing message content is multilingual.
 - Final product name is undecided; "Omnichannel" is the working name.
