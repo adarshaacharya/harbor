@@ -1,5 +1,7 @@
 import {
   type AiPermissions,
+  ALWAYS_ALLOW,
+  type AlwaysAllowKey,
   type ApprovalKind,
   askExpiresAt,
   DEFAULT_GUARDRAILS,
@@ -10,18 +12,18 @@ import {
   type SendMessageJob,
   undoOfKind,
 } from '@omni/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gt, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import { logAiActivity } from './ai-activity.ts'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
-import { approvals, conversations, inboxes, messages } from './schema.ts'
+import { allowRules, approvals, conversations, inboxes, messages } from './schema.ts'
 
 /** Anything that can queue a job (pg-boss, or a stand-in in tests). */
 export type Queue = { send(name: string, data: object, options?: object): Promise<unknown> }
 
-/** The shop's AI permissions, with defaults for anything not saved yet. */
-export async function getPermissions(db: Db): Promise<AiPermissions> {
+/** The AI permissions as the owner set them on the page, with defaults for anything not saved yet. */
+export async function getSavedPermissions(db: Db): Promise<AiPermissions> {
   const saved = (await getAiSettings(db)).permissions
   return {
     ...DEFAULT_PERMISSIONS,
@@ -29,6 +31,23 @@ export async function getPermissions(db: Db): Promise<AiPermissions> {
     // Settings saved before guardrails existed get the defaults for the new ones.
     guardrails: { ...DEFAULT_GUARDRAILS, ...saved?.guardrails },
   }
+}
+
+/**
+ * The shop's AI permissions in force now. A wider yes the owner gave from a card for
+ * the sales agent ("Always allow" until a date) turns that "Ask me" to Auto while it lasts; "Never" stays never.
+ */
+export async function getPermissions(db: Db): Promise<AiPermissions> {
+  const permissions = await getSavedPermissions(db)
+  const ruled = await db
+    .select({ action: allowRules.action })
+    .from(allowRules)
+    .where(and(eq(allowRules.scope, 'agent'), eq(allowRules.scopeId, 'sales'), gt(allowRules.until, new Date())))
+  for (const { action } of ruled) {
+    const key = action as AlwaysAllowKey
+    if (Object.values(ALWAYS_ALLOW).includes(key) && permissions[key] === 'ask') permissions[key] = 'auto'
+  }
+  return permissions
 }
 
 const mimeOf = (url: string) =>

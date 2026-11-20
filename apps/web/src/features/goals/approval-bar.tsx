@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
-import { alwaysAllowApproval, approvalsQuery, decideApproval, setPermission } from '@/lib/api'
+import { alwaysAllowApproval, approvalsQuery, decideApproval, removeAllowRule } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const TITLE: Record<ApprovalItem['kind'], string> = {
@@ -24,10 +24,10 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
 
 /** What "Always allow" turns on, said after it's done. */
 const ALLOWED: Record<AlwaysAllowKey, string> = {
-  nudges: 'Follow-ups now go out on their own.',
-  orderChanges: 'The AI now confirms and cancels orders on its own.',
-  returns: 'The AI now accepts returns that fit your rules.',
-  customActions: 'Your custom actions now run on their own.',
+  nudges: 'Follow-ups go out on their own for 30 days.',
+  orderChanges: 'The AI confirms and cancels orders on its own for 30 days.',
+  returns: 'The AI accepts returns that fit your rules for 30 days.',
+  customActions: 'Your custom actions run on their own for 30 days.',
 }
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
@@ -84,13 +84,13 @@ export function ApprovalCard({
   // Approves this one and turns its kind to Auto, with Undo for the setting (this one stays approved).
   const allow = useMutation({
     mutationFn: () => alwaysAllowApproval(item.id, draft && text !== item.text ? text : undefined),
-    onSuccess: ({ done, key, was }) => {
+    onSuccess: ({ done, key, ruleId }) => {
       toast.success(done, {
         description: ALLOWED[key],
         action: {
           label: 'Undo',
           onClick: () =>
-            void setPermission(key, was).then(
+            void removeAllowRule(ruleId).then(
               () => {
                 toast.success('It asks you again')
                 void queryClient.invalidateQueries({ queryKey: ['ai-permissions'] })

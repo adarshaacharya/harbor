@@ -25,6 +25,7 @@ import type {
   AiToolTestResult,
   AiUsageReport,
   AiVoiceBody,
+  AllowRule,
   AlwaysAllowKey,
   ApiTokenItem,
   ApprovalDetail,
@@ -1371,12 +1372,17 @@ export const decideApproval = (id: string, approve: boolean, text?: string) =>
     body: JSON.stringify(text ? { text } : {}),
   })
 
-/** Approves it and turns its kind to Auto; `was` is the setting before, for Undo. */
+/** Approves it and lets the AI do this kind on its own for 30 days; `ruleId` is for Undo. */
 export const alwaysAllowApproval = (id: string, text?: string) =>
-  request<{ ok: true; done: string; key: AlwaysAllowKey; was: PermissionMode }>(`/approvals/${id}/always-allow`, {
+  request<{ ok: true; done: string; key: AlwaysAllowKey; ruleId: string }>(`/approvals/${id}/always-allow`, {
     method: 'POST',
     body: JSON.stringify(text ? { text } : {}),
   })
+export const allowRulesQuery = queryOptions({
+  queryKey: ['allow-rules'],
+  queryFn: () => request<AllowRule[]>('/approvals/rules'),
+})
+export const removeAllowRule = (id: string) => request<{ ok: true }>(`/approvals/rules/${id}`, { method: 'DELETE' })
 export const setPermission = (key: AlwaysAllowKey, mode: PermissionMode) =>
   request<AiPermissions>('/approvals/permissions/one', { method: 'PUT', body: JSON.stringify({ key, mode }) })
 

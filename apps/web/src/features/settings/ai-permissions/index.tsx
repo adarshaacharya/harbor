@@ -8,6 +8,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { permissionsQuery, savePermissions } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { AllowRules } from './allow-rules'
 import { GuardrailsPanel } from './guardrails'
 
 type Row = {
@@ -137,6 +138,7 @@ export function SettingsAiPermissions() {
           })}
         </SettingsBox>
       )}
+      {data && <AllowRules canEdit={canEdit} />}
       {data && <GuardrailsPanel permissions={data} canEdit={canEdit} />}
     </ContentSection>
   )

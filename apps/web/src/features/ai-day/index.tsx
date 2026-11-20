@@ -17,7 +17,7 @@ import {
   approvePost,
   decideApproval,
   markAiDayReviewed,
-  setPermission,
+  removeAllowRule,
   setReviewVerdict,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -319,8 +319,8 @@ function Needs({ needs, onChat }: { needs: AiDayNeed[]; onChat: (id: string) => 
     mutationFn: (id: string) => alwaysAllowApproval(id),
     onSuccess: (r) => {
       refresh()
-      toast.success('Done. From now on it won’t ask', {
-        action: { label: 'Undo', onClick: () => void setPermission(r.key, r.was).then(refresh) },
+      toast.success('Done. It won’t ask for 30 days', {
+        action: { label: 'Undo', onClick: () => void removeAllowRule(r.ruleId).then(refresh) },
       })
     },
     onError: fail,

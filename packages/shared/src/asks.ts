@@ -3,6 +3,7 @@
  * can put it back, when silence becomes no, and values nobody may approve. The server, the worker and the agents
  * all read them from here, so a card says the same thing wherever it shows.
  */
+import { z } from 'zod'
 import type { ApprovalKind, AskRisk, AskUndo } from './index.ts'
 
 const HOUR = 60 * 60_000
@@ -83,3 +84,35 @@ export function priceRisk(input: { from?: number | null; to: number; cost?: numb
 /** A discount nobody may approve, or undefined when it's fine. */
 export const blockedDiscount = (percent: number) =>
   percent >= MAX_DISCOUNT_PERCENT ? `A discount of ${MAX_DISCOUNT_PERCENT}% or more can't be approved.` : undefined
+
+/** Actions a wider yes may never cover: anything that moves money always asks, every time. */
+export const MONEY_ALLOW_ACTIONS: readonly string[] = [
+  'paymentLinks',
+  'payment_link',
+  'payment_check',
+  'refund',
+  'apply-payout',
+  'check-payout',
+]
+
+/** A wider yes the owner gave from a card, as the AI permissions page lists it. */
+export type AllowRule = {
+  id: string
+  /** A permission ("orderChanges") or an owner tool ("update-price"). */
+  action: string
+  scope: 'chat' | 'agent'
+  scopeId: string
+  until: string
+  createdAt: string
+}
+
+/** How long each wider yes lasts: a chat's for a couple of hours, an agent's for the days the owner picks. */
+export const CHAT_ALLOW_MS = 2 * HOUR
+export const AGENT_ALLOW_DAYS = [7, 30, 90] as const
+
+export const allowRuleBody = z.object({
+  action: z.string().min(1).max(60),
+  scope: z.enum(['chat', 'agent']),
+  scopeId: z.string().min(1).max(200),
+  days: z.union([z.literal(7), z.literal(30), z.literal(90)]).optional(),
+})

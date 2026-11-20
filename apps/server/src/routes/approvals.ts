@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { ApprovalError, decideAsk } from '@omni/ai'
 import {
+  addAllowRule,
   aiSettings,
   and,
   approvals,
@@ -10,17 +11,21 @@ import {
   desc,
   eq,
   getAiSettings,
-  getPermissions,
+  getSavedPermissions,
   inboxes,
+  listAllowRules,
   messages,
+  removeAllowRules,
   users,
 } from '@omni/db'
 import {
   type ApprovalDetail,
   type ApprovalItem,
   aiPermissionsBody,
+  allowRuleBody,
   alwaysAllowKeyOf,
   approveBody,
+  CHAT_ALLOW_MS,
   permissionModeBody,
 } from '@omni/shared'
 import { type Context, Hono } from 'hono'
@@ -45,20 +50,20 @@ const toItem = (a: typeof approvals.$inferSelect): ApprovalItem => ({
 export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<AuthEnv>()
 
-  app.get('/permissions', async (c) => c.json(await getPermissions(db)))
+  app.get('/permissions', async (c) => c.json(await getSavedPermissions(db)))
 
   app.put('/permissions', can('update', 'Workspace'), zValidator('json', aiPermissionsBody), async (c) => {
     await getAiSettings(db)
     await db.update(aiSettings).set({ permissions: c.req.valid('json') })
-    return c.json(await getPermissions(db))
+    return c.json(await getSavedPermissions(db))
   })
 
   // One permission on its own: "Always allow" on a held item, and its Undo.
   app.put('/permissions/one', can('update', 'Workspace'), zValidator('json', permissionModeBody), async (c) => {
     const { key, mode } = c.req.valid('json')
-    const current = await getPermissions(db)
+    const current = await getSavedPermissions(db)
     await db.update(aiSettings).set({ permissions: { ...current, [key]: mode } })
-    return c.json(await getPermissions(db))
+    return c.json(await getSavedPermissions(db))
   })
 
   app.get('/', zValidator('query', z.object({ conversationId: z.uuid().optional() })), async (c) => {
@@ -73,6 +78,9 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .limit(100)
     return c.json(rows.map(toItem))
   })
+
+  // The owner's wider yeses still in force (before '/:id', which would take 'rules' as an id).
+  app.get('/rules', async (c) => c.json(await listAllowRules(db)))
 
   // One held item for the phone's approve screen, including ones already decided ("Already sent by …").
   app.get('/:id', zValidator('param', z.object({ id: z.uuid() })), async (c) => {
@@ -125,7 +133,8 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
   }
   app.post('/:id/approve', decide(true))
-  // Approves it and turns its kind to Auto, so the next ones go ahead on their own. Never for money.
+  // Approves it and lets the sales agent do this kind on its own for 30 days (a rule, shown on AI permissions, with
+  // Undo). Never for money.
   app.post('/:id/always-allow', can('update', 'Workspace'), async (c) => {
     const [row] = await db
       .select({ kind: approvals.kind })
@@ -135,10 +144,30 @@ export function approvalRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!key) return c.json({ error: 'This one always asks you' }, 400)
     const res = await decide(true)(c)
     if (!res.ok) return res
-    const current = await getPermissions(db)
-    await db.update(aiSettings).set({ permissions: { ...current, [key]: 'auto' } })
+    const rule = await addAllowRule(db, {
+      action: key,
+      scope: 'agent',
+      scopeId: 'sales',
+      until: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+      userId: c.get('user').id,
+    })
     const { done } = (await res.json()) as { done: string }
-    return c.json({ ok: true, done, key, was: current[key] })
+    return c.json({ ok: true, done, key, ruleId: rule.id })
+  })
+
+  // The owner's wider yeses: listed on AI permissions, added from a card's menu, removed any time.
+  app.post('/rules', can('update', 'Workspace'), zValidator('json', allowRuleBody), async (c) => {
+    const body = c.req.valid('json')
+    const until = new Date(Date.now() + (body.scope === 'chat' ? CHAT_ALLOW_MS : (body.days ?? 30) * 24 * 60 * 60_000))
+    try {
+      return c.json(await addAllowRule(db, { ...body, until, userId: c.get('user').id }))
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Not allowed' }, 400)
+    }
+  })
+  app.delete('/rules/:id', can('update', 'Workspace'), zValidator('param', z.object({ id: z.uuid() })), async (c) => {
+    await removeAllowRules(db, [c.req.valid('param').id])
+    return c.json({ ok: true })
   })
   app.post('/:id/reject', decide(false))
 

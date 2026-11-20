@@ -2049,7 +2049,7 @@ export const checkedChanges = pgTable('checked_changes', {
 })
 
 /**
- * A wider yes the owner gave from a card: approve this kind of ask on its own for one run, one routine or one agent,
+ * A wider yes the owner gave from a card: approve this kind of ask on its own in one assistant chat or for one agent,
  * until a date. Never for money (code refuses it). Shown and removable on the AI permissions page.
  */
 export const allowRules = pgTable(
@@ -2059,8 +2059,8 @@ export const allowRules = pgTable(
     shopId: shopId(),
     /** The ask kind, or for a change card the tool it allows ("update-price"). */
     action: text('action').notNull(),
-    /** run: the rest of one assistant run; routine or agent: that routine or agent, until `until`. */
-    scope: text('scope').$type<'run' | 'routine' | 'agent'>().notNull(),
+    /** chat: one teammate's assistant chat (for a couple of hours); agent: that agent (sales, assistant, a specialist). */
+    scope: text('scope').$type<'chat' | 'agent'>().notNull(),
     scopeId: text('scope_id').notNull(),
     until: timestamp('until', { withTimezone: true }).notNull(),
     createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),

@@ -27,6 +27,7 @@ export {
 export * from './agents.ts'
 export * from './ai.ts'
 export * from './ai-activity.ts'
+export * from './allow-rules.ts'
 export * from './analyst.ts'
 export * from './approvals.ts'
 export * from './audience.ts'

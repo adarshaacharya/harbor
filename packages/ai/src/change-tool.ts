@@ -1,5 +1,5 @@
 import { createTool, type ToolStream } from '@mastra/core/tools'
-import { asActor } from '@omni/db'
+import { allowedByRule, asActor, getDb } from '@omni/db'
 import { log } from '@omni/log'
 import type { ApprovalCard } from '@omni/shared'
 import type { z } from 'zod'
@@ -34,7 +34,26 @@ export function changeTool<S extends z.ZodObject, O>(spec: {
     id: spec.id,
     description: `${spec.description} The owner approves or declines it on a card; a decline says what to change.`,
     inputSchema: spec.inputSchema,
-    requireApproval: true,
+    // Asks every time, unless the owner gave a wider yes for this kind of change in this chat or for this agent.
+    // Anything high risk (money) or blocked always asks.
+    requireApproval: async (input, ctx) => {
+      const rc = ctx?.requestContext
+      const text = (key: string) => (typeof rc?.[key] === 'string' ? (rc[key] as string) : undefined)
+      const userId = text('userId')
+      const chat = text('askChat')
+      const agentKey = text('agentKey') ?? 'assistant'
+      const places = [
+        ...(userId && chat ? [{ scope: 'chat' as const, scopeId: `${userId}:${chat}` }] : []),
+        { scope: 'agent' as const, scopeId: agentKey },
+      ]
+      try {
+        if (!(await allowedByRule(getDb(), spec.id, places))) return true
+        const checked = await spec.check(input as In)
+        return !('card' in checked) || checked.card.risk === 'high' || Boolean(checked.card.blocked)
+      } catch {
+        return true
+      }
+    },
     beforeApproval: async (input, context) => {
       const checked = await spec.check(input as In)
       if ('error' in checked) return { proceed: false, output: { ok: false, error: checked.error } }
