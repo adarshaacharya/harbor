@@ -5,7 +5,7 @@ import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
 import { FileUploadProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
 import type { RequestContext } from '@mastra/core/request-context'
 import { TaskSignalProvider } from '@mastra/core/signals'
-import { createCodeMode, createTool, submitPlanTool, type Tool } from '@mastra/core/tools'
+import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } from '@mastra/core/tools'
 import { QuickJsCodeModeTransport } from '@mastra/quickjs'
 import { activeStore } from '@omni/connectors'
 import { CourierError } from '@omni/couriers'
@@ -2086,6 +2086,39 @@ const submitPlan = createTool({
   },
 })
 
+/**
+ * Asks the owner something with tap-to-answer choices and waits (Mastra's askUserTool): "10% or 15% off?" as buttons
+ * in the app and on Telegram, or a typed reply, which resumes the run on its own (autoResumeSuspendedTools). The
+ * question is also an ask, so it waits on Today and the bell like any card.
+ */
+const askQuestion = createTool({
+  id: 'ask_question',
+  description:
+    'Ask the owner one short question you need answered to go on, with 2–4 choices when the answer is one of a few ' +
+    '(e.g. "10% or 15% off for Eid?"). Use it instead of guessing; not for approving a change (the change’s own card ' +
+    'does that).',
+  inputSchema: askUserTool.inputSchema,
+  suspendSchema: askUserTool.suspendSchema,
+  resumeSchema: askUserTool.resumeSchema,
+  execute: async (input, context) => {
+    const run = askUserTool.execute as NonNullable<typeof askUserTool.execute>
+    const toolCallId = context.agent?.toolCallId
+    if (context.agent?.resumeData !== undefined) {
+      if (toolCallId) await settleOwnerAsk(toolCallId, { status: 'approved' }).catch(() => undefined)
+    } else if (toolCallId && context.agent?.suspend) {
+      const options = (input as { options?: { label: string }[] }).options ?? []
+      await recordOwnerAsk({
+        toolCallId,
+        toolName: 'ask_question',
+        card: { title: (input as { question: string }).question, notes: options.map((o) => o.label) },
+        requestContext: context.requestContext,
+        question: true,
+      }).catch(() => undefined)
+    }
+    return run(input, context)
+  },
+})
+
 /** The tools that change the shop: each pauses on a card for the owner's OK (see change-tool.ts). */
 const changeTools = {
   planChanges,
@@ -2262,6 +2295,7 @@ export function shopAssistant(database: Db = getDb()) {
   const tools = async ({ requestContext }: { requestContext: RequestContext }) => ({
     ...everydayTools,
     submitPlan,
+    askQuestion,
     combine_lookups: codeMode.tool,
     ...(await ownerCustomTools(database)),
     ...(requestContext.get('connectors')
@@ -2305,6 +2339,8 @@ export function shopAssistant(database: Db = getDb()) {
     defaultOptions: {
       maxSteps: MAX_STEPS,
       stopWhen: answered,
+      // A typed reply to a question the agent asked (ask_question) answers it and the run carries on.
+      autoResumeSuspendedTools: true,
       // A task for the team or a background job: each is checked before it starts.
       delegation: {
         onDelegationStart: async (context) => (await startSpecialist(database, context)) ?? startJob(context),

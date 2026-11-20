@@ -66,6 +66,7 @@ import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from '.
 import { RunningJobs, useAssistantJobs } from './jobs'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
+import { QuestionCards } from './question'
 import { Greeting, Suggestions } from './start'
 import { TEAM_TOOL_PREFIX } from './team-card'
 import { useAskPanel } from './use-ask-panel'
@@ -585,6 +586,7 @@ function ChatView({
                                   jobs={jobs}
                                 />
                                 <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
+                                <QuestionCards message={message} busy={busy} onAnswer={send} />
                                 <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
                                 {messageText(message) && (
                                   <div className="text-[13px] leading-relaxed text-foreground">

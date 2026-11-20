@@ -34,6 +34,8 @@ export async function recordOwnerAsk(input: {
   requestContext: Ctx
   /** A plan (submit_plan or plan-changes): its steps are the card. */
   plan?: boolean
+  /** A question with choices (ask_question) rather than a change to approve. */
+  question?: boolean
 }) {
   const userId = text(input.requestContext, 'userId')
   const chat = text(input.requestContext, 'askChat')
@@ -46,13 +48,13 @@ export async function recordOwnerAsk(input: {
     .limit(1)
   if (existing) return
   await db.insert(approvals).values({
-    kind: 'change',
+    kind: input.question ? 'question' : 'change',
     source: 'assistant',
     conversationId: text(input.requestContext, 'conversationId') ?? null,
     summary: input.card.title.slice(0, 300),
     card: input.card,
     risk: input.card.risk ?? 'low',
-    undo: input.card.undo ?? (input.plan ? 'partly' : 'yes'),
+    undo: input.card.undo ?? (input.question ? 'no' : input.plan ? 'partly' : 'yes'),
     fingerprint: fingerprintOf(input.card),
     toolCallId: input.toolCallId,
     requestedByUserId: userId,

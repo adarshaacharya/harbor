@@ -480,6 +480,11 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
           suspendPayload?: { toolId?: string; title?: string; plan?: string }
         })
       : null
+  // A question the agent asked (ask_question) waits for an answer: its choices become buttons.
+  const asked = paused?.toolName === 'ask_question' || paused?.toolName === 'askQuestion'
+  const question = asked
+    ? (paused?.suspendPayload as { question?: string; options?: { label: string }[] } | undefined)
+    : undefined
   // A plan the agent submitted (submit_plan) waits for the same Approve, with its steps as the card.
   const submitted = paused?.suspendPayload?.toolId === 'submit_plan' ? paused.suspendPayload : null
   const plan = Boolean(submitted)
@@ -493,6 +498,9 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
             toolName: plan ? 'submit_plan' : (paused.toolName ?? ''),
             args: paused.args,
             plan,
+            question: question
+              ? { text: question.question ?? '', options: (question.options ?? []).map((o) => o.label) }
+              : null,
             card: plan
               ? { title: `Plan: ${submitted?.title ?? ''}`, notes: [submitted?.plan ?? ''] }
               : await approvalCard(paused.toolName ?? '', paused.args),
@@ -547,7 +555,15 @@ export async function recoverAssistantRuns(kinds: ChatMeta['kind'][]): Promise<R
 /** The owner's Approve or Decline (with what to change) on a tool call a run paused for; the run carries on. */
 export async function answerShopAssistant(
   who: AssistantAsker,
-  answer: { runId: string; approved: boolean; reason?: string; plan?: boolean; toolCallId?: string },
+  answer: {
+    runId: string
+    approved: boolean
+    reason?: string
+    plan?: boolean
+    toolCallId?: string
+    /** The answer to a question the agent asked (ask_question): the run resumes with it. */
+    reply?: string | string[]
+  },
 ) {
   const { key, options } = assistantRun(who)
   await assertOwnRuns(key, who.userId, who.chat, [answer.runId])
@@ -561,6 +577,7 @@ export async function answerShopAssistant(
     await settleOwnerAsk(toolCallId, { status: answer.approved ? 'applying' : 'rejected', userId: who.userId })
   }
   const target = { ...options, runId: answer.runId, toolCallId }
+  if (answer.reply !== undefined) return assistantReply(key, await agent.resumeGenerate(answer.reply, target))
   if (answer.plan) {
     const decision = answer.approved
       ? { action: 'approved' as const }
@@ -571,6 +588,18 @@ export async function answerShopAssistant(
     ? await agent.approveToolCallGenerate(target)
     : await agent.declineToolCallGenerate({ ...target, reason: declinedBecause(answer.reason) })
   return assistantReply(key, result)
+}
+
+/** The label of choice `index` in a question this teammate's chat paused on (a Telegram button only fits its number). */
+export async function askedChoice(who: AssistantAsker, runId: string, index: number) {
+  const key = who.agentKey ?? 'assistant'
+  const { runs } = await getMastra()
+    .getAgentById('shop-assistant')
+    .listSuspendedRuns(threadOf(key, who.userId, who.chat))
+  const payload = runs.find((r) => r.runId === runId)?.toolCalls?.[0]?.suspendPayload as
+    | { options?: { label: string }[] }
+    | undefined
+  return payload?.options?.[index]?.label
 }
 
 /** An owner card that can't be answered any more: it expired (silence meant no) or someone already decided it. */
@@ -634,6 +663,14 @@ export async function decideOwnerAsk(
   if (!run) {
     await db.update(approvals).set({ status: 'expired', decidedAt: new Date() }).where(eq(approvals.id, ask.id))
     throw new ApprovalError('This card isn’t waiting any more')
+  }
+  // A question is answered, not approved: the decision's text (a chosen option, or typed) resumes the run.
+  if (p.toolName === 'ask_question') {
+    const reply = decision.text?.trim()
+    if (!reply) throw new ApprovalError('Pick or type an answer')
+    await answerShopAssistant(who, { runId: run.runId, toolCallId: ask.toolCallId, approved: true, reply })
+    await db.update(approvals).set({ decidedByUserId: decider.id }).where(eq(approvals.id, ask.id))
+    return 'Answered'
   }
   if (decision.approve && !plan) {
     const call = run.toolCalls.find((c) => c.toolCallId === ask.toolCallId)
@@ -1158,7 +1195,10 @@ export async function streamShopAssistantChat(
   messages: Parameters<typeof handleChatStream>[0]['params']['messages'],
   who: AssistantAsker,
   trigger?: 'submit-message' | 'regenerate-message',
-  /** The owner's answer to a plan the run paused on (Approve, or what to change). */
+  /**
+   * The owner's answer to a plan the run paused on (Approve, or what to change). A question the agent asked
+   * (ask_question) is answered by the owner's next message instead: the run resumes on its own (autoResumeSuspendedTools).
+   */
   resume?: { runId: string; resumeData: { action: 'approved' | 'rejected'; feedback?: string } },
 ) {
   const answered = runsAnswered(messages as { role: string; parts?: unknown[] }[])

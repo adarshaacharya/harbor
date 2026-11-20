@@ -1,6 +1,7 @@
 import {
   ApprovalError,
   answerShopAssistant,
+  askedChoice,
   askShopAssistant,
   decideAsk,
   ownUploadLink,
@@ -203,6 +204,19 @@ type AssistantReply = Awaited<ReturnType<typeof askShopAssistant>>
 async function sendReply(bot: Bot, chatId: string, reply: AssistantReply) {
   const content = reply.text || (reply.waiting ? '' : 'Sorry, I could not answer that.')
   if (content) await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
+  // A question the agent asked: its choices as buttons; a typed reply answers it too.
+  if (reply.waiting?.question) {
+    const { text, options } = reply.waiting.question
+    await telegram.sendMessage(
+      bot.token,
+      chatId,
+      `<b>${escapeTelegram(text)}</b>${options.length ? '' : '\nReply with your answer.'}`,
+      options.length
+        ? options.map((label, i) => [{ text: label, data: `${QUESTION_CHOICE}:${reply.waiting?.runId}:${i}` }])
+        : undefined,
+    )
+    return
+  }
   if (reply.waiting?.plan) {
     await telegram.sendMessage(bot.token, chatId, approvalText(reply.waiting), [
       [
@@ -236,6 +250,8 @@ export async function sendRecoveredReplies(db: Db, replies: RecoveredReply[]) {
 }
 
 const APPROVE_RUN = 'ra'
+/** A choice in a question the agent asked: `qo:<runId>:<index>`. */
+const QUESTION_CHOICE = 'qo'
 const DECLINE_RUN = 'rd'
 const APPROVE_PLAN = 'pa'
 const CHANGE_PLAN = 'pc'
@@ -373,6 +389,19 @@ async function button(db: Db, boss: PgBoss, bot: Bot, update: NonNullable<Telegr
       log.warn('[telegram] plan not resumed:', err instanceof Error ? err.message : err)
       await telegram.sendMessage(bot.token, chatId, 'That plan has expired. Ask again.')
     }
+    return
+  }
+  if (action === QUESTION_CHOICE) {
+    const index = Number((update.data ?? '').split(':')[2])
+    const who = { userId: teammate.id, userName: teammate.name, role: teammate.role, chat: TELEGRAM_CHAT }
+    const label = await askedChoice(who, id, index).catch(() => undefined)
+    await telegram.answerCallback(bot.token, update.id, label ?? 'That question has expired')
+    if (!label) return
+    if (update.message) {
+      await telegram.editMessage(bot.token, chatId, update.message.message_id, `✅ ${escapeTelegram(label)}`)
+    }
+    // The choice as the teammate's reply: the paused run carries on with it.
+    await answer(db, bot, chatId, label)
     return
   }
   if (action === APPROVE_RUN || action === DECLINE_RUN) {
