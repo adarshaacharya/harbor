@@ -1,4 +1,4 @@
-import { aiLimitCached, type Db, getWorkspace, sql } from '@omni/db'
+import { aiLimitCached, type Db, getWorkspace, latestThemes, sql, unmetDemand } from '@omni/db'
 import {
   type ApprovalCard,
   type ApprovalKind,
@@ -15,6 +15,9 @@ import {
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+
+/** Unmet demand looks back this far. */
+const DEMAND_DAYS = 7
 
 /** Handed-over chats older than this drop off Today (they're still in the inbox). */
 const HANDED_OVER_DAYS = 7
@@ -361,6 +364,8 @@ export function todayRoutes({ db }: { db: Db }) {
       needs: rankToday(needs),
       numbers: all.filter((n) => !n.zero).map(({ zero: _, ...n }) => n),
       hidden: all.filter((n) => n.zero).map((n) => n.label),
+      demand: await unmetDemand(db, DEMAND_DAYS),
+      themes: await latestThemes(db),
     } satisfies TodayData)
   })
 

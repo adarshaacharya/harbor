@@ -60,6 +60,20 @@ export const groupable = (item: TodayItem) =>
 
 export type TodayNumber = { key: string; label: string; value: string; note: string | null }
 
+/** Chats where a customer was ready to buy, how many got a checkout link, and why the rest didn't. */
+export type UnmetDemand = {
+  days: number
+  asked: number
+  linked: number
+  reasons: { reason: string; chats: number }[]
+}
+
+/** What customers talked about, as the AI grouped the latest night's chats. */
+export type CustomerThemes = {
+  day: string
+  items: { title: string; chats: number; quotes: { text: string; who: string }[] }[]
+}
+
 export type TodayData = {
   /** Sold since yesterday and how that compares with the same hours a week before. */
   sold: { total: number; orders: number; weekAgo: number; currency: string }
@@ -67,4 +81,7 @@ export type TodayData = {
   /** Since yesterday, with zero values left out; `hidden` names what was zero. */
   numbers: TodayNumber[]
   hidden: string[]
+  demand: UnmetDemand
+  /** Null until the first night with enough chats. */
+  themes: CustomerThemes | null
 }

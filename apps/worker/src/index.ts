@@ -54,6 +54,7 @@ import { processBroadcast } from './broadcast.ts'
 import { startCatalogSync, startLeftCartChecks } from './catalog-sync.ts'
 import { cleanOldChanges } from './changes.ts'
 import { processChatEvent } from './chat-events.ts'
+import { nightlyCustomerThemes } from './customer-themes.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
 import { startEmbeddings } from './embeddings.ts'
 import { type Adapters, processInboundEvent } from './inbound.ts'
@@ -125,11 +126,12 @@ onRoutineFire(async (job) => {
 await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
   if (job) await processRoutineRun(db, job.data)
 })
-// Once a day, on a Mastra schedule (daily-upkeep): clean-ups and idle-routine notes.
+// Once a day, on a Mastra schedule (daily-upkeep): clean-ups, idle-routine notes and what customers talked about.
 onDailyUpkeep(async () => {
   await cleanOldChanges(db)
   await cleanOldDeliveries(db)
   await dailyRoutineChecks(db)
+  await nightlyCustomerThemes(db)
 })
 // Chat events (went quiet, still going) for memory and quality checks.
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {

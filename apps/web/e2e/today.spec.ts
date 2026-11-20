@@ -71,3 +71,15 @@ test('group approve waits five seconds, Undo stops it, and then each one runs on
   await expect(page.getByText(`${count} orders done`)).toBeVisible({ timeout: 10_000 })
   expect(confirmed).toHaveLength(count)
 })
+
+test('Today shows unmet demand with its reasons, and what customers talked about last night', async ({ page }) => {
+  await page.goto('/today')
+  const demand = page.getByRole('region', { name: /Unmet demand/ })
+  await expect(demand).toContainText(/\d+\s*asked to buy/)
+  await expect(demand.getByText('Asked for 20% off three sets; discounts need the team.')).toBeVisible()
+  const themes = page.getByRole('region', { name: 'What customers talked about' })
+  await expect(themes.getByText('Delivery outside the valley')).toBeVisible()
+  // Quotes come masked: an initial, never a name.
+  await expect(themes.getByText(/“can you deliver to Pokhara\?” · B•••/)).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('today-insights.png'), fullPage: true })
+})

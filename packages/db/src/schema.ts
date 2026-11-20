@@ -2218,3 +2218,23 @@ export const aiUsage = pgTable(
     index('ai_usage_trace_idx').on(t.traceId),
   ],
 )
+
+/**
+ * What customers talked about, grouped each night by the AI from the day's chats: a short title, how many chats, and
+ * a few quotes with names and numbers masked. Today shows the latest night's; each night replaces its own day.
+ */
+export const customerThemes = pgTable(
+  'customer_themes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    day: date('day').notNull(),
+    title: text('title').notNull(),
+    chats: integer('chats').notNull(),
+    /** Customers' own words, masked ("Do you ship to M•••?"), with who said it as an initial. */
+    quotes: jsonb('quotes').$type<{ text: string; who: string }[]>().notNull().default([]),
+    conversationIds: uuid('conversation_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('customer_themes_day_idx').on(t.shopId, t.day)],
+)

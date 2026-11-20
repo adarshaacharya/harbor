@@ -14,6 +14,7 @@ import {
   asActor,
   contacts,
   conversations,
+  customerThemes,
   eq,
   getDb,
   getWorkspace,
@@ -54,6 +55,8 @@ async function clear() {
   // Orders keep their customer when a chat goes, so they go first; chats, messages, activity and approvals follow
   // the customers.
   if (ids.length) {
+    await db.execute(sql`delete from customer_themes where conversation_ids && array(
+      select c.id from conversations c join contacts ct on ct.id = c.contact_id where ${MARK} = any(ct.labels))`)
     await db.delete(orders).where(inArray(orders.contactId, ids))
     await db.delete(contacts).where(inArray(contacts.id, ids))
   }
@@ -83,7 +86,7 @@ await inShop(shopId, async () => {
   const chat = async (
     name: string,
     channel: 'instagram' | 'messenger' | 'whatsapp',
-    lines: { who: 'customer' | 'ai'; text: string; at: Date }[],
+    lines: { who: 'customer' | 'ai'; text: string; at: Date; ready?: true }[],
   ) => {
     const [contact] = await db
       .insert(contacts)
@@ -100,6 +103,8 @@ await inShop(shopId, async () => {
         senderType: l.who === 'customer' ? 'contact' : 'ai',
         status: l.who === 'customer' ? 'received' : 'sent',
         content: l.text,
+        // A customer ready to buy, as the Decisions model marks it (unmet demand counts these).
+        checks: l.ready ? { buying: 'ready', needsReply: 1, handover: 0, memorable: 0, model: 'sample' } : null,
         createdAt: l.at,
       })
     return { contactId: contact?.id as string, conversationId: conversation?.id as string }
@@ -194,7 +199,7 @@ await inShop(shopId, async () => {
 
   // Handed over: a discount the AI can't give.
   const priya = await chat('Priya Rai', 'instagram', [
-    { who: 'customer', text: 'Can I get 20% off if I buy three?', at: ago(90) },
+    { who: 'customer', text: 'Can I get 20% off if I buy three?', at: ago(90), ready: true },
     { who: 'ai', text: 'Let me check with the team and come back to you.', at: ago(89) },
   ])
   await db.insert(aiActivity).values({
@@ -289,6 +294,38 @@ await inShop(shopId, async () => {
     startedAt: new Date(started.getTime() - 40_000),
     finishedAt: new Date(Date.now() + 1000),
   })
+  // Ready to buy: one got a payment link, one wasn't answered with one (unmet demand on Today).
+  const mina = await chat('Mina Lama', 'instagram', [
+    { who: 'customer', text: 'I’ll take the red kurta in M, how do I pay?', at: ago(150), ready: true },
+    { who: 'ai', text: 'Here is your eSewa link for NPR 2,200.', at: ago(149) },
+  ])
+  await db.insert(aiActivity).values({
+    conversationId: mina.conversationId,
+    kind: 'payment_link',
+    summary: 'Sent the eSewa link',
+    createdAt: ago(149),
+  })
+  const bikash = await chat('Bikash Karki', 'whatsapp', [
+    { who: 'customer', text: 'I want the blue set in L, can you deliver to Pokhara?', at: ago(120), ready: true },
+  ])
+
+  // What customers talked about, as last night's grouping would have saved it.
+  await db.insert(customerThemes).values([
+    {
+      day: daysAgo(1).toISOString().slice(0, 10),
+      title: 'Delivery outside the valley',
+      chats: 2,
+      quotes: [{ text: 'can you deliver to Pokhara?', who: 'B•••' }],
+      conversationIds: [bikash.conversationId, ram.conversationId],
+    },
+    {
+      day: daysAgo(1).toISOString().slice(0, 10),
+      title: 'Discounts for more than one',
+      chats: 2,
+      quotes: [{ text: 'Can I get 20% off if I buy three?', who: 'P•••' }],
+      conversationIds: [priya.conversationId, mina.conversationId],
+    },
+  ])
   console.log('Sample AI’s day data added')
 })
 process.exit(0)

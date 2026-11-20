@@ -13,6 +13,7 @@ import { todayQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { runTodayAction } from './act'
 import { GroupApprove, GroupChips } from './group-approve'
+import { Demand, Themes } from './insights'
 
 /** How many items show before "N more": the few that matter most today. */
 const TOP = 5
@@ -52,10 +53,18 @@ export function TodayPage() {
           <Skeleton className="h-20 rounded-xl" />
         </div>
       ) : (
-        <div className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-10 md:px-6">
-          <Sentence data={data} />
-          <Needs items={data.needs} />
-          <Numbers data={data} />
+        <div className="flex flex-1 flex-wrap">
+          <div className="flex min-w-0 flex-[1.5_1_520px] flex-col gap-6 px-4 pt-5 pb-10 md:px-6">
+            <Sentence data={data} />
+            <Needs items={data.needs} />
+            <Numbers data={data} />
+          </div>
+          {(data.demand.asked > 0 || data.themes?.items.length) && (
+            <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 border-l bg-muted/20 px-4 pt-5 pb-10 md:px-6">
+              <Demand demand={data.demand} />
+              <Themes themes={data.themes} />
+            </aside>
+          )}
         </div>
       )}
     </div>
