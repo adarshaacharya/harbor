@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_settings" ADD COLUMN "sending_cap" integer DEFAULT 3 NOT NULL;

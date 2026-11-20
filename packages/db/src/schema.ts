@@ -738,6 +738,11 @@ export const workspaceSettings = pgTable('workspace_settings', {
   /** Thresholds for customer stages and VIP. Null: DEFAULT_SEGMENT_RULES. */
   segmentRules: jsonb('segment_rules').$type<SegmentRules>(),
   maxOpenChats: integer('max_open_chats').notNull().default(0),
+  /**
+   * Messages the shop starts (broadcasts, follow-ups not about an order or booking) per customer per 7 days; 0 = no
+   * limit. Replies never count.
+   */
+  sendingCap: integer('sending_cap').notNull().default(3),
   /** No follow-up messages between these local times. */
   quietHours: jsonb('quiet_hours').$type<QuietHours>().notNull().default({ from: '21:00', to: '08:00' }),
   /** The next order number; each shop counts from #1001. */

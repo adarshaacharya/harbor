@@ -8,6 +8,7 @@ import {
   desc,
   eq,
   messages,
+  overSendingCap,
 } from '@omni/db'
 import { broadcastValue, QUEUES, renderTemplate, type SendMessageJob } from '@omni/shared'
 import type { PgBoss } from 'pg-boss'
@@ -39,6 +40,14 @@ export async function processBroadcast(db: Db, boss: PgBoss, broadcastId: string
       .onConflictDoNothing()
       .returning({ id: broadcastRecipients.id })
     if (!recipient) continue // already sent in an earlier run
+    // The shop's weekly cap on messages it starts to one customer.
+    if (await overSendingCap(db, contact.id)) {
+      await db
+        .update(broadcastRecipients)
+        .set({ skipped: 'Heard from you enough this week' })
+        .where(eq(broadcastRecipients.id, recipient.id))
+      continue
+    }
 
     const conversationId = await conversationFor(db, broadcast.inboxId, contact.id)
     const params = {

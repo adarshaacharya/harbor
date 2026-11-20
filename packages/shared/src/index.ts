@@ -1303,6 +1303,8 @@ export type WorkspaceSettings = {
   autoAssign: AutoAssignMode
   /** Open chats a teammate can hold before auto-assign skips them; 0 = no limit. */
   maxOpenChats: number
+  /** Messages the shop starts per customer per 7 days (broadcasts, follow-ups not about an order); 0 = no limit. */
+  sendingCap: number
   /** No messages the AI starts itself (follow-ups) between these local times. */
   quietHours: QuietHours
   onboarding: OnboardingState
@@ -1406,6 +1408,7 @@ export const workspaceSettingsBody = z
     awayMessage: z.string().trim().max(1000),
     autoAssign: z.enum(AUTO_ASSIGN_MODES),
     maxOpenChats: z.number().int().min(0).max(500),
+    sendingCap: z.number().int().min(0).max(50),
     quietHours: z.object({
       from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
       to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),

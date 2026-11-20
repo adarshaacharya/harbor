@@ -709,7 +709,7 @@ export const broadcastsQuery = queryOptions({
 export const audienceCountQuery = (audience: { type: string; label?: string }) =>
   queryOptions({
     queryKey: ['broadcasts', 'audience', audience],
-    queryFn: () => request<{ count: number }>(`/broadcasts/audience${toQuery(audience)}`),
+    queryFn: () => request<{ count: number; capped: number }>(`/broadcasts/audience${toQuery(audience)}`),
   })
 
 export const createBroadcast = (body: CreateBroadcastBody) =>

@@ -193,6 +193,8 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
     enabled: audience.type !== 'label' || Boolean(audience.label),
   })
   const count = reach?.count ?? 0
+  // Left out by the shop's weekly cap on messages it starts.
+  const capped = reach?.capped ?? 0
 
   const sample = {
     header: variables.header.map((v) => broadcastValue(v, SAMPLE_NAME)),
@@ -377,8 +379,11 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                     )}
                   >
                     <Users className="size-3.5" />
-                    Reaches <span className="font-semibold tabular-nums">{count}</span>{' '}
-                    {count === 1 ? 'customer' : 'customers'} on WhatsApp. Opted-out customers are left out.
+                    Reaches <span className="font-semibold tabular-nums">{count - capped}</span>{' '}
+                    {count - capped === 1 ? 'customer' : 'customers'} on WhatsApp
+                    {capped > 0 && (
+                      <span className="text-muted-foreground"> · {capped} heard from you enough this week</span>
+                    )}
                   </p>
                 </Field>
 

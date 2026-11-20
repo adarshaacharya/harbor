@@ -13,6 +13,7 @@ import {
   goals,
   gt,
   inboxes,
+  overSendingCap,
 } from '@omni/db'
 import { quietUntil, WINDOWED_CHANNELS } from '@omni/shared'
 import { HOUR, later, type Plan } from './plan.ts'
@@ -78,6 +79,10 @@ export async function checkGoal(goal: Goal): Promise<Plan> {
     )
     .limit(1)
   if (recent) return { type: 'later', at: new Date(recent.at.getTime() + SPACING_HOURS * HOUR).toISOString() }
+  // The shop's weekly cap on messages it starts: a follow-up about the customer's own order or booking is service, so
+  // it never waits on it; any other tries again tomorrow.
+  if (!goal.orderId && !goal.bookingId && goal.contactId && (await overSendingCap(getDb(), goal.contactId)))
+    return { type: 'later', at: new Date(Date.now() + 24 * HOUR).toISOString() }
   return { type: 'nudge', since }
 }
 

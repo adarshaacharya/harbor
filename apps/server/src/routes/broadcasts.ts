@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { audienceContacts, broadcasts, type Db, eq, inboxes, messageTemplates, sql } from '@omni/db'
+import { audienceContacts, broadcasts, cappedAmong, type Db, eq, inboxes, messageTemplates, sql } from '@omni/db'
 import {
   BROADCAST_GROUPS,
   type BroadcastAudience,
@@ -98,9 +98,17 @@ export function broadcastRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   // How many customers a broadcast would reach right now.
   app.get('/audience', can('read', 'Broadcast'), zValidator('query', audienceQuery), async (c) => {
     const { type, label } = c.req.valid('query')
-    if (type === 'label' && !label) return c.json({ count: 0 })
+    if (type === 'label' && !label) return c.json({ count: 0, capped: 0 })
     const audience: BroadcastAudience = type === 'label' ? { type, label: label ?? '' } : { type }
-    return c.json({ count: (await audienceContacts(db, audience)).length })
+    const people = await audienceContacts(db, audience)
+    // Who the shop's weekly cap would leave out, so the owner sees it before sending.
+    return c.json({
+      count: people.length,
+      capped: await cappedAmong(
+        db,
+        people.map((p) => p.id),
+      ),
+    })
   })
 
   app.post('/', can('create', 'Broadcast'), zValidator('json', createBroadcastBody), async (c) => {

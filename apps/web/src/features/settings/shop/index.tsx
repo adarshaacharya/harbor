@@ -30,6 +30,10 @@ const shopForm = z.object({
     .pipe(rules.deliveryFee.unwrap()),
   timezone: rules.timezone.unwrap(),
   quietHours: rules.quietHours.unwrap(),
+  sendingCap: z
+    .string()
+    .transform((v) => Number(v) || 0)
+    .pipe(rules.sendingCap.unwrap()),
 })
 
 export function SettingsShop() {
@@ -65,6 +69,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
       deliveryFee: String(settings.deliveryFee),
       timezone: settings.timezone,
       quietHours: settings.quietHours,
+      sendingCap: String(settings.sendingCap),
     },
     validators: { onChange: shopForm },
     onSubmit: async ({ value }) => {
@@ -76,6 +81,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
         deliveryFee: Number(value.deliveryFee) || 0,
         timezone: value.timezone,
         quietHours: value.quietHours,
+        sendingCap: Number(value.sendingCap) || 0,
       })
       form.reset(value)
     },
@@ -213,6 +219,24 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
               affected.
             </FieldDescription>
           </Field>
+          <form.Field name="sendingCap">
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor="sending-cap">Messages you start, per customer per week</FieldLabel>
+                <Input
+                  id="sending-cap"
+                  inputMode="numeric"
+                  value={field.state.value}
+                  disabled={!canEdit}
+                  onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                  className="w-20"
+                />
+                <FieldDescription>
+                  Broadcasts and follow-ups. Replies and messages about an order or booking don’t count. 0 = no limit.
+                </FieldDescription>
+              </Field>
+            )}
+          </form.Field>
         </FieldGroup>
         <form.FormError error={save.error} />
         {canEdit && (
