@@ -7,6 +7,7 @@ import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { recordDirectCall } from '../usage.ts'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
 import { BUYING_QUESTION, TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
+import { type RouteOption, routeQuestion, toRoute } from './routing.ts'
 
 const MODEL = 'jev-latest'
 const classifiers = new Map<string, Classifier>()
@@ -139,6 +140,7 @@ export async function decideWithJev(
   labels: LabelDefinition[] = [],
   withTrick = false,
   route: JevRoute = { via: 'typesafe' },
+  routes: RouteOption[] = [],
 ) {
   const result = await jevClassifier(apiKey, route).decide({
     state: triageState(input),
@@ -151,9 +153,11 @@ export async function decideWithJev(
       ...(withTrick ? { trick: yesNo(GUARD_QUESTIONS.trick) } : {}),
       buying: { type: 'choice', ...BUYING_QUESTION },
       ...Object.fromEntries(labels.map((l, i) => [`label${i}`, labelQuestion(l)])),
+      ...(routes.length ? { agent: { type: 'choice', ...routeQuestion(routes) } } : {}),
     },
   })
   const answers = result.answers as Record<string, Answer>
+  const picked = answers.agent?.choice ?? undefined
   const buying = (answers.buying?.choice ?? undefined) as BuyingIntent | undefined
   return {
     needsReply: chance(answers.needsReply),
@@ -163,6 +167,7 @@ export async function decideWithJev(
     buying,
     buyingConfidence: buying ? (answers.buying?.probabilities?.[buying] ?? null) : null,
     labels: Object.fromEntries(labels.map((l, i) => [l.name, chance(answers[`label${i}`])])),
+    route: toRoute(routes, picked, picked ? (answers.agent?.probabilities?.[picked] ?? null) : null),
     model: result.response?.modelId ?? MODEL,
     inputTokens: result.usage.inputTokens ?? 0,
   }

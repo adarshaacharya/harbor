@@ -44,7 +44,14 @@ import { AGENT_META, type AgentTab } from './meta'
 import { Playground } from './playground'
 import { Practice } from './practice'
 import { SalesMemory } from './sales-memory'
-import { AgentInstructions, BuiltInInstructions, IdentityEditor, LimitValue, ModelValue } from './settings'
+import {
+  AgentInstructions,
+  BuiltInInstructions,
+  GoLiveButton,
+  IdentityEditor,
+  LimitValue,
+  ModelValue,
+} from './settings'
 import { SalesTools, TeamTools } from './tools'
 import { BuiltIn, WakesOn } from './wakes-on'
 
@@ -116,8 +123,9 @@ function SidePanel({ id }: { id: AgentId }) {
         )}
         {agent && (
           <div className="flex items-center gap-2">
-            <Status on={agent.on} paused={agent.paused} working={agent.working} />
+            <Status on={agent.on} paused={agent.paused} working={agent.working} draft={agent.status === 'draft'} />
             {id === 'sales' && canEdit && <PauseButton paused={agent.paused} />}
+            {agent.kind === 'customer' && custom && canEdit && <GoLiveButton agent={agent} />}
           </div>
         )}
       </div>
@@ -336,14 +344,19 @@ function AgentTabs({ id }: { id: AgentId }) {
   const skills = playbooks.filter((p) => p.agents.includes(id)).length
   const { data: agents } = useQuery(agentsQuery)
   const agent = agents?.find((a) => a.id === id)
-  // The same tabs for every agent.
+  // A customer agent the owner made shares the sales agent's triggers, tools and memory, so it shows only its own.
+  const own = agent?.kind === 'customer' && !agent.builtIn
   const tabs: { id: AgentTab; label: string; count?: number; highlight?: boolean }[] = [
     { id: 'activity', label: 'Activity' },
     { id: 'instructions', label: 'Instructions' },
     { id: 'skills', label: 'Skills', count: skills },
-    { id: 'wakes', label: 'Triggers' },
-    { id: 'limits', label: 'Tools' },
-    { id: 'memory', label: 'Memory', count: pending.length, highlight: true },
+    ...(own
+      ? []
+      : [
+          { id: 'wakes' as const, label: 'Triggers' },
+          { id: 'limits' as const, label: 'Tools' },
+          { id: 'memory' as const, label: 'Memory', count: pending.length, highlight: true },
+        ]),
   ]
   const current = tabs.some((t) => t.id === tab) ? tab : 'activity'
   return (

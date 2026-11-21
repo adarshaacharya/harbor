@@ -131,6 +131,11 @@ export type MessageChecks = {
   trick?: number
   /** Chances for the shop's auto-applied labels, by name. */
   labels?: Record<string, number>
+  /**
+   * Which customer agent the message is for (its key; null for the sales agent) and how sure the model was. Only
+   * asked when the shop has live customer agents.
+   */
+  route?: { agent: string | null; confidence: number | null }
 }
 
 export type Attachment = {
@@ -278,6 +283,8 @@ export type ConversationListItem = {
   channel: Channel
   status: ConversationStatus
   aiEnabled: boolean
+  /** The customer agent that has the chat (agents.key); null means the sales agent. */
+  agentKey: string | null
   /** While a teammate's reply pauses the AI in this chat: when it answers again. */
   aiPausedUntil: string | null
   /** While snoozed: when it comes back to the inbox. */
@@ -4831,11 +4838,26 @@ export type BuiltInAgentId = (typeof AGENT_IDS)[number]
 export type AgentId = string
 export const isBuiltInAgent = (key: string): key is BuiltInAgentId => (AGENT_IDS as readonly string[]).includes(key)
 /** A new agent: works for the team (never talks to customers). */
-export const createAgentBody = z.object({
+/** When a customer agent steps in, in the owner's words: what the Decisions model routes by. */
+const agentTopics = z.string().trim().max(500)
+
+const newAgentFields = z.object({
   name: z.string().trim().min(2, 'Give it a name').max(40),
   job: z.string().trim().max(160).default(''),
   instructions: z.string().max(8000).default(''),
+  /** customer: talks to customers with the sales agent's safe tools; owner: works for the team. */
+  kind: z.enum(['customer', 'owner']).default('owner'),
+  topics: agentTopics.default(''),
 })
+/** A customer agent must say when it steps in: it's all routing goes by. */
+const withTopics = <T extends z.ZodType<{ kind: 'customer' | 'owner'; topics: string }>>(schema: T) =>
+  schema.refine((a) => a.kind === 'owner' || a.topics.length >= 3, {
+    path: ['topics'],
+    message: 'Say when it should step in',
+  })
+export const createAgentBody = withTopics(newAgentFields)
+/** The New agent form: the same rules, every field filled in. */
+export const newAgentForm = withTopics(newAgentFields.required())
 export type CreateAgentBody = z.input<typeof createAgentBody>
 
 export type AgentSummary = {
@@ -4849,6 +4871,10 @@ export type AgentSummary = {
   builtIn: boolean
   /** The owner's own words for it. */
   instructions: string
+  /** Customer agents: when it steps in, in the owner's words. */
+  topics: string
+  /** A draft takes no chats. */
+  status: 'draft' | 'live'
   /** Model overrides from the shop's provider; null uses the shop's model. */
   model: string | null
   cheapModel: string | null
@@ -4884,6 +4910,8 @@ export const updateAgentBody = z
     name: z.string().trim().min(2).max(40),
     job: z.string().trim().max(160),
     instructions: z.string().max(8000),
+    topics: agentTopics,
+    status: z.enum(['draft', 'live']),
     model: z.string().trim().max(200).nullable(),
     cheapModel: z.string().trim().max(200).nullable(),
     monthlyLimitUsd: z.number().positive().max(1_000_000).nullable(),

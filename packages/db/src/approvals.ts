@@ -75,6 +75,8 @@ export async function sendAiMessage(
     senderUserId?: string
     /** The id the AI's memory gave this reply, so both stores share one id (see chat-memory.ts). */
     id?: string
+    /** Which customer agent wrote it (agents.key); the sales agent when not given. */
+    agentKey?: string
   },
 ) {
   const [sent] = await db
@@ -85,7 +87,7 @@ export async function sendAiMessage(
       direction: 'outbound',
       senderType: input.senderUserId ? 'user' : 'ai',
       senderUserId: input.senderUserId,
-      agentKey: input.senderUserId ? null : 'sales',
+      agentKey: input.senderUserId ? null : (input.agentKey ?? 'sales'),
       content: input.text,
       aiTraceId: input.traceId ?? null,
       attachments: (input.photos ?? []).map((url) => ({
@@ -198,6 +200,8 @@ export async function deliverAiMessage(
     goalId?: string
     /** See sendAiMessage. Kept on a held draft so the approved message gets the same id. */
     memoryMessageId?: string
+    /** The customer agent that wrote it; kept on a held draft too. */
+    agentKey?: string
   },
 ) {
   // Replies wait as drafts on channels set to "Drafts"; follow-ups follow the shop's permission for them.
@@ -214,6 +218,7 @@ export async function deliverAiMessage(
       traceId: input.traceId,
       payload: {
         ...(input.memoryMessageId ? { memoryMessageId: input.memoryMessageId } : {}),
+        ...(input.agentKey ? { agentKey: input.agentKey } : {}),
         ...(input.cards && Object.keys(input.cards).length ? { cards: input.cards } : {}),
       },
     })

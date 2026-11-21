@@ -64,40 +64,89 @@ function useSave(agent: AgentSummary) {
   }
 }
 
-/** The owner's own words for an agent that has no settings form of its own. */
+/**
+ * The owner's own words for an agent that has no settings form of its own. A customer agent also says when it
+ * steps in: routing goes by those words.
+ */
 export function AgentInstructions({ agent }: { agent: AgentSummary }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const [text, setText] = useState(agent.instructions)
+  const [topics, setTopics] = useState(agent.topics)
   // Bumped on Discard so the editor reloads the saved text.
   const [resets, setResets] = useState(0)
   const { saving, save } = useSave(agent)
-  const dirty = text.trim() !== agent.instructions.trim()
+  const customer = agent.kind === 'customer'
+  const dirty = text.trim() !== agent.instructions.trim() || (customer && topics.trim() !== agent.topics.trim())
   return (
-    <section className="flex max-w-3xl flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="font-semibold text-foreground">Your instructions</h3>
-        <p className="text-muted-foreground">Plain sentences. It follows these every time.</p>
+    <section className="flex max-w-3xl flex-col gap-5">
+      {customer && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-0.5">
+            <label htmlFor="agent-topics" className="font-semibold text-foreground">
+              When it steps in
+            </label>
+            <p className="text-muted-foreground">
+              Chats about these go to it; everything else stays with the sales agent.
+            </p>
+          </div>
+          <Textarea
+            id="agent-topics"
+            value={topics}
+            onChange={(e) => setTopics(e.target.value.slice(0, 500))}
+            rows={2}
+            disabled={!canEdit}
+            placeholder="Returns, exchanges, wrong size or a damaged item"
+          />
+        </div>
+      )}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="font-semibold text-foreground">Your instructions</h3>
+          <p className="text-muted-foreground">Plain sentences. It follows these every time.</p>
+        </div>
+        <MarkdownEditor
+          key={resets}
+          value={text}
+          onChange={(v) => setText(v.slice(0, MAX_WORDS))}
+          minRows={6}
+          disabled={!canEdit}
+          placeholder={
+            customer
+              ? 'Offer an exchange first. Ask for the order number before starting a return.'
+              : 'Keep reports short, in bullet points. Reply in the language I write in.'
+          }
+        />
       </div>
-      <MarkdownEditor
-        key={resets}
-        value={text}
-        onChange={(v) => setText(v.slice(0, MAX_WORDS))}
-        minRows={6}
-        disabled={!canEdit}
-        placeholder="Keep reports short, in bullet points. Reply in the language I write in."
-      />
       {canEdit && (
         <SaveRow
-          dirty={dirty}
+          dirty={dirty && (!customer || topics.trim().length >= 3)}
           saving={saving}
           onDiscard={() => {
             setText(agent.instructions)
+            setTopics(agent.topics)
             setResets((n) => n + 1)
           }}
-          onSave={() => void save({ instructions: text })}
+          onSave={() => void save({ instructions: text, ...(customer ? { topics } : {}) })}
         />
       )}
     </section>
+  )
+}
+
+/** Puts a customer agent live, or back to a draft that takes no chats. */
+export function GoLiveButton({ agent }: { agent: AgentSummary }) {
+  const { saving, save } = useSave(agent)
+  const live = agent.status === 'live'
+  return (
+    <Button
+      size="sm"
+      variant={live ? 'ghost' : 'default'}
+      className="h-6 px-2 text-xs"
+      disabled={saving}
+      onClick={() => void save({ status: live ? 'draft' : 'live' })}
+    >
+      {live ? 'Back to draft' : 'Go live'}
+    </Button>
   )
 }
 

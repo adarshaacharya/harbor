@@ -1,6 +1,7 @@
-import { formatUsd } from '@omni/shared'
+import { type AgentSummary, formatUsd } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
+import { Fragment } from 'react'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { PageHeader } from '@/components/layout/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -101,38 +102,46 @@ function AgentList() {
               <span>This month</span>
               <span>Status</span>
             </div>
-            {agents.map((a) => {
+            {agents.map((a, i) => {
+              // One heading per kind: the agents that talk to customers, then the ones that work for the team.
+              const group = a.kind !== agents[i - 1]?.kind && GROUPS[a.kind]
               return (
-                <Link
-                  key={a.id}
-                  to="/agents/$agentId"
-                  params={{ agentId: a.id }}
-                  className="flex items-center gap-3 border-b px-4 py-3.5 md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] transition-colors last:border-b-0 hover:bg-accent/60"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <AgentAvatar agentKey={a.id} name={a.name} size="lg" working={a.working && !a.paused} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="flex items-center gap-2 font-medium text-foreground">
-                        {a.name}
-                        {a.builtIn && <BuiltIn />}
-                      </span>
-                      <span className="truncate text-muted-foreground">{a.job}</span>
-                      <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:hidden">
-                        <Status on={a.on} paused={a.paused} working={a.working} />
-                        <span aria-hidden>·</span>
-                        <span className="truncate">{a.where}</span>
-                        <span aria-hidden>·</span>
-                        <span className="shrink-0 tabular-nums">{formatUsd(a.costUsd)}</span>
+                <Fragment key={a.id}>
+                  {group && (
+                    <div className="border-b bg-muted/30 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+                      {group}
+                    </div>
+                  )}
+                  <Link
+                    to="/agents/$agentId"
+                    params={{ agentId: a.id }}
+                    className="flex items-center gap-3 border-b px-4 py-3.5 md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_90px_80px] transition-colors last:border-b-0 hover:bg-accent/60"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <AgentAvatar agentKey={a.id} name={a.name} size="lg" working={a.working && !a.paused} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="flex items-center gap-2 font-medium text-foreground">
+                          {a.name}
+                          {a.builtIn && <BuiltIn />}
+                        </span>
+                        <span className="truncate text-muted-foreground">{a.job}</span>
+                        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:hidden">
+                          <Status on={a.on} paused={a.paused} working={a.working} draft={a.status === 'draft'} />
+                          <span aria-hidden>·</span>
+                          <span className="truncate">{a.where}</span>
+                          <span aria-hidden>·</span>
+                          <span className="shrink-0 tabular-nums">{formatUsd(a.costUsd)}</span>
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <span className="truncate text-muted-foreground max-md:hidden">{a.where}</span>
-                  <span className="truncate text-foreground max-md:hidden">{a.week}</span>
-                  <span className="text-foreground tabular-nums max-md:hidden">{formatUsd(a.costUsd)}</span>
-                  <span className="max-md:hidden">
-                    <Status on={a.on} paused={a.paused} working={a.working} />
-                  </span>
-                </Link>
+                    <span className="truncate text-muted-foreground max-md:hidden">{a.where}</span>
+                    <span className="truncate text-foreground max-md:hidden">{a.week}</span>
+                    <span className="text-foreground tabular-nums max-md:hidden">{formatUsd(a.costUsd)}</span>
+                    <span className="max-md:hidden">
+                      <Status on={a.on} paused={a.paused} working={a.working} draft={a.status === 'draft'} />
+                    </span>
+                  </Link>
+                </Fragment>
               )
             })}
           </div>
@@ -145,7 +154,19 @@ function AgentList() {
   )
 }
 
-export function Status({ on, paused, working }: { on: boolean; paused?: boolean; working?: boolean }) {
+const GROUPS: Record<AgentSummary['kind'], string> = { customer: 'Talks to customers', owner: 'Works for you' }
+
+export function Status({
+  on,
+  paused,
+  working,
+  draft,
+}: {
+  on: boolean
+  paused?: boolean
+  working?: boolean
+  draft?: boolean
+}) {
   const live = working && !paused
   return (
     <span className={cn('inline-flex items-center gap-1.5 font-medium', on ? 'text-success' : 'text-muted-foreground')}>
@@ -153,7 +174,7 @@ export function Status({ on, paused, working }: { on: boolean; paused?: boolean;
         {live && <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />}
         <span className={cn('relative size-1.5 rounded-full', on ? 'bg-success' : 'bg-faint-foreground')} />
       </span>
-      {paused ? 'Paused' : live ? 'Working now' : on ? 'On' : 'Off'}
+      {draft ? 'Draft' : paused ? 'Paused' : live ? 'Working now' : on ? 'On' : 'Off'}
     </span>
   )
 }

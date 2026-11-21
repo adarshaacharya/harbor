@@ -169,7 +169,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       'The AI couldn’t reply just now (its model didn’t answer), so a person needs to reply.',
     )
   }
-  const { text, photos, cards, traceId, memoryMessageId, blocked, stuck } = reply
+  const { text, photos, cards, traceId, memoryMessageId, blocked, stuck, agentKey } = reply
 
   if (stuck) return handOver(db, conversationId, 'stuck', blocked ?? 'The AI got stuck.')
   if (blocked) {
@@ -196,7 +196,16 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
 
   // Sent now, or held as a draft for a teammate when the shop approves replies first (AI permissions).
-  await deliverAiMessage(db, boss, { kind: 'reply', conversationId, text, photos, cards, traceId, memoryMessageId })
+  await deliverAiMessage(db, boss, {
+    kind: 'reply',
+    conversationId,
+    text,
+    photos,
+    cards,
+    traceId,
+    memoryMessageId,
+    agentKey,
+  })
 }
 
 /**

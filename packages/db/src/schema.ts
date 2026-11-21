@@ -219,6 +219,11 @@ export const conversations = pgTable(
     buying: text('buying').$type<BuyingIntent>(),
     buyingAt: timestamp('buying_at', { withTimezone: true }),
     aiEnabled: boolean('ai_enabled').notNull().default(true),
+    /**
+     * The customer agent that has the chat (agents.key); empty means the sales agent. It keeps it until the
+     * customer's topic moves to another live agent (see routing.ts in @omni/ai).
+     */
+    agentKey: text('agent_key'),
     /** Out of the inbox until then; the customer writing brings it back sooner. */
     snoozedUntil: timestamp('snoozed_until', { withTimezone: true }),
     /** A teammate just replied: the AI stays quiet in this chat until then, so it doesn't talk over them. */
@@ -796,6 +801,13 @@ export const agents = pgTable(
     builtIn: boolean('built_in').notNull().default(false),
     /** The owner's own words, added to the agent's built-in prompt. */
     instructions: text('instructions').notNull().default(''),
+    /**
+     * Customer agents: when it steps in, in the owner's words ("Where an order is, delivery and tracking"). The
+     * Decisions model routes a chat to the live agent whose words fit the customer's message.
+     */
+    topics: text('topics').notNull().default(''),
+    /** A draft agent takes no chats; a live one does. */
+    status: text('status').$type<'draft' | 'live'>().notNull().default('live'),
     /** Models from the shop's provider; empty uses the shop's model. The cheap one runs routines. */
     model: text('model'),
     cheapModel: text('cheap_model'),

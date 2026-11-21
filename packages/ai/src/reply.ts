@@ -1,6 +1,6 @@
 import type { TracingContext } from '@mastra/core/observability'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb } from '@omni/db'
+import { conversations, eq, getDb, liveCustomerAgents } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
@@ -49,6 +49,7 @@ export async function generateReply({
   if (!memory) throw new Error('The sales agent has no memory configured')
   const db = getDb()
   await syncChat(db, memory, conversationId, contactId)
+  const agentKey = await owner(conversationId)
 
   const requestContext = new RequestContext<
     AgentContext & {
@@ -61,8 +62,10 @@ export async function generateReply({
       ownerAnswer?: { question: string; answer: string }
       withMemory: boolean
       runKey?: string
+      agentKey: string
     }
   >()
+  requestContext.set('agentKey', agentKey)
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
   requestContext.set('withMemory', true)
@@ -96,6 +99,7 @@ export async function generateReply({
       stuck: result.tripwire.processorId === 'loop-guard',
       goalDecision: undefined,
       memoryMessageId: undefined,
+      agentKey,
     }
   }
   // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
@@ -113,5 +117,17 @@ export async function generateReply({
     stuck: false,
     goalDecision: requestContext.get('goalDecision'),
     memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
+    agentKey,
   }
+}
+
+/** The customer agent that has the chat, if it is still live; else the sales agent. */
+async function owner(conversationId: string) {
+  const db = getDb()
+  const [chat] = await db
+    .select({ agentKey: conversations.agentKey })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+  const key = chat?.agentKey
+  return key && (await liveCustomerAgents(db)).some((a) => a.key === key) ? key : 'sales'
 }

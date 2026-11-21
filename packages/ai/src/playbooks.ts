@@ -57,8 +57,8 @@ export type TrialChange = {
  * with the skill tool when a chat matches. Read per run, so edits apply to the next reply. A trial skill changes
  * the one it replaces, or is added.
  */
-export async function playbookSkills(agent: AgentId = 'sales', trial?: TrialChange) {
-  const list = (await playbookList(getDb())).filter((p) => p.agents.includes(agent))
+export async function playbookSkills(agent: AgentId = 'sales', trial?: TrialChange, also: AgentId[] = []) {
+  const list = (await playbookList(getDb())).filter((p) => [agent, ...also].some((a) => p.agents.includes(a)))
   const skill = trial?.kind === 'skill' ? trial : undefined
   const changed = list.map((p) =>
     skill && p.id === skill.replaces ? { ...p, trigger: skill.trigger ?? p.trigger, instructions: skill.content } : p,

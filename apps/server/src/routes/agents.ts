@@ -228,6 +228,8 @@ export function agentRoutes({ db }: { db: Db }) {
         kind: r.kind,
         builtIn: r.builtIn,
         instructions: r.instructions,
+        topics: r.topics,
+        status: r.status,
         model: r.model,
         cheapModel: r.cheapModel,
         monthlyLimitUsd: r.monthlyLimit,
@@ -299,9 +301,52 @@ export function agentRoutes({ db }: { db: Db }) {
           .join(' · '),
         costUsd: await agentSpend(db, 'sales'),
       },
+      ...(await customerAgents(rows.filter((r) => r.kind === 'customer' && !r.builtIn))),
       ...(await Promise.all(rows.filter((r) => r.kind === 'owner').map(forTeam))),
     ]
     return c.json(agents)
+
+    /** The shop's own customer agents: replies and chats they answered, from the messages they wrote. */
+    async function customerAgents(list: AgentRow[]): Promise<AgentSummary[]> {
+      if (!list.length) return []
+      const [week, daily] = await Promise.all([
+        db.execute<{ agent_key: string; replies: number; chats: number }>(sql`
+          select agent_key, count(*)::int as replies, count(distinct conversation_id)::int as chats
+          from messages where sender_type = 'ai' and direction = 'outbound' and created_at > now() - interval '7 days'
+            and agent_key in ${list.map((r) => r.key)} group by agent_key`),
+        db.execute<{ agent_key: string; day: string; replied: number }>(sql`
+          select agent_key, ${localDay(sql`created_at`)} as day, count(*)::int as replied
+          from messages where sender_type = 'ai' and direction = 'outbound' and created_at > now() - interval '15 days'
+            and agent_key in ${list.map((r) => r.key)} group by 1, 2`),
+      ])
+      return Promise.all(
+        list.map(async (r) => {
+          const w = by(week.rows, r.key)
+          const live = r.status === 'live'
+          return {
+            ...own(r),
+            working: false,
+            days: days.map((date) => ({
+              date,
+              values: { replied: daily.rows.find((d) => d.agent_key === r.key && d.day === date)?.replied ?? 0 },
+            })),
+            on: live && settings.enabled,
+            paused: false,
+            shopLimitUsd,
+            stats: [
+              { label: 'Replies', value: (w?.replies ?? 0).toLocaleString('en') },
+              { label: 'Chats', value: (w?.chats ?? 0).toLocaleString('en') },
+            ],
+            needs: [],
+            where: live ? names.join(', ') || 'No channel yet' : 'Draft',
+            week: live
+              ? [plural(w?.replies ?? 0, 'reply', 'replies'), plural(w?.chats ?? 0, 'chat')].join(' · ')
+              : 'Not taking chats yet',
+            costUsd: await agentSpend(db, r.key),
+          }
+        }),
+      )
+    }
   })
 
   // A new agent that works for the team.

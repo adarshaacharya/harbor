@@ -175,6 +175,7 @@ async function applyApproval(
       photos: item.photos,
       cards: item.payload.cards as Record<string, ProductCard> | undefined,
       traceId: item.aiTraceId,
+      agentKey: typeof item.payload.agentKey === 'string' ? item.payload.agentKey : undefined,
     })
     return 'Sent'
   }

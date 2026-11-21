@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test'
+
+/**
+ * The shop makes an agent that talks to customers: it starts as a draft with its "when it steps in" words, goes
+ * live, and shows under "Talks to customers". Which chats it gets is the Decisions model's call (checked without a
+ * model in route-check); this covers the owner's side. The agent is removed at the end.
+ */
+test('a customer agent starts as a draft and goes live', async ({ page }) => {
+  // A run that stopped halfway leaves its agent behind: start clean.
+  const agents = (await page.request.get('/api/agents').then((r) => r.json())) as { id: string; name: string }[]
+  for (const a of agents.filter((a) => a.name.startsWith('Order tracking'))) {
+    await page.request.delete(`/api/agents/${a.id}`)
+  }
+  await page.goto('/agents')
+  await page.getByRole('button', { name: 'New agent' }).click()
+  await page.getByRole('radio', { name: /Talks to customers/ }).check()
+  await page.getByLabel('Name').fill('Order tracking')
+  await page.getByLabel('What it does').fill('Tells customers where their order is')
+  await page.getByLabel('When it steps in').fill('Where an order is, delivery time and tracking')
+  await page.getByRole('button', { name: 'Create agent' }).click()
+
+  await expect(page).toHaveURL(/\/agents\/order-tracking/)
+  // A draft: it takes no chats until it goes live.
+  await expect(page.getByRole('button', { name: 'Go live' })).toBeVisible()
+  // Only what a customer agent has of its own: no triggers, tools or memory of the owner's helpers.
+  const tabs = page.getByRole('navigation', { name: 'Order tracking' })
+  await expect(tabs.getByRole('link')).toHaveText(['Activity', 'Instructions', 'Skills'])
+  await page.getByRole('button', { name: 'Go live' }).click()
+  await expect(page.getByRole('button', { name: 'Back to draft' })).toBeVisible()
+
+  await tabs.getByRole('link', { name: 'Instructions' }).click()
+  await expect(page.getByLabel('When it steps in')).toHaveValue('Where an order is, delivery time and tracking')
+
+  await page.goto('/agents')
+  const row = page.getByRole('link', { name: /Order tracking/ })
+  await expect(page.getByText('Talks to customers', { exact: true })).toBeVisible()
+  await expect(row).toContainText('0 replies · 0 chats')
+  await page.screenshot({ path: test.info().outputPath('agents.png') })
+
+  await row.click()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Remove agent' }).click()
+  await page.getByRole('button', { name: 'Remove' }).click()
+  await expect(page).toHaveURL(/\/agents$/)
+  await expect(page.getByRole('link', { name: /Order tracking/ })).toHaveCount(0)
+})

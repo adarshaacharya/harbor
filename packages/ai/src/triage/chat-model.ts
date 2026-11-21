@@ -13,6 +13,7 @@ import {
   type TriageResult,
   triageState,
 } from './questions.ts'
+import { type RouteOption, routeQuestion, toRoute } from './routing.ts'
 
 const answer = z.object({
   needsReply: z.boolean(),
@@ -61,7 +62,9 @@ export async function decideWithChatModel(
   signal: AbortSignal,
   labels: LabelDefinition[] = [],
   withTrick = false,
+  routes: RouteOption[] = [],
 ) {
+  const routing = routes.length ? routeQuestion(routes) : undefined
   const questions = [
     ...Object.entries(TRIAGE_QUESTIONS)
       .filter(([key]) => key !== 'intent')
@@ -70,6 +73,7 @@ export async function decideWithChatModel(
       ? [`- trick: ${GUARD_QUESTIONS.trick.instructions} ${JSON.stringify(GUARD_QUESTIONS.trick.criteria)}`]
       : []),
     `- buying (pick one): ${BUYING_QUESTION.instructions} ${JSON.stringify(BUYING_QUESTION.criteria)}`,
+    ...(routing ? [`- agent (pick one key): ${routing.instructions} ${JSON.stringify(routing.criteria)}`] : []),
   ]
   const schema = z.object({
     needsReply: z.boolean(),
@@ -78,6 +82,7 @@ export async function decideWithChatModel(
     trick: z.boolean().optional(),
     buying: z.enum(BUYING_INTENTS).optional(),
     labels: z.array(z.string()).optional(),
+    agent: z.string().optional(),
   })
   const labelText = labels.length
     ? `\nThe shop's labels (list in "labels" only those that clearly fit the newest message, by exact name):\n${labels.map((l) => `- ${l.name}: ${l.description}`).join('\n')}`
@@ -106,6 +111,8 @@ export async function decideWithChatModel(
     buying: a.buying,
     buyingConfidence: null,
     labels: Object.fromEntries(labels.map((l) => [l.name, fits.has(l.name) ? 1 : 0])),
+    // A chat model's pick comes without a probability: it counts as sure.
+    route: toRoute(routes, a.agent, null),
     model: 'chat-model',
   }
 }

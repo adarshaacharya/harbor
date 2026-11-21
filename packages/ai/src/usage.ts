@@ -63,7 +63,9 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
   const goal = c.goal as { id?: string } | undefined
   // Jobs and chats done by an agent the owner made count as its own, for its cost and monthly limit.
   const ownAgent = () =>
-    typeof c.agentKey === 'string' && c.agentKey !== 'assistant' ? { agent: `agent.${c.agentKey}` } : {}
+    typeof c.agentKey === 'string' && c.agentKey !== 'assistant' && c.agentKey !== 'sales'
+      ? { agent: `agent.${c.agentKey}` }
+      : {}
   // Observational Memory's observer and reflector are memory upkeep: in an owner's chat they count as that chat's
   // (the teammate's and the agent's), in customer chats as helpers.
   if (call.entity && /observer|reflector/i.test(call.entity)) {
@@ -101,7 +103,11 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
     }
   }
   const sources: Record<string, () => { source: AiUsageSource; agent?: string } & Partial<AiUsageInsert>> = {
-    'sales-agent': () => (goal?.id ? { source: 'follow_up', goalId: uuid(goal.id) } : { source: 'chat' }),
+    // A customer agent the owner made speaks through the sales agent: its replies are its own cost.
+    'sales-agent': () => ({
+      ...(goal?.id ? { source: 'follow_up' as const, goalId: uuid(goal.id) } : { source: 'chat' as const }),
+      ...ownAgent(),
+    }),
     'shop-assistant': () => ({
       source: 'assistant',
       userId: typeof c.userId === 'string' ? c.userId : null,

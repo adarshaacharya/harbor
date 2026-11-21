@@ -143,7 +143,6 @@ export function ConversationView() {
   const [keepingAsTest, setKeepingAsTest] = useState(false)
   const { update, handOff, summarize } = useConversationActions(conversationId)
   const { nameOf } = useAgents()
-  const agentName = nameOf('sales')
 
   // Opening a conversation (and every new message while it is open) marks it read.
   const latest = messages.at(-1)?.id
@@ -173,6 +172,8 @@ export function ConversationView() {
 
   const name = conversation ? contactLabel(conversation.contact) : 'Conversation'
   const aiOn = conversation?.aiEnabled ?? false
+  // The agent that has the chat: one of the shop's customer agents, or the sales agent.
+  const agentName = nameOf(conversation?.agentKey ?? 'sales')
   const resolved = conversation?.status === 'resolved'
   const canUpdate = ability.can('update', 'Conversation')
   // Tests train the shop's AI: owners and admins.
@@ -499,9 +500,9 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
             <span className="text-faint-foreground">
               ·{' '}
               {conversation.aiEnabled && conversation.aiPausedUntil
-                ? `${nameOf('sales')} back at ${format(new Date(conversation.aiPausedUntil), 'HH:mm')}`
+                ? `${nameOf(conversation.agentKey ?? 'sales')} back at ${format(new Date(conversation.aiPausedUntil), 'HH:mm')}`
                 : conversation.aiEnabled
-                  ? `${nameOf('sales')} replying`
+                  ? `${nameOf(conversation.agentKey ?? 'sales')} replying`
                   : conversation.assignee
                     ? `${conversation.assignee.name} has it`
                     : 'Handed over'}

@@ -147,8 +147,14 @@ const TONES: Record<AiTone, string> = {
   casual: 'Relaxed and chatty, like texting a regular customer. Emojis are welcome.',
 }
 
+/**
+ * The customer agent this run speaks as: the sales agent, or the one that has the chat (routing.ts). Each is the
+ * same harness (tools, guardrails, memory); only who it is and the owner's words for it change.
+ */
+const speakingAs = (requestContext: RequestContext) => (requestContext.get('agentKey') as string | undefined) ?? 'sales'
+
 /** The parts of the prompt the shop owner controls on the sales agent’s Instructions tab (personality, rules, shop basics). */
-async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange) {
+async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, agentKey = 'sales') {
   const db = getDb()
   const [workspace] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
   const tried = trial?.kind === 'knowledge' ? trial : undefined
@@ -193,6 +199,20 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange) {
   if (instructions.trim()) {
     parts.push(
       `Instructions from the shop owner (where they describe tone or style, follow them over the tone above):\n${instructions.trim()}`,
+    )
+  }
+  // One of the shop's customer agents has this chat: its job and the owner's words for it come last, so they win.
+  if (agentKey !== 'sales') {
+    const agent = await getAgentCached(db, agentKey)
+    parts.push(
+      [
+        `In this chat you are the shop's ${agent.name}${agent.job ? `: ${agent.job}` : ''}. You step in for: ${agent.topics}`,
+        'If the customer asks about something else, still help as well as you can.',
+        agent.instructions.trim() &&
+          `Instructions from the shop owner for this job (follow them over the ones above):\n${agent.instructions.trim()}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
     )
   }
   if (settings.avoid.trim()) {
@@ -452,7 +472,11 @@ const salesConfig = {
         ? 'This conversation is by email. Write a complete, friendly email reply in plain text: a short greeting, the answer, and a sign-off with the shop name. No markdown and no subject line. Keep it concise.'
         : ''
     return [
-      await shopInstructions(settings, requestContext.get('trial') as TrialChange | undefined),
+      await shopInstructions(
+        settings,
+        requestContext.get('trial') as TrialChange | undefined,
+        speakingAs(requestContext),
+      ),
       BASE_INSTRUCTIONS,
       email,
       limits,
@@ -473,9 +497,12 @@ const salesConfig = {
   },
   // Mastra's fallback list: the agent's model, retried on a hiccup; when that is a different model from the shop's
   // own, the shop's model answers if it fails. OpenRouter also moves a model between hosts by itself.
-  model: async () => {
+  // A customer agent with its own model uses it; otherwise the sales agent's.
+  model: async ({ requestContext }) => {
     const settings = await getAiSettingsCached(getDb())
-    const own = (await getAgentCached(getDb(), 'sales')).model
+    const own =
+      (await getAgentCached(getDb(), speakingAs(requestContext))).model ??
+      (await getAgentCached(getDb(), 'sales')).model
     const primary = { id: 'agent', model: await resolveModel(settings, own), maxRetries: 2 }
     return own && own !== settings.model
       ? [primary, { id: 'shop', model: await resolveModel(settings), maxRetries: 1 }]
@@ -483,7 +510,11 @@ const salesConfig = {
   },
   // The shop's playbooks as agent skills: names and when to use them up front, steps loaded on demand.
   // A suggestion being tried ("Try it") changes or adds one for that run only.
-  skills: ({ requestContext }) => playbookSkills('sales', requestContext.get('trial') as TrialChange | undefined),
+  // A customer agent uses its own skills and the sales agent's (bargaining, sizes) alike.
+  skills: ({ requestContext }) => {
+    const as = speakingAs(requestContext)
+    return playbookSkills(as, requestContext.get('trial') as TrialChange | undefined, as === 'sales' ? [] : ['sales'])
+  },
   // A skill's "must happen before" lines hold back its actions (placing an order…) until the chat shows them.
   // A replayed test chat serves its saved lookups first; otherwise a skill's "must happen before" lines apply.
   hooks: { beforeToolCall: async (hook) => mockedTool(hook) ?? beforeSkillAction(hook) },

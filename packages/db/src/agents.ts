@@ -55,6 +55,14 @@ export async function getAgent(db: Db, key: AgentId): Promise<AgentRow> {
   return row
 }
 
+/**
+ * The customer agents that take chats now: made by the owner, live, and saying when they step in. The sales agent
+ * isn't one of them: it has every chat these don't.
+ */
+export async function liveCustomerAgents(db: Db) {
+  return (await getAgents(db)).filter((a) => a.kind === 'customer' && !a.builtIn && a.status === 'live' && a.topics)
+}
+
 /** Whether an agent may run routines and owner chats: one that works for the team. */
 export async function canRunJobs(db: Db, key: AgentId) {
   return (await getAgents(db)).some((a) => a.key === key && a.kind === 'owner')
@@ -74,15 +82,22 @@ function agentKeyFor(name: string, taken: string[]) {
   return key
 }
 
-/** A new agent that works for the team. Never customer-facing: only the sales agent talks to customers. */
-export async function createAgent(db: Db, values: { name: string; job: string; instructions: string }) {
+/**
+ * A new agent the owner made: one that works for the team, or one that talks to customers about its topics. A
+ * customer agent starts as a draft, so it takes no chats until the owner puts it live.
+ */
+export async function createAgent(
+  db: Db,
+  values: { name: string; job: string; instructions: string; kind: 'customer' | 'owner'; topics: string },
+) {
   const key = agentKeyFor(
     values.name,
     (await getAgents(db)).map((a) => a.key),
   )
+  const customer = values.kind === 'customer'
   const [row] = await db
     .insert(agents)
-    .values({ ...values, key, kind: 'owner' })
+    .values({ ...values, key, topics: customer ? values.topics : '', status: customer ? 'draft' : 'live' })
     .returning()
   if (!row) throw new Error('agent insert failed')
   cached.clear()

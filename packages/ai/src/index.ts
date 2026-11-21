@@ -390,10 +390,11 @@ export async function testPhotoModel(model: MastraModelConfig) {
 export async function agentPrompt(key: string) {
   const db = getDb()
   const requestContext = new RequestContext()
-  // Every agent that works for the team shares the owner harness, speaking as itself.
-  const id = key === 'sales' ? 'sales-agent' : 'shop-assistant'
-  if (key !== 'sales') {
-    requestContext.set('agentKey', key)
+  // Customer agents share the sales harness and team agents the owner harness, each speaking as itself.
+  const customer = (await getAgentCached(db, key)).kind === 'customer'
+  const id = customer ? 'sales-agent' : 'shop-assistant'
+  if (key !== 'sales') requestContext.set('agentKey', key)
+  if (!customer) {
     requestContext.set('userName', 'you')
     requestContext.set('role', 'owner')
   }

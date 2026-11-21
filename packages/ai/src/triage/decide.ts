@@ -10,6 +10,7 @@ import {
   inboxes,
   isNotNull,
   labels,
+  liveCustomerAgents,
   messages,
   notifyTeam,
 } from '@omni/db'
@@ -20,6 +21,7 @@ import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'
 import { decideWithJev, jevAccessOf } from './jev.ts'
 import type { TriageInput } from './questions.ts'
+import { nextOwner, type RouteOption } from './routing.ts'
 
 /** Below this the message needs no reply (thanks, ok, an emoji): the eval missed no needed reply at 0.35. */
 export const SKIP_REPLY_BELOW = 0.35
@@ -49,6 +51,7 @@ export async function decide(
   input: TriageInput,
   labelsToCheck: { name: string; description: string }[],
   conversationId?: string,
+  routes: RouteOption[] = [],
 ) {
   const settings = await getAiSettingsCached(db)
   // A model picked for decisions wins (Jev itself on a gateway's key); else Jev with a TypeSafe key; else the
@@ -56,8 +59,18 @@ export async function decide(
   const jev = jevAccessOf(settings)
   if (!jev && !aiModelReady(settings)) return null
   const tricks = (await getPermissions(db)).guardrails.tricks
-  if (!jev) return decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks)
-  const result = await decideWithJev(input, jev.key, AbortSignal.timeout(TIMEOUT_MS), labelsToCheck, tricks, jev.route)
+  if (!jev) {
+    return decideWithChatModel(input, AbortSignal.timeout(CHAT_MODEL_TIMEOUT_MS), labelsToCheck, tricks, routes)
+  }
+  const result = await decideWithJev(
+    input,
+    jev.key,
+    AbortSignal.timeout(TIMEOUT_MS),
+    labelsToCheck,
+    tricks,
+    jev.route,
+    routes,
+  )
   // The chat model's call is recorded by the agent exporter; Jev's is a direct call.
   await recordDirectCall({
     source: 'helpers',
@@ -82,6 +95,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
     .select({ name: labels.name, description: labels.description })
     .from(labels)
     .where(and(eq(labels.autoApply, true), isNotNull(labels.description)))
+  const routes = (await liveCustomerAgents(db)).map((a) => ({ key: a.key, topics: a.topics }))
   try {
     const input: TriageInput = {
       messages: turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: String(t.content) })),
@@ -91,6 +105,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       input,
       auto.map((l) => ({ name: l.name, description: l.description ?? '' })),
       conversationId,
+      routes,
     )
     if (!result) return null
     const checks: MessageChecks = {
@@ -101,8 +116,10 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       ...(result.trick !== undefined ? { trick: result.trick } : {}),
       model: result.model,
       ...(auto.length ? { labels: result.labels } : {}),
+      ...(result.route ? { route: result.route } : {}),
     }
     await db.update(messages).set({ checks }).where(eq(messages.id, messageId))
+    if (result.route) await handTo(db, conversationId, result.route)
     if (result.buying) await noteBuying(db, conversationId, result.buying)
     const sure = Object.entries(result.labels)
       .filter(([, chance]) => chance >= LABEL_FROM)
@@ -115,6 +132,19 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
   } catch (err) {
     log.warn('[decisions] skipped:', err)
     return null
+  }
+}
+
+/** Gives the chat to the agent the message is for, when the model is sure enough (see routing.ts). */
+async function handTo(db: Db, conversationId: string, route: NonNullable<MessageChecks['route']>) {
+  const [chat] = await db
+    .select({ agentKey: conversations.agentKey })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+  if (!chat) return
+  const next = nextOwner(chat.agentKey, route)
+  if (next !== chat.agentKey) {
+    await db.update(conversations).set({ agentKey: next }).where(eq(conversations.id, conversationId))
   }
 }
 
