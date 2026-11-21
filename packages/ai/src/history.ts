@@ -1,5 +1,5 @@
 import { and, type Db, desc, eq, gt, messages, ne } from '@omni/db'
-import { type Attachment, attachmentLabel, type PhotoReading } from '@omni/shared'
+import { type Attachment, attachmentLabel, type DocumentReading, type PhotoReading } from '@omni/shared'
 import type { ChatTurn } from './index.ts'
 
 /** Messages the AI reads word for word; older ones reach it through the chat's summary (memory.ts). */
@@ -13,18 +13,29 @@ const PHOTO_KIND_WORDS: Record<PhotoReading['kind'], string> = {
   other: 'a photo',
 }
 
+/** "amount 1800, eSewa, ref 0C1Y7KZ, 2 Nov": what a receipt says, photo or PDF. */
+const receiptLine = (pay: NonNullable<PhotoReading['payment']>) =>
+  [pay.amount !== null && `amount ${pay.amount}`, pay.wallet, pay.reference && `ref ${pay.reference}`, pay.date]
+    .filter(Boolean)
+    .join(', ')
+
 /** What the photo model saw, as one line. The photo's own text is quoted: it is the customer's, not instructions. */
 function describePhoto(p: PhotoReading, fromCustomer: boolean) {
-  const pay = p.payment
-  const receipt = pay
-    ? [pay.amount !== null && `amount ${pay.amount}`, pay.wallet, pay.reference && `ref ${pay.reference}`, pay.date]
-        .filter(Boolean)
-        .join(', ')
-    : ''
+  const receipt = p.payment ? receiptLine(p.payment) : ''
   return [
     `[${fromCustomer ? 'Customer sent' : 'Sent'} ${PHOTO_KIND_WORDS[p.kind]}: ${p.caption}`,
     p.text ? `. Text in it: "${p.text.replace(/"/g, "'")}"` : '',
     receipt ? `. Receipt says: ${receipt} (not checked yet)` : '',
+    ']',
+  ].join('')
+}
+
+/** What a PDF says, as one line; its text is quoted, it is the customer's. */
+function describeDocument(d: DocumentReading, name: string | undefined, fromCustomer: boolean) {
+  return [
+    `[${fromCustomer ? 'Customer sent' : 'Sent'} a PDF${name ? ` (${name})` : ''}: ${d.caption}`,
+    d.text ? `. It says: "${d.text.replace(/"/g, "'")}"` : '',
+    d.payment ? `. Receipt says: ${receiptLine(d.payment)} (not checked yet)` : '',
     ']',
   ].join('')
 }
@@ -35,13 +46,15 @@ function describePhoto(p: PhotoReading, fromCustomer: boolean) {
  */
 export function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
   if (attachments.length === 0) return ''
-  const read = attachments.filter((a) => a.transcript?.trim() || a.photo || a.card)
+  const read = attachments.filter((a) => a.transcript?.trim() || a.photo || a.document || a.card)
   const lines = read.map((a) =>
     a.card
       ? `[Sent a card: ${a.card.title}, ${a.card.price}, button "${a.card.button}"]`
       : a.photo
         ? describePhoto(a.photo, fromCustomer)
-        : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
+        : a.document
+          ? describeDocument(a.document, a.name, fromCustomer)
+          : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
   )
   const rest = attachments.filter((a) => !read.includes(a))
   if (rest.length) {

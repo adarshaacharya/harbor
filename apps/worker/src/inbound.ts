@@ -1,4 +1,4 @@
-import { decideOnMessage, followUpsOnReply, readPhoto, transcribe } from '@omni/ai'
+import { decideOnMessage, followUpsOnReply, readDocument, readPhoto, transcribe } from '@omni/ai'
 import type { ChannelAdapter, InboundMessage } from '@omni/channels'
 import {
   aiOn,
@@ -26,7 +26,7 @@ import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import { processComment } from './comments.ts'
-import { notePaymentPhotos } from './payment-photos.ts'
+import { noteReceipts } from './receipts.ts'
 import { routeInbound } from './routing.ts'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -105,8 +105,8 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
     await followUpsOnReply(stored.conversationId).catch((err) =>
       log.error('[follow-up] on reply', err instanceof Error ? err.message : err),
     )
-    await notePaymentPhotos(db, stored, attachments).catch((err) =>
-      log.warn('[photos] payment note failed:', err instanceof Error ? err.message : err),
+    await noteReceipts(db, stored, attachments).catch((err) =>
+      log.warn('[receipts] note failed:', err instanceof Error ? err.message : err),
     )
   }
   const hasContent = Boolean(item.text || attachments.length > 0)
@@ -190,8 +190,8 @@ async function alreadyStored(db: Db, externalId: string) {
 }
 
 /**
- * Voice notes get a transcript and photos a description (when set up), so the AI and the team know what the
- * customer sent.
+ * Voice notes get a transcript, photos a description and PDFs what they say (when set up), so the AI and the team
+ * know what the customer sent.
  */
 async function withReadings(db: Db, attachments: Attachment[]) {
   return Promise.all(
@@ -199,12 +199,17 @@ async function withReadings(db: Db, attachments: Attachment[]) {
       if (!a.url) return a
       const audio = a.type === 'audio' || a.mimeType?.startsWith('audio/')
       const image = a.type === 'image' || (a.type !== 'sticker' && a.mimeType?.startsWith('image/'))
-      if (!audio && !image) return a
+      const pdf = a.mimeType === 'application/pdf'
+      if (!audio && !image && !pdf) return a
       const file = await readUpload(a.url).catch(() => undefined)
       if (!file) return a
       if (audio) {
         const transcript = await transcribe(db, { ...file, name: a.name })
         return transcript ? { ...a, transcript } : a
+      }
+      if (pdf) {
+        const document = await readDocument(db, file)
+        return document ? { ...a, document } : a
       }
       const photo = await readPhoto(db, file)
       return photo ? { ...a, photo } : a

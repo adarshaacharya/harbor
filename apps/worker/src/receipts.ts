@@ -6,22 +6,30 @@ import { type Attachment, formatMoney } from '@omni/shared'
 const sameReference = (ref: ReturnType<typeof sql>) =>
   sql`translate(regexp_replace(upper(${ref}), '[^A-Z0-9]', '', 'g'), 'OI', '01')`
 
+/** The receipt in a customer's file, if it is one: a payment screenshot or a PDF slip. */
+function receiptIn(a: Attachment) {
+  if (a.photo?.kind === 'payment') return { pay: a.photo.payment, what: 'a payment screenshot', photo: a.url }
+  if (a.document?.kind === 'payment') return { pay: a.document.payment, what: 'a receipt (PDF)', photo: undefined }
+  return null
+}
+
 /**
- * A payment screenshot is only the customer's word: it never marks an order paid. The team gets a private note
+ * A payment screenshot or PDF receipt is only the customer's word: it never marks an order paid. The team gets a private note
  * with what the receipt says, and a warning when its transaction ID was already sent before or its amount
  * doesn't match the customer's open order. With an unpaid order, they also get a "Mark paid?" card: one tap
  * once they've seen the money in their account, and nothing happens if nobody taps.
  */
-export async function notePaymentPhotos(
+export async function noteReceipts(
   db: Db,
   stored: { conversationId: string; contactId: string; messageId: string },
   attachments: Attachment[],
 ) {
   for (const a of attachments) {
-    if (a.photo?.kind !== 'payment') continue
-    const pay = a.photo.payment
+    const receipt = receiptIn(a)
+    if (!receipt) continue
+    const { pay } = receipt
     const lines = [
-      `Customer sent a payment screenshot${pay?.amount != null ? ` for ${pay.amount}` : ''}${pay?.wallet ? ` via ${pay.wallet}` : ''}${pay?.reference ? ` (ref ${pay.reference})` : ''}. Check your account before marking the order paid.`,
+      `Customer sent ${receipt.what}${pay?.amount != null ? ` for ${pay.amount}` : ''}${pay?.wallet ? ` via ${pay.wallet}` : ''}${pay?.reference ? ` (ref ${pay.reference})` : ''}. Check your account before marking the order paid.`,
     ]
     if (pay?.reference) {
       const [seen] = await db
@@ -30,7 +38,7 @@ export async function notePaymentPhotos(
         .where(
           and(
             ne(messages.id, stored.messageId),
-            sql`exists (select 1 from jsonb_array_elements(${messages.attachments}) f where ${sameReference(sql`f->'photo'->'payment'->>'reference'`)} = ${sameReference(sql`${pay.reference}::text`)})`,
+            sql`exists (select 1 from jsonb_array_elements(${messages.attachments}) f where ${sameReference(sql`coalesce(f->'photo', f->'document')->'payment'->>'reference'`)} = ${sameReference(sql`${pay.reference}::text`)})`,
           ),
         )
         .limit(1)
@@ -48,7 +56,7 @@ export async function notePaymentPhotos(
       )
       .orderBy(desc(orders.createdAt))
       .limit(1)
-    // What the order asks for now: the advance, or what's due. A screenshot for the whole due amount counts too.
+    // What the order asks for now: the advance, or what's due. A receipt for the whole due amount counts too.
     const asks = open ? await amountsDue(db, open) : null
     const expected =
       asks && pay?.amount != null && asks.advance && Math.abs(pay.amount - asks.due) < 1
@@ -57,7 +65,7 @@ export async function notePaymentPhotos(
     const money = (n: number) => formatMoney(n, open?.currency ?? '')
     if (open && expected != null && pay?.amount != null && Math.abs(expected - pay.amount) >= 1) {
       lines.push(
-        `⚠️ Order #${open.number} asks for ${money(expected)}${asks?.advance === expected ? ' advance' : ''}, the screenshot says ${pay.amount}.`,
+        `⚠️ Order #${open.number} asks for ${money(expected)}${asks?.advance === expected ? ' advance' : ''}, the receipt says ${pay.amount}.`,
       )
     }
     await db.insert(messages).values({
@@ -89,7 +97,7 @@ export async function notePaymentPhotos(
           ? `Mark the ${money(expected)} advance for order #${open.number} received?`
           : `Mark order #${open.number} paid (${money(expected)})?`,
       text: lines.join('\n'),
-      photos: a.url ? [a.url] : [],
+      photos: receipt.photo ? [receipt.photo] : [],
       payload: { orderId: open.id, expected, amount: pay?.amount ?? null, reference: pay?.reference ?? null },
     })
   }

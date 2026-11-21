@@ -46,6 +46,7 @@ import { specialistToolKey } from './agents/specialists.ts'
 import { ApprovalError, decideApproval } from './approvals.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow, frequentChecksWorkflow } from './daily-upkeep.ts'
+import { documentReaderAgent } from './documents.ts'
 import { followUpSweeperWorkflow } from './follow-ups/sweeper.ts'
 import { followUpWorkflow } from './follow-ups/workflow.ts'
 import { fingerprintOf, ownerAskOf, settleOwnerAsk } from './owner-asks.ts'
@@ -150,6 +151,7 @@ export async function pruneAiLogs() {
   return storage.prune({ maxRows: 50_000, pauseMs: 50 })
 }
 export { onDailyUpkeep, onFrequentChecks } from './daily-upkeep.ts'
+export { MAX_DOCUMENT_BYTES, readDocument } from './documents.ts'
 export { ownUploadLink } from './owner-files.ts'
 export {
   draftProductFromPhotos,
@@ -295,6 +297,7 @@ export function getMastra(): Mastra {
         decisions: decisionsAgent,
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
+        documentReader: documentReaderAgent,
         photoTranscriber: photoTranscriberAgent,
         productPhotoReader: productPhotoReaderAgent,
         photoSorter: photoSorterAgent,

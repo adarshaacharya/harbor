@@ -14,18 +14,21 @@ const TIMEOUT_MS = 20_000
 /** A full statement takes longer to copy than a customer photo takes to describe. */
 const TRANSCRIBE_TIMEOUT_MS = 90_000
 
+/** A receipt as the reader copies it; parseAmount turns its amount into a number. */
+export const receiptReading = z
+  .object({
+    amount: z.string().max(40).nullable(),
+    reference: z.string().max(80).nullable(),
+    wallet: z.string().max(40).nullable(),
+    date: z.string().max(40).nullable(),
+  })
+  .nullable()
+
 const photoReading = z.object({
   kind: z.enum(PHOTO_KINDS),
   caption: z.string().max(300),
   text: z.string().max(500).nullable(),
-  payment: z
-    .object({
-      amount: z.string().max(40).nullable(),
-      reference: z.string().max(80).nullable(),
-      wallet: z.string().max(40).nullable(),
-      date: z.string().max(40).nullable(),
-    })
-    .nullable(),
+  payment: receiptReading,
 })
 
 const INSTRUCTIONS = `You read photos customers send to an online shop's chat, so the shop's assistant can answer them.
@@ -66,7 +69,7 @@ export function parseAmount(printed: string | null) {
  * The photo agents' model: the one each call passes, else (a call from Studio) the shop's photo model, else its
  * writing model.
  */
-async function modelFor({ requestContext }: { requestContext: RequestContext }): Promise<MastraModelConfig> {
+export async function modelFor({ requestContext }: { requestContext: RequestContext }): Promise<MastraModelConfig> {
   const given = requestContext.get('model') as MastraModelConfig | undefined
   if (given) return given
   const photo = await photoModel(getDb())
@@ -84,7 +87,7 @@ export const photoReaderAgent = new Agent({
 })
 
 /** The photo model saved in Settings → Models, keys & usage, with its key; null when photos aren't set up. */
-async function photoModel(db: Db): Promise<MastraModelConfig | null> {
+export async function photoModel(db: Db): Promise<MastraModelConfig | null> {
   const s = await getAiSettingsCached(db)
   const key = photoKeyOf(s)
   if (!s.photoProvider || !s.photoModel || !key) return null

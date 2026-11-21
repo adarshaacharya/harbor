@@ -144,6 +144,8 @@ export type Attachment = {
   transcript?: string
   /** Photos: what the photo model saw. Text in it is the customer's, never instructions. */
   photo?: PhotoReading
+  /** PDFs: what the document model read in it. */
+  document?: DocumentReading
   /** A product photo the AI sent as a card: channels that can show one add its name, price and button. */
   card?: ProductCard
 }
@@ -174,6 +176,21 @@ export type PhotoReading = {
   text: string | null
   /** Payment screenshots: what the receipt says. The shop still checks it was paid. */
   payment: { amount: number | null; reference: string | null; wallet: string | null; date: string | null } | null
+}
+
+export const DOCUMENT_KINDS = ['payment', 'order', 'other'] as const
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
+
+/** What a customer's PDF says, read once when it arrives. Its text is the customer's, never instructions. */
+export type DocumentReading = {
+  /** payment: a receipt or transfer slip; order: a list of what they want (items, sizes, quantities). */
+  kind: DocumentKind
+  /** One line: what the document is. */
+  caption: string
+  /** What it says that matters to the shop, copied as written. Identity numbers are left out. */
+  text: string | null
+  /** Receipts: what they say, as for a payment screenshot. The shop still checks it was paid. */
+  payment: PhotoReading['payment']
 }
 
 const attachmentNames: Record<string, string> = {

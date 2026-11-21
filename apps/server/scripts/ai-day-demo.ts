@@ -355,6 +355,28 @@ await inShop(shopId, async () => {
     { who: 'customer', text: 'I’ll take the red kurta in M, how do I pay?', at: ago(150), ready: true },
     { who: 'ai', text: 'Here is your eSewa link for NPR 2,200.', at: ago(149) },
   ])
+  // The bank slip she sent as a PDF, as the document reader read it.
+  await db.insert(messages).values({
+    conversationId: mina.conversationId,
+    direction: 'inbound',
+    senderType: 'contact',
+    status: 'received',
+    createdAt: ago(140),
+    attachments: [
+      {
+        type: 'document',
+        url: '/uploads/sample-slip.pdf',
+        mimeType: 'application/pdf',
+        name: 'transfer-slip.pdf',
+        document: {
+          kind: 'payment',
+          caption: 'Bank transfer receipt from Nabil Bank',
+          text: 'Transferred NPR 2,200 to Kathmandu Kurta House',
+          payment: { amount: 2200, reference: 'NB-2026-1121', wallet: 'Nabil Bank', date: '21 Nov 2026' },
+        },
+      },
+    ],
+  })
   await db.insert(aiActivity).values({
     conversationId: mina.conversationId,
     kind: 'payment_link',

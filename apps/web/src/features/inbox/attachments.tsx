@@ -126,7 +126,7 @@ function OtherFile({ attachment: a }: { attachment: Attachment }) {
     )
   }
   const ext = a.url.split('.').pop()?.toUpperCase()
-  return (
+  const file = (
     <a
       href={a.url}
       target="_blank"
@@ -143,6 +143,14 @@ function OtherFile({ attachment: a }: { attachment: Attachment }) {
       </span>
       <Download className="ms-auto size-3.5 shrink-0 text-muted-foreground" />
     </a>
+  )
+  // What the AI read in a PDF, so the team knows without opening it.
+  if (!a.document) return file
+  return (
+    <span className="flex max-w-72 flex-col gap-1">
+      {file}
+      <span className="px-1 text-xs text-muted-foreground">{a.document.caption}</span>
+    </span>
   )
 }
 
