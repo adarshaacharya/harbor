@@ -2,7 +2,7 @@
  * Sample data for the AI's day page on the dev database: four customers' chats from today (a sale paid by eSewa, a
  * slip checked, a handover, a torn parcel), a refund the AI is holding, an action approved 12 times before (so the
  * page asks to let it run on its own), a few order steps, and a restock routine that stopped halfway after changing
- * its own notes. Run it again to start fresh; --remove takes it all out. The browser tests use the same data.
+ * its own notes, and a link the AI sent that led to the sale. Run it again to start fresh; --remove takes it all out. The browser tests use the same data.
  *
  *   npx tsx --env-file=../../.env scripts/ai-day-demo.ts            add (first removing an earlier sample)
  *   npx tsx --env-file=../../.env scripts/ai-day-demo.ts --remove   remove
@@ -33,6 +33,7 @@ import {
   sql,
   testChatRuns,
   testChats,
+  trackedLinks,
 } from '@omni/db'
 import { askExpiresAt, riskOfKind, undoOfKind } from '@omni/shared'
 
@@ -68,6 +69,10 @@ const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000)
 
 /** The sample service's name; its bookings go with it. */
 const SAMPLE_SERVICE = `Saree draping (${MARK})`
+
+/** The link the AI sent in the sample sale, and its short code (the browser tests open it). */
+const SAMPLE_LINK = 'https://example.com/maroon-kurta-set'
+const SAMPLE_LINK_CODE = 'sample-maroon-kurta'
 
 /** The sample customer topics, by title. */
 const SAMPLE_THEMES = ['Delivery outside the valley', 'Discounts for more than one']
@@ -173,7 +178,11 @@ await inShop(shopId, async () => {
   // A sale the AI made, paid online.
   const anish = await chat('Anish Shrestha', 'messenger', [
     { who: 'customer', text: 'Is the maroon kurta set there in L?', at: ago(240) },
-    { who: 'ai', text: 'Yes, L is in stock: Rs 2,450 a set. Shall I place the order?', at: ago(239) },
+    {
+      who: 'ai',
+      text: `Yes, L is in stock: Rs 2,450 a set. Photos: ${SAMPLE_LINK} Shall I place the order?`,
+      at: ago(239),
+    },
     { who: 'customer', text: 'Yes please, I’ll pay by eSewa', at: ago(236) },
   ])
   const sold = await order(anish, 'Anish Shrestha', 2450, 'confirmed', ago(235))
@@ -196,6 +205,22 @@ await inShop(shopId, async () => {
     createdAt: ago(230),
   })
   await db.execute(sql`update orders set payment_status = 'paid', amount_paid = total where id = ${sold.id}`)
+  // The link in the AI's answer, opened before the order, so the order counts toward it.
+  const [linked] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(sql`${messages.conversationId} = ${anish.conversationId} and ${messages.senderType} = 'ai'`)
+  await db.insert(trackedLinks).values({
+    code: SAMPLE_LINK_CODE,
+    url: SAMPLE_LINK,
+    messageId: linked?.id as string,
+    conversationId: anish.conversationId,
+    contactId: anish.contactId,
+    clicks: 2,
+    firstClickAt: ago(238),
+    lastClickAt: ago(237),
+    createdAt: ago(239),
+  })
 
   // A transfer slip the AI read and matched to an order; a teammate said the money arrived.
   const ram = await chat('Ram Thapa', 'whatsapp', [
@@ -346,16 +371,22 @@ await inShop(shopId, async () => {
   ])
 
   // What customers talked about, as last night's grouping would have saved it.
+  const themeDay = daysAgo(1).toISOString().slice(0, 10)
+  // Today shows the newest day's topics: the sample's day is yesterday, or the day the nightly run last wrote.
+  const { rows: latest } = await db.execute<{ day: string }>(
+    sql`select greatest(coalesce(max(day), ${themeDay}::date), ${themeDay}::date)::text as day from customer_themes`,
+  )
+  const day = latest[0]?.day ?? themeDay
   await db.insert(customerThemes).values([
     {
-      day: daysAgo(1).toISOString().slice(0, 10),
+      day,
       title: 'Delivery outside the valley',
       chats: 2,
       quotes: [{ text: 'can you deliver to Pokhara?', who: 'B•••' }],
       conversationIds: [bikash.conversationId, ram.conversationId],
     },
     {
-      day: daysAgo(1).toISOString().slice(0, 10),
+      day,
       title: 'Discounts for more than one',
       chats: 2,
       quotes: [{ text: 'Can I get 20% off if I buy three?', who: 'P•••' }],

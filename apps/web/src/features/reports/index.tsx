@@ -3,6 +3,8 @@ import {
   type DeliveryOutcomes,
   type DeliveryReport,
   formatMoney,
+  LINK_ATTRIBUTION_DAYS,
+  type LinkReport,
   REPORT_RANGES,
   type ReportData,
   type ReportSummary,
@@ -11,7 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
 import { ArrowDown, ArrowUp, ChartColumn } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { PageHeader } from '@/components/layout/page-header'
@@ -99,11 +101,17 @@ function Panel({
   className?: string
   children: ReactNode
 }) {
+  const id = useId()
   return (
-    <section className={cn('flex min-w-0 flex-col gap-4 rounded-[10px] border p-4 md:p-5', className)}>
+    <section
+      aria-labelledby={id}
+      className={cn('flex min-w-0 flex-col gap-4 rounded-[10px] border p-4 md:p-5', className)}
+    >
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          <h2 id={id} className="text-sm font-semibold text-foreground">
+            {title}
+          </h2>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
         {action}
@@ -335,6 +343,7 @@ function ReportBody({ data }: { data: ReportData }) {
         </Panel>
 
         <Deliveries report={data.deliveries} days={days} currency={currency} />
+        <Links report={data.links} days={days} currency={currency} />
 
         <Panel
           title="Busiest hours"
@@ -443,5 +452,68 @@ function Deliveries({ report: r, days, currency }: { report: DeliveryReport; day
         )}
       </Panel>
     </>
+  )
+}
+
+/** "shop.com/sale/red-kurta": the address without the parts everyone has. */
+const linkLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+
+/** Links sent in chat: how many customers opened, and the orders placed within days of opening one. */
+function Links({ report: r, days, currency }: { report: LinkReport; days: number; currency: string }) {
+  const figures = [
+    { label: 'Sent', value: String(r.sent) },
+    { label: 'Opened', value: rate(r.opened, r.sent), note: `${r.opened} of ${r.sent}` },
+    { label: 'Orders after', value: String(r.orders) },
+    { label: 'Sales after', value: formatMoney(r.sales, currency) },
+  ]
+  return (
+    <Panel
+      title="Links"
+      description={`Sent in chats in the last ${days} days · orders within ${LINK_ATTRIBUTION_DAYS} days of opening one`}
+      className="@5xl/reports:col-span-3"
+    >
+      {r.sent === 0 ? (
+        <p className="text-muted-foreground">No links sent in this range.</p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-4">
+            {figures.map((f) => (
+              <div key={f.label} className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">{f.label}</dt>
+                <dd className="text-lg font-semibold text-foreground tabular-nums">{f.value}</dd>
+                {f.note && <dd className="text-xs text-muted-foreground tabular-nums">{f.note}</dd>}
+              </div>
+            ))}
+          </dl>
+          <table className="w-full table-fixed text-[13px]">
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th className="pb-2 text-start font-normal">Link</th>
+                <th className="w-20 pb-2 ps-3 text-end font-normal">Opened</th>
+                <th className="w-16 pb-2 ps-3 text-end font-normal">Orders</th>
+                <th className="w-28 pb-2 ps-3 text-end font-normal">Sales</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.links.map((l) => (
+                <tr key={l.url} className="border-t">
+                  <td className="truncate py-2 font-medium text-foreground" title={l.url}>
+                    {linkLabel(l.url)}
+                  </td>
+                  <td className="py-2 ps-3 text-end tabular-nums">
+                    {l.opened}
+                    <span className="text-muted-foreground">/{l.sent}</span>
+                  </td>
+                  <td className="py-2 ps-3 text-end tabular-nums">{l.orders}</td>
+                  <td className="truncate py-2 ps-3 text-end tabular-nums">
+                    {l.sales ? formatMoney(l.sales, currency) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Panel>
   )
 }

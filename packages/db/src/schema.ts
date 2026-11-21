@@ -2343,3 +2343,40 @@ export const customerFields = pgTable(
   },
   (t) => [uniqueIndex('customer_fields_name_uq').on(t.shopId, t.name)],
 )
+
+/**
+ * A link sent to a customer, swapped for a short one on the shop's own address so opens can be counted. One per link
+ * per message, so an open says who opened what. An order the customer places within days of opening one counts
+ * toward that link (see links.ts).
+ */
+export const trackedLinks = pgTable(
+  'tracked_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** The short part of the address the customer gets: PUBLIC_URL/l/<code>. */
+    code: text('code').notNull(),
+    /** Where it goes, exactly as written in the message. */
+    url: text('url').notNull(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    /** Opens by people; link previews and other bots aren't counted. */
+    clicks: integer('clicks').notNull().default(0),
+    firstClickAt: timestamp('first_click_at', { withTimezone: true }),
+    lastClickAt: timestamp('last_click_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('tracked_links_code_uq').on(t.code),
+    uniqueIndex('tracked_links_message_url_uq').on(t.messageId, t.url),
+    index('tracked_links_contact_idx').on(t.contactId, t.firstClickAt),
+    index('tracked_links_created_idx').on(t.shopId, t.createdAt),
+  ],
+)

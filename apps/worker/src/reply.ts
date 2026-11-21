@@ -29,6 +29,7 @@ import {
   messages,
   ne,
   sql,
+  trackLinks,
   workspaceSettings,
 } from '@omni/db'
 import { log } from '@omni/log'
@@ -309,6 +310,13 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
 
   try {
     const target = { accountId: row.inbox.externalAccountId, to: identity.externalId }
+    // The customer gets short links that count opens; the team keeps seeing the links as written.
+    const content = await trackLinks(db, {
+      id: messageId,
+      conversationId: row.conversation.id,
+      contactId: row.conversation.contactId,
+      text: row.message.content,
+    })
     if (adapter.sendEmail) {
       const thread = await emailThread(db, row.conversation.id, messageId)
       const files = await Promise.all(
@@ -317,7 +325,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
           .map(async (a) => ({ ...(await readUpload(a.url ?? '')), name: a.name })),
       )
       await part(async () => {
-        const sent = await adapter.sendEmail?.({ ...target, ...thread, text: row.message.content, files })
+        const sent = await adapter.sendEmail?.({ ...target, ...thread, text: content, files })
         // Threading headers with the sent mail's id, kept even if this send is retried.
         if (sent) {
           await db
@@ -335,7 +343,7 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
       await part(() => send({ ...target, ...template }))
       return finish()
     }
-    const { content, attachments } = row.message
+    const { attachments } = row.message
     const cards = attachments.flatMap((a) => a.card ?? [])
     const sendCards = adapter.sendCards
     if (cards.length && sendCards) {

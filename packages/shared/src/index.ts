@@ -1820,10 +1820,24 @@ export type ReportData = {
   /** Customer messages by weekday (Monday first) and hour. */
   hours: number[][]
   deliveries: DeliveryReport
+  links: LinkReport
 }
 
 /** How parcels sent in the range ended. "Settled" ones arrived or came back; the rest are still on the way. */
 export type DeliveryOutcomes = { name: string; settled: number; returned: number }
+/** An order counts toward a link the customer opened at most this many days before placing it. */
+export const LINK_ATTRIBUTION_DAYS = 7
+
+/** Links sent to customers in the range: how many were opened, and the orders placed within days of opening one. */
+export type LinkReport = {
+  sent: number
+  opened: number
+  orders: number
+  sales: number
+  /** The links that did most, by where they go. */
+  links: { url: string; sent: number; opened: number; orders: number; sales: number }[]
+}
+
 export type DeliveryReport = {
   sent: number
   /** Sent as cash on delivery. */

@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { type Db, sql, workspaceSettings } from '@omni/db'
+import { type Db, linkReport, sql, workspaceSettings } from '@omni/db'
 import {
   type Channel,
   type DeliveryOutcomes,
@@ -164,6 +164,7 @@ export function reportRoutes({ db }: { db: Db }) {
       hours,
       [workspace],
       deliveries,
+      links,
     ] = await Promise.all([
       db.execute<ChatRow>(chatStats(current)),
       db.execute<ChatRow>(chatStats(previous)),
@@ -196,6 +197,7 @@ export function reportRoutes({ db }: { db: Db }) {
           from messages where direction = 'inbound' and created_at >= ${current.from} group by 1, 2`),
       db.select({ currency: workspaceSettings.currency }).from(workspaceSettings),
       deliveryStats(db, current.from),
+      linkReport(db, current.from),
     ])
 
     const daily = new Map<string, ReportData['daily'][number]>(
@@ -245,6 +247,7 @@ export function reportRoutes({ db }: { db: Db }) {
       team: team.rows.map(({ first_reply, ...member }) => ({ ...member, firstReply: first_reply })),
       hours: grid,
       deliveries,
+      links,
     } satisfies ReportData)
   })
 
