@@ -15,7 +15,8 @@ export function customerFieldRoutes({ db }: { db: Db }) {
     const fields = await listCustomerFields(db)
     // How many customers have a value, per field id.
     const { rows } = await db.execute<{ id: string; count: number }>(sql`
-      select key as id, count(*)::int as count from ${contacts}, jsonb_object_keys(coalesce(${contacts.attributes}->'fields', '{}'::jsonb)) key
+      select key as id, count(*)::int as count from ${contacts},
+        jsonb_object_keys(coalesce(${contacts.attributes}->'fields', '{}'::jsonb) || ${contacts.privateFields}) key
       group by key`)
     const counts = new Map(rows.map((r) => [r.id, r.count]))
     return c.json(
@@ -24,6 +25,7 @@ export function customerFieldRoutes({ db }: { db: Db }) {
         name: f.name,
         description: f.description,
         options: f.options,
+        private: f.private,
         count: counts.get(f.id) ?? 0,
       })) satisfies CustomerFieldItem[],
     )
@@ -55,8 +57,11 @@ export function customerFieldRoutes({ db }: { db: Db }) {
     if (!deleted) return c.json({ error: 'Field not found' }, 404)
     await db
       .update(contacts)
-      .set({ attributes: sql`${contacts.attributes} #- array['fields', ${deleted.id}]` })
-      .where(sql`${contacts.attributes}->'fields' ? ${deleted.id}`)
+      .set({
+        attributes: sql`${contacts.attributes} #- array['fields', ${deleted.id}]`,
+        privateFields: sql`${contacts.privateFields} - ${deleted.id}::text`,
+      })
+      .where(sql`${contacts.attributes}->'fields' ? ${deleted.id} or ${contacts.privateFields} ? ${deleted.id}`)
     return c.body(null, 204)
   })
 

@@ -169,6 +169,11 @@ export const contacts = pgTable(
     phone: text('phone'),
     email: text('email'),
     attributes: jsonb('attributes').$type<CustomerAttributes>().notNull().default({}),
+    /**
+     * Values of the shop's private fields, by field id: only the team sees them. Kept apart from attributes so no AI
+     * reads them, down to the owner's data questions (no grant to omni_analyst).
+     */
+    privateFields: jsonb('private_fields').$type<Record<string, string>>().notNull().default({}),
     /** The customer's labels, one set for the person: tagging any of their chats tags them. */
     labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
     /** Set when the customer asked to stop broadcasts (replied STOP). Chats still work. */
@@ -2327,7 +2332,7 @@ export const reviews = pgTable(
 /**
  * The shop's own customer fields ("Skin type", "Wedding date"), on top of the built-in ones. The AI fills them from
  * the chat, going by the description; values live in contacts.attributes.fields by field id. With options, only one
- * of them is accepted.
+ * of them is accepted. Private ones are the team's alone (see `private`).
  */
 export const customerFields = pgTable(
   'customer_fields',
@@ -2339,6 +2344,8 @@ export const customerFields = pgTable(
     description: text('description'),
     /** The allowed values; empty means any short text. */
     options: text('options').array().notNull().default(sql`'{}'::text[]`),
+    /** Only the team sees it: values live in contacts.private_fields, and the AI is never told the field exists. */
+    private: boolean('private').notNull().default(false),
     ...timestamps,
   },
   (t) => [uniqueIndex('customer_fields_name_uq').on(t.shopId, t.name)],

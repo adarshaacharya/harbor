@@ -35,7 +35,15 @@ export async function setChatLabels(db: Db | Tx, conversationId: string, names: 
 /** The AI keeps its notes short, like a person's memory: the oldest drop off as new ones come in. */
 const MAX_LIST = 12
 
-export async function getCustomerProfile(db: Db, contactId: string): Promise<CustomerProfile | undefined> {
+/**
+ * A customer's profile. The team's screens ask `withPrivate` for the shop's private fields; the AI's never do, so
+ * those fields don't reach it at all.
+ */
+export async function getCustomerProfile(
+  db: Db,
+  contactId: string,
+  { withPrivate = false }: { withPrivate?: boolean } = {},
+): Promise<CustomerProfile | undefined> {
   const [contact] = await db.select().from(contacts).where(eq(contacts.id, contactId))
   if (!contact) return undefined
   const identities = await db
@@ -51,7 +59,7 @@ export async function getCustomerProfile(db: Db, contactId: string): Promise<Cus
     identities,
     labels: contact.labels,
     optedOut: contact.optedOutAt !== null,
-    fields: await fieldsOf(db, contact.attributes?.fields),
+    fields: await fieldsOf(db, { open: contact.attributes?.fields, private: contact.privateFields }, { withPrivate }),
   }
 }
 
@@ -92,7 +100,7 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
     const [current] = await tx.select().from(contacts).where(eq(contacts.id, contactId)).for('update')
     if (!current) return undefined
     const attrs = current.attributes ?? {}
-    const fields = await checkFieldValues(tx, update.fields, 'name')
+    const { open: fields } = await checkFieldValues(tx, update.fields, 'ai')
     const next: CustomerAttributes = {
       ...attrs,
       ...(update.address !== undefined && { address: update.address }),

@@ -910,6 +910,8 @@ export type CustomerFieldValue = {
   name: string
   description: string | null
   options: string[]
+  /** Only the team sees it; never sent to the AI. */
+  private: boolean
   value: string | null
 }
 
@@ -918,6 +920,7 @@ export const customerFieldBody = z.object({
   name: z.string().trim().min(1, 'Name it').max(60),
   description: z.string().trim().max(300).nullable().optional(),
   options: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+  private: z.boolean().optional(),
 })
 export type CustomerFieldBody = z.infer<typeof customerFieldBody>
 export type CustomerFieldItem = {
@@ -925,6 +928,7 @@ export type CustomerFieldItem = {
   name: string
   description: string | null
   options: string[]
+  private: boolean
   /** How many customers have a value. */
   count: number
 }

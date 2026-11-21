@@ -1219,6 +1219,13 @@
       "when": 1795240482648,
       "tag": "0173_simple_misty_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1795241563034,
+      "tag": "0174_clean_magma",
+      "breakpoints": true
     }
   ]
 }

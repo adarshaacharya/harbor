@@ -1,6 +1,6 @@
 import { type CustomerProfile, type UpdateContactBody, updateContactBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Brain, Pencil } from 'lucide-react'
+import { Brain, Lock, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -37,10 +37,13 @@ export function CustomerPanel({ contactId, withHeader = true }: { contactId: str
   )
 }
 
-function Row({ label, value }: { label: string; value?: string | null }) {
+function Row({ label, value, locked }: { label: string; value?: string | null; locked?: boolean }) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-2 py-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+        <span className="truncate">{label}</span>
+        {locked && <Lock aria-label="Private" className="size-3 shrink-0" />}
+      </dt>
       <dd className="min-w-0 text-[13px] break-words">{value || <span className="text-faint-foreground">—</span>}</dd>
     </div>
   )
@@ -118,7 +121,7 @@ function ProfileView({
         <Row label="City" value={a.city} />
         <Row label="Language" value={a.language} />
         {profile.fields.map((f) => (
-          <Row key={f.id} label={f.name} value={f.value} />
+          <Row key={f.id} label={f.name} value={f.value} locked={f.private} />
         ))}
       </dl>
 

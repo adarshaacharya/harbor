@@ -1,6 +1,6 @@
 import { type CustomerFieldBody, type CustomerFieldItem, customerFieldBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MoreHorizontal, Pencil, Plus, TextCursorInput, Trash2 } from 'lucide-react'
+import { Lock, MoreHorizontal, Pencil, Plus, TextCursorInput, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -39,6 +39,7 @@ const fieldForm = z.object({
   name: customerFieldBody.shape.name,
   description: z.string().max(300),
   choices: z.string().refine((v) => splitChoices(v).length <= 30, 'Up to 30 choices'),
+  private: z.boolean(),
 })
 
 /** The shop's own customer details ("Skin type", "Wedding date") that the AI fills in from the chat. */
@@ -50,7 +51,7 @@ export function SettingsCustomerFields() {
   return (
     <ContentSection
       title="Customer fields"
-      desc="Details you want to know about each customer. The AI fills them in from the chat."
+      desc="Details you want to know about each customer. The AI fills them in from the chat, except private ones."
       action={
         canManage && (
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -110,7 +111,10 @@ function FieldRow({ field, canManage, onEdit }: { field: CustomerFieldItem; canM
   return (
     <li className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium">{field.name}</span>
+        <span className="flex items-center gap-1.5 truncate font-medium">
+          {field.name}
+          {field.private && <Lock aria-label="Private" className="size-3 shrink-0 text-muted-foreground" />}
+        </span>
         {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
       </div>
       <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
@@ -178,6 +182,7 @@ function FieldForm({ field, onDone }: { field: CustomerFieldItem | null; onDone:
       name: field?.name ?? '',
       description: field?.description ?? '',
       choices: field?.options.join(', ') ?? '',
+      private: field?.private ?? false,
     },
     validators: { onChange: fieldForm },
     onSubmit: ({ value }) =>
@@ -185,6 +190,7 @@ function FieldForm({ field, onDone }: { field: CustomerFieldItem | null; onDone:
         name: value.name.trim(),
         description: value.description.trim() || null,
         options: splitChoices(value.choices),
+        private: value.private,
       }),
   })
 
@@ -198,9 +204,18 @@ function FieldForm({ field, onDone }: { field: CustomerFieldItem | null; onDone:
           <form.AppField name="name">
             {(f) => <f.TextField label="Name" maxLength={60} placeholder="Skin type" />}
           </form.AppField>
-          <form.AppField name="description">
-            {(f) => <f.TextField label="What to look for" maxLength={300} placeholder="What skin they say they have" />}
-          </form.AppField>
+          {/* Only the AI reads this, and it never sees a private field. */}
+          <form.Subscribe selector={(s) => s.values.private}>
+            {(isPrivate) =>
+              !isPrivate && (
+                <form.AppField name="description">
+                  {(f) => (
+                    <f.TextField label="What to look for" maxLength={300} placeholder="What skin they say they have" />
+                  )}
+                </form.AppField>
+              )
+            }
+          </form.Subscribe>
           <form.AppField name="choices">
             {(f) => (
               <f.TextField
@@ -209,6 +224,9 @@ function FieldForm({ field, onDone }: { field: CustomerFieldItem | null; onDone:
                 description="Optional. Separate with commas."
               />
             )}
+          </form.AppField>
+          <form.AppField name="private">
+            {(f) => <f.SwitchField label="Private" description="Only your team sees it. The AI never does." />}
           </form.AppField>
         </FieldGroup>
         <form.FormError error={save.error} />

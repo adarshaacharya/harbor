@@ -343,7 +343,7 @@ export function contactRoutes({ db }: { db: Db }) {
   })
 
   app.get('/:id', can('read', 'Contact'), async (c) => {
-    const profile = await getCustomerProfile(db, c.req.param('id'))
+    const profile = await getCustomerProfile(db, c.req.param('id'), { withPrivate: true })
     if (!profile) return c.json({ error: 'Contact not found' }, 404)
     return c.json(profile)
   })
@@ -363,15 +363,21 @@ export function contactRoutes({ db }: { db: Db }) {
   app.patch('/:id', can('update', 'Contact'), zValidator('json', updateContactBody), async (c) => {
     const id = c.req.param('id')
     const { name, phone, email, labels, optedOut, fields, ...attributes } = c.req.valid('json')
-    const current = await getCustomerProfile(db, id)
+    const [current] = await db.select().from(contacts).where(eq(contacts.id, id))
     if (!current) return c.json({ error: 'Contact not found' }, 404)
-    // The shop's own fields, checked like the AI's: only fields the shop has, values from their options.
-    const checked = fields && withFieldValues(current.attributes.fields, await checkFieldValues(db, fields, 'id'))
+    // The shop's own fields, checked like the AI's: only fields the shop has, values from their options. Private
+    // ones are kept apart, where no AI reads them.
+    const checked = fields && (await checkFieldValues(db, fields, 'team'))
 
     await db
       .update(contacts)
       .set({
-        attributes: { ...current.attributes, ...attributes, ...(checked && { fields: checked }) },
+        attributes: {
+          ...current.attributes,
+          ...attributes,
+          ...(checked && { fields: withFieldValues(current.attributes.fields, checked.open) }),
+        },
+        ...(checked && { privateFields: withFieldValues(current.privateFields, checked.private) }),
         ...(name !== undefined && { name }),
         ...(phone !== undefined && { phone }),
         ...(email !== undefined && { email }),
@@ -380,7 +386,7 @@ export function contactRoutes({ db }: { db: Db }) {
       })
       .where(eq(contacts.id, id))
     if (labels) await rememberLabels(db, labels)
-    return c.json(await getCustomerProfile(db, id))
+    return c.json(await getCustomerProfile(db, id, { withPrivate: true }))
   })
 
   // Orders are business records, so a customer who has ordered is kept.
