@@ -4838,6 +4838,34 @@ export type BuiltInAgentId = (typeof AGENT_IDS)[number]
 export type AgentId = string
 export const isBuiltInAgent = (key: string): key is BuiltInAgentId => (AGENT_IDS as readonly string[]).includes(key)
 /** A new agent: works for the team (never talks to customers). */
+/**
+ * What a customer agent may do, in groups the owner switches on or off. Anything that moves money still asks the
+ * owner first, whatever is on here (AI permissions). Not listed, always on: knowledge, the customer's profile,
+ * handing over, follow-ups and team notes.
+ */
+export const CUSTOMER_TOOL_GROUPS = [
+  {
+    id: 'products',
+    label: 'Products and prices',
+    detail: 'Finds products, sends photos, checks codes and delivery fees',
+    changes: false,
+  },
+  { id: 'order-lookup', label: 'Look up orders', detail: 'Finds their orders, tracking and delivery', changes: false },
+  {
+    id: 'orders',
+    label: 'Take and change orders',
+    detail: 'Places, confirms, changes or cancels orders, sends payment links',
+    changes: true,
+  },
+  { id: 'returns', label: 'Returns', detail: 'Checks and starts returns and exchanges', changes: true },
+  { id: 'bookings', label: 'Bookings', detail: 'Finds times, books and moves appointments', changes: true },
+  { id: 'apis', label: 'Your own APIs', detail: 'The tools you added in Connectors', changes: true },
+] as const
+export type CustomerToolGroup = (typeof CUSTOMER_TOOL_GROUPS)[number]['id']
+const customerToolGroup = z.enum(CUSTOMER_TOOL_GROUPS.map((g) => g.id) as [CustomerToolGroup, ...CustomerToolGroup[]])
+/** A new customer agent starts able to look, not to change anything. */
+export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'order-lookup']
+
 /** When a customer agent steps in, in the owner's words: what the Decisions model routes by. */
 const agentTopics = z.string().trim().max(500)
 
@@ -4875,6 +4903,8 @@ export type AgentSummary = {
   topics: string
   /** A draft takes no chats. */
   status: 'draft' | 'live'
+  /** Customer agents: what it may do (see CUSTOMER_TOOL_GROUPS). */
+  toolGroups: CustomerToolGroup[]
   /** Model overrides from the shop's provider; null uses the shop's model. */
   model: string | null
   cheapModel: string | null
@@ -4912,6 +4942,7 @@ export const updateAgentBody = z
     instructions: z.string().max(8000),
     topics: agentTopics,
     status: z.enum(['draft', 'live']),
+    toolGroups: z.array(customerToolGroup),
     model: z.string().trim().max(200).nullable(),
     cheapModel: z.string().trim().max(200).nullable(),
     monthlyLimitUsd: z.number().positive().max(1_000_000).nullable(),

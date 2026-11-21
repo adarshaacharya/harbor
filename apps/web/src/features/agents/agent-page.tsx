@@ -52,7 +52,7 @@ import {
   LimitValue,
   ModelValue,
 } from './settings'
-import { SalesTools, TeamTools } from './tools'
+import { CustomerTools, SalesTools, TeamTools } from './tools'
 import { BuiltIn, WakesOn } from './wakes-on'
 
 const route = getRouteApi('/_authenticated/agents/$agentId')
@@ -344,14 +344,14 @@ function AgentTabs({ id }: { id: AgentId }) {
   const skills = playbooks.filter((p) => p.agents.includes(id)).length
   const { data: agents } = useQuery(agentsQuery)
   const agent = agents?.find((a) => a.id === id)
-  // A customer agent the owner made shares the sales agent's triggers, tools and memory, so it shows only its own.
+  // A customer agent the owner made shares the sales agent's triggers and memory; its tools are groups it's given.
   const own = agent?.kind === 'customer' && !agent.builtIn
   const tabs: { id: AgentTab; label: string; count?: number; highlight?: boolean }[] = [
     { id: 'activity', label: 'Activity' },
     { id: 'instructions', label: 'Instructions' },
     { id: 'skills', label: 'Skills', count: skills },
     ...(own
-      ? []
+      ? [{ id: 'limits' as const, label: 'Tools' }]
       : [
           { id: 'wakes' as const, label: 'Triggers' },
           { id: 'limits' as const, label: 'Tools' },
@@ -409,6 +409,8 @@ function AgentTabs({ id }: { id: AgentId }) {
               </div>
               <SettingsAiPermissions />
             </div>
+          ) : agent?.kind === 'customer' ? (
+            <CustomerTools agent={agent} />
           ) : (
             agent && <TeamTools agent={agent} />
           ))}

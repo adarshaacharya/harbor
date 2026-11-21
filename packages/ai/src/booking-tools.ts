@@ -194,3 +194,6 @@ export const bookingTools = {
   myBookingsTool,
   changeBookingTool,
 }
+
+/** The booking tools' ids, for the filters that switch them on and off. */
+export const BOOKING_TOOL_IDS = new Set<string>(Object.values(bookingTools).map((t) => t.id))

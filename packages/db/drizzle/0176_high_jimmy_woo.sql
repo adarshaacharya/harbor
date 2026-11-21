@@ -1,0 +1,1 @@
+ALTER TABLE "agents" ADD COLUMN "tool_groups" text[] DEFAULT '{}'::text[] NOT NULL;

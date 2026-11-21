@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 /**
  * The shop makes an agent that talks to customers: it starts as a draft with its "when it steps in" words, goes
- * live, and shows under "Talks to customers". Which chats it gets is the Decisions model's call (checked without a
+ * live, and shows under "Talks to customers". It starts able only to look things up; the owner switches on more. Which chats it gets is the Decisions model's call (checked without a
  * model in route-check); this covers the owner's side. The agent is removed at the end.
  */
 test('a customer agent starts as a draft and goes live', async ({ page }) => {
@@ -24,7 +24,17 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Go live' })).toBeVisible()
   // Only what a customer agent has of its own: no triggers, tools or memory of the owner's helpers.
   const tabs = page.getByRole('navigation', { name: 'Order tracking' })
-  await expect(tabs.getByRole('link')).toHaveText(['Activity', 'Instructions', 'Skills'])
+  await expect(tabs.getByRole('link')).toHaveText(['Activity', 'Instructions', 'Skills', 'Tools'])
+
+  // It starts able to look, not to change anything; the owner switches on more.
+  await tabs.getByRole('link', { name: 'Tools' }).click()
+  await expect(page.getByRole('switch', { name: 'Look up orders' })).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Take and change orders' })).not.toBeChecked()
+  await page.getByRole('switch', { name: 'Returns' }).click()
+  await expect(page.getByRole('switch', { name: 'Returns' })).toBeChecked()
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'Returns' })).toBeChecked()
+  await page.screenshot({ path: test.info().outputPath('tools.png') })
   await page.getByRole('button', { name: 'Go live' }).click()
   await expect(page.getByRole('button', { name: 'Back to draft' })).toBeVisible()
 

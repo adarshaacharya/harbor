@@ -1,13 +1,24 @@
-import type { AgentSummary, ConnectorItem } from '@omni/shared'
+import { type AgentSummary, type ConnectorItem, CUSTOMER_TOOL_GROUPS, type CustomerToolGroup } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Blocks, Database, FileSpreadsheet, PencilLine, Plug, ShoppingBag, Webhook } from 'lucide-react'
+import {
+  Blocks,
+  CalendarDays,
+  Database,
+  FileSpreadsheet,
+  PencilLine,
+  Plug,
+  Search,
+  ShoppingBag,
+  Undo2,
+  Webhook,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
-import { aiToolsQuery, catalogSourceQuery, changeConnector, connectorsQuery } from '@/lib/api'
+import { agentsQuery, aiToolsQuery, catalogSourceQuery, changeConnector, connectorsQuery, updateAgent } from '@/lib/api'
 import { BuiltIn } from './wakes-on'
 
 function Group({
@@ -181,5 +192,66 @@ function ConnectorRow({ connector: c, agent }: { connector: ConnectorItem; agent
         onCheckedChange={(next) => toggle.mutate(next)}
       />
     </li>
+  )
+}
+
+const GROUP_ICONS: Record<CustomerToolGroup, typeof Database> = {
+  products: ShoppingBag,
+  'order-lookup': Search,
+  orders: PencilLine,
+  returns: Undo2,
+  bookings: CalendarDays,
+  apis: Webhook,
+}
+
+/**
+ * What a customer agent may do, a switch per group. It starts able to look, not to change anything; whatever it may
+ * do, money and the other ask-first actions still wait for the owner (AI permissions).
+ */
+export function CustomerTools({ agent }: { agent: AgentSummary }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const save = useMutation({
+    mutationFn: (toolGroups: CustomerToolGroup[]) => updateAgent(agent.id, { toolGroups }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: agentsQuery.queryKey }),
+    onError: (err) => toast.error(err.message),
+  })
+  const toggle = (id: CustomerToolGroup, on: boolean) =>
+    save.mutate(on ? [...agent.toolGroups, id] : agent.toolGroups.filter((g) => g !== id))
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <Group title="What it can do" hint="Money and the other ask-first actions still wait for you.">
+        {CUSTOMER_TOOL_GROUPS.map((g) => (
+          <Row
+            key={g.id}
+            icon={GROUP_ICONS[g.id]}
+            title={g.label}
+            detail={g.detail}
+            end={
+              <Switch
+                aria-label={g.label}
+                checked={agent.toolGroups.includes(g.id)}
+                disabled={!canEdit || save.isPending}
+                onCheckedChange={(on) => toggle(g.id, on)}
+              />
+            }
+          />
+        ))}
+      </Group>
+      <Group title="Always on" hint="Every agent that talks to customers has these.">
+        <Row
+          icon={Database}
+          title="Your knowledge and their profile"
+          detail="Answers from your info; remembers sizes and details"
+          end={<BuiltIn />}
+        />
+        <Row
+          icon={Plug}
+          title="Hand over and follow up"
+          detail="Brings in your team; plans a follow-up"
+          end={<BuiltIn />}
+        />
+      </Group>
+    </div>
   )
 }

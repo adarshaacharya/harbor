@@ -34,6 +34,7 @@ import type {
   CourierStage,
   CustomerAttributes,
   CustomerStage,
+  CustomerToolGroup,
   EmailMeta,
   EmbeddingProviderId,
   FollowUpStop,
@@ -808,6 +809,8 @@ export const agents = pgTable(
     topics: text('topics').notNull().default(''),
     /** A draft agent takes no chats; a live one does. */
     status: text('status').$type<'draft' | 'live'>().notNull().default('live'),
+    /** Customer agents: the groups of tools it may use (CUSTOMER_TOOL_GROUPS); the sales agent has them all. */
+    toolGroups: text('tool_groups').array().$type<CustomerToolGroup[]>().notNull().default(sql`'{}'::text[]`),
     /** Models from the shop's provider; empty uses the shop's model. The cheap one runs routines. */
     model: text('model'),
     cheapModel: text('cheap_model'),

@@ -1,4 +1,10 @@
-import { AGENT_IDS, type AgentId, type BuiltInAgentId, isBuiltInAgent } from '@omni/shared'
+import {
+  AGENT_IDS,
+  type AgentId,
+  type BuiltInAgentId,
+  DEFAULT_CUSTOMER_TOOL_GROUPS,
+  isBuiltInAgent,
+} from '@omni/shared'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { agents, playbooks, routines } from './schema.ts'
@@ -97,7 +103,13 @@ export async function createAgent(
   const customer = values.kind === 'customer'
   const [row] = await db
     .insert(agents)
-    .values({ ...values, key, topics: customer ? values.topics : '', status: customer ? 'draft' : 'live' })
+    .values({
+      ...values,
+      key,
+      topics: customer ? values.topics : '',
+      status: customer ? 'draft' : 'live',
+      toolGroups: customer ? DEFAULT_CUSTOMER_TOOL_GROUPS : [],
+    })
     .returning()
   if (!row) throw new Error('agent insert failed')
   cached.clear()

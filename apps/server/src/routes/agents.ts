@@ -230,6 +230,7 @@ export function agentRoutes({ db }: { db: Db }) {
         instructions: r.instructions,
         topics: r.topics,
         status: r.status,
+        toolGroups: r.toolGroups,
         model: r.model,
         cheapModel: r.cheapModel,
         monthlyLimitUsd: r.monthlyLimit,
@@ -409,10 +410,19 @@ export function agentRoutes({ db }: { db: Db }) {
     const id = c.req.param('id') as AgentId
     const row = (await getAgents(db)).find((a) => a.key === id)
     if (!row) return c.notFound()
-    const { monthlyLimitUsd, model, cheapModel, name, job, ...rest } = c.req.valid('json')
+    const { monthlyLimitUsd, model, cheapModel, name, job, topics, status, toolGroups, ...rest } = c.req.valid('json')
+    // Topics, going live and tool groups belong to the customer agents the owner made.
+    const customer = row.kind === 'customer' && !row.builtIn
     await saveAgent(db, id, {
       // Built-in agents keep their names.
       ...(row.builtIn ? {} : { ...(name ? { name } : {}), ...(job !== undefined ? { job } : {}) }),
+      ...(customer
+        ? {
+            ...(topics !== undefined ? { topics } : {}),
+            ...(status ? { status } : {}),
+            ...(toolGroups ? { toolGroups: [...new Set(toolGroups)] } : {}),
+          }
+        : {}),
       ...rest,
       ...(model !== undefined ? { model: model || null } : {}),
       ...(cheapModel !== undefined ? { cheapModel: cheapModel || null } : {}),

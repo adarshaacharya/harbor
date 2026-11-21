@@ -33,7 +33,7 @@ import {
   workspaceSettings,
 } from '@omni/db'
 import { type AiTone, shopStatus } from '@omni/shared'
-import { bookingTools } from '../booking-tools.ts'
+import { BOOKING_TOOL_IDS, bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
 import { DEFAULT_FOLLOW_UP_RULE, DEFAULT_HANDOVER_RULE } from '../default-rules.ts'
@@ -90,6 +90,7 @@ import {
   storeCheckoutTool,
   updateCustomerProfileTool,
 } from '../tools.ts'
+import { mayUse } from './customer-tools.ts'
 
 const BASE_INSTRUCTIONS = `
 You are the customer messaging assistant for a small business, replying on WhatsApp, Instagram, Messenger, email and website chat.
@@ -152,6 +153,14 @@ const TONES: Record<AiTone, string> = {
  * same harness (tools, guardrails, memory); only who it is and the owner's words for it change.
  */
 const speakingAs = (requestContext: RequestContext) => (requestContext.get('agentKey') as string | undefined) ?? 'sales'
+
+/** The tools the speaking agent may use, out of those the shop has on (customer-tools.ts). */
+async function onlyAllowed<T extends Record<string, { id: string }>>(db: Db, agentKey: string, tools: T) {
+  const kept = await Promise.all(
+    Object.entries(tools).map(async ([name, tool]) => [name, tool, await mayUse(db, agentKey, tool.id)] as const),
+  )
+  return Object.fromEntries(kept.filter(([, , ok]) => ok).map(([name, tool]) => [name, tool])) as Partial<T>
+}
 
 /** The parts of the prompt the shop owner controls on the sales agent’s Instructions tab (personality, rules, shop basics). */
 async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, agentKey = 'sales') {
@@ -256,7 +265,6 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
  * chats this kept accuracy and cut input tokens by about a tenth against showing every tool. Tools the AI
  * permissions set to "never" can't be found.
  */
-const BOOKING_TOOL_IDS = new Set<string>(Object.values(bookingTools).map((t) => t.id))
 
 const toolSearch = new ToolSearchProcessor({
   tools: {
@@ -275,8 +283,10 @@ const toolSearch = new ToolSearchProcessor({
     recordReviewTool,
   },
   search: { topK: 3, autoLoad: true },
-  filter: async ({ toolName }) => {
+  filter: async ({ toolName, requestContext }) => {
     const db = getDb()
+    // A customer agent only finds the tools in the groups the owner gave it.
+    if (requestContext && !(await mayUse(db, speakingAs(requestContext), toolName))) return false
     if (toolName === sendPaymentLinkTool.id) return (await getPermissions(db)).paymentLinks !== 'never'
     // Website checkout only exists with an online store, and sends the customer straight to pay, so it is
     // offered only when the AI may send payment links without asking.
@@ -538,7 +548,7 @@ const salesConfig = {
   tools: async ({ requestContext }) => {
     const db = getDb()
     const permissions = await getPermissions(db)
-    return {
+    return onlyAllowed(db, speakingAs(requestContext), {
       // With an online store, its coupons, delivery fees and refunds are always at hand: left to tool search, the
       // AI sometimes answered from memory instead.
       // Bargaining exists only when the owner allows a discount; the floor is worked out in the tool, not here.
@@ -560,7 +570,7 @@ const salesConfig = {
       ...(permissions.orderChanges === 'never' ? {} : { confirmOrderTool, cancelOrderTool, changeOrderTool }),
       markDeliveredTool,
       deliveryConfirmedTool,
-    }
+    })
   },
 } satisfies Omit<ConstructorParameters<typeof Agent>[0], 'id' | 'name'>
 
