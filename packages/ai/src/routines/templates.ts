@@ -457,6 +457,20 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Ask how {order} went and invite a review or a photo; if they rate it, record their review in their own words. Mention anything that goes well with it.',
   },
   {
+    key: 'daily-coach',
+    name: 'Daily tip',
+    description:
+      'Every morning: one useful tip from your own numbers, like a product to post again or a question customers keep asking. Off until you turn it on.',
+    trigger: { type: 'daily', time: '09:30' },
+    followUp: null,
+    toolsets: ['shop'],
+    notify: 'always',
+    channels: ['inbox', 'telegram'],
+    installed: false,
+    instructions:
+      'Give the owner one tip for today, from the shop’s own data, that they can act on in a few minutes: a best seller running low, a product customers asked about that isn’t in stock, a question asked again and again with no knowledge to answer it, an ad that brought chats but no orders, a slow seller worth posting again. Pick the one most likely to bring a sale or save time, say in one line why (with the number), and what to do. Never repeat a tip from the last 7 days. Report only the tip.',
+  },
+  {
     key: 'weekly-restock',
     name: 'Weekly restock',
     description:

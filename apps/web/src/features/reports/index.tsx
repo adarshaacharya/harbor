@@ -1,4 +1,5 @@
 import {
+  type AdReport,
   type Channel,
   type DeliveryOutcomes,
   type DeliveryReport,
@@ -344,6 +345,7 @@ function ReportBody({ data }: { data: ReportData }) {
 
         <Deliveries report={data.deliveries} days={days} currency={currency} />
         <Links report={data.links} days={days} currency={currency} />
+        {data.ads.ads.length > 0 && <Ads report={data.ads} days={days} currency={currency} />}
 
         <Panel
           title="Busiest hours"
@@ -514,6 +516,40 @@ function Links({ report: r, days, currency }: { report: LinkReport; days: number
           </table>
         </>
       )}
+    </Panel>
+  )
+}
+
+/** Chats started from the shop's ads, by ad, and the sales they led to. Shown once an ad has started a chat. */
+function Ads({ report, days, currency }: { report: AdReport; days: number; currency: string }) {
+  return (
+    <Panel
+      title="From ads"
+      description={`Chats started from your ads in the last ${days} days`}
+      className="@5xl/reports:col-span-3"
+    >
+      <table className="w-full table-fixed text-[13px]">
+        <thead className="text-xs text-muted-foreground">
+          <tr>
+            <th className="pb-2 text-start font-normal">Ad</th>
+            <th className="w-16 pb-2 ps-3 text-end font-normal">Chats</th>
+            <th className="w-16 pb-2 ps-3 text-end font-normal">Orders</th>
+            <th className="w-28 pb-2 ps-3 text-end font-normal">Sales</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.ads.map((a) => (
+            <tr key={a.headline} className="border-t">
+              <td className="truncate py-2 font-medium text-foreground">{a.headline}</td>
+              <td className="py-2 ps-3 text-end tabular-nums">{a.chats}</td>
+              <td className="py-2 ps-3 text-end tabular-nums">{a.orders}</td>
+              <td className="truncate py-2 ps-3 text-end tabular-nums">
+                {a.sales ? formatMoney(a.sales, currency) : '—'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Panel>
   )
 }

@@ -16,6 +16,9 @@ test('a short link goes on, and Reports shows what it sold', async ({ page }) =>
   const row = links.getByRole('row', { name: /example\.com\/maroon-kurta-set/ })
   await expect(row).toContainText('1/1')
   await expect(row.getByRole('cell').nth(2)).toHaveText('1')
+  // Chats started from the shop's ads, on the sample data (Bikash tapped the Eid sale ad).
+  const ads = page.getByRole('region', { name: 'From ads' })
+  await expect(ads.getByRole('row', { name: /Eid sale: blue kurta set/ })).toBeVisible()
   await links.scrollIntoViewIfNeeded()
   await page.screenshot({ path: test.info().outputPath('links.png'), fullPage: true })
 })

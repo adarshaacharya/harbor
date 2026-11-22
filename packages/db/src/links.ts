@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { env } from '@omni/env'
-import { LINK_ATTRIBUTION_DAYS, type LinkReport } from '@omni/shared'
+import { type AdReport, LINK_ATTRIBUTION_DAYS, type LinkReport } from '@omni/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { trackedLinks } from './schema.ts'
@@ -109,4 +109,23 @@ export async function linkReport(db: Db, from: Date): Promise<LinkReport> {
     sales: sum('sales'),
     links: rows.slice(0, REPORT_LINKS),
   }
+}
+
+/**
+ * Chats that started from the shop's ads since `from`, by ad, with the orders placed in them (Yavendió's ad-to-sale
+ * view). Ad spend lives in Meta's ads manager, so only chats and sales are shown here.
+ */
+export async function adReport(db: Db, from: Date): Promise<AdReport> {
+  const { rows } = await db.execute<AdReport['ads'][number]>(sql`
+    select coalesce(nullif(c.ad_referral->>'headline', ''), 'An ad') as headline,
+      count(distinct c.id)::int as chats,
+      count(o.id)::int as orders,
+      coalesce(sum(o.total), 0)::float as sales
+    from conversations c
+    left join orders o on o.conversation_id = c.id and o.status <> 'cancelled' and o.created_at >= ${from}
+    where c.ad_referral is not null and c.created_at >= ${from}
+    group by 1
+    order by sales desc, chats desc
+    limit 8`)
+  return { ads: rows }
 }

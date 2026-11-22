@@ -1884,10 +1884,14 @@ export type ReportData = {
   hours: number[][]
   deliveries: DeliveryReport
   links: LinkReport
+  ads: AdReport
 }
 
 /** How parcels sent in the range ended. "Settled" ones arrived or came back; the rest are still on the way. */
 export type DeliveryOutcomes = { name: string; settled: number; returned: number }
+/** Chats started from the shop's click-to-WhatsApp ads in the range, by ad, and the orders they led to. */
+export type AdReport = { ads: { headline: string; chats: number; orders: number; sales: number }[] }
+
 /** An order counts toward a link the customer opened at most this many days before placing it. */
 export const LINK_ATTRIBUTION_DAYS = 7
 
