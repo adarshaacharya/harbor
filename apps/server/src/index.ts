@@ -73,6 +73,7 @@ import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
 import { templateRoutes } from './routes/templates.ts'
 import { todayRoutes } from './routes/today.ts'
+import { toolRoutes } from './routes/tools.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
@@ -171,6 +172,7 @@ app.route('/pay', payRoutes({ db, boss }))
 app.route('/l', linkRoutes({ db }))
 // Shops' public pages, sitemaps and product feeds.
 app.route('/s', shopPageRoutes({ db }))
+app.route('/tools', toolRoutes())
 app.get('/robots.txt', (c) => c.text(robotsTxt))
 app.route('/api/widget', widgetRoutes({ db, boss, secret: env.BETTER_AUTH_SECRET }))
 const widgetFile = env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))

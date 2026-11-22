@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
         '/uploads': `http://${api}`,
         // The shop's public pages, so they open on the web app's address in development too.
         '^/s/': `http://${api}`,
+        '^/tools': `http://${api}`,
         '/ws': { target: `ws://${api}`, ws: true },
       },
     },
