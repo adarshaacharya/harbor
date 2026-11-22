@@ -18,6 +18,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Minus,
   MoreHorizontal,
   Package,
@@ -59,6 +60,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { openAssistant } from '@/features/assistant/open'
 import { sheetStatus, sourceWord } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
@@ -242,6 +244,14 @@ export function Products() {
                   <Button variant="outline" onClick={() => setFromPhotos(true)} className="max-md:h-10">
                     <Camera data-icon="inline-start" />
                     From photos
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => openAssistant('Add the products from this price list: ')}
+                    className="max-md:hidden"
+                  >
+                    <FileText data-icon="inline-start" />
+                    From a list
                   </Button>
                   <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
                     <Plus data-icon="inline-start" />

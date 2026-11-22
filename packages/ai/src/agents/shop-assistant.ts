@@ -31,6 +31,7 @@ import {
   getWorkspace,
   gt,
   listOrders,
+  listProducts,
   makeChanges,
   markOrderPaid,
   messages,
@@ -88,6 +89,7 @@ import { OwnUploads, opensOwnUploads } from '../owner-files.ts'
 import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { postTools } from '../post-tools.ts'
+import { type ListedProduct, productsFromCsv } from '../price-list.ts'
 import { purchaseOrderTools } from '../purchase-order-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
@@ -1252,6 +1254,106 @@ const createProductTool = changeTool({
   },
 })
 
+type HeldProducts = { currency: string; products: ListedProduct[] }
+
+/**
+ * A price list the owner sent (Yavendió's catalogue import): the agent turns their file into a CSV in its sandbox,
+ * and this reads the prices and stock from that CSV in code, so no number is retyped by the model. Rows of one name
+ * are one product with options; names already in the catalogue are left out.
+ */
+const checkProductsFile = createTool({
+  id: 'check-products-file',
+  description:
+    'The owner sent a price list or catalogue (PDF, Excel, CSV, a photo of a list) to add as products. Read their ' +
+    'file in your sandbox (PDF with pdfplumber, Excel or CSV with pandas, a photo with read-photo first) and write ' +
+    'out/products.csv with the columns name, option (a size or colour; empty when it has none), price, stock (empty ' +
+    'when the list doesn’t say), category and description (both may be empty), one row per option, copying prices ' +
+    'exactly as written. This checks it against the catalogue; then call add-products with its checkId, which shows ' +
+    'the owner what will be added. Photos are added later, one product at a time.',
+  inputSchema: z.object({ file: z.string().regex(/^out\/[\w.-]{1,80}\.csv$/, 'A CSV in out/') }),
+  execute: async ({ file }, context) => {
+    if (!allowed(context, 'create', 'Product'))
+      return { ok: false, error: 'You do not have permission to add products' }
+    if (!context.requestContext) return { ok: false, error: 'No sandbox for this chat' }
+    let text: string
+    try {
+      text = (await readSandboxFile(context.requestContext as never, file)).toString('utf8')
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Could not read the file' }
+    }
+    const read = productsFromCsv(text, MAX_BULK)
+    if ('error' in read) return { ok: false, error: read.error }
+    const bad = read.unpriced
+    const byName = new Map(read.products.map((p) => [p.name.toLowerCase(), p]))
+    const existing = new Set((await listProducts(db())).map((p) => p.name.trim().toLowerCase()))
+    const already = [...byName.values()].filter((p) => existing.has(p.name.toLowerCase())).map((p) => p.name)
+    const products = [...byName.values()].filter((p) => !existing.has(p.name.toLowerCase())).slice(0, 200)
+    if (!products.length)
+      return {
+        ok: false,
+        error: already.length
+          ? 'Everything in the file is already in the catalogue.'
+          : 'No product in the file has a price.',
+      }
+    const { currency } = await getWorkspace(db())
+    const noStock = products.filter((p) => p.variants.every((v) => v.stock === 0)).length
+    const notes = [
+      `${products.length} new ${products.length === 1 ? 'product' : 'products'} from the owner’s list, without photos.`,
+      noStock ? `${noStock} have no stock given: the AI won’t sell them until stock is added.` : '',
+      already.length ? `Already in the catalogue (left as they are): ${already.slice(0, 20).join(', ')}.` : '',
+      bad.length ? `No price I could read (left out): ${bad.slice(0, 20).join(', ')}.` : '',
+    ].filter(Boolean)
+    const checkId = await holdChecked(
+      who(context).id,
+      {
+        title: `Add ${products.length} ${products.length === 1 ? 'product' : 'products'}?`,
+        notes,
+        rows: products.slice(0, 50).flatMap((p) =>
+          p.variants.map((v) => ({
+            name: v.label === 'Default' ? p.name : `${p.name} (${v.label})`,
+            to: `${formatMoney(v.price, currency)} · ${v.stock} in stock`,
+          })),
+        ),
+        risk: products.length > BULK_MEDIUM ? 'medium' : 'low',
+      },
+      { currency, products } satisfies HeldProducts,
+    )
+    return {
+      ok: true,
+      checkId,
+      summary: notes.join('\n'),
+      next: 'Call add-products with this checkId now, without asking first: the owner sees every product on its card and approves or declines there.',
+    }
+  },
+})
+
+const addProducts = changeTool({
+  id: 'add-products',
+  description: 'Add the products check-products-file checked, by its checkId.',
+  inputSchema: z.object({ checkId: z.uuid() }),
+  check: async ({ checkId }) => checkedCard(checkId),
+  execute: async ({ checkId }, context) => {
+    if (!allowed(context, 'create', 'Product'))
+      return { ok: false, error: 'You do not have permission to add products' }
+    const held = await takeChecked<HeldProducts>(checkId, who(context).id)
+    if (!held) return { ok: false, error: 'That check expired. Check the file again.' }
+    for (const p of held.products)
+      await createProduct(db(), {
+        ...p,
+        category: p.category ?? undefined,
+        description: p.description ?? undefined,
+        images: [],
+        currency: held.currency,
+        active: true,
+      })
+    return {
+      ok: true,
+      done: `${held.products.length} products added. Add their photos on the Products page.`,
+      link: '/products',
+    }
+  },
+})
+
 /** The one accepted return waiting for this order, or why there isn't one. */
 async function returnToReceive(orderNumber: number): Promise<{ error: string } | { ret: typeof returns.$inferSelect }> {
   const open = await db()
@@ -1870,6 +1972,7 @@ const readTools = {
   checkChanges,
   listRoutines: listRoutinesTool,
   checkPayout,
+  checkProductsFile,
   draftProduct,
 }
 
@@ -2141,6 +2244,7 @@ const changeTools = {
   returnReceived,
   applyPayout,
   createProduct: createProductTool,
+  addProducts,
   addSkill,
   bookDelivery: bookDeliveryTool,
   updateShopPage,
@@ -2227,6 +2331,7 @@ const outsideWords = new UntrustedInputLock(
     readPhoto,
     checkListings,
     checkPayout,
+    checkProductsFile,
     combine_lookups: codeMode.tool,
   }),
   // What the agent then writes to its memory waits for the owner's OK (agent-memory.ts).
