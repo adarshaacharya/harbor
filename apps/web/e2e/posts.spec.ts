@@ -210,3 +210,17 @@ test('a post can carry a video instead of photos', async ({ page }) => {
   expect(saved?.images).toEqual([])
   if (saved) await page.request.delete(`/api/posts/${saved.id}`)
 })
+
+test('a photo from an earlier post can be used again', async ({ page }) => {
+  await page.goto('/posts?tab=posts')
+  await page.getByRole('button', { name: 'New post' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Earlier' }).click()
+  await page
+    .getByRole('list', { name: 'Earlier photos' })
+    .getByRole('button', { name: 'Use this photo' })
+    .first()
+    .click()
+  await expect(sheet.getByRole('button', { name: 'Cover photo' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('earlier-photos.png') })
+})

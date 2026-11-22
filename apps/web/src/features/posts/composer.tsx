@@ -21,6 +21,7 @@ import {
   Film,
   Heart,
   ImagePlus,
+  Images,
   Loader2,
   MessageCircle,
   Package,
@@ -544,6 +545,9 @@ function Photos({
             Add
           </button>
         )}
+        {!video && images.length + uploading < MAX_POST_PHOTOS && (
+          <EarlierPhotos used={images} onPick={(src) => onImages([...images, src].slice(0, MAX_POST_PHOTOS))} />
+        )}
         {!video && !images.length && !uploading && (
           <button
             type="button"
@@ -596,6 +600,48 @@ function Photos({
         </div>
       )}
     </Section>
+  )
+}
+
+/** Photos from the shop's earlier posts, to use again without uploading them (Postiz's media library). */
+function EarlierPhotos({ used, onPick }: { used: string[]; onPick: (src: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const { data } = useQuery(postsQuery)
+  const photos = [...new Set((data?.posts ?? []).flatMap((p) => p.images))]
+    .filter((src) => !used.includes(src))
+    .slice(0, 30)
+  if (!photos.length) return null
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex size-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+        >
+          <Images className="size-5" />
+          Earlier
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 p-2">
+        <ul aria-label="Earlier photos" className="grid max-h-72 grid-cols-4 gap-1.5 overflow-y-auto">
+          {photos.map((src) => (
+            <li key={src}>
+              <button
+                type="button"
+                aria-label="Use this photo"
+                onClick={() => {
+                  onPick(src)
+                  setOpen(false)
+                }}
+                className="aspect-square w-full overflow-hidden rounded-md border hover:ring-2 hover:ring-ring"
+              >
+                <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   )
 }
 
