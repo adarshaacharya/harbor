@@ -8,12 +8,15 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "check:errors": "tsx --env-file-if-exists=../../.env checks/account-errors.ts"
+    "check:errors": "tsx --env-file-if-exists=../../.env checks/account-errors.ts",
+    "check:health": "tsx checks/whatsapp-health.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",
+    "@omni/http": "workspace:*",
     "@omni/log": "workspace:*",
     "@omni/shared": "workspace:*",
+    "effect": "^4.1.2",
     "imapflow": "2.2.11",
     "mailparser": "3.9.37",
     "nodemailer": "10.0.16",

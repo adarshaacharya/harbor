@@ -4,6 +4,7 @@ import {
   type EmailInboxPublic,
   type InboxItem,
   type MetaInboxPublic,
+  WHATSAPP_QUALITY,
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -495,9 +496,22 @@ function ChannelRow({
   const health: { tone: 'ok' | 'off' | 'error'; text: string } = metaAccount
     ? inbox.problem
       ? { tone: 'error', text: `Can’t send · ${inbox.problem}` }
-      : metaAccount.connected
-        ? { tone: 'ok', text: `Connected · token …${metaAccount.tokenHint} · ${lastMessage}` }
-        : { tone: 'error', text: 'No access token: replies cannot be sent' }
+      : metaAccount.health?.quality === 'RED' || metaAccount.health?.status === 'FLAGGED'
+        ? { tone: 'error', text: 'Low quality: WhatsApp may limit or block this number. Send fewer broadcasts.' }
+        : metaAccount.connected
+          ? {
+              tone: 'ok',
+              text: [
+                'Connected',
+                metaAccount.health && `quality ${WHATSAPP_QUALITY[metaAccount.health.quality]}`,
+                metaAccount.health?.dailyLimit && `${metaAccount.health.dailyLimit.toLocaleString()} new chats a day`,
+                `token …${metaAccount.tokenHint}`,
+                lastMessage,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            }
+          : { tone: 'error', text: 'No access token: replies cannot be sent' }
     : !email
       ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
       : !email.connected

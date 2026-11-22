@@ -510,12 +510,18 @@ importers:
       '@omni/env':
         specifier: workspace:*
         version: link:../env
+      '@omni/http':
+        specifier: workspace:*
+        version: link:../http
       '@omni/log':
         specifier: workspace:*
         version: link:../log
       '@omni/shared':
         specifier: workspace:*
         version: link:../shared
+      effect:
+        specifier: ^4.1.2
+        version: 4.1.2
       imapflow:
         specifier: 2.2.11
         version: 2.2.11

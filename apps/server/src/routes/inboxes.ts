@@ -23,11 +23,12 @@ type Stats = { chats30d: number; lastMessageAt: Date | string | null }
 /** Email passwords, access tokens and polling state stay on the server. */
 function publicConfig(row: typeof inboxes.$inferSelect): Record<string, unknown> {
   if ((META_CHANNELS as readonly string[]).includes(row.channel)) {
-    const { accessTokenEncrypted, tokenHint, businessAccountId } = row.config as MetaInboxConfig
+    const { accessTokenEncrypted, tokenHint, businessAccountId, health } = row.config as MetaInboxConfig
     return {
       connected: Boolean(accessTokenEncrypted),
       tokenHint: tokenHint ?? null,
       businessAccountId: businessAccountId ?? null,
+      health: health ?? null,
     } satisfies MetaInboxPublic
   }
   if (row.channel !== 'email') return row.config

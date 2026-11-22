@@ -2627,6 +2627,25 @@ export const connectMetaBody = z.object({
 export type ConnectMetaBody = z.infer<typeof connectMetaBody>
 
 /** What a WhatsApp, Messenger or Instagram inbox keeps in `inboxes.config`. The token never leaves the server. */
+/**
+ * A WhatsApp number's standing with Meta (Delyt's account health): the quality rating from how customers react to its
+ * messages, and how many customers it may start chats with a day. A falling rating comes before a limit or a block.
+ */
+export type WhatsAppHealth = {
+  /** GREEN, YELLOW or RED as Meta rates it; UNKNOWN when it hasn't yet. */
+  quality: 'GREEN' | 'YELLOW' | 'RED' | 'UNKNOWN'
+  /** Customers it may start chats with in a day; null when unlimited or not said. */
+  dailyLimit: number | null
+  /** Meta's status for the number, e.g. CONNECTED or FLAGGED. */
+  status: string | null
+}
+export const WHATSAPP_QUALITY: Record<WhatsAppHealth['quality'], string> = {
+  GREEN: 'High',
+  YELLOW: 'Medium',
+  RED: 'Low',
+  UNKNOWN: 'Not rated yet',
+}
+
 export type MetaInboxConfig = {
   accessTokenEncrypted?: string
   /** Last 4 characters, so the team can tell which token is saved. */
@@ -2637,6 +2656,8 @@ export type MetaInboxConfig = {
   disconnectedAt?: string
   /** Set when sending failed because the account can't send (expired token, missing permission); cleared on a send. */
   problem?: { message: string; at: string }
+  /** WhatsApp only: the number's standing when last read (a few times a day). */
+  health?: WhatsAppHealth & { checkedAt: string }
 }
 
 /** The parts the browser may see. */
@@ -2644,6 +2665,7 @@ export type MetaInboxPublic = {
   connected: boolean
   tokenHint: string | null
   businessAccountId: string | null
+  health: (WhatsAppHealth & { checkedAt: string }) | null
 }
 
 export const AGENT_STATUSES = ['online', 'away'] as const

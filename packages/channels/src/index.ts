@@ -18,4 +18,5 @@ export {
   type RemoteTemplate,
   type WhatsAppConfig,
 } from './whatsapp.ts'
+export { gotWorse, whatsappHealth } from './whatsapp-health.ts'
 export { createWidgetAdapter } from './widget.ts'

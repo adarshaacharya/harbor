@@ -69,6 +69,7 @@ import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines }
 import { sendRecoveredReplies, startTelegram } from './telegram.ts'
 import { testsAfterEdits } from './tests-after-edits.ts'
 import { cleanOldDeliveries, sendDelivery } from './webhooks.ts'
+import { checkWhatsAppHealth } from './whatsapp-health.ts'
 
 const databaseUrl = env.DATABASE_URL
 
@@ -192,6 +193,11 @@ const postStats = setInterval(
   () => void runAllPosts(db, 'stats').catch((err) => log.error('[posts]', err)),
   60 * 60_000,
 )
+// Each WhatsApp number's quality rating, a few times a day; the team hears when it drops.
+const whatsappCheck = setInterval(
+  () => void checkWhatsAppHealth(db).catch((err) => log.error('[whatsapp-health]', err)),
+  6 * 60 * 60_000,
+)
 // Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team. Then any
 // parcel past the shop's usual delivery time is marked late, once.
 const deliveryCheck = setInterval(
@@ -226,6 +232,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     clearInterval(deliveryCheck)
     clearInterval(postPublish)
     clearInterval(postStats)
+    clearInterval(whatsappCheck)
     // Replies already running (Telegram answers, routines) finish first; they may still need the queue.
     await stopAi()
     await boss.stop()
