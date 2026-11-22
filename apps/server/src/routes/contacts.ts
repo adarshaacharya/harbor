@@ -6,6 +6,7 @@ import {
   contactIdentities,
   contacts,
   conversations,
+  customerBalance,
   customerInsights,
   type Db,
   desc,
@@ -23,9 +24,11 @@ import {
   MergeError,
   mergeContacts,
   messages,
+  OrderError,
   or,
   orders,
   pastChats,
+  receiveFromCustomer,
   recomputeInsights,
   requireShopId,
   segmentFilter,
@@ -234,6 +237,22 @@ export function contactRoutes({ db }: { db: Db }) {
       },
     } satisfies ContactList)
   })
+
+  // What a customer owes across their orders (a khata), and recording money they paid toward it.
+  app.get('/:id/balance', can('read', 'Order'), async (c) => c.json(await customerBalance(db, c.req.param('id'))))
+  app.post(
+    '/:id/payment',
+    can('update', 'Order'),
+    zValidator('json', z.object({ amount: z.number().positive().max(100_000_000) })),
+    async (c) => {
+      try {
+        return c.json(await receiveFromCustomer(db, c.req.param('id'), c.req.valid('json').amount, c.get('user')))
+      } catch (err) {
+        if (err instanceof OrderError) return c.json({ error: err.message }, 400)
+        throw err
+      }
+    },
+  )
 
   // Customers who look like the same person (same phone or email), to merge.
   app.get('/duplicates', can('update', 'Contact'), async (c) => c.json(await duplicateContacts(db)))

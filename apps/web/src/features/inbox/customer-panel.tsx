@@ -1,4 +1,4 @@
-import { type CustomerProfile, type UpdateContactBody, updateContactBody } from '@omni/shared'
+import { type CustomerProfile, formatMoney, type UpdateContactBody, updateContactBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, Brain, Lock, Pencil } from 'lucide-react'
 import { useState } from 'react'
@@ -8,8 +8,10 @@ import { submitWith, useAppForm } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { blockContact, contactQuery, updateContact } from '@/lib/api'
+import { useAbility } from '@/hooks/use-ability'
+import { blockContact, contactQuery, customerBalanceQuery, receiveFromCustomer, updateContact } from '@/lib/api'
 import { BuyingSummary, StageBadges } from '../customers/insights-card'
 import { ContactAvatar, channelMeta } from './channel'
 
@@ -110,6 +112,7 @@ function ProfileView({
       )}
 
       <BuyingSummary contactId={profile.id} />
+      <Balance contactId={profile.id} />
 
       {!withHeader && (
         <div className="-mb-3 flex items-center justify-between">
@@ -148,6 +151,58 @@ function ProfileView({
       </p>
       <BlockButton profile={profile} />
     </div>
+  )
+}
+
+/**
+ * What the customer owes across their orders (a khata), and recording money they paid toward it, which settles
+ * their oldest orders first. Hidden when they owe nothing.
+ */
+function Balance({ contactId }: { contactId: string }) {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(customerBalanceQuery(contactId))
+  const canRecord = useAbility().can('update', 'Order')
+  const [amount, setAmount] = useState('')
+  const receive = useMutation({
+    mutationFn: () => receiveFromCustomer(contactId, Number(amount)),
+    onSuccess: (after) => {
+      setAmount('')
+      queryClient.setQueryData(customerBalanceQuery(contactId).queryKey, after)
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      toast.success(`Recorded on order${after.settled.length > 1 ? 's' : ''} #${after.settled.join(', #')}`)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data || data.owed <= 0 || !data.currency) return null
+  const money = (n: number) => formatMoney(n, data.currency ?? 'USD')
+  return (
+    <section aria-label="Owes" className="flex flex-col gap-2 rounded-lg border px-3 py-2.5 text-[13px]">
+      <div className="flex items-baseline gap-2">
+        <span className="font-medium text-foreground">Owes {money(data.owed)}</span>
+        <span className="text-xs text-muted-foreground">{data.orders.map((o) => `#${o.number}`).join(', ')}</span>
+      </div>
+      {canRecord && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (Number(amount) > 0) receive.mutate()
+          }}
+        >
+          <Input
+            aria-label="Amount received"
+            inputMode="decimal"
+            placeholder="Amount received"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
+            className="h-8"
+          />
+          <Button type="submit" size="sm" variant="outline" disabled={!(Number(amount) > 0) || receive.isPending}>
+            Record
+          </Button>
+        </form>
+      )}
+    </section>
   )
 }
 

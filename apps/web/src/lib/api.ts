@@ -1797,6 +1797,26 @@ export const duplicatesQuery = queryOptions({
 export const mergeContact = (id: string, into: string) =>
   request<CustomerProfile>(`/contacts/${id}/merge`, { method: 'POST', body: JSON.stringify({ into }) })
 
+export type CustomerBalance = {
+  owed: number
+  currency: string | null
+  orders: { id: string; number: number; due: number }[]
+}
+
+/** What a customer owes across their orders. */
+export const customerBalanceQuery = (contactId: string) =>
+  queryOptions({
+    queryKey: ['contacts', contactId, 'balance'],
+    queryFn: () => request<CustomerBalance>(`/contacts/${contactId}/balance`),
+  })
+
+/** Money a customer paid toward what they owe; it settles their oldest orders first. */
+export const receiveFromCustomer = (contactId: string, amount: number) =>
+  request<CustomerBalance & { settled: number[] }>(`/contacts/${contactId}/payment`, {
+    method: 'POST',
+    body: JSON.stringify({ amount }),
+  })
+
 /** A customer's message in English; translated once, then kept on the message. */
 export const translateMessage = (messageId: string) =>
   request<{ text: string }>(`/messages/${messageId}/translate`, { method: 'POST' })
