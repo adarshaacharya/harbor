@@ -64,6 +64,7 @@ import { type Adapters, processInboundEvent } from './inbound.ts'
 import { startInsights } from './insights.ts'
 import { startLogCleanup } from './log-cleanup.ts'
 import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
+import { checkQuietChannels } from './quiet-channels.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { sendRecoveredReplies, startTelegram } from './telegram.ts'
@@ -198,6 +199,11 @@ const whatsappCheck = setInterval(
   () => void checkWhatsAppHealth(db).catch((err) => log.error('[whatsapp-health]', err)),
   6 * 60 * 60_000,
 )
+// A channel that usually gets messages and has gone silent (expired token, a stopped webhook): checked hourly.
+const quietCheck = setInterval(
+  () => void checkQuietChannels(db).catch((err) => log.error('[quiet-channels]', err)),
+  60 * 60_000,
+)
 // Parcels booked with a courier from the app: delivered ones are marked delivered, returns tell the team. Then any
 // parcel past the shop's usual delivery time is marked late, once.
 const deliveryCheck = setInterval(
@@ -233,6 +239,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     clearInterval(postPublish)
     clearInterval(postStats)
     clearInterval(whatsappCheck)
+    clearInterval(quietCheck)
     // Replies already running (Telegram answers, routines) finish first; they may still need the queue.
     await stopAi()
     await boss.stop()
