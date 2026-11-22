@@ -39,6 +39,7 @@ import {
   undoMemoryTidy,
   writeAgentMemory,
 } from './agent-memory.ts'
+import { architectAgent, buildable } from './agents/architect.ts'
 import { ownerWords } from './agents/owner-words.ts'
 import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
@@ -305,6 +306,7 @@ export function getMastra(): Mastra {
         decisions: decisionsAgent,
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
+        architect: architectAgent,
         documentReader: documentReaderAgent,
         photoTranscriber: photoTranscriberAgent,
         productPhotoReader: productPhotoReaderAgent,
@@ -1381,6 +1383,17 @@ export async function streamTestReply(history: ChatTurn[]) {
   requestContext.set('chat', checkChat(history))
   const stream = await getMastra().getAgentById('sales-draft').stream(history, { requestContext })
   return { stream, photos }
+}
+
+/**
+ * The Agent Architect building one agent the owner made, streamed. It reads the draft itself each turn, so it gets
+ * the chat's words only; undefined when that agent can't be built here (a built-in one, or none).
+ */
+export async function streamArchitect(agentKey: string, history: ChatTurn[]) {
+  if (!(await buildable(agentKey))) return undefined
+  const requestContext = new RequestContext<{ buildingAgent: string }>()
+  requestContext.set('buildingAgent', agentKey)
+  return getMastra().getAgentById('agent-architect').stream(history, { requestContext })
 }
 
 /** An agent's memory for its Memory tab, read and changed through Mastra inside the current shop. */

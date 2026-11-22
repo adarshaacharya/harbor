@@ -829,6 +829,8 @@ export const agents = pgTable(
     cheapModel: text('cheap_model'),
     /** USD a month for this agent's AI calls; empty means only the shop's limit applies. */
     monthlyLimit: doublePrecision('monthly_limit'),
+    /** The owner's chat with the Agent Architect that built it (AI SDK UI messages), to pick up where they left off. */
+    builderChat: jsonb('builder_chat').$type<unknown[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

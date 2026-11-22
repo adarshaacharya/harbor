@@ -22,6 +22,7 @@ import {
   silentWav,
   stopAssistantJob,
   stopShopAssistantChat,
+  streamArchitect,
   streamShopAssistantChat,
   streamTestReply,
   teammateTaskEvents,
@@ -45,6 +46,7 @@ import {
   canRunJobs,
   clearAiLimitCache,
   clearAiSettingsCache,
+  createAgent,
   type Db,
   decryptSecret,
   desc,
@@ -52,6 +54,7 @@ import {
   encryptSecret,
   eq,
   getAgent,
+  getAgents,
   getAiSettings,
   messages,
   onOneKey,
@@ -986,6 +989,40 @@ export function aiRoutes({ db }: { db: Db }) {
     const found = await findAppChat(user.id, c.req.param('id'))
     if (found) await forgetAssistantChat({ userId: user.id, agentKey: found.agentKey, chat: found.chatId })
     return c.body(null, 204)
+  })
+
+  // The Agent Architect: start a draft from the owner's words, read its builder chat, and build by chatting.
+  app.post(
+    '/architect',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ kind: z.enum(['customer', 'owner']) })),
+    async (c) => {
+      const row = await createAgent(db, {
+        name: 'New agent',
+        job: '',
+        instructions: '',
+        kind: c.req.valid('json').kind,
+        topics: '',
+        // It looks things up until the Architect gives it what its job needs.
+        ...(c.req.valid('json').kind === 'customer' ? { toolGroups: ['products', 'order-lookup'] as const } : {}),
+      })
+      return c.json({ id: row.key }, 201)
+    },
+  )
+  app.get('/architect/:key', can('update', 'Workspace'), async (c) => {
+    const row = (await getAgents(db)).find((a) => a.key === c.req.param('key') && !a.builtIn)
+    if (!row) return c.notFound()
+    return c.json({ messages: row.builderChat })
+  })
+  app.post('/architect/:key/stream', can('update', 'Workspace'), zValidator('json', uiChatBody), async (c) => {
+    const key = c.req.param('key')
+    const messages = c.req.valid('json').messages as UIMessage[]
+    const stream = await streamArchitect(key, turnsFrom(messages))
+    if (!stream) return c.json({ error: 'Only an agent you made can be built here' }, 404)
+    return uiStream(messages, stream, undefined, async (all) => {
+      // The last 60 messages are enough to pick up where they left off.
+      await saveAgent(db, key, { builderChat: all.slice(-60) })
+    })
   })
 
   app.post('/playground/stream', can('update', 'Workspace'), zValidator('json', uiChatBody), async (c) => {

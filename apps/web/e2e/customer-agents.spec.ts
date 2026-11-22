@@ -12,7 +12,9 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
     await page.request.delete(`/api/agents/${a.id}`)
   }
   await page.goto('/agents')
-  await page.getByRole('button', { name: 'New agent' }).click()
+  // New agent opens the Architect's start screen; the form is one click away.
+  await page.getByRole('link', { name: 'New agent' }).click()
+  await page.getByRole('button', { name: 'Fill in a form instead' }).click()
   await page.getByRole('radio', { name: /Talks to customers/ }).check()
   await page.getByLabel('Name').fill('Order tracking')
   await page.getByLabel('What it does').fill('Tells customers where their order is')

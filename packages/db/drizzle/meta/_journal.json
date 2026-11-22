@@ -1373,6 +1373,13 @@
       "when": 1795354551781,
       "tag": "0195_shiny_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1795369749802,
+      "tag": "0196_bouncy_killmonger",
+      "breakpoints": true
     }
   ]
 }

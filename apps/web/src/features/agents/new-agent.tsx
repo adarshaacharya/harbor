@@ -1,6 +1,6 @@
 import { newAgentForm } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { submitWith, useAppForm } from '@/components/form'
@@ -16,21 +16,15 @@ import {
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { agentsQuery, createAgent } from '@/lib/api'
 
-/** "+ New agent": one that talks to customers about its topics, or a helper that works for the team. */
+/** "+ New agent": opens the start screen, where the owner describes it and the Agent Architect builds it. */
 export function NewAgentButton() {
-  const [open, setOpen] = useState(false)
   return (
-    <>
-      <Button size="sm" onClick={() => setOpen(true)}>
+    <Button size="sm" asChild>
+      <Link to="/agents/new">
         <Plus data-icon="inline-start" />
         New agent
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-          {open && <NewAgentForm onDone={() => setOpen(false)} />}
-        </DialogContent>
-      </Dialog>
-    </>
+      </Link>
+    </Button>
   )
 }
 
@@ -57,7 +51,7 @@ const COPY: Record<Kind, { name: string; job: string; how: string; description: 
   },
 }
 
-function NewAgentForm({ onDone }: { onDone: () => void }) {
+export function NewAgentForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useMutation({

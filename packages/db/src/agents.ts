@@ -198,7 +198,22 @@ export async function getAgentCached(db: Db, key: AgentId) {
 export async function saveAgent(
   db: Db,
   key: AgentId,
-  values: Partial<Pick<AgentRow, 'name' | 'job' | 'instructions' | 'model' | 'cheapModel' | 'monthlyLimit'>>,
+  values: Partial<
+    Pick<
+      AgentRow,
+      | 'name'
+      | 'job'
+      | 'instructions'
+      | 'model'
+      | 'cheapModel'
+      | 'monthlyLimit'
+      | 'topics'
+      | 'status'
+      | 'toolGroups'
+      | 'testers'
+      | 'builderChat'
+    >
+  >,
 ) {
   await getAgents(db)
   await db

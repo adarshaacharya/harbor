@@ -28,6 +28,7 @@ import { Route as AuthenticatedInboxRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenticated/agents/index'
 import { Route as AuthenticatedAgentsAgentIdRouteImport } from './routes/_authenticated/agents/$agentId'
+import { Route as AuthenticatedAgentsNewRouteImport } from './routes/_authenticated/agents/new'
 import { Route as AuthenticatedAiDayIndexRouteImport } from './routes/_authenticated/ai-day/index'
 import { Route as AuthenticatedApproveApprovalIdRouteImport } from './routes/_authenticated/approve/$approvalId'
 import { Route as AuthenticatedAssistantIndexRouteImport } from './routes/_authenticated/assistant/index'
@@ -82,6 +83,7 @@ import { Route as AuthenticatedSkillsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks/index'
 import { Route as AuthenticatedTodayIndexRouteImport } from './routes/_authenticated/today/index'
 import { Route as AuthenticatedTrainIndexRouteImport } from './routes/_authenticated/train/index'
+import { Route as AuthenticatedAgentsAgentIdBuildRouteImport } from './routes/_authenticated/agents/$agentId_.build'
 import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './routes/_authenticated/settings/connectors/index'
 import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
 import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes/_authenticated/settings/connectors/new'
@@ -190,6 +192,11 @@ const AuthenticatedAgentsAgentIdRoute =
     path: '/agents/$agentId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAgentsNewRoute = AuthenticatedAgentsNewRouteImport.update({
+  id: '/agents/new',
+  path: '/agents/new',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAiDayIndexRoute = AuthenticatedAiDayIndexRouteImport.update({
   id: '/ai-day/',
   path: '/ai-day/',
@@ -506,6 +513,12 @@ const AuthenticatedTrainIndexRoute = AuthenticatedTrainIndexRouteImport.update({
   path: '/train/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAgentsAgentIdBuildRoute =
+  AuthenticatedAgentsAgentIdBuildRouteImport.update({
+    id: '/agents/$agentId_/build',
+    path: '/agents/$agentId/build',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsConnectorsIndexRoute =
   AuthenticatedSettingsConnectorsIndexRouteImport.update({
     id: '/connectors/',
@@ -585,6 +598,7 @@ export interface FileRoutesByFullPath {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
+  '/agents/new': typeof AuthenticatedAgentsNewRoute
   '/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
   '/assistant/$chatId': typeof AuthenticatedAssistantChatIdRoute
   '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
@@ -640,6 +654,7 @@ export interface FileRoutesByFullPath {
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/today/': typeof AuthenticatedTodayIndexRoute
   '/train/': typeof AuthenticatedTrainIndexRoute
+  '/agents/$agentId/build': typeof AuthenticatedAgentsAgentIdBuildRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -667,6 +682,7 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
+  '/agents/new': typeof AuthenticatedAgentsNewRoute
   '/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
   '/assistant/$chatId': typeof AuthenticatedAssistantChatIdRoute
   '/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
@@ -722,6 +738,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/today': typeof AuthenticatedTodayIndexRoute
   '/train': typeof AuthenticatedTrainIndexRoute
+  '/agents/$agentId/build': typeof AuthenticatedAgentsAgentIdBuildRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -753,6 +770,7 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/agents/$agentId': typeof AuthenticatedAgentsAgentIdRoute
+  '/_authenticated/agents/new': typeof AuthenticatedAgentsNewRoute
   '/_authenticated/approve/$approvalId': typeof AuthenticatedApproveApprovalIdRoute
   '/_authenticated/assistant/$chatId': typeof AuthenticatedAssistantChatIdRoute
   '/_authenticated/autopilot/$': typeof AuthenticatedAutopilotSplatRoute
@@ -808,6 +826,7 @@ export interface FileRoutesById {
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/_authenticated/today/': typeof AuthenticatedTodayIndexRoute
   '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
+  '/_authenticated/agents/$agentId_/build': typeof AuthenticatedAgentsAgentIdBuildRoute
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/_authenticated/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -839,6 +858,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/agents/$agentId'
+    | '/agents/new'
     | '/approve/$approvalId'
     | '/assistant/$chatId'
     | '/autopilot/$'
@@ -894,6 +914,7 @@ export interface FileRouteTypes {
     | '/tasks/'
     | '/today/'
     | '/train/'
+    | '/agents/$agentId/build'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
@@ -921,6 +942,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/agents/$agentId'
+    | '/agents/new'
     | '/approve/$approvalId'
     | '/assistant/$chatId'
     | '/autopilot/$'
@@ -976,6 +998,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/today'
     | '/train'
+    | '/agents/$agentId/build'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
@@ -1006,6 +1029,7 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/'
     | '/_authenticated/agents/$agentId'
+    | '/_authenticated/agents/new'
     | '/_authenticated/approve/$approvalId'
     | '/_authenticated/assistant/$chatId'
     | '/_authenticated/autopilot/$'
@@ -1061,6 +1085,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tasks/'
     | '/_authenticated/today/'
     | '/_authenticated/train/'
+    | '/_authenticated/agents/$agentId_/build'
     | '/_authenticated/settings/connectors/$connectorId'
     | '/_authenticated/settings/connectors/new'
     | '/_authenticated/settings/connectors/sheet'
@@ -1223,6 +1248,13 @@ declare module '@tanstack/react-router' {
       path: '/agents/$agentId'
       fullPath: '/agents/$agentId'
       preLoaderRoute: typeof AuthenticatedAgentsAgentIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agents/new': {
+      id: '/_authenticated/agents/new'
+      path: '/agents/new'
+      fullPath: '/agents/new'
+      preLoaderRoute: typeof AuthenticatedAgentsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ai-day/': {
@@ -1603,6 +1635,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrainIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/agents/$agentId_/build': {
+      id: '/_authenticated/agents/$agentId_/build'
+      path: '/agents/$agentId/build'
+      fullPath: '/agents/$agentId/build'
+      preLoaderRoute: typeof AuthenticatedAgentsAgentIdBuildRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/connectors/': {
       id: '/_authenticated/settings/connectors/'
       path: '/connectors'
@@ -1792,6 +1831,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAgentsAgentIdRoute: typeof AuthenticatedAgentsAgentIdRoute
+  AuthenticatedAgentsNewRoute: typeof AuthenticatedAgentsNewRoute
   AuthenticatedApproveApprovalIdRoute: typeof AuthenticatedApproveApprovalIdRoute
   AuthenticatedAssistantChatIdRoute: typeof AuthenticatedAssistantChatIdRoute
   AuthenticatedAutopilotSplatRoute: typeof AuthenticatedAutopilotSplatRoute
@@ -1818,6 +1858,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
   AuthenticatedTodayIndexRoute: typeof AuthenticatedTodayIndexRoute
   AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
+  AuthenticatedAgentsAgentIdBuildRoute: typeof AuthenticatedAgentsAgentIdBuildRoute
   AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
@@ -1827,6 +1868,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAgentsAgentIdRoute: AuthenticatedAgentsAgentIdRoute,
+  AuthenticatedAgentsNewRoute: AuthenticatedAgentsNewRoute,
   AuthenticatedApproveApprovalIdRoute: AuthenticatedApproveApprovalIdRoute,
   AuthenticatedAssistantChatIdRoute: AuthenticatedAssistantChatIdRoute,
   AuthenticatedAutopilotSplatRoute: AuthenticatedAutopilotSplatRoute,
@@ -1853,6 +1895,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
   AuthenticatedTodayIndexRoute: AuthenticatedTodayIndexRoute,
   AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
+  AuthenticatedAgentsAgentIdBuildRoute: AuthenticatedAgentsAgentIdBuildRoute,
   AuthenticatedAgentsAgentIdEventsNewRoute:
     AuthenticatedAgentsAgentIdEventsNewRoute,
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute:

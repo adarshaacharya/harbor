@@ -1512,6 +1512,16 @@ export const importProducts = (body: ImportProductsBody) =>
   })
 
 /** The Agents page: each agent's status, last 7 days and cost this month. */
+/** Starts a draft agent for the Agent Architect to build. */
+export const startAgentBuild = (kind: 'customer' | 'owner') =>
+  request<{ id: string }>('/ai/architect', { method: 'POST', body: JSON.stringify({ kind }) })
+/** The owner's chat with the Architect for one agent, to pick up where they left off. */
+export const builderChatQuery = (key: string) =>
+  queryOptions({
+    queryKey: ['agents', key, 'builder'],
+    queryFn: () => request<{ messages: UIMessage[] }>(`/ai/architect/${key}`),
+    staleTime: Number.POSITIVE_INFINITY,
+  })
 export const agentsQuery = queryOptions({
   queryKey: ['agents'],
   queryFn: () => request<AgentSummary[]>('/agents'),
