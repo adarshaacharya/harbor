@@ -2905,6 +2905,9 @@ export type PlaybookVersion = {
   source: 'user' | 'ai'
   createdAt: string
   runs: number
+  /** Of those chats, how many bought within a week of it, and how many went to a person within a day (Gorgias's per-skill numbers). */
+  bought: number
+  handedOver: number
   current: boolean
 }
 

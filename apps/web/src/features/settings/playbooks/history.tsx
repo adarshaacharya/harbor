@@ -70,7 +70,15 @@ export function SkillHistory({
                   </span>
                 </button>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {v.runs ? `followed ${v.runs}×` : ''}
+                  {v.runs
+                    ? [
+                        `followed ${v.runs}×`,
+                        v.bought ? `${v.bought} bought` : '',
+                        v.handedOver ? `${v.handedOver} to a person` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : ''}
                 </span>
                 {canEdit && !v.current && (
                   <Button size="xs" variant="ghost" disabled={restore.isPending} onClick={() => restore.mutate(v)}>

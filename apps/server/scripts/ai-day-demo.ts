@@ -10,8 +10,10 @@
 
 import {
   aiActivity,
+  and,
   approvals,
   asActor,
+  asc,
   bookings,
   contacts,
   conversations,
@@ -26,10 +28,13 @@ import {
   missedSearches,
   orderEvents,
   orders,
+  playbookRuns,
+  playbooks,
   priceSuggestions,
   products,
   productVariants,
   reviews,
+  revisions,
   routineRuns,
   routines,
   sql,
@@ -85,10 +90,14 @@ const SAMPLE_MISSED = [
 /** The sample customer topics, by title. */
 const SAMPLE_THEMES = ['Delivery outside the valley', 'Discounts for more than one']
 
+/** The sample skill's name; its versions and uses go with it. */
+const SAMPLE_SKILL = `Matching dupatta (${MARK})`
+
 /** The sample test chat's name; its runs go with it. */
 const SAMPLE_TEST = `Delivery to Pokhara (${MARK})`
 
 async function clear() {
+  await db.delete(playbooks).where(eq(playbooks.name, SAMPLE_SKILL))
   await db.delete(testChats).where(eq(testChats.name, SAMPLE_TEST))
   await db.delete(missedSearches).where(
     inArray(
@@ -202,6 +211,37 @@ await inShop(shopId, async () => {
     { who: 'customer', text: 'Yes please, I’ll pay by eSewa', at: ago(236) },
   ])
   const sold = await order(anish, 'Anish Shrestha', 2450, 'confirmed', ago(235))
+  // A skill changed once, which the AI followed in Anish's chat before he bought: its history shows how each version did.
+  const [skill] = await db
+    .insert(playbooks)
+    .values({
+      name: SAMPLE_SKILL,
+      trigger: 'A customer is about to order a kurta set',
+      instructions: 'Mention the matching dupatta once.',
+      agents: ['sales'],
+      // Off, so the sample never changes how the shop's AI answers.
+      enabled: false,
+    })
+    .returning({ id: playbooks.id })
+  if (skill) {
+    await db
+      .update(playbooks)
+      .set({ instructions: 'Mention the matching dupatta once, with its price from the catalogue.' })
+      .where(eq(playbooks.id, skill.id))
+    const versions = await db
+      .select({ id: revisions.id })
+      .from(revisions)
+      .where(and(eq(revisions.itemId, skill.id), eq(revisions.kind, 'skill')))
+      .orderBy(asc(revisions.version))
+    for (const [i, v] of versions.entries())
+      await db
+        .update(revisions)
+        .set({ createdAt: daysAgo(versions.length - i) })
+        .where(eq(revisions.id, v.id))
+    await db
+      .insert(playbookRuns)
+      .values({ playbookId: skill.id, conversationId: anish.conversationId, createdAt: ago(237) })
+  }
   await db.insert(aiActivity).values([
     { conversationId: anish.conversationId, kind: 'replied', summary: 'Said L is in stock', createdAt: ago(239) },
     {
