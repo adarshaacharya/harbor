@@ -242,6 +242,12 @@ export function createMetaMessagingAdapter(
       return { externalId: body.id ?? '' }
     },
 
+    async hideComment({ commentId, hidden }) {
+      // Instagram takes `hide`, a Facebook Page comment `is_hidden`.
+      const field = channel === 'instagram' ? 'hide' : 'is_hidden'
+      await graph(`${commentId}?${field}=${hidden}`, { method: 'POST' })
+    },
+
     async listPosts(accountId, limit) {
       if (channel === 'instagram') {
         const { data = [] } = await graph<{

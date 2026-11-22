@@ -1141,6 +1141,11 @@ export const socialComments = pgTable(
     dmStatus: text('dm_status').$type<'sent' | 'failed' | 'skipped' | 'held' | 'team'>().notNull(),
     dmError: text('dm_error'),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    /** A teammate hid it on Instagram or Facebook (spam, a rude comment). */
+    hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+    /** A teammate's public reply under it, and when. */
+    reply: text('reply'),
+    repliedAt: timestamp('replied_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

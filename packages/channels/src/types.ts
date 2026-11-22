@@ -168,6 +168,8 @@ export interface ChannelAdapter {
   }>
   /** A public answer under the comment, e.g. "Sent you a DM". */
   replyToComment?(message: { commentId: string; text: string }): Promise<{ externalId: string }>
+  /** Hides a comment from everyone but its writer and their friends (Meta's hide), or shows it again. */
+  hideComment?(message: { commentId: string; hidden: boolean }): Promise<void>
   /** The account's latest posts, for choosing which post a rule watches. */
   listPosts?(accountId: string, limit: number): Promise<SocialPost[]>
   /** Channels that hold inbound files until we fetch them. */

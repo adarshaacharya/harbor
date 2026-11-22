@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { CHANNEL_ICON, CHANNEL_TINT } from './composer'
 
-export const POST_TABS = ['calendar', 'posts', 'insights', 'accounts'] as const
+export const POST_TABS = ['calendar', 'posts', 'comments', 'insights', 'accounts'] as const
 export type PostTab = (typeof POST_TABS)[number]
 export const POST_FILTERS = ['upcoming', 'approval', 'drafts', 'posted', 'failed'] as const
 export type PostFilter = (typeof POST_FILTERS)[number]

@@ -88,10 +88,61 @@ export function commentRoutes({ db }: { db: Db }) {
           dmStatus: s.dmStatus,
           dmError: s.dmError,
           conversationId: s.conversationId,
+          hidden: Boolean(s.hiddenAt),
+          reply: s.reply,
           createdAt: s.createdAt.toISOString(),
         }),
       ),
     )
+  })
+
+  /** The comment and the Meta adapter for its account, or why it can't be acted on. */
+  const onMeta = async (id: string) => {
+    const [comment] = await db.select().from(socialComments).where(eq(socialComments.id, id))
+    if (!comment) return { error: 'Comment not found' } as const
+    const credentials = await metaCredentials(db, comment.channel)
+    const adapter = credentials && metaAdapter(comment.channel, credentials)
+    if (!adapter?.replyToComment || !adapter.hideComment) return { error: 'Connect this channel first' } as const
+    return { comment, adapter } as const
+  }
+
+  // A teammate's public reply under a comment, posted as the Page or account.
+  app.post(
+    '/:id/reply',
+    can('create', 'Message'),
+    zValidator('json', z.object({ text: z.string().trim().min(1).max(2000) })),
+    async (c) => {
+      const found = await onMeta(c.req.param('id'))
+      if ('error' in found) return c.json({ error: found.error }, 400)
+      const { text } = c.req.valid('json')
+      try {
+        await found.adapter.replyToComment?.({ commentId: found.comment.commentId, text })
+      } catch (err) {
+        return c.json({ error: err instanceof Error ? err.message : 'Meta didn’t take the reply' }, 502)
+      }
+      await db
+        .update(socialComments)
+        .set({ reply: text, repliedAt: new Date() })
+        .where(eq(socialComments.id, found.comment.id))
+      return c.json({ ok: true })
+    },
+  )
+
+  // Hide a comment (spam, rude) or show it again; Meta keeps it visible to its writer.
+  app.post('/:id/hide', can('create', 'Message'), zValidator('json', z.object({ hidden: z.boolean() })), async (c) => {
+    const found = await onMeta(c.req.param('id'))
+    if ('error' in found) return c.json({ error: found.error }, 400)
+    const { hidden } = c.req.valid('json')
+    try {
+      await found.adapter.hideComment?.({ commentId: found.comment.commentId, hidden })
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Meta didn’t hide it' }, 502)
+    }
+    await db
+      .update(socialComments)
+      .set({ hiddenAt: hidden ? new Date() : null })
+      .where(eq(socialComments.id, found.comment.id))
+    return c.json({ ok: true })
   })
 
   // Recent posts of a connected account, so a rule can watch one post. Empty until the account has an inbox.

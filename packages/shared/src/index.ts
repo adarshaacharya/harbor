@@ -2809,6 +2809,9 @@ export type SocialCommentItem = {
   dmStatus: 'sent' | 'failed' | 'skipped' | 'held' | 'team'
   dmError: string | null
   conversationId: string | null
+  hidden: boolean
+  /** A teammate's public reply under it. */
+  reply: string | null
   createdAt: string
 }
 

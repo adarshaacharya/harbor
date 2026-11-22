@@ -11,6 +11,7 @@ import { postsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { PostAccounts } from './accounts'
 import { PostCalendar } from './calendar'
+import { PostComments } from './comments'
 import { PostComposer } from './composer'
 import { PostInsightsView } from './insights'
 import { defaultFilter, PostsList } from './list'
@@ -19,13 +20,14 @@ import { Empty, type PostTab } from './parts'
 const TABS: { key: PostTab; label: string }[] = [
   { key: 'calendar', label: 'Calendar' },
   { key: 'posts', label: 'Posts' },
+  { key: 'comments', label: 'Comments' },
   { key: 'insights', label: 'Insights' },
   { key: 'accounts', label: 'Accounts' },
 ]
 
 /**
- * Posting for the shop's Facebook Page, Instagram and Telegram channels, in four tabs: a calendar to plan and move
- * posts, every post by what it needs, how they did, and the accounts they go to. The AI's posts wait for the owner's
+ * Posting for the shop's Facebook Page, Instagram and Telegram channels, in five tabs: a calendar to plan and move
+ * posts, every post by what it needs, comments to answer or hide, how they did, and the accounts they go to. The AI's posts wait for the owner's
  * OK; the composer opens over any tab.
  */
 export function Posts() {
@@ -104,6 +106,8 @@ export function Posts() {
             </Button>
           }
         />
+      ) : tab === 'comments' ? (
+        <PostComments />
       ) : tab === 'insights' ? (
         <PostInsightsView
           range={search.range ?? '7d'}

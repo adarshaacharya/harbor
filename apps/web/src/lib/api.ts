@@ -956,6 +956,13 @@ export const commentRulesQuery = queryOptions({
   queryFn: () => request<CommentRule[]>('/comments/rules'),
 })
 
+/** A teammate's public reply under a comment, posted as the Page or account. */
+export const replyToComment = (id: string, text: string) =>
+  request<{ ok: true }>(`/comments/${id}/reply`, { method: 'POST', body: JSON.stringify({ text }) })
+
+export const hideComment = (id: string, hidden: boolean) =>
+  request<{ ok: true }>(`/comments/${id}/hide`, { method: 'POST', body: JSON.stringify({ hidden }) })
+
 export const recentCommentsQuery = queryOptions({
   queryKey: ['comments'],
   queryFn: () => request<SocialCommentItem[]>('/comments'),
