@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test'
 
-/** The Klaviyo-style flows a shop can add from Routines: reorder reminders and winning back past customers. */
+/**
+ * The Klaviyo-style flows a shop can add from Routines (reorder reminders, winning back past customers), each saying
+ * what it can do: only report, ask first, or message customers.
+ */
 test('reorder and win-back routines are ready to add', async ({ page }) => {
   await page.goto('/routines?tab=templates')
   await expect(page.getByText('Reorder reminders')).toBeVisible()
   await expect(page.getByText('Win back past customers')).toBeVisible()
+  // Each says what it can do before it's turned on.
+  const reorder = page.getByRole('article').filter({ hasText: 'Reorder reminders' })
+  await expect(reorder).toContainText('Messages customers')
+  const report = page.getByRole('article').filter({ hasText: 'Weekly sales report' }).first()
+  await expect(report).toContainText('Only reports')
   await page.screenshot({ path: test.info().outputPath('routine-templates.png'), fullPage: true })
 })

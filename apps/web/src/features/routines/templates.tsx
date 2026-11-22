@@ -1,4 +1,4 @@
-import { describeTrigger, ROUTINE_TOOLSETS, type RoutineTemplate } from '@omni/shared'
+import { describeTrigger, ROUTINE_MODES, ROUTINE_TOOLSETS, type RoutineTemplate, routineMode } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, X } from 'lucide-react'
 import { useState } from 'react'
@@ -137,7 +137,9 @@ export function TemplateGallery({
         </button>
         <p className="line-clamp-2 text-pretty text-muted-foreground">{t.description}</p>
       </div>
-      <p className="mt-auto text-xs text-faint-foreground">{describeTrigger(t.trigger)}</p>
+      <p className="mt-auto text-xs text-faint-foreground">
+        {describeTrigger(t.trigger)} · {ROUTINE_MODES[routineMode(t)]}
+      </p>
     </article>
   )
 

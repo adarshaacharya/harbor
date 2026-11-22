@@ -3730,6 +3730,22 @@ export const ROUTINE_TOOLSETS = {
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 
+/**
+ * What a routine can do, in one word the owner reads before turning it on (Triple Whale's agent modes): it only
+ * reports, it asks the owner before acting, or it messages customers. Worked out from what it may use, never set.
+ */
+export const ROUTINE_MODES = {
+  reports: 'Only reports',
+  asks: 'Asks you first',
+  messages: 'Messages customers',
+} as const
+export type RoutineMode = keyof typeof ROUTINE_MODES
+export function routineMode(r: { followUp: unknown; toolsets: readonly RoutineToolset[] }): RoutineMode {
+  if (r.followUp || r.toolsets.includes('outreach')) return 'messages'
+  if (r.toolsets.some((t) => t === 'team' || t === 'posts' || t === 'learning')) return 'asks'
+  return 'reports'
+}
+
 export const ROUTINE_EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12] as const
 
 /** Daily and weekly times are in `timezone` (an IANA zone like "Asia/Kathmandu"), or the shop's when left out. */

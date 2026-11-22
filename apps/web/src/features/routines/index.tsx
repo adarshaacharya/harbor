@@ -1,4 +1,4 @@
-import { describeTrigger } from '@omni/shared'
+import { describeTrigger, ROUTINE_MODES, routineMode } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { LayoutGrid, MessagesSquare, Repeat } from 'lucide-react'
@@ -133,7 +133,7 @@ export function RoutineList({
                             {r.pausedReason ? (
                               <span className="text-warning-foreground">Paused after failing</span>
                             ) : (
-                              describeTrigger(r.trigger)
+                              `${describeTrigger(r.trigger)} · ${ROUTINE_MODES[routineMode(r)]}`
                             )}
                             {r.followUp
                               ? r.running > 0 &&
