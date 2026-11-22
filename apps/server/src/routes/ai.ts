@@ -1027,7 +1027,11 @@ export function aiRoutes({ db }: { db: Db }) {
 
   app.post('/playground/stream', can('update', 'Workspace'), zValidator('json', uiChatBody), async (c) => {
     const messages = c.req.valid('json').messages as UIMessage[]
-    const { stream, photos } = await streamTestReply(turnsFrom(messages))
+    // ?agent= tries one of the shop's customer agents instead of the sales agent.
+    const asked = c.req.query('agent')
+    const agent = asked ? (await getAgents(db)).find((a) => a.key === asked && a.kind === 'customer') : undefined
+    if (asked && !agent) return c.json({ error: 'No such agent to try' }, 404)
+    const { stream, photos } = await streamTestReply(turnsFrom(messages), agent?.key)
     return uiStream(messages, stream, (writer) => {
       if (photos.length) writer.write({ type: 'data-photos', data: photos })
       // A finished test reply ticks off "Try it" in setup.

@@ -207,6 +207,19 @@ function SidePanel({ id }: { id: AgentId }) {
         )}
       </section>
 
+      {agent?.kind === 'customer' && custom && canEdit && (
+        <div className="flex flex-wrap gap-2 border-t pt-4">
+          <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
+            <MessageSquareText data-icon="inline-start" />
+            Try it
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/agents/$agentId/build" params={{ agentId: id }}>
+              Change it by chatting
+            </Link>
+          </Button>
+        </div>
+      )}
       {id === 'sales' && canEdit && (
         <div className="flex flex-wrap gap-2 border-t pt-4">
           <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
@@ -250,6 +263,9 @@ function SidePanel({ id }: { id: AgentId }) {
       )}
 
       {id === 'sales' && canEdit && <Playground open={trying} onOpenChange={setTrying} />}
+      {agent?.kind === 'customer' && custom && canEdit && (
+        <Playground open={trying} onOpenChange={setTrying} agentKey={id} name={agent.name} />
+      )}
       {id === 'sales' && canEdit && <Practice open={practising} onOpenChange={setPractising} />}
       <PlaybookDialog value={editing} agent={id} onClose={() => setEditing(null)} />
       <AttachDialog

@@ -88,6 +88,42 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   await expect(agent.getByText('When it steps in')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('agent-builder.png') })
 
+  // Try it speaks as this agent (the practice chat with ?agent=), its steps shown as the why.
+  let triedAs: string | null = null
+  await page.route('**/api/ai/playground/stream*', async (route) => {
+    triedAs = new URL(route.request().url()).searchParams.get('agent')
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' },
+      body: sse([
+        { type: 'start' },
+        { type: 'start-step' },
+        {
+          type: 'tool-input-available',
+          toolCallId: 'k1',
+          toolName: 'searchKnowledgeTool',
+          input: { query: 'returns' },
+        },
+        { type: 'tool-output-available', toolCallId: 'k1', output: { results: [] } },
+        { type: 'finish-step' },
+        { type: 'start-step' },
+        { type: 'text-start', id: 'y' },
+        { type: 'text-delta', id: 'y', delta: 'Of course! Size L is in stock, and swaps are free.' },
+        { type: 'text-end', id: 'y' },
+        { type: 'finish-step' },
+        { type: 'finish' },
+      ]),
+    })
+  })
+  await page.getByRole('button', { name: 'Try it' }).click()
+  const trying = page.getByRole('dialog')
+  await trying.getByLabel('Message as a customer').fill('Can I swap my kurta for an L?')
+  await trying.getByLabel('Message as a customer').press('Enter')
+  await expect(trying.getByText('Of course! Size L is in stock, and swaps are free.')).toBeVisible()
+  await expect(trying.getByText('Looked up “returns” in the knowledge base')).toBeVisible()
+  expect(triedAs).toBe(new URL(page.url()).pathname.split('/')[2])
+  await page.keyboard.press('Escape')
+
   // Never rules, checked in every reply: added and saved by hand.
   await agent.getByRole('tab', { name: 'Never' }).click()
   await agent.getByLabel('New rule').fill('Promise when a refund lands')

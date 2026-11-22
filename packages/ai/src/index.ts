@@ -1374,8 +1374,15 @@ export async function addToShopAssistantReply(who: AssistantAsker, text: string)
  * The settings playground, streamed. Tools that would change data only report what they would do. Photos the
  * AI picks are filled in as it runs, for the route to send once the stream ends.
  */
-export async function streamTestReply(history: ChatTurn[]) {
-  const requestContext = new RequestContext<{ test: boolean; photos: ReplyPhotos; chat: CheckChat }>()
+export async function streamTestReply(history: ChatTurn[], agentKey?: string) {
+  const requestContext = new RequestContext<{
+    test: boolean
+    photos: ReplyPhotos
+    chat: CheckChat
+    agentKey: string
+  }>()
+  // Speaking as one of the shop's customer agents (its words, tools and skills), e.g. from the builder.
+  if (agentKey) requestContext.set('agentKey', agentKey)
   const photos: ReplyPhotos = []
   requestContext.set('test', true)
   requestContext.set('photos', photos)

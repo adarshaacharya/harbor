@@ -41,17 +41,28 @@ const describeStep = (name: string, a: Record<string, unknown>): string | undefi
   })[name]
 
 /** The test chat in a side sheet, from an agent’s page. */
-export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function Playground({
+  open,
+  onOpenChange,
+  agentKey,
+  name,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** One of the shop's customer agents to try; the sales agent when left out. */
+  agentKey?: string
+  name?: string
+}) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
         <SheetHeader className="border-b px-4 py-3.5">
-          <SheetTitle className="pe-8">Try your assistant</SheetTitle>
+          <SheetTitle className="pe-8">{name ? `Try ${name}` : 'Try your assistant'}</SheetTitle>
           <SheetDescription>
             Write as a customer. It uses your saved settings, knowledge and products. Nothing is sent or saved.
           </SheetDescription>
         </SheetHeader>
-        <PlaygroundChat />
+        <PlaygroundChat agentKey={agentKey} />
       </SheetContent>
     </Sheet>
   )
@@ -61,10 +72,12 @@ export function Playground({ open, onOpenChange }: { open: boolean; onOpenChange
  * A chat with the assistant using the saved settings, knowledge and catalogue, streamed as it thinks. Tools
  * that would change anything (orders, labels, handover) only say what they would have done.
  */
-export function PlaygroundChat({ onReply }: { onReply?: () => void }) {
+export function PlaygroundChat({ onReply, agentKey }: { onReply?: () => void; agentKey?: string }) {
   const [text, setText] = useState('')
   const { messages, sendMessage, status, setMessages, error, stop } = useChat({
-    transport: agentTransport('/api/ai/playground/stream'),
+    transport: agentTransport(
+      agentKey ? `/api/ai/playground/stream?agent=${encodeURIComponent(agentKey)}` : '/api/ai/playground/stream',
+    ),
     onFinish: () => onReply?.(),
   })
   const busy = status === 'submitted' || status === 'streaming'

@@ -29,6 +29,7 @@ import { useMountEffect } from '@/hooks/use-mount-effect'
 import { agentsQuery, builderChatQuery, playbooksQuery, savePlaybook, startAgentBuild } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { NewAgentForm } from './new-agent'
+import { Playground } from './playground'
 import { AgentInstructions, GoLiveButton, IdentityEditor, NeverRules } from './settings'
 import { CustomerTools, TeamTools } from './tools'
 
@@ -170,6 +171,7 @@ export function AgentBuilderPage({ agentKey, prompt }: { agentKey: string; promp
   const { data: agents } = useQuery(agentsQuery)
   const agent = agents?.find((a) => a.id === agentKey)
   const saved = useQuery(builderChatQuery(agentKey))
+  const [trying, setTrying] = useState(false)
   return (
     <div className="flex min-h-0 flex-1 flex-col text-[13px]">
       <PageHeader
@@ -181,7 +183,12 @@ export function AgentBuilderPage({ agentKey, prompt }: { agentKey: string; promp
               {agent.status === 'draft' && (
                 <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">Draft</span>
               )}
-              <Button variant="outline" size="sm" asChild>
+              {agent.kind === 'customer' && (
+                <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
+                  Try it
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" asChild>
                 <Link to="/agents/$agentId" params={{ agentId: agentKey }}>
                   Open agent
                 </Link>
@@ -206,6 +213,9 @@ export function AgentBuilderPage({ agentKey, prompt }: { agentKey: string; promp
           {agent ? <BuilderProfile agent={agent} /> : <Skeleton className="h-60 rounded-xl" />}
         </section>
       </div>
+      {agent?.kind === 'customer' && (
+        <Playground open={trying} onOpenChange={setTrying} agentKey={agentKey} name={agent.name} />
+      )}
     </div>
   )
 }
