@@ -1324,6 +1324,9 @@ export type BroadcastItem = {
     read: number
     failed: number
     replied: number
+    /** Orders recipients placed within 7 days of getting it (not cancelled), and their total in the shop's currency. */
+    orders: number
+    sales: number
   }
 }
 

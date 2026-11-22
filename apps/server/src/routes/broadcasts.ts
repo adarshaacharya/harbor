@@ -44,6 +44,8 @@ type Row = {
   read: number
   failed: number
   replied: number
+  orders: number
+  sales: number
 }
 
 /**
@@ -60,7 +62,14 @@ const listQuery = (where: ReturnType<typeof sql>) => sql`
     (count(*) filter (where m.status = 'read'))::int as read,
     (count(*) filter (where m.status = 'failed'))::int as failed,
     (count(*) filter (where exists (select 1 from messages im where im.conversation_id = m.conversation_id
-      and im.direction = 'inbound' and im.created_at > m.created_at)))::int as replied
+      and im.direction = 'inbound' and im.created_at > m.created_at)))::int as replied,
+    -- What it sold: orders a recipient placed within a week of getting it (not cancelled), only for messages sent.
+    coalesce(sum((select count(*) from orders o where o.contact_id = r.contact_id and o.status <> 'cancelled'
+      and o.created_at > m.created_at and o.created_at < m.created_at + interval '7 days')
+      ) filter (where m.status in ('sent', 'delivered', 'read')), 0)::int as orders,
+    coalesce(sum((select coalesce(sum(o.total), 0) from orders o where o.contact_id = r.contact_id and o.status <> 'cancelled'
+      and o.created_at > m.created_at and o.created_at < m.created_at + interval '7 days')
+      ) filter (where m.status in ('sent', 'delivered', 'read')), 0)::float as sales
   from broadcasts b
   join inboxes i on i.id = b.inbox_id
   left join users u on u.id = b.created_by_user_id
@@ -89,6 +98,8 @@ const toItem = (r: Row): BroadcastItem => ({
     read: r.read,
     failed: r.failed,
     replied: r.replied,
+    orders: r.orders,
+    sales: r.sales,
   },
 })
 

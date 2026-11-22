@@ -1,4 +1,10 @@
-import { BROADCAST_GROUPS, type BroadcastAudience, type BroadcastItem, type CustomerFieldItem } from '@omni/shared'
+import {
+  BROADCAST_GROUPS,
+  type BroadcastAudience,
+  type BroadcastItem,
+  type CustomerFieldItem,
+  formatMoney,
+} from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -19,6 +25,7 @@ import {
   inboxesQuery,
   retryFailedBroadcast,
   templatesQuery,
+  workspaceQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { matchText } from './audience-builder'
@@ -42,6 +49,7 @@ export function Broadcasts() {
   const { data: items = [], isPending } = useQuery(broadcastsQuery)
   const { data: inboxes = [] } = useQuery(inboxesQuery)
   const { data: templates } = useQuery(templatesQuery)
+  const { data: shop } = useQuery(workspaceQuery)
   const [creating, setCreating] = useState(false)
   const whatsapp = inboxes.filter((i) => i.channel === 'whatsapp')
   const approved = (templates?.items ?? []).filter((t) => t.status === 'APPROVED')
@@ -60,6 +68,11 @@ export function Broadcasts() {
     },
     { label: 'Read', value: `${pct(sum('read'), recipients)}%`, hint: `${sum('read')} opened on their phone` },
     { label: 'Replies', value: sum('replied'), hint: 'Customers who wrote back', phoneHint: 'Wrote back' },
+    {
+      label: 'Sold',
+      value: formatMoney(sum('sales'), shop?.currency ?? 'USD'),
+      hint: `${sum('orders')} orders within a week`,
+    },
   ]
 
   return (
@@ -260,8 +273,13 @@ function BroadcastRow({ broadcast: b }: { broadcast: BroadcastItem }) {
       <StatusPill broadcast={b} />
       <span className="text-end tabular-nums">{b.counts.recipients || '—'}</span>
       <Delivery broadcast={b} />
-      <span className="text-end tabular-nums">
+      <span className="flex flex-col items-end tabular-nums">
         {b.counts.replied || <span className="text-faint-foreground">0</span>}
+        {b.counts.orders > 0 && (
+          <span className="text-xs text-success">
+            {b.counts.orders} {b.counts.orders === 1 ? 'order' : 'orders'}
+          </span>
+        )}
       </span>
       <BroadcastMenu broadcast={b} />
     </div>
@@ -276,6 +294,7 @@ function BroadcastCard({ broadcast: b }: { broadcast: BroadcastItem }) {
           <span className="truncate font-medium text-foreground">{b.name}</span>
           <span className="truncate text-xs text-muted-foreground">
             {audienceText(b.audience)} · {b.counts.recipients} customers · {b.counts.replied} replies
+            {b.counts.orders > 0 ? ` · ${b.counts.orders} orders` : ''}
           </span>
         </span>
         <BroadcastMenu broadcast={b} />
