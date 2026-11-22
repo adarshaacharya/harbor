@@ -563,6 +563,23 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'repeat-best-posts',
+    name: 'Post your best again',
+    description:
+      'Every Thursday: finds a post that did well over a month ago and drafts a fresh take on it for you to approve in Posts. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '10:00', days: [4] },
+    followUp: null,
+    toolsets: ['shop', 'posts'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Read recent-posts. Pick the post with the most likes, comments and saves that went out more than 30 days ago, whose products are still in stock (check with the shop’s data). Skip it if it was already reposted in the last 60 days.',
+      'Draft one fresh post about the same products with draft-post: new words by the Brand voice skill, the same or other photos of them, at the time the Posting skill gives. Never copy the old caption word for word.',
+      'Report in two lines which post you picked and why (its numbers), and that the draft waits in [Posts](/posts).',
+    ].join('\n'),
+  },
+  {
     key: 'posts-review',
     name: 'Learn from posts',
     description: 'Every Sunday: looks at how posts did and suggests a change to your posting skills.',
