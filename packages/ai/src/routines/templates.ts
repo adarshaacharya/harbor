@@ -457,6 +457,34 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Ask how {order} went and invite a review or a photo; if they rate it, record their review in their own words. Mention anything that goes well with it.',
   },
   {
+    key: 'reorder-reminder',
+    name: 'Reorder reminders',
+    description:
+      'Every Monday: a friendly note to customers whose usual order is due this week, offering their usual. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '10:00', days: [1] },
+    followUp: null,
+    toolsets: ['outreach'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions:
+      'Find customers whose usual order is due this week with find-customers (group due_soon). Read each one’s chat: skip anyone who just ordered, complained, or asked not to be messaged. For the rest, start a follow-up offering what they usually buy, in one friendly line, and to keep it for them. Never more than one message each. Report who you reminded and who you skipped.',
+  },
+  {
+    key: 'win-back-buyers',
+    name: 'Win back past customers',
+    description:
+      'Every Thursday: one warm note to customers who used to buy and have gone quiet for a long time. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '11:00', days: [4] },
+    followUp: null,
+    toolsets: ['outreach'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions:
+      'Find customers who bought before and have gone quiet with find-customers (group lapsed). Read each one’s chat: skip anyone whose last chat was a complaint or who asked not to be messaged. For the rest, start a follow-up with one warm line: you miss them, what is new that fits what they used to buy. No discounts unless the shop’s skills offer one. Never more than one message each. Report who you wrote to and who you skipped.',
+  },
+  {
     key: 'plan-posts',
     name: 'Plan this week’s posts',
     description: 'Every Monday: writes this week’s Facebook and Instagram posts for you to approve in Posts.',

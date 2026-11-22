@@ -9,6 +9,7 @@ import {
   isShopMember,
   notifyUsers,
   orders,
+  segmentFilter,
   sql,
   users,
   vectorLiteral,
@@ -273,6 +274,54 @@ const findAskers = createTool({
   },
 })
 
+/** The customer groups a routine may reach out to, from their buying rhythm (customer insights). */
+const OUTREACH_GROUPS = ['due_soon', 'at_risk', 'lapsed', 'vip', 'one_time'] as const
+
+/**
+ * Customers in one of the shop's groups, for a routine the owner set up to reach them (a reorder reminder, a
+ * win-back): their latest chat, what they usually buy and when they last ordered. Leaves out anyone who opted out,
+ * has a goal running, or whose chat a teammate has taken; the shop's weekly cap still applies when following up.
+ */
+const findCustomers = createTool({
+  id: 'find-customers',
+  description:
+    'Customers in one of the shop’s groups (due to order soon, at risk, lapsed, VIP, bought once), each with their ' +
+    'latest chat, what they usually buy and when they last ordered. For a routine the owner set up to reach a group: ' +
+    'follow up with each one at most once.',
+  inputSchema: z.object({
+    group: z.enum(OUTREACH_GROUPS).describe('due_soon: their usual order is due this week; lapsed: long gone quiet'),
+    limit: z.number().int().min(1).max(30).default(15),
+  }),
+  execute: async ({ group, limit }) => {
+    const filter = segmentFilter(group) ?? sql`true`
+    const found = await rows<{
+      conversation_id: string
+      customer: string
+      usually: { name: string; count: number }[]
+      last_order_at: string | null
+    }>(sql`
+      select distinct on ("contacts"."id") c.id as conversation_id,
+        coalesce("contacts"."name", "contacts"."phone", 'A customer') as customer,
+        coalesce(ci.top_products, '[]'::jsonb) as usually, ci.last_order_at
+      from contacts "contacts"
+      join conversations c on c.contact_id = "contacts"."id"
+      left join customer_insights ci on ci.contact_id = "contacts"."id"
+      where ${filter} and "contacts"."opted_out_at" is null and c.ai_enabled
+        and not exists (select 1 from goals g where g.contact_id = "contacts"."id" and g.status = 'active')
+      order by "contacts"."id", c.last_message_at desc nulls last
+      limit ${limit}`)
+    return {
+      customers: found.map((r) => ({
+        conversationId: r.conversation_id,
+        customer: r.customer,
+        usually: r.usually.slice(0, 3).map((p) => p.name),
+        lastOrdered: r.last_order_at,
+      })),
+      note: 'One friendly message each at most, about what they usually buy; skip anyone whose chat shows they wouldn’t want it.',
+    }
+  },
+})
+
 /** Tools to keep the team moving: what is waiting, and assigning or reminding teammates. */
 export const teamTools = {
   waitingChats,
@@ -285,4 +334,4 @@ export const teamTools = {
 }
 
 /** Starting a follow-up goal with a customer. */
-export const outreachTools = { startFollowUp, findAskers }
+export const outreachTools = { startFollowUp, findAskers, findCustomers }
