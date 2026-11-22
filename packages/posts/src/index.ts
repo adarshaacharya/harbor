@@ -38,7 +38,8 @@ const altOf = (photo: PostPhoto | undefined): { alt_text?: string } =>
 
 export interface PublishPlug {
   channel: PostChannel
-  publish(post: { caption: string; photos: PostPhoto[] }): Promise<Published>
+  /** Photos, or one video (an MP4 with its public address) in their place. */
+  publish(post: { caption: string; photos: PostPhoto[]; video?: PostPhoto }): Promise<Published>
   /** The shop's own comment under a post it published; absent where the app has none (Telegram channels). */
   comment?(externalId: string, message: string): Promise<void>
   /** Likes, comments and the like; absent where the app doesn't give them (Telegram gives bots no view counts). */
@@ -120,11 +121,17 @@ export function facebookPage(account: Account): PublishPlug {
           Schema.Struct({ followers_count: Schema.optional(Schema.Number) }),
         ).pipe(Effect.map((r) => r.followers_count ?? 0)),
       ),
-    publish: ({ caption, photos }) =>
+    publish: ({ caption, photos, video }) =>
       runPublish(
         Effect.gen(function* () {
           let postId: string
-          if (!photos.length) {
+          if (video) {
+            // A Page video: the file itself, with the words as its description.
+            const form = new FormData()
+            form.set('description', caption)
+            form.set('source', new Blob([Uint8Array.from(video.bytes)], { type: video.type }), 'video.mp4')
+            postId = (yield* call('Facebook', g.upload(`${page}/videos`, form), Id)).id
+          } else if (!photos.length) {
             postId = (yield* call('Facebook', g.post(`${page}/feed`, { message: caption }), Id)).id
           } else if (photos.length === 1) {
             const photo = photos[0] as PostPhoto
@@ -178,7 +185,7 @@ export function facebookPage(account: Account): PublishPlug {
 // --- Instagram --------------------------------------------------------------------------------------------------
 
 /** How long to wait between checks that Instagram has a container ready; zero in the checks. */
-export const instagramWait = { between: Duration.seconds(5), tries: 6 }
+export const instagramWait = { between: Duration.seconds(5), tries: 6, videoTries: 36 }
 
 const Status = Schema.Struct({ status_code: Schema.optional(Schema.String) })
 
@@ -189,13 +196,20 @@ const Status = Schema.Struct({ status_code: Schema.optional(Schema.String) })
 export function instagramAccount(account: Account): PublishPlug {
   const g = graph(account)
   const ig = encodeURIComponent(account.accountId)
-  const ready = (containerId: string) =>
+  // A Reel takes Instagram longer to get ready than a photo (up to about three minutes here).
+  const ready = (containerId: string, isVideo = false) =>
     Effect.gen(function* () {
-      for (let i = 0; i < instagramWait.tries; i++) {
+      for (let i = 0; i < (isVideo ? instagramWait.videoTries : instagramWait.tries); i++) {
         const { status_code } = yield* call('Instagram', g.get(`${containerId}?fields=status_code`), Status)
         if (!status_code || status_code === 'FINISHED') return
         if (status_code === 'ERROR' || status_code === 'EXPIRED')
-          return yield* Effect.fail(problem('Instagram couldn’t use this photo. Try a JPEG between 4:5 and 1.91:1.'))
+          return yield* Effect.fail(
+            problem(
+              isVideo
+                ? 'Instagram couldn’t use this video. Try an MP4 in portrait (9:16), 3 to 90 seconds.'
+                : 'Instagram couldn’t use this photo. Try a JPEG between 4:5 and 1.91:1.',
+            ),
+          )
         yield* Effect.sleep(instagramWait.between)
       }
       return yield* Effect.fail(
@@ -204,15 +218,30 @@ export function instagramAccount(account: Account): PublishPlug {
     })
   return {
     channel: 'instagram',
-    publish: ({ caption, photos }) =>
+    publish: ({ caption, photos, video }) =>
       runPublish(
         Effect.gen(function* () {
-          if (!photos.length) return yield* Effect.fail(problem('Instagram needs a photo.'))
+          if (video && !video.url)
+            return yield* Effect.fail(
+              problem('Instagram fetches videos from your app’s public address, and this app isn’t on one yet.'),
+            )
+          if (!photos.length && !video) return yield* Effect.fail(problem('Instagram needs a photo or a video.'))
           if (photos.some((p) => !p.url))
             return yield* Effect.fail(
               problem('Instagram fetches photos from your app’s public address, and this app isn’t on one yet.'),
             )
           const container = Effect.gen(function* () {
+            if (video)
+              return (yield* call(
+                'Instagram',
+                g.post(`${ig}/media`, {
+                  media_type: 'REELS',
+                  video_url: video.url as string,
+                  caption,
+                  share_to_feed: 'true',
+                }),
+                Id,
+              )).id
             if (photos.length === 1)
               return (yield* call(
                 'Instagram',
@@ -237,7 +266,7 @@ export function instagramAccount(account: Account): PublishPlug {
             )).id
           })
           const containerId = yield* beforePosting(container)
-          yield* beforePosting(ready(containerId))
+          yield* beforePosting(ready(containerId, Boolean(video)))
           const { id } = yield* call('Instagram', g.post(`${ig}/media_publish`, { creation_id: containerId }), Id)
           const url = yield* call(
             'Instagram',
@@ -341,11 +370,15 @@ export function telegramChannel(account: TelegramChannelAccount): PublishPlug {
           Effect.map((r) => r.result),
         ),
       ),
-    publish: ({ caption, photos }) =>
+    publish: ({ caption, photos, video }) =>
       runPublish(
         Effect.gen(function* () {
           let messageId: number
-          if (!photos.length) {
+          if (video) {
+            const f = form(caption ? { caption } : {})
+            f.set('video', blob(video), 'video.mp4')
+            messageId = (yield* telegramCall('sendVideo', f, Sent)).result.message_id
+          } else if (!photos.length) {
             messageId = (yield* telegramCall('sendMessage', form({ text: caption }), Sent)).result.message_id
           } else if (photos.length === 1) {
             const f = form(caption ? { caption } : {})

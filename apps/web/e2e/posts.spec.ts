@@ -186,3 +186,27 @@ test('a first comment is kept with the post', async ({ page }) => {
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page.getByText('Draft saved').first()).toBeVisible()
 })
+
+test('a post can carry a video instead of photos', async ({ page }) => {
+  // The start of an MP4 file (its "ftyp" box), enough for the upload to know it's a video.
+  const mp4 = Buffer.from([
+    0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0, 0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f,
+    0x32,
+  ])
+  await page.goto('/posts?tab=posts')
+  await page.getByRole('button', { name: 'New post' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('textbox').first().fill('Draping in 30 seconds (video test)')
+  await sheet.getByLabel('Add a video').setInputFiles({ name: 'draping.mp4', mimeType: 'video/mp4', buffer: mp4 })
+  await expect(sheet.getByLabel('Post video')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Remove video' })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved')).toBeVisible()
+  const { posts } = (await page.request.get('/api/posts').then((r) => r.json())) as {
+    posts: { id: string; caption: string; video: string | null; images: string[] }[]
+  }
+  const saved = posts.find((p) => p.caption === 'Draping in 30 seconds (video test)')
+  expect(saved?.video).toMatch(/^\/uploads\/.+\.mp4$/)
+  expect(saved?.images).toEqual([])
+  if (saved) await page.request.delete(`/api/posts/${saved.id}`)
+})

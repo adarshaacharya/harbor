@@ -59,6 +59,8 @@ export type Post = {
   /** Posted as the shop's own first comment under it on Facebook and Instagram (Postiz's first comment). */
   firstComment: string
   images: string[]
+  /** One short MP4 instead of photos: a Facebook video, an Instagram Reel, a Telegram video (Postiz's video posts). */
+  video: string | null
   /** Keyed by photo path; a photo without one wasn't read yet. */
   photoNotes: Record<string, PostPhotoNote>
   accountIds: string[]
@@ -97,6 +99,9 @@ export const POST_RULES: Record<PostChannel, Rule> = {
   telegram: { label: 'Telegram', maxCaption: 4096, maxPhotoCaption: 1024, needsPhoto: false, jpegOnly: false },
 }
 
+/** A post's video: an MP4 the shop uploaded (16 MB at most, so short clips and Reels). */
+export const POST_VIDEO_PATH = /^\/uploads\/[a-zA-Z0-9_-]+\.mp4$/
+
 /** Photos in one post; Instagram allows more in a carousel, but more than this rarely helps a shop. */
 export const MAX_POST_PHOTOS = 10
 /** Instagram's accepted shapes, width over height: 4:5 to 1.91:1. */
@@ -133,18 +138,23 @@ export const hashtagCount = (text: string) => text.match(/#[\p{L}\p{N}_]+/gu)?.l
 export const mentionCount = (text: string) => text.match(/(^|\s)@[\w.]+/g)?.length ?? 0
 
 /** What stops a post from going out, in the owner's words; empty when it's fine. */
-export function postProblems(post: Pick<Post, 'caption' | 'captions' | 'images'>, channels: PostChannel[]): string[] {
+export function postProblems(
+  post: Pick<Post, 'caption' | 'captions' | 'images'> & { video?: string | null },
+  channels: PostChannel[],
+): string[] {
   const problems: string[] = []
+  const media = post.images.length > 0 || Boolean(post.video)
   if (!channels.length) problems.push('Pick where to post')
   if (post.images.length > MAX_POST_PHOTOS) problems.push(`${MAX_POST_PHOTOS} photos at most`)
+  if (post.video && post.images.length) problems.push('Post photos or a video, not both')
   for (const channel of new Set(channels)) {
     const rule = POST_RULES[channel]
     const text = captionFor(post, channel)
-    if (rule.needsPhoto && !post.images.length) problems.push(`${rule.label} needs a photo`)
-    if (!text && !post.images.length) problems.push(`${rule.label}: add words or a photo`)
+    if (rule.needsPhoto && !media) problems.push(`${rule.label} needs a photo or a video`)
+    if (!text && !media) problems.push(`${rule.label}: add words, a photo or a video`)
     if (rule.jpegOnly && post.images.some((p) => !/\.jpe?g$/i.test(p)))
       problems.push(`${rule.label} takes JPEG photos only`)
-    const max = (post.images.length && rule.maxPhotoCaption) || rule.maxCaption
+    const max = (media && rule.maxPhotoCaption) || rule.maxCaption
     if (max && text.length > max)
       problems.push(`${rule.label}: ${text.length.toLocaleString()} characters, ${max.toLocaleString()} at most`)
     if (rule.maxHashtags && hashtagCount(text) > rule.maxHashtags)

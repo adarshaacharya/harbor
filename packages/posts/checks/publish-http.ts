@@ -62,6 +62,11 @@ const photo = (n: number) => ({
   url: `https://shop.example.com/uploads/p${n}.jpg`,
 })
 
+const clip = {
+  bytes: new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70]),
+  type: 'video/mp4',
+  url: 'https://shop.example.com/uploads/v1.mp4',
+}
 log.info('# Posting checks\n')
 
 log.info('## Facebook Page')
@@ -147,6 +152,17 @@ check(
   fbStats.likes === 12 && fbStats.comments === 3 && fbStats.shares === 2,
 )
 
+given({ body: { id: 'v55' } }, { body: { permalink_url: 'https://www.facebook.com/1001/videos/55' } })
+r = await outcome(fb.publish({ caption: 'Draping in 30 seconds', photos: [], video: clip }))
+check(
+  'a video goes to the Page’s videos, the words as its description',
+  path(0) === '/v23.0/1001/videos' &&
+    calls[0]?.form?.get('description') === 'Draping in 30 seconds' &&
+    calls[0]?.form?.get('source') instanceof Blob,
+  path(0),
+)
+check('...and its id comes back', r.value?.externalId === 'v55', JSON.stringify(r.value))
+
 log.info('\n## Instagram')
 const ig = instagramAccount(account)
 given(
@@ -181,6 +197,37 @@ check(
   'the post and its permalink come back',
   r.value?.externalId === 'm1' && r.value?.url === 'https://www.instagram.com/p/abc/',
 )
+given(
+  { body: { id: 'r1' } },
+  { body: { status_code: 'IN_PROGRESS' } },
+  { body: { status_code: 'FINISHED' } },
+  { body: { id: 'm9' } },
+  { body: { permalink: 'https://www.instagram.com/reel/xyz/' } },
+)
+r = await outcome(ig.publish({ caption: 'Draping', photos: [], video: clip }))
+check(
+  'a video goes as a Reel from its public address, shared to the feed',
+  params(0).get('media_type') === 'REELS' &&
+    params(0).get('video_url') === clip.url &&
+    params(0).get('share_to_feed') === 'true' &&
+    params(0).get('caption') === 'Draping',
+  calls[0]?.body,
+)
+check(
+  'it waits until Instagram has the Reel ready, then publishes it',
+  path(3) === '/v23.0/1001/media_publish' && params(3).get('creation_id') === 'r1' && r.value?.externalId === 'm9',
+  JSON.stringify(r.value),
+)
+given({ body: { id: 'r2' } }, { body: { status_code: 'ERROR' } })
+r = await outcome(ig.publish({ caption: 'x', photos: [], video: clip }))
+check(
+  'a video Instagram can’t use says what it takes',
+  /MP4 in portrait/.test(r.error?.message ?? ''),
+  r.error?.message,
+)
+r = await outcome(ig.publish({ caption: 'x', photos: [], video: { ...clip, url: undefined } }))
+check('without a public address it says so before posting', /public address/.test(r.error?.message ?? ''))
+
 given({ body: { id: 'cm1' } })
 r = await outcome(ig.comment?.('m1', '#kurta') ?? Promise.resolve())
 check(
@@ -297,6 +344,15 @@ check(
     calls[0]?.form?.get('photo') instanceof Blob,
 )
 
+given({ body: { ok: true, result: { message_id: 45 } } })
+r = await outcome(tg.publish({ caption: 'Draping', photos: [], video: clip }))
+check(
+  'a video goes with its caption',
+  path(0).endsWith('/sendVideo') &&
+    calls[0]?.form?.get('caption') === 'Draping' &&
+    calls[0]?.form?.get('video') instanceof Blob,
+)
+
 given({ body: { ok: true, result: [{ message_id: 43 }, { message_id: 44 }] } })
 r = await outcome(tg.publish({ caption: 'Two looks', photos: [photo(1), photo(2)] }))
 const media = JSON.parse(String(calls[0]?.form?.get('media') ?? '[]')) as { media: string; caption?: string }[]
@@ -337,6 +393,14 @@ check(
   postProblems({ ...ok, images: [] }, ['instagram']).some((p) => /needs a photo/.test(p)),
 )
 check('Facebook can post words alone', postProblems({ ...ok, images: [] }, ['facebook']).length === 0)
+check(
+  'a video alone is enough for Instagram',
+  postProblems({ ...ok, images: [], video: '/uploads/v1.mp4' }, ['instagram']).length === 0,
+)
+check(
+  'photos and a video together are refused',
+  postProblems({ ...ok, video: '/uploads/v1.mp4' }, ['facebook']).includes('Post photos or a video, not both'),
+)
 check(
   'Instagram takes JPEG only',
   postProblems({ ...ok, images: ['/uploads/a.png'] }, ['instagram']).some((p) => /JPEG/.test(p)),

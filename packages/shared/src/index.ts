@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { type AllowOptions, allowChoice } from './asks.ts'
 import type { CourierStage } from './couriers.ts'
+import { POST_VIDEO_PATH } from './posts.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
@@ -607,6 +608,7 @@ export const postBody = z.object({
     .default({}),
   firstComment: z.string().trim().max(2200).default(''),
   images: z.array(z.string().regex(UPLOAD_PATH)).max(10),
+  video: z.string().regex(POST_VIDEO_PATH).nullable().optional(),
   photoNotes: postPhotoNotes,
   accountIds: z.array(z.string().uuid()).max(10),
   productIds: z.array(z.string().uuid()).max(20).default([]),

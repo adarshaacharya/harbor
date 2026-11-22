@@ -18,6 +18,7 @@ import {
   Bot,
   CalendarClock,
   ExternalLink,
+  Film,
   Heart,
   ImagePlus,
   Loader2,
@@ -48,6 +49,7 @@ import {
   retryPost,
   rewritePost,
   savePost,
+  uploadFile,
   uploadImage,
   writePost,
 } from '@/lib/api'
@@ -79,6 +81,8 @@ type Draft = {
   caption: string
   captions: Partial<Record<PostChannel, string>>
   firstComment: string
+  /** One MP4 in place of photos. */
+  video: string | null
   /** null: as soon as it's saved (or approved). */
   at: Date | null
 }
@@ -91,6 +95,7 @@ const startOf = (post: Post | undefined, accounts: PostAccount[], day?: Date): D
   caption: post?.caption ?? '',
   captions: post?.captions ?? {},
   firstComment: post?.firstComment ?? '',
+  video: post?.video ?? null,
   at: post?.scheduledAt
     ? new Date(post.scheduledAt)
     : day
@@ -157,6 +162,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
     // Only Facebook and Instagram take one.
     firstComment: channels.some((c) => c !== 'telegram') ? draft.firstComment.trim() : '',
     images: draft.images,
+    video: draft.video,
     photoNotes: Object.fromEntries(Object.entries(draft.photoNotes).filter(([src]) => draft.images.includes(src))),
     accountIds: draft.accountIds,
     productIds: draft.products.map((p) => p.id),
@@ -234,6 +240,8 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
               <Accounts accounts={accounts} picked={draft.accountIds} onChange={(accountIds) => set({ accountIds })} />
               <Photos
                 images={draft.images}
+                video={draft.video}
+                onVideo={(video) => set({ video })}
                 notes={draft.photoNotes}
                 onAlt={(src, alt) =>
                   set({ photoNotes: { ...draft.photoNotes, [src]: { seen: draft.photoNotes[src]?.seen ?? '', alt } } })
@@ -241,7 +249,7 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
                 products={draft.products}
                 onImages={(images) => set({ images })}
                 onProducts={(products, photos) =>
-                  set({ products, ...(photos && !draft.images.length ? { images: photos } : {}) })
+                  set({ products, ...(photos && !draft.images.length && !draft.video ? { images: photos } : {}) })
                 }
               />
               <Words draft={draft} channels={channels} tab={tab} onTab={setTab} onChange={set} />
@@ -415,6 +423,8 @@ function Accounts({
 
 function Photos({
   images,
+  video,
+  onVideo,
   notes,
   onAlt,
   products,
@@ -422,6 +432,8 @@ function Photos({
   onProducts,
 }: {
   images: string[]
+  video: string | null
+  onVideo: (video: string | null) => void
   notes: Record<string, PostPhotoNote>
   onAlt: (src: string, alt: string) => void
   products: { id: string; name: string }[]
@@ -429,7 +441,21 @@ function Photos({
   onProducts: (products: { id: string; name: string }[], photos?: string[]) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const videoInput = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(0)
+  const addVideo = async (file: File | undefined) => {
+    if (!file) return
+    setUploading(1)
+    try {
+      const saved = await uploadFile(file)
+      if (saved.kind !== 'video' || !saved.path.endsWith('.mp4')) throw new Error('Pick an MP4 video')
+      onVideo(saved.path)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Couldn’t add that video')
+    } finally {
+      setUploading(0)
+    }
+  }
   const add = async (files: FileList | null) => {
     const list = [...(files ?? [])].slice(0, MAX_POST_PHOTOS - images.length)
     if (!list.length) return
@@ -445,8 +471,22 @@ function Photos({
     }
   }
   return (
-    <Section label="Photos" aside={<ProductPicker products={products} onChange={onProducts} />}>
+    <Section label={video ? 'Video' : 'Photos'} aside={<ProductPicker products={products} onChange={onProducts} />}>
       <div className="flex flex-wrap items-start gap-2">
+        {video && (
+          <div className="group relative h-40 w-28 overflow-hidden rounded-lg border bg-black">
+            {/* biome-ignore lint/a11y/useMediaCaption: the shop's own clip, previewed muted */}
+            <video src={video} muted playsInline controls className="size-full object-cover" aria-label="Post video" />
+            <button
+              type="button"
+              aria-label="Remove video"
+              onClick={() => onVideo(null)}
+              className="absolute end-1 top-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+        )}
         {images.map((src, i) => (
           <div key={src} className="flex w-28 flex-col gap-1">
             <div className="group relative size-28 overflow-hidden rounded-lg border bg-muted">
@@ -494,7 +534,7 @@ function Photos({
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           </div>
         ))}
-        {images.length + uploading < MAX_POST_PHOTOS && (
+        {!video && images.length + uploading < MAX_POST_PHOTOS && (
           <button
             type="button"
             onClick={() => input.current?.click()}
@@ -504,6 +544,27 @@ function Photos({
             Add
           </button>
         )}
+        {!video && !images.length && !uploading && (
+          <button
+            type="button"
+            onClick={() => videoInput.current?.click()}
+            className="flex size-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+          >
+            <Film className="size-5" />
+            Video
+          </button>
+        )}
+        <input
+          ref={videoInput}
+          type="file"
+          accept="video/mp4"
+          aria-label="Add a video"
+          hidden
+          onChange={(e) => {
+            void addVideo(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
         <input
           ref={input}
           type="file"

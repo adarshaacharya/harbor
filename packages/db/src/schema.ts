@@ -1987,6 +1987,8 @@ export const posts = pgTable(
     /** Posted as the shop's own first comment under it on Facebook and Instagram; empty for none. */
     firstComment: text('first_comment').notNull().default(''),
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
+    /** One MP4 instead of photos (an /uploads path): a Facebook video, an Instagram Reel, a Telegram video. */
+    video: text('video'),
     /** What each photo shows, read by the AI, and its alt text the owner can edit; keyed by the photo's path. */
     photoNotes: jsonb('photo_notes').$type<Record<string, PostPhotoNote>>().notNull().default({}),
     /**

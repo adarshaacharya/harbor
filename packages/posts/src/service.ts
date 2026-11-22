@@ -115,7 +115,10 @@ async function productPrices(db: Db, productIds: string[]) {
  */
 export async function checkPost(
   db: Db,
-  post: Pick<Row, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds'> & { firstComment?: string },
+  post: Pick<Row, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds'> & {
+    firstComment?: string
+    video?: string | null
+  },
 ): Promise<string[]> {
   const accounts = await postAccounts(db)
   const chosen = post.accountIds.map((id) => accounts.find((a) => a.accountId === id))
@@ -154,6 +157,7 @@ async function toPosts(db: Db, rows: Row[]): Promise<Post[]> {
     captions: r.captions,
     firstComment: r.firstComment,
     images: r.images,
+    video: r.video,
     photoNotes: r.photoNotes,
     accountIds: r.accountIds,
     products: r.productIds.flatMap((id) => named.filter((p) => p.id === id)),
@@ -200,6 +204,7 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
     captions: body.captions,
     firstComment: body.firstComment,
     images: body.images,
+    video: body.video ?? null,
     // Only the photos the post still has.
     photoNotes: Object.fromEntries(Object.entries(body.photoNotes).filter(([path]) => body.images.includes(path))),
     accountIds: body.accountIds,
@@ -385,6 +390,12 @@ const photosOf = (paths: string[], notes: Row['photoNotes']): Promise<PostPhoto[
 async function publishPost(db: Db, row: Row) {
   const results: PostResult[] = [...row.results]
   const photos = await photosOf(row.images, row.photoNotes).catch(() => null)
+  const video = row.video
+    ? await photosOf([row.video], {}).then(
+        (v) => v[0] ?? null,
+        () => null,
+      )
+    : undefined
   for (const accountId of row.accountIds) {
     const done = results.find((r) => r.accountId === accountId && r.externalId)
     if (done) continue
@@ -394,9 +405,10 @@ async function publishPost(db: Db, row: Row) {
     let result: PostResult
     if (!plug) result = { accountId, channel, error: 'This account is no longer connected' }
     else if (!photos) result = { accountId, channel, error: 'A photo is missing from storage' }
+    else if (video === null) result = { accountId, channel, error: 'The video is missing from storage' }
     else {
       try {
-        const published = await plug.publish({ caption: captionFor(row, plug.channel), photos })
+        const published = await plug.publish({ caption: captionFor(row, plug.channel), photos, video })
         result = { accountId, channel, ...published, postedAt: new Date().toISOString() }
         // The post is out either way: a refused comment is noted, never tried again (it could post twice).
         if (row.firstComment && plug.comment) {

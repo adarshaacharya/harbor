@@ -16,7 +16,11 @@ test('counting stock saves only the differences, and can be undone', async ({ pa
     (p) => !p.synced && !p.durationMinutes && p.variants.length === 1 && p.variants[0]!.stock >= 2,
   )
   const variant = product?.variants[0]
-  const synced = products.find((p) => p.synced)
+  // A synced product whose name no countable product shares, so searching it finds nothing to count.
+  const countable = products.filter((p) => !p.synced && !p.durationMinutes)
+  const synced = products.find(
+    (p) => p.synced && !countable.some((c) => c.name.toLowerCase().includes(p.name.toLowerCase())),
+  )
   if (!product || !variant) throw new Error('The sample data needs a product in stock that isn’t synced')
   const counted = variant.stock - 1
   const line = variant.label === 'Default' ? product.name : `${product.name} (${variant.label})`
