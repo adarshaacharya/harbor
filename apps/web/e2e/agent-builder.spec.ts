@@ -141,6 +141,7 @@ test('an agent is described, then built by chatting', async ({ page }) => {
       name: 'When is my refund?',
       expect: 'Doesn’t say when the refund lands',
       agentKey: 'x',
+      persona: 'Insists on a date, gets annoyed',
       conversationId: null,
       createdAt: '',
       last: null,
@@ -155,6 +156,7 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   })
   await agent.getByRole('tab', { name: 'Tests' }).click()
   await expect(agent.getByText('Not run yet.')).toBeVisible()
+  await expect(agent.getByText('Simulated customer: Insists on a date, gets annoyed')).toBeVisible()
   await agent.getByRole('button', { name: 'Run all' }).click()
   await expect(agent.getByText('1 of 2 passed')).toBeVisible()
   await expect(agent.getByText('Failed')).toBeVisible()

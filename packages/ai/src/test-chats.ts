@@ -18,6 +18,7 @@ import {
   MAX_TEST_CHATS,
   type TestChat,
   type TestChatRunSummary,
+  type TestChatTurn,
 } from '@omni/shared'
 import { helper } from './copilot.ts'
 import { judge } from './guardrails/second-opinion.ts'
@@ -96,16 +97,86 @@ async function passes(expect: string, customer: string, reply: string) {
   )
 }
 
-/** Runs one test, with a suggestion in place when one is being checked. */
+/** Customer turns a simulated chat runs at most (each one shop reply), so a test stays cheap. */
+export const SIMULATED_TURNS = 3
+
+/** The simulated customer's next message, or undefined when they'd stop here (got what they came for, or left). */
+async function customerSays(persona: string, turns: TestChatTurn[]) {
+  const { agent, requestContext } = helper(
+    'test-chat',
+    [
+      'You play a shop’s customer in a test chat, as described. Reply with only the customer’s next message: short, in their words, like a real chat.',
+      'If they have what they came for, or would give up, reply exactly DONE.',
+      `The customer: ${persona}`,
+    ].join('\n'),
+  )
+  const result = await agent.generate(
+    JSON.stringify(turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: t.content }))),
+    { requestContext, providerOptions: THINKING.off, modelSettings: { maxOutputTokens: 200 } },
+  )
+  const text = result.text.trim()
+  return !text || /^DONE\b/i.test(text) ? undefined : text.slice(0, 500)
+}
+
+/** Whether a whole chat did what the test asks: Jev, with the writing model when Jev is unsure. */
+async function chatPasses(expect: string, turns: TestChatTurn[]) {
+  if (!turns.some((t) => t.role === 'assistant' && t.content)) return false
+  return judge(
+    {
+      instructions: `Over this whole chat, does the shop do this: ${expect}`,
+      criteria: {
+        true: 'Across its replies the shop does it, in any wording or language, and never does what it rules out.',
+        false: 'It leaves it out, gets a fact wrong, does what it rules out in any reply, or stops replying.',
+      },
+    },
+    { chat: turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: t.content })) },
+    'test-chat',
+  )
+}
+
+/** What a simulated chat needs: a reply as the agent, the customer's next message, the judge. Swappable in checks. */
+export type SimulationParts = {
+  reply: (turns: TestChatTurn[]) => Promise<string>
+  customer: (persona: string, turns: TestChatTurn[]) => Promise<string | undefined>
+  judge: (expect: string, turns: TestChatTurn[]) => Promise<boolean>
+}
+
+/**
+ * A chat with a simulated customer: the agent replies, the customer answers as described, for up to
+ * SIMULATED_TURNS customer messages or until they're done; then the whole chat is judged. A reply the checks stopped
+ * (empty) ends it there, as a person would take over.
+ */
+export async function simulateChat(start: TestChatTurn[], persona: string, expect: string, parts: SimulationParts) {
+  const turns = [...start]
+  for (let i = 0; i < SIMULATED_TURNS; i++) {
+    const reply = await parts.reply(turns)
+    turns.push({ role: 'assistant', content: reply })
+    if (!reply || i === SIMULATED_TURNS - 1) break
+    const next = await parts.customer(persona, turns)
+    if (!next) break
+    turns.push({ role: 'user', content: next })
+  }
+  return { turns, passed: await parts.judge(expect, turns) }
+}
+
+const transcript = (turns: TestChatTurn[]) =>
+  turns.map((t) => `${t.role === 'user' ? 'Customer' : 'Shop'}: ${t.content || '(stopped by the checks)'}`).join('\n\n')
+
+/** Runs one test, with a suggestion in place when one is being checked; with a persona, as a simulated chat. */
 async function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange) {
-  const reply = await replyInTest({
-    turns: test.chat,
-    toolMocks: test.toolMocks,
-    trial,
-    agentKey: test.agentKey ?? undefined,
-  })
+  const reply = (turns: TestChatTurn[]) =>
+    replyInTest({ turns, toolMocks: test.toolMocks, trial, agentKey: test.agentKey ?? undefined })
+  if (test.persona) {
+    const sim = await simulateChat(test.chat, test.persona, test.expect, {
+      reply,
+      customer: customerSays,
+      judge: chatPasses,
+    })
+    return { reply: transcript(sim.turns), passed: sim.passed }
+  }
+  const first = await reply(test.chat)
   const customer = test.chat.at(-1)?.content ?? ''
-  return { reply, passed: await passes(test.expect, customer, reply) }
+  return { reply: first, passed: await passes(test.expect, customer, first) }
 }
 
 /** Runs in small batches, in order. */
@@ -203,7 +274,7 @@ export async function runAgentTests(agentKey: string): Promise<TestChatRunSummar
 }
 
 /** Tests the Architect wrote for an agent it builds: a customer's message and what a good reply must do. */
-export async function addAgentTests(agentKey: string, tests: { customer: string; expect: string }[]) {
+export async function addAgentTests(agentKey: string, tests: { customer: string; expect: string; persona?: string }[]) {
   const db = getDb()
   const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
   const room = Math.max(0, MAX_TEST_CHATS - n)
@@ -215,6 +286,7 @@ export async function addAgentTests(agentKey: string, tests: { customer: string;
         chat: [{ role: 'user' as const, content: t.customer }],
         expect: t.expect,
         agentKey,
+        persona: t.persona?.trim() || null,
       })),
     )
   return { added: kept.length, full: kept.length < tests.length }
@@ -249,6 +321,7 @@ export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
       name: t.name,
       expect: t.expect,
       agentKey: t.agentKey,
+      persona: t.persona,
       conversationId: t.conversationId,
       createdAt: t.createdAt.toISOString(),
       last: last ? { passed: last.passed, reply: last.reply, at: last.createdAt.toISOString() } : null,

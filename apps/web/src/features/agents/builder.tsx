@@ -495,6 +495,9 @@ function AgentTests({ agentKey }: { agentKey: string }) {
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium text-foreground">“{t.name}”</span>
                   <span className="block text-xs text-muted-foreground">Must: {t.expect}</span>
+                  {t.persona && (
+                    <span className="block text-xs text-muted-foreground">Simulated customer: {t.persona}</span>
+                  )}
                 </span>
                 <span
                   className={cn(

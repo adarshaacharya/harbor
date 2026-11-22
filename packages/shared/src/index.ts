@@ -4175,6 +4175,8 @@ export type TestChat = {
   expect: string
   /** The customer agent it tests; null for the sales agent. */
   agentKey: string | null
+  /** How the simulated customer behaves over a few turns; null for a single message. */
+  persona: string | null
   conversationId: string | null
   createdAt: string
   /** The latest run, and the one before it, to show what changed. */

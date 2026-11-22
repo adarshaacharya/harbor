@@ -205,12 +205,25 @@ const writeTests = createTool({
   id: 'write-tests',
   description:
     'Write 3 to 5 tests for an agent that talks to customers: a customer’s message (the usual case, a tricky one, ' +
-    'one that tests a Never rule, one that isn’t its job) and one line a good reply must do or must not do, as a ' +
+    'one that tests a Never rule, one that isn’t its job; give one or two a persona so a simulated customer pushes back over a few messages) and one line a good reply must do or must not do, as a ' +
     'check someone could tick ("Offers size L and says swaps are free", "Doesn’t say when the refund lands"). The ' +
     'owner runs them from the Tests tab.',
   inputSchema: z.object({
     tests: z
-      .array(z.object({ customer: z.string().trim().min(3).max(500), expect: z.string().trim().min(5).max(300) }))
+      .array(
+        z.object({
+          customer: z.string().trim().min(3).max(500),
+          expect: z.string().trim().min(5).max(300),
+          persona: z
+            .string()
+            .trim()
+            .max(300)
+            .optional()
+            .describe(
+              'For a test that needs a back-and-forth: how the customer behaves over a few messages ("insists on a refund date, gets annoyed"); leave out for one message',
+            ),
+        }),
+      )
       .min(1)
       .max(5),
   }),

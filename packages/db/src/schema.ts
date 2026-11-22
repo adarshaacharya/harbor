@@ -1954,6 +1954,11 @@ export const testChats = pgTable(
     toolMocks: jsonb('tool_mocks').$type<TestToolMock[]>().notNull().default([]),
     /** The customer agent it tests (agents.key), speaking as that agent; empty for the sales agent. */
     agentKey: text('agent_key'),
+    /**
+     * How the customer behaves (Intercom's simulated customer): with it, an AI plays the customer for a few turns
+     * against the agent and the whole chat is judged; without it, one reply to the message is.
+     */
+    persona: text('persona'),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
     learningId: uuid('learning_id').references(() => learnings.id, { onDelete: 'set null' }),
     createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
