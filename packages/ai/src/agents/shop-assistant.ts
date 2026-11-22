@@ -157,6 +157,10 @@ const shopStats = createTool({
     waitingForReplyNow: z.number(),
     orders: z.record(z.string(), z.number()).describe('Order count by status'),
     sales: z.string().describe('Sales total with currency, e.g. "NPR 24,600"'),
+    ordersPer100Chats: z
+      .number()
+      .nullable()
+      .describe('Orders (not cancelled) for every 100 chats in the period: how well chats turn into sales'),
     bestSellers: z.array(z.object({ name: z.string(), qty: z.number() })),
     links: z.object({ reports: z.string(), waitingChats: z.string() }),
   }),
@@ -179,6 +183,7 @@ const shopStats = createTool({
         sum(oi.quantity)::int as qty from order_items oi join orders o on o.id = oi.order_id
       where o.created_at > ${since} and o.status <> 'cancelled' group by 1 order by 2 desc limit 5`)
     const sold = byStatus.filter((s) => s.status !== 'cancelled')
+    const chats = chat?.chats ?? 0
     const currency = byStatus[0]?.currency ?? (await getWorkspace(db())).currency
     return {
       days,
@@ -190,6 +195,8 @@ const shopStats = createTool({
         sold.reduce((n, s) => n + s.total, 0),
         currency,
       ),
+      // Worked out here, so a routine compares two numbers instead of dividing.
+      ordersPer100Chats: chats ? Math.round((sold.reduce((n, s) => n + s.n, 0) / chats) * 1000) / 10 : null,
       bestSellers: top,
       links: { reports: '/reports', waitingChats: '/inbox' },
     }

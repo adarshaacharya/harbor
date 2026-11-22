@@ -598,6 +598,23 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'conversion-alert',
+    name: 'Sales dip alert',
+    description:
+      'Every morning: tells you only when yesterday’s chats turned into far fewer orders than usual, with likely reasons. Off until you turn it on.',
+    trigger: { type: 'daily', time: '09:00' },
+    followUp: null,
+    toolsets: ['shop'],
+    notify: 'needed',
+    channels: ['inbox', 'telegram'],
+    installed: false,
+    instructions: [
+      'Check whether chats are still turning into orders (StoreClaw’s conversion alerts). Only report.',
+      'Call shop-stats with days 1 and with days 28. Compare their ordersPer100Chats as given. Say nothing (report "All normal") unless yesterday had at least 10 chats and its ordersPer100Chats is under half of the 28-day one.',
+      'When it dropped, look for why with the shop’s data: best sellers now out of stock, prices changed, chats waiting for a reply, many chats handed to the team, what customers asked about. Report in 3 short lines: the two numbers, the likeliest reasons with facts, and one thing to do first.',
+    ].join('\n'),
+  },
+  {
     key: 'team-reply-review',
     name: 'Review team replies',
     description:
