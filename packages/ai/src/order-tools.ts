@@ -27,6 +27,7 @@ import {
 import { formatMoney, phoneProblem } from '@omni/shared'
 import { z } from 'zod'
 import { judge } from './guardrails/second-opinion.ts'
+import { ruleInput } from './rule-input.ts'
 import { runOnce } from './run-once.ts'
 import { deliveryDoubt } from './tools.ts'
 
@@ -168,9 +169,10 @@ export const cancelOrderTool = createTool({
   inputSchema: z.object({
     orderNumber: z.number().int().min(1),
     reason: z.string().min(2).max(300).describe('Why, in the customer’s words'),
+    rule: ruleInput,
   }),
   outputSchema: result,
-  execute: runOnce('cancel-order', async ({ orderNumber, reason }, context) => {
+  execute: runOnce('cancel-order', async ({ orderNumber, reason, rule }, context) => {
     if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
     const db = getDb()
     const order = await ownOrder(context, orderNumber)
@@ -210,6 +212,7 @@ export const cancelOrderTool = createTool({
         conversationId,
         summary: `Cancel order #${orderNumber} (${formatMoney(order.total, order.currency)}${paid ? `, ${formatMoney(order.amountPaid, order.currency)} paid` : ''}) · ${reason}`,
         payload: { orderId: order.id, action: 'cancel', reason },
+        rule,
       })
       return {
         ok: true,
@@ -354,6 +357,7 @@ export const changeOrderTool = createTool({
     paysOnDelivery: z.boolean().optional().describe('true to pay cash on delivery, false to pay first'),
     deliveryFee: z.number().min(0).optional().describe('The charge for the new address, when it changes'),
     deliveryRule: z.string().max(120).optional().describe('Which delivery rule gave that charge'),
+    rule: ruleInput,
   }),
   outputSchema: result.extend({ changes: z.array(z.string()).optional() }),
   execute: runOnce('change-order', async (input, context) => {
@@ -362,7 +366,7 @@ export const changeOrderTool = createTool({
     const order = await ownOrder(context, input.orderNumber)
     if (!order) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
     const conversationId = fromContext(context, 'conversationId')
-    const { orderNumber, deliveryFee, deliveryRule, ...fields } = input
+    const { orderNumber, deliveryFee, deliveryRule, rule, ...fields } = input
     const addressChanged =
       (fields.address !== undefined && fields.address !== order.address) ||
       (fields.city !== undefined && fields.city !== order.city)
@@ -443,6 +447,7 @@ export const changeOrderTool = createTool({
         conversationId,
         summary: `Change order #${orderNumber}: ${planText(plan)}${plan.refundOwed ? ` · refund ${money(plan.refundOwed)}` : ''}`,
         payload: { orderId: order.id, action: 'change', change },
+        rule,
       })
       return {
         ok: true,

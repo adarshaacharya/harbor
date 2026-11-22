@@ -19,6 +19,7 @@ import { logAiActivity } from './ai-activity.ts'
 import { allowOptionsOf } from './allow-rules.ts'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
+import { citeRule } from './rule-citation.ts'
 import { allowRules, approvals, conversations, inboxes, messages, users } from './schema.ts'
 
 /** Anything that can queue a job (pg-boss, or a stand-in in tests). */
@@ -118,6 +119,8 @@ export async function requestApproval(
     payload?: Record<string, unknown>
     goalId?: string
     traceId?: string | null
+    /** The line of the shop's rules the agent says it followed, quoted; kept only when it really is in a skill. */
+    rule?: string
   },
 ) {
   // A newer draft replaces an older one for the same chat, so the team only sees the latest.
@@ -148,6 +151,7 @@ export async function requestApproval(
       .limit(1)
     if (waiting[0]) return waiting[0]
   }
+  const rule = await citeRule(db, input.rule)
   const [row] = await db
     .insert(approvals)
     .values({
@@ -156,7 +160,7 @@ export async function requestApproval(
       summary: input.summary,
       text: input.text ?? null,
       photos: input.photos ?? [],
-      payload: input.payload ?? {},
+      payload: { ...input.payload, ...(rule ? { rule } : {}) },
       goalId: input.goalId,
       aiTraceId: input.traceId ?? null,
       risk: riskOfKind(input.kind),
@@ -256,6 +260,7 @@ export function toApprovalItem(a: typeof approvals.$inferSelect, requestedBy: st
     error: a.error,
     requestedBy,
     allow: allowOptionsOf(a),
+    rule: (a.payload.rule as ApprovalItem['rule'] | undefined) ?? null,
     hasTrace: Boolean(a.aiTraceId),
     createdAt: a.createdAt.toISOString(),
   }

@@ -11,6 +11,7 @@ import {
   returnableOrder,
   startReturn,
 } from './returns.ts'
+import { ruleInput } from './rule-input.ts'
 import { runOnce } from './run-once.ts'
 
 type ToolContext = { requestContext?: { get(key: string): unknown } }
@@ -107,6 +108,7 @@ export const startReturnTool = createTool({
       ),
     fitsRules: z.boolean().describe('Whether this fits the shop’s return rules as written'),
     judgment: z.string().min(3).max(500).describe('One or two lines: which rule it meets or breaks, and why'),
+    rule: ruleInput,
   }),
   execute: runOnce('start-return', async (input, context) => {
     if (isTest(context)) return { ok: true, status: 'test run: not saved' }
@@ -151,7 +153,7 @@ export const startReturnTool = createTool({
         }
       }
     }
-    await askOwnerAboutReturn(db, row)
+    await askOwnerAboutReturn(db, row, input.rule)
     return {
       ok: true,
       status: 'waiting for the team',

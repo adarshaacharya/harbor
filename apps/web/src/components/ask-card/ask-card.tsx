@@ -38,6 +38,7 @@ export function AskCard({
   expiresAt,
   title,
   from,
+  rule,
   state = { is: 'waiting' },
   children,
   actions,
@@ -51,6 +52,8 @@ export function AskCard({
   title: ReactNode
   /** Who or what asked, and where ("Sales agent · Chloe's chat"). */
   from?: ReactNode
+  /** The line of the shop's rules it follows, checked to be really there. */
+  rule?: { skill: string; line: number; text: string } | null
   state?: AskState
   children?: ReactNode
   actions?: ReactNode
@@ -81,6 +84,14 @@ export function AskCard({
       <div className="flex flex-col gap-0.5">
         <p className="font-medium text-foreground">{title}</p>
         {from && <p className="text-xs text-muted-foreground">{from}</p>}
+        {rule && (
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">
+              Following {rule.skill}, line {rule.line}:
+            </span>{' '}
+            “{rule.text}”
+          </p>
+        )}
       </div>
       {children}
       {actions}

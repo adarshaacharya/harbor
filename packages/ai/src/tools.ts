@@ -82,6 +82,7 @@ import { embedQuery } from './embeddings.ts'
 import { beginFollowUp, endFollowUp } from './follow-ups/run.ts'
 import { searchPastChats } from './memory.ts'
 import { closeReturn, releaseHold } from './returns.ts'
+import { ruleInput } from './rule-input.ts'
 import { runOnce } from './run-once.ts'
 
 /** Request-context keys the worker sets before each agent run. */
@@ -1365,9 +1366,10 @@ export const requestRefundTool = createTool({
     orderNumber: z.number().int().min(1),
     reason: z.string().min(3).max(300).describe('Why, in the customer’s words'),
     amount: z.number().positive().optional().describe('Only for a part refund the customer asked for'),
+    rule: ruleInput,
   }),
   outputSchema: z.object({ ok: z.boolean(), note: z.string() }),
-  execute: runOnce('request-refund', async ({ orderNumber, reason, amount }, context) => {
+  execute: runOnce('request-refund', async ({ orderNumber, reason, amount, rule }, context) => {
     if (isTest(context)) return { ok: true, note: 'Test run: no refund requested.' }
     const db = getDb()
     const conversationId = conversationIdFrom(context)
@@ -1408,6 +1410,7 @@ export const requestRefundTool = createTool({
       conversationId,
       summary: `Refund order #${orderNumber}: ${formatMoney(refund, currency || 'USD')} · ${reason}`,
       payload: { storeOrderId, orderNumber, amount: refund, currency, reason },
+      rule,
     })
     return {
       ok: true,

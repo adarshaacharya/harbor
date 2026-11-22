@@ -140,6 +140,7 @@ function askItem(a: AskRow): TodayItem {
     askKind: a.kind,
     title,
     detail,
+    rule: (a.payload.rule as TodayItem['rule']) ?? null,
     amount,
     currency: currency ?? null,
     risk: a.risk,

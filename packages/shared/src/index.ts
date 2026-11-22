@@ -4477,6 +4477,8 @@ export const permissionModeBody = z.object({
 export type ApprovalItem = {
   id: string
   kind: ApprovalKind
+  /** The line of the shop's rules the AI followed ("Returns, line 3"), when it named one that's really there. */
+  rule: { skill: string; line: number; text: string } | null
   conversationId: string | null
   /** The draft text (reply, nudge) or what will happen (payment link, action). */
   summary: string

@@ -36,6 +36,8 @@ export type TodayItem = {
   askKind: ApprovalKind | null
   title: string
   detail: string | null
+  /** For an ask: the line of the shop's rules the AI followed, checked to be really there. */
+  rule?: { skill: string; line: number; text: string } | null
   /** Money at stake, in `currency`, when there is any. */
   amount: number | null
   currency: string | null

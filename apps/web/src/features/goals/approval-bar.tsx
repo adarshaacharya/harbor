@@ -84,6 +84,7 @@ export function ChatAskCard({ item }: { item: ApprovalItem }) {
       expiresAt={item.expiresAt}
       title={draft ? TITLE[item.kind] : `${TITLE[item.kind]} · ${item.summary}`}
       from={item.requestedBy ? `${item.requestedBy} asked` : undefined}
+      rule={item.rule}
       state={item.status === 'failed' ? { is: 'failed', why: item.error ?? '' } : undefined}
       className="border-ai-border bg-ai-soft text-xs"
     >

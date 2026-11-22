@@ -185,6 +185,11 @@ function Row({ item }: { item: TodayItem }) {
           )}
         </div>
         {item.detail && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{item.detail}</p>}
+        {item.rule && (
+          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+            Following {item.rule.skill}, line {item.rule.line}: “{item.rule.text}”
+          </p>
+        )}
       </div>
       <div className="min-w-24 text-right">
         {money && <div className="font-medium text-foreground tabular-nums">{money}</div>}

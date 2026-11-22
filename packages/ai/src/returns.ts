@@ -273,7 +273,7 @@ export function describeReturn(r: Pick<ReturnRow, 'items' | 'orderNumber' | 'rea
 }
 
 /** Asks the owner (an approval card); the decision runs acceptReturn or declineReturn. */
-export async function askOwnerAboutReturn(db: Db, row: ReturnRow) {
+export async function askOwnerAboutReturn(db: Db, row: ReturnRow, rule?: string) {
   await requestApproval(db, {
     kind: 'return',
     conversationId: row.conversationId,
@@ -281,6 +281,7 @@ export async function askOwnerAboutReturn(db: Db, row: ReturnRow) {
     text: row.judgment,
     photos: row.photos,
     payload: { returnId: row.id },
+    rule,
   })
   await logAiActivity(db, {
     conversationId: row.conversationId,
