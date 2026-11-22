@@ -91,6 +91,7 @@ export {
   suggestReply,
   summarizeChat,
   templateValues,
+  translateMessage,
   writePostWords,
 } from './copilot.ts'
 export { callTool } from './custom-tools.ts'

@@ -334,6 +334,8 @@ export type MessageItem = {
   subject: string | null
   /** AI replies that can be explained ("Why?"). */
   explainable: boolean
+  /** A customer's message in English, once a teammate asked for it. */
+  translation: string | null
   status: string
   isPrivate: boolean
   /** A note the AI follows too. */

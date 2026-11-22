@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { explainTrace, recordFeedback, suggestReply, summarizeChat } from '@omni/ai'
+import { explainTrace, recordFeedback, suggestReply, summarizeChat, translateMessage } from '@omni/ai'
 import {
   agentStatus,
   and,
@@ -252,6 +252,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       template: m.template,
       subject: m.email?.subject ?? null,
       explainable: Boolean(m.aiTraceId),
+      translation: m.translation,
       status: m.status,
       isPrivate: m.isPrivate,
       forAi: m.forAi,
@@ -259,6 +260,23 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       createdAt: m.createdAt.toISOString(),
     }))
     return c.json(items)
+  })
+
+  // A customer's message in English for the team; translated once, then kept.
+  app.post('/messages/:id/translate', async (c) => {
+    const [m] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.id, c.req.param('id')))
+    if (!m || m.direction !== 'inbound' || !m.content.trim()) return c.json({ error: 'Nothing to translate' }, 400)
+    if (m.translation) return c.json({ text: m.translation })
+    try {
+      const text = await translateMessage(m.content)
+      await db.update(messages).set({ translation: text }).where(eq(messages.id, m.id))
+      return c.json({ text })
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Couldn’t translate it' }, 502)
+    }
   })
 
   // A teammate's better answer to an AI reply: added to the shop's knowledge, noted in the chat, kept as feedback.

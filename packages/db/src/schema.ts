@@ -317,6 +317,8 @@ export const messages = pgTable(
     /** For an AI message: the agent that wrote it (agents.key). Only the sales agent writes in customer chats today. */
     agentKey: text('agent_key'),
     content: text('content').notNull().default(''),
+    /** A customer's message in English for the team, made when a teammate asks (Translate), kept so it's paid once. */
+    translation: text('translation'),
     attachments: jsonb('attachments').$type<Attachment[]>().notNull().default([]),
     /** WhatsApp template this message was sent as (needed outside the 24-hour window). */
     template: jsonb('template').$type<SentTemplate>(),

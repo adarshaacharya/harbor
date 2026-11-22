@@ -57,6 +57,7 @@ import {
   setConversationHandler,
   setNoteForAi,
   summarizeConversation,
+  translateMessage,
   updateConversation,
   usersQuery,
 } from '@/lib/api'
@@ -699,6 +700,37 @@ function newSubject(list: MessageItem[], i: number) {
   return previous && baseSubject(previous.subject) === baseSubject(m.subject) ? undefined : m.subject
 }
 
+/**
+ * A customer's message in English for a teammate who doesn't read their language: asked for by hand (it's an AI
+ * call), then kept on the message and shown under it for everyone.
+ */
+function Translation({ message: m }: { message: MessageItem }) {
+  const queryClient = useQueryClient()
+  const translate = useMutation({
+    mutationFn: () => translateMessage(m.id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['messages'] }),
+    onError: (err) => toast.error(err.message),
+  })
+  const text = m.translation ?? translate.data?.text
+  if (text) {
+    return (
+      <p className="max-w-[85%] px-1 text-xs text-muted-foreground sm:max-w-[75%]">
+        <span className="font-medium">English:</span> {text}
+      </p>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => translate.mutate()}
+      disabled={translate.isPending}
+      className="px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100"
+    >
+      {translate.isPending ? 'Translating…' : 'Translate'}
+    </button>
+  )
+}
+
 function MessageRow({
   message: m,
   last,
@@ -807,6 +839,7 @@ function MessageRow({
           </div>
         )}
       </div>
+      {inbound && m.content.trim() && <Translation message={m} />}
       {!last && (onExplain || onCorrect) && (
         <span className="flex gap-2 px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100">
           {onExplain && (

@@ -1762,6 +1762,10 @@ export const duplicatesQuery = queryOptions({
 export const mergeContact = (id: string, into: string) =>
   request<CustomerProfile>(`/contacts/${id}/merge`, { method: 'POST', body: JSON.stringify({ into }) })
 
+/** A customer's message in English; translated once, then kept on the message. */
+export const translateMessage = (messageId: string) =>
+  request<{ text: string }>(`/messages/${messageId}/translate`, { method: 'POST' })
+
 export const blockContact = (id: string, blocked: boolean) =>
   request<CustomerProfile>(`/contacts/${id}/block`, { method: 'POST', body: JSON.stringify({ blocked }) })
 
