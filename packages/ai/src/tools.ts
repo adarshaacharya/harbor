@@ -217,6 +217,10 @@ export const searchProductsTool = createTool({
           .string()
           .nullable()
           .describe('Set for a service: how long it takes; book a time with find-booking-times, stock doesn’t apply'),
+        preorder: z
+          .string()
+          .nullable()
+          .describe('Set when it can be ordered out of stock: say when it would be ready; place-order takes it'),
         variants: z.array(
           z.object({
             variantId: z.string(),
@@ -248,6 +252,9 @@ export const searchProductsTool = createTool({
         photos: p.images.length,
         reviews: (quotes[i] ?? []).map((r) => ({ stars: r.rating, said: r.text ?? '' })),
         booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,
+        preorder: p.preorderDays
+          ? `Can be ordered when out of stock: ready about ${p.preorderDays} days after ordering`
+          : null,
         variants: p.variants.map((v) => ({
           variantId: v.id,
           label: v.label,

@@ -189,7 +189,10 @@ export function OrderDetail({
             let note = 'Taken off stock'
             let tone = 'text-muted-foreground'
             if (cancelled) note = 'Not taken off stock'
-            else if (order.status === 'pending') {
+            else if (line.preorder) {
+              note = 'Pre-order: made or arriving later, not from stock'
+              tone = 'text-ai'
+            } else if (order.status === 'pending') {
               if (left === null) {
                 note = 'No longer in the catalogue'
                 tone = 'text-destructive'

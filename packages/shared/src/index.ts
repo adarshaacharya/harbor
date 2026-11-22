@@ -455,6 +455,8 @@ export const createProductBody = z.object({
     .optional(),
   /** What the AI must ask before booking it. */
   bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10).optional(),
+  /** Can be ordered when out of stock, ready this many days after. */
+  preorderDays: z.number().int().min(1).max(365).optional(),
   variants: z.array(variantInput).min(1).max(100),
 })
 
@@ -664,6 +666,8 @@ export const updateProductBody = z
       .nullable(),
     /** What the AI must ask before booking it. */
     bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10),
+    /** Can be ordered when out of stock, ready this many days after; null: only what's in stock. */
+    preorderDays: z.number().int().min(1).max(365).nullable(),
     /** Who the shop buys it from; null clears it. */
     supplierId: z.uuid().nullable(),
   })
@@ -690,6 +694,8 @@ export type ProductItem = {
   durationMinutes: number | null
   /** What the AI asks before booking it. */
   bookingQuestions: string[]
+  /** Can be ordered when out of stock, ready this many days after; null: only what's in stock. */
+  preorderDays: number | null
   currency: string
   active: boolean
   images: string[]
@@ -1732,6 +1738,8 @@ export type OrderLine = {
   variantLabel: string
   unitPrice: number
   quantity: number
+  /** Ordered beyond stock as a pre-order. */
+  preorder: boolean
   /** The product's cover photo, if it has one. */
   image: string | null
   /** Current stock of the variant, or null when it left the catalogue. */

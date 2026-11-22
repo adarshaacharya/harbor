@@ -152,6 +152,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       stock: productVariants.stock,
       productName: products.name,
       currency: products.currency,
+      preorderDays: products.preorderDays,
     })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
@@ -167,11 +168,13 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
   const lines = variants.map((v) => {
     const quantity = quantities.get(v.id) ?? 0
     const name = itemName(v.productName, v.label)
-    if (v.stock <= 0) throw new OrderError(`${name} is out of stock`)
-    if (quantity > v.stock) throw new OrderError(`Only ${v.stock} left of ${name}`)
+    // More than is in stock is a pre-order where the product takes them; otherwise it's refused.
+    const preorder = quantity > v.stock && v.preorderDays !== null
+    if (!preorder && v.stock <= 0) throw new OrderError(`${name} is out of stock`)
+    if (!preorder && quantity > v.stock) throw new OrderError(`Only ${v.stock} left of ${name}`)
     const agreed = offers.get(v.id)?.price
     const unitPrice = agreed != null && agreed < v.price ? agreed : v.price
-    return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity }
+    return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity, preorder }
   })
   const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
   const units = lines.reduce((n, l) => n + l.quantity, 0)
@@ -375,6 +378,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
           variantLabel: i.variantLabel,
           unitPrice: i.unitPrice,
           quantity: i.quantity,
+          preorder: i.preorder,
           image: images?.[0] ?? null,
           stock,
         })),
@@ -730,6 +734,8 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     for (const line of lines) {
       const name = itemName(line.productName, line.variantLabel)
       if (!line.variantId) throw new OrderError(`${name} is no longer in the catalogue`)
+      // A pre-order is made or arrives later: it was never in stock to take.
+      if (line.preorder) continue
       const [taken] = await tx
         .update(productVariants)
         .set({ stock: sql`${productVariants.stock} - ${line.quantity}` })
@@ -831,7 +837,7 @@ export async function cancelOrder(db: Db, id: string, actor: OrderActor, reason?
       await stockReason(tx, 'cancelled', `#${order.number}`)
       const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId, id))
       for (const line of lines) {
-        if (!line.variantId) continue
+        if (!line.variantId || line.preorder) continue
         await tx
           .update(productVariants)
           .set({ stock: sql`${productVariants.stock} + ${line.quantity}` })
@@ -969,6 +975,7 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
     variantLabel: l.variantLabel,
     unitPrice: l.unitPrice,
     quantity: l.quantity,
+    preorder: l.preorder,
   }))
 
   if (change.items) {
@@ -984,6 +991,7 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
         stock: productVariants.stock,
         productName: products.name,
         currency: products.currency,
+        preorderDays: products.preorderDays,
       })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
@@ -1002,12 +1010,14 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
       const quantity = quantities.get(v.id) ?? 0
       const name = itemName(v.productName, v.label)
       const had = held.get(v.id)
-      // A confirmed order already took its own items off stock.
-      const available = v.stock + (order.status === 'confirmed' ? (had?.quantity ?? 0) : 0)
-      if (available <= 0) throw new OrderError(`${name} is out of stock`)
-      if (quantity > available) throw new OrderError(`Only ${available} left of ${name}`)
+      // A confirmed order already took its own items off stock (pre-ordered ones it never took).
+      const wasTaken = oldLines.some((l) => l.variantId === v.id && !l.preorder)
+      const available = v.stock + (order.status === 'confirmed' && wasTaken ? (had?.quantity ?? 0) : 0)
+      const preorder = quantity > available && v.preorderDays !== null
+      if (!preorder && available <= 0) throw new OrderError(`${name} is out of stock`)
+      if (!preorder && quantity > available) throw new OrderError(`Only ${available} left of ${name}`)
       const unitPrice = had && had.unitPrice < v.price ? had.unitPrice : v.price
-      return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity }
+      return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity, preorder }
     })
     const describe = (ls: { productName: string; variantLabel: string; quantity: number }[]) =>
       ls.map((l) => `${itemName(l.productName, l.variantLabel)} ×${l.quantity}`).join(', ')
@@ -1102,13 +1112,14 @@ export async function changeOrder(db: Db, id: string, actor: OrderActor, change:
       if (order.status === 'confirmed') {
         await stockReason(tx, 'order change', `#${order.number}`)
         for (const l of oldLines) {
-          if (!l.variantId) continue
+          if (!l.variantId || l.preorder) continue
           await tx
             .update(productVariants)
             .set({ stock: sql`${productVariants.stock} + ${l.quantity}` })
             .where(eq(productVariants.id, l.variantId))
         }
         for (const l of lines) {
+          if (l.preorder) continue
           const [taken] = await tx
             .update(productVariants)
             .set({ stock: sql`${productVariants.stock} - ${l.quantity}` })

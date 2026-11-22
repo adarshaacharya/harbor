@@ -444,6 +444,8 @@ export const products = pgTable(
     active: boolean('active').notNull().default(true),
     /** Set for a service customers book a time for (a haircut, a fitting): how long it takes, in minutes. */
     durationMinutes: integer('duration_minutes'),
+    /** Pre-order: when out of stock it can still be ordered, ready this many days after; null means it can't. */
+    preorderDays: integer('preorder_days'),
     /** What to ask before booking it ("Event date?"): the AI can't book until each is answered. */
     bookingQuestions: text('booking_questions').array().notNull().default(sql`'{}'::text[]`),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
@@ -620,6 +622,8 @@ export const orderItems = pgTable(
     variantLabel: text('variant_label').notNull(),
     unitPrice: numeric('unit_price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     quantity: integer('quantity').notNull(),
+    /** Ordered beyond stock as a pre-order: confirming doesn't take it off stock, cancelling doesn't put it back. */
+    preorder: boolean('preorder').notNull().default(false),
   },
   (t) => [index('order_items_order_idx').on(t.orderId)],
 )

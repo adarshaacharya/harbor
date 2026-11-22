@@ -63,6 +63,8 @@ const productForm = z.object({
   durationMinutes: z.string().regex(/^\d{0,4}$/, 'Minutes, like 45'),
   /** One question per line. */
   bookingQuestions: z.string().max(1200),
+  /** Days, as typed; empty: only what's in stock can be ordered. */
+  preorderDays: z.string().regex(/^\d{0,3}$/, 'Days, like 7'),
   images: createProductBody.shape.images.unwrap(),
   variants: z.array(variantRow),
 })
@@ -103,6 +105,7 @@ export function ProductForm({
               images: body.images,
               durationMinutes: body.durationMinutes ?? null,
               bookingQuestions: body.bookingQuestions ?? [],
+              preorderDays: body.preorderDays ?? null,
             })
           : createProduct(body),
     onSuccess: (saved) => {
@@ -119,6 +122,7 @@ export function ProductForm({
       category: product?.category ?? '',
       durationMinutes: product?.durationMinutes ? String(product.durationMinutes) : '',
       bookingQuestions: product?.bookingQuestions.join('\n') ?? '',
+      preorderDays: product?.preorderDays ? String(product.preorderDays) : '',
       images: product?.images ?? [],
       variants: product
         ? product.variants.map((v) => ({
@@ -137,6 +141,7 @@ export function ProductForm({
         category: value.category.trim() || undefined,
         durationMinutes: Number(value.durationMinutes) || undefined,
         bookingQuestions: Number(value.durationMinutes) > 0 ? questionsOf(value.bookingQuestions) : [],
+        preorderDays: Number(value.preorderDays) || undefined,
         currency,
         images: value.images,
         variants: value.variants
@@ -205,6 +210,20 @@ export function ProductForm({
                     />
                   )}
                 </form.AppField>
+                {!bookable && (
+                  <form.AppField name="preorderDays">
+                    {(field) => (
+                      <field.TextField
+                        label="Pre-order when sold out (days)"
+                        inputMode="numeric"
+                        placeholder="Leave empty to sell only what's in stock"
+                        maxLength={3}
+                        className="gap-1.5"
+                        description="Customers can still order it; it's ready this many days after."
+                      />
+                    )}
+                  </form.AppField>
+                )}
                 {bookable && (
                   <form.AppField name="bookingQuestions">
                     {(field) => (
