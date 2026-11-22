@@ -190,6 +190,37 @@ export function Customers() {
       />
 
       {!stats ? <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" /> : <StatStrip stats={statCells} />}
+      {stats && (
+        // Boom's pipeline, worked out from orders and chats: nobody moves a customer between columns by hand.
+        <nav
+          aria-label="Pipeline"
+          className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 pt-3 text-[13px] md:px-6"
+        >
+          {(
+            [
+              ['leads', 'Leads', stats.leads],
+              ['new', 'New', stats.groups.new],
+              ['regular', 'Regular', stats.groups.regular],
+              ['at_risk', 'At risk', stats.groups.at_risk],
+              ['lapsed', 'Lapsed', stats.groups.lapsed],
+            ] as const
+          ).map(([segment, label, count], i) => (
+            <span key={segment} className="flex items-center gap-1.5">
+              {i > 0 && <span className="text-faint-foreground">{i < 3 ? '→' : '·'}</span>}
+              <button
+                type="button"
+                onClick={() => pickSegment(segment)}
+                className={cn(
+                  'rounded-md px-1.5 py-0.5 hover:bg-muted',
+                  search.segment === segment ? 'text-foreground' : 'text-muted-foreground',
+                )}
+              >
+                {label} <span className="tabular-nums">{count}</span>
+              </button>
+            </span>
+          ))}
+        </nav>
+      )}
 
       <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-2 md:flex-row md:items-center md:gap-3 md:px-6">
         <ViewTabs
