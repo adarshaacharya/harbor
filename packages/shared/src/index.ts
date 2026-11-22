@@ -4871,6 +4871,11 @@ const customerToolGroup = z.enum(CUSTOMER_TOOL_GROUPS.map((g) => g.id) as [Custo
 /** A new customer agent starts able to look, not to change anything. */
 export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'order-lookup']
 
+/** A teammate's better answer to one of the AI's replies: it goes into the shop's knowledge. */
+export const correctionBody = z.object({
+  text: z.string().trim().min(3, 'Write what it should have said').max(1000),
+})
+
 /** When a customer agent steps in, in the owner's words: what the Decisions model routes by. */
 const agentTopics = z.string().trim().max(500)
 

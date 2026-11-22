@@ -68,6 +68,7 @@ import { MessageAttachments } from './attachments'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { ChatBars } from './chat-bars'
 import { Composer } from './composer'
+import { CorrectDialog } from './correct-dialog'
 import { CustomerPanel } from './customer-panel'
 import { ExplainSheet } from './explain-sheet'
 import { KeepAsTestDialog } from './keep-as-test'
@@ -139,6 +140,8 @@ export function ConversationView() {
   const [showDetails, setShowDetails] = useState(true)
   const [pickingTemplate, setPickingTemplate] = useState(false)
   const [explaining, setExplaining] = useState<string | null>(null)
+  const [correcting, setCorrecting] = useState<string | null>(null)
+  const canCorrect = ability.can('update', 'Workspace')
   const [givingGoal, setGivingGoal] = useState(false)
   const [keepingAsTest, setKeepingAsTest] = useState(false)
   const { update, handOff, summarize } = useConversationActions(conversationId)
@@ -351,6 +354,9 @@ export function ConversationView() {
                           last={endsRun(group.messages, i)}
                           subject={newSubject(group.messages, i)}
                           onExplain={m.explainable ? () => setExplaining(m.id) : undefined}
+                          onCorrect={
+                            canCorrect && m.senderType === 'ai' && !m.isPrivate ? () => setCorrecting(m.id) : undefined
+                          }
                           onForAi={
                             m.isPrivate && m.senderType === 'user' && canNote
                               ? (forAi) => noteForAi.mutate({ id: m.id, forAi })
@@ -369,6 +375,7 @@ export function ConversationView() {
 
         <ChatBars conversationId={conversationId} />
         <ExplainSheet messageId={explaining} onClose={() => setExplaining(null)} />
+        <CorrectDialog conversationId={conversationId} messageId={correcting} onClose={() => setCorrecting(null)} />
         <GiveGoalDialog conversationId={conversationId} open={givingGoal} onOpenChange={setGivingGoal} />
         {keepingAsTest && (
           <KeepAsTestDialog conversationId={conversationId} open={keepingAsTest} onOpenChange={setKeepingAsTest} />
@@ -637,12 +644,15 @@ function MessageRow({
   last,
   subject,
   onExplain,
+  onCorrect,
   onForAi,
 }: {
   message: MessageItem
   last: boolean
   subject?: string
   onExplain?: () => void
+  /** An AI reply: a teammate writes what it should have said. */
+  onCorrect?: () => void
   /** A teammate's note: the AI follows it, or stops. */
   onForAi?: (forAi: boolean) => void
 }) {
@@ -737,14 +747,19 @@ function MessageRow({
           </div>
         )}
       </div>
-      {!last && onExplain && (
-        <button
-          type="button"
-          onClick={onExplain}
-          className="px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100"
-        >
-          Why?
-        </button>
+      {!last && (onExplain || onCorrect) && (
+        <span className="flex gap-2 px-1 text-[11px] text-faint-foreground opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100">
+          {onExplain && (
+            <button type="button" onClick={onExplain} className="hover:text-foreground">
+              Why?
+            </button>
+          )}
+          {onCorrect && (
+            <button type="button" onClick={onCorrect} className="hover:text-foreground">
+              Correct
+            </button>
+          )}
+        </span>
       )}
       {last && (
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-faint-foreground">
@@ -755,6 +770,15 @@ function MessageRow({
               className="me-1 font-medium text-muted-foreground hover:text-foreground hover:underline"
             >
               Why?
+            </button>
+          )}
+          {onCorrect && (
+            <button
+              type="button"
+              onClick={onCorrect}
+              className="me-1 font-medium text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Correct
             </button>
           )}
           {m.senderType === 'ai' && m.agentKey && (

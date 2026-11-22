@@ -1655,3 +1655,10 @@ export const updateCustomerField = (id: string, body: Partial<CustomerFieldBody>
   request<CustomerFieldItem>(`/customer-fields/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteCustomerField = (id: string) => request<void>(`/customer-fields/${id}`, { method: 'DELETE' })
+
+/** A teammate's better answer to an AI reply: saved to the shop's knowledge. */
+export const correctReply = (messageId: string, text: string) =>
+  request<{ knowledgeId: string }>(`/messages/${messageId}/correction`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  })

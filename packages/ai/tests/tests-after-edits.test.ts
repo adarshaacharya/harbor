@@ -42,7 +42,8 @@ it('reruns only when on, once edits settle, and once per batch of edits', () =>
       expect(await testsAfterEditsDue(db)).toBe(false)
 
       await db.update(aiSettings).set({ testsAfterEdits: true, testsAfterEditsAt: new Date(Date.now() - 60 * MIN) })
-      expect(await testsAfterEditsDue(db)).toBe(true)
+      // Asked an hour on, when every edit has settled: other edits in the dev shop (a browser test's) may be minutes old.
+      expect(await testsAfterEditsDue(db, new Date(Date.now() + 60 * MIN))).toBe(true)
       // Still settling: 5 minutes after the edit.
       expect(await testsAfterEditsDue(db, new Date(edited.getTime() + 5 * MIN))).toBe(false)
       // Already ran for these edits.

@@ -1,8 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
-import { explainTrace, suggestReply, summarizeChat } from '@omni/ai'
+import { explainTrace, recordFeedback, suggestReply, summarizeChat } from '@omni/ai'
 import {
   agentStatus,
   and,
+  CorrectionError,
   contacts,
   conversationReads,
   conversations,
@@ -22,6 +23,7 @@ import {
   notifyUsers,
   or,
   type SQL,
+  saveCorrection,
   setChatLabels,
   shopRole,
   sql,
@@ -33,6 +35,7 @@ import {
   type ConversationListItem,
   conversationFilters,
   conversationHandlerBody,
+  correctionBody,
   type HandoverNote,
   type MessageItem,
   noteForAiBody,
@@ -252,6 +255,20 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       createdAt: m.createdAt.toISOString(),
     }))
     return c.json(items)
+  })
+
+  // A teammate's better answer to an AI reply: added to the shop's knowledge, noted in the chat, kept as feedback.
+  app.post('/messages/:id/correction', zValidator('json', correctionBody), async (c) => {
+    if (!c.get('ability').can('update', 'Workspace')) return forbidden(c)
+    const { text } = c.req.valid('json')
+    try {
+      const saved = await saveCorrection(db, { messageId: c.req.param('id'), text, userId: c.get('user').id })
+      await recordFeedback({ traceId: saved.traceId, type: 'correction', value: 0, comment: text })
+      return c.json({ knowledgeId: saved.knowledgeId }, 201)
+    } catch (err) {
+      if (err instanceof CorrectionError) return c.json({ error: err.message }, 400)
+      throw err
+    }
   })
 
   // A teammate replies (queued and sent by the worker) or writes a private note (stored only).
