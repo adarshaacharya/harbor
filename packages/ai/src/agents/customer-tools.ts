@@ -15,6 +15,7 @@ const GROUP_TOOLS: Record<Exclude<CustomerToolGroup, 'apis' | 'bookings'>, strin
     'notify-when-cheaper',
     'offer-price',
     'check-coupon',
+    'referral-code',
     'delivery-fee',
   ],
   'order-lookup': ['check-orders', 'find-order', 'invoice-link', 'mark-delivered', 'delivery-confirmed'],

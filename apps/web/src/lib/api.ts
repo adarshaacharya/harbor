@@ -138,6 +138,7 @@ import type {
   PurchaseOrderView,
   QualitySummary,
   REWRITE_MODE_IDS,
+  ReferralOffer,
   ReportData,
   ReportQuery,
   ReturnOrderBody,
@@ -1723,6 +1724,14 @@ export const saveDiscountCode = (body: DiscountCodeBody, id?: string) =>
   })
 
 export const deleteDiscountCode = (id: string) => request<void>(`/discounts/${id}`, { method: 'DELETE' })
+
+export const referralQuery = queryOptions({
+  queryKey: ['discounts', 'referral'],
+  queryFn: () => request<{ offer: ReferralOffer | null }>('/discounts/referral'),
+})
+
+export const saveReferral = (offer: ReferralOffer | null) =>
+  request<{ offer: ReferralOffer | null }>('/discounts/referral', { method: 'PUT', body: JSON.stringify({ offer }) })
 
 /** The private link to an order's invoice page, made the first time it's asked for. */
 export const orderInvoiceUrl = (orderId: string) =>

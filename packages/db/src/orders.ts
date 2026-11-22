@@ -13,7 +13,7 @@ import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
 import { codChecks } from './cod-checks.ts'
-import { checkDiscountCode, rediscount } from './discounts.ts'
+import { askReferralReward, checkDiscountCode, rediscount } from './discounts.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
 import {
@@ -706,7 +706,7 @@ export async function markLate(db: Db, id: string, usual: string) {
 
 /** Approves a pending order and takes its items off stock. Fails without changes if anything ran out. */
 export async function confirmOrder(db: Db, id: string, actor: OrderActor, options: { deliveryFee?: number } = {}) {
-  return db.transaction(async (tx) => {
+  const confirmed = await db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending'], 'confirmed')
     if (!order) return undefined
     const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId, id))
@@ -752,6 +752,9 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     await addNote(tx, order.conversationId, `Order #${order.number} confirmed by ${actor.name}`)
     return order.id
   })
+  // A friend ordered with someone's referral code: their thank-you waits for the owner on Today.
+  if (confirmed) await askReferralReward(db, confirmed)
+  return confirmed
 }
 
 type Tracking = { courier?: string; trackingNumber?: string; trackingUrl?: string }

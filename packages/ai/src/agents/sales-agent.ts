@@ -31,6 +31,7 @@ import {
   labels,
   notesForAi,
   playbooks,
+  referralOffer,
   sql,
   workspaceSettings,
 } from '@omni/db'
@@ -82,6 +83,7 @@ import {
   invoiceLinkTool,
   offerPriceTool,
   placeOrderTool,
+  referralCodeTool,
   requestRefundTool,
   scheduleFollowUpTool,
   searchKnowledgeTool,
@@ -589,6 +591,7 @@ const salesConfig = {
       ...(permissions.guardrails.discountMaxPercent > 0 ? { offerPriceTool } : {}),
       // Codes from the online store, or the shop's own (Settings → Discount codes).
       ...((await hasOnlineStore(db, 'coupons')) || (await hasDiscountCodes(db)) ? { checkCouponTool } : {}),
+      ...((await referralOffer(db)) ? { referralCodeTool } : {}),
       ...((await hasOnlineStore(db, 'delivery')) && (await storeDeliveryReadable(db)) ? { deliveryFeeTool } : {}),
       ...((await hasOnlineStore(db, 'refunds')) ? { requestRefundTool } : {}),
       ...(await customTools()),

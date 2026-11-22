@@ -1,4 +1,4 @@
-import { type DiscountCode, discountCodeBody, formatMoney } from '@omni/shared'
+import { type DiscountCode, type DiscountKind, discountCodeBody, formatMoney, type ReferralOffer } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -12,8 +12,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
-import { deleteDiscountCode, discountCodesQuery, saveDiscountCode, workspaceQuery } from '@/lib/api'
+import {
+  deleteDiscountCode,
+  discountCodesQuery,
+  referralQuery,
+  saveDiscountCode,
+  saveReferral,
+  workspaceQuery,
+} from '@/lib/api'
 import { ContentSection } from '../components/content-section'
 
 const rules = discountCodeBody.shape
@@ -55,6 +63,7 @@ export function SettingsDiscounts() {
         )
       }
     >
+      <ReferFriend currency={currency} canManage={canManage} />
       {isPending && <Skeleton className="h-32 w-full" />}
       {!isPending && codes.length === 0 && (
         <Empty className="border">
@@ -287,5 +296,108 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
         </DialogFooter>
       </form>
     </form.AppForm>
+  )
+}
+
+/**
+ * Refer a friend (ReferralCandy's): each customer can ask the AI for their own code; a friend's first order gets
+ * the friend offer, and the customer's thank-you waits for you on Today.
+ */
+function ReferFriend({ currency, canManage }: { currency: string; canManage: boolean }) {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(referralQuery)
+  const save = useMutation({
+    mutationFn: (offer: ReferralOffer | null) => saveReferral(offer),
+    onSuccess: ({ offer }) => {
+      queryClient.setQueryData(referralQuery.queryKey, { offer })
+      toast.success(offer ? 'Refer a friend is on' : 'Refer a friend is off')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return <Skeleton className="h-20 w-full" />
+  return (
+    <ReferFriendForm
+      key={JSON.stringify(data.offer)}
+      offer={data.offer}
+      currency={currency}
+      canManage={canManage}
+      onSave={(o) => save.mutate(o)}
+      saving={save.isPending}
+    />
+  )
+}
+
+function ReferFriendForm({
+  offer,
+  currency,
+  canManage,
+  onSave,
+  saving,
+}: {
+  offer: ReferralOffer | null
+  currency: string
+  canManage: boolean
+  onSave: (offer: ReferralOffer | null) => void
+  saving: boolean
+}) {
+  const [on, setOn] = useState(Boolean(offer))
+  const [friend, setFriend] = useState(offer?.friend ?? { kind: 'percent' as DiscountKind, value: 10 })
+  const [reward, setReward] = useState(offer?.reward ?? { kind: 'amount' as DiscountKind, value: 200 })
+  const valid = (o: { kind: DiscountKind; value: number }) => o.value > 0 && (o.kind !== 'percent' || o.value <= 100)
+  const changed = JSON.stringify(on ? { friend, reward } : null) !== JSON.stringify(offer)
+  const amount = (
+    label: string,
+    o: { kind: DiscountKind; value: number },
+    set: (o: { kind: DiscountKind; value: number }) => void,
+  ) => (
+    <label className="flex items-center gap-2">
+      <span className="w-36 shrink-0 text-muted-foreground">{label}</span>
+      <input
+        type="number"
+        min={1}
+        aria-label={`${label} amount`}
+        value={o.value || ''}
+        disabled={!canManage || !on}
+        onChange={(e) => set({ ...o, value: Number(e.target.value) })}
+        className="h-8 w-20 rounded-md border bg-background px-2 text-end tabular-nums"
+      />
+      <select
+        aria-label={`${label} kind`}
+        value={o.kind}
+        disabled={!canManage || !on}
+        onChange={(e) => set({ ...o, kind: e.target.value as DiscountKind })}
+        className="h-8 rounded-md border bg-background px-2"
+      >
+        <option value="percent">% off</option>
+        <option value="amount">{currency} off</option>
+      </select>
+    </label>
+  )
+  return (
+    <section aria-label="Refer a friend" className="flex flex-col gap-3 rounded-xl border p-4 text-[13px]">
+      <div className="flex items-center gap-3">
+        <span className="flex-1 font-medium">Refer a friend</span>
+        <Switch checked={on} onCheckedChange={setOn} disabled={!canManage} aria-label="Refer a friend on" />
+      </div>
+      {on && (
+        <>
+          {amount('Friend’s first order', friend, setFriend)}
+          {amount('Thank-you for them', reward, setReward)}
+          <p className="text-xs text-muted-foreground">
+            Customers ask the AI for their code. Each thank-you waits for you on Today.
+          </p>
+        </>
+      )}
+      {canManage && (
+        <Button
+          size="sm"
+          className="self-start"
+          disabled={!changed || saving || (on && !(valid(friend) && valid(reward)))}
+          onClick={() => onSave(on ? { friend, reward } : null)}
+        >
+          Save
+        </Button>
+      )}
+    </section>
   )
 }

@@ -56,6 +56,7 @@ import type {
   PostResult,
   PostStatus,
   QuietHours,
+  ReferralOffer,
   ReturnItem,
   ReturnState,
   ReturnWant,
@@ -660,6 +661,8 @@ export const discountCodes = pgTable(
     perCustomer: integer('per_customer').notNull().default(1),
     /** Only this customer can use it (a thank-you or win-back code); null for anyone. */
     contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
+    /** A refer-a-friend code: the customer who shares it. Friends use it on a first order; never its owner. */
+    referrerId: uuid('referrer_id').references(() => contacts.id, { onDelete: 'cascade' }),
     endsAt: timestamp('ends_at', { withTimezone: true }),
     enabled: boolean('enabled').notNull().default(true),
     /** What it's for, in the owner's words; the AI reads it. */
@@ -815,6 +818,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   sendingCap: integer('sending_cap').notNull().default(3),
   /** No follow-up messages between these local times. */
   quietHours: jsonb('quiet_hours').$type<QuietHours>().notNull().default({ from: '21:00', to: '08:00' }),
+  /** Refer a friend: what a friend gets off a first order, and the thank-you the owner approves; null is off. */
+  referral: jsonb('referral').$type<ReferralOffer>(),
   /** The next order number; each shop counts from #1001. */
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
   /** First-run setup: when the test chat got a reply and when the owner finished. */

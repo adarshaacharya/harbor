@@ -53,6 +53,7 @@ import {
   products,
   productVariants,
   quotableReviews,
+  referralCodeFor,
   requestApproval,
   returns,
   searchKnowledge,
@@ -1166,6 +1167,33 @@ async function shopCouponCheck(db: Db, code: string, contactId: string) {
     ...(row.note ? { note: row.note } : {}),
   }
 }
+
+export const referralCodeTool = createTool({
+  id: 'referral-code',
+  outputValidation: 'warn',
+  description:
+    'Get this customer’s own refer-a-friend code, when they want to recommend the shop or ask about referrals. ' +
+    'Friends get the offer on their first order; the customer gets a thank-you once the shop approves it. Never ' +
+    'promise the thank-you as certain or say when it comes.',
+  inputSchema: z.object({}),
+  outputSchema: z.object({
+    code: z.string().optional(),
+    friendGets: z.string().optional(),
+    note: z.string().optional(),
+  }),
+  execute: async (_input, context) => {
+    if (isTest(context)) return { code: 'FRIEND1234', friendGets: '10% off their first order' }
+    const db = getDb()
+    const mine = await referralCodeFor(db, fromContext(context, 'contactId'))
+    if (!mine) return { note: 'The shop has no refer-a-friend offer.' }
+    const { currency } = await getWorkspace(db)
+    const f = mine.offer.friend
+    return {
+      code: mine.code,
+      friendGets: `${f.kind === 'percent' ? `${f.value}%` : formatMoney(f.value, currency)} off their first order`,
+    }
+  },
+})
 
 export const checkCouponTool = createTool({
   id: 'check-coupon',

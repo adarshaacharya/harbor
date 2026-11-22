@@ -10,6 +10,7 @@ const TOOL_LABELS: Record<string, string> = {
   checkOrdersTool: "Checked the customer's orders",
   findOrderTool: 'Looked up an order by number and phone',
   invoiceLinkTool: 'Got an invoice link',
+  referralCodeTool: 'Gave a refer-a-friend code',
   sendPaymentLinkTool: 'Got a payment link',
   scheduleFollowUpTool: 'Planned a follow-up',
   addLabelTool: 'Added a label',

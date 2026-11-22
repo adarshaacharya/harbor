@@ -20,6 +20,7 @@ export const ASK_EXPIRY_MS: Record<ApprovalKind, number> = {
   payment_check: 48 * HOUR,
   return: 72 * HOUR,
   refund: 7 * 24 * HOUR,
+  referral_reward: 7 * 24 * HOUR,
   change: 24 * HOUR,
   question: 24 * HOUR,
 }
@@ -29,6 +30,7 @@ export const askExpiresAt = (kind: ApprovalKind, from = new Date()) => new Date(
 /** Money moves, so a teammate checks every one; order changes and returns touch what a customer was promised. */
 const KIND_RISK: Record<ApprovalKind, AskRisk> = {
   refund: 'high',
+  referral_reward: 'medium',
   payment_check: 'high',
   payment_link: 'high',
   order_change: 'medium',
@@ -44,6 +46,7 @@ const KIND_RISK: Record<ApprovalKind, AskRisk> = {
 /** A sent message or moved money can't be taken back; an order change or a return can be partly reversed by hand. */
 const KIND_UNDO: Record<ApprovalKind, AskUndo> = {
   refund: 'no',
+  referral_reward: 'no',
   payment_check: 'no',
   payment_link: 'no',
   order_change: 'partly',

@@ -1850,6 +1850,13 @@ export type DiscountCode = {
   createdAt: string
 }
 
+/** Refer a friend: a friend's first order gets `friend` off; the customer who shared gets `reward` once you approve. */
+export const referralOfferBody = z.object({
+  friend: z.object({ kind: z.enum(DISCOUNT_KINDS), value: z.number().positive().max(1_000_000) }),
+  reward: z.object({ kind: z.enum(DISCOUNT_KINDS), value: z.number().positive().max(1_000_000) }),
+})
+export type ReferralOffer = z.infer<typeof referralOfferBody>
+
 export const discountCodeBody = z
   .object({
     code: z
@@ -4389,10 +4396,12 @@ export const APPROVAL_KINDS = [
   'question',
   /** A reply to a comment on a post, held because its rule says to ask first. */
   'comment_reply',
+  /** A thank-you code for a customer whose friend ordered with their referral code. */
+  'referral_reward',
 ] as const
 
 /** Kinds that move money: only an owner or admin decides them, they never get a wider scope than Once. */
-export const MONEY_APPROVALS: readonly ApprovalKind[] = ['payment_link', 'payment_check', 'refund']
+export const MONEY_APPROVALS: readonly ApprovalKind[] = ['payment_link', 'payment_check', 'refund', 'referral_reward']
 
 /** Where an ask came from: a customer chat, the owner's assistant, a specialist's background task, or a routine. */
 export const ASK_SOURCES = ['chat', 'assistant', 'task', 'routine'] as const

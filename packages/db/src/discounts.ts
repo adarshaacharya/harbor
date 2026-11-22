@@ -1,7 +1,8 @@
-import type { DiscountCode, DiscountCodeBody } from '@omni/shared'
-import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { type DiscountCode, type DiscountCodeBody, formatMoney, type ReferralOffer } from '@omni/shared'
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { requestApproval } from './approvals.ts'
 import type { Db } from './index.ts'
-import { contacts, discountCodes, orders } from './schema.ts'
+import { contacts, conversations, discountCodes, orders, workspaceSettings } from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Row = typeof discountCodes.$inferSelect
@@ -51,6 +52,22 @@ export async function checkDiscountCode(
   if (row.endsAt && row.endsAt < new Date()) return { works: false, code, row, reason: 'The code has ended' }
   if (row.contactId && row.contactId !== input.contactId) {
     return { works: false, code, row, reason: 'The code is for another customer' }
+  }
+  if (row.referrerId) {
+    if (row.referrerId === input.contactId)
+      return { works: false, code, row, reason: 'It’s their own code, for friends' }
+    const [ordered] = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.contactId, input.contactId),
+          ne(orders.status, 'cancelled'),
+          input.notOrderId ? ne(orders.id, input.notOrderId) : undefined,
+        ),
+      )
+      .limit(1)
+    if (ordered) return { works: false, code, row, reason: 'Friend codes are for a first order' }
   }
   if (input.subtotal < row.minOrder) {
     return { works: false, code, row, reason: `The items must come to at least ${row.minOrder}` }
@@ -122,6 +139,110 @@ export async function listDiscountCodes(db: Db): Promise<DiscountCode[]> {
 }
 
 export class DiscountCodeTaken extends Error {}
+
+/** A one-time code only this customer can use (a referral thank-you): "THANKS" and four digits. */
+export async function saveThankYouCode(db: Db, contactId: string, off: ReferralOffer['reward'], note: string) {
+  for (let tries = 0; tries < 5; tries++) {
+    const code = `THANKS${Math.floor(1000 + Math.random() * 9000)}`
+    const [made] = await db
+      .insert(discountCodes)
+      .values({ code, kind: off.kind, value: off.value, perCustomer: 1, maxUses: 1, contactId, note })
+      .onConflictDoNothing()
+      .returning({ code: discountCodes.code })
+    if (made) return made.code
+  }
+  throw new Error('Could not make a thank-you code')
+}
+
+/** The shop's refer-a-friend offer, or null when it's off. */
+export async function referralOffer(db: Db | Tx) {
+  const [row] = await db.select({ referral: workspaceSettings.referral }).from(workspaceSettings)
+  return row?.referral ?? null
+}
+
+export async function saveReferralOffer(db: Db, offer: ReferralOffer | null) {
+  await db
+    .insert(workspaceSettings)
+    .values({ referral: offer })
+    .onConflictDoUpdate({
+      target: workspaceSettings.shopId,
+      set: { referral: offer },
+    })
+}
+
+/**
+ * A customer's own refer-a-friend code, made the first time they ask: their first name and four digits
+ * ("SITA4821"), giving friends the shop's offer. Undefined while refer-a-friend is off.
+ */
+export async function referralCodeFor(db: Db, contactId: string) {
+  const offer = await referralOffer(db)
+  if (!offer) return undefined
+  const [mine] = await db.select().from(discountCodes).where(eq(discountCodes.referrerId, contactId)).limit(1)
+  if (mine) return { code: mine.code, offer }
+  const [who] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, contactId))
+  const first = (who?.name ?? '')
+    .split(/\s+/)[0]
+    ?.normalize('NFKD')
+    .replace(/[^A-Za-z]/g, '')
+    .toUpperCase()
+    .slice(0, 10)
+  for (let tries = 0; tries < 5; tries++) {
+    const code = `${first || 'FRIEND'}${Math.floor(1000 + Math.random() * 9000)}`
+    const [made] = await db
+      .insert(discountCodes)
+      .values({
+        code,
+        kind: offer.friend.kind,
+        value: offer.friend.value,
+        perCustomer: 1,
+        referrerId: contactId,
+        note: 'Refer a friend',
+      })
+      .onConflictDoNothing()
+      .returning({ code: discountCodes.code })
+    if (made) return { code: made.code, offer }
+  }
+  throw new Error('Could not make a referral code')
+}
+
+/**
+ * A friend's order with a referral code was confirmed: the customer who shared it gets a thank-you code once the
+ * owner approves (an ask on Today in their chat). Once per order; nothing when the sharer has no chat to send it in.
+ */
+export async function askReferralReward(db: Db | Tx, orderId: string) {
+  const [order] = await db
+    .select({
+      number: orders.number,
+      code: orders.discountCode,
+      contactId: orders.contactId,
+      currency: orders.currency,
+    })
+    .from(orders)
+    .where(eq(orders.id, orderId))
+  if (!order?.code) return
+  const [row] = await db.select().from(discountCodes).where(eq(discountCodes.code, order.code))
+  const offer = await referralOffer(db)
+  if (!row?.referrerId || !offer) return
+  const [chat] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(eq(conversations.contactId, row.referrerId))
+    .orderBy(desc(conversations.lastMessageAt))
+    .limit(1)
+  if (!chat) return
+  const [friend] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, order.contactId))
+  const [sharer] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, row.referrerId))
+  const off =
+    offer.reward.kind === 'percent'
+      ? `${offer.reward.value}% off`
+      : `${formatMoney(offer.reward.value, order.currency)} off`
+  await requestApproval(db as Db, {
+    kind: 'referral_reward',
+    conversationId: chat.id,
+    summary: `Thank ${sharer?.name ?? 'them'}: ${friend?.name ?? 'a friend'} ordered with their code (#${order.number}). Give ${off} their next order.`,
+    payload: { orderId, orderNumber: order.number, referrerId: row.referrerId, friend: friend?.name ?? null },
+  })
+}
 
 /** Adds a code, or changes one when `id` is given. Two codes can't share a name. */
 export async function saveDiscountCode(db: Db, body: DiscountCodeBody, id?: string) {

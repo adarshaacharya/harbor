@@ -1,7 +1,17 @@
 import { zValidator } from '@hono/zod-validator'
-import { type Db, DiscountCodeTaken, deleteDiscountCode, listDiscountCodes, saveDiscountCode } from '@omni/db'
-import { discountCodeBody } from '@omni/shared'
+import {
+  type Db,
+  DiscountCodeTaken,
+  deleteDiscountCode,
+  listDiscountCodes,
+  referralCodeFor,
+  referralOffer,
+  saveDiscountCode,
+  saveReferralOffer,
+} from '@omni/db'
+import { discountCodeBody, referralOfferBody } from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -10,6 +20,19 @@ export function discountRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', can('read', 'Order'), async (c) => c.json(await listDiscountCodes(db)))
+
+  // Refer a friend: the offer, or null when it's off.
+  app.get('/referral', can('read', 'Order'), async (c) => c.json({ offer: await referralOffer(db) }))
+  app.put(
+    '/referral',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ offer: referralOfferBody.nullable() })),
+    async (c) => {
+      const { offer } = c.req.valid('json')
+      await saveReferralOffer(db, offer)
+      return c.json({ offer })
+    },
+  )
 
   const save = async (body: Parameters<typeof saveDiscountCode>[1], id?: string) => {
     try {
@@ -36,6 +59,13 @@ export function discountRoutes({ db }: { db: Db }) {
   app.delete('/:id', can('update', 'Workspace'), async (c) => {
     await deleteDiscountCode(db, c.req.param('id'))
     return c.body(null, 204)
+  })
+
+  // A customer's own refer-a-friend code, for the team to give them by hand (the AI gives it in chat).
+  app.post('/referral/code', can('read', 'Order'), zValidator('json', z.object({ contactId: z.uuid() })), async (c) => {
+    const mine = await referralCodeFor(db, c.req.valid('json').contactId)
+    if (!mine) return c.json({ error: 'Turn on refer a friend first' }, 409)
+    return c.json({ code: mine.code })
   })
 
   return app

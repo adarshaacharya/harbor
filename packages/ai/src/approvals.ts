@@ -22,6 +22,8 @@ import {
   OrderError,
   ownerQuestions,
   type Queue,
+  referralOffer,
+  saveThankYouCode,
   sendAiMessage,
 } from '@omni/db'
 import { log } from '@omni/log'
@@ -266,6 +268,29 @@ async function applyApproval(
       if (err instanceof ConnectorProblem) throw new ApprovalError(err.message)
       throw err
     }
+  }
+
+  // A friend ordered with this customer's referral code: they get a thank-you code of their own, in their chat.
+  if (item.kind === 'referral_reward') {
+    const p = item.payload as { orderNumber: number; referrerId: string; friend: string | null }
+    const offer = await referralOffer(db)
+    if (!offer) throw new ApprovalError('Refer a friend is off, so there is no thank-you to give')
+    const { currency } = await getWorkspace(db)
+    const code = await saveThankYouCode(
+      db,
+      p.referrerId,
+      offer.reward,
+      `Thanks for referring ${p.friend ?? 'a friend'} (#${p.orderNumber})`,
+    )
+    const off =
+      offer.reward.kind === 'percent'
+        ? `${offer.reward.value}% off`
+        : `${formatMoney(offer.reward.value, currency)} off`
+    await sendAiMessage(db, queue, {
+      conversationId: chatId,
+      text: `Thank you for sending ${p.friend ?? 'a friend'} our way! Here is ${off} your next order: ${code}`,
+    })
+    return `Sent ${code}`
   }
 
   if (item.kind === 'payment_link') {

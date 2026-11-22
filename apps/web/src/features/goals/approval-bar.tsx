@@ -17,6 +17,7 @@ const TITLE: Record<ApprovalItem['kind'], string> = {
   payment_check: 'Customer says they paid',
   custom_action: 'Run an action',
   refund: 'Refund an order',
+  referral_reward: 'Thank them for a referral',
   return: 'Return request',
   order_change: 'Change an order',
   change: 'Make a change',
@@ -31,9 +32,10 @@ const VERBS: Partial<Record<ApprovalItem['kind'], { approve: string; decline: st
   payment_check: { approve: 'Mark paid', decline: 'Not received' },
   refund: { approve: 'Refund', decline: 'Decline' },
   return: { approve: 'Accept', decline: 'Decline' },
+  referral_reward: { approve: 'Send thank-you', decline: 'Not this time' },
 }
 
-const MONEY = new Set<ApprovalItem['kind']>(['payment_link', 'payment_check', 'refund'])
+const MONEY = new Set<ApprovalItem['kind']>(['payment_link', 'payment_check', 'refund', 'referral_reward'])
 
 /** What the AI holds for approval in this chat: a draft to send (or edit), or an action to allow. */
 export function ApprovalBar({ conversationId }: { conversationId: string }) {
