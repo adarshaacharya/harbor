@@ -68,6 +68,8 @@ export type UnmetDemand = {
   asked: number
   linked: number
   reasons: { reason: string; chats: number }[]
+  /** What customers asked for that the product search couldn't find, most asked first. */
+  notFound: { query: string; times: number }[]
 }
 
 /** What customers talked about, as the AI grouped the latest night's chats. */

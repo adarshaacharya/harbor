@@ -35,6 +35,7 @@ import {
   logAiActivity,
   mergeCustomerProfile,
   messages,
+  noteMissedSearch,
   notifyTeam,
   notifyUsers,
   OFFER_HOURS,
@@ -221,8 +222,12 @@ export const searchProductsTool = createTool({
       }),
     ),
   }),
-  execute: async ({ query }) => {
+  execute: async ({ query }, context) => {
     const found = await searchProducts(getDb(), query)
+    // Nothing found is demand the catalogue doesn't meet yet: kept for Today (not from tests and practice chats).
+    if (!found.length && !isTest(context)) {
+      await noteMissedSearch(getDb(), query, context?.requestContext?.get('conversationId') as string | undefined)
+    }
     const quotes = await Promise.all(found.map((p) => quotableReviews(getDb(), p.id)))
     return {
       results: found.map((p, i) => ({

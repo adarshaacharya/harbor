@@ -23,6 +23,7 @@ import {
   inboxes,
   inShop,
   messages,
+  missedSearches,
   orderEvents,
   orders,
   products,
@@ -74,6 +75,12 @@ const SAMPLE_SERVICE = `Saree draping (${MARK})`
 const SAMPLE_LINK = 'https://example.com/maroon-kurta-set'
 const SAMPLE_LINK_CODE = 'sample-maroon-kurta'
 
+/** What sample customers asked for that isn't in the catalogue, and how many times. */
+const SAMPLE_MISSED = [
+  { query: 'red silk saree', times: 3 },
+  { query: 'kids kurta', times: 1 },
+]
+
 /** The sample customer topics, by title. */
 const SAMPLE_THEMES = ['Delivery outside the valley', 'Discounts for more than one']
 
@@ -82,6 +89,12 @@ const SAMPLE_TEST = `Delivery to Pokhara (${MARK})`
 
 async function clear() {
   await db.delete(testChats).where(eq(testChats.name, SAMPLE_TEST))
+  await db.delete(missedSearches).where(
+    inArray(
+      missedSearches.query,
+      SAMPLE_MISSED.map((m) => m.query),
+    ),
+  )
   await db.delete(customerThemes).where(inArray(customerThemes.title, SAMPLE_THEMES))
   const [service] = await db.select({ id: products.id }).from(products).where(eq(products.name, SAMPLE_SERVICE))
   if (service) {
@@ -391,6 +404,12 @@ await inShop(shopId, async () => {
   const bikash = await chat('Bikash Karki', 'whatsapp', [
     { who: 'customer', text: 'I want the blue set in L, can you deliver to Pokhara?', at: ago(120), ready: true },
   ])
+  // Asked for but not in the catalogue: Today lists them under unmet demand.
+  await db
+    .insert(missedSearches)
+    .values(
+      SAMPLE_MISSED.flatMap((m) => Array.from({ length: m.times }, () => ({ query: m.query, createdAt: ago(60) }))),
+    )
   // His free WhatsApp reply window closes in about 90 minutes: the chat shows the countdown.
   await db
     .update(conversations)

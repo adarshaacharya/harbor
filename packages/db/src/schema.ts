@@ -2543,3 +2543,20 @@ export const expenses = pgTable(
   },
   (t) => [index('expenses_spent_idx').on(t.shopId, t.spentOn)],
 )
+
+/**
+ * What a customer asked for that the AI's product search couldn't find (Palisade's missed searches): demand the
+ * catalogue doesn't meet yet. Today shows the most asked-for each week.
+ */
+export const missedSearches = pgTable(
+  'missed_searches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** What was searched, in lower case. */
+    query: text('query').notNull(),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('missed_searches_created_idx').on(t.shopId, t.createdAt)],
+)

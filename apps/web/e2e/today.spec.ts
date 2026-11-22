@@ -77,6 +77,10 @@ test('Today shows unmet demand with its reasons, and what customers talked about
   const demand = page.getByRole('region', { name: /Unmet demand/ })
   await expect(demand).toContainText(/\d+\s*asked to buy/)
   await expect(demand.getByText('Asked for 20% off three sets; discounts need the team.')).toBeVisible()
+  // Asked for, not in the catalogue (Palisade's missed searches), most asked first.
+  await expect(demand.getByRole('list', { name: 'Not in your catalogue' }).getByRole('listitem').first()).toContainText(
+    'red silk saree3×',
+  )
   const themes = page.getByRole('region', { name: 'What customers talked about' })
   await expect(themes.getByText('Delivery outside the valley')).toBeVisible()
   // Quotes come masked: an initial, never a name.
