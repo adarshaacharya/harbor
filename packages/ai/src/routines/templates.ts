@@ -598,6 +598,23 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'team-reply-review',
+    name: 'Review team replies',
+    description:
+      'Every Friday: reads the replies your team wrote this week and notes what was right and what to fix, against your own rules. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '17:00', days: [5] },
+    followUp: null,
+    toolsets: ['shop', 'learning'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Review the replies teammates wrote to customers this week, the way a support lead would (Gorgias’s Auto QA). Only report: never message a customer or a teammate.',
+      'Read teammate-takeovers for 7 days and rules-in-full for the shop’s skills. For each chat, check the teammate’s reply: were the facts right (prices, stock, delivery, policies: check them with the shop’s data), did it answer what was asked, did it follow the shop’s skills and tone, and did it end with a clear next step.',
+      'Report in short lines: how many chats you read; up to 3 replies worth copying (why); up to 3 to fix, each with the chat link, what was wrong and a better line to use. Name the fact or rule behind each point. If every reply was fine, say so in one line.',
+    ].join('\n'),
+  },
+  {
     key: 'posts-review',
     name: 'Learn from posts',
     description: 'Every Sunday: looks at how posts did and suggests a change to your posting skills.',

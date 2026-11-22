@@ -22,5 +22,7 @@ test('reorder and win-back routines are ready to add', async ({ page }) => {
   await expect(page.getByRole('article').filter({ hasText: 'Posts from customer questions' })).toContainText(
     'Asks you first',
   )
+  // Gorgias's Auto QA on the team's own replies.
+  await expect(page.getByRole('article').filter({ hasText: 'Review team replies' })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('routine-templates.png'), fullPage: true })
 })
