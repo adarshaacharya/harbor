@@ -1305,7 +1305,13 @@ export const updateContactBody = customerAttributes.extend({
 export type UpdateContactBody = z.infer<typeof updateContactBody>
 
 /** Website chat widget: public config, visitor-facing messages, and admin inbox types. */
-export type WidgetConfig = { name: string; greeting: string; color: string }
+export type WidgetConfig = {
+  name: string
+  greeting: string
+  color: string
+  /** Questions a new visitor can tap: the answers the owner put on the help page. */
+  suggestions: string[]
+}
 
 export type WidgetMessage = {
   id: string

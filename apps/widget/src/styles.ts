@@ -151,6 +151,18 @@ header {
 .files audio, .files video { width: 100%; max-width: 260px; border-radius: 10px; }
 .files .file { display: block; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.05); color: inherit; text-decoration: none; word-break: break-all; }
 .msg.has-media .caption { padding: 5px 9px 4px; }
+.suggestions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.suggestions button {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--omni-accent);
+  background: transparent;
+  color: var(--omni-accent);
+  cursor: pointer;
+}
+.suggestions button:hover { background: var(--omni-accent); color: #fff; }
 .msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
 .msg.typing span {
   width: 6px;

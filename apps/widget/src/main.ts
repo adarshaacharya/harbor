@@ -32,7 +32,7 @@ class OmnichannelWidget extends HTMLElement {
   private readonly key: string
   private readonly api: string
   private token = ''
-  private config: WidgetConfig = { name: 'Chat', greeting: 'Hi! How can we help?', color: '#D4441F' }
+  private config: WidgetConfig = { name: 'Chat', greeting: 'Hi! How can we help?', color: '#D4441F', suggestions: [] }
   private messages: WidgetMessage[] = []
   /** Messages shown before the server has stored them; previews are local object URLs. */
   private pending: { id: string; content: string; previews: string[] }[] = []
@@ -372,6 +372,8 @@ class OmnichannelWidget extends HTMLElement {
       ...this.messages.map((m) => this.bubble(m.from, m.content, '', this.fileUrls(m), this.sentFiles(m))),
       ...this.pending.map((p) => this.bubble('visitor', p.content, 'sending', p.previews)),
     )
+    if (this.messages.length === 0 && this.pending.length === 0 && this.config.suggestions.length > 0)
+      list.append(this.suggestions())
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {
       const typing = this.bubble('business', '', 'typing')
       typing.setAttribute('aria-label', 'Typing')
@@ -379,6 +381,20 @@ class OmnichannelWidget extends HTMLElement {
       list.append(typing)
     }
     this.scrollToEnd()
+  }
+
+  /** Questions a new visitor can tap instead of typing; gone once the chat starts. */
+  private suggestions() {
+    const li = document.createElement('li')
+    li.className = 'suggestions'
+    for (const text of this.config.suggestions) {
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.textContent = text
+      chip.addEventListener('click', () => void this.send(text))
+      li.append(chip)
+    }
+    return li
   }
 
   private renderBadge() {

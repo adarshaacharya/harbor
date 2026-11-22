@@ -4,6 +4,7 @@ import { zValidator } from '@hono/zod-validator'
 import {
   aiOn,
   and,
+  asc,
   contactIdentities,
   conversations,
   type Db,
@@ -12,6 +13,7 @@ import {
   inArray,
   inboxes,
   inShop,
+  knowledgeSources,
   messages,
   webhookEvents,
 } from '@omni/db'
@@ -32,6 +34,9 @@ import { rateLimit } from '../rate-limit.ts'
 import { imageBodyLimit, storeImage } from './uploads.ts'
 
 type Deps = { db: Db; boss: PgBoss; secret: string }
+
+/** Few enough to fit under the greeting without scrolling. */
+const SUGGESTIONS = 4
 
 /**
  * Public API for the website chat widget. It runs on other people's websites, so CORS is open and
@@ -92,10 +97,18 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     const inbox = await findInbox(c.req.param('key'))
     if (!inbox) return c.json({ error: 'Unknown widget' }, 404)
     const config = inbox.config as Partial<WidgetConfig>
+    // Only what the owner already made public, so the chips never show a private note's title.
+    const help = await db
+      .select({ title: knowledgeSources.title })
+      .from(knowledgeSources)
+      .where(and(eq(knowledgeSources.public, true), eq(knowledgeSources.enabled, true)))
+      .orderBy(asc(knowledgeSources.title))
+      .limit(SUGGESTIONS)
     return c.json({
       name: inbox.name,
       greeting: config.greeting ?? 'Hi! How can we help you today?',
       color: config.color ?? '#D4441F',
+      suggestions: help.map((h) => h.title),
     } satisfies WidgetConfig)
   })
 
