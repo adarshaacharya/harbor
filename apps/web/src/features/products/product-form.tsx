@@ -63,6 +63,8 @@ const productForm = z.object({
   durationMinutes: z.string().regex(/^\d{0,4}$/, 'Minutes, like 45'),
   /** One question per line. */
   bookingQuestions: z.string().max(1200),
+  /** Option names as typed, separated by commas ("Colour, Size"). */
+  optionNames: z.string().max(100),
   /** Days, as typed; empty: only what's in stock can be ordered. */
   preorderDays: z.string().regex(/^\d{0,3}$/, 'Days, like 7'),
   images: createProductBody.shape.images.unwrap(),
@@ -106,6 +108,7 @@ export function ProductForm({
               durationMinutes: body.durationMinutes ?? null,
               bookingQuestions: body.bookingQuestions ?? [],
               preorderDays: body.preorderDays ?? null,
+              optionNames: body.optionNames ?? [],
             })
           : createProduct(body),
     onSuccess: (saved) => {
@@ -123,6 +126,7 @@ export function ProductForm({
       durationMinutes: product?.durationMinutes ? String(product.durationMinutes) : '',
       bookingQuestions: product?.bookingQuestions.join('\n') ?? '',
       preorderDays: product?.preorderDays ? String(product.preorderDays) : '',
+      optionNames: product?.optionNames.join(', ') ?? '',
       images: product?.images ?? [],
       variants: product
         ? product.variants.map((v) => ({
@@ -142,6 +146,11 @@ export function ProductForm({
         durationMinutes: Number(value.durationMinutes) || undefined,
         bookingQuestions: Number(value.durationMinutes) > 0 ? questionsOf(value.bookingQuestions) : [],
         preorderDays: Number(value.preorderDays) || undefined,
+        optionNames: value.optionNames
+          .split(',')
+          .map((n) => n.trim())
+          .filter(Boolean)
+          .slice(0, 3),
         currency,
         images: value.images,
         variants: value.variants
@@ -210,6 +219,19 @@ export function ProductForm({
                     />
                   )}
                 </form.AppField>
+                {!bookable && (
+                  <form.AppField name="optionNames">
+                    {(field) => (
+                      <field.TextField
+                        label="Options"
+                        placeholder="Colour, Size"
+                        maxLength={100}
+                        className="gap-1.5"
+                        description="Name variants the same way, like “Red / L”, and the AI can find “any XL in red”."
+                      />
+                    )}
+                  </form.AppField>
+                )}
                 {!bookable && (
                   <form.AppField name="preorderDays">
                     {(field) => (

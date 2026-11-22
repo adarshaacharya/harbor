@@ -68,6 +68,11 @@ export function shopifyItem(p: Product, problems: string[]): SheetProduct | null
     category: p.productType.slice(0, 60) || undefined,
     imageUrls: p.images.nodes.map((i) => i.url).slice(0, 3),
     ...(p.onlineStoreUrl ? { pageUrl: p.onlineStoreUrl } : {}),
+    // Labels are its option values joined with " / ", so the names read them back.
+    optionNames: (p.variants.nodes[0]?.selectedOptions ?? [])
+      .map((o) => o.name)
+      .filter((n) => n !== 'Title')
+      .slice(0, 3),
     variants,
   }
 }

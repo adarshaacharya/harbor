@@ -75,6 +75,8 @@ export type SheetProduct = {
   imageUrls: string[]
   /** The product's page on the store's website, where customers can buy it. */
   pageUrl?: string
+  /** What the store calls its options, in label order ("Colour", "Size"). */
+  optionNames?: string[]
   variants: { externalId?: string; label: string; price: number; stock: number; sku?: string }[]
 }
 

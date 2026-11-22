@@ -444,6 +444,11 @@ export const products = pgTable(
     active: boolean('active').notNull().default(true),
     /** Set for a service customers book a time for (a haircut, a fitting): how long it takes, in minutes. */
     durationMinutes: integer('duration_minutes'),
+    /**
+     * What its options are called, in order ("Colour", "Size"): each variant's label ("Red / L") is read as those
+     * options, so the AI can match "any XL in red". Empty: labels are free text.
+     */
+    optionNames: text('option_names').array().notNull().default(sql`'{}'::text[]`),
     /** Pre-order: when out of stock it can still be ordered, ready this many days after; null means it can't. */
     preorderDays: integer('preorder_days'),
     /** What to ask before booking it ("Event date?"): the AI can't book until each is answered. */

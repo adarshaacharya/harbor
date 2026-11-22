@@ -110,7 +110,7 @@ async function toItem(store: WooStore, p: WooProduct, problems: string[]): Promi
       problems.push(`${p.name}: no variation has a price`)
       return null
     }
-    return { ...base, variants }
+    return { ...base, optionNames: (variations[0]?.attributes ?? []).map((a) => a.name).slice(0, 3), variants }
   }
   if (p.type === 'simple') {
     const price = priceOf(p)

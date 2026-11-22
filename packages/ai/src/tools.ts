@@ -75,6 +75,7 @@ import {
   ORDER_FIELDS,
   type ProductCard,
   phoneProblem,
+  variantOptions,
 } from '@omni/shared'
 import { publicLink } from '@omni/storage'
 import { z } from 'zod'
@@ -228,6 +229,12 @@ export const searchProductsTool = createTool({
             price: z.number(),
             inStock: z.boolean(),
             stock: z.number(),
+            options: z
+              .record(z.string(), z.string())
+              .optional()
+              .describe(
+                'Its options by name, e.g. { Colour: "Red", Size: "L" }: match what the customer asks by these',
+              ),
           }),
         ),
       }),
@@ -262,6 +269,7 @@ export const searchProductsTool = createTool({
           // A service has no stock to run out of.
           inStock: Boolean(p.durationMinutes) || v.stock > 0,
           stock: v.stock,
+          ...(p.optionNames.length ? { options: variantOptions(p.optionNames, v.label) } : {}),
         })),
       })),
     }

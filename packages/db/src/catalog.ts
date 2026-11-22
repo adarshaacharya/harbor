@@ -23,6 +23,8 @@ export type CatalogProduct = {
   bookingQuestions: string[]
   /** Can be ordered when out of stock, ready this many days after. */
   preorderDays: number | null
+  /** What its options are called, in order ("Colour", "Size"). */
+  optionNames: string[]
   currency: string
   /** From the online store's reviews, when it has any. */
   rating: number | null
@@ -59,6 +61,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     durationMinutes: p.durationMinutes,
     bookingQuestions: p.bookingQuestions,
     preorderDays: p.preorderDays,
+    optionNames: p.optionNames,
     currency: p.currency,
     rating: p.rating,
     ratingCount: p.ratingCount,

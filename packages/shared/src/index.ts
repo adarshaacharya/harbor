@@ -457,6 +457,8 @@ export const createProductBody = z.object({
   bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10).optional(),
   /** Can be ordered when out of stock, ready this many days after. */
   preorderDays: z.number().int().min(1).max(365).optional(),
+  /** What its options are called, in order ("Colour", "Size"); variant labels are written "Red / L". */
+  optionNames: z.array(z.string().trim().min(1).max(30)).max(3).optional(),
   variants: z.array(variantInput).min(1).max(100),
 })
 
@@ -668,6 +670,8 @@ export const updateProductBody = z
     bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10),
     /** Can be ordered when out of stock, ready this many days after; null: only what's in stock. */
     preorderDays: z.number().int().min(1).max(365).nullable(),
+    /** What its options are called, in order; variant labels are written "Red / L". */
+    optionNames: z.array(z.string().trim().min(1).max(30)).max(3),
     /** Who the shop buys it from; null clears it. */
     supplierId: z.uuid().nullable(),
   })
@@ -696,6 +700,8 @@ export type ProductItem = {
   bookingQuestions: string[]
   /** Can be ordered when out of stock, ready this many days after; null: only what's in stock. */
   preorderDays: number | null
+  /** What its options are called, in order ("Colour", "Size"). */
+  optionNames: string[]
   currency: string
   active: boolean
   images: string[]
@@ -2911,6 +2917,17 @@ export type SocialCommentItem = {
   /** A teammate's public reply under it. */
   reply: string | null
   createdAt: string
+}
+
+/**
+ * A variant's options from its label ("Red / L" with option names Colour, Size gives { Colour: "Red", Size: "L" }).
+ * Empty when the product names no options or the label has a different number of parts.
+ */
+export function variantOptions(optionNames: string[], label: string): Record<string, string> {
+  if (!optionNames.length) return {}
+  const parts = label.split('/').map((p) => p.trim())
+  if (parts.length !== optionNames.length || parts.some((p) => !p)) return {}
+  return Object.fromEntries(optionNames.map((name, i) => [name, parts[i] as string]))
 }
 
 /** Fills a rule's fixed message. Unknown placeholders are left as written. */
