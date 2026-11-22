@@ -2476,3 +2476,25 @@ export const purchaseOrderItems = pgTable(
   },
   (t) => [index('purchase_order_items_order_idx').on(t.purchaseOrderId)],
 )
+
+/**
+ * Every change to whether a customer gets broadcasts, kept for good (Delyt's audited opt-out register): who changed
+ * it (the customer replying STOP or START, or a teammate), when and how. Only ever added to.
+ */
+export const consentLog = pgTable(
+  'consent_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    optedOut: boolean('opted_out').notNull(),
+    by: text('by').$type<'customer' | 'team'>().notNull(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** How, in a few words: "Replied STOP", "Turned off on their profile". */
+    how: text('how').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('consent_log_created_idx').on(t.shopId, t.createdAt.desc())],
+)

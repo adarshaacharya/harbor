@@ -56,6 +56,7 @@ import type {
   ConnectorBody,
   ConnectorCall,
   ConnectorItem,
+  ConsentEntry,
   ContactChat,
   ContactList,
   ContactListQuery,
@@ -1696,3 +1697,9 @@ export const purchaseOrdersQuery = queryOptions({
 /** Place, cancel or receive an order to a supplier. */
 export const movePurchaseOrder = (id: string, step: 'place' | 'cancel' | 'receive') =>
   request<void>(`/purchase-orders/${id}/${step}`, { method: 'POST' })
+
+/** Who stopped or restarted broadcasts, newest first. */
+export const optOutsQuery = queryOptions({
+  queryKey: ['broadcasts', 'opt-outs'],
+  queryFn: () => request<ConsentEntry[]>('/broadcasts/opt-outs'),
+})

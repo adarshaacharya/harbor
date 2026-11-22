@@ -23,6 +23,7 @@ import {
 import { cn } from '@/lib/utils'
 import { matchText } from './audience-builder'
 import { NewBroadcastDialog } from './new-broadcast'
+import { OptOutsButton } from './opt-outs'
 
 const ROW_GRID =
   'grid items-center gap-x-4 grid-cols-[minmax(220px,1.5fr)_minmax(130px,1fr)_150px_80px_minmax(150px,1fr)_70px_28px]'
@@ -67,14 +68,16 @@ export function Broadcasts() {
         title="Broadcasts"
         description="Send an approved WhatsApp template to a group of customers. Anyone who replied STOP is left out."
         actions={
-          canCreate &&
-          ready && (
-            <Button onClick={() => setCreating(true)} className="max-md:h-10">
-              <Plus data-icon="inline-start" />
-              <span className="md:hidden">New</span>
-              <span className="max-md:hidden">New broadcast</span>
-            </Button>
-          )
+          <>
+            <OptOutsButton />
+            {canCreate && ready && (
+              <Button onClick={() => setCreating(true)} className="max-md:h-10">
+                <Plus data-icon="inline-start" />
+                <span className="md:hidden">New</span>
+                <span className="max-md:hidden">New broadcast</span>
+              </Button>
+            )}
+          </>
         }
       />
 

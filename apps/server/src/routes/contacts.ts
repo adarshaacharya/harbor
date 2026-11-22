@@ -25,6 +25,7 @@ import {
   recomputeInsights,
   requireShopId,
   segmentFilter,
+  setBroadcastConsent,
   sql,
   tableOffset,
   tableOrderBy,
@@ -382,9 +383,17 @@ export function contactRoutes({ db }: { db: Db }) {
         ...(phone !== undefined && { phone }),
         ...(email !== undefined && { email }),
         ...(labels !== undefined && { labels: [...new Set(labels)] }),
-        ...(optedOut !== undefined && { optedOutAt: optedOut ? new Date() : null }),
       })
       .where(eq(contacts.id, id))
+    // Only a real change is logged, so saving other details doesn't add to the register.
+    if (optedOut !== undefined && optedOut !== (current.optedOutAt !== null)) {
+      await setBroadcastConsent(db, id, {
+        optedOut,
+        by: 'team',
+        userId: c.get('user').id,
+        how: optedOut ? 'Turned off on their profile' : 'Turned back on on their profile',
+      })
+    }
     if (labels) await rememberLabels(db, labels)
     return c.json(await getCustomerProfile(db, id, { withPrivate: true }))
   })

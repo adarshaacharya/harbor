@@ -1,5 +1,15 @@
 import { zValidator } from '@hono/zod-validator'
-import { audienceContacts, broadcasts, cappedAmong, type Db, eq, inboxes, messageTemplates, sql } from '@omni/db'
+import {
+  audienceContacts,
+  broadcasts,
+  cappedAmong,
+  consentEntries,
+  type Db,
+  eq,
+  inboxes,
+  messageTemplates,
+  sql,
+} from '@omni/db'
 import {
   BROADCAST_GROUPS,
   type BroadcastAudience,
@@ -89,6 +99,9 @@ export function broadcastRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const result = await db.execute<Row>(listQuery(sql``))
     return c.json(result.rows.map(toItem))
   })
+
+  // Who stopped or restarted broadcasts, when, how and by whom (newest first).
+  app.get('/opt-outs', can('read', 'Broadcast'), async (c) => c.json(await consentEntries(db)))
 
   // How many customers a broadcast would reach right now, and how many the weekly cap would leave out.
   app.post('/audience', can('read', 'Broadcast'), zValidator('json', broadcastAudience), async (c) => {

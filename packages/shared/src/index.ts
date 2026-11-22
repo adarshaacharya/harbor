@@ -5032,6 +5032,18 @@ export type PurchaseOrderView = {
   }[]
 }
 
+/** One change to whether a customer gets broadcasts, for the opt-out register. */
+export type ConsentEntry = {
+  id: string
+  contact: { id: string; name: string }
+  optedOut: boolean
+  by: 'customer' | 'team'
+  /** The teammate who changed it, when it wasn't the customer. */
+  teammate: string | null
+  how: string
+  at: string
+}
+
 /** A teammate's better answer to one of the AI's replies: it goes into the shop's knowledge. */
 export const correctionBody = z.object({
   text: z.string().trim().min(3, 'Write what it should have said').max(1000),

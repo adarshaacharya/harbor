@@ -17,6 +17,7 @@ import {
   lte,
   messages,
   messageTemplates,
+  setBroadcastConsent,
   shopForAccount,
   webhookEvents,
 } from '@omni/db'
@@ -133,10 +134,11 @@ const OPT_IN = /^\s*(start|subscribe)\s*[.!]?\s*$/i
 async function applyOptOut(db: Db, contactId: string, conversationId: string, text: string) {
   const optOut = OPT_OUT.test(text)
   if (!optOut && !OPT_IN.test(text)) return false
-  await db
-    .update(contacts)
-    .set({ optedOutAt: optOut ? new Date() : null })
-    .where(eq(contacts.id, contactId))
+  await setBroadcastConsent(db, contactId, {
+    optedOut: optOut,
+    by: 'customer',
+    how: optOut ? 'Replied STOP' : 'Replied START',
+  })
   await db.insert(messages).values({
     conversationId,
     direction: 'outbound',
