@@ -30,6 +30,7 @@ import {
   productVariants,
   workspaceSettings,
 } from './schema.ts'
+import { stockReason } from './stock-moves.ts'
 import { type FilterFields, likePattern, tableOffset, tableOrderBy, tableWhere } from './table-query.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -725,6 +726,7 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     if (!order) return undefined
     const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId, id))
 
+    await stockReason(tx, 'sale', `#${order.number}`)
     for (const line of lines) {
       const name = itemName(line.productName, line.variantLabel)
       if (!line.variantId) throw new OrderError(`${name} is no longer in the catalogue`)
@@ -826,6 +828,7 @@ export async function cancelOrder(db: Db, id: string, actor: OrderActor, reason?
     if (!order) return undefined
 
     if (order.status === 'confirmed') {
+      await stockReason(tx, 'cancelled', `#${order.number}`)
       const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId, id))
       for (const line of lines) {
         if (!line.variantId) continue
@@ -1097,6 +1100,7 @@ export async function changeOrder(db: Db, id: string, actor: OrderActor, change:
 
     if (change.items) {
       if (order.status === 'confirmed') {
+        await stockReason(tx, 'order change', `#${order.number}`)
         for (const l of oldLines) {
           if (!l.variantId) continue
           await tx

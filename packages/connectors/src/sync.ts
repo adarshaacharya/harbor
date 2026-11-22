@@ -16,6 +16,7 @@ import {
   products,
   productVariants,
   sql,
+  stockReason,
 } from '@omni/db'
 import { log } from '@omni/log'
 import { MAX_SYNC_PRODUCTS, productKey, readProductRows, type SheetProduct, variantKey } from '@omni/shared'
@@ -161,6 +162,8 @@ async function applyItems(
 
   const { currency } = options
   await db.transaction(async (tx) => {
+    // Stock that changes here came from the shop's store or sheet.
+    await stockReason(tx, 'store sync')
     for (const w of work) {
       const values = {
         name: w.item.name,

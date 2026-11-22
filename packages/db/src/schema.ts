@@ -724,6 +724,28 @@ export const targets = pgTable('targets', {
   ...timestamps,
 })
 
+/**
+ * Every change to a size's stock, written by a database trigger on product_variants (so nothing that changes stock
+ * can skip it): by how much, what it came to, and why (`omni.stock_reason` set by the change, else "changed").
+ */
+export const stockMoves = pgTable(
+  'stock_moves',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    change: integer('change').notNull(),
+    stockAfter: integer('stock_after').notNull(),
+    reason: text('reason').notNull(),
+    /** What it was for, when the change said: an order number, a supplier order. */
+    ref: text('ref'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('stock_moves_variant_idx').on(t.variantId, t.createdAt.desc())],
+)
+
 export const priceOffers = pgTable(
   'price_offers',
   {

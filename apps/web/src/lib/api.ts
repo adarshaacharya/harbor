@@ -414,6 +414,23 @@ type SavedProduct = ProductItem & { changeId?: string }
 export const updateVariant = (productId: string, variantId: string, body: UpdateVariantBody) =>
   request<SavedProduct>(`/products/${productId}/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(body) })
 
+export type StockMove = {
+  id: string
+  variant: string
+  change: number
+  stockAfter: number
+  reason: string
+  ref: string | null
+  at: string
+}
+
+/** Every stock change of a product's options, newest first, with why. */
+export const stockHistoryQuery = (productId: string) =>
+  queryOptions({
+    queryKey: ['products', productId, 'stock-history'],
+    queryFn: () => request<StockMove[]>(`/products/${productId}/stock-history`),
+  })
+
 /** Which of the product's photos shows this option; null clears it. */
 export const setVariantPhoto = (productId: string, variantId: string, image: string | null) =>
   request<ProductItem>(`/products/${productId}/variants/${variantId}/photo`, {

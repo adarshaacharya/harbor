@@ -25,6 +25,7 @@ import {
   requestApproval,
   returns,
   sql,
+  stockReason,
 } from '@omni/db'
 import { formatMoney, QUEUES, type ReturnItem, type ReturnJob, type ReturnWant } from '@omni/shared'
 
@@ -393,15 +394,19 @@ export async function receiveReturn(db: Db, queue: Queue, id: string, by: { user
       const qty = ownLines.find((i) => i.orderItemId === v.id)?.quantity ?? 0
       if (!v.variantId || !qty) continue
       // Products from a sheet or store keep their stock there.
-      await db
-        .update(productVariants)
-        .set({ stock: sql`${productVariants.stock} + ${qty}` })
-        .where(
-          and(
-            eq(productVariants.id, v.variantId),
-            sql`exists (select 1 from ${products} where ${products.id} = ${productVariants.productId} and ${products.sourceId} is null)`,
-          ),
-        )
+      const variantId = v.variantId
+      await db.transaction(async (tx) => {
+        await stockReason(tx, 'return', `#${row.orderNumber}`)
+        await tx
+          .update(productVariants)
+          .set({ stock: sql`${productVariants.stock} + ${qty}` })
+          .where(
+            and(
+              eq(productVariants.id, variantId),
+              sql`exists (select 1 from ${products} where ${products.id} = ${productVariants.productId} and ${products.sourceId} is null)`,
+            ),
+          )
+      })
     }
   }
   if (row.externalReturnId) {

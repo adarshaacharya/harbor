@@ -21,6 +21,7 @@ import {
   productVariants,
   queryProducts,
   SYNCED_PRODUCT_ERROR,
+  stockHistory,
   syncedVariantIds,
   variantCosts,
 } from '@omni/db'
@@ -240,12 +241,15 @@ export function productRoutes({ db }: { db: Db }) {
       counts
         .filter((n) => !synced.has(n.variantId))
         .map((n) => ({ kind: 'variant' as const, id: n.variantId, set: { stock: n.stock } })),
-      { userId: c.get('user').id, via: 'app' },
+      { userId: c.get('user').id, via: 'app', stockReason: 'count' },
     )
     return c.json({ changed: made.changed, skipped: synced.size, ...(made.changed ? { changeId: made.batchId } : {}) })
   })
 
   // Cost prices: the owner's own numbers, so they stay editable on products synced from a store or sheet.
+  // Every stock change of the product's options, with why (a sale, a return, a count, a store sync).
+  app.get('/:id/stock-history', can('read', 'Product'), async (c) => c.json(await stockHistory(db, c.req.param('id'))))
+
   app.get('/:id/costs', can('update', 'Product'), async (c) => c.json(await variantCosts(db, c.req.param('id'))))
 
   app.put(

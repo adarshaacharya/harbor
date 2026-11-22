@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'
 import { changeLog, products, productVariants, workspaceSettings } from './schema.ts'
+import { stockReason } from './stock-moves.ts'
 import { currentActor } from './tenant.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -27,7 +28,14 @@ export type Change =
   | { kind: 'product'; id: string; set: ProductSet }
   | { kind: 'shop_page'; set: Partial<ShopPage> }
 
-type By = { userId: string | null; via: 'ask' | 'app' | 'undo'; batchId?: string }
+/** `stockReason`: why stock changes, for the stock history ("count", "restock"); else "edit" or "undo". */
+type By = {
+  userId: string | null
+  via: 'ask' | 'app' | 'undo'
+  batchId?: string
+  stockReason?: string
+  stockRef?: string
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}…` : s)
@@ -74,6 +82,7 @@ const FIELD_NAMES: Record<string, string> = {
 export async function makeChanges(db: Db | Tx, changes: Change[], by: By) {
   const batchId = by.batchId ?? crypto.randomUUID()
   const changed = await db.transaction(async (tx) => {
+    await stockReason(tx, by.stockReason ?? (by.via === 'undo' ? 'undo' : 'edit'), by.stockRef)
     const log: (typeof changeLog.$inferInsert)[] = []
     const record = (
       kind: Change['kind'],

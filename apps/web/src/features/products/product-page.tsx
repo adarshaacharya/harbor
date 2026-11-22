@@ -1,6 +1,7 @@
 import { formatMoney, type ProductItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { format } from 'date-fns'
 import { ImageIcon, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -29,6 +30,7 @@ import {
   productsQuery,
   saveVariantCost,
   setVariantPhoto,
+  stockHistoryQuery,
   updateProduct,
   updateVariant,
   variantCostsQuery,
@@ -135,6 +137,7 @@ export function ProductPage({ productId }: { productId?: string }) {
             {product && <CostPrices product={product} />}
             {product && <ProductSupplier productId={product.id} supplierId={product.supplierId} />}
             {product && <ProductReviews productId={product.id} />}
+            {product && <StockHistory productId={product.id} />}
             <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />
             {product && <ChangeHistory productId={product.id} />}
           </>
@@ -456,6 +459,47 @@ function CostPrices({ product }: { product: ProductItem }) {
           )
         })}
       </div>
+    </section>
+  )
+}
+
+const REASON: Record<string, string> = {
+  sale: 'Sold',
+  cancelled: 'Order cancelled',
+  'order change': 'Order changed',
+  return: 'Returned',
+  restock: 'Restocked',
+  count: 'Counted',
+  edit: 'Edited',
+  undo: 'Undone',
+  'store sync': 'From your store',
+  changed: 'Changed',
+}
+
+/** Every stock change of this product's options, newest first, with why: a sale, a return, a count. */
+function StockHistory({ productId }: { productId: string }) {
+  const { data: moves } = useQuery(stockHistoryQuery(productId))
+  if (!moves?.length) return null
+  return (
+    <section aria-label="Stock history" className="flex flex-col gap-2">
+      <span className="font-medium text-foreground">Stock history</span>
+      <ul className="flex flex-col overflow-hidden rounded-[10px] border text-[13px]">
+        {moves.slice(0, 20).map((m) => (
+          <li key={m.id} className="flex items-baseline gap-3 border-b px-3 py-2 last:border-b-0">
+            <span className={m.change > 0 ? 'w-10 shrink-0 text-success tabular-nums' : 'w-10 shrink-0 tabular-nums'}>
+              {m.change > 0 ? `+${m.change}` : m.change}
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+              {REASON[m.reason] ?? m.reason}
+              {m.ref ? ` ${m.ref}` : ''}
+              {m.variant !== 'Default' && <span className="text-muted-foreground"> · {m.variant}</span>}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {m.stockAfter} left · {format(new Date(m.at), 'd MMM, HH:mm')}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

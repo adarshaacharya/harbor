@@ -214,6 +214,8 @@ export async function receivePurchaseOrder(
     const changes = counts
       .filter((l) => l.got > 0)
       .map((l) => ({ kind: 'variant' as const, id: l.variantId, set: { stock: l.stock + l.got } }))
-    return changes.length ? makeChanges(tx, changes, { userId: by.userId, via: 'app' }) : null
+    return changes.length
+      ? makeChanges(tx, changes, { userId: by.userId, via: 'app', stockReason: 'restock', stockRef: 'supplier order' })
+      : null
   })
 }
