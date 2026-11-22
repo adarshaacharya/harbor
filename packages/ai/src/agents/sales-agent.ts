@@ -25,6 +25,7 @@ import {
   getDb,
   getPermissions,
   getWorkspace,
+  hasDiscountCodes,
   hasServices,
   knowledgeForPrompt,
   labels,
@@ -78,6 +79,7 @@ import {
   deliveryFeeTool,
   findOrderTool,
   handoverTool,
+  invoiceLinkTool,
   offerPriceTool,
   placeOrderTool,
   requestRefundTool,
@@ -585,7 +587,8 @@ const salesConfig = {
       // AI sometimes answered from memory instead.
       // Bargaining exists only when the owner allows a discount; the floor is worked out in the tool, not here.
       ...(permissions.guardrails.discountMaxPercent > 0 ? { offerPriceTool } : {}),
-      ...((await hasOnlineStore(db, 'coupons')) ? { checkCouponTool } : {}),
+      // Codes from the online store, or the shop's own (Settings → Discount codes).
+      ...((await hasOnlineStore(db, 'coupons')) || (await hasDiscountCodes(db)) ? { checkCouponTool } : {}),
       ...((await hasOnlineStore(db, 'delivery')) && (await storeDeliveryReadable(db)) ? { deliveryFeeTool } : {}),
       ...((await hasOnlineStore(db, 'refunds')) ? { requestRefundTool } : {}),
       ...(await customTools()),
@@ -594,6 +597,7 @@ const salesConfig = {
       searchKnowledgeTool,
       checkOrdersTool,
       findOrderTool,
+      invoiceLinkTool,
       updateCustomerProfileTool,
       handoverTool,
       ...(permissions.orders === 'never' ? {} : { placeOrderTool }),

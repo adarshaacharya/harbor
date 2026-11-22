@@ -518,6 +518,8 @@ export const orders = pgTable(
     /** Taken off the items by the shop's discount code (discountCode), worked out in code; never more than the subtotal. */
     discount: numeric('discount', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     discountCode: text('discount_code'),
+    /** The private link's token for the order's invoice page (/invoice/<token>); made the first time it's asked for. */
+    invoiceToken: text('invoice_token').unique(),
     total: numeric('total', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     customerName: text('customer_name'),
     phone: text('phone'),

@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
         // The shop's public pages, so they open on the web app's address in development too.
         '^/s/': `http://${api}`,
         '^/tools': `http://${api}`,
+        '^/invoice/': `http://${api}`,
         '/ws': { target: `ws://${api}`, ws: true },
       },
     },

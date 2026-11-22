@@ -39,6 +39,7 @@ import { customerFieldRoutes } from './routes/customer-fields.ts'
 import { discountRoutes } from './routes/discounts.ts'
 import { goalRoutes } from './routes/goals.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
+import { invoiceRoutes } from './routes/invoice.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { learningRoutes } from './routes/learning.ts'
@@ -169,6 +170,7 @@ app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup(), emai
 // Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
 // Customer-facing payment pages: public, outside /api.
 app.route('/pay', payRoutes({ db, boss }))
+app.route('/invoice', invoiceRoutes({ db }))
 // Short links sent to customers: count the open, then go on.
 app.route('/l', linkRoutes({ db }))
 // Shops' public pages, sitemaps and product feeds.

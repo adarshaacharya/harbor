@@ -10,6 +10,7 @@ import {
   eq,
   fulfillOrder,
   getOrder,
+  invoiceToken,
   listOrders,
   markDelivered,
   markOrderPaid,
@@ -22,6 +23,7 @@ import {
   queryOrders,
   setOrderTracking,
 } from '@omni/db'
+import { publicUrl } from '@omni/env'
 import { PaymentError } from '@omni/payments'
 import { paymentDetailsText, paymentOptions } from '@omni/payments/service'
 import {
@@ -143,6 +145,13 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   )
 
   app.get('/summary', async (c) => c.json(await ordersSummary(db)))
+
+  // The order's invoice at a private link, to open, print or send to the customer.
+  app.post('/:id/invoice', can('read', 'Order'), async (c) => {
+    const token = await invoiceToken(db, c.req.param('id'))
+    if (!token) return c.json({ error: 'Order not found' }, 404)
+    return c.json({ url: `${publicUrl}/invoice/${token}` })
+  })
 
   app.get('/counts', async (c) => c.json(await countOrdersByStatus(db)))
 

@@ -1717,6 +1717,10 @@ export const saveDiscountCode = (body: DiscountCodeBody, id?: string) =>
 
 export const deleteDiscountCode = (id: string) => request<void>(`/discounts/${id}`, { method: 'DELETE' })
 
+/** The private link to an order's invoice page, made the first time it's asked for. */
+export const orderInvoiceUrl = (orderId: string) =>
+  request<{ url: string }>(`/orders/${orderId}/invoice`, { method: 'POST' })
+
 export const blockContact = (id: string, blocked: boolean) =>
   request<CustomerProfile>(`/contacts/${id}/block`, { method: 'POST', body: JSON.stringify({ blocked }) })
 

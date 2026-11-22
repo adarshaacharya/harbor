@@ -29,6 +29,7 @@ import {
   goals,
   ilike,
   inArray,
+  invoiceToken,
   isNull,
   isShopMember,
   labels,
@@ -59,6 +60,7 @@ import {
   sql,
   users,
 } from '@omni/db'
+import { publicUrl } from '@omni/env'
 import { log } from '@omni/log'
 import { PaymentError } from '@omni/payments'
 import { advanceRule, paymentOptions } from '@omni/payments/service'
@@ -778,6 +780,29 @@ export const checkOrdersTool = createTool({
       contactId: fromContext(context, 'contactId'),
     })
     return { orders: found.map((o) => forCustomer(o, true)) }
+  },
+})
+
+export const invoiceLinkTool = createTool({
+  id: 'invoice-link',
+  description:
+    'Get the link to the invoice (bill, receipt) for one of this customer’s orders, to send when they ask for one. ' +
+    'It opens on any phone and can be printed or saved as a PDF.',
+  inputSchema: z.object({ orderNumber: z.number().int().describe('The order’s number, from check-orders') }),
+  outputSchema: z.object({ ok: z.boolean(), url: z.string().optional(), error: z.string().optional() }),
+  execute: async ({ orderNumber }, context) => {
+    if (isTest(context)) return { ok: true, url: 'https://example.com/invoice/test' }
+    const db = getDb()
+    // Only this customer's own orders, as check-orders lists them.
+    const mine = await ordersForChat(db, {
+      conversationId: conversationIdFrom(context),
+      contactId: fromContext(context, 'contactId'),
+    })
+    const order = mine.find((o) => o.number === orderNumber)
+    if (!order) return { ok: false, error: `Order #${orderNumber} isn’t one of this customer’s orders.` }
+    if (order.status === 'cancelled') return { ok: false, error: 'That order was cancelled, so it has no invoice.' }
+    const token = await invoiceToken(db, order.id)
+    return { ok: true, url: `${publicUrl}/invoice/${token}` }
   },
 })
 

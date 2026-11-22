@@ -80,6 +80,16 @@ export async function rediscount(
   return check.works ? { discount: check.amount, discountCode: check.code } : { discount: 0, discountCode: null }
 }
 
+/** Whether the shop made any codes that are on, so the AI is given the tool to check them. */
+export async function hasDiscountCodes(db: Db) {
+  const [row] = await db
+    .select({ id: discountCodes.id })
+    .from(discountCodes)
+    .where(eq(discountCodes.enabled, true))
+    .limit(1)
+  return Boolean(row)
+}
+
 export async function listDiscountCodes(db: Db): Promise<DiscountCode[]> {
   const rows = await db
     .select({ code: discountCodes, contactName: contacts.name })

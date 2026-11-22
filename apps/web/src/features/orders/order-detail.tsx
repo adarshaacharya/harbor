@@ -1,13 +1,24 @@
 import { formatMoney, type OrderEvent, type OrderView } from '@omni/shared'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
-import { Banknote, Check, MapPin, MessageSquare, ShieldAlert, ShieldCheck, StickyNote, Truck, X } from 'lucide-react'
+import {
+  Banknote,
+  Check,
+  MapPin,
+  MessageSquare,
+  ReceiptText,
+  ShieldAlert,
+  ShieldCheck,
+  StickyNote,
+  Truck,
+  X,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
-import type { OrderAction } from '@/lib/api'
+import { type OrderAction, orderInvoiceUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { itemsText, orderCustomer, orderStage } from './order-utils'
 import { DeliveryOutcome } from './outcome'
@@ -154,6 +165,17 @@ export function OrderDetail({
           >
             {formatMoney(order.total, order.currency)}
           </span>
+          {!cancelled && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Invoice"
+              title="Invoice"
+              onClick={() => openInvoice(order.id)}
+            >
+              <ReceiptText />
+            </Button>
+          )}
           <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="Close order" className="-me-1.5">
             <X />
           </Button>
@@ -331,4 +353,16 @@ export function OrderDetail({
       )}
     </div>
   )
+}
+
+/** Opens the order's invoice page in a new tab (opened first, so the browser doesn't block it as a pop-up). */
+async function openInvoice(orderId: string) {
+  const tab = window.open('', '_blank')
+  try {
+    const { url } = await orderInvoiceUrl(orderId)
+    if (tab) tab.location.href = url
+    else window.location.href = url
+  } catch {
+    tab?.close()
+  }
 }
