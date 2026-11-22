@@ -162,8 +162,9 @@ export const cancelOrderTool = createTool({
   id: 'cancel-order',
   outputValidation: 'warn',
   description:
-    'Cancel one of this customer’s orders when they ask, before it is sent. A sent order cannot be cancelled ' +
-    'here: hand over. It tells you whether it is cancelled or waiting for the team; never say cancelled unless it says so.',
+    'Cancel one of this customer’s orders when they plainly ask, before it is sent; if they only wonder whether ' +
+    'they could, ask them to confirm first. A sent order cannot be cancelled here: hand over. It tells you whether ' +
+    'it is cancelled or waiting for the team; never say cancelled unless it says so.',
   inputSchema: z.object({
     orderNumber: z.number().int().min(1),
     reason: z.string().min(2).max(300).describe('Why, in the customer’s words'),
@@ -182,6 +183,25 @@ export const cancelOrderTool = createTool({
       }
     }
     const conversationId = fromContext(context, 'conversationId')
+    // The customer clearly wants this order cancelled: judged from the chat, not taken from the agent's word.
+    const sure = await judge(
+      {
+        instructions: `Has the customer clearly asked to cancel order #${orderNumber}, or said yes when asked to confirm cancelling it?`,
+        criteria: {
+          true: 'Their latest messages plainly ask to cancel it or confirm cancelling it (in any words or language).',
+          false: 'They are only asking about it, are unsure, want to change it instead, or haven’t said which order.',
+        },
+      },
+      { order: orderNumber, chat: await recentChat(conversationId) },
+      'order-cancel',
+    ).catch(() => false)
+    if (!sure) {
+      return {
+        ok: false,
+        status: 'needs the customer’s yes',
+        note: `Not cancelled. Ask the customer to confirm they want order #${orderNumber} cancelled.`,
+      }
+    }
     // A paid order needs its money back, which is always the owner's: it goes to the team either way.
     const paid = order.amountPaid > 0
     if ((await getPermissions(db)).orderChanges !== 'auto' || paid) {

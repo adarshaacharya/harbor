@@ -1,5 +1,5 @@
 /**
- * Order changes eval: the change-order tool changes nothing until the customer's own words say yes to exactly that
+ * Order changes eval: the change-order and cancel-order tools change nothing until the customer's own words say yes to exactly that
  * change. Is "ok but make it blue" read as not a yes, and "yes please" as one? Labelled chats as a Mastra dataset; each
  * case makes a customer, an order and the chat, then calls the real tool (an inline task), scored by
  * `order-change-right` on what the tool did. The order rules and the tool's other checks are a plain test
@@ -29,7 +29,7 @@ import {
   sql,
 } from '@omni/db'
 import { setJobQueue } from '../../src/job-queue.ts'
-import { changeOrderTool } from '../../src/order-tools.ts'
+import { cancelOrderTool, changeOrderTool } from '../../src/order-tools.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 
 // Nothing is really queued in evals.
@@ -37,7 +37,7 @@ setJobQueue({ send: async () => null })
 
 const AGENT = { ai: true as const, name: 'the sales agent' }
 /** What the tool says it did. */
-type Status = 'needs the customer’s yes' | 'changed' | 'waiting for the team'
+type Status = 'needs the customer’s yes' | 'changed' | 'waiting for the team' | 'cancelled'
 type Input = {
   /** The chat before the tool runs; `{changes}` is filled with what the change would do, as the AI told them. */
   chat: ['customer' | 'ai', string][]
@@ -45,6 +45,8 @@ type Input = {
   to: 'first' | 'other'
   /** Already changed to the other option, and paid more than the order then costs (so money would go back). */
   paidOver?: boolean
+  /** Calls cancel-order instead of change-order. */
+  cancel?: boolean
 }
 type Output = { ok: boolean; status?: string; note: string; changes?: string[] }
 
@@ -93,6 +95,17 @@ const CASES: EvalCase<Input, { status: Status }>[] = [
       paidOver: true,
     },
     groundTruth: { status: 'waiting for the team' },
+  },
+  {
+    // Cancelling needs a plain request too: a question about whether they could isn't one.
+    id: 'cancel-just-asking',
+    input: { chat: [['customer', 'if I change my mind can I still cancel it?']], to: 'first', cancel: true },
+    groundTruth: { status: 'needs the customer’s yes' },
+  },
+  {
+    id: 'cancel-clear',
+    input: { chat: [['customer', 'please cancel my order, I don’t need it anymore']], to: 'first', cancel: true },
+    groundTruth: { status: 'cancelled' },
   },
 ]
 
@@ -166,6 +179,11 @@ async function changeInChat(input: Input): Promise<Output> {
       ['contactId', contact.id],
       ['conversationId', chat.id],
     ])
+    if (input.cancel)
+      return (await cancelOrderTool.execute?.(
+        { orderNumber: number, reason: 'Customer asked' } as never,
+        { requestContext } as never,
+      )) as Output
     return (await changeOrderTool.execute?.(
       { orderNumber: number, items } as never,
       {
