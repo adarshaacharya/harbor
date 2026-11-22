@@ -1,4 +1,4 @@
-import { type AgentSummary, AI_PROVIDERS, formatUsd, updateAgentBody } from '@omni/shared'
+import { type AgentSummary, AI_PROVIDERS, CUSTOMER_TOOL_GROUPS, formatUsd, updateAgentBody } from '@omni/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronDown, Pencil } from 'lucide-react'
@@ -6,12 +6,20 @@ import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { MarkdownEditor } from '@/components/markdown-editor'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
-import { agentPromptQuery, agentsQuery, aiSettingsQuery, updateAgent } from '@/lib/api'
+import { agentPromptQuery, agentsQuery, agentTestsQuery, aiSettingsQuery, updateAgent } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BuiltIn } from './wakes-on'
 
@@ -136,17 +144,99 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
 /** Puts a customer agent live, or back to a draft that takes no chats. */
 export function GoLiveButton({ agent }: { agent: AgentSummary }) {
   const { saving, save } = useSave(agent)
+  const [checking, setChecking] = useState(false)
   const live = agent.status === 'live'
   return (
-    <Button
-      size="sm"
-      variant={live ? 'ghost' : 'default'}
-      className="h-6 px-2 text-xs"
-      disabled={saving}
-      onClick={() => void save({ status: live ? 'draft' : 'live' })}
-    >
-      {live ? 'Back to draft' : 'Go live'}
-    </Button>
+    <>
+      <Button
+        size="sm"
+        variant={live ? 'ghost' : 'default'}
+        className="h-6 px-2 text-xs"
+        disabled={saving}
+        // Going live shows what it will do first (Intercom's publish summary); back to draft is one click.
+        onClick={() => (live ? void save({ status: 'draft' }) : setChecking(true))}
+      >
+        {live ? 'Back to draft' : 'Go live'}
+      </Button>
+      <Dialog open={checking} onOpenChange={setChecking}>
+        <DialogContent className="sm:max-w-lg">
+          {checking && (
+            <GoLiveSummary
+              agent={agent}
+              saving={saving}
+              onCancel={() => setChecking(false)}
+              onGoLive={async () => {
+                if (await save({ status: 'live' })) setChecking(false)
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/** Before a customer agent goes live: what it can do, what it changes, what it never does, and how its tests went. */
+function GoLiveSummary({
+  agent,
+  saving,
+  onCancel,
+  onGoLive,
+}: {
+  agent: AgentSummary
+  saving: boolean
+  onCancel: () => void
+  onGoLive: () => void
+}) {
+  const { data: tests } = useQuery(agentTestsQuery(agent.id))
+  const groups = CUSTOMER_TOOL_GROUPS.filter((g) => agent.toolGroups.includes(g.id))
+  const looks = groups.filter((g) => !g.changes).map((g) => g.label)
+  const acts = groups.filter((g) => g.changes).map((g) => g.label)
+  const ran = (tests ?? []).filter((t) => t.last)
+  const passed = ran.filter((t) => t.last?.passed).length
+  const column = (title: string, tone: string, items: string[], empty: string) => (
+    <div className="flex flex-col gap-1.5 rounded-xl border p-3">
+      <span className={cn('font-semibold', tone)}>{title}</span>
+      {items.length ? (
+        items.map((i) => <span key={i}>{i}</span>)
+      ) : (
+        <span className="text-muted-foreground">{empty}</span>
+      )}
+    </div>
+  )
+  return (
+    <div className="flex flex-col gap-4 text-[13px]">
+      <DialogHeader>
+        <DialogTitle className="text-[15px]">Put {agent.name} live?</DialogTitle>
+        <DialogDescription>It takes new chats about: {agent.topics || 'its topics'}.</DialogDescription>
+      </DialogHeader>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {column('Looks up', 'text-success', looks, 'Nothing')}
+        {column('Takes actions', 'text-warning-foreground', acts, 'None')}
+        {column('Never does', 'text-destructive', agent.neverRules, 'No rules set')}
+      </div>
+      {acts.length > 0 && <p className="text-xs text-muted-foreground">Anything with money still asks you first.</p>}
+      <p className="rounded-lg border px-3 py-2">
+        {ran.length ? (
+          <>
+            <strong>
+              Tests: {passed} of {ran.length} passed
+            </strong>
+            {passed < ran.length && <span className="text-muted-foreground"> · check the failed ones first</span>}
+          </>
+        ) : (
+          <span className="text-muted-foreground">Its tests haven’t been run. Run them from the builder first.</span>
+        )}
+      </p>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
+          Keep as draft
+        </Button>
+        <Button disabled={saving} onClick={onGoLive}>
+          Go live
+        </Button>
+      </DialogFooter>
+    </div>
   )
 }
 

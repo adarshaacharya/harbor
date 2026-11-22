@@ -50,7 +50,14 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Order tracking/ })).toContainText('Trying with 1 customer')
   await page.getByRole('link', { name: /Order tracking/ }).click()
 
+  // Going live shows what it will do first: what it looks up, what it changes, what it never does, its tests.
   await page.getByRole('button', { name: 'Go live' }).click()
+  const summary = page.getByRole('dialog', { name: 'Put Order tracking live?' })
+  await expect(summary).toContainText('Look up orders')
+  await expect(summary).toContainText('Returns')
+  await expect(summary).toContainText('Anything with money still asks you first.')
+  await page.screenshot({ path: test.info().outputPath('go-live.png') })
+  await summary.getByRole('button', { name: 'Go live' }).click()
   await expect(page.getByRole('button', { name: 'Back to draft' })).toBeVisible()
 
   await tabs.getByRole('link', { name: 'Instructions' }).click()
