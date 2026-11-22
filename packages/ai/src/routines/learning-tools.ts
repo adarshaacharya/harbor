@@ -54,6 +54,23 @@ const teammateTakeovers = createTool({
   },
 })
 
+/**
+ * What customers asked about most, from the nightly grouping of their chats (the themes on Today), summed over the
+ * days asked: the raw material for a content plan (Wassist's weekly top questions). Quotes are already masked.
+ */
+const customerThemes = createTool({
+  id: 'customer-themes',
+  description:
+    'What customers asked about most over the last days, grouped into themes, with how many chats and a few of ' +
+    'their own words. Each night’s themes are listed by day: a theme that comes back day after day matters most.',
+  inputSchema: window,
+  execute: async ({ days }) =>
+    rows<{ day: string; title: string; chats: number; quotes: { text: string; who: string }[] }>(sql`
+      select day::text, title, chats, quotes from customer_themes
+      where day > current_date - ${days}::int
+      order by chats desc, day desc limit 40`),
+})
+
 const unansweredQuestions = createTool({
   id: 'unanswered-questions',
   description:
@@ -383,6 +400,7 @@ const suggest = createTool({
 /** Tools to study recent chats and suggest skills and knowledge for the owner to approve. */
 export const learningTools = {
   answeredQuestions,
+  customerThemes,
   teammateTakeovers,
   unansweredQuestions,
   ownerEdits,

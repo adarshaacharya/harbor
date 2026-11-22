@@ -580,6 +580,24 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'questions-to-posts',
+    name: 'Posts from customer questions',
+    description:
+      'Every Monday: drafts posts that answer what customers asked most last week, for you to approve in Posts. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '09:30', days: [1] },
+    followUp: null,
+    toolsets: ['shop', 'posts', 'learning'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Turn what customers asked most last week into posts that answer it before they have to ask. Nothing goes out until the owner approves it in Posts.',
+      'Read customer-themes for 7 days. Pick the 2 themes asked most (by chats, and that came back on more than one day). Skip a theme about one customer’s own order or a complaint.',
+      'For each, check the facts with the shop’s data (products, stock, prices, delivery details) and draft one post with draft-post that answers it plainly, by the Brand voice and Posting skills, with photos of the products it is about. Never promise what the shop’s data doesn’t say. Read recent-posts first and skip a theme a post already answered in the last two weeks.',
+      'Report in 2 short lines: which questions you answered and how often they came up, and that the drafts wait in [Posts](/posts).',
+    ].join('\n'),
+  },
+  {
     key: 'posts-review',
     name: 'Learn from posts',
     description: 'Every Sunday: looks at how posts did and suggests a change to your posting skills.',

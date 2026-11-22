@@ -18,5 +18,9 @@ test('reorder and win-back routines are ready to add', async ({ page }) => {
   await expect(page.getByRole('article').filter({ hasText: 'Weekly restock' })).toContainText('Asks you first')
   await expect(page.getByRole('article').filter({ hasText: 'Yesterday’s money' })).toContainText('Only reports')
   await expect(page.getByRole('article').filter({ hasText: 'Post your best again' })).toContainText('Asks you first')
+  // Wassist's weekly top questions, turned into posts that wait for the owner.
+  await expect(page.getByRole('article').filter({ hasText: 'Posts from customer questions' })).toContainText(
+    'Asks you first',
+  )
   await page.screenshot({ path: test.info().outputPath('routine-templates.png'), fullPage: true })
 })
