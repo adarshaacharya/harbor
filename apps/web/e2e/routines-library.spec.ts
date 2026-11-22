@@ -26,6 +26,8 @@ test('reorder and win-back routines are ready to add', async ({ page }) => {
   await expect(page.getByRole('article').filter({ hasText: 'Sales dip alert' })).toContainText('Only reports')
   // Minimal's carrier claims: drafted for the owner, never sent.
   await expect(page.getByRole('article').filter({ hasText: 'Courier claims' })).toContainText('Only reports')
+  // StoreClaw's product scout: from asked-for items and competitors, only reporting.
+  await expect(page.getByRole('article').filter({ hasText: 'Products worth adding' })).toContainText('Only reports')
   // Gorgias's Auto QA on the team's own replies.
   await expect(page.getByRole('article').filter({ hasText: 'Review team replies' })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('routine-templates.png'), fullPage: true })

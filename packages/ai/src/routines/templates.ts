@@ -633,6 +633,24 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'product-scout',
+    name: 'Products worth adding',
+    description:
+      'Every Monday: products customers asked for that you don’t sell, and new ones selling out at competitors you watch. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '09:00', days: [1] },
+    followUp: null,
+    toolsets: ['shop', 'competitors'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Find products worth adding to the shop (StoreClaw’s product scout). Only report; the owner decides.',
+      'From the shop’s data, read what customers searched for in the last 30 days that the catalogue doesn’t have (missed_searches), with how often.',
+      'Read each competitor the shop’s skills or knowledge name with read-competitor: what they added lately, and what sold out there (a sign it sells).',
+      'Report up to 5 ideas, most asked-for first: what it is, the facts behind it (how many asked, which competitor sells it and for how much, if it sold out), and a likely price range from those facts. Skip anything the shop already sells. If nothing stands out, say so in one line.',
+    ].join('\n'),
+  },
+  {
     key: 'courier-claims',
     name: 'Courier claims',
     description:
