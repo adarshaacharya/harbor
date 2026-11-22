@@ -303,5 +303,47 @@ const india = { ...booking, phone: '+919812345678', country: 'IN', city: 'Pune',
   check('Shiprocket RTO: returned, not delivered', r.value?.stage === 'returned', JSON.stringify(r))
 }
 
+// Prices for picking a courier: asked only with the place each needs, and never sent without it.
+{
+  given({ body: { data: { price: 100, discount: 0, final_price: 95.5 } } })
+  const r = await outcome(p.quote({ ...booking, area: { cityId: '52', zoneId: '1070' } }))
+  const sent = json(0)
+  check(
+    'Pathao price: the price plan for the city and zone, its final price',
+    calls[0]?.url === 'https://courier-api-sandbox.pathao.com/aladdin/api/v1/merchant/price-plan' &&
+      sent.store_id === 130820 &&
+      sent.recipient_city === 52 &&
+      sent.recipient_zone === 1070 &&
+      sent.item_weight === 0.5 &&
+      r.value === 95.5,
+    JSON.stringify({ url: calls[0]?.url, sent, r }),
+  )
+}
+{
+  given()
+  const r = await outcome(p.quote(booking))
+  check('Pathao price without a city and zone: none, and nothing asked', r.value === null && calls.length === 0)
+}
+{
+  given({ body: { charge: '150.00', delivery_charge: '150.00' } })
+  const r = await outcome(n.quote({ ...booking, area: { branch: 'POKHARA' } }))
+  const url = new URL(calls[0]?.url ?? 'http://x')
+  check(
+    'Nepal Can Move price: door to door from the pickup branch to the customer’s',
+    url.pathname === '/api/v1/shipping-rate' &&
+      url.searchParams.get('creation') === 'TINKUNE' &&
+      url.searchParams.get('destination') === 'POKHARA' &&
+      url.searchParams.get('type') === 'Pickup/Collect' &&
+      calls[0]?.headers.get('authorization') === 'Token ncmtoken' &&
+      r.value === 150,
+    JSON.stringify({ url: calls[0]?.url, r }),
+  )
+}
+{
+  given()
+  const r = await outcome(n.quote(booking))
+  check('Nepal Can Move price without a branch: none, and nothing asked', r.value === null && calls.length === 0)
+}
+
 log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

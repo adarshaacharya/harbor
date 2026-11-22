@@ -55,6 +55,8 @@ export interface CourierPlug {
   track(trackingNumber: string): Promise<Tracked>
   /** The courier's places to deliver to, for a booking that needs one: cities, then zones, then areas, or branches. */
   areas?(level: AreaLevel, parentId?: string): Promise<AreaOption[]>
+  /** What the courier charges for this parcel, in its own currency; null when it needs an area first. */
+  quote?(booking: Booking): Promise<number | null>
 }
 
 const ErrorReply = Schema.Struct({
@@ -114,6 +116,11 @@ const PathaoList = <F extends string, N extends string>(id: F, name: N) =>
   })
 const PathaoOrder = Schema.Struct({
   data: Schema.Struct({ consignment_id: Schema.String, order_status: Schema.String, delivery_fee: Schema.Unknown }),
+})
+const PathaoPrice = Schema.Struct({ data: Schema.Struct({ final_price: Schema.Unknown }) })
+const NcmRate = Schema.Struct({
+  charge: Schema.optional(Schema.Unknown),
+  delivery_charge: Schema.optional(Schema.Unknown),
 })
 const PathaoInfo = Schema.Struct({
   data: Schema.Struct({ order_status: Schema.String, order_status_slug: Schema.optional(Schema.String) }),
@@ -216,6 +223,25 @@ export function pathao(creds: PathaoCredentials, test: boolean): CourierPlug {
       const body = await runCourier(call('Pathao', request, PathaoInfo).pipe(retryCall('safe')))
       const status = body.data.order_status
       return { status, stage: pathaoStage(body.data.order_status_slug ?? status.replace(/ /g, '_')) }
+    },
+    // Pathao's price plan for a parcel to this city and zone (its docs: /aladdin/api/v1/merchant/price-plan).
+    async quote(b) {
+      if (!b.area?.cityId || !b.area.zoneId) return null
+      const request = await authed(
+        HttpClientRequest.post(`${base}/aladdin/api/v1/merchant/price-plan`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            store_id: Number(creds.storeId),
+            item_type: 2,
+            delivery_type: 48,
+            item_weight: Math.min(10, Math.max(0.5, b.weightKg)),
+            recipient_city: Number(b.area.cityId),
+            recipient_zone: Number(b.area.zoneId),
+          }),
+        ),
+      )
+      const body = await runCourier(call('Pathao', request, PathaoPrice).pipe(retryCall('safe')))
+      const price = Number(body.data.final_price)
+      return Number.isFinite(price) ? price : null
     },
     async areas(level, parentId) {
       if (level === 'city') return list('/aladdin/api/v1/city-list', 'city_id', 'city_name')
@@ -379,6 +405,16 @@ export function ncm(creds: NcmCredentials, test: boolean): CourierPlug {
       const body = await runCourier(call('Nepal Can Move', request, NcmOrder).pipe(retryCall('safe')))
       const status = body.last_delivery_status ?? 'Pickup Order Created'
       return { status, stage: ncmStage(status, String(body.vendor_return).toLowerCase() === 'true') }
+    },
+    // Door-to-door rate from the shop's pickup branch to the customer's (its docs: /api/v1/shipping-rate).
+    async quote(b) {
+      const branch = b.area?.branch?.trim()
+      if (!branch) return null
+      const query = new URLSearchParams({ creation: creds.pickupBranch, destination: branch, type: 'Pickup/Collect' })
+      const request = auth(HttpClientRequest.get(`${base}/api/v1/shipping-rate?${query}`))
+      const body = await runCourier(call('Nepal Can Move', request, NcmRate).pipe(retryCall('safe')))
+      const price = Number(body.charge ?? body.delivery_charge)
+      return Number.isFinite(price) ? price : null
     },
     async areas() {
       const request = auth(HttpClientRequest.get(`${base}/api/v2/branches`))

@@ -9,7 +9,7 @@ import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } fr
 import { QuickJsCodeModeTransport } from '@mastra/quickjs'
 import { activeStore } from '@omni/connectors'
 import { CourierError } from '@omni/couriers'
-import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers } from '@omni/couriers/service'
+import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers, quoteDelivery } from '@omni/couriers/service'
 import {
   type AgentRow,
   aiSettings,
@@ -867,6 +867,56 @@ const findDeliveryArea = createTool({
   },
 })
 
+/**
+ * What each courier would charge for one order, to pick the cheapest: Pathao (with the city and zone) and Nepal Can
+ * Move (with the branch) say; the others have no price to ask, so they show as unknown.
+ */
+const courierPrices = createTool({
+  id: 'courier-prices',
+  description:
+    'Compare what couriers charge for one confirmed order before booking: give each courier with the place ' +
+    'find-delivery-area gave (Pathao: cityId and zoneId; Nepal Can Move: branch). Couriers without a price API show ' +
+    'no price. Tell the owner the prices; they choose.',
+  inputSchema: z.object({
+    orderNumber: z.number().int(),
+    couriers: z
+      .array(
+        z.object({
+          courier: z.enum(courierIds),
+          cityId: z.string().optional(),
+          zoneId: z.string().optional(),
+          branch: z.string().optional(),
+        }),
+      )
+      .min(1)
+      .max(5),
+  }),
+  execute: async ({ orderNumber, couriers }) => {
+    const [order] = await db()
+      .select({ id: orders.id, currency: orders.currency })
+      .from(orders)
+      .where(eq(orders.number, orderNumber))
+    if (!order) return { error: `No order #${orderNumber}` }
+    const prices = await Promise.all(
+      couriers.map(async (c) => {
+        const fee = await quoteDelivery(db(), order.id, c.courier, {
+          area: { cityId: c.cityId, zoneId: c.zoneId, branch: c.branch },
+        })
+        return {
+          courier: COURIER_INFO[c.courier].label,
+          price: fee === null ? null : formatMoney(fee, order.currency),
+          fee,
+        }
+      }),
+    )
+    const known = prices.filter((p) => p.fee !== null).sort((a, b) => (a.fee ?? 0) - (b.fee ?? 0))
+    return {
+      prices: prices.map(({ courier, price }) => ({ courier, price: price ?? 'no price from this courier' })),
+      ...(known[0] ? { cheapest: known[0].courier } : {}),
+    }
+  },
+})
+
 const bookDeliveryInput = z.object({
   orderNumber: z.number().int(),
   courier: z.enum(courierIds),
@@ -922,6 +972,11 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
   const { booking } = ready
   const money = (n: number) => formatMoney(n, ready.order.currency)
   const label = COURIER_INFO[input.courier].label
+  // The courier's own price when it has one to ask; the card shows it, it never blocks the booking.
+  const fee = await quoteDelivery(db(), order.id, input.courier, {
+    weightKg: input.weightKg,
+    area: { cityId: input.cityId, zoneId: input.zoneId, branch: input.branch },
+  })
   return {
     card: {
       title: `Book order #${input.orderNumber} with ${label}?`,
@@ -934,6 +989,7 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
         ...(input.branch ? [{ name: 'Branch', to: input.branch }] : []),
         ...(input.areaName ? [{ name: 'Area', to: input.areaName }] : []),
         ...(input.postcode ? [{ name: 'PIN code, state', to: `${input.postcode}, ${input.state ?? ''}` }] : []),
+        ...(fee !== null ? [{ name: `${label} charges`, to: money(fee) }] : []),
       ],
       notes: [
         // Not blocked: the owner may have confirmed by phone. Unconfirmed cash on delivery comes back more often.
@@ -1983,6 +2039,7 @@ const readTools = {
   checkListings,
   findConnections,
   findDeliveryArea,
+  courierPrices,
   setupForCountry,
   shopStats,
   findOrders,
@@ -2294,6 +2351,7 @@ const ON_DEMAND = new Set<string>([
   'updateProductDetails',
   'findConnections',
   'findDeliveryArea',
+  'courierPrices',
   'bookDelivery',
   'setupForCountry',
   'addSkill',

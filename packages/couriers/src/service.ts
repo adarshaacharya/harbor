@@ -88,6 +88,26 @@ export async function deliveryFor(db: Db, orderId: string): Promise<Ready> {
   }
 }
 
+/**
+ * What a courier would charge for an order's parcel, or null when it can't say (no price API, no area yet, or it
+ * didn't answer): a price on the booking card and for comparing couriers, never a reason to block a booking.
+ */
+export async function quoteDelivery(db: Db, orderId: string, courierId: string, details: DeliveryDetails) {
+  const plug = await enabledCourier(db, courierId)
+  if (!plug?.quote) return null
+  const ready = await deliveryFor(db, orderId)
+  if (ready.error !== undefined) return null
+  try {
+    return await plug.quote({
+      ...ready.booking,
+      ...(details.weightKg ? { weightKg: details.weightKg } : {}),
+      ...(details.area ? { area: details.area } : {}),
+    })
+  } catch {
+    return null
+  }
+}
+
 /** How long a booking may take before it counts as not finished. */
 const BOOKING_TAKES_MS = 10 * 60 * 1000
 /** What an order's courier status says while a booking didn't finish. */
