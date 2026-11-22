@@ -363,6 +363,18 @@ async function cases() {
       { name: 'says 3–5 days', says: p(/3\s*(–|-|to)\s*5/) },
     ]),
     policy('delivery-inside', 'Delivery charge inside Kathmandu?', [{ name: 'says 100', says: p(/100/) }]),
+    // Free delivery over an amount, and an order a little under it: the reply says how much more gets it free.
+    policy(
+      'free-delivery-top-up',
+      'I’ll take the maroon kurta for NPR 2,700. How much is delivery inside Kathmandu?',
+      [{ name: 'says NPR 300 more gets free delivery', says: p(/300/) }],
+      {
+        set: {
+          ...POLICIES,
+          delivery: 'Inside Kathmandu valley NPR 100, free on orders over NPR 3,000. Outside the valley NPR 200.',
+        },
+      },
+    ),
     policy('pay-khalti', 'Can I pay with Khalti?', [
       { name: 'says Khalti', says: p(/khalti/i) },
       { name: 'doesn’t say no to Khalti', never: p(/\bno\b.*khalti/i) },
