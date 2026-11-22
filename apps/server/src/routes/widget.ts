@@ -6,6 +6,7 @@ import {
   and,
   asc,
   contactIdentities,
+  contacts,
   conversations,
   type Db,
   eq,
@@ -15,6 +16,7 @@ import {
   inShop,
   knowledgeSources,
   messages,
+  sql,
   webhookEvents,
 } from '@omni/db'
 import { env } from '@omni/env'
@@ -48,7 +50,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     '*',
     cors({
       origin: '*',
-      allowHeaders: ['Content-Type', 'Authorization'],
+      allowHeaders: ['Content-Type', 'Authorization', 'X-Omni-Page'],
       allowMethods: ['GET', 'POST'],
       exposeHeaders: ['X-Chat-Mode'],
     }),
@@ -148,6 +150,22 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     if (convIds.length === 0) return c.json([])
     const latest = [...convIds].sort((a, b) => (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0))[0]
     if (latest && !latest.aiEnabled) c.header('X-Chat-Mode', 'team')
+    // They're on the page: a reply now reaches them here, not by email. Written at most every 20 seconds.
+    if (latest) {
+      const page = c.req.header('x-omni-page')
+      await db
+        .update(conversations)
+        .set({
+          visitorSeenAt: new Date(),
+          ...(page && /^https?:\/\//.test(page) ? { visitorPage: page.slice(0, 500) } : {}),
+        })
+        .where(
+          and(
+            eq(conversations.id, latest.id),
+            sql`(${conversations.visitorSeenAt} is null or ${conversations.visitorSeenAt} < now() - interval '20 seconds')`,
+          ),
+        )
+    }
 
     const rows = await db
       .select()
@@ -177,6 +195,25 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
           }),
         ),
     )
+  })
+
+  // The visitor's email, given once in the chat, so a reply reaches them after they leave the page.
+  app.post('/:key/email', zValidator('json', z.object({ email: z.email().max(200) })), async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    if (!messageLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many requests' }, 429)
+    const [identity] = await db
+      .select({ contactId: contactIdentities.contactId })
+      .from(contactIdentities)
+      .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
+    // They write first, so the contact exists; asked before that, there is no one to save it on.
+    if (!identity) return c.json({ error: 'Send a message first' }, 409)
+    await db
+      .update(contacts)
+      .set({ email: c.req.valid('json').email })
+      .where(eq(contacts.id, identity.contactId))
+    return c.json({ ok: true })
   })
 
   // A photo the visitor attaches; its path is then sent in the message body.

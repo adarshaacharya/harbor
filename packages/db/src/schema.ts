@@ -243,6 +243,11 @@ export const conversations = pgTable(
     /** End of the 24-hour customer service window (WhatsApp, Instagram, Messenger). */
     windowExpiresAt: timestamp('window_expires_at', { withTimezone: true }),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** Website chat: when the visitor's page last checked for replies, and which page it was. */
+    visitorSeenAt: timestamp('visitor_seen_at', { withTimezone: true }),
+    visitorPage: text('visitor_page'),
+    /** Last reply emailed to a website visitor who had left, so a burst of replies sends one email. */
+    visitorEmailedAt: timestamp('visitor_emailed_at', { withTimezone: true }),
     /** Last out-of-hours auto-reply, so a customer gets it once per closed spell, not on every message. */
     awaySentAt: timestamp('away_sent_at', { withTimezone: true }),
     /** AI memory of the chat: a few lines kept up to date once it goes quiet, read in later chats. */

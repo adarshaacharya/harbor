@@ -42,6 +42,7 @@ import { readUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
+import { emailAwayVisitor } from './visitor-email.ts'
 
 // WhatsApp captions are capped at 1024 characters; longer text goes as its own message.
 const MAX_CAPTION = 1024
@@ -351,6 +352,8 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
   const finish = async () => {
     await db.update(messages).set({ status: 'sent', error: null }).where(eq(messages.id, messageId))
     await markWorking(db, row.inbox)
+    // Website chat: a visitor who has left gets the reply by email, if they gave one.
+    if (row.inbox.channel === 'widget') await emailAwayVisitor(db, row.conversation.id, row.message.content)
   }
 
   try {

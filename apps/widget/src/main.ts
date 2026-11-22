@@ -98,8 +98,9 @@ class OmnichannelWidget extends HTMLElement {
   private async poll() {
     clearTimeout(this.timer)
     try {
+      // The page they're on, so a reply emailed after they leave links back to it.
       const res = await fetch(`${this.api}/api/widget/${this.key}/messages`, {
-        headers: { Authorization: `Bearer ${this.token}` },
+        headers: { Authorization: `Bearer ${this.token}`, 'X-Omni-Page': location.href.slice(0, 500) },
       })
       if (res.ok) {
         this.setMode(res.headers.get('X-Chat-Mode') === 'team' ? 'team' : 'ai')
@@ -374,6 +375,7 @@ class OmnichannelWidget extends HTMLElement {
     )
     if (this.messages.length === 0 && this.pending.length === 0 && this.config.suggestions.length > 0)
       list.append(this.suggestions())
+    if (!this.emailAsked && this.messages.some((m) => m.from === 'visitor')) list.append(this.emailAsk())
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {
       const typing = this.bubble('business', '', 'typing')
       typing.setAttribute('aria-label', 'Typing')
@@ -381,6 +383,50 @@ class OmnichannelWidget extends HTMLElement {
       list.append(typing)
     }
     this.scrollToEnd()
+  }
+
+  private get emailAsked() {
+    try {
+      return localStorage.getItem(`${this.storageKey}:email`) !== null
+    } catch {
+      return true
+    }
+  }
+
+  private doneAsking(value: string) {
+    try {
+      localStorage.setItem(`${this.storageKey}:email`, value)
+    } catch {}
+    this.renderMessages()
+  }
+
+  /** Asked once, after their first message: an email so a reply still reaches them after they leave. */
+  private emailAsk() {
+    const li = document.createElement('li')
+    li.className = 'email-ask'
+    li.innerHTML = `
+      <form>
+        <label for="omni-email">Leave your email and we’ll reply there if you go.</label>
+        <div class="row">
+          <input id="omni-email" type="email" required maxlength="200" placeholder="you@example.com" autocomplete="email">
+          <button type="submit">Save</button>
+        </div>
+        <button type="button" class="skip">No thanks</button>
+      </form>`
+    const form = li.querySelector('form') as HTMLFormElement
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const email = (li.querySelector('input') as HTMLInputElement).value.trim()
+      const res = await fetch(`${this.api}/api/widget/${this.key}/email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
+        body: JSON.stringify({ email }),
+      }).catch(() => null)
+      if (!res?.ok) return this.showError('That email didn’t save. Check it and try again.')
+      this.doneAsking('saved')
+    })
+    ;(li.querySelector('.skip') as HTMLButtonElement).addEventListener('click', () => this.doneAsking('skipped'))
+    return li
   }
 
   /** Questions a new visitor can tap instead of typing; gone once the chat starts. */
