@@ -267,6 +267,13 @@ export const conversationHandlerBody = z.discriminatedUnion('handler', [
   z.object({ handler: z.literal('agent') }),
   z.object({ handler: z.literal('person'), userId: z.string().min(1).nullable() }),
 ])
+/** The same action on many chats at once, from the inbox list. */
+export const bulkConversationsBody = z.object({
+  ids: z.array(z.uuid()).min(1).max(200),
+  action: z.enum(['resolve', 'read']),
+})
+export type BulkConversationsBody = z.infer<typeof bulkConversationsBody>
+
 export const updateConversationBody = z.object({
   status: z.enum(CONVERSATION_STATUSES).optional(),
   assigneeUserId: z.string().max(64).nullable().optional(),
@@ -996,6 +1003,8 @@ export type CustomerProfile = {
   identities: { channel: Channel; externalId: string }[]
   labels: string[]
   optedOut: boolean
+  /** Blocked by the team: the chat stays closed and the AI never answers. */
+  blocked: boolean
   /** The shop's own fields, filled or not. */
   fields: CustomerFieldValue[]
 }

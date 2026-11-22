@@ -1,6 +1,6 @@
 import { type CustomerProfile, type UpdateContactBody, updateContactBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Brain, Lock, Pencil } from 'lucide-react'
+import { Ban, Brain, Lock, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { contactQuery, updateContact } from '@/lib/api'
+import { blockContact, contactQuery, updateContact } from '@/lib/api'
 import { BuyingSummary, StageBadges } from '../customers/insights-card'
 import { ContactAvatar, channelMeta } from './channel'
 
@@ -98,7 +98,10 @@ function ProfileView({
         <div className="flex items-center gap-3">
           <ContactAvatar name={name} size="lg" />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-semibold">{name}</span>
+            <span className="flex items-center gap-2 truncate text-sm font-semibold">
+              {name}
+              {profile.blocked && <Badge variant="destructive">Blocked</Badge>}
+            </span>
             <span className="truncate text-xs text-muted-foreground">{channels.join(', ')}</span>
             <StageBadges contactId={profile.id} />
           </div>
@@ -143,7 +146,39 @@ function ProfileView({
         <Brain className="size-3 shrink-0" />
         The AI keeps this up to date
       </p>
+      <BlockButton profile={profile} />
     </div>
+  )
+}
+
+/** Spam or a scammer: their chats close, and new messages wake neither the AI nor the team. Undo in the toast. */
+function BlockButton({ profile }: { profile: CustomerProfile }) {
+  const queryClient = useQueryClient()
+  const block = useMutation({
+    mutationFn: (blocked: boolean) => blockContact(profile.id, blocked),
+    onSuccess: (updated, blocked) => {
+      queryClient.setQueryData(contactQuery(profile.id).queryKey, updated)
+      void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
+      void queryClient.invalidateQueries({ queryKey: ['conversation-counts'] })
+      if (blocked)
+        toast.success('Blocked. The AI won’t answer them.', {
+          action: { label: 'Undo', onClick: () => block.mutate(false) },
+        })
+      else toast.success('Unblocked')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="self-start text-muted-foreground"
+      disabled={block.isPending}
+      onClick={() => block.mutate(!profile.blocked)}
+    >
+      <Ban data-icon="inline-start" />
+      {profile.blocked ? 'Unblock' : 'Block'}
+    </Button>
   )
 }
 

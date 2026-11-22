@@ -89,5 +89,5 @@ export async function audienceContacts(db: Db, audience: BroadcastAudience) {
       contactIdentities,
       and(eq(contactIdentities.contactId, contacts.id), eq(contactIdentities.channel, 'whatsapp')),
     )
-    .where(and(isNull(contacts.optedOutAt), audienceFilter(audience)))
+    .where(and(isNull(contacts.optedOutAt), isNull(contacts.blockedAt), audienceFilter(audience)))
 }

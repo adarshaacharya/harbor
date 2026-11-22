@@ -183,6 +183,8 @@ export const contacts = pgTable(
     labels: text('labels').array().notNull().default(sql`'{}'::text[]`),
     /** Set when the customer asked to stop broadcasts (replied STOP). Chats still work. */
     optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    /** Blocked by the team (spam, scams): messages are kept, the chat stays closed and the AI never answers. */
+    blockedAt: timestamp('blocked_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [index('contacts_labels_idx').using('gin', t.labels)],

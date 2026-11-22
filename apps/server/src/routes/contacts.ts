@@ -19,6 +19,7 @@ import {
   inArray,
   labels as labelsTable,
   likePattern,
+  messages,
   or,
   orders,
   pastChats,
@@ -47,6 +48,7 @@ import {
   updateContactBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -397,6 +399,41 @@ export function contactRoutes({ db }: { db: Db }) {
     if (labels) await rememberLabels(db, labels)
     return c.json(await getCustomerProfile(db, id, { withPrivate: true }))
   })
+
+  // Block (spam, scams): their chats close, and new messages are kept without waking the AI or the team.
+  app.post(
+    '/:id/block',
+    can('update', 'Contact'),
+    zValidator('json', z.object({ blocked: z.boolean() })),
+    async (c) => {
+      const id = c.req.param('id')
+      const { blocked } = c.req.valid('json')
+      const user = c.get('user')
+      const [updated] = await db
+        .update(contacts)
+        .set({ blockedAt: blocked ? new Date() : null })
+        .where(eq(contacts.id, id))
+        .returning({ id: contacts.id })
+      if (!updated) return c.json({ error: 'Contact not found' }, 404)
+      const chats = await db
+        .update(conversations)
+        .set(blocked ? { status: 'resolved', resolvedAt: new Date() } : {})
+        .where(eq(conversations.contactId, id))
+        .returning({ id: conversations.id })
+      if (chats.length) {
+        await db.insert(messages).values(
+          chats.map((chat) => ({
+            conversationId: chat.id,
+            direction: 'outbound' as const,
+            senderType: 'system' as const,
+            content: blocked ? `Blocked by ${user.name}` : `Unblocked by ${user.name}`,
+            status: 'sent' as const,
+          })),
+        )
+      }
+      return c.json(await getCustomerProfile(db, id, { withPrivate: true }))
+    },
+  )
 
   // Orders are business records, so a customer who has ordered is kept.
   app.delete('/:id', can('delete', 'Contact'), async (c) => {

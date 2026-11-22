@@ -1,9 +1,11 @@
 import { attachmentLabel, CHANNELS, type ConversationListItem } from '@omni/shared'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, Outlet, useNavigate, useParams } from '@tanstack/react-router'
 import { Bot, Check, Flag, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useRealtimeStatus } from '@/context/realtime-provider'
 import { useAgents } from '@/features/agents/use-agents'
 import { useListKeys } from '@/hooks/use-list-keys'
-import { conversationCountsQuery, conversationListQuery, inboxesQuery, labelsQuery } from '@/lib/api'
+import { bulkConversations, conversationCountsQuery, conversationListQuery, inboxesQuery, labelsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { InboxSearch } from '@/routes/_authenticated/inbox/route'
 import { ContactAvatar, channelMeta, contactLabel, shortTime } from './channel'
@@ -53,6 +55,16 @@ export function InboxLayout() {
     navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
   const { data: conversations = [], isPending, error } = useQuery(conversationListQuery(search))
+  // Chats picked for one action at once; only ones still in the list count.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const selected = conversations.filter((c) => picked.has(c.id)).map((c) => c.id)
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   const { data: counts } = useQuery(conversationCountsQuery(search.status))
   // j / k move through the list, Esc closes the chat.
   const go = useNavigate()
@@ -210,11 +222,18 @@ export function InboxLayout() {
           <ul className="flex flex-col p-1.5">
             {conversations.map((c) => (
               <li key={c.id}>
-                <ConversationRow conversation={c} active={c.id === conversationId} />
+                <ConversationRow
+                  conversation={c}
+                  active={c.id === conversationId}
+                  selected={picked.has(c.id)}
+                  selecting={selected.length > 0}
+                  onToggle={() => toggle(c.id)}
+                />
               </li>
             ))}
           </ul>
         </div>
+        {selected.length > 0 && <BulkBar ids={selected} onClear={() => setPicked(new Set())} />}
       </section>
 
       <Outlet />
@@ -352,7 +371,49 @@ function ActiveFilters({ search, onChange }: { search: Filters; onChange: (patch
   )
 }
 
-function ConversationRow({ conversation: c, active }: { conversation: ConversationListItem; active: boolean }) {
+/** Many chats at once: close them after a broadcast's "thanks", or mark them read. */
+function BulkBar({ ids, onClear }: { ids: string[]; onClear: () => void }) {
+  const queryClient = useQueryClient()
+  const run = useMutation({
+    mutationFn: (action: 'resolve' | 'read') => bulkConversations({ ids, action }),
+    onSuccess: ({ done }, action) => {
+      toast.success(action === 'resolve' ? `Resolved ${done} ${done === 1 ? 'chat' : 'chats'}` : 'Marked read')
+      void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
+      void queryClient.invalidateQueries({ queryKey: ['conversation-counts'] })
+      onClear()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <div role="toolbar" aria-label="Selected chats" className="flex shrink-0 items-center gap-1.5 border-t px-3 py-2">
+      <span className="flex-1 text-[13px] font-medium tabular-nums">{ids.length} selected</span>
+      <Button size="sm" variant="ghost" disabled={run.isPending} onClick={() => run.mutate('read')}>
+        Mark read
+      </Button>
+      <Button size="sm" disabled={run.isPending} onClick={() => run.mutate('resolve')}>
+        <Check data-icon="inline-start" />
+        Resolve
+      </Button>
+      <Button size="icon-sm" variant="ghost" aria-label="Clear selection" onClick={onClear}>
+        <X />
+      </Button>
+    </div>
+  )
+}
+
+function ConversationRow({
+  conversation: c,
+  active,
+  selected,
+  selecting,
+  onToggle,
+}: {
+  conversation: ConversationListItem
+  active: boolean
+  selected: boolean
+  selecting: boolean
+  onToggle: () => void
+}) {
   const colorFor = useLabelColors()
   const agentName = useAgents().nameOf('sales')
   const name = contactLabel(c.contact)
@@ -369,11 +430,32 @@ function ConversationRow({ conversation: c, active }: { conversation: Conversati
       data-row-id={c.id}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex gap-3 rounded-md px-2.5 py-2.5 transition-colors hover:bg-accent/70',
-        active && 'bg-accent hover:bg-accent',
+        'group flex gap-3 rounded-md px-2.5 py-2.5 transition-colors hover:bg-accent/70',
+        (active || selected) && 'bg-accent hover:bg-accent',
       )}
     >
-      <ContactAvatar name={name} channel={c.channel} />
+      {/* The avatar turns into a tick box on hover, and stays one while any chat is picked. */}
+      <span className="relative size-9 shrink-0">
+        <span className={cn((selected || selecting) && 'invisible', 'group-hover:invisible')}>
+          <ContactAvatar name={name} channel={c.channel} />
+        </span>
+        <span
+          className={cn(
+            'absolute inset-0 flex items-center justify-center',
+            !(selected || selecting) && 'invisible group-hover:visible',
+          )}
+        >
+          <Checkbox
+            checked={selected}
+            aria-label={`Select ${name}`}
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              onToggle()
+            }}
+          />
+        </span>
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-baseline gap-2">
           <span className={cn('truncate text-[13px] text-foreground', unread ? 'font-semibold' : 'font-medium')}>

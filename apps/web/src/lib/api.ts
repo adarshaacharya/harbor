@@ -38,6 +38,7 @@ import type {
   BookingItem,
   BroadcastAudience,
   BroadcastItem,
+  BulkConversationsBody,
   CancelOrderBody,
   CannedResponseBody,
   CannedResponseItem,
@@ -1715,6 +1716,13 @@ export const saveDiscountCode = (body: DiscountCodeBody, id?: string) =>
   })
 
 export const deleteDiscountCode = (id: string) => request<void>(`/discounts/${id}`, { method: 'DELETE' })
+
+export const blockContact = (id: string, blocked: boolean) =>
+  request<CustomerProfile>(`/contacts/${id}/block`, { method: 'POST', body: JSON.stringify({ blocked }) })
+
+/** The same action on many chats from the inbox list. */
+export const bulkConversations = (body: BulkConversationsBody) =>
+  request<{ done: number }>('/conversations/bulk', { method: 'POST', body: JSON.stringify(body) })
 
 /** A teammate's better answer to an AI reply: saved to the shop's knowledge. */
 export const correctReply = (messageId: string, text: string) =>

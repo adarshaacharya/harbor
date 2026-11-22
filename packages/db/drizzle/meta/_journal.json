@@ -1415,6 +1415,13 @@
       "when": 1795375016867,
       "tag": "0201_quick_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1795375925274,
+      "tag": "0202_hard_raza",
+      "breakpoints": true
     }
   ]
 }

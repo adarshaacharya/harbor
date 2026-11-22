@@ -99,6 +99,8 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   }
   const attachments = await withReadings(db, await collectAttachments(adapter, item))
   const stored = await storeInboundMessage(db, item, attachments)
+  // Blocked: kept for the record only. No AI, no alerts, no assignment (and no AI cost).
+  if (stored?.blocked) return
   // The ad they tapped to start this chat, for the team and the AI.
   if (stored && item.referral) {
     await db.update(conversations).set({ adReferral: item.referral }).where(eq(conversations.id, stored.conversationId))
@@ -288,6 +290,10 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       .values(ids.map((externalId) => ({ contactId, channel: m.channel, externalId })))
       .onConflictDoNothing()
 
+    // A blocked customer's messages are kept, but their chat stays closed and nobody is woken for it.
+    const [who] = await tx.select({ blockedAt: contacts.blockedAt }).from(contacts).where(eq(contacts.id, contactId))
+    const blocked = Boolean(who?.blockedAt)
+
     // Conversation: one thread per customer per inbox, like the chat apps customers use.
     // A resolved one is reopened (the AI picks it up again) instead of starting a new thread.
     const [latest] = await tx
@@ -298,8 +304,13 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       .limit(1)
     let conversation = latest
     if (!conversation) {
-      conversation = (await tx.insert(conversations).values({ inboxId: inbox.id, contactId }).returning()).at(0)
-    } else if (conversation.status === 'resolved') {
+      conversation = (
+        await tx
+          .insert(conversations)
+          .values({ inboxId: inbox.id, contactId, ...(blocked ? { status: 'resolved', resolvedAt: new Date() } : {}) })
+          .returning()
+      ).at(0)
+    } else if (conversation.status === 'resolved' && !blocked) {
       conversation =
         (
           await tx
@@ -351,6 +362,7 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       conversationId: conversation.id,
       messageId: message.id,
       aiEnabled: inbox.aiEnabled && conversation.aiEnabled,
+      blocked,
     }
   })
 }

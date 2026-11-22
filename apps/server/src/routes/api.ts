@@ -20,6 +20,7 @@ import {
   labels,
   messages,
   messageTemplates,
+  ne,
   notifyUsers,
   or,
   type SQL,
@@ -31,6 +32,7 @@ import {
 } from '@omni/db'
 import {
   AGENT_STATUSES,
+  bulkConversationsBody,
   type ConversationCounts,
   type ConversationListItem,
   conversationFilters,
@@ -392,6 +394,32 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   })
 
   // Status, assignee and labels. Each change leaves an activity line in the thread.
+  // Many chats at once from the inbox list: close them (the AI picks each up again when the customer writes) or
+  // mark them read for you.
+  app.post('/conversations/bulk', zValidator('json', bulkConversationsBody), async (c) => {
+    const { ids, action } = c.req.valid('json')
+    const user = c.get('user')
+    if (action === 'read') {
+      const now = new Date()
+      await db
+        .insert(conversationReads)
+        .values(ids.map((conversationId) => ({ conversationId, userId: user.id, lastReadAt: now })))
+        .onConflictDoUpdate({
+          target: [conversationReads.conversationId, conversationReads.userId],
+          set: { lastReadAt: now },
+        })
+      return c.json({ done: ids.length })
+    }
+    if (!c.get('ability').can('update', 'Conversation')) return forbidden(c)
+    const closed = await db
+      .update(conversations)
+      .set({ status: 'resolved', resolvedAt: new Date(), aiEnabled: true, snoozedUntil: null })
+      .where(and(inArray(conversations.id, ids), ne(conversations.status, 'resolved')))
+      .returning({ id: conversations.id })
+    for (const chat of closed) await addNotes(chat.id, [`Resolved by ${user.name}`])
+    return c.json({ done: closed.length })
+  })
+
   app.patch('/conversations/:id', zValidator('json', updateConversationBody), async (c) => {
     const id = c.req.param('id')
     const body = c.req.valid('json')

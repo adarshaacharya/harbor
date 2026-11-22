@@ -59,6 +59,7 @@ export async function getCustomerProfile(
     identities,
     labels: contact.labels,
     optedOut: contact.optedOutAt !== null,
+    blocked: contact.blockedAt !== null,
     fields: await fieldsOf(db, { open: contact.attributes?.fields, private: contact.privateFields }, { withPrivate }),
   }
 }
