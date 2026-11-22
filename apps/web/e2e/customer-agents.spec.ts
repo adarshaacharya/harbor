@@ -57,7 +57,7 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
   await page.goto('/agents')
   const row = page.getByRole('link', { name: /Order tracking/ })
   await expect(page.getByText('Talks to customers', { exact: true })).toBeVisible()
-  await expect(row).toContainText('0 replies · 0 chats')
+  await expect(row).toContainText('0 chats · 0 orders')
   await page.screenshot({ path: test.info().outputPath('agents.png') })
 
   await row.click()

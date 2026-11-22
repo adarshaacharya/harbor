@@ -327,15 +327,27 @@ export function agentRoutes({ db }: { db: Db }) {
     /** The shop's own customer agents: replies and chats they answered, from the messages they wrote. */
     async function customerAgents(list: AgentRow[]): Promise<AgentSummary[]> {
       if (!list.length) return []
+      const keys = list.map((r) => r.key)
       const [week, daily] = await Promise.all([
-        db.execute<{ agent_key: string; replies: number; chats: number }>(sql`
-          select agent_key, count(*)::int as replies, count(distinct conversation_id)::int as chats
-          from messages where sender_type = 'ai' and direction = 'outbound' and created_at > now() - interval '7 days'
-            and agent_key in ${list.map((r) => r.key)} group by agent_key`),
+        // Per agent, the chats it replied in this week, and of those, the ones handed to the team or that ordered
+        // after its first reply.
+        db.execute<{ agent_key: string; replies: number; chats: number; handed: number; orders: number }>(sql`
+          with mine as (
+            select agent_key, conversation_id, min(created_at) as first_at, count(*)::int as replies
+            from messages where sender_type = 'ai' and direction = 'outbound' and created_at > now() - interval '7 days'
+              and agent_key in ${keys}
+            group by agent_key, conversation_id
+          )
+          select agent_key, sum(replies)::int as replies, count(*)::int as chats,
+            (count(*) filter (where exists (select 1 from ai_activity a where a.conversation_id = mine.conversation_id
+              and a.kind = 'handed_over' and a.created_at >= mine.first_at)))::int as handed,
+            coalesce(sum((select count(*) from orders o where o.conversation_id = mine.conversation_id
+              and o.status <> 'cancelled' and o.created_at >= mine.first_at)), 0)::int as orders
+          from mine group by agent_key`),
         db.execute<{ agent_key: string; day: string; replied: number }>(sql`
           select agent_key, ${localDay(sql`created_at`)} as day, count(*)::int as replied
           from messages where sender_type = 'ai' and direction = 'outbound' and created_at > now() - interval '15 days'
-            and agent_key in ${list.map((r) => r.key)} group by 1, 2`),
+            and agent_key in ${keys} group by 1, 2`),
       ])
       return Promise.all(
         list.map(async (r) => {
@@ -352,8 +364,13 @@ export function agentRoutes({ db }: { db: Db }) {
             paused: false,
             shopLimitUsd,
             stats: [
-              { label: 'Replies', value: (w?.replies ?? 0).toLocaleString('en') },
               { label: 'Chats', value: (w?.chats ?? 0).toLocaleString('en') },
+              { label: 'Orders', value: (w?.orders ?? 0).toLocaleString('en') },
+              {
+                label: 'Handled alone',
+                value: w?.chats ? `${Math.round((100 * (w.chats - w.handed)) / w.chats)}%` : '–',
+              },
+              { label: 'Handed to you', value: (w?.handed ?? 0).toLocaleString('en') },
             ],
             needs: [],
             where: live
@@ -363,7 +380,13 @@ export function agentRoutes({ db }: { db: Db }) {
                 : 'Draft',
             week:
               live || r.testers.length
-                ? [plural(w?.replies ?? 0, 'reply', 'replies'), plural(w?.chats ?? 0, 'chat')].join(' · ')
+                ? [
+                    plural(w?.chats ?? 0, 'chat'),
+                    plural(w?.orders ?? 0, 'order'),
+                    w?.handed ? `${w.handed} handed to you` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
                 : 'Not taking chats yet',
             costUsd: await agentSpend(db, r.key),
           }
