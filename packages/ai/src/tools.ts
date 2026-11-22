@@ -262,13 +262,15 @@ export const sendProductPhotosTool = createTool({
   id: 'send-product-photos',
   description:
     'Attach photos of a product to your reply, when the customer asks to see it or a photo would help them ' +
-    'choose. Use productId from search-products. The photos are sent just before your reply text.',
+    'choose. Use productId from search-products. The photos are sent just before your reply text. When they ask ' +
+    'about one option ("the red one", "in blue"), give its variantId: its own photo goes first.',
   inputSchema: z.object({
     productId: z.uuid().describe('productId from search-products'),
+    variantId: z.uuid().optional().describe('The option they asked about, from search-products'),
     count: z.number().int().min(1).max(MAX_MESSAGE_IMAGES).optional().describe('How many photos, default 2'),
   }),
   outputSchema: z.object({ ok: z.boolean(), attached: z.number(), error: z.string().optional() }),
-  execute: async ({ productId, count = 2 }, context) => {
+  execute: async ({ productId, variantId, count = 2 }, context) => {
     const outbox = replyOutbox(context.requestContext).photos
     const product = await getProduct(getDb(), productId)
     if (!product?.active) return { ok: false, attached: 0, error: 'No such product' }
@@ -276,7 +278,11 @@ export const sendProductPhotosTool = createTool({
       return { ok: false, attached: 0, error: 'This product has no photos yet; a teammate can send some' }
     }
     const room = MAX_MESSAGE_IMAGES - outbox.length
-    const picked = product.images.filter((url) => !outbox.includes(url)).slice(0, Math.min(count, room))
+    // The option's own photo first; then the rest, leaving out photos the owner set for other options.
+    const own = product.variants.find((v) => v.id === variantId)?.image
+    const others = new Set(product.variants.map((v) => v.image).filter((i) => i && i !== own))
+    const order = own ? [own, ...product.images.filter((url) => url !== own && !others.has(url))] : product.images
+    const picked = order.filter((url) => !outbox.includes(url)).slice(0, Math.min(count, room))
     outbox.push(...picked)
     return { ok: picked.length > 0, attached: picked.length }
   },

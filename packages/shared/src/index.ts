@@ -691,7 +691,8 @@ export type ProductItem = {
   currency: string
   active: boolean
   images: string[]
-  variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
+  /** `image`: which of the product's photos shows this option, if the owner picked one. */
+  variants: { id: string; label: string; sku: string | null; price: number; stock: number; image: string | null }[]
   /** Comes from the shop's sheet: only its photos, on/off and supplier can change here. */
   synced: boolean
   /** Who the shop buys it from. */

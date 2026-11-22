@@ -1,7 +1,7 @@
 import { formatMoney, type ProductItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
+import { ImageIcon, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
@@ -28,6 +28,7 @@ import {
   deleteVariant,
   productsQuery,
   saveVariantCost,
+  setVariantPhoto,
   updateProduct,
   updateVariant,
   variantCostsQuery,
@@ -36,6 +37,7 @@ import { ChangeHistory, savedToast } from '../changes/undo'
 import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
 import { ProductForm } from './product-form'
+import { ProductThumb } from './product-thumb'
 import { ProductReviews } from './reviews'
 import { ProductSupplier } from './suppliers'
 
@@ -328,7 +330,10 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
 
   return (
     <div className={`${GRID} border-b px-2.5 py-1.5`}>
-      {field('label', variant.label, {})}
+      <span className="flex min-w-0 items-center gap-2">
+        {product.images.length > 0 && <VariantPhoto product={product} variant={variant} />}
+        {field('label', variant.label, {})}
+      </span>
       <span className="max-sm:hidden">{field('sku', variant.sku ?? '', { className: 'font-mono text-xs' })}</span>
       {field('price', String(variant.price), { className: 'text-end tabular-nums', numeric: true })}
       <StockStepper product={product} variant={variant} />
@@ -344,6 +349,59 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
         <X />
       </Button>
     </div>
+  )
+}
+
+/** Which photo shows this option ("the red one"): the AI sends it first when a customer asks for it. */
+function VariantPhoto({ product, variant }: { product: ProductItem; variant: Variant }) {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Product')
+  const pick = useMutation({
+    mutationFn: (image: string | null) => setVariantPhoto(product.id, variant.id, image),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['products'] }),
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={!canEdit}>
+        <button
+          type="button"
+          aria-label={`Photo for ${variant.label}`}
+          title={variant.image ? 'Its photo' : 'Pick its photo'}
+          className="shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {variant.image ? (
+            <ProductThumb name={product.name} src={variant.image} className="size-8" />
+          ) : (
+            <span className="flex size-8 items-center justify-center rounded-md border border-dashed text-muted-foreground">
+              <ImageIcon className="size-3.5" />
+            </span>
+          )}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-auto p-2">
+        <div className="grid grid-cols-4 gap-1.5">
+          {product.images.map((src, i) => (
+            <DropdownMenuItem key={src} asChild className="p-0">
+              <button
+                type="button"
+                aria-label={`Photo ${i + 1}`}
+                onClick={() => pick.mutate(src)}
+                className={src === variant.image ? 'rounded-md ring-2 ring-primary' : 'rounded-md'}
+              >
+                <ProductThumb name={product.name} src={src} className="size-14" />
+              </button>
+            </DropdownMenuItem>
+          ))}
+        </div>
+        {variant.image && (
+          <DropdownMenuItem className="mt-1.5" onClick={() => pick.mutate(null)}>
+            <X />
+            No photo
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

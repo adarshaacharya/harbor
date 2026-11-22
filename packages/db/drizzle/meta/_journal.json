@@ -1436,6 +1436,13 @@
       "when": 1795378000837,
       "tag": "0204_eager_daredevil",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1795378492971,
+      "tag": "0205_giant_amazoness",
+      "breakpoints": true
     }
   ]
 }

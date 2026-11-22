@@ -475,6 +475,8 @@ export const productVariants = pgTable(
     stock: integer('stock').notNull().default(0),
     /** The variant's key in the product's catalogue source (its SKU, or its label in lower case). */
     externalId: text('external_id'),
+    /** Which of the product's photos shows this option ("the red one"); sent first when a customer asks for it. */
+    image: text('image'),
     ...timestamps,
   },
   (t) => [index('product_variants_product_idx').on(t.productId)],

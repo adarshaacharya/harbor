@@ -173,6 +173,27 @@ export function productRoutes({ db }: { db: Db }) {
     return c.json(await getProduct(db, productId), 201)
   })
 
+  // Which photo shows an option. Allowed on synced products too: photos are the shop's own here.
+  app.put(
+    '/:id/variants/:variantId/photo',
+    can('update', 'Product'),
+    zValidator('json', z.object({ image: z.string().max(500).nullable() })),
+    async (c) => {
+      const productId = c.req.param('id')
+      const { image } = c.req.valid('json')
+      const product = await getProduct(db, productId)
+      if (!product) return c.json({ error: 'Product not found' }, 404)
+      if (image && !product.images.includes(image)) return c.json({ error: 'Pick one of the product’s photos' }, 400)
+      const [updated] = await db
+        .update(productVariants)
+        .set({ image })
+        .where(and(eq(productVariants.id, c.req.param('variantId')), eq(productVariants.productId, productId)))
+        .returning({ id: productVariants.id })
+      if (!updated) return c.json({ error: 'Variant not found' }, 404)
+      return c.json(await getProduct(db, productId))
+    },
+  )
+
   app.patch('/:id/variants/:variantId', can('update', 'Product'), zValidator('json', updateVariantBody), async (c) => {
     const productId = c.req.param('id')
     if (await isSyncedProduct(db, productId)) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)

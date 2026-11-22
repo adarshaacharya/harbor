@@ -407,6 +407,13 @@ type SavedProduct = ProductItem & { changeId?: string }
 export const updateVariant = (productId: string, variantId: string, body: UpdateVariantBody) =>
   request<SavedProduct>(`/products/${productId}/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(body) })
 
+/** Which of the product's photos shows this option; null clears it. */
+export const setVariantPhoto = (productId: string, variantId: string, image: string | null) =>
+  request<ProductItem>(`/products/${productId}/variants/${variantId}/photo`, {
+    method: 'PUT',
+    body: JSON.stringify({ image }),
+  })
+
 export const deleteProduct = (productId: string) => request<void>(`/products/${productId}`, { method: 'DELETE' })
 
 export const updateProduct = (productId: string, body: UpdateProductBody) =>
