@@ -26,7 +26,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { agentTransport, isToolPart, messageText } from '@/features/assistant/chat-parts'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useMountEffect } from '@/hooks/use-mount-effect'
-import { agentsQuery, builderChatQuery, playbooksQuery, savePlaybook, startAgentBuild } from '@/lib/api'
+import {
+  agentsQuery,
+  agentTestsQuery,
+  builderChatQuery,
+  playbooksQuery,
+  runAgentTests,
+  savePlaybook,
+  startAgentBuild,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { NewAgentForm } from './new-agent'
 import { Playground } from './playground'
@@ -440,10 +448,82 @@ function Suggestions({ agentKey, suggestions }: { agentKey: string; suggestions:
   )
 }
 
+/**
+ * The agent's tests (Intercom's simulations, on the shop's test chats): each a customer message and what a good
+ * reply must do, answered as this agent and judged. Running them calls the AI, so it's the owner's click.
+ */
+function AgentTests({ agentKey }: { agentKey: string }) {
+  const queryClient = useQueryClient()
+  const { data: tests } = useQuery(agentTestsQuery(agentKey))
+  const run = useMutation({
+    mutationFn: () => runAgentTests(agentKey),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['learning', 'tests', agentKey] }),
+    onError: (err) => toast.error(err.message),
+  })
+  if (!tests) return <Skeleton className="h-40 rounded-xl" />
+  const ran = tests.filter((t) => t.last)
+  const passed = ran.filter((t) => t.last?.passed).length
+  return (
+    <section aria-label="Tests" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {ran.length > 0 ? (
+          <div className="flex w-56 flex-col gap-1.5">
+            <span className="font-semibold text-foreground">
+              {passed} of {ran.length} passed
+            </span>
+            <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+              <span className="bg-success" style={{ width: `${(passed / ran.length) * 100}%` }} />
+              <span className="bg-destructive/70" style={{ width: `${((ran.length - passed) / ran.length) * 100}%` }} />
+            </div>
+          </div>
+        ) : (
+          <span className="text-muted-foreground">
+            {tests.length ? 'Not run yet.' : 'No tests yet. Ask the builder to write some.'}
+          </span>
+        )}
+        <span className="flex-1" />
+        <Button size="sm" disabled={!tests.length || run.isPending} onClick={() => run.mutate()}>
+          {run.isPending ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : null}
+          {run.isPending ? 'Running…' : 'Run all'}
+        </Button>
+      </div>
+      {tests.length > 0 && (
+        <ul className="flex flex-col overflow-hidden rounded-xl border">
+          {tests.map((t) => (
+            <li key={t.id} className="flex flex-col gap-1 border-b px-4 py-3 last:border-b-0">
+              <div className="flex items-start gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-foreground">“{t.name}”</span>
+                  <span className="block text-xs text-muted-foreground">Must: {t.expect}</span>
+                </span>
+                <span
+                  className={cn(
+                    'shrink-0 text-xs font-medium',
+                    !t.last ? 'text-muted-foreground' : t.last.passed ? 'text-success' : 'text-destructive',
+                  )}
+                >
+                  {!t.last ? 'Not run' : t.last.passed ? 'Passed' : 'Failed'}
+                </span>
+              </div>
+              {t.last?.reply && (
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">Its reply</summary>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground">{t.last.reply}</p>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 const TABS = [
   { id: 'details', label: 'Details' },
   { id: 'instructions', label: 'Instructions' },
   { id: 'never', label: 'Never' },
+  { id: 'tests', label: 'Tests' },
   { id: 'tools', label: 'Tools' },
   { id: 'skills', label: 'Skills' },
 ] as const
@@ -454,7 +534,7 @@ function BuilderProfile({ agent }: { agent: AgentSummary }) {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <div role="tablist" aria-label="Agent sections" className="flex gap-5 border-b">
-        {TABS.filter((t) => t.id !== 'never' || agent.kind === 'customer').map((t) => (
+        {TABS.filter((t) => (t.id !== 'never' && t.id !== 'tests') || agent.kind === 'customer').map((t) => (
           <button
             key={t.id}
             type="button"
@@ -479,6 +559,7 @@ function BuilderProfile({ agent }: { agent: AgentSummary }) {
       )}
       {tab === 'instructions' && <AgentInstructions key={`${agent.instructions}|${agent.topics}`} agent={agent} />}
       {tab === 'never' && <NeverRules key={agent.neverRules.join('|')} agent={agent} />}
+      {tab === 'tests' && <AgentTests agentKey={agent.id} />}
       {tab === 'tools' && (agent.kind === 'customer' ? <CustomerTools agent={agent} /> : <TeamTools agent={agent} />)}
       {tab === 'skills' && <SettingsPlaybooks agent={agent.id} />}
     </div>

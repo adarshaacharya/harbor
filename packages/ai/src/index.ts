@@ -188,6 +188,7 @@ export { suggestSkillChecks } from './skill-checks.ts'
 export {
   createTestChat,
   listTestChats,
+  runAgentTests,
   runTestChats,
   runTestChatsWith,
   runTestsAfterEdits,

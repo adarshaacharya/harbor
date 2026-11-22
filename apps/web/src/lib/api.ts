@@ -1361,6 +1361,14 @@ export const updateTestChat = (id: string, body: { name?: string; expect?: strin
 export const deleteTestChat = (id: string) => request<{ ok: true }>(`/learning/tests/${id}`, { method: 'DELETE' })
 
 export const runTestChats = () => request<TestChatRunSummary>('/learning/tests/run', { method: 'POST' })
+/** One customer agent's tests (the builder's Tests tab), and running them now. */
+export const agentTestsQuery = (agent: string) =>
+  queryOptions({
+    queryKey: ['learning', 'tests', agent],
+    queryFn: () => request<TestChat[]>(`/learning/tests?agent=${encodeURIComponent(agent)}`),
+  })
+export const runAgentTests = (agent: string) =>
+  request<TestChatRunSummary>(`/learning/tests/run?agent=${encodeURIComponent(agent)}`, { method: 'POST' })
 
 /** Whether tests rerun after edits, and what the last run of all of them cost (null before any run). */
 export const testsAfterEditsQuery = queryOptions({

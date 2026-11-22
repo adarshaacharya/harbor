@@ -1952,6 +1952,8 @@ export const testChats = pgTable(
     /** What a good reply must do, in plain words. */
     expect: text('expect').notNull(),
     toolMocks: jsonb('tool_mocks').$type<TestToolMock[]>().notNull().default([]),
+    /** The customer agent it tests (agents.key), speaking as that agent; empty for the sales agent. */
+    agentKey: text('agent_key'),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
     learningId: uuid('learning_id').references(() => learnings.id, { onDelete: 'set null' }),
     createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),

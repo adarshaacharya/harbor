@@ -200,7 +200,34 @@ const suggestSkills = createTool({
   },
 })
 
+/** Tests for the agent (the Test designer's job): what customers will say, and what a good reply must do. */
+const writeTests = createTool({
+  id: 'write-tests',
+  description:
+    'Write 3 to 5 tests for an agent that talks to customers: a customer’s message (the usual case, a tricky one, ' +
+    'one that tests a Never rule, one that isn’t its job) and one line a good reply must do or must not do, as a ' +
+    'check someone could tick ("Offers size L and says swaps are free", "Doesn’t say when the refund lands"). The ' +
+    'owner runs them from the Tests tab.',
+  inputSchema: z.object({
+    tests: z
+      .array(z.object({ customer: z.string().trim().min(3).max(500), expect: z.string().trim().min(5).max(300) }))
+      .min(1)
+      .max(5),
+  }),
+  execute: async ({ tests }, context): Promise<Change> => {
+    const row = await draft(context.requestContext)
+    if (!row) return NOT_BUILDING
+    if (row.kind !== 'customer') return { ok: false, error: 'Tests are for agents that talk to customers.' }
+    const { addAgentTests } = await import('../test-chats.ts')
+    const { added, full } = await addAgentTests(row.key, tests)
+    return full
+      ? { ok: false, error: `Added ${added}: the shop has as many tests as it can keep.` }
+      : { ok: true, did: 'Wrote tests', value: `${added} for the Tests tab` }
+  },
+})
+
 export const architectTools = {
+  writeTests,
   setDetails,
   writeInstructions,
   setTools,
@@ -246,6 +273,7 @@ const RULES = [
   'Reuse the shop’s skills where one fits (attach-skill); write a new one only for a procedure none covers. Skills that might help but you aren’t sure of: suggest-skills, so the owner chooses.',
   'For an agent that talks to customers, set its Never rules: what the owner said it must never do, plus the obvious risks of its job.',
   'When the build is done (or after a big change), ask the reviewer to check it, and fix what it finds that you can.',
+  'For a new agent that talks to customers, write a few tests with write-tests (once; more only when asked).',
   'Give the fewest tools the job needs. Never promise money powers: refunds and payments always wait for the owner.',
   'You can’t put the agent live: say it starts as a draft they can try first.',
   'Finish with two or three short lines: what you built, and one thing they may want to change. No tool names.',

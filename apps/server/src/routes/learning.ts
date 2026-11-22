@@ -1,5 +1,13 @@
 import { zValidator } from '@hono/zod-validator'
-import { createTestChat, listTestChats, runRoutine, runTestChats, runTestChatsWith, tryLearning } from '@omni/ai'
+import {
+  createTestChat,
+  listTestChats,
+  runAgentTests,
+  runRoutine,
+  runTestChats,
+  runTestChatsWith,
+  tryLearning,
+} from '@omni/ai'
 import {
   aiSettings,
   and,
@@ -195,7 +203,8 @@ export function learningRoutes({ db }: { db: Db }) {
   })
 
   // Test chats: saved chats rerun weekly and before a suggestion is approved (see test-chats.ts).
-  app.get('/tests', can('read', 'Workspace'), async (c) => c.json(await listTestChats()))
+  // ?agent= narrows to one customer agent's tests (the builder's Tests tab).
+  app.get('/tests', can('read', 'Workspace'), async (c) => c.json(await listTestChats(c.req.query('agent'))))
 
   // Whether tests rerun after the owner's edits, and what the last run of all of them cost.
   const afterEdits = async () => {
@@ -241,7 +250,10 @@ export function learningRoutes({ db }: { db: Db }) {
     return c.json({ ok: true })
   })
 
-  app.post('/tests/run', can('update', 'Workspace'), async (c) => c.json(await runTestChats('manual')))
+  app.post('/tests/run', can('update', 'Workspace'), async (c) => {
+    const agent = c.req.query('agent')
+    return c.json(agent ? await runAgentTests(agent) : await runTestChats('manual'))
+  })
 
   // Every test with the suggestion in place, before it's approved; nothing is saved.
   app.post('/:id/run-tests', can('update', 'Workspace'), zValidator('json', approveLearningBody), async (c) =>

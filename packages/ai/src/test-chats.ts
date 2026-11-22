@@ -98,7 +98,12 @@ async function passes(expect: string, customer: string, reply: string) {
 
 /** Runs one test, with a suggestion in place when one is being checked. */
 async function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange) {
-  const reply = await replyInTest({ turns: test.chat, toolMocks: test.toolMocks, trial })
+  const reply = await replyInTest({
+    turns: test.chat,
+    toolMocks: test.toolMocks,
+    trial,
+    agentKey: test.agentKey ?? undefined,
+  })
   const customer = test.chat.at(-1)?.content ?? ''
   return { reply, passed: await passes(test.expect, customer, reply) }
 }
@@ -171,10 +176,59 @@ function summary(
   return { total: results.length, passed: results.filter((r) => r.passed).length, results }
 }
 
-/** The shop's test chats with their latest run and the one before it. */
-export async function listTestChats(): Promise<TestChat[]> {
+/**
+ * One agent's tests, run now and saved (the builder's Run all): each answered as that agent, judged against what a
+ * good reply must do.
+ */
+export async function runAgentTests(agentKey: string): Promise<TestChatRunSummary> {
   const db = getDb()
-  const tests = await db.select().from(testChats).orderBy(desc(testChats.createdAt)).limit(MAX_TEST_CHATS)
+  const tests = await db
+    .select()
+    .from(testChats)
+    .where(eq(testChats.agentKey, agentKey))
+    .orderBy(testChats.createdAt)
+    .limit(MAX_TEST_CHATS)
+  const was = await lastResults(tests.map((t) => t.id))
+  const runs = await inBatches(tests, (t) => runOne(t))
+  if (tests.length)
+    await db.insert(testChatRuns).values(
+      tests.map((t, i) => ({
+        testId: t.id,
+        passed: runs[i]?.passed ?? false,
+        reply: runs[i]?.reply ?? '',
+        source: 'manual' as const,
+      })),
+    )
+  return summary(tests, runs, was)
+}
+
+/** Tests the Architect wrote for an agent it builds: a customer's message and what a good reply must do. */
+export async function addAgentTests(agentKey: string, tests: { customer: string; expect: string }[]) {
+  const db = getDb()
+  const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
+  const room = Math.max(0, MAX_TEST_CHATS - n)
+  const kept = tests.slice(0, room)
+  if (kept.length)
+    await db.insert(testChats).values(
+      kept.map((t) => ({
+        name: t.customer.slice(0, 80),
+        chat: [{ role: 'user' as const, content: t.customer }],
+        expect: t.expect,
+        agentKey,
+      })),
+    )
+  return { added: kept.length, full: kept.length < tests.length }
+}
+
+/** The shop's test chats with their latest run and the one before it; one agent's only when it's named. */
+export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
+  const db = getDb()
+  const tests = await db
+    .select()
+    .from(testChats)
+    .where(agentKey ? eq(testChats.agentKey, agentKey) : undefined)
+    .orderBy(desc(testChats.createdAt))
+    .limit(MAX_TEST_CHATS)
   if (!tests.length) return []
   const runs = await db
     .select()
@@ -194,6 +248,7 @@ export async function listTestChats(): Promise<TestChat[]> {
       id: t.id,
       name: t.name,
       expect: t.expect,
+      agentKey: t.agentKey,
       conversationId: t.conversationId,
       createdAt: t.createdAt.toISOString(),
       last: last ? { passed: last.passed, reply: last.reply, at: last.createdAt.toISOString() } : null,

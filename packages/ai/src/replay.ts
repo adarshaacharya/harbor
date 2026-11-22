@@ -106,6 +106,8 @@ export async function replyInTest(input: {
   conversationId?: string | null
   trial?: TrialChange
   toolMocks?: TestToolMock[]
+  /** One of the shop's customer agents to answer as; the sales agent when left out. */
+  agentKey?: string
 }) {
   const history = asMessages(input.turns)
   const rc = new RequestContext<Record<string, unknown>>()
@@ -116,6 +118,7 @@ export async function replyInTest(input: {
   if (input.toolMocks?.length) rc.set('toolMocks', input.toolMocks)
   if (input.contactId) rc.set('contactId', input.contactId)
   if (input.conversationId) rc.set('conversationId', input.conversationId)
+  if (input.agentKey) rc.set('agentKey', input.agentKey)
   try {
     return (await getMastra().getAgentById('sales-draft').generate(history, { requestContext: rc })).text.trim()
   } catch {

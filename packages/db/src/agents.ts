@@ -8,7 +8,7 @@ import {
 } from '@omni/shared'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { agents, playbooks, routines } from './schema.ts'
+import { agents, playbooks, routines, testChats } from './schema.ts'
 import { requireShopId } from './tenant.ts'
 import { aiSpendThisMonth } from './usage.ts'
 
@@ -178,6 +178,8 @@ export async function deleteAgent(db: Db, key: AgentId) {
     .update(playbooks)
     .set({ agents: sql`array_remove(${playbooks.agents}, ${key})` })
     .where(sql`${key} = any(${playbooks.agents})`)
+  // Its own tests go with it.
+  await db.delete(testChats).where(eq(testChats.agentKey, key))
   await db.delete(agents).where(eq(agents.key, key))
   cached.clear()
 }

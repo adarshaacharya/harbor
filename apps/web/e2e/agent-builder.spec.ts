@@ -124,6 +124,41 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   expect(triedAs).toBe(new URL(page.url()).pathname.split('/')[2])
   await page.keyboard.press('Escape')
 
+  // Tests: the Architect writes them; Run all answers each as this agent (both given by the test here).
+  const tests = [
+    {
+      id: 'a',
+      name: 'Can I swap for L?',
+      expect: 'Offers size L',
+      agentKey: 'x',
+      conversationId: null,
+      createdAt: '',
+      last: null,
+      previous: null,
+    },
+    {
+      id: 'b',
+      name: 'When is my refund?',
+      expect: 'Doesn’t say when the refund lands',
+      agentKey: 'x',
+      conversationId: null,
+      createdAt: '',
+      last: null,
+      previous: null,
+    },
+  ]
+  await page.route('**/api/learning/tests?agent=*', (route) => route.fulfill({ json: tests }))
+  await page.route('**/api/learning/tests/run?agent=*', async (route) => {
+    tests[0] = { ...tests[0]!, last: { passed: true, reply: 'Yes, L is in stock.', at: '' } } as never
+    tests[1] = { ...tests[1]!, last: { passed: false, reply: 'Your refund lands in 3 days.', at: '' } } as never
+    await route.fulfill({ json: { total: 2, passed: 1, results: [] } })
+  })
+  await agent.getByRole('tab', { name: 'Tests' }).click()
+  await expect(agent.getByText('Not run yet.')).toBeVisible()
+  await agent.getByRole('button', { name: 'Run all' }).click()
+  await expect(agent.getByText('1 of 2 passed')).toBeVisible()
+  await expect(agent.getByText('Failed')).toBeVisible()
+
   // Never rules, checked in every reply: added and saved by hand.
   await agent.getByRole('tab', { name: 'Never' }).click()
   await agent.getByLabel('New rule').fill('Promise when a refund lands')
