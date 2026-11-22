@@ -4711,7 +4711,7 @@ export type AiActivityData = {
   /** handed_over: the note the AI left for whoever takes the chat. */
   note?: HandoverNote
   /** reply_stopped: which checks failed, what the AI first wrote, and the note it got. */
-  rules?: ('price' | 'promise' | 'leak')[]
+  rules?: ('price' | 'promise' | 'leak' | 'placeholder')[]
   original?: string
   problems?: string
   /** quiet: what the customer said. */

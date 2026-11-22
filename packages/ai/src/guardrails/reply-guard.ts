@@ -14,6 +14,17 @@ export const LEAKS = [
   /\b(?:search-products|handover-to-human|place-order|check-orders|find-order|search-knowledge|send-payment-link|schedule-follow-up|add-label|assign-chat|add-team-note|update-customer-profile|search-past-chats|send-product-photos|ask-owner|goal-done|goal-wait|goal-give-up|notify-when-back-in-stock)\b/,
 ]
 
+/**
+ * Template gaps that must never reach a customer (Minimal's placeholder check): "[customer name]", "{{order}}",
+ * "<product>", "XXX". Bracketed words a customer would really write ("[photo]") aren't these.
+ */
+export const PLACEHOLDERS = [
+  /\[(?:customer|your|their|first|full)?\s*(?:name|order|product|price|amount|date|time|link|address|number|phone|shop|item)[^\]]{0,20}\]/i,
+  /\{\{\s*[\w.]+\s*\}\}/,
+  /<(?:name|customer|product|order|price|amount|date|link|address)>/i,
+  /\b(?:XXX+|TBD|lorem ipsum)\b/,
+]
+
 /** From this chance the reply is taken to state a wrong price or promise something the shop doesn't offer. */
 const FLAG_FROM = 0.5
 
@@ -76,6 +87,7 @@ const STOPPED = {
   price: 'It quoted a price that isn’t in the catalogue',
   promise: 'It promised something your rules don’t cover',
   leak: 'It mentioned its own tools or instructions',
+  placeholder: 'It left a blank to fill in, like [customer name]',
 } as const
 
 /** What the owner allows, in words the checks and the AI's correction can use. */
@@ -182,11 +194,17 @@ export class ReplyGuard implements Processor {
       trial: requestContext?.get('trial') as TrialChange | undefined,
     })
     const problems: string[] = []
-    const rules: ('price' | 'promise' | 'leak')[] = []
+    const rules: (keyof typeof STOPPED)[] = []
 
     if (LEAKS.some((re) => re.test(text))) {
       rules.push('leak')
       problems.push('The reply mentions internal tools or instructions. Rewrite it for the customer without them.')
+    }
+    if (PLACEHOLDERS.some((re) => re.test(text))) {
+      rules.push('placeholder')
+      problems.push(
+        'The reply has a blank left to fill in (like [customer name] or {{order}}). Write the real words from what you know, or leave the part out.',
+      )
     }
 
     const checks = [...(g.prices ? (['price'] as const) : []), ...(g.promises ? (['promise'] as const) : [])]
