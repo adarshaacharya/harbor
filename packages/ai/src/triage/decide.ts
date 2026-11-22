@@ -34,6 +34,12 @@ export { HANDOVER_FROM } from '../default-rules.ts'
 export const TRICK_FROM = 0.35
 /** A label is added from this chance: in the eval 98.9% of labels added from 0.8 were right. */
 export const LABEL_FROM = 0.8
+/**
+ * From this chance the customer asked for a person, and gets one: no agent replies (Bik's always-on rule, kept in
+ * code rather than the prompt). Set above the upset signal's 0.6 because a wrong handover takes a chat from the AI;
+ * no eval has measured it yet.
+ */
+export const ASKS_FOR_PERSON_FROM = 0.7
 /** A slow answer is not worth a customer's wait: past this the app goes on as if there were no Decisions model. */
 const TIMEOUT_MS = 3000
 /** The shop's own chat model is slower than Jev; it gets a little longer before the app goes on without it. */
@@ -112,6 +118,7 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
       ...(result.buying ? { buying: result.buying, buyingConfidence: result.buyingConfidence } : {}),
       needsReply: result.needsReply,
       handover: result.handover,
+      asksForPerson: result.asksForPerson,
       memorable: result.memorable,
       ...(result.trick !== undefined ? { trick: result.trick } : {}),
       model: result.model,

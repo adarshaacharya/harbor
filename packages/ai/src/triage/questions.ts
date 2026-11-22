@@ -67,6 +67,20 @@ export const TRIAGE_QUESTIONS = {
   },
 } as const
 
+/**
+ * Asked live with the decisions, apart from the four triage questions the eval compares models on: a customer who
+ * asks for a person gets one (decide.ts).
+ */
+export const ASKS_FOR_PERSON_QUESTION = {
+  instructions:
+    'In their newest message the customer asks to talk to a person: a human, a teammate, the owner or a manager.',
+  criteria: {
+    true: 'They ask for a human, a real person, a teammate, the owner, a manager or a call back from one, in any words or language, even politely.',
+    false:
+      'Anything else, including being upset or complaining without asking for a person, or asking whether the shop is open.',
+  },
+} as const
+
 /** What both models see: the chat, newest last. */
 export const triageState = (input: TriageInput) => ({
   shop: 'An online shop that sells through chat apps',

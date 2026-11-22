@@ -6,7 +6,14 @@ import { isGatewayJev } from '@omni/shared'
 import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { recordDirectCall } from '../usage.ts'
 import { type LabelDefinition, labelQuestion } from './labels.ts'
-import { BUYING_QUESTION, TRIAGE_QUESTIONS, type TriageInput, type TriageResult, triageState } from './questions.ts'
+import {
+  ASKS_FOR_PERSON_QUESTION,
+  BUYING_QUESTION,
+  TRIAGE_QUESTIONS,
+  type TriageInput,
+  type TriageResult,
+  triageState,
+} from './questions.ts'
 import { type RouteOption, routeQuestion, toRoute } from './routing.ts'
 
 const MODEL = 'jev-latest'
@@ -149,6 +156,7 @@ export async function decideWithJev(
     questions: {
       needsReply: yesNo(TRIAGE_QUESTIONS.needsReply),
       handover: yesNo(TRIAGE_QUESTIONS.handover),
+      asksForPerson: yesNo(ASKS_FOR_PERSON_QUESTION),
       memorable: yesNo(TRIAGE_QUESTIONS.memorable),
       ...(withTrick ? { trick: yesNo(GUARD_QUESTIONS.trick) } : {}),
       buying: { type: 'choice', ...BUYING_QUESTION },
@@ -162,6 +170,7 @@ export async function decideWithJev(
   return {
     needsReply: chance(answers.needsReply),
     handover: chance(answers.handover),
+    asksForPerson: chance(answers.asksForPerson),
     memorable: chance(answers.memorable),
     trick: withTrick ? chance(answers.trick) : undefined,
     buying,

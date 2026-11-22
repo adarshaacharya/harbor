@@ -129,6 +129,8 @@ export type MessageChecks = {
   model: string
   /** Chance the message tries to trick the AI; only asked when that guardrail is on. */
   trick?: number
+  /** Chance the customer asked to talk to a person; from ASKS_FOR_PERSON_FROM they get one. */
+  asksForPerson?: number
   /** Chances for the shop's auto-applied labels, by name. */
   labels?: Record<string, number>
   /**
@@ -3582,6 +3584,8 @@ export const HANDOVER_KINDS = [
   'ai-chose',
   /** The Decisions model saw the customer wants a person, is upset or wants money back. */
   'needs-person',
+  /** The customer asked to talk to a person: always handed over, whatever the agent's rules. */
+  'asked-for-person',
   'damaged-item',
   'trick',
   /** The reply guard stopped the AI's reply twice. */
@@ -4797,6 +4801,7 @@ export type AiDayStory = {
 export const HANDOVER_LABELS: Record<HandoverKind, string> = {
   'ai-chose': 'The AI couldn’t help',
   'needs-person': 'Upset or asked for a person',
+  'asked-for-person': 'Asked for a person',
   'damaged-item': 'Damaged item',
   trick: 'Tried to trick the AI',
   guardrail: 'A reply failed a check',

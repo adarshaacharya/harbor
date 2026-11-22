@@ -194,7 +194,14 @@ export {
 export { groupCustomerThemes } from './themes.ts'
 export { handOver } from './tools.ts'
 export { silentWav, transcribe, transcribeWith } from './transcribe.ts'
-export { decideOnMessage, HANDOVER_FROM, isTrivial, SKIP_REPLY_BELOW, TRICK_FROM } from './triage/decide.ts'
+export {
+  ASKS_FOR_PERSON_FROM,
+  decideOnMessage,
+  HANDOVER_FROM,
+  isTrivial,
+  SKIP_REPLY_BELOW,
+  TRICK_FROM,
+} from './triage/decide.ts'
 export { decideWithJev } from './triage/jev.ts'
 
 import { log, logger } from '@omni/log'

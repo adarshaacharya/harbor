@@ -1,4 +1,5 @@
 import {
+  ASKS_FOR_PERSON_FROM,
   chatHistory,
   decideOnMessage,
   generateReply,
@@ -119,8 +120,14 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (checks?.trick !== undefined && checks.trick >= TRICK_FROM) {
     return handOver(db, conversationId, 'trick', 'The customer’s message looks like an attempt to trick the AI.')
   }
+  // Asking for a person always gets one, whichever agent has the chat and whatever its skills say. The chat is the
+  // team's first; the AI only says, in the customer's language, that a teammate will reply.
+  const askedForPerson = checks?.asksForPerson !== undefined && checks.asksForPerson >= ASKS_FOR_PERSON_FROM
+  if (askedForPerson) {
+    await handOver(db, conversationId, 'asked-for-person', 'The customer asked to talk to a person.')
+  }
   // Two replies in a row that didn't move the customer forward: a person takes it rather than a third round.
-  if (await goingInCircles(history)) {
+  if (!askedForPerson && (await goingInCircles(history))) {
     return handOver(
       db,
       conversationId,
@@ -136,7 +143,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   })
   // Only thanks, ok or an emoji: nothing to answer. A photo always gets an answer, even without words.
   const hasPhoto = inbound.attachments.some((a) => a.type === 'image')
-  if (checks && checks.needsReply < SKIP_REPLY_BELOW && !hasPhoto) {
+  if (checks && checks.needsReply < SKIP_REPLY_BELOW && !hasPhoto && !askedForPerson) {
     await logAiActivity(db, {
       conversationId,
       kind: 'quiet',
@@ -155,7 +162,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       conversationId,
       contactId: conversation.contactId,
       channel: inbox?.channel,
-      note: signals,
+      note: askedForPerson ? HANDED_TO_TEAM : signals,
       runKey: `reply:${inbound.id}`,
     })
   } catch (err) {
@@ -250,6 +257,10 @@ async function markWorking(db: Db, inbox: typeof inboxes.$inferSelect) {
     .set({ config: sql`${inboxes.config} - 'problem'` })
     .where(eq(inboxes.id, inbox.id))
 }
+
+/** This run's only job once a customer asked for a person: the chat is already with the team. */
+const HANDED_TO_TEAM =
+  '[The customer asked to talk to a person and the chat is now with the team. Reply in one short, friendly line, in their language, that a teammate will reply soon. Use no tools and promise nothing else.]'
 
 export async function processSend(db: Db, adapters: Adapters, messageId: string) {
   const [row] = await db

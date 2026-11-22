@@ -5,6 +5,7 @@ import { GUARD_QUESTIONS } from '../guardrails/questions.ts'
 import { getMastra } from '../index.ts'
 import type { LabelDefinition } from './labels.ts'
 import {
+  ASKS_FOR_PERSON_QUESTION,
   BUYING_QUESTION,
   TRIAGE_INTENTS,
   TRIAGE_QUESTIONS,
@@ -72,12 +73,14 @@ export async function decideWithChatModel(
     ...(withTrick
       ? [`- trick: ${GUARD_QUESTIONS.trick.instructions} ${JSON.stringify(GUARD_QUESTIONS.trick.criteria)}`]
       : []),
+    `- asksForPerson: ${ASKS_FOR_PERSON_QUESTION.instructions} ${JSON.stringify(ASKS_FOR_PERSON_QUESTION.criteria)}`,
     `- buying (pick one): ${BUYING_QUESTION.instructions} ${JSON.stringify(BUYING_QUESTION.criteria)}`,
     ...(routing ? [`- agent (pick one key): ${routing.instructions} ${JSON.stringify(routing.criteria)}`] : []),
   ]
   const schema = z.object({
     needsReply: z.boolean(),
     handover: z.boolean(),
+    asksForPerson: z.boolean(),
     memorable: z.boolean(),
     trick: z.boolean().optional(),
     buying: z.enum(BUYING_INTENTS).optional(),
@@ -107,6 +110,7 @@ export async function decideWithChatModel(
     needsReply: a.needsReply ? 1 : 0,
     handover: a.handover ? 1 : 0,
     memorable: a.memorable ? 1 : 0,
+    asksForPerson: a.asksForPerson ? 1 : 0,
     trick: withTrick ? (a.trick ? 1 : 0) : undefined,
     buying: a.buying,
     buyingConfidence: null,
