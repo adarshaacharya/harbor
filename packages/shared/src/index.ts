@@ -5188,7 +5188,7 @@ export type AdReferral = {
   body?: string
   /** The ad or post's link. */
   sourceUrl?: string
-  /** "ad" or "post". */
+  /** "ad" or "post"; Instagram: "story" (a reply to the shop's story) or "story_mention" (the shop tagged in theirs). */
   sourceType?: string
   sourceId?: string
 }

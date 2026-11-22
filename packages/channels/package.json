@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "check:errors": "tsx --env-file-if-exists=../../.env checks/account-errors.ts",
-    "check:health": "tsx checks/whatsapp-health.ts"
+    "check:health": "tsx checks/whatsapp-health.ts",
+    "check:stories": "tsx checks/instagram-stories.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",

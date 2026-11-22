@@ -424,7 +424,12 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 
 /** The ad that started the chat (Delyt's and Yavendió's ad referral): its headline, linked to it when known. */
 function AdLink({ ad }: { ad: AdReferral }) {
-  const label = `${ad.sourceType === 'post' ? 'Post' : 'Ad'}${ad.headline ? `: ${ad.headline}` : ''}`
+  const label =
+    ad.sourceType === 'story'
+      ? 'Story reply'
+      : ad.sourceType === 'story_mention'
+        ? 'Mentioned you in a story'
+        : `${ad.sourceType === 'post' ? 'Post' : 'Ad'}${ad.headline ? `: ${ad.headline}` : ''}`
   return ad.sourceUrl ? (
     <a
       href={ad.sourceUrl}

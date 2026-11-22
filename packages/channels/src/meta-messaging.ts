@@ -25,6 +25,10 @@ const messagingEvent = z.object({
       text: z.string().optional(),
       is_echo: z.boolean().optional(),
       attachments: z.array(attachment).optional(),
+      /** Instagram: a reply to the shop's story says which one. */
+      reply_to: z
+        .object({ story: z.object({ url: z.string().optional(), id: z.string().optional() }).optional() })
+        .optional(),
     })
     .optional(),
   delivery: z.object({ mids: z.array(z.string()).optional() }).optional(),
@@ -180,6 +184,14 @@ export function createMetaMessagingAdapter(
           // Echoes are the business's own sends (from here or Meta's apps); our copies are already stored.
           if (e.message && !e.message.is_echo) {
             const file = e.message.attachments?.find((a) => a.payload?.url && a.type in fileType)
+            // Instagram stories: a reply to the shop's story, or the shop tagged in the customer's own story.
+            const story = e.message.reply_to?.story
+            const mention = e.message.attachments?.find((a) => a.type === 'story_mention')
+            const referral = story
+              ? { sourceType: 'story', sourceUrl: story.url, sourceId: story.id }
+              : mention
+                ? { sourceType: 'story_mention', sourceUrl: mention.payload?.url }
+                : undefined
             events.push({
               kind: 'message',
               channel,
@@ -192,6 +204,7 @@ export function createMetaMessagingAdapter(
               text: e.message.text ?? '',
               // The CDN link expires, so the worker downloads it right away.
               media: file?.payload?.url ? { id: file.payload.url } : undefined,
+              ...(referral && { referral }),
             })
           }
           for (const mid of e.delivery?.mids ?? []) {
