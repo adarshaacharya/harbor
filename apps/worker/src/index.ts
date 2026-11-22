@@ -1,4 +1,5 @@
 import {
+  alertMissedRoutines,
   getMastra,
   onDailyUpkeep,
   onFrequentChecks,
@@ -200,6 +201,11 @@ const whatsappCheck = setInterval(
   () => void checkWhatsAppHealth(db).catch((err) => log.error('[whatsapp-health]', err)),
   6 * 60 * 60_000,
 )
+// Routines whose scheduled time passed without a run: the team hears once a day per routine.
+const missedCheck = setInterval(
+  () => void alertMissedRoutines().catch((err) => log.error('[routines]', err)),
+  60 * 60_000,
+)
 // Targets that fell behind: the team hears once a day, to plan again.
 const targetCheck = setInterval(() => void checkTargets(db).catch((err) => log.error('[targets]', err)), 60 * 60_000)
 // A channel that usually gets messages and has gone silent (expired token, a stopped webhook): checked hourly.
@@ -244,6 +250,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     clearInterval(whatsappCheck)
     clearInterval(quietCheck)
     clearInterval(targetCheck)
+    clearInterval(missedCheck)
     // Replies already running (Telegram answers, routines) finish first; they may still need the queue.
     await stopAi()
     await boss.stop()

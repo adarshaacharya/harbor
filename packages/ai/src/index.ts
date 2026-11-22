@@ -173,6 +173,7 @@ export { bringBack, undoChange } from './revisions.ts'
 export { remindForBooking } from './routines/follow-up.ts'
 export {
   addRoutineFromTemplate,
+  alertMissedRoutines,
   dropRoutineSchedule,
   installRoutines,
   onRoutineFire,

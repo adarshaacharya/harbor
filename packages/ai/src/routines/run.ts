@@ -11,9 +11,13 @@ import {
   getAiSettingsCached,
   getDb,
   getWorkspace,
+  gt,
   gte,
+  inShop,
   installedTemplates,
   markTemplatesInstalled,
+  notifications,
+  notifyTeam,
   requireShopId,
   routineRuns,
   routines,
@@ -622,4 +626,39 @@ export async function installRoutines() {
 /** Brings every routine schedule of the current shop in line (after a restart or a time zone change). */
 export async function syncShopSchedules() {
   for (const routine of await getDb().select().from(routines)) await syncRoutineSchedule(routine)
+}
+
+/** A scheduled run this late hasn't happened: the worker was down or the scheduler stuck. */
+const MISSED_AFTER_MS = 30 * 60_000
+
+/**
+ * Routines whose scheduled time passed without a run (Zowie's "a flow went quiet"): the shop's team hears once a
+ * day per routine, so a routine that silently stopped isn't trusted to be doing its job. Nothing is re-run here;
+ * Mastra fires it again when its scheduler is back.
+ */
+export async function alertMissedRoutines() {
+  const { getMastra } = await import('../index.ts')
+  const late = (await getMastra().schedules.list({ workflowId: 'run-routine', status: 'active' })).filter(
+    (s) => s.nextFireAt < Date.now() - MISSED_AFTER_MS,
+  )
+  const db = getDb()
+  for (const s of late) {
+    const input = ('inputData' in s ? s.inputData : undefined) as { routineId?: string; shopId?: string } | undefined
+    if (!input?.routineId || !input.shopId) continue
+    await inShop(input.shopId, async () => {
+      const [routine] = await db
+        .select({ name: routines.name, enabled: routines.enabled })
+        .from(routines)
+        .where(eq(routines.id, input.routineId as string))
+      if (!routine?.enabled) return
+      const body = `${routine.name} didn’t run at its time. It runs again once the app’s background worker is back: check Settings → System.`
+      const [told] = await db
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(and(eq(notifications.body, body), gt(notifications.createdAt, new Date(Date.now() - 24 * 3_600_000))))
+        .limit(1)
+      if (told) return
+      await notifyTeam(db, { kind: 'routine', actorType: 'system', body })
+    })
+  }
 }
