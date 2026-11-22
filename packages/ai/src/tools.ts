@@ -76,7 +76,7 @@ import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
 import { beginFollowUp, endFollowUp } from './follow-ups/run.ts'
 import { searchPastChats } from './memory.ts'
-import { closeReturn } from './returns.ts'
+import { closeReturn, releaseHold } from './returns.ts'
 import { runOnce } from './run-once.ts'
 
 /** Request-context keys the worker sets before each agent run. */
@@ -506,6 +506,8 @@ export const placeOrderTool = createTool({
       }
       const settles = returnId ? await exchangeReturn(db, contactId, returnId) : null
       if (returnId && !settles) return { ok: false, error: 'That return can’t be exchanged now; ask the team.' }
+      // The size kept aside for them goes back first, so the order below can take it.
+      if (settles) await releaseHold(db, settles.id)
       // Always sent, so a resent order with clear details clears the earlier marks.
       const order = await placeOrder(db, {
         ...orderInput,

@@ -10,6 +10,7 @@ import {
   type Db,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   logAiActivity,
@@ -205,6 +206,7 @@ export async function startReturn(
     reason: string
     wants: ReturnWant
     exchangeFor?: string
+    exchangeVariantId?: string
     fitsRules: boolean
     judgment: string
   },
@@ -250,6 +252,7 @@ export async function startReturn(
       photos: await recentPhotos(db, ctx.conversationId),
       wants: input.wants,
       exchangeFor: input.wants === 'exchange' ? (input.exchangeFor ?? null) : null,
+      exchangeVariantId: input.wants === 'exchange' ? await ownVariant(db, input.exchangeVariantId) : null,
       fitsRules: input.fitsRules,
       judgment: input.judgment,
     })
@@ -294,6 +297,7 @@ export async function acceptReturn(db: Db, queue: Queue | null, id: string, by: 
     .where(and(eq(returns.id, id), eq(returns.state, 'asked')))
     .returning()
   if (!row) throw new ReturnProblem('This return was already decided')
+  await holdExchange(db, row)
   if (row.storeOrderId) {
     const lines = row.items.filter((i) => i.storeLineId)
     try {
@@ -439,8 +443,65 @@ export async function receiveReturn(db: Db, queue: Queue, id: string, by: { user
   return row
 }
 
+/** An option of the shop's own catalogue (not synced from a store, whose stock lives there), or null. */
+async function ownVariant(db: Db, variantId: string | undefined) {
+  if (!variantId || !/^[0-9a-f-]{36}$/i.test(variantId)) return null
+  const [v] = await db
+    .select({ id: productVariants.id })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(eq(productVariants.id, variantId), sql`${products.sourceId} is null`))
+  return v?.id ?? null
+}
+
+/**
+ * Accepted exchange: the option they want comes off stock while their item comes back (Wassist's hold), as many as
+ * they return, if that many are in stock; otherwise nothing is held and the team sees why.
+ */
+async function holdExchange(db: Db, row: ReturnRow) {
+  if (row.wants !== 'exchange' || !row.exchangeVariantId) return
+  const quantity = row.items.reduce((n, i) => n + i.quantity, 0)
+  const [held] = await db
+    .update(productVariants)
+    .set({ stock: sql`${productVariants.stock} - ${quantity}` })
+    .where(and(eq(productVariants.id, row.exchangeVariantId), gte(productVariants.stock, quantity)))
+    .returning({ id: productVariants.id })
+  if (!held) {
+    await logAiActivity(db, {
+      conversationId: row.conversationId,
+      kind: 'return',
+      summary: `Couldn’t keep ${row.exchangeFor ?? 'the new size'} aside: not enough in stock`,
+    })
+    return
+  }
+  await db.update(returns).set({ heldQuantity: quantity }).where(eq(returns.id, row.id))
+  await logAiActivity(db, {
+    conversationId: row.conversationId,
+    kind: 'return',
+    summary: `Kept ${quantity}× ${row.exchangeFor ?? 'the new size'} aside for the exchange`,
+  })
+}
+
+/** Puts a held option back in stock, once: before the exchange order is placed, or when the return closes. */
+export async function releaseHold(db: Db, returnId: string) {
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ variant_id: string | null; quantity: number }>(sql`
+      update returns r set held_quantity = 0
+      from (select id, held_quantity, exchange_variant_id from returns where id = ${returnId} and held_quantity > 0 for update) old
+      where r.id = old.id
+      returning old.exchange_variant_id as variant_id, old.held_quantity as quantity`)
+    const was = rows[0]
+    if (!was?.variant_id || !was.quantity) return
+    await tx
+      .update(productVariants)
+      .set({ stock: sql`${productVariants.stock} + ${was.quantity}` })
+      .where(eq(productVariants.id, was.variant_id))
+  })
+}
+
 /** Closes a return once it's settled: refunded, or its exchange order placed. */
 export async function closeReturn(db: Db, id: string, exchangeOrderId?: string) {
+  await releaseHold(db, id)
   await db
     .update(returns)
     .set({

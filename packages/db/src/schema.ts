@@ -2200,6 +2200,13 @@ export const returns = pgTable(
     wants: text('wants').$type<ReturnWant>().notNull(),
     /** For an exchange: what they want instead, as the agent understood it. */
     exchangeFor: text('exchange_for'),
+    /** For an exchange: the exact option they want, when the agent found it in the catalogue. */
+    exchangeVariantId: uuid('exchange_variant_id').references(() => productVariants.id, { onDelete: 'set null' }),
+    /**
+     * Units of that option held off stock while the item comes back (Wassist's hold), so it can't sell out under
+     * them; put back when the exchange order is placed or the return closes. 0 when nothing is held.
+     */
+    heldQuantity: integer('held_quantity').notNull().default(0),
     /** The agent's reading of the shop's rules: whether this fits, and why. */
     fitsRules: boolean('fits_rules').notNull(),
     judgment: text('judgment').notNull(),

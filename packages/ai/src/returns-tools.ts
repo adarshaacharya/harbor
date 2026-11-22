@@ -92,6 +92,12 @@ export const startReturnTool = createTool({
       .max(200)
       .optional()
       .describe('For an exchange: what they want instead, e.g. "same kurta in L"'),
+    exchangeVariantId: z
+      .string()
+      .optional()
+      .describe(
+        'For an exchange: the variantId of what they want instead, from search-products, so it is kept for them',
+      ),
     skill: z
       .string()
       .max(80)

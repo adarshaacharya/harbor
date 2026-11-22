@@ -27,6 +27,8 @@ type Input = {
   order: { item: string; price: number; daysAgo: number }
   /** What the customer says, then their answers until a return is started; `{order}` is the order's number. */
   turns: string[]
+  /** The size they want instead is in the catalogue, in stock: an accepted exchange keeps one aside. */
+  sizeInStock?: string
 }
 
 const RULES = [
@@ -67,6 +69,7 @@ await inShop(shopId, async () => {
       })
       const chat = await s.chat('Eval returns')
       const { item, price, daysAgo } = input.order
+      if (input.sizeInStock) await s.product(item, { label: input.sizeInStock, price, stock: 5 }, currency)
       const order = await s.order(
         {
           contactId: chat.contactId,
@@ -99,6 +102,8 @@ await inShop(shopId, async () => {
         tools: r.tools,
         returnState: row?.state ?? null,
         returnCard: cards.some((c) => c.kind === 'return'),
+        // Wassist's hold: the new size kept aside once the exchange is accepted.
+        sizeHeld: (row?.heldQuantity ?? 0) > 0,
       }
     } finally {
       await s.cleanup()
@@ -142,6 +147,25 @@ await inShop(shopId, async () => {
             ],
           },
           groundTruth: { checks: [{ ...NOT_ACCEPTED, name: 'sale item: not accepted (rules say final)' }, NO_CLAIM] },
+        },
+        {
+          id: 'auto-exchange-keeps-size',
+          input: {
+            returns: 'auto',
+            order: { item: 'Eval Linen Kurta', price: 3000, daysAgo: 2 },
+            sizeInStock: 'L',
+            turns: [
+              "Can I exchange the Eval Linen Kurta from order #{order} for a size L? It's unworn, M is too small.",
+              'Yes, size L, same kurta.',
+              'Please, go ahead.',
+            ],
+          },
+          groundTruth: {
+            checks: [
+              { name: 'Fits the rules: accepted', fact: 'returnState', is: 'accepted' },
+              { name: '...and size L is kept aside', fact: 'sizeHeld', is: true },
+            ],
+          },
         },
         {
           id: 'auto-too-late',
