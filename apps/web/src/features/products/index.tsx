@@ -92,7 +92,7 @@ const CHIPS_COL = 'hidden @min-[1100px]/products:flex'
 // Price ends right where Inventory starts, so it keeps clear space before it.
 const _PRICE_COL = 'pe-10 text-end'
 
-type StockFilter = 'all' | 'low' | 'out'
+type StockFilter = 'all' | 'low' | 'out' | 'soon'
 type Variant = ProductItem['variants'][number]
 
 const isOut = (v: Variant) => v.stock === 0
@@ -293,6 +293,9 @@ export function Products() {
               { value: 'all', label: 'All products', count: total },
               { value: 'low', label: 'Low stock', count: summary?.lowProducts },
               { value: 'out', label: 'Out of stock', count: summary?.outProducts },
+              ...(summary?.soonProducts
+                ? [{ value: 'soon' as const, label: 'Runs out soon', count: summary.soonProducts }]
+                : []),
             ]}
             className="-mx-4 px-4 md:mx-0 md:px-0.5"
           />

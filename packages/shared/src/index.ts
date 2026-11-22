@@ -3259,6 +3259,10 @@ export type TablePage<TRow, TTotals = undefined> = { rows: TRow[]; rowCount: num
 export const LOW_STOCK = 2
 
 /** The Products page's headline numbers and tab counts, over the whole catalogue. */
+/** A size "runs out soon" when, at its pace over the last SALES_PACE_DAYS, its stock lasts this many days or fewer. */
+export const RUNS_OUT_DAYS = 14
+export const SALES_PACE_DAYS = 30
+
 export type ProductsSummary = {
   products: number
   hidden: number
@@ -3270,6 +3274,8 @@ export type ProductsSummary = {
   /** Products with at least one size low / sold out, for the tabs. */
   lowProducts: number
   outProducts: number
+  /** Products with a size that runs out within RUNS_OUT_DAYS at its recent pace (Prediko's forecast). */
+  soonProducts: number
 }
 
 /** The Orders page's headline numbers, worked out over every order (not just the page shown). */

@@ -65,6 +65,7 @@ import {
   playbookBody,
   priceRisk,
   QUEUES,
+  SALES_PACE_DAYS,
   type SendMessageJob,
   templatesFor,
   UPLOAD_PATH,
@@ -446,7 +447,9 @@ const findChats = createTool({
 
 const stockLevels = createTool({
   id: 'stock-levels',
-  description: 'Stock and price of products and variants, optionally only those running low (5 or fewer).',
+  description:
+    'Stock and price of products and variants, optionally only those running low (5 or fewer), with how many sold ' +
+    `in the last ${SALES_PACE_DAYS} days and how many days the stock lasts at that pace (null when it isn’t selling).`,
   inputSchema: z.object({ query: z.string().max(80).optional(), lowOnly: z.boolean().default(false) }),
   outputSchema: z.array(
     z.object({
@@ -455,16 +458,33 @@ const stockLevels = createTool({
       variant: z.string(),
       stock: z.number(),
       price: z.string().describe('With currency, e.g. "NPR 2400.00"'),
+      soldLately: z.number().describe(`Sold in the last ${SALES_PACE_DAYS} days`),
+      daysLeft: z.number().nullable().describe('Days the stock lasts at that pace'),
     }),
   ),
   outputValidation: 'warn',
   execute: async ({ query, lowOnly }) => {
     const pattern = query ? `%${query.replace(/[%_\\]/g, '\\$&')}%` : '%'
-    return rows<{ variantId: string; product: string; variant: string; stock: number; price: string }>(sql`
-      select v.id as "variantId", p.name as product, v.label as variant, v.stock, p.currency || ' ' || v.price as price
+    const found = await rows<{
+      variantId: string
+      product: string
+      variant: string
+      stock: number
+      price: string
+      soldLately: number
+    }>(sql`
+      select v.id as "variantId", p.name as product, v.label as variant, v.stock, p.currency || ' ' || v.price as price,
+        (select coalesce(sum(i.quantity), 0)::int from order_items i join orders o on o.id = i.order_id
+          where i.variant_id = v.id and o.status <> 'cancelled'
+            and o.created_at > now() - make_interval(days => ${SALES_PACE_DAYS})) as "soldLately"
       from product_variants v join products p on p.id = v.product_id
       where p.active and p.name ilike ${pattern} and (${!lowOnly} or v.stock <= 5)
       order by v.stock asc, p.name limit 25`)
+    // Worked out here, so the agent quotes a fact instead of doing the sum.
+    return found.map((v) => ({
+      ...v,
+      daysLeft: v.soldLately > 0 ? Math.floor((v.stock * SALES_PACE_DAYS) / v.soldLately) : null,
+    }))
   },
 })
 

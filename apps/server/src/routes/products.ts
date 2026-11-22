@@ -47,7 +47,10 @@ export function productRoutes({ db }: { db: Db }) {
   // The Products table: one page, filtered, searched and sorted in the database. `q` is the table query as JSON.
   app.get(
     '/table',
-    zValidator('query', z.object({ q: z.string().max(4000).optional(), stock: z.enum(['low', 'out']).optional() })),
+    zValidator(
+      'query',
+      z.object({ q: z.string().max(4000).optional(), stock: z.enum(['low', 'out', 'soon']).optional() }),
+    ),
     async (c) => {
       const { q, stock } = c.req.valid('query')
       return c.json(await queryProducts(db, parseTableQuery(q), { stock }))

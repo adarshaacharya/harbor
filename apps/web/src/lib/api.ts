@@ -373,7 +373,7 @@ export const productsQuery = queryOptions({
 })
 
 /** One page of the Products table, filtered, searched and sorted on the server. */
-export const productsTableQuery = (q: TableQueryInput, stock?: 'low' | 'out') =>
+export const productsTableQuery = (q: TableQueryInput, stock?: 'low' | 'out' | 'soon') =>
   queryOptions({
     queryKey: ['products', 'table', stock ?? 'all', q],
     queryFn: () =>

@@ -1,4 +1,12 @@
-import { LOW_STOCK, type NewProduct, type ProductsSummary, type TablePage, type TableQuery } from '@omni/shared'
+import {
+  LOW_STOCK,
+  type NewProduct,
+  type ProductsSummary,
+  RUNS_OUT_DAYS,
+  SALES_PACE_DAYS,
+  type TablePage,
+  type TableQuery,
+} from '@omni/shared'
 import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { products, productVariants } from './schema.ts'
@@ -157,14 +165,23 @@ const PRODUCT_SORT = {
   variants: variantCount,
 }
 
+/** Units of variant `v` sold over the last SALES_PACE_DAYS, in orders not cancelled. */
+const soldLately = sql`(select coalesce(sum(i.quantity), 0) from order_items i join orders o on o.id = i.order_id
+  where i.variant_id = v.id and o.status <> 'cancelled'
+    and o.created_at > now() - make_interval(days => ${SALES_PACE_DAYS}))`
+
+/** In stock, selling, and its stock lasts RUNS_OUT_DAYS or fewer at that pace. */
+const runsOutSoon = sql`v.stock > 0 and ${soldLately} > 0
+  and v.stock * ${SALES_PACE_DAYS} <= ${soldLately} * ${RUNS_OUT_DAYS}`
+
 /**
  * One page of the Products table: search (name, description, size, SKU), column filters and sort in the database.
- * `stock` limits it to products with a size running low or sold out (the page's tabs).
+ * `stock` limits it to products with a size running low, sold out or running out soon at its recent pace (the tabs).
  */
 export async function queryProducts(
   db: Db,
   q: TableQuery,
-  scope: { stock?: 'low' | 'out' } = {},
+  scope: { stock?: 'low' | 'out' | 'soon' } = {},
 ): Promise<TablePage<CatalogProduct>> {
   const term = q.search ? likePattern(q.search) : null
   const where = and(
@@ -182,7 +199,10 @@ export async function queryProducts(
       : scope.stock === 'out'
         ? sql`${products.durationMinutes} is null and exists (select 1 from product_variants v
             where v.product_id = ${products.id} and v.stock = 0)`
-        : undefined,
+        : scope.stock === 'soon'
+          ? sql`${products.durationMinutes} is null and exists (select 1 from product_variants v
+              where v.product_id = ${products.id} and ${runsOutSoon})`
+          : undefined,
     tableWhere(PRODUCT_FIELDS, q.filters),
   )
   const [rows, counted] = await Promise.all([
@@ -209,7 +229,8 @@ export async function productsSummary(db: Db): Promise<ProductsSummary> {
       (count(*) filter (where v.stock > 0 and v.stock <= ${LOW_STOCK}))::int as "lowVariants",
       (count(*) filter (where v.stock = 0))::int as "outVariants",
       (count(distinct v.product_id) filter (where v.stock > 0 and v.stock <= ${LOW_STOCK}))::int as "lowProducts",
-      (count(distinct v.product_id) filter (where v.stock = 0))::int as "outProducts"
+      (count(distinct v.product_id) filter (where v.stock = 0))::int as "outProducts",
+      (count(distinct v.product_id) filter (where ${runsOutSoon}))::int as "soonProducts"
     -- Services (a booking length) are booked, not stocked, so they never count as low or out.
     from product_variants v join products p on p.id = v.product_id and p.duration_minutes is null`)
   return (
@@ -222,6 +243,7 @@ export async function productsSummary(db: Db): Promise<ProductsSummary> {
       outVariants: 0,
       lowProducts: 0,
       outProducts: 0,
+      soonProducts: 0,
     }
   )
 }

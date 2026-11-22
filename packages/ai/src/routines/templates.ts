@@ -511,7 +511,7 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     channels: ['inbox', 'telegram'],
     installed: false,
     instructions: [
-      'Plan this week’s restock. With the shop’s data, find product options that are low or out of stock and what each sold in the last 30 days, grouped by supplier (products.supplier_id; suppliers.lead_days says how long they take). Skip products with no supplier and anything that hardly sells.',
+      'Plan this week’s restock. stock-levels gives each product option’s stock, what it sold in the last 30 days and the days it lasts at that pace; use those numbers as they are. With the shop’s data, group the options that are low, out, or run out within their supplier’s lead time plus a week by supplier (products.supplier_id; suppliers.lead_days says how long they take). Skip products with no supplier and anything that hardly sells.',
       'For each supplier, order enough to cover about the next 30 days of sales plus their lead time, minus what is in stock. Skip a supplier that already has a draft or open order (purchase_orders with status draft or ordered).',
       'Draft one order per supplier with draft-purchase-order: the lines, a short polite message to send them listing the items and amounts, and in the reason what sold and when it runs out.',
       'Report in a few lines: which suppliers got a draft and why, and that they wait on the [Suppliers](/products/suppliers) page.',
