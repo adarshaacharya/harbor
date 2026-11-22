@@ -1,4 +1,5 @@
 import type {
+  AdReferral,
   AdvanceRule,
   AgentId,
   AiActivityData,
@@ -221,6 +222,8 @@ export const conversations = pgTable(
     buying: text('buying').$type<BuyingIntent>(),
     buyingAt: timestamp('buying_at', { withTimezone: true }),
     aiEnabled: boolean('ai_enabled').notNull().default(true),
+    /** The ad the customer tapped to start (or restart) the chat, from WhatsApp's click-to-chat ads. */
+    adReferral: jsonb('ad_referral').$type<AdReferral>(),
     /**
      * The customer agent that has the chat (agents.key); empty means the sales agent. It keeps it until the
      * customer's topic moves to another live agent (see routing.ts in @omni/ai).

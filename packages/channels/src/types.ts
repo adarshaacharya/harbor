@@ -1,4 +1,4 @@
-import type { Attachment, Channel, EmailMeta, ProductCard, SocialPost } from '@omni/shared'
+import type { AdReferral, Attachment, Channel, EmailMeta, ProductCard, SocialPost } from '@omni/shared'
 
 export type { SocialPost }
 
@@ -46,6 +46,8 @@ export type InboundMessage = {
   files?: Attachment[]
   /** Email only: headers for threading replies. */
   email?: EmailMeta
+  /** WhatsApp: the ad they tapped to start this chat. */
+  referral?: AdReferral
 }
 
 export type StatusUpdate = {

@@ -42,6 +42,16 @@ const waMessage = z.object({
       address: z.string().optional(),
     })
     .optional(),
+  /** The click-to-WhatsApp ad they tapped to start the chat. */
+  referral: z
+    .object({
+      source_url: z.string().optional(),
+      source_id: z.string().optional(),
+      source_type: z.string().optional(),
+      headline: z.string().optional(),
+      body: z.string().optional(),
+    })
+    .optional(),
   /** A tap on one of our reply buttons (a product card's "Order this"). */
   interactive: z
     .object({ type: z.string(), button_reply: z.object({ id: z.string(), title: z.string() }).optional() })
@@ -238,6 +248,15 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
                 (m.location ? locationText(m.location) : undefined) ??
                 (m.interactive?.button_reply ? tappedButton(m.interactive.button_reply) : ''),
               media: file ? { id: file.id, mimeType: file.mime_type, name: file.filename } : undefined,
+              ...(m.referral && {
+                referral: {
+                  headline: m.referral.headline,
+                  body: m.referral.body,
+                  sourceUrl: m.referral.source_url,
+                  sourceType: m.referral.source_type,
+                  sourceId: m.referral.source_id,
+                },
+              }),
             })
           }
 

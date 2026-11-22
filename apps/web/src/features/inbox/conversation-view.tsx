@@ -1,4 +1,4 @@
-import type { ConversationListItem, MessageItem, ReturnSummary, UpdateConversationBody } from '@omni/shared'
+import type { AdReferral, ConversationListItem, MessageItem, ReturnSummary, UpdateConversationBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
@@ -422,6 +422,26 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   )
 }
 
+/** The ad that started the chat (Delyt's and Yavendió's ad referral): its headline, linked to it when known. */
+function AdLink({ ad }: { ad: AdReferral }) {
+  const label = `${ad.sourceType === 'post' ? 'Post' : 'Ad'}${ad.headline ? `: ${ad.headline}` : ''}`
+  return ad.sourceUrl ? (
+    <a
+      href={ad.sourceUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={ad.body}
+      className="block truncate text-[13px] hover:underline"
+    >
+      {label}
+    </a>
+  ) : (
+    <span className="block truncate text-[13px]" title={ad.body}>
+      {label}
+    </span>
+  )
+}
+
 /** Hours before the free reply window closes when it's worth warning about. */
 const WINDOW_WARN_HOURS = 2
 
@@ -567,6 +587,11 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
                 </button>
               )}
             </span>
+          </DetailRow>
+        )}
+        {conversation.adReferral && (
+          <DetailRow label="Came from">
+            <AdLink ad={conversation.adReferral} />
           </DetailRow>
         )}
         {conversation.windowExpiresAt && (

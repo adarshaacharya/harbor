@@ -394,7 +394,16 @@ await inShop(shopId, async () => {
   // His free WhatsApp reply window closes in about 90 minutes: the chat shows the countdown.
   await db
     .update(conversations)
-    .set({ windowExpiresAt: new Date(Date.now() + 90 * 60_000) })
+    .set({
+      windowExpiresAt: new Date(Date.now() + 90 * 60_000),
+      // He tapped the shop's click-to-WhatsApp ad to start the chat.
+      adReferral: {
+        headline: 'Eid sale: blue kurta set',
+        body: '20% off this week',
+        sourceType: 'ad',
+        sourceUrl: 'https://fb.me/sample-ad',
+      },
+    })
     .where(eq(conversations.id, bikash.conversationId))
 
   // What customers talked about, as last night's grouping would have saved it.

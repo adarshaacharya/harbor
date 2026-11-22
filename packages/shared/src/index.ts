@@ -287,6 +287,8 @@ export type ConversationListItem = {
   aiEnabled: boolean
   /** The customer agent that has the chat (agents.key); null means the sales agent. */
   agentKey: string | null
+  /** The ad the customer tapped to start the chat, if any. */
+  adReferral: AdReferral | null
   /** While a teammate's reply pauses the AI in this chat: when it answers again. */
   aiPausedUntil: string | null
   /** While snoozed: when it comes back to the inbox. */
@@ -5030,6 +5032,17 @@ export type PurchaseOrderView = {
     received: number | null
     stock: number
   }[]
+}
+
+/** The ad a customer tapped to start the chat (WhatsApp's click-to-chat ads), as the channel reports it. */
+export type AdReferral = {
+  headline?: string
+  body?: string
+  /** The ad or post's link. */
+  sourceUrl?: string
+  /** "ad" or "post". */
+  sourceType?: string
+  sourceId?: string
 }
 
 /** One change to whether a customer gets broadcasts, for the opt-out register. */

@@ -1,0 +1,1 @@
+ALTER TABLE "conversations" ADD COLUMN "ad_referral" jsonb;

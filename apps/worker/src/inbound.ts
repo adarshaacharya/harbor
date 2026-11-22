@@ -99,6 +99,10 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   }
   const attachments = await withReadings(db, await collectAttachments(adapter, item))
   const stored = await storeInboundMessage(db, item, attachments)
+  // The ad they tapped to start this chat, for the team and the AI.
+  if (stored && item.referral) {
+    await db.update(conversations).set({ adReferral: item.referral }).where(eq(conversations.id, stored.conversationId))
+  }
   // A bare STOP/START only changes broadcast consent; the AI does not answer it.
   const consent = stored ? await applyOptOut(db, stored.contactId, stored.conversationId, item.text) : false
   if (stored) {
