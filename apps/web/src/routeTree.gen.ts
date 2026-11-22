@@ -46,6 +46,7 @@ import { Route as AuthenticatedPostsIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedProductsIndexRouteImport } from './routes/_authenticated/products/index'
 import { Route as AuthenticatedProductsProductIdRouteImport } from './routes/_authenticated/products/$productId'
 import { Route as AuthenticatedProductsNewRouteImport } from './routes/_authenticated/products/new'
+import { Route as AuthenticatedProductsSuppliersRouteImport } from './routes/_authenticated/products/suppliers'
 import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authenticated/reports/index'
 import { Route as AuthenticatedRoutinesIndexRouteImport } from './routes/_authenticated/routines/index'
 import { Route as AuthenticatedRoutinesRoutineIdRouteImport } from './routes/_authenticated/routines/$routineId'
@@ -291,6 +292,12 @@ const AuthenticatedProductsNewRoute =
   AuthenticatedProductsNewRouteImport.update({
     id: '/products/new',
     path: '/products/new',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProductsSuppliersRoute =
+  AuthenticatedProductsSuppliersRouteImport.update({
+    id: '/products/suppliers',
+    path: '/products/suppliers',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedReportsIndexRoute =
@@ -585,6 +592,7 @@ export interface FileRoutesByFullPath {
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/products/new': typeof AuthenticatedProductsNewRoute
+  '/products/suppliers': typeof AuthenticatedProductsSuppliersRoute
   '/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
   '/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -666,6 +674,7 @@ export interface FileRoutesByTo {
   '/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/products/new': typeof AuthenticatedProductsNewRoute
+  '/products/suppliers': typeof AuthenticatedProductsSuppliersRoute
   '/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
   '/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -751,6 +760,7 @@ export interface FileRoutesById {
   '/_authenticated/inbox/$conversationId': typeof AuthenticatedInboxConversationIdRoute
   '/_authenticated/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/_authenticated/products/new': typeof AuthenticatedProductsNewRoute
+  '/_authenticated/products/suppliers': typeof AuthenticatedProductsSuppliersRoute
   '/_authenticated/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
   '/_authenticated/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -836,6 +846,7 @@ export interface FileRouteTypes {
     | '/inbox/$conversationId'
     | '/products/$productId'
     | '/products/new'
+    | '/products/suppliers'
     | '/routines/$routineId'
     | '/routines/new'
     | '/settings/agents'
@@ -917,6 +928,7 @@ export interface FileRouteTypes {
     | '/inbox/$conversationId'
     | '/products/$productId'
     | '/products/new'
+    | '/products/suppliers'
     | '/routines/$routineId'
     | '/routines/new'
     | '/settings/agents'
@@ -1001,6 +1013,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inbox/$conversationId'
     | '/_authenticated/products/$productId'
     | '/_authenticated/products/new'
+    | '/_authenticated/products/suppliers'
     | '/_authenticated/routines/$routineId'
     | '/_authenticated/routines/new'
     | '/_authenticated/settings/agents'
@@ -1336,6 +1349,13 @@ declare module '@tanstack/react-router' {
       path: '/products/new'
       fullPath: '/products/new'
       preLoaderRoute: typeof AuthenticatedProductsNewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/products/suppliers': {
+      id: '/_authenticated/products/suppliers'
+      path: '/products/suppliers'
+      fullPath: '/products/suppliers'
+      preLoaderRoute: typeof AuthenticatedProductsSuppliersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/reports/': {
@@ -1778,6 +1798,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
   AuthenticatedProductsNewRoute: typeof AuthenticatedProductsNewRoute
+  AuthenticatedProductsSuppliersRoute: typeof AuthenticatedProductsSuppliersRoute
   AuthenticatedRoutinesRoutineIdRoute: typeof AuthenticatedRoutinesRoutineIdRoute
   AuthenticatedRoutinesNewRoute: typeof AuthenticatedRoutinesNewRoute
   AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
@@ -1812,6 +1833,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
   AuthenticatedProductsNewRoute: AuthenticatedProductsNewRoute,
+  AuthenticatedProductsSuppliersRoute: AuthenticatedProductsSuppliersRoute,
   AuthenticatedRoutinesRoutineIdRoute: AuthenticatedRoutinesRoutineIdRoute,
   AuthenticatedRoutinesNewRoute: AuthenticatedRoutinesNewRoute,
   AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,

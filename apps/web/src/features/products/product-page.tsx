@@ -37,6 +37,7 @@ import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
 import { ProductForm } from './product-form'
 import { ProductReviews } from './reviews'
+import { ProductSupplier } from './suppliers'
 
 type Variant = ProductItem['variants'][number]
 
@@ -130,6 +131,7 @@ export function ProductPage({ productId }: { productId?: string }) {
           <>
             {product && <VariantsEditor product={product} />}
             {product && <CostPrices product={product} />}
+            {product && <ProductSupplier productId={product.id} supplierId={product.supplierId} />}
             {product && <ProductReviews productId={product.id} />}
             <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />
             {product && <ChangeHistory productId={product.id} />}

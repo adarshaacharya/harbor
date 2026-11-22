@@ -614,6 +614,8 @@ export const updateProductBody = z
       .nullable(),
     /** What the AI must ask before booking it. */
     bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10),
+    /** Who the shop buys it from; null clears it. */
+    supplierId: z.uuid().nullable(),
   })
   .partial()
 export type UpdateProductBody = z.infer<typeof updateProductBody>
@@ -642,8 +644,10 @@ export type ProductItem = {
   active: boolean
   images: string[]
   variants: { id: string; label: string; sku: string | null; price: number; stock: number }[]
-  /** Comes from the shop's sheet: only its photos and on/off can change here. */
+  /** Comes from the shop's sheet: only its photos, on/off and supplier can change here. */
   synced: boolean
+  /** Who the shop buys it from. */
+  supplierId: string | null
 }
 
 /** One field the owner or the AI changed, as its history shows it. */
@@ -4982,6 +4986,26 @@ export type AgentTemplate = (typeof AGENT_TEMPLATES)[number]
 export const agentFromTemplateBody = z.object({
   template: z.enum(AGENT_TEMPLATES.map((t) => t.id) as [AgentTemplate['id'], ...AgentTemplate['id'][]]),
 })
+
+/** Who the shop buys from, as the owner fills it in: only the name is needed. */
+export const supplierBody = z.object({
+  name: z.string().trim().min(1, 'Name them').max(80),
+  contact: z.string().trim().max(120).nullable().optional(),
+  leadDays: z.number().int().min(0).max(365).nullable().optional(),
+  paymentTerms: z.string().trim().max(200).nullable().optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+})
+export type SupplierBody = z.infer<typeof supplierBody>
+export type SupplierItem = {
+  id: string
+  name: string
+  contact: string | null
+  leadDays: number | null
+  paymentTerms: string | null
+  notes: string | null
+  /** How many of the shop's products come from them. */
+  products: number
+}
 
 /** A teammate's better answer to one of the AI's replies: it goes into the shop's knowledge. */
 export const correctionBody = z.object({

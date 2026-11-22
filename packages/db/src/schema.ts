@@ -435,6 +435,8 @@ export const products = pgTable(
     externalId: text('external_id'),
     /** What the last sync saw, so unchanged rows are skipped and photos are only fetched when their links change. */
     syncState: jsonb('sync_state').$type<{ hash: string; imageUrls: string[]; removed?: boolean }>(),
+    /** Who the shop buys it from, for restocking. */
+    supplierId: uuid('supplier_id').references((): AnyPgColumn => suppliers.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (t) => [
@@ -2406,4 +2408,26 @@ export const trackedLinks = pgTable(
     index('tracked_links_contact_idx').on(t.contactId, t.firstClickAt),
     index('tracked_links_created_idx').on(t.shopId, t.createdAt),
   ],
+)
+
+/**
+ * Who the shop buys its products from (Prediko's suppliers): how to reach them, how long they take and how they're
+ * paid. Restocking goes by them, and the stock agent drafts orders to them for the owner to approve.
+ */
+export const suppliers = pgTable(
+  'suppliers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    name: text('name').notNull(),
+    /** A phone, WhatsApp number or email, as the owner writes it. */
+    contact: text('contact'),
+    /** Days from ordering to the goods arriving. */
+    leadDays: integer('lead_days'),
+    /** How they are paid, in the owner's words ("50% upfront, rest on delivery"). */
+    paymentTerms: text('payment_terms'),
+    notes: text('notes'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('suppliers_name_uq').on(t.shopId, t.name)],
 )

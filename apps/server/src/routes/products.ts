@@ -128,12 +128,14 @@ export function productRoutes({ db }: { db: Db }) {
   })
 
   app.patch('/:id', can('update', 'Product'), zValidator('json', updateProductBody), async (c) => {
-    const body = c.req.valid('json')
-    // A synced product's details come from its sheet; photos and on/off are still the shop's to change here.
+    const { supplierId, ...body } = c.req.valid('json')
+    // A synced product's details come from its sheet; photos, on/off and its supplier are still the shop's here.
     const sheetOwned = Object.keys(body).some((k) => k !== 'active' && k !== 'images')
     if (sheetOwned && (await isSyncedProduct(db, c.req.param('id'))))
       return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
     const id = c.req.param('id')
+    // Who the shop buys it from is a buying detail, kept outside the change log customers' details go through.
+    if (supplierId !== undefined) await db.update(products).set({ supplierId }).where(eq(products.id, id))
     const made = await makeChanges(db, [{ kind: 'product', id, set: body }], { userId: c.get('user').id, via: 'app' })
     const product = await getProduct(db, id)
     if (!product) return c.json({ error: 'Product not found' }, 404)

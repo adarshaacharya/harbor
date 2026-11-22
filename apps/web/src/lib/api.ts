@@ -162,6 +162,8 @@ import type {
   SocialCommentItem,
   SocialPost,
   SuggestChecksBody,
+  SupplierBody,
+  SupplierItem,
   SystemCheck,
   TablePage,
   TableQueryInput,
@@ -1672,3 +1674,15 @@ export const correctReply = (messageId: string, text: string) =>
 /** Adds a ready-made customer agent from the library, as a draft. */
 export const addAgentFromLibrary = (template: AgentTemplate['id']) =>
   request<{ id: string }>('/agents/library', { method: 'POST', body: JSON.stringify({ template }) })
+
+/** Who the shop buys from. */
+export const suppliersQuery = queryOptions({
+  queryKey: ['suppliers'],
+  queryFn: () => request<SupplierItem[]>('/suppliers'),
+  staleTime: 30_000,
+})
+export const createSupplier = (body: SupplierBody) =>
+  request<SupplierItem>('/suppliers', { method: 'POST', body: JSON.stringify(body) })
+export const updateSupplier = (id: string, body: Partial<SupplierBody>) =>
+  request<SupplierItem>(`/suppliers/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+export const deleteSupplier = (id: string) => request<void>(`/suppliers/${id}`, { method: 'DELETE' })

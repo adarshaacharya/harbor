@@ -9,7 +9,7 @@ import {
 } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import {
   Camera,
@@ -25,6 +25,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  Truck,
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -225,24 +226,32 @@ export function Products() {
             : 'The catalogue the AI quotes from. It only offers prices and stock you keep here.'
         }
         actions={
-          sheet ? (
-            <SheetActions sheet={sheet} />
-          ) : (
-            canCreate &&
-            !brandNew && (
-              <>
-                <Button variant="outline" onClick={() => setFromPhotos(true)} className="max-md:h-10">
-                  <Camera data-icon="inline-start" />
-                  From photos
-                </Button>
-                <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
-                  <Plus data-icon="inline-start" />
-                  <span className="md:hidden">Add</span>
-                  <span className="max-md:hidden">Add product</span>
-                </Button>
-              </>
-            )
-          )
+          <>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/products/suppliers">
+                <Truck data-icon="inline-start" />
+                Suppliers
+              </Link>
+            </Button>
+            {sheet ? (
+              <SheetActions sheet={sheet} />
+            ) : (
+              canCreate &&
+              !brandNew && (
+                <>
+                  <Button variant="outline" onClick={() => setFromPhotos(true)} className="max-md:h-10">
+                    <Camera data-icon="inline-start" />
+                    From photos
+                  </Button>
+                  <Button onClick={() => navigate({ to: '/products/new' })} className="max-md:h-10">
+                    <Plus data-icon="inline-start" />
+                    <span className="md:hidden">Add</span>
+                    <span className="max-md:hidden">Add product</span>
+                  </Button>
+                </>
+              )
+            )}
+          </>
         }
       />
 

@@ -66,6 +66,7 @@ import { securityRoutes } from './routes/security.ts'
 import { robotsTxt, shopPageRoutes } from './routes/shop-page.ts'
 import { shopRoutes } from './routes/shops.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
+import { supplierRoutes } from './routes/suppliers.ts'
 import { systemRoutes } from './routes/system.ts'
 import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
@@ -244,6 +245,7 @@ app.route('/api/inboxes', inboxRoutes({ db }))
 app.route('/api/orders', orderRoutes({ db, boss }))
 app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/customer-fields', customerFieldRoutes({ db }))
+app.route('/api/suppliers', supplierRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
 app.route('/api/onboarding', onboardingRoutes({ db }))
