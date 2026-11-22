@@ -1851,6 +1851,36 @@ export const chatLinkBody = z.object({
 })
 export type ChatLinkBody = z.infer<typeof chatLinkBody>
 
+/** What a target counts: sales (the shop's currency), orders, or past buyers won back (none for 90 days before). */
+export const TARGET_MEASURES = ['sales', 'orders', 'winback'] as const
+export type TargetMeasure = (typeof TARGET_MEASURES)[number]
+/** Days without an order before a customer counts as won back when they order again. */
+export const WINBACK_DAYS = 90
+
+export const targetBody = z.object({
+  name: z.string().trim().min(1, 'Name it').max(80),
+  measure: z.enum(TARGET_MEASURES),
+  goal: z.number({ error: 'Enter a number' }).positive('More than 0').max(1_000_000_000),
+  endsOn: z.iso.date({ error: 'Pick the last day' }),
+})
+export type TargetBody = z.infer<typeof targetBody>
+
+/** A target with its progress, counted from orders: on track while at least 90% of where it should be by now. */
+export type TargetItem = {
+  id: string
+  name: string
+  measure: TargetMeasure
+  goal: number
+  currency: string
+  done: number
+  /** Where it should be by now, if it moved at an even pace from start to end. */
+  expected: number
+  startsAt: string
+  endsAt: string
+  daysLeft: number
+  state: 'on-track' | 'behind' | 'hit' | 'missed' | 'stopped'
+}
+
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number]
 

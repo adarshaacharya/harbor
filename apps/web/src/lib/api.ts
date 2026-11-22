@@ -179,6 +179,8 @@ import type {
   SystemCheck,
   TablePage,
   TableQueryInput,
+  TargetBody,
+  TargetItem,
   TaskItem,
   TeamMember,
   TelegramStatus,
@@ -1720,6 +1722,17 @@ export const updateCustomerField = (id: string, body: Partial<CustomerFieldBody>
   request<CustomerFieldItem>(`/customer-fields/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteCustomerField = (id: string) => request<void>(`/customer-fields/${id}`, { method: 'DELETE' })
+
+export const targetsQuery = queryOptions({
+  queryKey: ['targets'],
+  queryFn: () => request<TargetItem[]>('/targets'),
+  refetchInterval: 60_000,
+})
+
+export const createTarget = (body: TargetBody) =>
+  request<TargetItem>('/targets', { method: 'POST', body: JSON.stringify(body) })
+
+export const stopTarget = (id: string) => request<TargetItem>(`/targets/${id}/stop`, { method: 'POST' })
 
 export const chatLinksQuery = queryOptions({
   queryKey: ['chat-links'],

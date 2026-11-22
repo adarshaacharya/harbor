@@ -80,6 +80,7 @@ import type {
   ShopPage,
   SkillCheck,
   StampCard,
+  TargetMeasure,
   TemplateComponent,
   TestChatTurn,
   TestToolMock,
@@ -696,6 +697,23 @@ export const chatLinks = pgTable(
   },
   (t) => [uniqueIndex('chat_links_ref_uq').on(t.shopId, t.ref)],
 )
+
+/**
+ * A number the shop wants to reach by a date ("Rs 3,00,000 in Dashain sales"). Progress is counted from orders in
+ * code (targets.ts), never by the AI; the agent plans toward it and the owner approves each step.
+ */
+export const targets = pgTable('targets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: shopId(),
+  name: text('name').notNull(),
+  measure: text('measure').$type<TargetMeasure>().notNull(),
+  goal: numeric('goal', { precision: 14, scale: 2, mode: 'number' }).notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  /** Stopped by the owner; a target past its end is simply over. */
+  stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+  ...timestamps,
+})
 
 export const priceOffers = pgTable(
   'price_offers',

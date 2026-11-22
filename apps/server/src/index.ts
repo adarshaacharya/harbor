@@ -72,6 +72,7 @@ import { shopRoutes } from './routes/shops.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
 import { supplierRoutes } from './routes/suppliers.ts'
 import { systemRoutes } from './routes/system.ts'
+import { targetRoutes } from './routes/targets.ts'
 import { teamRoutes } from './routes/team.ts'
 import { telegramRoutes } from './routes/telegram.ts'
 import { templateRoutes } from './routes/templates.ts'
@@ -255,6 +256,7 @@ app.route('/api/customer-fields', customerFieldRoutes({ db }))
 app.route('/api/suppliers', supplierRoutes({ db }))
 app.route('/api/discounts', discountRoutes({ db }))
 app.route('/api/chat-links', chatLinkRoutes({ db }))
+app.route('/api/targets', targetRoutes({ db }))
 app.route('/api/purchase-orders', purchaseOrderRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))

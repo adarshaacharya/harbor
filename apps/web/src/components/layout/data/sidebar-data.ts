@@ -13,6 +13,7 @@ import {
   Settings,
   ShoppingBag,
   Sunrise,
+  Target,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -32,6 +33,8 @@ export const sidebarData: SidebarData = {
         { title: 'Tasks', url: '/tasks', icon: ListChecks },
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
+        // Numbers the shop wants to reach by a date, and how far it got.
+        { title: 'Targets', url: '/targets', icon: Target },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },
         // Only for shops with a service customers book a time for.
         { title: 'Bookings', url: '/bookings', icon: CalendarDays, needs: 'services' },
