@@ -47,6 +47,7 @@ import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
 import { getVisibleSelectedRows } from '@/lib/data-table-utils'
 import { cn } from '@/lib/utils'
+import { ExportOrders } from './export-menu'
 import { OrderActionDialog } from './order-actions'
 import { OrderDetail } from './order-detail'
 import {
@@ -293,6 +294,7 @@ export function Orders() {
         <PageHeader
           title="Orders"
           description="The AI places orders for you to confirm. Confirming takes the items off stock."
+          actions={<ExportOrders status={status} />}
         />
 
         {!summary && <Skeleton className="mx-4 h-24 rounded-lg md:mx-6" />}

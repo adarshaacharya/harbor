@@ -1122,3 +1122,42 @@ export async function changeOrder(db: Db, id: string, actor: OrderActor, change:
     return plan
   })
 }
+
+/**
+ * Orders for a spreadsheet (accountant, courier): one row each with its items in one cell, newest first. `from` and
+ * `to` bound when it was placed. Read straight from the tables, so thousands of orders stay one query.
+ */
+export async function ordersForExport(db: Db, filter: { status?: OrderStatus; from?: Date; to?: Date } = {}) {
+  return db
+    .select({
+      number: orders.number,
+      createdAt: orders.createdAt,
+      status: orders.status,
+      customerName: sql<string | null>`coalesce(${orders.customerName}, ${contacts.name})`,
+      phone: sql<string | null>`coalesce(${orders.phone}, ${contacts.phone})`,
+      address: orders.address,
+      city: orders.city,
+      items: sql<string>`(select string_agg(i.product_name || case when i.variant_label = 'Default' then '' else ' (' || i.variant_label || ')' end || ' x' || i.quantity, '; ' order by i.product_name) from ${orderItems} i where i.order_id = ${orders.id})`,
+      currency: orders.currency,
+      subtotal: orders.subtotal,
+      discount: orders.discount,
+      discountCode: orders.discountCode,
+      deliveryFee: orders.deliveryFee,
+      total: orders.total,
+      amountPaid: orders.amountPaid,
+      paymentStatus: orders.paymentStatus,
+      paysOnDelivery: orders.paysOnDelivery,
+      courier: orders.courier,
+      trackingNumber: orders.trackingNumber,
+    })
+    .from(orders)
+    .innerJoin(contacts, eq(contacts.id, orders.contactId))
+    .where(
+      and(
+        filter.status ? eq(orders.status, filter.status) : undefined,
+        filter.from ? gte(orders.createdAt, filter.from) : undefined,
+        filter.to ? sql`${orders.createdAt} < ${filter.to}` : undefined,
+      ),
+    )
+    .orderBy(desc(orders.createdAt))
+}

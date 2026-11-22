@@ -16,6 +16,7 @@ import {
   markReturned,
   OrderError,
   orderItems,
+  ordersForExport,
   ordersSummary,
   placeOrder,
   queryOrders,
@@ -27,6 +28,7 @@ import {
   cancelOrderBody,
   confirmOrderBody,
   createOrderBody,
+  csvCell,
   fulfillOrderBody,
   ORDER_STATUSES,
   parseTableQuery,
@@ -63,6 +65,80 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     async (c) => {
       const { q, status } = c.req.valid('query')
       return c.json(await queryOrders(db, parseTableQuery(q), { status }))
+    },
+  )
+
+  // Orders as CSV for an accountant or a courier: one row each, filtered by status and the day placed (shop time
+  // is close enough to UTC days for a spreadsheet; `to` is inclusive).
+  app.get(
+    '/export.csv',
+    can('read', 'Order'),
+    zValidator(
+      'query',
+      z.object({
+        status: z.enum(ORDER_STATUSES).optional(),
+        from: z.iso.date().optional(),
+        to: z.iso.date().optional(),
+      }),
+    ),
+    async (c) => {
+      const { status, from, to } = c.req.valid('query')
+      const end = to ? new Date(`${to}T00:00:00Z`) : undefined
+      end?.setUTCDate(end.getUTCDate() + 1)
+      const rows = await ordersForExport(db, {
+        status,
+        from: from ? new Date(`${from}T00:00:00Z`) : undefined,
+        to: end,
+      })
+      const header = [
+        'number',
+        'placed_at',
+        'status',
+        'customer',
+        'phone',
+        'address',
+        'city',
+        'items',
+        'currency',
+        'items_total',
+        'discount',
+        'discount_code',
+        'delivery',
+        'total',
+        'paid',
+        'payment',
+        'cash_on_delivery',
+        'courier',
+        'tracking_number',
+      ]
+      const lines = rows.map((o) =>
+        [
+          o.number,
+          o.createdAt.toISOString(),
+          o.status,
+          o.customerName,
+          o.phone,
+          o.address,
+          o.city,
+          o.items,
+          o.currency,
+          o.subtotal,
+          o.discount,
+          o.discountCode,
+          o.deliveryFee,
+          o.total,
+          o.amountPaid,
+          o.paymentStatus,
+          o.paysOnDelivery === null ? '' : o.paysOnDelivery ? 'yes' : 'no',
+          o.courier,
+          o.trackingNumber,
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+      c.header('Content-Type', 'text/csv; charset=utf-8')
+      c.header('Content-Disposition', `attachment; filename="orders-${new Date().toISOString().slice(0, 10)}.csv"`)
+      return c.body(`${[header.join(','), ...lines].join('\n')}\n`)
     },
   )
 
