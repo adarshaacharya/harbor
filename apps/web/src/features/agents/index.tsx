@@ -11,6 +11,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
+import { LibraryButton } from './library'
 import type { LibraryTab } from './meta'
 import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
@@ -85,6 +86,7 @@ function AgentList() {
         {canEdit && (
           <div className="flex items-center gap-2">
             <SuggestSetupButton />
+            <LibraryButton />
             <NewAgentButton />
           </div>
         )}

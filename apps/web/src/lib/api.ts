@@ -4,6 +4,7 @@ import type {
   AgentActivityPage,
   AgentId,
   AgentSummary,
+  AgentTemplate,
   AiChecksBody,
   AiDay,
   AiDayRun,
@@ -1662,3 +1663,7 @@ export const correctReply = (messageId: string, text: string) =>
     method: 'POST',
     body: JSON.stringify({ text }),
   })
+
+/** Adds a ready-made customer agent from the library, as a draft. */
+export const addAgentFromLibrary = (template: AgentTemplate['id']) =>
+  request<{ id: string }>('/agents/library', { method: 'POST', body: JSON.stringify({ template }) })

@@ -4871,6 +4871,69 @@ const customerToolGroup = z.enum(CUSTOMER_TOOL_GROUPS.map((g) => g.id) as [Custo
 /** A new customer agent starts able to look, not to change anything. */
 export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'order-lookup']
 
+/**
+ * Ready-made customer agents (Bik's and Manifest's agent library): each is added as an ordinary draft the owner can
+ * change, so these words are only a starting point. Money still asks first whatever they say.
+ */
+export const AGENT_TEMPLATES = [
+  {
+    id: 'order-tracking',
+    name: 'Order tracking',
+    job: 'Tells customers where their order is',
+    topics: 'Where an order is, when it arrives, tracking and couriers',
+    instructions:
+      'Find the order first. Give where it is now and when it should arrive, with the tracking link if there is one. If it is late, say sorry once and say what happens next; if it is very late or lost, hand over.',
+    toolGroups: ['order-lookup'],
+  },
+  {
+    id: 'returns',
+    name: 'Returns',
+    job: 'Handles returns and exchanges',
+    topics: 'Returns, exchanges, a wrong size or colour, a damaged or wrong item',
+    instructions:
+      'Find the order and check it can still be returned. Offer an exchange or another size first. Ask for a photo when the item is damaged or wrong. Never promise a refund date.',
+    toolGroups: ['order-lookup', 'returns', 'products'],
+  },
+  {
+    id: 'size-guide',
+    name: 'Size guide',
+    job: 'Helps customers pick the right size',
+    topics: 'Which size to buy, measurements, fit and size charts',
+    instructions:
+      'Ask their usual size or measurements (chest, waist, height) if you don’t know them. Answer from the size chart in the knowledge and the product details; if unsure between two sizes, say which runs bigger. Remember their size.',
+    toolGroups: ['products'],
+  },
+  {
+    id: 'product-finder',
+    name: 'Product finder',
+    job: 'Finds the right product for what a customer wants',
+    topics: 'Looking for a product by occasion, style, colour or budget, and comparing products',
+    instructions:
+      'Ask at most two questions (occasion, budget, colour) before suggesting. Show two or three options that are in stock with their photos, and say in one line why each fits.',
+    toolGroups: ['products'],
+  },
+  {
+    id: 'bookings',
+    name: 'Bookings',
+    job: 'Books, moves and cancels appointments',
+    topics: 'Booking a time, moving or cancelling an appointment, and what times are free',
+    instructions:
+      'Ask the booking questions the service has before booking. Offer two or three free times close to what they asked. Confirm the day, time and service back in one line.',
+    toolGroups: ['bookings', 'products'],
+  },
+] as const satisfies {
+  id: string
+  name: string
+  job: string
+  topics: string
+  instructions: string
+  toolGroups: readonly CustomerToolGroup[]
+}[]
+export type AgentTemplate = (typeof AGENT_TEMPLATES)[number]
+export const agentFromTemplateBody = z.object({
+  template: z.enum(AGENT_TEMPLATES.map((t) => t.id) as [AgentTemplate['id'], ...AgentTemplate['id'][]]),
+})
+
 /** A teammate's better answer to one of the AI's replies: it goes into the shop's knowledge. */
 export const correctionBody = z.object({
   text: z.string().trim().min(3, 'Write what it should have said').max(1000),

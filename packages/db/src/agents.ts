@@ -2,6 +2,7 @@ import {
   AGENT_IDS,
   type AgentId,
   type BuiltInAgentId,
+  type CustomerToolGroup,
   DEFAULT_CUSTOMER_TOOL_GROUPS,
   isBuiltInAgent,
 } from '@omni/shared'
@@ -96,7 +97,15 @@ function agentKeyFor(name: string, taken: string[]) {
  */
 export async function createAgent(
   db: Db,
-  values: { name: string; job: string; instructions: string; kind: 'customer' | 'owner'; topics: string },
+  values: {
+    name: string
+    job: string
+    instructions: string
+    kind: 'customer' | 'owner'
+    topics: string
+    /** A customer agent's tool groups; a new one starts able to look things up. */
+    toolGroups?: CustomerToolGroup[]
+  },
 ) {
   const key = agentKeyFor(
     values.name,
@@ -110,7 +119,7 @@ export async function createAgent(
       key,
       topics: customer ? values.topics : '',
       status: customer ? 'draft' : 'live',
-      toolGroups: customer ? DEFAULT_CUSTOMER_TOOL_GROUPS : [],
+      toolGroups: customer ? (values.toolGroups ?? DEFAULT_CUSTOMER_TOOL_GROUPS) : [],
     })
     .returning()
   if (!row) throw new Error('agent insert failed')

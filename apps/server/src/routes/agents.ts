@@ -28,12 +28,14 @@ import {
   sql,
 } from '@omni/db'
 import {
+  AGENT_TEMPLATES,
   type AgentActivityItem,
   type AgentActivityPage,
   type AgentId,
   type AgentSummary,
   type AiActivityKind,
   agentActivityParams,
+  agentFromTemplateBody,
   agentMemoryBody,
   applySetupBody,
   CHANNELS,
@@ -412,6 +414,15 @@ export function agentRoutes({ db }: { db: Db }) {
 
   app.post('/', can('update', 'Workspace'), zValidator('json', createAgentBody), async (c) => {
     const row = await createAgent(db, c.req.valid('json'))
+    return c.json({ id: row.key }, 201)
+  })
+
+  // A ready-made customer agent from the library, added as a draft the owner can change.
+  app.post('/library', can('update', 'Workspace'), zValidator('json', agentFromTemplateBody), async (c) => {
+    const template = AGENT_TEMPLATES.find((t) => t.id === c.req.valid('json').template)
+    if (!template) return c.notFound()
+    const { id: _, toolGroups, ...words } = template
+    const row = await createAgent(db, { ...words, kind: 'customer', toolGroups: [...toolGroups] })
     return c.json({ id: row.key }, 201)
   })
 
