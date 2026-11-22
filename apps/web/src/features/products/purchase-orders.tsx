@@ -1,12 +1,14 @@
-import type { PurchaseOrderStatus, PurchaseOrderView } from '@omni/shared'
+import { formatMoney, type PurchaseOrderStatus, type PurchaseOrderView } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Copy } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { PaySupplierDialog } from '@/features/money/expenses'
 import { useAbility } from '@/hooks/use-ability'
-import { movePurchaseOrder, purchaseOrdersQuery } from '@/lib/api'
+import { movePurchaseOrder, purchaseOrdersQuery, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const STATUS: Record<PurchaseOrderStatus, { label: string; className: string }> = {
@@ -21,7 +23,8 @@ const DONE_SHOWN = 5
 
 /**
  * Orders to suppliers (Prediko's purchase orders): drafts the stock agent made wait for the owner to approve, the
- * message is theirs to send, and marking one received adds the goods to stock.
+ * message is theirs to send, and marking one received adds the goods to stock. Payments to the supplier are recorded
+ * against the order, so the Money page knows what's still owed.
  */
 export function PurchaseOrders() {
   const { data: orders = [] } = useQuery(purchaseOrdersQuery)
@@ -42,7 +45,13 @@ export function PurchaseOrders() {
 
 function OrderCard({ order: o }: { order: PurchaseOrderView }) {
   const queryClient = useQueryClient()
-  const canEdit = useAbility().can('update', 'Product')
+  const ability = useAbility()
+  const canEdit = ability.can('update', 'Product')
+  const { data: workspace } = useQuery(workspaceQuery)
+  const [paying, setPaying] = useState(false)
+  const money = (n: number) => (workspace ? formatMoney(n, workspace.currency) : String(n))
+  const live = o.status === 'ordered' || o.status === 'received'
+  const canPay = ability.can('update', 'Workspace') && live && (o.cost === null || o.paid < o.cost)
   const move = useMutation({
     mutationFn: (step: 'place' | 'cancel' | 'receive') => movePurchaseOrder(o.id, step),
     onSuccess: (_, step) => {
@@ -89,6 +98,17 @@ function OrderCard({ order: o }: { order: PurchaseOrderView }) {
         ))}
       </ul>
       {o.reason && <p className="text-xs text-muted-foreground">{o.reason}</p>}
+      {live && (o.cost !== null || o.paid > 0) && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {[
+            o.cost !== null && `Costs ${money(o.cost)}`,
+            o.cost !== null && o.paid >= o.cost ? 'Paid' : o.paid > 0 && `${money(o.paid)} paid`,
+            o.supplier.paymentTerms,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       {o.message && o.status !== 'received' && o.status !== 'cancelled' && (
         <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2">
           <p className="min-w-0 flex-1 text-xs whitespace-pre-wrap">{o.message}</p>
@@ -103,23 +123,43 @@ function OrderCard({ order: o }: { order: PurchaseOrderView }) {
           </Button>
         </div>
       )}
-      {canEdit && (o.status === 'draft' || o.status === 'ordered') && (
+      {((canEdit && (o.status === 'draft' || o.status === 'ordered')) || canPay) && (
         <div className="flex items-center gap-2">
-          {o.status === 'draft' ? (
+          {canEdit && o.status === 'draft' && (
             <Button size="sm" disabled={move.isPending} onClick={() => move.mutate('place')}>
               Approve order
             </Button>
-          ) : (
+          )}
+          {canEdit && o.status === 'ordered' && (
             <Button size="sm" disabled={move.isPending} onClick={() => move.mutate('receive')}>
               Mark received
             </Button>
           )}
-          <Button size="sm" variant="ghost" disabled={move.isPending} onClick={() => move.mutate('cancel')}>
-            Cancel
-          </Button>
+          {canPay && (
+            <Button size="sm" variant="outline" onClick={() => setPaying(true)}>
+              Record payment
+            </Button>
+          )}
+          {canEdit && (o.status === 'draft' || o.status === 'ordered') && (
+            <Button size="sm" variant="ghost" disabled={move.isPending} onClick={() => move.mutate('cancel')}>
+              Cancel
+            </Button>
+          )}
           {o.supplier.contact && <span className="ms-auto text-xs text-muted-foreground">{o.supplier.contact}</span>}
         </div>
       )}
+      <PaySupplierDialog
+        payment={
+          paying
+            ? {
+                purchaseOrderId: o.id,
+                supplier: o.supplier.name,
+                amount: o.cost === null ? null : o.cost - o.paid,
+              }
+            : undefined
+        }
+        onClose={() => setPaying(false)}
+      />
     </li>
   )
 }

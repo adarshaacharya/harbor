@@ -7,9 +7,10 @@ import type {
   ToCollect,
   ToCollectOrder,
 } from '@omni/shared'
-import { and, desc, gte, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { expenses } from './schema.ts'
+import { PurchaseOrderError, supplierBills } from './purchase-orders.ts'
+import { expenses, purchaseOrders } from './schema.ts'
 
 /**
  * The shop's money for the Money page: what's still to come in, what came in, and what went out (fees, refunds).
@@ -127,11 +128,12 @@ export async function expensesIn(db: Db, period: MoneyPeriod): Promise<ExpenseIt
 }
 
 export async function moneyOverview(db: Db, period: MoneyPeriod, currency: string) {
-  const [collect, received, out, spent] = await Promise.all([
+  const [collect, received, out, spent, owed] = await Promise.all([
     toCollect(db),
     moneyIn(db, period),
     moneyOut(db, period),
     expensesIn(db, period),
+    supplierBills(db),
   ])
   const byCurrency = (list: { currency: string; value: number }[]) => {
     const sums: Record<string, number> = {}
@@ -166,6 +168,7 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
     received: received.map((r) => ({ ...r, currency: r.currency || currency })),
     out: out.map((o) => ({ ...o, currency: o.currency || currency })),
     expenses: spent,
+    owed,
   } satisfies MoneyOverview
 }
 
@@ -225,9 +228,24 @@ export async function moneyLedger(db: Db, period: MoneyPeriod) {
 /** Records something the shop spent; its currency is the shop's. */
 export async function addExpense(
   db: Db,
-  input: { spentOn: string; amount: number; category: string; note?: string | null; currency: string },
+  input: {
+    spentOn: string
+    amount: number
+    category: string
+    note?: string | null
+    currency: string
+    purchaseOrderId?: string | null
+  },
   by: { createdBy: 'user' | 'ai'; userId?: string | null },
 ) {
+  // Checked inside the shop: a foreign key alone would accept another shop's order.
+  if (input.purchaseOrderId) {
+    const [order] = await db
+      .select({ id: purchaseOrders.id })
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.id, input.purchaseOrderId))
+    if (!order) throw new PurchaseOrderError('No such order to a supplier')
+  }
   const [row] = await db
     .insert(expenses)
     .values({ ...input, note: input.note || null, createdBy: by.createdBy, createdByUserId: by.userId ?? null })

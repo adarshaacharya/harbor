@@ -2539,11 +2539,16 @@ export const expenses = pgTable(
     /** What it was for, in the owner's words ("Packaging", "Facebook ads"). */
     category: text('category').notNull(),
     note: text('note'),
+    /** Set when this paid a supplier for an order to them: an order can be paid in parts. */
+    purchaseOrderId: uuid('purchase_order_id').references(() => purchaseOrders.id, { onDelete: 'set null' }),
     createdBy: text('created_by').$type<'user' | 'ai'>().notNull(),
     createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps,
   },
-  (t) => [index('expenses_spent_idx').on(t.shopId, t.spentOn)],
+  (t) => [
+    index('expenses_spent_idx').on(t.shopId, t.spentOn),
+    index('expenses_purchase_order_idx').on(t.purchaseOrderId),
+  ],
 )
 
 /**

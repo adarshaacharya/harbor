@@ -1,6 +1,6 @@
-import { type ExpenseItem, expenseBody } from '@omni/shared'
+import { type ExpenseItem, expenseBody, type SupplierBill } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
+import { format, formatDistanceToNowStrict } from 'date-fns'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -20,11 +20,26 @@ const expenseForm = z.object({
   note: z.string().max(300),
 })
 
-/** What the shop spent outside its orders (Lifetimely's expenses), with a way to add one. */
-export function Expenses({ expenses, money }: { expenses: ExpenseItem[]; money: (n: number, c?: string) => string }) {
+/** A payment to a supplier for one order to them: what the form starts with. */
+export type SupplierPayment = { purchaseOrderId: string; supplier: string; amount: number | null }
+
+/**
+ * What the shop spent outside its orders (Lifetimely's expenses), with a way to add one, and what it still owes
+ * suppliers for goods that arrived (Prediko's payment terms), each paid as an expense linked to its order.
+ */
+export function Expenses({
+  expenses,
+  owed,
+  money,
+}: {
+  expenses: ExpenseItem[]
+  owed: SupplierBill[]
+  money: (n: number, c?: string) => string
+}) {
   const canEdit = useAbility().can('update', 'Workspace')
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
+  const [paying, setPaying] = useState<SupplierPayment>()
   const remove = useMutation({
     mutationFn: deleteExpense,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['money'] }),
@@ -37,6 +52,36 @@ export function Expenses({ expenses, money }: { expenses: ExpenseItem[]; money: 
           <Plus data-icon="inline-start" />
           Add expense
         </Button>
+      )}
+      {owed.length > 0 && (
+        <section aria-label="Owed to suppliers" className="flex flex-col gap-1.5">
+          <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Owed to suppliers</h3>
+          <ul className="divide-y overflow-hidden rounded-[10px] border">
+            {owed.map((b) => (
+              <li key={b.orderId} className="flex items-center gap-3 px-4 py-2.5">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium text-foreground">{b.supplier}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    Received {formatDistanceToNowStrict(new Date(b.receivedAt), { addSuffix: true })}
+                    {b.paymentTerms && ` · ${b.paymentTerms}`}
+                  </span>
+                </span>
+                <span className="font-medium tabular-nums">{money(b.cost - b.paid)}</span>
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setPaying({ purchaseOrderId: b.orderId, supplier: b.supplier, amount: b.cost - b.paid })
+                    }
+                  >
+                    Record payment
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {expenses.length === 0 ? (
         <p className="rounded-[10px] border px-4 py-5 text-muted-foreground">No expenses in this period.</p>
@@ -72,22 +117,40 @@ export function Expenses({ expenses, money }: { expenses: ExpenseItem[]; money: 
           {adding && <ExpenseForm onDone={() => setAdding(false)} />}
         </DialogContent>
       </Dialog>
+      <PaySupplierDialog payment={paying} onClose={() => setPaying(undefined)} />
     </div>
   )
 }
 
-function ExpenseForm({ onDone }: { onDone: () => void }) {
+/** Records a payment to a supplier for one order, as an expense linked to it. */
+export function PaySupplierDialog({ payment, onClose }: { payment?: SupplierPayment; onClose: () => void }) {
+  return (
+    <Dialog open={Boolean(payment)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        {payment && <ExpenseForm payment={payment} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ExpenseForm({ onDone, payment }: { onDone: () => void; payment?: SupplierPayment }) {
   const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: addExpense,
     onSuccess: () => {
-      toast.success('Expense added')
+      toast.success(payment ? 'Payment recorded' : 'Expense added')
       void queryClient.invalidateQueries({ queryKey: ['money'] })
+      if (payment) void queryClient.invalidateQueries({ queryKey: ['purchase-orders'] })
       onDone()
     },
   })
   const form = useAppForm({
-    defaultValues: { spentOn: format(new Date(), 'yyyy-MM-dd'), amount: '', category: '', note: '' },
+    defaultValues: {
+      spentOn: format(new Date(), 'yyyy-MM-dd'),
+      amount: payment?.amount ? String(Math.round(payment.amount * 100) / 100) : '',
+      category: payment ? 'Stock' : '',
+      note: payment?.supplier ?? '',
+    },
     validators: { onChange: expenseForm },
     onSubmit: ({ value }) =>
       save.mutateAsync({
@@ -95,13 +158,15 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
         amount: Number(value.amount),
         category: value.category.trim(),
         note: value.note.trim() || null,
+        purchaseOrderId: payment?.purchaseOrderId ?? null,
       }),
   })
+  const label = payment ? 'Record payment' : 'Add expense'
   return (
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5 text-[13px]">
         <DialogHeader>
-          <DialogTitle className="text-[15px]">Add expense</DialogTitle>
+          <DialogTitle className="text-[15px]">{payment ? `Pay ${payment.supplier}` : label}</DialogTitle>
         </DialogHeader>
         <FieldGroup>
           <form.AppField name="category">
@@ -118,7 +183,7 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
           <Button type="button" size="sm" variant="outline" onClick={onDone}>
             Cancel
           </Button>
-          <form.SubmitButton size="sm">Add expense</form.SubmitButton>
+          <form.SubmitButton size="sm">{label}</form.SubmitButton>
         </DialogFooter>
       </form>
     </form.AppForm>

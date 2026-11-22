@@ -1,8 +1,8 @@
-import type { PurchaseOrderView } from '@omni/shared'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import type { PurchaseOrderView, SupplierBill } from '@omni/shared'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { makeChanges } from './changes.ts'
 import type { Db } from './index.ts'
-import { products, productVariants, purchaseOrderItems, purchaseOrders, suppliers } from './schema.ts'
+import { expenses, products, productVariants, purchaseOrderItems, purchaseOrders, suppliers } from './schema.ts'
 
 export class PurchaseOrderError extends Error {}
 
@@ -55,7 +55,15 @@ export async function draftPurchaseOrder(
 /** Orders to suppliers, newest first, with their lines and what is in stock now. */
 export async function listPurchaseOrders(db: Db): Promise<PurchaseOrderView[]> {
   const orders = await db
-    .select({ order: purchaseOrders, supplier: { id: suppliers.id, name: suppliers.name, contact: suppliers.contact } })
+    .select({
+      order: purchaseOrders,
+      supplier: {
+        id: suppliers.id,
+        name: suppliers.name,
+        contact: suppliers.contact,
+        paymentTerms: suppliers.paymentTerms,
+      },
+    })
     .from(purchaseOrders)
     .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
     .orderBy(desc(purchaseOrders.createdAt))
@@ -71,6 +79,7 @@ export async function listPurchaseOrders(db: Db): Promise<PurchaseOrderView[]> {
       quantity: purchaseOrderItems.quantity,
       received: purchaseOrderItems.received,
       stock: productVariants.stock,
+      costPrice: productVariants.costPrice,
     })
     .from(purchaseOrderItems)
     .innerJoin(productVariants, eq(productVariants.id, purchaseOrderItems.variantId))
@@ -81,19 +90,35 @@ export async function listPurchaseOrders(db: Db): Promise<PurchaseOrderView[]> {
         orders.map((o) => o.order.id),
       ),
     )
-  return orders.map(({ order: o, supplier }) => ({
-    id: o.id,
-    supplier,
-    status: o.status,
-    message: o.message,
-    reason: o.reason,
-    createdBy: o.createdBy,
-    createdAt: o.createdAt.toISOString(),
-    orderedAt: o.orderedAt?.toISOString() ?? null,
-    receivedAt: o.receivedAt?.toISOString() ?? null,
-    lines: lines
-      .filter((l) => l.orderId === o.id)
-      .map((l) => ({
+  const payments = await db
+    .select({ orderId: expenses.purchaseOrderId, paid: sql<number>`sum(${expenses.amount})::float` })
+    .from(expenses)
+    .where(
+      inArray(
+        expenses.purchaseOrderId,
+        orders.map((o) => o.order.id),
+      ),
+    )
+    .groupBy(expenses.purchaseOrderId)
+  const paid = new Map(payments.map((p) => [p.orderId, p.paid]))
+  return orders.map(({ order: o, supplier }) => {
+    const own = lines.filter((l) => l.orderId === o.id)
+    return {
+      id: o.id,
+      supplier,
+      // What arrived once received, else what was ordered; unknown while any option has no cost price.
+      cost: own.every((l) => l.costPrice !== null)
+        ? Math.round(own.reduce((sum, l) => sum + (l.received ?? l.quantity) * (l.costPrice ?? 0), 0) * 100) / 100
+        : null,
+      paid: paid.get(o.id) ?? 0,
+      status: o.status,
+      message: o.message,
+      reason: o.reason,
+      createdBy: o.createdBy,
+      createdAt: o.createdAt.toISOString(),
+      orderedAt: o.orderedAt?.toISOString() ?? null,
+      receivedAt: o.receivedAt?.toISOString() ?? null,
+      lines: own.map((l) => ({
         variantId: l.variantId,
         productId: l.productId,
         name: lineName(l.product, l.label),
@@ -101,7 +126,28 @@ export async function listPurchaseOrders(db: Db): Promise<PurchaseOrderView[]> {
         received: l.received,
         stock: l.stock,
       })),
-  }))
+    }
+  })
+}
+
+/** Received orders to suppliers not fully paid yet, oldest first: what the shop still owes. */
+export async function supplierBills(db: Db): Promise<SupplierBill[]> {
+  return (await listPurchaseOrders(db))
+    .flatMap((o) =>
+      o.status === 'received' && o.receivedAt && o.cost !== null && o.paid < o.cost
+        ? [
+            {
+              orderId: o.id,
+              supplier: o.supplier.name,
+              paymentTerms: o.supplier.paymentTerms,
+              receivedAt: o.receivedAt,
+              cost: o.cost,
+              paid: o.paid,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
 }
 
 /** Moves an order on from the status it must be in; anything else is refused, so a double click does nothing. */

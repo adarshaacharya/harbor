@@ -503,6 +503,8 @@ export type MoneyOverview = {
   received: MoneyIn[]
   out: MoneyOut[]
   expenses: ExpenseItem[]
+  /** Received orders to suppliers still to pay, oldest first. */
+  owed: SupplierBill[]
 }
 
 /** Something the shop spent outside its orders. */
@@ -520,8 +522,20 @@ export const expenseBody = z.object({
   amount: z.number().positive('Enter what it cost').max(1_000_000_000),
   category: z.string().trim().min(1, 'Say what it was for').max(60),
   note: z.string().trim().max(300).nullable().optional(),
+  /** The order to a supplier this pays for. */
+  purchaseOrderId: z.uuid().nullable().optional(),
 })
 export type ExpenseBody = z.infer<typeof expenseBody>
+
+/** A received order to a supplier that isn't fully paid yet. */
+export type SupplierBill = {
+  orderId: string
+  supplier: string
+  paymentTerms: string | null
+  receivedAt: string
+  cost: number
+  paid: number
+}
 
 /** One payout as its statement: every line, matched to an order or not. */
 export type PayoutDetail = {
@@ -5051,7 +5065,11 @@ export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number]
 /** An order to a supplier as the Suppliers page shows it. */
 export type PurchaseOrderView = {
   id: string
-  supplier: { id: string; name: string; contact: string | null }
+  supplier: { id: string; name: string; contact: string | null; paymentTerms: string | null }
+  /** What the goods cost at the catalogue's cost prices (what arrived, once received); null when a cost is missing. */
+  cost: number | null
+  /** Paid to the supplier for this order so far, from the expenses linked to it. */
+  paid: number
   status: PurchaseOrderStatus
   /** What to send the supplier. */
   message: string

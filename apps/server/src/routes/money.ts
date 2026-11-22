@@ -9,6 +9,7 @@ import {
   moneyLedger,
   moneyOverview,
   ordersToCollect,
+  PurchaseOrderError,
 } from '@omni/db'
 import { csvCell, expenseBody, MONEY_PERIODS, type MoneyPeriodKey } from '@omni/shared'
 import { Hono } from 'hono'
@@ -41,12 +42,17 @@ export function moneyRoutes({ db }: { db: Db }) {
   // Something the shop spent outside its orders; it comes off what's left after costs.
   app.post('/expenses', can('update', 'Workspace'), zValidator('json', expenseBody), async (c) => {
     const { currency } = await getWorkspace(db)
-    const id = await addExpense(
-      db,
-      { ...c.req.valid('json'), currency },
-      { createdBy: 'user', userId: c.get('user').id },
-    )
-    return c.json({ id }, 201)
+    try {
+      const id = await addExpense(
+        db,
+        { ...c.req.valid('json'), currency },
+        { createdBy: 'user', userId: c.get('user').id },
+      )
+      return c.json({ id }, 201)
+    } catch (err) {
+      if (err instanceof PurchaseOrderError) return c.json({ error: err.message }, 409)
+      throw err
+    }
   })
   app.delete(
     '/expenses/:id',
