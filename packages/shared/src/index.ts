@@ -1917,6 +1917,9 @@ export type DeliveryReport = {
 
 export const AI_TONES = ['friendly', 'professional', 'casual'] as const
 export type AiTone = (typeof AI_TONES)[number]
+/** How hard the sales agent sells (Gorgias's selling-style dial): explains, balances, or pushes the sale. */
+export const AI_SELLING_STYLES = ['educational', 'balanced', 'promotional'] as const
+export type AiSellingStyle = (typeof AI_SELLING_STYLES)[number]
 
 /** Facts about the shop the AI can quote. Every field is optional free text. */
 export const businessProfileBody = z.object({
@@ -2016,6 +2019,7 @@ export type AiSettings = {
   enabled: boolean
   assistantName: string
   tone: AiTone
+  sellingStyle: AiSellingStyle
   /** "auto" answers in the customer's language; otherwise a language name such as "English". */
   language: string
   instructions: string
@@ -2242,6 +2246,7 @@ export const updateAiSettingsBody = z.object({
   enabled: z.boolean().optional(),
   assistantName: z.string().trim().max(40).optional(),
   tone: z.enum(AI_TONES).optional(),
+  sellingStyle: z.enum(AI_SELLING_STYLES).optional(),
   language: z.string().trim().min(1).max(40).optional(),
   instructions: z.string().max(4000).optional(),
   avoid: z.string().max(2000).optional(),
@@ -2884,6 +2889,7 @@ const REVISION_FIELD_NAMES: Record<string, string> = {
   content: 'Text',
   checks: 'Checks',
   tone: 'Tone',
+  sellingStyle: 'Selling style',
   language: 'Language',
   avoid: 'Words to avoid',
   business: 'Shop details',

@@ -32,7 +32,7 @@ import {
   sql,
   workspaceSettings,
 } from '@omni/db'
-import { type AiTone, shopStatus } from '@omni/shared'
+import { type AiSellingStyle, type AiTone, shopStatus } from '@omni/shared'
 import { BOOKING_TOOL_IDS, bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
@@ -142,6 +142,15 @@ Default habits (the shop's own instructions and skills win over these whenever t
 - Use "How they buy" below like an experienced shopkeeper who knows their regulars: welcome back regular and VIP customers warmly, suggest what they usually like and their usual size first, and for customers who are late for their usual order or have not come for a while, give a warm welcome back without guilt. If a VIP is upset or has a problem, follow the shop's rules on when to call a person; without them, hand over straight away.
 `.trim()
 
+/** What each selling style asks of the agent; prices and offers stay the catalogue's and the shop's either way. */
+const SELLING_STYLES: Record<AiSellingStyle, string> = {
+  educational:
+    'Selling style: help them understand and choose. Explain the products, compare honestly, and let them decide; mention ordering only when they seem ready.',
+  balanced: '',
+  promotional:
+    'Selling style: move towards the sale. Point out what is popular, in stock or a good match, suggest a pairing or a second item when it fits, and offer to place the order once they show interest. Never push after a no.',
+}
+
 const TONES: Record<AiTone, string> = {
   friendly: 'Warm and friendly, like a helpful shop assistant. An emoji now and then is fine.',
   professional: 'Polite and professional. No slang and no emojis.',
@@ -183,7 +192,9 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
       : `Reply in ${settings.language}. Only switch if the customer clearly cannot read it.`
   const business = (await getShopContext(db)).details.map((d) => `${d.label}: ${d.value}`)
 
-  const parts = [`${who}\nTone: ${TONES[settings.tone]}\n${language}`]
+  const parts = [`${who}\nTone: ${TONES[settings.tone]}\n${language}`, SELLING_STYLES[settings.sellingStyle]].filter(
+    Boolean,
+  )
   if (business.length) {
     parts.push(
       `Business details:\n${business.join('\n')}\n` +

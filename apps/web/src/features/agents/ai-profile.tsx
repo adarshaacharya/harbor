@@ -1,5 +1,7 @@
 import {
+  AI_SELLING_STYLES,
   AI_TONES,
+  type AiSellingStyle,
   type AiSettings,
   type AiTone,
   type BusinessProfile,
@@ -28,6 +30,12 @@ const TONES: Record<AiTone, { label: string; sample: string }> = {
   friendly: { label: 'Friendly', sample: 'Hi! 😊 Yes, we have it in maroon. Want a photo?' },
   professional: { label: 'Professional', sample: 'Hello. Yes, it is available in maroon. Shall I send a photo?' },
   casual: { label: 'Casual', sample: 'Hey! Yep, got it in maroon 🔥 want to see it?' },
+}
+
+const SELLING_STYLES: Record<AiSellingStyle, { label: string; sample: string }> = {
+  educational: { label: 'Educational', sample: 'Explains and compares; lets them decide' },
+  balanced: { label: 'Balanced', sample: 'Answers, then offers to order when they’re keen' },
+  promotional: { label: 'Promotional', sample: 'Suggests pairings and offers to order sooner' },
 }
 
 export const LANGUAGES = [
@@ -86,6 +94,7 @@ const rules = updateAiSettingsBody.shape
 const personalityForm = z.object({
   assistantName: rules.assistantName.unwrap(),
   tone: rules.tone.unwrap(),
+  sellingStyle: rules.sellingStyle.unwrap(),
   language: rules.language.unwrap(),
   instructions: rules.instructions.unwrap(),
   avoid: rules.avoid.unwrap(),
@@ -95,6 +104,7 @@ type PersonalityDraft = z.infer<typeof personalityForm>
 const personalityOf = (s: AiSettings): PersonalityDraft => ({
   assistantName: s.assistantName,
   tone: s.tone,
+  sellingStyle: s.sellingStyle,
   language: s.language,
   instructions: s.instructions,
   avoid: s.avoid,
@@ -186,6 +196,38 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
                       />
                       <span className="font-medium text-foreground">{TONES[tone].label}</span>
                       <span className="text-xs text-muted-foreground">“{TONES[tone].sample}”</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </form.Field>
+          <form.Field name="sellingStyle">
+            {(field) => (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 font-medium text-foreground">How it sells</legend>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {AI_SELLING_STYLES.map((style) => (
+                    <label
+                      key={style}
+                      className={cn(
+                        'flex cursor-pointer flex-col gap-1.5 rounded-lg border px-3.5 py-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/50',
+                        field.state.value === style ? 'border-primary bg-primary/5' : 'hover:bg-accent',
+                        !canEdit && 'pointer-events-none opacity-60',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="sellingStyle"
+                        value={style}
+                        checked={field.state.value === style}
+                        disabled={!canEdit}
+                        onChange={() => field.handleChange(style)}
+                        onBlur={field.handleBlur}
+                        className="sr-only"
+                      />
+                      <span className="font-medium text-foreground">{SELLING_STYLES[style].label}</span>
+                      <span className="text-xs text-muted-foreground">{SELLING_STYLES[style].sample}</span>
                     </label>
                   ))}
                 </div>

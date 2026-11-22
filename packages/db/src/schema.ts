@@ -8,6 +8,7 @@ import type {
   AiPermissions,
   AiProviderId,
   AiRouting,
+  AiSellingStyle,
   AiThinking,
   AiTone,
   AiToolAgent,
@@ -856,6 +857,8 @@ export const aiSettings = pgTable('ai_settings', {
   autopilotPaused: boolean('autopilot_paused').notNull().default(false),
   assistantName: text('assistant_name').notNull().default(''),
   tone: text('tone').$type<AiTone>().notNull().default('friendly'),
+  /** How hard the sales agent sells; balanced by default. */
+  sellingStyle: text('selling_style').$type<AiSellingStyle>().notNull().default('balanced'),
   language: text('language').notNull().default('auto'),
   avoid: text('avoid').notNull().default(''),
   business: jsonb('business').$type<BusinessProfile>().notNull().default({}),
