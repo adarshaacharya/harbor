@@ -158,7 +158,9 @@ export function agentRoutes({ db }: { db: Db }) {
         count(*) filter (where kind = 'order_placed')::int as orders,
         count(*) filter (where kind = 'handed_over')::int as handed,
         count(distinct conversation_id) filter (where kind in ('replied', 'nudged'))::int as chats,
-        count(distinct conversation_id) filter (where kind = 'handed_over')::int as handed_chats
+        count(distinct conversation_id) filter (where kind = 'handed_over')::int as handed_chats,
+        count(*) filter (where kind = 'draft_approved')::int as drafts_as_written,
+        count(*) filter (where kind in ('draft_approved', 'draft_edited', 'draft_rejected'))::int as drafts
         from ai_activity where ${week}`),
       db.execute(sql`select
         (select count(*)::int from conversations where status = 'pending') as waiting,
@@ -181,7 +183,15 @@ export function agentRoutes({ db }: { db: Db }) {
     const names = CHANNELS.filter((ch) => channels.rows.some((r) => (r as { channel: string }).channel === ch)).map(
       (ch) => CHANNEL_NAMES[ch],
     )
-    const s = sales.rows[0] as { replies: number; orders: number; handed: number; chats: number; handed_chats: number }
+    const s = sales.rows[0] as {
+      replies: number
+      orders: number
+      handed: number
+      chats: number
+      handed_chats: number
+      drafts_as_written: number
+      drafts: number
+    }
     const w = waiting.rows[0] as { waiting: number; to_review: number; approvals: number; to_check: number }
     const alone = s.chats ? Math.round((100 * Math.max(0, s.chats - s.handed_chats)) / s.chats) : null
     const by = <T extends { agent_key: string }>(list: T[], key: string) => list.find((r) => r.agent_key === key)
@@ -299,6 +309,10 @@ export function agentRoutes({ db }: { db: Db }) {
           { label: 'Orders', value: s.orders.toLocaleString('en') },
           { label: 'Handled alone', value: alone === null ? '–' : `${alone}%` },
           { label: 'Handed to you', value: s.handed.toLocaleString('en') },
+          // With replies held as drafts (Minimal's signal): how often a teammate sent one as written.
+          ...(s.drafts
+            ? [{ label: 'Drafts sent as written', value: `${Math.round((100 * s.drafts_as_written) / s.drafts)}%` }]
+            : []),
         ],
         needs: [
           ...(w.waiting ? [{ label: `${plural(w.waiting, 'chat')} waiting for you`, link: '/inbox' }] : []),
