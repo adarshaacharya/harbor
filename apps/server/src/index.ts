@@ -31,6 +31,7 @@ import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
 import { catalogRoutes } from './routes/catalog.ts'
 import { changeRoutes } from './routes/changes.ts'
+import { chatLinkRoutes } from './routes/chat-links.ts'
 import { commentRoutes } from './routes/comments.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { contactRoutes } from './routes/contacts.ts'
@@ -253,6 +254,7 @@ app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/customer-fields', customerFieldRoutes({ db }))
 app.route('/api/suppliers', supplierRoutes({ db }))
 app.route('/api/discounts', discountRoutes({ db }))
+app.route('/api/chat-links', chatLinkRoutes({ db }))
 app.route('/api/purchase-orders', purchaseOrderRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))

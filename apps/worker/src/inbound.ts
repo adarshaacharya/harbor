@@ -19,6 +19,7 @@ import {
   messageTemplates,
   setBroadcastConsent,
   shopForAccount,
+  tagChatFromLink,
   webhookEvents,
 } from '@omni/db'
 import { log } from '@omni/log'
@@ -101,6 +102,8 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   const stored = await storeInboundMessage(db, item, attachments)
   // Blocked: kept for the record only. No AI, no alerts, no assignment (and no AI cost).
   if (stored?.blocked) return
+  // A message from one of the shop's chat links ("… (ref K7Q2M)") tags the chat with where it came from.
+  if (stored && item.text) await tagChatFromLink(db, stored.conversationId, item.text)
   // The ad they tapped to start this chat, for the team and the AI.
   if (stored && item.referral) {
     await db.update(conversations).set({ adReferral: item.referral }).where(eq(conversations.id, stored.conversationId))

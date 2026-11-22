@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test'
+
+/** Chat links (Spur's, Kosmc's): a WhatsApp link with a ready message and a ref, counted per link. Removed after. */
+test('a chat link is made with its ref in the message, and can be removed', async ({ page }) => {
+  // A run that stopped half-way leaves its link: start clean.
+  const before = (await page.request.get('/api/chat-links').then((r) => r.json())) as {
+    links: { id: string; name: string }[]
+  }
+  for (const l of before.links.filter((l) => l.name === 'E2E story link'))
+    await page.request.delete(`/api/chat-links/${l.id}`)
+  await page.goto('/settings/chat-links')
+  await page.getByRole('button', { name: 'New link' }).click()
+  await page.getByLabel('Name').fill('E2E story link')
+  await page.getByLabel('First message').fill('Hi! I saw the red saree in your story')
+  await page.getByRole('button', { name: 'Add link' }).click()
+  await expect(page.getByText('E2E story link', { exact: true })).toBeVisible()
+  await expect(page.getByText('0 chats · 0 orders')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('chat-links.png') })
+
+  const { whatsapp, links } = (await page.request.get('/api/chat-links').then((r) => r.json())) as {
+    whatsapp: string | null
+    links: { id: string; name: string; ref: string; url: string | null }[]
+  }
+  const link = links.find((l) => l.name === 'E2E story link')
+  expect(link?.ref).toMatch(/^[A-HJ-NP-Z2-9]{5}$/)
+  if (whatsapp) {
+    expect(link?.url).toBe(
+      `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi! I saw the red saree in your story (ref ${link?.ref})`)}`,
+    )
+  }
+  await page.getByRole('button', { name: 'Delete E2E story link' }).click()
+  await expect(page.getByText('E2E story link', { exact: true })).toBeHidden()
+})

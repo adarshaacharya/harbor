@@ -1832,6 +1832,25 @@ export type OrderView = {
  */
 export type CodCheck = { kind: 'care' | 'trust'; text: string }
 
+/** A WhatsApp link for a story, flyer or bio; `url` is null until WhatsApp is connected. */
+export type ChatLinkItem = {
+  id: string
+  name: string
+  ref: string
+  message: string
+  url: string | null
+  chats: number
+  orders: number
+  sales: number
+  createdAt: string
+}
+
+export const chatLinkBody = z.object({
+  name: z.string().trim().min(1, 'Name it').max(80),
+  message: z.string().trim().min(1, 'Write the first message').max(300),
+})
+export type ChatLinkBody = z.infer<typeof chatLinkBody>
+
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number]
 

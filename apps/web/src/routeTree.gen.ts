@@ -64,6 +64,7 @@ import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_a
 import { Route as AuthenticatedSettingsAuditLogRouteImport } from './routes/_authenticated/settings/audit-log'
 import { Route as AuthenticatedSettingsChangesRouteImport } from './routes/_authenticated/settings/changes'
 import { Route as AuthenticatedSettingsChannelsRouteImport } from './routes/_authenticated/settings/channels'
+import { Route as AuthenticatedSettingsChatLinksRouteImport } from './routes/_authenticated/settings/chat-links'
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
 import { Route as AuthenticatedSettingsCustomerFieldsRouteImport } from './routes/_authenticated/settings/customer-fields'
 import { Route as AuthenticatedSettingsDiscountsRouteImport } from './routes/_authenticated/settings/discounts'
@@ -403,6 +404,12 @@ const AuthenticatedSettingsChannelsRoute =
     path: '/channels',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsChatLinksRoute =
+  AuthenticatedSettingsChatLinksRouteImport.update({
+    id: '/chat-links',
+    path: '/chat-links',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsCommentsRoute =
   AuthenticatedSettingsCommentsRouteImport.update({
     id: '/comments',
@@ -627,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
   '/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
+  '/settings/chat-links': typeof AuthenticatedSettingsChatLinksRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/settings/discounts': typeof AuthenticatedSettingsDiscountsRoute
@@ -712,6 +720,7 @@ export interface FileRoutesByTo {
   '/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
   '/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/settings/channels': typeof AuthenticatedSettingsChannelsRoute
+  '/settings/chat-links': typeof AuthenticatedSettingsChatLinksRoute
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/settings/discounts': typeof AuthenticatedSettingsDiscountsRoute
@@ -801,6 +810,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/audit-log': typeof AuthenticatedSettingsAuditLogRoute
   '/_authenticated/settings/changes': typeof AuthenticatedSettingsChangesRoute
   '/_authenticated/settings/channels': typeof AuthenticatedSettingsChannelsRoute
+  '/_authenticated/settings/chat-links': typeof AuthenticatedSettingsChatLinksRoute
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/_authenticated/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/_authenticated/settings/discounts': typeof AuthenticatedSettingsDiscountsRoute
@@ -890,6 +900,7 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/settings/changes'
     | '/settings/channels'
+    | '/settings/chat-links'
     | '/settings/comments'
     | '/settings/customer-fields'
     | '/settings/discounts'
@@ -975,6 +986,7 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/settings/changes'
     | '/settings/channels'
+    | '/settings/chat-links'
     | '/settings/comments'
     | '/settings/customer-fields'
     | '/settings/discounts'
@@ -1063,6 +1075,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/audit-log'
     | '/_authenticated/settings/changes'
     | '/_authenticated/settings/channels'
+    | '/_authenticated/settings/chat-links'
     | '/_authenticated/settings/comments'
     | '/_authenticated/settings/customer-fields'
     | '/_authenticated/settings/discounts'
@@ -1515,6 +1528,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsChannelsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/chat-links': {
+      id: '/_authenticated/settings/chat-links'
+      path: '/chat-links'
+      fullPath: '/settings/chat-links'
+      preLoaderRoute: typeof AuthenticatedSettingsChatLinksRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/comments': {
       id: '/_authenticated/settings/comments'
       path: '/comments'
@@ -1764,6 +1784,7 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsAuditLogRoute: typeof AuthenticatedSettingsAuditLogRoute
   AuthenticatedSettingsChangesRoute: typeof AuthenticatedSettingsChangesRoute
   AuthenticatedSettingsChannelsRoute: typeof AuthenticatedSettingsChannelsRoute
+  AuthenticatedSettingsChatLinksRoute: typeof AuthenticatedSettingsChatLinksRoute
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
   AuthenticatedSettingsCustomerFieldsRoute: typeof AuthenticatedSettingsCustomerFieldsRoute
   AuthenticatedSettingsDiscountsRoute: typeof AuthenticatedSettingsDiscountsRoute
@@ -1805,6 +1826,7 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsAuditLogRoute: AuthenticatedSettingsAuditLogRoute,
     AuthenticatedSettingsChangesRoute: AuthenticatedSettingsChangesRoute,
     AuthenticatedSettingsChannelsRoute: AuthenticatedSettingsChannelsRoute,
+    AuthenticatedSettingsChatLinksRoute: AuthenticatedSettingsChatLinksRoute,
     AuthenticatedSettingsCommentsRoute: AuthenticatedSettingsCommentsRoute,
     AuthenticatedSettingsCustomerFieldsRoute:
       AuthenticatedSettingsCustomerFieldsRoute,

@@ -230,6 +230,8 @@ export const conversations = pgTable(
     aiEnabled: boolean('ai_enabled').notNull().default(true),
     /** The ad the customer tapped to start (or restart) the chat, from WhatsApp's click-to-chat ads. */
     adReferral: jsonb('ad_referral').$type<AdReferral>(),
+    /** The shop's chat link (a story, a flyer, a bio) whose message started or restarted this chat. */
+    chatLinkId: uuid('chat_link_id').references((): AnyPgColumn => chatLinks.id, { onDelete: 'set null' }),
     /**
      * The customer agent that has the chat (agents.key); empty means the sales agent. It keeps it until the
      * customer's topic moves to another live agent (see routing.ts in @omni/ai).
@@ -529,6 +531,8 @@ export const orders = pgTable(
     /** Taken off the items by the shop's discount code (discountCode), worked out in code; never more than the subtotal. */
     discount: numeric('discount', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     discountCode: text('discount_code'),
+    /** The chat link the order's chat came from, kept when the order is placed. */
+    chatLinkId: uuid('chat_link_id').references((): AnyPgColumn => chatLinks.id, { onDelete: 'set null' }),
     /** The private link's token for the order's invoice page (/invoice/<token>); made the first time it's asked for. */
     invoiceToken: text('invoice_token').unique(),
     total: numeric('total', { precision: 12, scale: 2, mode: 'number' }).notNull(),
@@ -673,6 +677,24 @@ export const discountCodes = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex('discount_codes_shop_code_uq').on(t.shopId, t.code)],
+)
+
+/**
+ * A link that opens a WhatsApp chat with a message ready (for a story, a flyer, a bio), so the shop sees which
+ * brought chats and sales. Its `ref` rides in the message and tags the chat it starts.
+ */
+export const chatLinks = pgTable(
+  'chat_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    name: text('name').notNull(),
+    /** Five letters and digits, upper case, unique in the shop. */
+    ref: text('ref').notNull(),
+    message: text('message').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('chat_links_ref_uq').on(t.shopId, t.ref)],
 )
 
 export const priceOffers = pgTable(

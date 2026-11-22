@@ -47,6 +47,8 @@ import type {
   CatalogSyncRun,
   ChangeBatch,
   ChangeItem,
+  ChatLinkBody,
+  ChatLinkItem,
   ChatReview,
   CommentRule,
   CommentRuleBody,
@@ -1718,6 +1720,16 @@ export const updateCustomerField = (id: string, body: Partial<CustomerFieldBody>
   request<CustomerFieldItem>(`/customer-fields/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteCustomerField = (id: string) => request<void>(`/customer-fields/${id}`, { method: 'DELETE' })
+
+export const chatLinksQuery = queryOptions({
+  queryKey: ['chat-links'],
+  queryFn: () => request<{ whatsapp: string | null; links: ChatLinkItem[] }>('/chat-links'),
+})
+
+export const createChatLink = (body: ChatLinkBody) =>
+  request<{ id: string; name: string; ref: string }>('/chat-links', { method: 'POST', body: JSON.stringify(body) })
+
+export const deleteChatLink = (id: string) => request<void>(`/chat-links/${id}`, { method: 'DELETE' })
 
 export const discountCodesQuery = queryOptions({
   queryKey: ['discounts'],

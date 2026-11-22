@@ -12,6 +12,7 @@ import {
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
+import { tagOrderFromChat } from './chat-links.ts'
 import { codChecks } from './cod-checks.ts'
 import { askReferralReward, askStampReward, checkDiscountCode, rediscount } from './discounts.ts'
 import type { Db } from './index.ts'
@@ -186,7 +187,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     unsureFields: input.unsure,
   }
 
-  return db.transaction(async (tx) => {
+  const placed = await db.transaction(async (tx) => {
     const [existing] = input.conversationId
       ? await tx
           .select({
@@ -285,6 +286,9 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     )
     return { ...order, updated: Boolean(existing), currency, total, ...off, lines }
   })
+  // Where the chat came from (a story link, a flyer), kept on the order for the link's sales.
+  await tagOrderFromChat(db, placed.id, input.conversationId)
+  return placed
 }
 
 async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contact: typeof contacts.$inferSelect }[]) {
