@@ -743,6 +743,8 @@ export const NOTIFICATION_KINDS = [
   'job',
   /** The AI kept failing to reply (its model or key isn't answering), so people are answering instead. */
   'ai_failing',
+  /** A target fell behind where it should be by now (once a day). */
+  'target',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -875,6 +877,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: 'Something in your setup needs a look', body: n.body }
     case 'ai_failing':
       return { title: 'The AI keeps failing to reply', body: n.body }
+    case 'target':
+      return { title: 'A target is behind', body: n.body }
     case 'post': {
       // Its first line is the headline ("A post couldn’t go out"), the rest the detail.
       const [title = 'Posts', ...rest] = n.body.split('\n')
@@ -924,6 +928,7 @@ export function notificationPath(n: NotificationItem) {
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
   if (n.kind === 'ai_failing') return '/settings/ai-model'
+  if (n.kind === 'target') return '/targets'
   if (n.kind === 'job' && n.taskId) return `/tasks?task=job%3A${encodeURIComponent(n.taskId)}`
   if (n.kind === 'job' && n.chatId) return `/assistant/${encodeURIComponent(n.chatId)}`
   if (n.conversation) return `/inbox/${n.conversation.id}`

@@ -42,6 +42,7 @@ const kindStyle = {
   ai_failing: { icon: TriangleAlert, tone: 'bg-destructive/10 text-destructive' },
   post: { icon: Megaphone, tone: 'bg-muted text-muted-foreground' },
   job: { icon: ListChecks, tone: 'bg-muted text-muted-foreground' },
+  target: { icon: Target, tone: 'bg-warning/15 text-warning-foreground' },
 } as const
 
 /** Mentions, chats assigned to you, AI handovers and new AI orders. */

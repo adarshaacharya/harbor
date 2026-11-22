@@ -715,6 +715,8 @@ export const targets = pgTable('targets', {
   stoppedAt: timestamp('stopped_at', { withTimezone: true }),
   /** The agent's plan toward it: parts with their share and steps. Drafts only; nothing goes out from here. */
   plan: jsonb('plan').$type<TargetPlan>(),
+  /** When the owners were last told it's behind, so they hear it at most once a day. */
+  behindAlertAt: timestamp('behind_alert_at', { withTimezone: true }),
   ...timestamps,
 })
 
@@ -1682,6 +1684,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'post',
   'job',
   'ai_failing',
+  'target',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */

@@ -67,6 +67,7 @@ import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { checkQuietChannels } from './quiet-channels.ts'
 import { processAiReply, processSend } from './reply.ts'
 import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
+import { checkTargets } from './target-checks.ts'
 import { sendRecoveredReplies, startTelegram } from './telegram.ts'
 import { testsAfterEdits } from './tests-after-edits.ts'
 import { cleanOldDeliveries, sendDelivery } from './webhooks.ts'
@@ -199,6 +200,8 @@ const whatsappCheck = setInterval(
   () => void checkWhatsAppHealth(db).catch((err) => log.error('[whatsapp-health]', err)),
   6 * 60 * 60_000,
 )
+// Targets that fell behind: the team hears once a day, to plan again.
+const targetCheck = setInterval(() => void checkTargets(db).catch((err) => log.error('[targets]', err)), 60 * 60_000)
 // A channel that usually gets messages and has gone silent (expired token, a stopped webhook): checked hourly.
 const quietCheck = setInterval(
   () => void checkQuietChannels(db).catch((err) => log.error('[quiet-channels]', err)),
@@ -240,6 +243,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     clearInterval(postStats)
     clearInterval(whatsappCheck)
     clearInterval(quietCheck)
+    clearInterval(targetCheck)
     // Replies already running (Telegram answers, routines) finish first; they may still need the queue.
     await stopAi()
     await boss.stop()

@@ -99,8 +99,13 @@ test('a target shows the plan the agent drafted', async ({ page }) => {
     const section = page.getByRole('region', { name: 'Plan' })
     await expect(section.getByText('1 · Past buyers come back')).toBeVisible()
     await expect(section.getByText('A Reel of the red set')).toBeVisible()
-    await expect(section.getByText('A draft: nothing goes out from here.')).toBeVisible()
+    await expect(section.getByText(/A draft: nothing goes out from here/)).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('target-plan.png') })
+    // A step goes to the assistant as a message the owner reads and sends.
+    await section.getByRole('link', { name: 'Start' }).first().click()
+    await expect(page.getByRole('textbox').first()).toHaveValue(
+      `Draft a broadcast for my target "${name}" (Past buyers come back): Dashain sarees to past saree buyers, with DASHAIN10`,
+    )
   } finally {
     await page.request.delete(`/api/targets/${made.id}`)
   }

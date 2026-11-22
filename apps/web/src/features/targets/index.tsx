@@ -166,6 +166,19 @@ function TargetDetail({ target: t, canSet }: { target: TargetItem; canSet: boole
   )
 }
 
+/** How a step is put to the assistant, which drafts it behind its usual approval card. */
+const STEP_ASK: Record<TargetStep['kind'], string> = {
+  broadcast: 'Draft a broadcast',
+  post: 'Draft a post',
+  code: 'Make a discount code',
+  routine: 'Set up a routine',
+  rule: 'Add a rule for the sales agent',
+}
+
+/** The message a step opens the assistant with; the owner reads it and sends it. */
+const stepDraft = (target: string, part: string, s: TargetStep) =>
+  `${STEP_ASK[s.kind]} for my target "${target}" (${part}): ${s.what}`.slice(0, 500)
+
 const STEP_KIND: Record<TargetStep['kind'], string> = {
   broadcast: 'Broadcast',
   post: 'Post',
@@ -218,7 +231,16 @@ function TargetPlanView({ target: t, canSet }: { target: TargetItem; canSet: boo
                 {part.steps.map((s) => (
                   <li key={`${s.kind}:${s.what}`} className="flex gap-3">
                     <span className="w-18 shrink-0 text-muted-foreground">{STEP_KIND[s.kind]}</span>
-                    <span className="text-foreground">{s.what}</span>
+                    <span className="flex-1 text-foreground">{s.what}</span>
+                    {canSet && running && (
+                      <Link
+                        to="/assistant"
+                        search={{ draft: stepDraft(t.name, part.title, s) }}
+                        className="shrink-0 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                      >
+                        Start
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -226,7 +248,11 @@ function TargetPlanView({ target: t, canSet }: { target: TargetItem; canSet: boo
           ))}
         </ol>
       )}
-      {t.plan && <p className="text-xs text-muted-foreground">A draft: nothing goes out from here.</p>}
+      {t.plan && (
+        <p className="text-xs text-muted-foreground">
+          A draft: nothing goes out from here. Start a step and the assistant drafts it for you to approve.
+        </p>
+      )}
     </section>
   )
 }
