@@ -23,9 +23,12 @@ export const judgeCommentMeanings: CommentJudge = async (comment, meanings) => {
         `m${i}`,
         {
           type: 'boolean' as const,
-          instructions: `Someone left \`comment\` on the shop’s social post. Is it a comment that ${m}?`,
+          instructions:
+            `Someone left \`comment\` on the shop’s social post. Read it as they meant it: any language, also one ` +
+            'written in English letters (romanized), slang, short forms like "pm" or "dm", and typos. A statement counts ' +
+            `as much as a question. Is it a comment that ${m}?`,
           criteria: {
-            true: `The comment clearly is one that ${m}, in any words, language or spelling.`,
+            true: `What they plainly want or ask is a comment that ${m}.`,
             false: 'It is about something else, or it only might be.',
           },
         },
