@@ -36,6 +36,7 @@ export const ruleBody = (r: CommentRule): CommentRuleBody => ({
   postCaption: r.postCaption,
   postImage: r.postImage,
   keywords: r.keywords,
+  meaning: r.meaning,
   replyMode: r.replyMode,
   route: r.route,
   message: r.message,
@@ -51,6 +52,7 @@ const blank: CommentRuleBody = {
   postCaption: null,
   postImage: null,
   keywords: ['price', 'pm', 'how much'],
+  meaning: 'ask the price or how to buy',
   replyMode: 'template',
   route: 'reply',
   message:
@@ -298,7 +300,7 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
             />
           </div>
           <FieldDescription className="flex flex-wrap items-center gap-1.5">
-            {values.keywords.length
+            {values.keywords.length || values.meaning
               ? 'Any of these words, anywhere in the comment.'
               : 'No words: every comment gets a DM.'}
             {SUGGESTED.filter((s) => !values.keywords.includes(s)).map((s) => (
@@ -313,6 +315,22 @@ function RuleForm({ rule, onDone }: { rule: CommentRule | null; onDone: () => vo
             ))}
           </FieldDescription>
         </Field>
+
+        <form.Field name="meaning">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="cr-meaning">Or comments that</FieldLabel>
+              <Input
+                id="cr-meaning"
+                value={field.state.value ?? ''}
+                onChange={(e) => field.handleChange(e.target.value || null)}
+                maxLength={200}
+                placeholder="ask the price or how to buy"
+              />
+              <FieldDescription>In any words or language, typos too.</FieldDescription>
+            </Field>
+          )}
+        </form.Field>
 
         <form.Field name="productId">
           {(field) => (

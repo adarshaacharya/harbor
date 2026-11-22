@@ -135,7 +135,9 @@ function RuleRow({ rule, canEdit, onEdit }: { rule: CommentRule; canEdit: boolea
         </span>
         <span className="truncate text-xs text-muted-foreground">
           {channelLabel(rule.channel)} ·{' '}
-          {rule.keywords.length ? rule.keywords.map((k) => `“${k}”`).join(', ') : 'any comment'}
+          {[...rule.keywords.map((k) => `“${k}”`), ...(rule.meaning ? [`comments that ${rule.meaning}`] : [])].join(
+            ', ',
+          ) || 'any comment'}
           {rule.postCaption ? ` · ${rule.postCaption}` : ''}
         </span>
         <span className="text-xs text-muted-foreground tabular-nums">

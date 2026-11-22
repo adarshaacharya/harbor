@@ -150,6 +150,7 @@ export async function pruneAiLogs() {
   if (!storage) return []
   return storage.prune({ maxRows: 50_000, pauseMs: 50 })
 }
+export { type CommentJudge, judgeCommentMeanings } from './comment-meanings.ts'
 export { onDailyUpkeep, onFrequentChecks } from './daily-upkeep.ts'
 export { MAX_DOCUMENT_BYTES, readDocument } from './documents.ts'
 export { ownUploadLink } from './owner-files.ts'

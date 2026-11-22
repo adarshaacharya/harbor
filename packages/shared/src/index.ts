@@ -2659,8 +2659,10 @@ export type CommentRule = {
   postId: string | null
   postCaption: string | null
   postImage: string | null
-  /** Lowercase words or phrases; empty = any comment. */
+  /** Lowercase words or phrases; empty (and no meaning) = any comment. */
   keywords: string[]
+  /** Comments it is for, in plain words, judged by the Decisions model as well as the words (Bik's comment types). */
+  meaning: string | null
   /** "template" fills {name} {product} {price} {stock}; "ai" lets the assistant write it. */
   replyMode: 'template' | 'ai'
   /** On a match: reply at once, ask a teammate first, or hand it to the team. */
@@ -2686,6 +2688,7 @@ export const commentRuleBody = z
     postCaption: z.string().max(300).nullable().optional(),
     postImage: z.url().max(2000).nullable().optional(),
     keywords: z.array(z.string().trim().toLowerCase().min(1).max(60)).max(30),
+    meaning: z.string().trim().max(200).nullable().optional(),
     replyMode: z.enum(['template', 'ai']),
     route: z.enum(COMMENT_ROUTES),
     message: z.string().trim().max(1000),

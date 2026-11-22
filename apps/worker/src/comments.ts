@@ -1,4 +1,4 @@
-import { type CommentContext, commentReply } from '@omni/ai'
+import { type CommentContext, type CommentJudge, commentReply, judgeCommentMeanings } from '@omni/ai'
 import { ChannelError, type InboundComment } from '@omni/channels'
 import {
   addChatLabels,
@@ -37,14 +37,21 @@ const REPEAT_MS = 24 * 60 * 60 * 1000
 
 type Rule = typeof commentRules.$inferSelect
 
-const matches = (rule: Rule, text: string) => {
-  if (rule.keywords.length === 0) return true
+const hasWord = (rule: Rule, text: string) => {
   const lower = text.toLowerCase()
   return rule.keywords.some((k) => lower.includes(k))
 }
 
-/** A post's own rules come before rules for every post; older rules before newer ones. */
-async function findRule(db: Db, c: InboundComment) {
+/**
+ * A post's own rules come before rules for every post; older rules before newer ones. A rule matches on one of its
+ * words, or when the comment is one it is for by meaning (one Decisions request for every rule that needs it); a
+ * rule with neither matches every comment. If the meaning check fails, only the words count.
+ */
+export async function findRule(
+  db: Db,
+  c: Pick<InboundComment, 'channel' | 'postId' | 'text'>,
+  judge: CommentJudge = judgeCommentMeanings,
+) {
   const rules = await db
     .select()
     .from(commentRules)
@@ -56,7 +63,22 @@ async function findRule(db: Db, c: InboundComment) {
       ),
     )
     .orderBy(sql`${commentRules.postId} is null`, asc(commentRules.createdAt))
-  return rules.find((r) => matches(r, c.text))
+  const ask = rules.filter((r) => r.meaning && !hasWord(r, c.text))
+  const fits = new Set<string>()
+  if (ask.length) {
+    try {
+      const answers = await judge(
+        c.text,
+        ask.map((r) => r.meaning as string),
+      )
+      ask.forEach((r, i) => {
+        if (answers[i]) fits.add(r.id)
+      })
+    } catch (err) {
+      log.warn('[comments] meaning check failed; matching words only', err)
+    }
+  }
+  return rules.find((r) => (!r.keywords.length && !r.meaning) || hasWord(r, c.text) || fits.has(r.id))
 }
 
 async function productFacts(db: Db, productId: string | null) {

@@ -1045,6 +1045,8 @@ export const commentRules = pgTable('comment_rules', {
   postCaption: text('post_caption'),
   postImage: text('post_image'),
   keywords: text('keywords').array().notNull().default(sql`'{}'::text[]`),
+  /** Comments it is for, in the owner's words ("asks the price or how to buy"), judged by the Decisions model. */
+  meaning: text('meaning'),
   replyMode: text('reply_mode').$type<'template' | 'ai'>().notNull().default('template'),
   /** What happens on a match: reply at once, ask a teammate first (an ask on Today), or hand it to the team. */
   route: text('route').$type<CommentRoute>().notNull().default('reply'),
