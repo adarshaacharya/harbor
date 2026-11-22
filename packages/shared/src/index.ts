@@ -1742,6 +1742,16 @@ export type OrderEvent = {
 /** `partial`: some of it is paid, usually an advance before cash on delivery; the rest is due. */
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
 
+/** Delivery details the AI can mark as guessed or unclear when it places an order. */
+export const ORDER_FIELDS = ['customerName', 'phone', 'address', 'city'] as const
+export type OrderField = (typeof ORDER_FIELDS)[number]
+export const ORDER_FIELD_LABELS: Record<OrderField, string> = {
+  customerName: 'name',
+  phone: 'phone number',
+  address: 'address',
+  city: 'city',
+}
+
 export type OrderView = {
   id: string
   number: number
@@ -1783,6 +1793,8 @@ export type OrderView = {
   cancelledAt: string | null
   /** The customer confirmed the delivery details in chat. */
   customerConfirmedAt: string | null
+  /** Details the AI guessed or the customer wrote unclearly (Fcomation's field confidence): the team checks them. */
+  unsure: OrderField[]
   /** The customer got it. */
   deliveredAt: string | null
   /** It came back undelivered, and why (refused, not reachable, wrong address). */

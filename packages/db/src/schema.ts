@@ -47,6 +47,7 @@ import type {
   MessageChecks,
   ModelPrice,
   OnboardingState,
+  OrderField,
   PaymentMethodKind,
   PhotoProviderId,
   PostChannel,
@@ -529,6 +530,8 @@ export const orders = pgTable(
      */
     askAdvance: boolean('ask_advance').notNull().default(false),
     notes: text('notes'),
+    /** Delivery details the AI marked as guessed or unclear when it placed the order; the team checks them. */
+    unsureFields: text('unsure_fields').array().$type<OrderField[]>().notNull().default(sql`'{}'::text[]`),
     createdBy: senderTypeEnum('created_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     confirmedByUserId: text('confirmed_by_user_id'),

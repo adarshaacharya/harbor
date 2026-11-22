@@ -67,6 +67,7 @@ import {
   formatMoney,
   type HandoverKind,
   MAX_MESSAGE_IMAGES,
+  ORDER_FIELDS,
   type ProductCard,
   phoneProblem,
 } from '@omni/shared'
@@ -440,6 +441,14 @@ export const placeOrderTool = createTool({
         'true if they pay when it arrives (cash on delivery, in any words), false if they pay first; leave out if not said',
       ),
     notes: z.string().max(500).optional().describe('Anything the team should know, e.g. "gift wrap"'),
+    unsure: z
+      .array(z.enum(ORDER_FIELDS))
+      .max(ORDER_FIELDS.length)
+      .optional()
+      .describe(
+        'Details you had to guess or the customer wrote unclearly (a landmark instead of an address, a short ' +
+          'number); the team checks them before sending. Leave out what the customer gave clearly',
+      ),
     deliveryFee: z
       .number()
       .min(0)
@@ -497,7 +506,15 @@ export const placeOrderTool = createTool({
       }
       const settles = returnId ? await exchangeReturn(db, contactId, returnId) : null
       if (returnId && !settles) return { ok: false, error: 'That return can’t be exchanged now; ask the team.' }
-      const order = await placeOrder(db, { ...orderInput, delivery, contactId, conversationId, createdBy: 'ai' })
+      // Always sent, so a resent order with clear details clears the earlier marks.
+      const order = await placeOrder(db, {
+        ...orderInput,
+        unsure: [...new Set(orderInput.unsure ?? [])],
+        delivery,
+        contactId,
+        conversationId,
+        createdBy: 'ai',
+      })
       if (settles) await creditExchange(db, settles, order)
       await addLabel(conversationId, 'order')
       await logAiActivity(db, {

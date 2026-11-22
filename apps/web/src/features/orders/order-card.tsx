@@ -11,6 +11,7 @@ import { itemsText, lineName, orderCustomer, orderStage, paymentInfo } from './o
 import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
 import { TrackingLine } from './tracking'
+import { UnsureDetails } from './unsure-details'
 
 const createdByLabel = { ai: 'AI', user: 'a teammate', contact: 'the customer', system: 'the system' } as const
 
@@ -79,6 +80,7 @@ export function OrderCard({
                   {order.phone && ` · ${order.phone}`}
                 </span>
               )}
+              <UnsureDetails order={order} />
             </Detail>
             <Detail label="Payment">
               <PaymentLine order={order} />

@@ -14,6 +14,7 @@ import { DeliveryOutcome } from './outcome'
 import { PaymentLine } from './payment-line'
 import { StatusPill } from './status-pill'
 import { TrackingLine } from './tracking'
+import { UnsureDetails } from './unsure-details'
 
 const LOW_AFTER = 2
 
@@ -234,6 +235,7 @@ export function OrderDetail({
             <span className="text-pretty">
               {order.address ?? <span className="text-muted-foreground">No address yet</span>}
               {order.city && order.address && !order.address.includes(order.city) && `, ${order.city}`}
+              <UnsureDetails order={order} />
             </span>
             <Banknote className="mt-0.5 size-3.5 text-muted-foreground" />
             <PaymentLine order={order} />

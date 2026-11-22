@@ -168,6 +168,7 @@ await inShop(shopId, async () => {
     total: number,
     status: 'pending' | 'confirmed' | 'fulfilled',
     at: Date,
+    details: Partial<typeof orders.$inferInsert> = {},
   ) => {
     const [o] = await db
       .insert(orders)
@@ -182,6 +183,7 @@ await inShop(shopId, async () => {
         status,
         createdBy: 'ai',
         createdAt: at,
+        ...details,
       })
       .returning({ id: orders.id, number: orders.number })
     await db.insert(orderEvents).values({ orderId: o?.id as string, kind: 'placed', actorType: 'ai', createdAt: at })
@@ -240,7 +242,11 @@ await inShop(shopId, async () => {
     { who: 'customer', text: 'Sent the money, here is the Khalti slip', at: ago(180) },
     { who: 'ai', text: 'Thanks Ram, it matches your order. Your parcel goes out tomorrow.', at: ago(178) },
   ])
-  const ramOrder = await order(ram, 'Ram Thapa', 3100, 'confirmed', ago(200))
+  // Given as a landmark, so the AI marked the address for the team to check.
+  const ramOrder = await order(ram, 'Ram Thapa', 3100, 'confirmed', ago(200), {
+    address: 'Near the big peepal tree, Lalitpur',
+    unsureFields: ['address'],
+  })
   await db.insert(approvals).values({
     kind: 'payment_check',
     conversationId: ram.conversationId,

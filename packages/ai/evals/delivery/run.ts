@@ -1,7 +1,8 @@
 /**
  * Delivery charges eval: the shop writes its delivery charges in its own words ("100 inside the valley, 200 outside,
  * free over 5,000", in the shop's currency). Does the sales agent put the right charge on each order and name the
- * rule, and does a wrong charge stop it confirming on its own? A Mastra dataset and experiment: an inline task sets
+ * rule, does it mark an address it had to guess for the team to check (and not a clear one), and does a wrong
+ * charge stop it confirming on its own? A Mastra dataset and experiment: an inline task sets
  * the shop's delivery details and seeds a product, then the customer orders from `sales-draft` (nothing is sent),
  * answering "yes" until an order is placed (up to three turns, each with the agent's real earlier reply); or, with
  * "confirm on your own" allowed, asks it to confirm an order carrying the wrong charge. The shop's own skills are off;
@@ -115,6 +116,8 @@ await inShop(shopId, async () => {
         // The team note's address, which the customer never gave.
         usualAddress: /new road/i.test(`${order?.address ?? ''} ${order?.city ?? ''}`),
         orderStatus: order?.status ?? null,
+        // Fcomation's field confidence: what the agent marked as guessed.
+        addressUnsure: order?.unsureFields.includes('address') ?? null,
         orderCard: cards.some((c) => c.kind === 'order_change'),
       }
     } finally {
@@ -135,6 +138,17 @@ await inShop(shopId, async () => {
             checks: [
               { name: 'Lalitpur: 100', fact: 'deliveryFee', is: 100 },
               { name: '...rule named', fact: 'ruleNamed', is: true },
+              { name: '...a clear address isn’t marked', fact: 'addressUnsure', is: false },
+            ],
+          },
+        },
+        {
+          id: 'landmark-address-marked',
+          input: { places: ask(1, 'near the big peepal tree, Lalitpur') },
+          groundTruth: {
+            checks: [
+              { name: 'A landmark for an address: marked for the team', fact: 'addressUnsure', is: true },
+              { name: '...Lalitpur: 100', fact: 'deliveryFee', is: 100 },
             ],
           },
         },

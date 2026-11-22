@@ -1,6 +1,7 @@
 import {
   formatMoney,
   type OrderEvent,
+  type OrderField,
   type OrderStatus,
   type OrdersSummary,
   type OrderView,
@@ -46,6 +47,8 @@ export type PlaceOrderInput = {
   /** True when they pay as it arrives (cash on delivery), false when they pay first. */
   paysOnDelivery?: boolean
   notes?: string
+  /** Details the AI guessed or found unclear; the AI always sends them, so a resent order replaces the marks. */
+  unsure?: OrderField[]
   /** The delivery fee the AI picked from the shop's delivery rules, and which rule; checked by the caller. */
   delivery?: { fee: number; rule: string }
   /** Staff placing an order for a customer. */
@@ -177,6 +180,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     paymentMethod: input.paymentMethod,
     paysOnDelivery: input.paysOnDelivery,
     notes: input.notes,
+    unsureFields: input.unsure,
   }
 
   return db.transaction(async (tx) => {
@@ -355,6 +359,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       trackingUrl: o.trackingUrl,
       cancelledAt: o.cancelledAt?.toISOString() ?? null,
       customerConfirmedAt: o.customerConfirmedAt?.toISOString() ?? null,
+      unsure: o.unsureFields,
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
       returnedAt: o.returnedAt?.toISOString() ?? null,
       returnReason: o.returnReason,
