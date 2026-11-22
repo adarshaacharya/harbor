@@ -156,7 +156,59 @@ const createSkill = createTool({
   },
 })
 
-export const architectTools = { setDetails, writeInstructions, setTools, attachSkill, createSkill }
+const setNeverRules = createTool({
+  id: 'set-never-rules',
+  description:
+    'For an agent that talks to customers: what it must never say or do, each a short rule in the owner’s words ' +
+    '("Promise when a refund lands", "Say a refund is done"). They replace the current list, and every reply is ' +
+    'checked against them before it is sent. Add the ones the owner asked for and the obvious risks of its job.',
+  inputSchema: z.object({ rules: z.array(z.string().trim().min(3).max(200)).max(20) }),
+  execute: async ({ rules }, context): Promise<Change> => {
+    const row = await draft(context.requestContext)
+    if (!row) return NOT_BUILDING
+    if (row.kind !== 'customer') return { ok: false, error: 'Never rules are for agents that talk to customers.' }
+    await saveAgent(getDb(), row.key, { neverRules: [...new Set(rules)] })
+    return { ok: true, did: 'Never rules', value: rules.join('; ') || 'none' }
+  },
+})
+
+/** Skills the owner may want: shown as Add / Dismiss, attached only when they say so (Copilot Studio's suggestions). */
+const suggestSkills = createTool({
+  id: 'suggest-skills',
+  description:
+    'Suggest up to 3 of the shop’s existing skills (exact names) that would help this agent but that you are not ' +
+    'sure the owner wants; each with why in a few words. The owner adds or dismisses them.',
+  inputSchema: z.object({
+    skills: z
+      .array(z.object({ name: z.string().trim().min(1).max(120), why: z.string().trim().min(3).max(120) }))
+      .max(3),
+  }),
+  execute: async ({ skills }, context) => {
+    const row = await draft(context.requestContext)
+    if (!row) return NOT_BUILDING
+    const known = await shopSkills()
+    const found = skills.flatMap((s) => {
+      const hit = known.find((k) => k.name.toLowerCase() === s.name.toLowerCase() && !k.agents.includes(row.key))
+      return hit ? [{ name: hit.name, why: s.why }] : []
+    })
+    return {
+      ok: true as const,
+      did: 'Suggested skills',
+      value: found.map((f) => f.name).join(', ') || 'none',
+      suggestions: found,
+    }
+  },
+})
+
+export const architectTools = {
+  setDetails,
+  writeInstructions,
+  setTools,
+  setNeverRules,
+  attachSkill,
+  createSkill,
+  suggestSkills,
+}
 
 /** The draft as the Architect sees it each turn, field by field, so it only sets what is missing or asked for. */
 export async function draftSnapshot(row: AgentRow) {
@@ -173,6 +225,7 @@ export async function draftSnapshot(row: AgentRow) {
     `Instructions: ${row.instructions ? `\n${row.instructions}` : '(not set)'}`,
     ...(customer
       ? [
+          `Never rules: ${row.neverRules.join('; ') || 'none'}`,
           `Tool groups: ${row.toolGroups.join(', ') || 'none'}`,
           'Tool groups it can have:',
           ...CUSTOMER_TOOL_GROUPS.map((g) => `- ${g.id}: ${g.label} (${g.detail})`),
@@ -190,11 +243,45 @@ const RULES = [
   'You are the Agent Architect: you build one AI agent for a small shop from what the owner describes, by calling your tools. The owner is not technical: plain words, short.',
   'Build the whole agent in one go: details, then instructions, then tools (customer agents), then skills. Don’t ask questions first; ask one short question only when something you must know is missing and can’t be sensibly assumed.',
   'Set only what is missing or what the owner asked to change: the draft below is the current state, including the owner’s own edits.',
-  'Reuse the shop’s skills where one fits (attach-skill); write a new one only for a procedure none covers.',
+  'Reuse the shop’s skills where one fits (attach-skill); write a new one only for a procedure none covers. Skills that might help but you aren’t sure of: suggest-skills, so the owner chooses.',
+  'For an agent that talks to customers, set its Never rules: what the owner said it must never do, plus the obvious risks of its job.',
+  'When the build is done (or after a big change), ask the reviewer to check it, and fix what it finds that you can.',
   'Give the fewest tools the job needs. Never promise money powers: refunds and payments always wait for the owner.',
   'You can’t put the agent live: say it starts as a draft they can try first.',
   'Finish with two or three short lines: what you built, and one thing they may want to change. No tool names.',
 ]
+
+/**
+ * The Reviewer: a second look at the draft, as Intercom's writing assistant does, for instructions that disagree
+ * with each other, with the attached skills or with the Never rules, or that are vague. It only reads; the Architect
+ * fixes what it finds.
+ */
+const reviewerAgent = new Agent({
+  id: 'agent-reviewer',
+  durable: false,
+  name: 'Reviewer',
+  description:
+    'Reviews the agent being built: finds instructions that contradict each other, the attached skills or the Never rules, steps that are vague, and gaps for its job. Returns a short list.',
+  instructions: async ({ requestContext }) => {
+    const row = await draft(requestContext)
+    if (!row) return 'There is no draft to review: say so.'
+    const db = getDb()
+    const attached = (await shopSkills()).filter((s) => s.agents.includes(row.key))
+    const steps = attached.length
+      ? await db
+          .select({ name: playbooks.name, instructions: playbooks.instructions })
+          .from(playbooks)
+          .where(sql`${row.key} = any(${playbooks.agents})`)
+      : []
+    return [
+      'Review this AI agent for a small shop before the owner tries it. Find only real problems: instructions that contradict each other, an attached skill or a Never rule; steps too vague to follow; something its job clearly needs that is missing. Each in one line, most important first, at most 4. If it is fine, say "Looks good".',
+      await draftSnapshot(row),
+      ...steps.map((s) => `<skill name="${s.name}">\n${s.instructions}\n</skill>`),
+    ].join('\n\n')
+  },
+  model: async () => resolveModel(await getAiSettingsCached(getDb())),
+  defaultOptions: { maxSteps: 1 },
+})
 
 export const architectAgent = new Agent({
   id: 'agent-architect',
@@ -211,7 +298,8 @@ export const architectAgent = new Agent({
   },
   model: async () => resolveModel(await getAiSettingsCached(getDb())),
   tools: architectTools,
-  defaultOptions: { maxSteps: 12 },
+  agents: { reviewer: reviewerAgent },
+  defaultOptions: { maxSteps: 14 },
 })
 
 /** For the route: the agent may be built here (one the owner made). */

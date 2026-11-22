@@ -303,6 +303,79 @@ function LimitEditor({ agent, close }: { agent: AgentSummary; close: () => void 
   )
 }
 
+/**
+ * What a customer agent must never say or do, one rule a line. Every reply is checked against them before it is
+ * sent (the reply guard), so they hold even when its instructions don't.
+ */
+export function NeverRules({ agent }: { agent: AgentSummary }) {
+  const canEdit = useAbility().can('update', 'Workspace')
+  const [rules, setRules] = useState(agent.neverRules)
+  const [next, setNext] = useState('')
+  const { saving, save } = useSave(agent)
+  const dirty = rules.join('\n') !== agent.neverRules.join('\n')
+  const add = () => {
+    const rule = next.trim()
+    if (rule.length < 3 || rules.includes(rule) || rules.length >= 20) return
+    setRules([...rules, rule])
+    setNext('')
+  }
+  return (
+    <section aria-label="Never" className="flex max-w-3xl flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h3 className="font-semibold text-foreground">Never</h3>
+        <p className="text-muted-foreground">Checked in every reply before it is sent.</p>
+      </div>
+      {rules.length > 0 && (
+        <ul className="flex flex-col overflow-hidden rounded-xl border">
+          {rules.map((rule) => (
+            <li key={rule} className="flex items-center gap-3 border-b px-3 py-2 last:border-b-0">
+              <span className="min-w-0 flex-1">{rule}</span>
+              {canEdit && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  aria-label={`Remove ${rule}`}
+                  onClick={() => setRules(rules.filter((r) => r !== rule))}
+                >
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            add()
+          }}
+        >
+          <Input
+            aria-label="New rule"
+            value={next}
+            maxLength={200}
+            onChange={(e) => setNext(e.target.value)}
+            placeholder="e.g. Promise when a refund lands"
+          />
+          <Button type="submit" variant="outline" disabled={next.trim().length < 3}>
+            Add
+          </Button>
+        </form>
+      )}
+      {canEdit && (
+        <SaveRow
+          dirty={dirty}
+          saving={saving}
+          onDiscard={() => setRules(agent.neverRules)}
+          onSave={() => void save({ neverRules: rules })}
+        />
+      )}
+    </section>
+  )
+}
+
 /** Name and job of an agent the owner made, edited from its name in the side panel. */
 export function IdentityEditor({ agent, close }: { agent: AgentSummary; close: () => void }) {
   const [name, setName] = useState(agent.name)

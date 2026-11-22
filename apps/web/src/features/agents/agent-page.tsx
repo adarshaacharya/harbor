@@ -51,6 +51,7 @@ import {
   IdentityEditor,
   LimitValue,
   ModelValue,
+  NeverRules,
 } from './settings'
 import { Testers } from './testers'
 import { CustomerTools, SalesTools, TeamTools } from './tools'
@@ -397,6 +398,9 @@ function AgentTabs({ id }: { id: AgentId }) {
         {current === 'instructions' && agent && (
           <div className="flex flex-col gap-8">
             {id === 'sales' ? <Personality /> : <AgentInstructions key={agent.instructions} agent={agent} />}
+            {agent.kind === 'customer' && !agent.builtIn && (
+              <NeverRules key={agent.neverRules.join('|')} agent={agent} />
+            )}
             <BuiltInInstructions agent={agent} />
             <InstructionsHistory id={id} />
           </div>

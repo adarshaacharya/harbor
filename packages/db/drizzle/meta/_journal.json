@@ -1380,6 +1380,13 @@
       "when": 1795369749802,
       "tag": "0196_bouncy_killmonger",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1795370449770,
+      "tag": "0197_typical_omega_flight",
+      "breakpoints": true
     }
   ]
 }

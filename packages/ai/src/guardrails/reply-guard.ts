@@ -1,5 +1,13 @@
 import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
-import { type Db, getAiSettingsCached, getDb, getPermissions, knowledgeForPrompt, logAiActivity } from '@omni/db'
+import {
+  type Db,
+  getAgentCached,
+  getAiSettingsCached,
+  getDb,
+  getPermissions,
+  knowledgeForPrompt,
+  logAiActivity,
+} from '@omni/db'
 import type { TrialChange } from '../playbooks.ts'
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'
@@ -99,7 +107,15 @@ const rulesOf = (ctx: ShopContext) => ({ discounts: ctx.rules.discounts, never_p
  */
 export async function replyCheckState(
   db: Db,
-  reply: { text: string; facts: string[]; approved: string[]; customer: string; trial?: TrialChange },
+  reply: {
+    text: string
+    facts: string[]
+    approved: string[]
+    customer: string
+    trial?: TrialChange
+    /** The speaking agent's own Never rules, checked with the shop's. */
+    agentNever?: string[]
+  },
 ) {
   // The shop's own policies (delivery, payment, returns…) are facts the reply may quote, fees included.
   const shop = await getShopContext(db)
@@ -108,7 +124,10 @@ export async function replyCheckState(
   // suggestion being tried ("Try it", test chats) counts as well, in place of what it changes.
   const knowledge = await knowledgeForPrompt(db, reply.trial?.kind === 'knowledge' ? reply.trial.replaces : undefined)
   const state = {
-    shop_rules: rulesOf(shop),
+    shop_rules: {
+      ...rulesOf(shop),
+      never_promise: [...shop.rules.neverPromise, ...(reply.agentNever ?? [])],
+    },
     shop_facts: {
       ...detailsByKey(shop),
       ...(knowledge.inline ? { knowledge: knowledge.inline } : {}),
@@ -186,12 +205,19 @@ export class ReplyGuard implements Processor {
     const { guardrails: g } = await getPermissions(db)
     const conversationId = requestContext?.get('conversationId') as string | undefined
     const { facts, approved } = toolFacts(steps ?? [])
+    // An agent the owner made answers within its own Never rules too.
+    const speaking = requestContext?.get('agentKey') as string | undefined
+    const agentNever =
+      speaking && speaking !== 'sales'
+        ? ((await getAgentCached(db, speaking).catch(() => undefined))?.neverRules ?? [])
+        : []
     const { shop, state } = await replyCheckState(db, {
       text,
       facts,
       approved,
       customer: lastCustomerText(messages),
       trial: requestContext?.get('trial') as TrialChange | undefined,
+      agentNever,
     })
     const problems: string[] = []
     const rules: (keyof typeof STOPPED)[] = []
@@ -207,7 +233,11 @@ export class ReplyGuard implements Processor {
       )
     }
 
-    const checks = [...(g.prices ? (['price'] as const) : []), ...(g.promises ? (['promise'] as const) : [])]
+    // An agent's own Never rules are always checked, whatever the shop's promise check is set to.
+    const checks = [
+      ...(g.prices ? (['price'] as const) : []),
+      ...(g.promises || agentNever.length ? (['promise'] as const) : []),
+    ]
     const flagged = await checkReply(db, state, checks)
     if (flagged.price) {
       rules.push('price')
@@ -219,7 +249,9 @@ export class ReplyGuard implements Processor {
       rules.push('promise')
       problems.push(
         `The reply may promise something the shop doesn't offer. Shop rules: ${shop.rules.discounts}` +
-          (shop.rules.neverPromise.length ? ` Never say or promise: ${shop.rules.neverPromise.join('; ')}.` : '') +
+          ([...shop.rules.neverPromise, ...agentNever].length
+            ? ` Never say or promise: ${[...shop.rules.neverPromise, ...agentNever].join('; ')}.`
+            : '') +
           ' Only say what the tools and these rules support; otherwise offer to check with the team.',
       )
     }

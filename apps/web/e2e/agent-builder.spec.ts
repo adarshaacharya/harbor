@@ -8,6 +8,9 @@ import { expect, test } from '@playwright/test'
 const sse = (chunks: object[]) => `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('')}data: [DONE]\n\n`
 
 test('an agent is described, then built by chatting', async ({ page }) => {
+  const skills = (await page.request.get('/api/playbooks').then((r) => r.json())) as { name: string }[]
+  const skill = skills[0]?.name
+  if (!skill) throw new Error('The sample data needs a skill')
   let asked: string | undefined
   await page.route('**/api/ai/architect/*/stream', async (route) => {
     const body = route.request().postDataJSON() as { messages: { parts: { type: string; text?: string }[] }[] }
@@ -29,6 +32,23 @@ test('an agent is described, then built by chatting', async ({ page }) => {
           type: 'tool-output-available',
           toolCallId: 't2',
           output: { ok: true, did: 'Turned on tools', value: 'Look up orders, Returns' },
+        },
+        { type: 'tool-input-available', toolCallId: 't3', toolName: 'suggestSkills', input: {} },
+        {
+          type: 'tool-output-available',
+          toolCallId: 't3',
+          output: {
+            ok: true,
+            did: 'Suggested skills',
+            value: skill,
+            suggestions: [{ name: skill, why: 'fits this job' }],
+          },
+        },
+        { type: 'tool-input-available', toolCallId: 't4', toolName: 'agent-reviewer', input: { prompt: 'Review it' } },
+        {
+          type: 'tool-output-available',
+          toolCallId: 't4',
+          output: { text: 'Step 3 and the return skill disagree on store credit.' },
         },
         { type: 'finish-step' },
         { type: 'start-step' },
@@ -58,12 +78,44 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   await expect(chat.getByText('Look up orders, Returns')).toBeVisible()
   await expect(chat.getByText(/Returns helper is ready as a draft/)).toBeVisible()
   expect(asked).toMatch(/Handle returns and exchanges/)
+  // The Reviewer's second look, and a suggested skill the owner adds.
+  await expect(chat.getByText('Step 3 and the return skill disagree on store credit.')).toBeVisible()
+  await chat.getByRole('button', { name: 'Add' }).click()
+  await expect(chat.getByText('Added')).toBeVisible()
   // The agent's own editors, beside the chat.
   const agent = page.getByRole('region', { name: 'The agent' })
   await agent.getByRole('tab', { name: 'Instructions' }).click()
   await expect(agent.getByText('When it steps in')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('agent-builder.png') })
 
+  // Never rules, checked in every reply: added and saved by hand.
+  await agent.getByRole('tab', { name: 'Never' }).click()
+  await agent.getByLabel('New rule').fill('Promise when a refund lands')
+  await agent.getByRole('button', { name: 'Add' }).click()
+  await agent.getByRole('button', { name: 'Save' }).click()
   const key = new URL(page.url()).pathname.split('/')[2]
+  await expect
+    .poll(
+      async () =>
+        ((await page.request.get('/api/agents').then((r) => r.json())) as { id: string; neverRules: string[] }[]).find(
+          (a) => a.id === key,
+        )?.neverRules,
+    )
+    .toEqual(['Promise when a refund lands'])
+  // The suggested skill went back to how it was, without this agent.
+  const added = (await page.request.get('/api/playbooks').then((r) => r.json())) as {
+    id: string
+    name: string
+    trigger: string
+    instructions: string
+    enabled: boolean
+    agents: string[]
+    checks: unknown[]
+  }[]
+  const s1 = added.find((p) => p.name === skill)
+  if (s1)
+    await page.request.put(`/api/playbooks/${s1.id}`, {
+      data: { ...s1, agents: s1.agents.filter((a) => a !== key), id: undefined },
+    })
   await page.request.delete(`/api/agents/${key}`)
 })

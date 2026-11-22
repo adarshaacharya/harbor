@@ -255,6 +255,7 @@ export function agentRoutes({ db }: { db: Db }) {
         builtIn: r.builtIn,
         instructions: r.instructions,
         topics: r.topics,
+        neverRules: r.neverRules,
         status: r.status,
         toolGroups: r.toolGroups,
         testers: r.testers.map((id) => ({ id, name: testerNames.get(id) ?? null })),
@@ -478,7 +479,7 @@ export function agentRoutes({ db }: { db: Db }) {
     const id = c.req.param('id') as AgentId
     const row = (await getAgents(db)).find((a) => a.key === id)
     if (!row) return c.notFound()
-    const { monthlyLimitUsd, model, cheapModel, name, job, topics, status, toolGroups, testers, ...rest } =
+    const { monthlyLimitUsd, model, cheapModel, name, job, topics, neverRules, status, toolGroups, testers, ...rest } =
       c.req.valid('json')
     // Topics, going live and tool groups belong to the customer agents the owner made.
     const customer = row.kind === 'customer' && !row.builtIn
@@ -488,6 +489,7 @@ export function agentRoutes({ db }: { db: Db }) {
       ...(customer
         ? {
             ...(topics !== undefined ? { topics } : {}),
+            ...(neverRules ? { neverRules: [...new Set(neverRules)] } : {}),
             ...(status ? { status } : {}),
             ...(toolGroups ? { toolGroups: [...new Set(toolGroups)] } : {}),
             ...(testers ? { testers: [...new Set(testers)] } : {}),

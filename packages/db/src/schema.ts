@@ -818,6 +818,11 @@ export const agents = pgTable(
      * Decisions model routes a chat to the live agent whose words fit the customer's message.
      */
     topics: text('topics').notNull().default(''),
+    /**
+     * Customer agents: what it must never say or do, in the owner's words ("Promise when a refund lands"). The reply
+     * guard checks every reply against them before it is sent; instructions alone can leak.
+     */
+    neverRules: text('never_rules').array().notNull().default(sql`'{}'::text[]`),
     /** A draft agent takes no chats but its testers'; a live one takes everyone's. */
     status: text('status').$type<'draft' | 'live'>().notNull().default('live'),
     /** Customers (contacts.id) a draft customer agent answers, so the owner can try it on real chats first. */

@@ -232,6 +232,8 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
         'If the customer asks about something else, still help as well as you can.',
         agent.instructions.trim() &&
           `Instructions from the shop owner for this job (follow them over the ones above):\n${agent.instructions.trim()}`,
+        agent.neverRules.length > 0 &&
+          `Never, in this job (every reply is checked for these before it is sent):\n${agent.neverRules.map((r) => `- ${r}`).join('\n')}`,
       ]
         .filter(Boolean)
         .join('\n'),

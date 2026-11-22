@@ -208,6 +208,7 @@ export async function saveAgent(
       | 'cheapModel'
       | 'monthlyLimit'
       | 'topics'
+      | 'neverRules'
       | 'status'
       | 'toolGroups'
       | 'testers'

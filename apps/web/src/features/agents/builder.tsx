@@ -26,10 +26,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { agentTransport, isToolPart, messageText } from '@/features/assistant/chat-parts'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useMountEffect } from '@/hooks/use-mount-effect'
-import { agentsQuery, builderChatQuery, playbooksQuery, startAgentBuild } from '@/lib/api'
+import { agentsQuery, builderChatQuery, playbooksQuery, savePlaybook, startAgentBuild } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { NewAgentForm } from './new-agent'
-import { AgentInstructions, GoLiveButton, IdentityEditor } from './settings'
+import { AgentInstructions, GoLiveButton, IdentityEditor, NeverRules } from './settings'
 import { CustomerTools, TeamTools } from './tools'
 
 type Kind = 'customer' | 'owner'
@@ -210,16 +210,31 @@ export function AgentBuilderPage({ agentKey, prompt }: { agentKey: string; promp
   )
 }
 
-/** One change the Architect made, as its tool reported it. */
-type Change = { ok: true; did: string; value: string } | { ok: false; error: string }
+/** One change the Architect made, as its tool reported it; suggestions wait for the owner's Add or Dismiss. */
+type Change =
+  | { ok: true; did: string; value: string; suggestions?: { name: string; why: string }[] }
+  | { ok: false; error: string }
 
-function ChangeRows({ message, running }: { message: UIMessage; running: boolean }) {
+function ChangeRows({ message, running, agentKey }: { message: UIMessage; running: boolean; agentKey: string }) {
   const rows = message.parts.filter(isToolPart)
   if (!rows.length) return null
   return (
     <ul className="flex flex-col gap-1 text-xs">
       {rows.map((p) => {
+        // The Reviewer, a subagent (Mastra names its tool agent-<name>): what it found, in its words.
+        if (p.type === 'tool-agent-reviewer') {
+          const found = String((p as { output?: { text?: string } }).output?.text ?? '').trim()
+          return (
+            <li key={p.toolCallId} className="flex flex-col gap-1 rounded-lg border bg-background px-2.5 py-2">
+              <span className="font-medium text-foreground">Reviewer</span>
+              <span className="whitespace-pre-wrap text-muted-foreground">{found || (running ? 'Checking…' : '')}</span>
+            </li>
+          )
+        }
         const out = (p as { output?: Change }).output
+        if (out?.ok && out.suggestions?.length) {
+          return <Suggestions key={p.toolCallId} agentKey={agentKey} suggestions={out.suggestions} />
+        }
         const done = p.state === 'output-available' && out
         return (
           <li key={p.toolCallId} className="flex items-baseline gap-2 text-muted-foreground">
@@ -296,7 +311,9 @@ function BuilderChat({ agentKey, initial, prompt }: { agentKey: string; initial:
                     <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={user}>
                       <Message align={user ? 'end' : 'start'}>
                         <MessageContent className="gap-2">
-                          {!user && <ChangeRows message={message} running={busy && message === last} />}
+                          {!user && (
+                            <ChangeRows message={message} running={busy && message === last} agentKey={agentKey} />
+                          )}
                           {reply && (
                             <Bubble align={user ? 'end' : 'start'} variant={user ? 'muted' : 'ghost'}>
                               <BubbleContent className="whitespace-pre-wrap">{reply}</BubbleContent>
@@ -360,9 +377,63 @@ function BuilderChat({ agentKey, initial, prompt }: { agentKey: string; initial:
   )
 }
 
+/** Skills the Architect thinks may help: attached only when the owner adds them. */
+function Suggestions({ agentKey, suggestions }: { agentKey: string; suggestions: { name: string; why: string }[] }) {
+  const queryClient = useQueryClient()
+  const { data: playbooks = [] } = useQuery(playbooksQuery)
+  const [dismissed, setDismissed] = useState<string[]>([])
+  const add = useMutation({
+    mutationFn: async (name: string) => {
+      const p = playbooks.find((x) => x.name === name)
+      if (!p) throw new Error('That skill is gone')
+      const { id, name: n, trigger, instructions, enabled, agents, checks } = p
+      return savePlaybook(
+        { name: n, trigger, instructions, enabled, checks, agents: [...new Set([...agents, agentKey])] },
+        id,
+      )
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey }),
+    onError: (err) => toast.error(err.message),
+  })
+  const shown = suggestions.filter((s) => !dismissed.includes(s.name))
+  if (!shown.length) return null
+  return (
+    <li className="flex flex-col gap-1.5">
+      <span className="text-muted-foreground">Skills that may help:</span>
+      {shown.map((s) => {
+        const attached = playbooks.find((p) => p.name === s.name)?.agents.includes(agentKey)
+        return (
+          <div
+            key={s.name}
+            className="flex items-center gap-2 rounded-lg border border-dashed bg-background px-2.5 py-1.5"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="font-medium text-foreground">{s.name}</span>
+              <span className="text-muted-foreground"> · {s.why}</span>
+            </span>
+            {attached ? (
+              <span className="text-muted-foreground">Added</span>
+            ) : (
+              <>
+                <Button size="xs" variant="outline" disabled={add.isPending} onClick={() => add.mutate(s.name)}>
+                  Add
+                </Button>
+                <Button size="xs" variant="ghost" onClick={() => setDismissed([...dismissed, s.name])}>
+                  Dismiss
+                </Button>
+              </>
+            )}
+          </div>
+        )
+      })}
+    </li>
+  )
+}
+
 const TABS = [
   { id: 'details', label: 'Details' },
   { id: 'instructions', label: 'Instructions' },
+  { id: 'never', label: 'Never' },
   { id: 'tools', label: 'Tools' },
   { id: 'skills', label: 'Skills' },
 ] as const
@@ -373,7 +444,7 @@ function BuilderProfile({ agent }: { agent: AgentSummary }) {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <div role="tablist" aria-label="Agent sections" className="flex gap-5 border-b">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== 'never' || agent.kind === 'customer').map((t) => (
           <button
             key={t.id}
             type="button"
@@ -397,6 +468,7 @@ function BuilderProfile({ agent }: { agent: AgentSummary }) {
         </div>
       )}
       {tab === 'instructions' && <AgentInstructions key={`${agent.instructions}|${agent.topics}`} agent={agent} />}
+      {tab === 'never' && <NeverRules key={agent.neverRules.join('|')} agent={agent} />}
       {tab === 'tools' && (agent.kind === 'customer' ? <CustomerTools agent={agent} /> : <TeamTools agent={agent} />)}
       {tab === 'skills' && <SettingsPlaybooks agent={agent.id} />}
     </div>

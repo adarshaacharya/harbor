@@ -5245,6 +5245,8 @@ export type AgentSummary = {
   instructions: string
   /** Customer agents: when it steps in, in the owner's words. */
   topics: string
+  /** Customer agents: what it must never say or do; checked in every reply before it is sent. */
+  neverRules: string[]
   /** A draft takes no chats. */
   status: 'draft' | 'live'
   /** Customer agents: what it may do (see CUSTOMER_TOOL_GROUPS). */
@@ -5287,6 +5289,7 @@ export const updateAgentBody = z
     job: z.string().trim().max(160),
     instructions: z.string().max(8000),
     topics: agentTopics,
+    neverRules: z.array(z.string().trim().min(3).max(200)).max(20, 'Up to 20 rules'),
     status: z.enum(['draft', 'live']),
     toolGroups: z.array(customerToolGroup),
     testers: z.array(z.uuid()).max(10, 'Try it with up to 10 customers'),
