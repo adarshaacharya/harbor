@@ -15,6 +15,7 @@ import {
   Camera,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   ExternalLink,
   Eye,
   EyeOff,
@@ -82,6 +83,7 @@ import { cn } from '@/lib/utils'
 import { savedToast } from '../changes/undo'
 import { PhotoDrafts } from './photo-drafts'
 import { ProductThumb } from './product-thumb'
+import { Stocktake } from './stocktake'
 
 const PAGE_SIZE = 50
 
@@ -165,11 +167,13 @@ export function Products() {
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const ability = useAbility()
   const canCreate = ability.can('create', 'Product')
+  const canUpdate = ability.can('update', 'Product')
   const { data: summary } = useQuery(productsSummaryQuery)
   const { data: catalog } = useQuery({ ...catalogSourceQuery, retry: false })
   const sheet = catalog?.source?.spreadsheetId ? catalog.source : null
   const { data: workspace } = useQuery(workspaceQuery)
   const [fromPhotos, setFromPhotos] = useState(false)
+  const [counting, setCounting] = useState(false)
 
   const [rows, setRows] = useState<ProductItem[]>([])
   const [rowCount, setRowCount] = useState(0)
@@ -235,6 +239,12 @@ export function Products() {
                 Suppliers
               </Link>
             </Button>
+            {canUpdate && total > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => setCounting(true)}>
+                <ClipboardList data-icon="inline-start" />
+                Count stock
+              </Button>
+            )}
             {sheet ? (
               <SheetActions sheet={sheet} />
             ) : (
@@ -279,6 +289,8 @@ export function Products() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Stocktake open={counting} onClose={() => setCounting(false)} />
 
       {!summary && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" />}
       {summary && total > 0 && <StatStrip stats={productStats(summary, pickFilter)} />}

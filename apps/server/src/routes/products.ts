@@ -18,6 +18,7 @@ import {
   productVariants,
   queryProducts,
   SYNCED_PRODUCT_ERROR,
+  syncedVariantIds,
   variantCosts,
 } from '@omni/db'
 import {
@@ -26,6 +27,7 @@ import {
   type PhotoProductDraft,
   parseTableQuery,
   productDraftsBody,
+  stocktakeBody,
   updateProductBody,
   updateVariantBody,
   variantInput,
@@ -182,6 +184,24 @@ export function productRoutes({ db }: { db: Db }) {
       via: 'app',
     })
     return c.json({ ...(await getProduct(db, productId)), ...(made.changed ? { changeId: made.batchId } : {}) })
+  })
+
+  // A stocktake (Prediko's): every option the owner counted, applied as one change they can undo. Options whose
+  // count matches are left alone; ones synced from a store or sheet are skipped, since their stock comes from there.
+  app.post('/stocktake', can('update', 'Product'), zValidator('json', stocktakeBody), async (c) => {
+    const { counts } = c.req.valid('json')
+    const synced = await syncedVariantIds(
+      db,
+      counts.map((n) => n.variantId),
+    )
+    const made = await makeChanges(
+      db,
+      counts
+        .filter((n) => !synced.has(n.variantId))
+        .map((n) => ({ kind: 'variant' as const, id: n.variantId, set: { stock: n.stock } })),
+      { userId: c.get('user').id, via: 'app' },
+    )
+    return c.json({ changed: made.changed, skipped: synced.size, ...(made.changed ? { changeId: made.batchId } : {}) })
   })
 
   // Cost prices: the owner's own numbers, so they stay editable on products synced from a store or sheet.

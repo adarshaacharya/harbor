@@ -164,6 +164,7 @@ import type {
   SkillTestCheck,
   SocialCommentItem,
   SocialPost,
+  StocktakeBody,
   SuggestChecksBody,
   SupplierBody,
   SupplierItem,
@@ -1492,6 +1493,11 @@ export const aiQuickSetup = (body: AiQuickSetupBody) =>
     body: JSON.stringify(body),
   })
 
+export const saveStocktake = (body: StocktakeBody) =>
+  request<{ changed: number; skipped: number; changeId?: string }>('/products/stocktake', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
 export const importProducts = (body: ImportProductsBody) =>
   request<{ products: number; photos: number; photosSkipped: number }>('/products/import', {
     method: 'POST',

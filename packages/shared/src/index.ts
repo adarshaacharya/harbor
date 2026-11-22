@@ -4565,6 +4565,15 @@ export type AiQuickSetupBody = z.infer<typeof aiQuickSetupBody>
 export const MAX_IMPORT_PRODUCTS = 500
 
 /** Products from a spreadsheet: rows with the same name are one product's variants. Photo links are fetched. */
+/** A stocktake: what the owner counted on the shelf, per product option. */
+export const stocktakeBody = z.object({
+  counts: z
+    .array(z.object({ variantId: z.uuid(), stock: z.number().int().min(0).max(100_000) }))
+    .min(1)
+    .max(2000),
+})
+export type StocktakeBody = z.infer<typeof stocktakeBody>
+
 export const importProductsBody = z.object({
   products: z
     .array(
