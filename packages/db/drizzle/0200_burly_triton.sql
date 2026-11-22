@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "says_its_ai" boolean DEFAULT true NOT NULL;

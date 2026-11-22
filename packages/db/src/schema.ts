@@ -876,6 +876,8 @@ export const aiSettings = pgTable('ai_settings', {
   tone: text('tone').$type<AiTone>().notNull().default('friendly'),
   /** How hard the sales agent sells; balanced by default. */
   sellingStyle: text('selling_style').$type<AiSellingStyle>().notNull().default('balanced'),
+  /** The AI's first message in each chat says it is an AI (EU AI Act, Article 50). */
+  saysItsAi: boolean('says_its_ai').notNull().default(true),
   language: text('language').notNull().default('auto'),
   avoid: text('avoid').notNull().default(''),
   business: jsonb('business').$type<BusinessProfile>().notNull().default({}),

@@ -2090,6 +2090,8 @@ export type AiSettings = {
   assistantName: string
   tone: AiTone
   sellingStyle: AiSellingStyle
+  /** The AI's first message in each chat says it is an AI. */
+  saysItsAi: boolean
   /** "auto" answers in the customer's language; otherwise a language name such as "English". */
   language: string
   instructions: string
@@ -2317,6 +2319,7 @@ export const updateAiSettingsBody = z.object({
   assistantName: z.string().trim().max(40).optional(),
   tone: z.enum(AI_TONES).optional(),
   sellingStyle: z.enum(AI_SELLING_STYLES).optional(),
+  saysItsAi: z.boolean().optional(),
   language: z.string().trim().min(1).max(40).optional(),
   instructions: z.string().max(4000).optional(),
   avoid: z.string().max(2000).optional(),
@@ -2991,6 +2994,7 @@ const REVISION_FIELD_NAMES: Record<string, string> = {
   checks: 'Checks',
   tone: 'Tone',
   sellingStyle: 'Selling style',
+  saysItsAi: 'Says it’s an AI',
   language: 'Language',
   avoid: 'Words to avoid',
   business: 'Shop details',

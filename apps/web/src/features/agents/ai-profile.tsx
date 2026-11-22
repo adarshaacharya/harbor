@@ -95,6 +95,7 @@ const personalityForm = z.object({
   assistantName: rules.assistantName.unwrap(),
   tone: rules.tone.unwrap(),
   sellingStyle: rules.sellingStyle.unwrap(),
+  saysItsAi: rules.saysItsAi.unwrap(),
   language: rules.language.unwrap(),
   instructions: rules.instructions.unwrap(),
   avoid: rules.avoid.unwrap(),
@@ -105,6 +106,7 @@ const personalityOf = (s: AiSettings): PersonalityDraft => ({
   assistantName: s.assistantName,
   tone: s.tone,
   sellingStyle: s.sellingStyle,
+  saysItsAi: s.saysItsAi,
   language: s.language,
   instructions: s.instructions,
   avoid: s.avoid,
@@ -170,6 +172,15 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
               )}
             </form.AppField>
           </div>
+          <form.AppField name="saysItsAi">
+            {(field) => (
+              <field.SwitchField
+                label="Says it’s an AI"
+                description="In its first message of each chat. The law in the EU and some other places."
+                disabled={!canEdit}
+              />
+            )}
+          </form.AppField>
           <form.Field name="tone">
             {(field) => (
               <fieldset className="flex flex-col gap-2">

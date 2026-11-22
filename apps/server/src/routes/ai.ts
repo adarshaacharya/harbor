@@ -102,6 +102,7 @@ const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
   assistantName: row.assistantName,
   tone: row.tone,
   sellingStyle: row.sellingStyle,
+  saysItsAi: row.saysItsAi,
   language: row.language,
   instructions,
   avoid: row.avoid,

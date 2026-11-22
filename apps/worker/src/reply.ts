@@ -1,5 +1,7 @@
 import {
+  AI_NOTICE_NOTE,
   ASKS_FOR_PERSON_FROM,
+  aiNoticeLine,
   chatHistory,
   decideOnMessage,
   generateReply,
@@ -8,6 +10,7 @@ import {
   handoverSignals,
   SKIP_REPLY_BELOW,
   TRICK_FROM,
+  withAiNotice,
 } from '@omni/ai'
 import { ChannelError } from '@omni/channels'
 import {
@@ -69,6 +72,16 @@ async function hasNewerCustomerMessage(db: Db, conversationId: string, messageId
 }
 
 /** Runs the AI agent for one inbound message and queues its reply. */
+/** Whether the AI already wrote in this chat (sent, or waiting to be sent). */
+async function aiSpokeIn(db: Db, conversationId: string) {
+  const [row] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.senderType, 'ai')))
+    .limit(1)
+  return Boolean(row)
+}
+
 export async function processAiReply(db: Db, boss: PgBoss, conversationId: string, messageId: string) {
   const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId))
   const [inbound] = await db.select().from(messages).where(eq(messages.id, messageId))
@@ -156,13 +169,19 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     .select({ channel: inboxes.channel })
     .from(inboxes)
     .where(eq(inboxes.id, conversation.inboxId))
+  // The AI's first message in a chat says it is an AI, when the shop has that on (Settings → AI profile).
+  const settings = await getAiSettingsCached(db)
+  const firstMessage = settings.saysItsAi && !(await aiSpokeIn(db, conversationId))
+  const note = [askedForPerson ? HANDED_TO_TEAM : signals, firstMessage ? AI_NOTICE_NOTE : undefined]
+    .filter(Boolean)
+    .join('\n')
   let reply: Awaited<ReturnType<typeof generateReply>>
   try {
     reply = await generateReply({
       conversationId,
       contactId: conversation.contactId,
       channel: inbox?.channel,
-      note: askedForPerson ? HANDED_TO_TEAM : signals,
+      note: note || undefined,
       runKey: `reply:${inbound.id}`,
     })
   } catch (err) {
@@ -176,7 +195,8 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       'The AI couldn’t reply just now (its model didn’t answer), so a person needs to reply.',
     )
   }
-  const { text, photos, cards, traceId, memoryMessageId, blocked, stuck, agentKey } = reply
+  const { photos, cards, traceId, memoryMessageId, blocked, stuck, agentKey } = reply
+  let { text } = reply
 
   if (stuck) return handOver(db, conversationId, 'stuck', blocked ?? 'The AI got stuck.')
   if (blocked) {
@@ -201,6 +221,11 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   }
   // The customer wrote again while the AI was thinking; that message's job answers everything.
   if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
+
+  if (firstMessage && text.trim()) {
+    const [shop] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
+    text = await withAiNotice(text, aiNoticeLine(shop?.name || 'The shop', settings.assistantName || undefined))
+  }
 
   // Sent now, or held as a draft for a teammate when the shop approves replies first (AI permissions).
   await deliverAiMessage(db, boss, {
