@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Check, ShieldAlert, ShoppingBag, Truck, X } from 'lucide-react'
+import { Check, Printer, ShieldAlert, ShoppingBag, Truck, X } from 'lucide-react'
 import { useQueryState } from 'nuqs'
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -425,6 +425,17 @@ export function Orders() {
                   currency,
                 )}
               </span>
+              {openOnes.length > 0 && (
+                <a
+                  href={`/api/orders/packing?ids=${openOnes.map((o) => o.id).join(',')}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex h-7 items-center gap-1.25 rounded-md px-2.5 font-medium opacity-85 hover:bg-background/10"
+                >
+                  <Printer className="size-3" />
+                  Packing slips
+                </a>
+              )}
               {canUpdate && openOnes.length > 0 && (
                 <button
                   type="button"

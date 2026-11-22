@@ -10,6 +10,7 @@ import {
   eq,
   fulfillOrder,
   getOrder,
+  getWorkspace,
   invoiceToken,
   listOrders,
   markDelivered,
@@ -43,6 +44,7 @@ import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { queueTeammateMessage } from '../outbound.ts'
+import { packingPage } from '../packing.ts'
 
 export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<AuthEnv>()
@@ -145,6 +147,23 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   )
 
   app.get('/summary', async (c) => c.json(await ordersSummary(db)))
+
+  // Pick list and packing slips for the picked orders, to print (cancelled ones are left out).
+  app.get(
+    '/packing',
+    can('read', 'Order'),
+    zValidator('query', z.object({ ids: z.string().max(40 * 200) })),
+    async (c) => {
+      const ids = c.req
+        .valid('query')
+        .ids.split(',')
+        .filter((id) => z.uuid().safeParse(id).success)
+      const picked = (await listOrders(db, { ids })).filter((o) => o.status !== 'cancelled')
+      if (picked.length === 0) return c.json({ error: 'No orders to pack' }, 404)
+      picked.sort((a, b) => a.number - b.number)
+      return c.html(packingPage((await getWorkspace(db)).name, picked))
+    },
+  )
 
   // The order's invoice at a private link, to open, print or send to the customer.
   app.post('/:id/invoice', can('read', 'Order'), async (c) => {
