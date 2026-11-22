@@ -176,7 +176,7 @@ export function rankToday(items: TodayItem[]) {
  * demand and what customers talked about. The page and the morning brief read the same.
  */
 export async function todayData(db: Db): Promise<TodayData> {
-  const { currency } = await getWorkspace(db)
+  const { currency, salesTarget, timezone } = await getWorkspace(db)
   const [asks, questions, posts, orders, handed, broken, lowReviews] = await Promise.all([
     db.execute<AskRow>(sql`
       select a.id, a.kind, a.summary, a.text, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
@@ -383,9 +383,21 @@ export async function todayData(db: Db): Promise<TodayData> {
     aiLimitCached(db),
   ])
   const s = sold.rows[0] ?? { total: 0, orders: 0, week_ago: 0 }
+  const target = salesTarget ? await monthTarget(db, salesTarget, currency, timezone) : null
   const ch = chats.rows[0] ?? { chats: 0, alone: 0 }
   const usd = (n: number) => `US$${n.toFixed(2)}`
   const all: (TodayNumber & { zero: boolean })[] = [
+    ...(target
+      ? [
+          {
+            key: 'month',
+            label: 'This month',
+            value: formatMoney(target.sold, currency),
+            note: targetNote(target),
+            zero: false,
+          },
+        ]
+      : []),
     {
       key: 'sold',
       label: 'Sold',
@@ -430,7 +442,30 @@ export async function todayData(db: Db): Promise<TodayData> {
     demand: await unmetDemand(db, DEMAND_DAYS),
     themes: await latestThemes(db),
     bookings: await bookingsToday(db),
+    target,
   } satisfies TodayData
+}
+
+/** Sold this calendar month in the shop's time zone, and the days left in it counting today. */
+async function monthTarget(db: Db, target: number, currency: string, timezone: string) {
+  const { rows } = await db.execute<{ sold: number; days_left: number }>(sql`
+    with local as (select now() at time zone ${timezone} as now)
+    select
+      (select coalesce(sum(total), 0)::float from orders
+        where status <> 'cancelled' and currency = ${currency}
+          and created_at >= date_trunc('month', (select now from local)) at time zone ${timezone}) as sold,
+      extract(day from date_trunc('month', (select now from local)) + interval '1 month'
+        - date_trunc('day', (select now from local)))::int as days_left`)
+  const row = rows[0] ?? { sold: 0, days_left: 1 }
+  return { sold: row.sold, target, daysLeft: row.days_left, currency }
+}
+
+/** "40% of NPR 300,000 · NPR 12,000 a day to go", or that the target is met. */
+export function targetNote(t: NonNullable<TodayData['target']>) {
+  const pct = Math.floor((t.sold / t.target) * 100)
+  const of = `${pct}% of ${formatMoney(t.target, t.currency)}`
+  if (t.sold >= t.target) return `${of} · target met`
+  return `${of} · ${formatMoney(Math.ceil((t.target - t.sold) / Math.max(1, t.daysLeft)), t.currency)} a day to go`
 }
 
 /** The shop's bookings still on for the rest of its day, for Today and the morning brief. */

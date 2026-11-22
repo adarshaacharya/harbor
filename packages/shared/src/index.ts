@@ -1446,6 +1446,8 @@ export type WorkspaceSettings = {
   /** ISO 3166 code of the country the shop sells in, e.g. "NP"; picks which local payment apps are offered. */
   country: string | null
   deliveryFee: number
+  /** What the owner wants to sell each month, in the shop's currency; null when none is set. */
+  salesTarget: number | null
   /** IANA zone the shop works in, e.g. "Asia/Kathmandu". Opening hours use it. */
   timezone: string
   businessHours: BusinessHours
@@ -1536,6 +1538,7 @@ export const workspaceSettingsBody = z
       .regex(/^[A-Z]{2}$/, 'ISO 3166 code, e.g. NP')
       .nullable(),
     deliveryFee: z.number().min(0).max(1_000_000),
+    salesTarget: z.number().positive().max(1_000_000_000_000).nullable(),
     timezone: z
       .string()
       .max(64)

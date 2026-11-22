@@ -734,6 +734,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   country: text('country'),
   /** Suggested delivery charge when confirming an order. */
   deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+  /** What the owner wants to sell each month, in the shop's currency (StoreClaw's shop goals); null: none set. */
+  salesTarget: numeric('sales_target', { precision: 14, scale: 2, mode: 'number' }),
   timezone: text('timezone').notNull().default('UTC'),
   businessHours: jsonb('business_hours')
     .$type<BusinessHours>()

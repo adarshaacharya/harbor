@@ -1,4 +1,4 @@
-import { type Db, getDb, getWorkspace, sql, todayData } from '@omni/db'
+import { type Db, getDb, getWorkspace, sql, targetNote, todayData } from '@omni/db'
 import { publicUrl } from '@omni/env'
 import { formatMoney, type TodayData, type TodayItem } from '@omni/shared'
 
@@ -80,6 +80,7 @@ export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = pu
       ? `Since yesterday: ${formatMoney(total, currency)} from ${orders} ${orders === 1 ? 'order' : 'orders'}${change(total, weekAgo)}.`
       : 'No sales since yesterday.',
   ]
+  if (data.target) lines.push(`This month: ${formatMoney(data.target.sold, currency)}, ${targetNote(data.target)}.`)
   if (weekly) {
     const week = await lastWeek(db)
     lines.push(

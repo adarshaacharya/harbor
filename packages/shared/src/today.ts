@@ -90,4 +90,6 @@ export type TodayData = {
   themes: CustomerThemes | null
   /** Today's bookings that are still on, earliest first; empty for a shop without bookings. */
   bookings: { id: string; startsAt: string; customer: string; service: string }[]
+  /** This month against the owner's sales target, in the shop's time zone; null without a target. */
+  target: { sold: number; target: number; daysLeft: number; currency: string } | null
 }
