@@ -391,6 +391,11 @@ await inShop(shopId, async () => {
   const bikash = await chat('Bikash Karki', 'whatsapp', [
     { who: 'customer', text: 'I want the blue set in L, can you deliver to Pokhara?', at: ago(120), ready: true },
   ])
+  // His free WhatsApp reply window closes in about 90 minutes: the chat shows the countdown.
+  await db
+    .update(conversations)
+    .set({ windowExpiresAt: new Date(Date.now() + 90 * 60_000) })
+    .where(eq(conversations.id, bikash.conversationId))
 
   // What customers talked about, as last night's grouping would have saved it.
   const themeDay = daysAgo(1).toISOString().slice(0, 10)

@@ -422,6 +422,31 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   )
 }
 
+/** Hours before the free reply window closes when it's worth warning about. */
+const WINDOW_WARN_HOURS = 2
+
+/**
+ * WhatsApp, Instagram and Messenger allow free replies for 24 hours after the customer's last message (Delyt's
+ * window countdown): time left, amber near the end, and templates only once it's closed.
+ */
+function ReplyWindow({ endsAt }: { endsAt: string }) {
+  const left = new Date(endsAt).getTime() - Date.now()
+  if (left <= 0) return <span className="text-[13px] text-muted-foreground">Closed · templates only</span>
+  const hours = Math.floor(left / 3_600_000)
+  const minutes = Math.floor((left % 3_600_000) / 60_000)
+  return (
+    <span
+      className={cn(
+        'text-[13px] tabular-nums',
+        hours < WINDOW_WARN_HOURS ? 'text-warning-foreground' : 'text-foreground',
+      )}
+      title={format(new Date(endsAt), 'd MMM, h:mm a')}
+    >
+      {hours ? `${hours}h ${minutes}m left` : `${minutes}m left`}
+    </span>
+  )
+}
+
 const statusText = { open: 'Open', pending: 'Waiting on team', resolved: 'Resolved' } as const
 const deliveryText: Partial<Record<MessageItem['status'], string>> = {
   pending: 'Sending…',
@@ -542,6 +567,11 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
                 </button>
               )}
             </span>
+          </DetailRow>
+        )}
+        {conversation.windowExpiresAt && (
+          <DetailRow label="Reply window">
+            <ReplyWindow endsAt={conversation.windowExpiresAt} />
           </DetailRow>
         )}
         {/* While the sales agent handles a chat, the backup is who gets it if the AI hands over. */}
