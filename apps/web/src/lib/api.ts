@@ -916,8 +916,10 @@ export function addKnowledgeFile(file: File) {
   return request<KnowledgeSource>('/knowledge/file', { method: 'POST', body })
 }
 
-export const updateKnowledge = (id: string, body: { title?: string; content?: string; enabled?: boolean }) =>
-  request<KnowledgeSource>(`/knowledge/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+export const updateKnowledge = (
+  id: string,
+  body: { title?: string; content?: string; enabled?: boolean; public?: boolean },
+) => request<KnowledgeSource>(`/knowledge/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const refreshKnowledge = (id: string) => request<KnowledgeSource>(`/knowledge/${id}/refresh`, { method: 'POST' })
 

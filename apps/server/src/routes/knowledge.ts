@@ -29,6 +29,7 @@ const toItem = (row: Row): KnowledgeSource => ({
   url: row.url,
   fileName: row.fileName,
   enabled: row.enabled,
+  public: row.public,
   chars: row.content.length,
   preview: row.content.slice(0, 240),
   error: row.error,

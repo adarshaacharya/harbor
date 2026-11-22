@@ -949,6 +949,8 @@ export const knowledgeSources = pgTable('knowledge_sources', {
   /** Full text: typed for "text", extracted for pages and files. Chunks are rebuilt from it. */
   content: text('content').notNull().default(''),
   enabled: boolean('enabled').notNull().default(true),
+  /** Shown on the shop's public help page; knowledge stays the AI's alone until the owner turns this on. */
+  public: boolean('public').notNull().default(false),
   error: text('error'),
   createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   ...timestamps,

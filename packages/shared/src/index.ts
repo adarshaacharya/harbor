@@ -2438,6 +2438,8 @@ export type KnowledgeSource = {
   url: string | null
   fileName: string | null
   enabled: boolean
+  /** Shown on the shop's public help page. */
+  public: boolean
   chars: number
   /** The first few lines, for the list. */
   preview: string
@@ -2455,6 +2457,7 @@ export const updateKnowledgeBody = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   content: z.string().trim().min(1).max(200_000).optional(),
   enabled: z.boolean().optional(),
+  public: z.boolean().optional(),
 })
 
 export type PlaygroundTurn = { role: 'user' | 'assistant'; content: string }

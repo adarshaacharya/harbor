@@ -1,4 +1,16 @@
-import { type CatalogProduct, type Db, eq, getWorkspace, inboxes, inShop, listProducts, organizations } from '@omni/db'
+import {
+  and,
+  asc,
+  type CatalogProduct,
+  type Db,
+  eq,
+  getWorkspace,
+  inboxes,
+  inShop,
+  knowledgeSources,
+  listProducts,
+  organizations,
+} from '@omni/db'
 import { publicUrl } from '@omni/env'
 import { formatMoney, standardPhone, type WorkspaceSettings } from '@omni/shared'
 import { Hono } from 'hono'
@@ -9,14 +21,17 @@ import { html, raw } from 'hono/html'
  * buttons that open a chat, where the AI takes the order. No cart or checkout here: selling stays in chat. The
  * same catalogue feeds the pages' product markup, a sitemap and two product feeds (Google Merchant Center free
  * listings, and OpenAI's ACP format) so search engines and AI shopping agents read real prices and stock.
- * Only shops that switched it on are shown; only active products, never ones the owner hid.
+ * Only shops that switched it on are shown; only active products, never ones the owner hid. Its help page shows
+ * only the answers the owner marked public: the rest of what the AI knows stays private.
  */
 
-type Shop = { settings: WorkspaceSettings; slug: string; products: CatalogProduct[]; chat: ChatLinks }
+type Shop = { settings: WorkspaceSettings; slug: string; products: CatalogProduct[]; chat: ChatLinks; help: Help[] }
+type Help = { id: string; title: string; content: string }
 type ChatLinks = { whatsapp?: string; messenger?: string; widgetKey?: string }
 
 const base = (slug: string) => `${publicUrl}/s/${slug}`
 const productUrl = (slug: string, id: string) => `${base(slug)}/p/${id}`
+const helpUrl = (slug: string) => `${base(slug)}/help`
 const imageUrl = (path: string) => (path.startsWith('http') ? path : `${publicUrl}${path}`)
 const inStock = (p: CatalogProduct) => p.variants.some((v) => v.stock > 0)
 const priceText = (p: CatalogProduct) => {
@@ -61,7 +76,12 @@ async function shopData(db: Db, slug: string): Promise<Shop | null> {
       const fb = featured.indexOf(b.id)
       return (fa === -1 ? 999 : fa) - (fb === -1 ? 999 : fb)
     })
-  return { settings, slug, products, chat: await chatLinks(db) }
+  const help = await db
+    .select({ id: knowledgeSources.id, title: knowledgeSources.title, content: knowledgeSources.content })
+    .from(knowledgeSources)
+    .where(and(eq(knowledgeSources.public, true), eq(knowledgeSources.enabled, true)))
+    .orderBy(asc(knowledgeSources.title))
+  return { settings, slug, products, chat: await chatLinks(db), help }
 }
 
 /** A message the customer sends to start an order, in plain words. */
@@ -80,6 +100,22 @@ function buyButtons(shop: Shop, p: CatalogProduct) {
     ${messenger ? html`<a class="btn" href="https://m.me/${messenger}">Message on Messenger</a>` : ''}
     ${widgetKey && !whatsapp && !messenger ? html`<p class="muted">Tap the chat bubble to order.</p>` : ''}
     ${!whatsapp && !messenger && !widgetKey ? html`<p class="muted">Message the shop to order.</p>` : ''}
+  </div>`
+}
+
+/** Ways to ask the shop something the help page didn't answer. */
+function askButtons(shop: Shop) {
+  const { whatsapp, messenger, widgetKey } = shop.chat
+  if (!whatsapp && !messenger) return widgetKey ? html`<p class="muted">Tap the chat bubble to ask.</p>` : ''
+  return html`<div class="buy">
+    ${
+      whatsapp
+        ? html`<a class="btn wa" href="https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi ${shop.settings.name}, I have a question.`)}"
+          >Ask on WhatsApp</a
+        >`
+        : ''
+    }
+    ${messenger ? html`<a class="btn" href="https://m.me/${messenger}">Ask on Messenger</a>` : ''}
   </div>`
 }
 
@@ -183,6 +219,11 @@ function layout(
           .buy { display:grid; gap:8px; max-width:360px; }
           .btn { display:block; text-align:center; border-radius:12px; padding:13px 16px; font-weight:600; border:1px solid var(--line); background:#fff; }
           .btn.wa { background:#25D366; border-color:#25D366; color:#fff; }
+          header.shop .help { margin-left:auto; color:var(--muted); font-size:14px; }
+          .faq { display:grid; gap:8px; max-width:720px; margin:0 0 28px; }
+          .faq details { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+          .faq summary { font-weight:600; cursor:pointer; }
+          .faq .desc { margin:10px 0 0; }
           footer { margin-top:40px; color:var(--muted); font-size:12px; }
         </style>
         ${opts.head ?? ''}
@@ -192,6 +233,7 @@ function layout(
           <header class="shop">
             ${settings.logo ? html`<img src="${settings.logo}" alt="" />` : ''}
             <h1><a href="${base(shop.slug)}">${settings.name}</a></h1>
+            ${shop.help.length ? html`<a class="help" href="${helpUrl(shop.slug)}">Help</a>` : ''}
           </header>
           ${opts.body}
           <footer>Order by message: tap a button and the shop replies in your chat.</footer>
@@ -315,10 +357,38 @@ export function shopPageRoutes({ db }: { db: Db }) {
     return page ? c.html(page) : c.html(notOn(), 404)
   })
 
+  app.get('/:slug/help', async (c) => {
+    const slug = c.req.param('slug')
+    const page = await withShop(slug, async (shop) => {
+      if (!shop.help.length) return null
+      return layout(shop, {
+        title: `Help · ${shop.settings.name}`,
+        description: `Answers from ${shop.settings.name}: ${shop.help.map((h) => h.title).join(', ')}`.slice(0, 160),
+        url: helpUrl(slug),
+        body: html`<a class="back" href="${base(slug)}">← All products</a>
+          <section class="faq">
+            ${shop.help.map(
+              (h, i) =>
+                html`<details id="${h.id}" ${i === 0 ? 'open' : ''}>
+                  <summary>${h.title}</summary>
+                  <p class="desc">${h.content}</p>
+                </details>`,
+            )}
+          </section>
+          ${askButtons(shop)}`,
+      })
+    })
+    return page ? c.html(page) : c.html(notOn(), 404)
+  })
+
   app.get('/:slug/sitemap.xml', async (c) => {
     const slug = c.req.param('slug')
     const xml = await withShop(slug, async (shop) => {
-      const urls = [base(slug), ...shop.products.map((p) => productUrl(slug, p.id))]
+      const urls = [
+        base(slug),
+        ...(shop.help.length ? [helpUrl(slug)] : []),
+        ...shop.products.map((p) => productUrl(slug, p.id)),
+      ]
       return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
         .map((u) => `  <url><loc>${u}</loc></url>`)
         .join('\n')}\n</urlset>\n`

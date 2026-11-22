@@ -1,0 +1,1 @@
+ALTER TABLE "knowledge_sources" ADD COLUMN "public" boolean DEFAULT false NOT NULL;

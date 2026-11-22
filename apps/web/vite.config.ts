@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => {
         '/api': `http://${api}`,
         '/webhooks': `http://${api}`,
         '/uploads': `http://${api}`,
+        // The shop's public pages, so they open on the web app's address in development too.
+        '^/s/': `http://${api}`,
         '/ws': { target: `ws://${api}`, ws: true },
       },
     },

@@ -10,6 +10,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import {
   BookOpen,
+  Eye,
+  EyeOff,
   FileText,
   FileUp,
   Globe,
@@ -174,7 +176,7 @@ function describe(source: KnowledgeSource) {
       : source.kind === 'file'
         ? (source.fileName ?? 'File')
         : 'Written'
-  return `${where} · ${source.chars.toLocaleString()} characters · updated ${formatDistanceToNow(new Date(source.updatedAt), { addSuffix: true })}`
+  return `${where}${source.public ? ' · On help page' : ''} · ${source.chars.toLocaleString()} characters · updated ${formatDistanceToNow(new Date(source.updatedAt), { addSuffix: true })}`
 }
 
 function SourceRow({
@@ -195,6 +197,14 @@ function SourceRow({
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => updateKnowledge(source.id, { enabled }),
     onSuccess: refetch,
+    onError: (err) => toast.error(err.message),
+  })
+  const share = useMutation({
+    mutationFn: (on: boolean) => updateKnowledge(source.id, { public: on }),
+    onSuccess: (_, on) => {
+      toast.success(on ? 'Shown on your help page' : 'Hidden from your help page')
+      refetch()
+    },
     onError: (err) => toast.error(err.message),
   })
   const refresh = useMutation({
@@ -253,6 +263,10 @@ function SourceRow({
               <DropdownMenuItem onClick={onEdit}>
                 <Pencil />
                 Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => share.mutate(!source.public)}>
+                {source.public ? <EyeOff /> : <Eye />}
+                {source.public ? 'Hide from help page' : 'Show on help page'}
               </DropdownMenuItem>
               {source.kind === 'url' && (
                 <DropdownMenuItem onClick={() => refresh.mutate()}>
