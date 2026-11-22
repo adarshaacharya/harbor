@@ -36,6 +36,7 @@ import type {
   AssistantJob,
   applySetupBody,
   BookingItem,
+  BroadcastAudience,
   BroadcastItem,
   CancelOrderBody,
   CannedResponseBody,
@@ -711,10 +712,14 @@ export const broadcastsQuery = queryOptions({
   refetchInterval: 10_000,
 })
 
-export const audienceCountQuery = (audience: { type: string; label?: string }) =>
+export const audienceCountQuery = (audience: BroadcastAudience) =>
   queryOptions({
     queryKey: ['broadcasts', 'audience', audience],
-    queryFn: () => request<{ count: number; capped: number }>(`/broadcasts/audience${toQuery(audience)}`),
+    queryFn: () =>
+      request<{ count: number; capped: number }>('/broadcasts/audience', {
+        method: 'POST',
+        body: JSON.stringify(audience),
+      }),
   })
 
 export const createBroadcast = (body: CreateBroadcastBody) =>

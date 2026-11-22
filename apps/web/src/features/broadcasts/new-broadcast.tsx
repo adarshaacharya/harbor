@@ -6,6 +6,7 @@ import {
   broadcastValue,
   createBroadcastBody,
   type MessageTemplate,
+  matchAudience,
   templateVariables,
 } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
@@ -44,8 +45,9 @@ import { blankLabel, templateLabel } from '@/features/templates/names'
 import { TemplatePreview } from '@/features/templates/template-preview'
 import { audienceCountQuery, createBroadcast, inboxesQuery, labelsQuery, templatesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { AudienceBuilder, type MatchAudience } from './audience-builder'
 
-type AudienceType = 'all' | 'group' | 'label'
+type AudienceType = 'all' | 'group' | 'label' | 'match'
 const SAMPLE_NAME = 'Lucía Gómez'
 
 function variablesFor(template: MessageTemplate | undefined) {
@@ -73,15 +75,19 @@ const broadcastForm = z
     inboxId: z.string(),
     templateId: z.string().min(1, 'Choose an approved template'),
     variables: z.object({ header: z.array(variable).max(1), body: z.array(variable).max(20) }),
-    audienceType: z.enum(['all', 'group', 'label']),
+    audienceType: z.enum(['all', 'group', 'label', 'match']),
     group: z.enum(Object.keys(BROADCAST_GROUPS) as [BroadcastGroup, ...BroadcastGroup[]]),
     label: z.string().max(60),
+    // Checked only when it's the audience (below), so an unfinished one doesn't block another choice.
+    matched: z.custom<MatchAudience>(),
     when: z.enum(['now', 'later']),
     scheduledAt: z.string(),
   })
   .superRefine((v, ctx) => {
     if (v.audienceType === 'label' && !v.label)
       ctx.addIssue({ code: 'custom', path: ['label'], message: 'Choose a label' })
+    if (v.audienceType === 'match' && !matchAudience.safeParse(v.matched).success)
+      ctx.addIssue({ code: 'custom', path: ['matched'], message: 'Finish each condition' })
     if (v.when === 'later' && !(v.scheduledAt && new Date(v.scheduledAt) > new Date()))
       ctx.addIssue({ code: 'custom', path: ['scheduledAt'], message: 'Pick a time in the future' })
   })
@@ -168,6 +174,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
       audienceType: 'all' as AudienceType,
       group: 'vip' as BroadcastGroup,
       label: labels[0]?.name ?? '',
+      matched: { type: 'match', match: 'all', conditions: [{ field: 'group', is: 'vip' }] } as MatchAudience,
       when: 'now' as 'now' | 'later',
       scheduledAt: '',
     },
@@ -185,12 +192,15 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
       ? { type: 'label', label: values.label }
       : audienceType === 'group'
         ? { type: values.group }
-        : { type: 'all' }
+        : audienceType === 'match'
+          ? values.matched
+          : { type: 'all' }
   const { data: reach } = useQuery({
-    ...audienceCountQuery(
-      audience.type === 'label' ? { type: 'label', label: audience.label } : { type: audience.type },
-    ),
-    enabled: audience.type !== 'label' || Boolean(audience.label),
+    ...audienceCountQuery(audience),
+    enabled:
+      audience.type === 'label'
+        ? Boolean(audience.label)
+        : audience.type !== 'match' || matchAudience.safeParse(audience).success,
   })
   const count = reach?.count ?? 0
   // Left out by the shop's weekly cap on messages it starts.
@@ -305,6 +315,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                             { value: 'all', label: 'All customers' },
                             { value: 'group', label: 'A customer group', hint: 'VIP, at risk, window shoppers…' },
                             { value: 'label', label: 'Customers with a label' },
+                            { value: 'match', label: 'Customers who match', hint: 'groups, fields, orders, city' },
                           ] as const
                         ).map((o) => (
                           <div key={o.value} className="flex items-center gap-2.5">
@@ -336,6 +347,15 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                             ))}
                           </SelectContent>
                         </Select>
+                      )}
+                    </form.Field>
+                  )}
+                  {audienceType === 'match' && (
+                    <form.Field name="matched">
+                      {(field) => (
+                        <div className="ms-6.5">
+                          <AudienceBuilder value={field.state.value} onChange={field.handleChange} />
+                        </div>
                       )}
                     </form.Field>
                   )}

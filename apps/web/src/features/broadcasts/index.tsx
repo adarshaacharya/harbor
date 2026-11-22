@@ -1,4 +1,4 @@
-import { BROADCAST_GROUPS, type BroadcastAudience, type BroadcastItem } from '@omni/shared'
+import { BROADCAST_GROUPS, type BroadcastAudience, type BroadcastItem, type CustomerFieldItem } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -12,16 +12,25 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton'
 import { templateLabel } from '@/features/templates/names'
 import { useAbility } from '@/hooks/use-ability'
-import { broadcastsQuery, cancelBroadcast, inboxesQuery, retryFailedBroadcast, templatesQuery } from '@/lib/api'
+import {
+  broadcastsQuery,
+  cancelBroadcast,
+  customerFieldsQuery,
+  inboxesQuery,
+  retryFailedBroadcast,
+  templatesQuery,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { matchText } from './audience-builder'
 import { NewBroadcastDialog } from './new-broadcast'
 
 const ROW_GRID =
   'grid items-center gap-x-4 grid-cols-[minmax(220px,1.5fr)_minmax(130px,1fr)_150px_80px_minmax(150px,1fr)_70px_28px]'
 
-export function audienceText(a: BroadcastAudience) {
+export function audienceText(a: BroadcastAudience, fields: CustomerFieldItem[] = []) {
   if (a.type === 'label') return `Label: ${a.label}`
   if (a.type === 'retry') return 'The ones that failed before'
+  if (a.type === 'match') return matchText(a, fields)
   return a.type === 'all' ? 'All customers' : BROADCAST_GROUPS[a.type]
 }
 
@@ -235,6 +244,7 @@ function BroadcastMenu({ broadcast: b }: { broadcast: BroadcastItem }) {
 }
 
 function BroadcastRow({ broadcast: b }: { broadcast: BroadcastItem }) {
+  const { data: fields = [] } = useQuery(customerFieldsQuery)
   return (
     <div className={cn(ROW_GRID, 'min-h-15 border-b px-7 py-2.5')}>
       <span className="flex min-w-0 flex-col">
@@ -243,7 +253,7 @@ function BroadcastRow({ broadcast: b }: { broadcast: BroadcastItem }) {
           {templateLabel(b.templateName)} · {b.inbox.name}
         </span>
       </span>
-      <span className="truncate text-muted-foreground">{audienceText(b.audience)}</span>
+      <span className="truncate text-muted-foreground">{audienceText(b.audience, fields)}</span>
       <StatusPill broadcast={b} />
       <span className="text-end tabular-nums">{b.counts.recipients || '—'}</span>
       <Delivery broadcast={b} />

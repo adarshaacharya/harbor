@@ -3,9 +3,9 @@ import { audienceContacts, broadcasts, cappedAmong, type Db, eq, inboxes, messag
 import {
   BROADCAST_GROUPS,
   type BroadcastAudience,
-  type BroadcastGroup,
   type BroadcastItem,
   type BroadcastJob,
+  broadcastAudience,
   createBroadcastBody,
   QUEUES,
   templateVariables,
@@ -82,11 +82,6 @@ const toItem = (r: Row): BroadcastItem => ({
   },
 })
 
-const audienceQuery = z.object({
-  type: z.enum(['all', 'label', ...(Object.keys(BROADCAST_GROUPS) as BroadcastGroup[])]),
-  label: z.string().max(60).optional(),
-})
-
 export function broadcastRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   const app = new Hono<AuthEnv>()
 
@@ -95,13 +90,9 @@ export function broadcastRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json(result.rows.map(toItem))
   })
 
-  // How many customers a broadcast would reach right now.
-  app.get('/audience', can('read', 'Broadcast'), zValidator('query', audienceQuery), async (c) => {
-    const { type, label } = c.req.valid('query')
-    if (type === 'label' && !label) return c.json({ count: 0, capped: 0 })
-    const audience: BroadcastAudience = type === 'label' ? { type, label: label ?? '' } : { type }
-    const people = await audienceContacts(db, audience)
-    // Who the shop's weekly cap would leave out, so the owner sees it before sending.
+  // How many customers a broadcast would reach right now, and how many the weekly cap would leave out.
+  app.post('/audience', can('read', 'Broadcast'), zValidator('json', broadcastAudience), async (c) => {
+    const people = await audienceContacts(db, c.req.valid('json'))
     return c.json({
       count: people.length,
       capped: await cappedAmong(

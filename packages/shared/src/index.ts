@@ -1186,14 +1186,44 @@ export const BROADCAST_GROUPS = {
 export type BroadcastGroup = keyof typeof BROADCAST_GROUPS
 const BROADCAST_GROUP_IDS = Object.keys(BROADCAST_GROUPS) as [BroadcastGroup, ...BroadcastGroup[]]
 
+/**
+ * One condition on who a broadcast reaches, read as a sentence (Klaviyo's segment builder): "Group is VIP",
+ * "Skin type is oily", "Ordered at least 3 times", "Hasn't ordered for 90 days".
+ */
+export const audienceCondition = z.discriminatedUnion('field', [
+  z.object({ field: z.literal('group'), is: z.enum(BROADCAST_GROUP_IDS) }),
+  z.object({ field: z.literal('label'), is: z.string().trim().min(1, 'Choose a label').max(60) }),
+  /** The shop's own customer field (customer_fields.id), private ones included: only the team builds audiences. */
+  z.object({ field: z.literal('custom'), fieldId: z.uuid(), is: z.string().trim().min(1, 'Choose a value').max(200) }),
+  z.object({ field: z.literal('city'), is: z.string().trim().min(1, 'Type a city').max(80) }),
+  z.object({ field: z.literal('orders'), atLeast: z.number().int().min(1).max(1000) }),
+  z.object({ field: z.literal('ordered-within'), days: z.number().int().min(1).max(3650) }),
+  z.object({ field: z.literal('not-ordered-for'), days: z.number().int().min(1).max(3650) }),
+])
+export type AudienceCondition = z.infer<typeof audienceCondition>
+/** Customers who match all (or any) of the conditions. */
+export const matchAudience = z.object({
+  type: z.literal('match'),
+  match: z.enum(['all', 'any']),
+  conditions: z.array(audienceCondition).min(1, 'Add a condition').max(10),
+})
+
 export type BroadcastAudience =
   | { type: 'all' | BroadcastGroup }
   | { type: 'label'; label: string }
+  | z.infer<typeof matchAudience>
   /** The customers an earlier broadcast failed to reach ("Send again to the ones that failed"). */
   | { type: 'retry'; broadcastId: string }
 /** One source per variable, in order: a customer field or fixed text. */
 export type BroadcastVariable = { source: 'first_name' | 'name' | 'text'; text?: string }
 export type BroadcastVariables = { header: BroadcastVariable[]; body: BroadcastVariable[] }
+
+/** Who a broadcast reaches, as the team picks it (a retry of failed sends is the app's own). */
+export const broadcastAudience = z.discriminatedUnion('type', [
+  z.object({ type: z.enum(['all', ...BROADCAST_GROUP_IDS]) }),
+  z.object({ type: z.literal('label'), label: z.string().min(1).max(60) }),
+  matchAudience,
+])
 
 const broadcastVariable = z.object({
   source: z.enum(['first_name', 'name', 'text']),
@@ -1208,10 +1238,7 @@ export const createBroadcastBody = z.object({
     header: z.array(broadcastVariable).max(1).default([]),
     body: z.array(broadcastVariable).max(20).default([]),
   }),
-  audience: z.discriminatedUnion('type', [
-    z.object({ type: z.enum(['all', ...BROADCAST_GROUP_IDS]) }),
-    z.object({ type: z.literal('label'), label: z.string().min(1).max(60) }),
-  ]),
+  audience: broadcastAudience,
   /** Later than now to schedule; left out to send right away. */
   scheduledAt: z.iso.datetime().optional(),
 })
