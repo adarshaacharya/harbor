@@ -1352,6 +1352,13 @@
       "when": 1795331204013,
       "tag": "0192_equal_doctor_doom",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1795353979168,
+      "tag": "0193_classy_green_goblin",
+      "breakpoints": true
     }
   ]
 }

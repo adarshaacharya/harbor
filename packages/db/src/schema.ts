@@ -1247,6 +1247,8 @@ export const connectors = pgTable('connectors', {
   authHeader: text('auth_header'),
   secretEncrypted: text('secret_encrypted'),
   enabled: boolean('enabled').notNull().default(true),
+  /** Off until then (a holiday, a store being moved): its tools come back on their own (Wassist's pause). */
+  offUntil: timestamp('off_until', { withTimezone: true }),
   /** The agents that may use its tools (agents.key); never the sales agent, which talks to customers. */
   agents: text('agents').array().notNull().default(sql`'{assistant}'::text[]`),
   /** The server's tools as discovered (serialisable MCP definitions, keyed by tool name). */

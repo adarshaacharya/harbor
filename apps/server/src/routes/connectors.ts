@@ -18,6 +18,7 @@ const toItem = (row: Row, s?: Stats): ConnectorItem => ({
   authHeader: row.authHeader,
   hasSecret: Boolean(row.secretEncrypted),
   enabled: row.enabled,
+  offUntil: row.offUntil && row.offUntil > new Date() ? row.offUntil.toISOString() : null,
   agents: row.agents,
   tools: Object.entries(row.definitions as Record<string, Definition>).map(([name, d]) => ({
     name,
@@ -169,7 +170,7 @@ export function connectorRoutes({ db }: { db: Db }) {
       .from(connectors)
       .where(eq(connectors.id, c.req.param('id')))
     if (!current) return c.json({ error: 'Connector not found' }, 404)
-    const { modes, ...rest } = c.req.valid('json')
+    const { modes, offUntil, ...rest } = c.req.valid('json')
     // Only agents that work for the team may use connectors; the sales agent talks to customers.
     if (rest.agents) {
       const team = new Set((await getAgents(db)).filter((a) => a.kind === 'owner').map((a) => a.key))
@@ -182,6 +183,9 @@ export function connectorRoutes({ db }: { db: Db }) {
       .update(connectors)
       .set({
         ...rest,
+        // Turning it on by hand ends a pause.
+        ...(offUntil !== undefined ? { offUntil: offUntil ? new Date(offUntil) : null } : {}),
+        ...(rest.enabled ? { offUntil: null } : {}),
         ...(modes
           ? {
               modes: {

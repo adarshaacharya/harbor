@@ -3182,6 +3182,8 @@ export type ConnectorItem = {
   authHeader: string | null
   hasSecret: boolean
   enabled: boolean
+  /** Off until this time, then back on its own; null when not paused. */
+  offUntil: string | null
   /** The agents that may use its tools (agent keys). */
   agents: string[]
   /** `alwaysAsks`: it moves money, so it is never on Auto. */
@@ -3213,6 +3215,7 @@ export type ConnectorBody = z.infer<typeof connectorBody>
 export const connectorSettingsBody = z
   .object({
     enabled: z.boolean(),
+    offUntil: z.iso.datetime({ offset: true }).nullable(),
     agents: z.array(z.string().min(1).max(60)).max(50),
     modes: z.record(z.string(), z.enum(CONNECTOR_MODES)),
   })

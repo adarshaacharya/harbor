@@ -2,7 +2,7 @@ import { CONNECTOR_MODES, type ConnectorItem, type ConnectorMode } from '@omni/s
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
-import { ArrowLeft, MoreHorizontal, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, MoreHorizontal, PauseCircle, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -16,7 +16,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAgents } from '@/features/agents/use-agents'
@@ -42,6 +44,7 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
   const { data: connectors, isPending } = useQuery(connectorsQuery)
   const connector = connectors?.find((c) => c.id === connectorId)
   const [confirm, setConfirm] = useState(false)
+  const [pausing, setPausing] = useState(false)
   const set = (next: ConnectorItem) =>
     queryClient.setQueryData(connectorsQuery.queryKey, (list = []) => list.map((c) => (c.id === next.id ? next : c)))
   const change = useMutation({
@@ -101,9 +104,9 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
             </p>
           </div>
           <span className="flex items-center gap-2 text-muted-foreground">
-            {c.enabled ? 'On' : 'Off'}
+            {c.offUntil ? `Off until ${format(new Date(c.offUntil), 'd MMM')}` : c.enabled ? 'On' : 'Off'}
             <Switch
-              checked={c.enabled}
+              checked={c.enabled && !c.offUntil}
               disabled={!canEdit || change.isPending}
               onCheckedChange={(enabled) => change.mutate({ enabled })}
               aria-label={`${c.name} on or off`}
@@ -117,6 +120,10 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setPausing(true)}>
+                  <PauseCircle />
+                  Turn off until…
+                </DropdownMenuItem>
                 <DropdownMenuItem disabled={refresh.isPending} onClick={() => refresh.mutate()}>
                   <RefreshCw />
                   Check tools again
@@ -228,6 +235,28 @@ export function ConnectorPage({ connectorId }: { connectorId: string }) {
         </section>
       )}
 
+      <Dialog open={pausing} onOpenChange={setPausing}>
+        <DialogContent className="sm:max-w-sm">
+          {pausing && (
+            <PauseForm
+              name={c.name}
+              onPause={(until) =>
+                change.mutate(
+                  { offUntil: until },
+                  {
+                    onSuccess: (next) => {
+                      set(next)
+                      setPausing(false)
+                      toast.success(`${c.name} is off until ${format(new Date(until), 'd MMM')}`)
+                    },
+                  },
+                )
+              }
+              onCancel={() => setPausing(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -272,5 +301,41 @@ function Activity({ connectorId }: { connectorId: string }) {
         </SettingsBox>
       )}
     </section>
+  )
+}
+
+/** Off until a day (a holiday, a store being moved); it comes back on its own at the start of that day. */
+function PauseForm({
+  name,
+  onPause,
+  onCancel,
+}: {
+  name: string
+  onPause: (until: string) => void
+  onCancel: () => void
+}) {
+  const tomorrow = format(new Date(Date.now() + 86_400_000), 'yyyy-MM-dd')
+  const [day, setDay] = useState(tomorrow)
+  return (
+    <form
+      className="flex flex-col gap-4 text-[13px]"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onPause(new Date(`${day}T00:00`).toISOString())
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle className="text-[15px]">Turn off {name} until</DialogTitle>
+      </DialogHeader>
+      <Input type="date" aria-label="Back on" min={tomorrow} value={day} onChange={(e) => setDay(e.target.value)} />
+      <DialogFooter>
+        <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!day || day < tomorrow}>
+          Turn off
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }

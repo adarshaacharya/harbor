@@ -1,7 +1,7 @@
 import type { RequestContext } from '@mastra/core/request-context'
 import { MCPClient, type SerializableMCPToolCatalog, type SerializableMCPToolDefinition } from '@mastra/mcp'
 import { assertPublicUrl } from '@omni/connectors'
-import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb } from '@omni/db'
+import { and, connectorCalls, connectors, type Db, decryptSecret, eq, getDb, isNull, lte, or } from '@omni/db'
 import { moneyToolsOf } from './connector-money.ts'
 import { markOutsideWords } from './guardrails/untrusted-input.ts'
 import { askOwnerFirst, inputRows, settleAfterRun } from './owner-asks.ts'
@@ -233,7 +233,8 @@ export async function connectorToolsets(agentKey: string, { unattended = false }
   const rows = await db
     .select()
     .from(connectors)
-    .where(and(eq(connectors.enabled, true)))
+    // A paused one is skipped until its time comes.
+    .where(and(eq(connectors.enabled, true), or(isNull(connectors.offUntil), lte(connectors.offUntil, new Date()))))
   const sets: Record<string, Record<string, unknown>> = {}
   for (const found of rows) {
     if (!found.agents.includes(agentKey)) continue
