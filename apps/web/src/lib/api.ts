@@ -1746,6 +1746,22 @@ export const saveReferral = (offer: ReferralOffer | null) =>
 export const orderInvoiceUrl = (orderId: string) =>
   request<{ url: string }>(`/orders/${orderId}/invoice`, { method: 'POST' })
 
+/** Customers who look like one person, the older one first (kept by default). */
+export const duplicatesQuery = queryOptions({
+  queryKey: ['contacts', 'duplicates'],
+  queryFn: () =>
+    request<
+      {
+        keep: { id: string; name: string | null }
+        merge: { id: string; name: string | null }
+        reason: 'phone' | 'email'
+      }[]
+    >('/contacts/duplicates'),
+})
+
+export const mergeContact = (id: string, into: string) =>
+  request<CustomerProfile>(`/contacts/${id}/merge`, { method: 'POST', body: JSON.stringify({ into }) })
+
 export const blockContact = (id: string, blocked: boolean) =>
   request<CustomerProfile>(`/contacts/${id}/block`, { method: 'POST', body: JSON.stringify({ blocked }) })
 

@@ -10,6 +10,7 @@ import {
   type Db,
   desc,
   dueSoon,
+  duplicateContacts,
   eq,
   type FilterFields,
   getCustomerInsights,
@@ -19,6 +20,8 @@ import {
   inArray,
   labels as labelsTable,
   likePattern,
+  MergeError,
+  mergeContacts,
   messages,
   or,
   orders,
@@ -230,6 +233,21 @@ export function contactRoutes({ db }: { db: Db }) {
         atRiskValue: groups?.atRiskValue ?? 0,
       },
     } satisfies ContactList)
+  })
+
+  // Customers who look like the same person (same phone or email), to merge.
+  app.get('/duplicates', can('update', 'Contact'), async (c) => c.json(await duplicateContacts(db)))
+
+  // One person kept as one customer: everything of the other moves here, then it's gone.
+  app.post('/:id/merge', can('update', 'Contact'), zValidator('json', z.object({ into: z.uuid() })), async (c) => {
+    try {
+      await mergeContacts(db, c.req.param('id'), c.req.valid('json').into)
+    } catch (err) {
+      if (err instanceof MergeError) return c.json({ error: err.message }, 400)
+      throw err
+    }
+    await recomputeInsights(db)
+    return c.json(await getCustomerProfile(db, c.req.valid('json').into, { withPrivate: true }))
   })
 
   // Every customer as CSV, for spreadsheets or moving to another tool.

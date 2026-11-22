@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import { differenceInCalendarDays, format } from 'date-fns'
-import { Download, Megaphone, MoreHorizontal, Plus, SlidersHorizontal, Star, Upload } from 'lucide-react'
+import { Download, Megaphone, MoreHorizontal, Plus, SlidersHorizontal, Star, Upload, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
@@ -26,6 +26,7 @@ import { LabelChip, useLabelColors } from '../inbox/pickers'
 import { AddCustomerDialog } from './add-customer'
 import { displayPhone } from './csv'
 import { CustomerSheet } from './customer-sheet'
+import { DuplicatesDialog } from './duplicates-dialog'
 import { GroupRulesDialog } from './group-rules-dialog'
 import { ImportDialog } from './import-dialog'
 import { STAGE_DOT } from './insights-card'
@@ -50,7 +51,7 @@ export function Customers() {
   const ability = useAbility()
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState<'add' | 'import' | 'rules' | null>(null)
+  const [dialog, setDialog] = useState<'add' | 'import' | 'rules' | 'duplicates' | null>(null)
   const { data: labels = [] } = useQuery(labelsQuery)
   const { data: workspace } = useQuery(workspaceQuery)
   const currency = workspace?.currency ?? 'USD'
@@ -170,6 +171,12 @@ export function Customers() {
                     Import CSV
                   </DropdownMenuItem>
                 )}
+                {ability.can('update', 'Contact') && (
+                  <DropdownMenuItem onClick={() => setDialog('duplicates')}>
+                    <Users />
+                    Find duplicates
+                  </DropdownMenuItem>
+                )}
                 {ability.can('update', 'Workspace') && (
                   <DropdownMenuItem onClick={() => setDialog('rules')}>
                     <SlidersHorizontal />
@@ -287,6 +294,7 @@ export function Customers() {
       <AddCustomerDialog open={dialog === 'add'} onOpenChange={(o) => setDialog(o ? 'add' : null)} />
       <ImportDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} />
       <GroupRulesDialog open={dialog === 'rules'} onOpenChange={(o) => setDialog(o ? 'rules' : null)} />
+      <DuplicatesDialog open={dialog === 'duplicates'} onOpenChange={(o) => setDialog(o ? 'duplicates' : null)} />
     </div>
   )
 }
