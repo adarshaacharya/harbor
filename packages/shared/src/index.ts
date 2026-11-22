@@ -493,13 +493,35 @@ export type ToCollectOrder = {
 /** The Money page for one period, in the shop's currency. */
 export type MoneyOverview = {
   currency: string
-  /** In the shop's currency; money in other currencies (a store selling in USD) is in `otherCurrencies`. */
-  totals: { toCollect: number; received: number; fees: number; refunds: number }
-  otherCurrencies: Partial<Record<'toCollect' | 'received' | 'fees' | 'refunds', Record<string, number>>>
+  /**
+   * In the shop's currency; money in other currencies (a store selling in USD) is in `otherCurrencies`. `left` is
+   * what stays after costs: received − fees − refunds − expenses.
+   */
+  totals: { toCollect: number; received: number; fees: number; refunds: number; expenses: number; left: number }
+  otherCurrencies: Partial<Record<'toCollect' | 'received' | 'fees' | 'refunds' | 'expenses', Record<string, number>>>
   toCollect: ToCollect[]
   received: MoneyIn[]
   out: MoneyOut[]
+  expenses: ExpenseItem[]
 }
+
+/** Something the shop spent outside its orders. */
+export type ExpenseItem = {
+  id: string
+  spentOn: string
+  amount: number
+  currency: string
+  category: string
+  note: string | null
+  createdBy: 'user' | 'ai'
+}
+export const expenseBody = z.object({
+  spentOn: z.iso.date(),
+  amount: z.number().positive('Enter what it cost').max(1_000_000_000),
+  category: z.string().trim().min(1, 'Say what it was for').max(60),
+  note: z.string().trim().max(300).nullable().optional(),
+})
+export type ExpenseBody = z.infer<typeof expenseBody>
 
 /** One payout as its statement: every line, matched to an order or not. */
 export type PayoutDetail = {

@@ -20,8 +20,9 @@ import { openAssistant } from '@/features/assistant/open'
 import { moneyQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { PayoutSheet, ToCollectSheet } from './details'
+import { Expenses } from './expenses'
 
-type Tab = 'collect' | 'received' | 'out'
+type Tab = 'collect' | 'received' | 'out' | 'expenses'
 
 const PERIODS: { value: MoneyPeriodKey; label: string }[] = [
   { value: 'this-month', label: 'This month' },
@@ -43,7 +44,7 @@ export function Money() {
     navigate({ search: (s) => ({ ...s, ...next }), replace: true })
   const money = (n: number, currency = data?.currency) => (currency ? formatMoney(n, currency) : '')
   /** Money in other currencies beside a total, e.g. "+ USD 55" for a store that sells in dollars. */
-  const others = (key: keyof MoneyOverview['totals']) =>
+  const others = (key: keyof MoneyOverview['otherCurrencies']) =>
     Object.entries(data?.otherCurrencies[key] ?? {})
       .map(([currency, n]) => `+ ${formatMoney(n, currency)}`)
       .join(' ') || undefined
@@ -80,6 +81,19 @@ export function Money() {
           aside: others('refunds'),
           hint: 'Given back',
           onClick: () => set({ tab: 'out' }),
+        },
+        {
+          label: 'Expenses',
+          value: money(data.totals.expenses),
+          aside: others('expenses'),
+          hint: 'Rent, ads, packaging',
+          onClick: () => set({ tab: 'expenses' }),
+        },
+        {
+          label: 'Left after costs',
+          value: money(data.totals.left),
+          hint: 'Received, less all of the above',
+          tone: data.totals.left < 0 ? 'warning' : 'default',
         },
       ]
     : []
@@ -125,6 +139,7 @@ export function Money() {
             { value: 'collect', label: 'To collect', count: data?.toCollect.length },
             { value: 'received', label: 'Received', count: data?.received.length },
             { value: 'out', label: 'Fees and refunds', count: data?.out.length },
+            { value: 'expenses', label: 'Expenses', count: data?.expenses.length },
           ]}
         />
         {!data ? (
@@ -146,6 +161,8 @@ export function Money() {
               <ReceivedRow key={`${r.kind}-${r.id}`} row={r} money={money} onOpen={() => setPayout(r.id)} />
             ))}
           </Rows>
+        ) : tab === 'expenses' ? (
+          <Expenses expenses={data.expenses} money={money} />
         ) : (
           <Rows empty="No fees or refunds in this period.">
             {data.out.map((r) => (

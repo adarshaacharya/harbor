@@ -1,6 +1,15 @@
-import type { MoneyIn, MoneyOut, MoneyOverview, PayoutDetail, ToCollect, ToCollectOrder } from '@omni/shared'
-import { sql } from 'drizzle-orm'
+import type {
+  ExpenseItem,
+  MoneyIn,
+  MoneyOut,
+  MoneyOverview,
+  PayoutDetail,
+  ToCollect,
+  ToCollectOrder,
+} from '@omni/shared'
+import { and, desc, gte, lt, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
+import { expenses } from './schema.ts'
 
 /**
  * The shop's money for the Money page: what's still to come in, what came in, and what went out (fees, refunds).
@@ -98,8 +107,32 @@ async function moneyOut(db: Db, { from, to }: MoneyPeriod) {
 }
 
 /** Everything the Money page shows for one period: totals in the shop's currency, and any other currency apart. */
+/** What the shop spent in the period, newest first. */
+export async function expensesIn(db: Db, period: MoneyPeriod): Promise<ExpenseItem[]> {
+  const day = (d: Date) => d.toISOString().slice(0, 10)
+  const rows = await db
+    .select()
+    .from(expenses)
+    .where(and(gte(expenses.spentOn, day(period.from)), lt(expenses.spentOn, day(period.to))))
+    .orderBy(desc(expenses.spentOn), desc(expenses.createdAt))
+  return rows.map((e) => ({
+    id: e.id,
+    spentOn: e.spentOn,
+    amount: e.amount,
+    currency: e.currency,
+    category: e.category,
+    note: e.note,
+    createdBy: e.createdBy,
+  }))
+}
+
 export async function moneyOverview(db: Db, period: MoneyPeriod, currency: string) {
-  const [collect, received, out] = await Promise.all([toCollect(db), moneyIn(db, period), moneyOut(db, period)])
+  const [collect, received, out, spent] = await Promise.all([
+    toCollect(db),
+    moneyIn(db, period),
+    moneyOut(db, period),
+    expensesIn(db, period),
+  ])
   const byCurrency = (list: { currency: string; value: number }[]) => {
     const sums: Record<string, number> = {}
     // A refund recorded before currencies were kept is in the shop's currency.
@@ -112,6 +145,7 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
     received: byCurrency(received.map((r) => ({ currency: r.currency, value: r.net }))),
     fees: byCurrency(out.filter((o) => o.kind === 'fee').map((o) => ({ currency: o.currency, value: o.amount }))),
     refunds: byCurrency(out.filter((o) => o.kind === 'refund').map((o) => ({ currency: o.currency, value: o.amount }))),
+    expenses: byCurrency(spent.map((e) => ({ currency: e.currency, value: e.amount }))),
   }
   return {
     currency,
@@ -120,6 +154,8 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
       received: parts.received.own,
       fees: parts.fees.own,
       refunds: parts.refunds.own,
+      expenses: parts.expenses.own,
+      left: parts.received.own - parts.fees.own - parts.refunds.own - parts.expenses.own,
     },
     otherCurrencies: Object.fromEntries(
       Object.entries(parts)
@@ -129,6 +165,7 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
     toCollect: collect,
     received: received.map((r) => ({ ...r, currency: r.currency || currency })),
     out: out.map((o) => ({ ...o, currency: o.currency || currency })),
+    expenses: spent,
   } satisfies MoneyOverview
 }
 
@@ -142,8 +179,20 @@ export async function getPayout(db: Db, id: string) {
 
 /** The period's money movements as a ledger for the shop's accountant, oldest first. */
 export async function moneyLedger(db: Db, period: MoneyPeriod) {
-  const [received, out] = await Promise.all([moneyIn(db, period), moneyOut(db, period)])
+  const [received, out, spent] = await Promise.all([moneyIn(db, period), moneyOut(db, period), expensesIn(db, period)])
   return [
+    ...spent.map((e) => ({
+      at: e.spentOn,
+      type: 'Expense',
+      source: e.note ? `${e.category}: ${e.note}` : e.category,
+      order: null,
+      orders: 0,
+      moneyIn: 0,
+      fee: 0,
+      moneyOut: e.amount,
+      net: -e.amount,
+      currency: e.currency,
+    })),
     ...received.map((r) => ({
       at: r.at,
       type: { payout: 'Payout', online: 'Online payment', marked: 'Payment' }[r.kind],
@@ -171,4 +220,18 @@ export async function moneyLedger(db: Db, period: MoneyPeriod) {
         currency: o.currency,
       })),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
+}
+
+/** Records something the shop spent; its currency is the shop's. */
+export async function addExpense(
+  db: Db,
+  input: { spentOn: string; amount: number; category: string; note?: string | null; currency: string },
+  by: { createdBy: 'user' | 'ai'; userId?: string | null },
+) {
+  const [row] = await db
+    .insert(expenses)
+    .values({ ...input, note: input.note || null, createdBy: by.createdBy, createdByUserId: by.userId ?? null })
+    .returning({ id: expenses.id })
+  if (!row) throw new Error('expense insert failed')
+  return row.id
 }

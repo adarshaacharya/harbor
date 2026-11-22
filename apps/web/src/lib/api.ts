@@ -82,6 +82,7 @@ import type {
   catalogSettingsBody,
   connectorSettingsBody,
   conversationHandlerBody,
+  ExpenseBody,
   FulfillOrderBody,
   GoalItem,
   HandoverNote,
@@ -1703,3 +1704,8 @@ export const optOutsQuery = queryOptions({
   queryKey: ['broadcasts', 'opt-outs'],
   queryFn: () => request<ConsentEntry[]>('/broadcasts/opt-outs'),
 })
+
+/** Something the shop spent outside its orders. */
+export const addExpense = (body: ExpenseBody) =>
+  request<{ id: string }>('/money/expenses', { method: 'POST', body: JSON.stringify(body) })
+export const deleteExpense = (id: string) => request<void>(`/money/expenses/${id}`, { method: 'DELETE' })

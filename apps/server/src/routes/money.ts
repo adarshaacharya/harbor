@@ -1,6 +1,16 @@
 import { zValidator } from '@hono/zod-validator'
-import { type Db, getPayout, getWorkspace, moneyLedger, moneyOverview, ordersToCollect } from '@omni/db'
-import { csvCell, MONEY_PERIODS, type MoneyPeriodKey } from '@omni/shared'
+import {
+  addExpense,
+  type Db,
+  eq,
+  expenses,
+  getPayout,
+  getWorkspace,
+  moneyLedger,
+  moneyOverview,
+  ordersToCollect,
+} from '@omni/db'
+import { csvCell, expenseBody, MONEY_PERIODS, type MoneyPeriodKey } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -27,6 +37,29 @@ export function moneyRoutes({ db }: { db: Db }) {
     const { currency } = await getWorkspace(db)
     return c.json(await moneyOverview(db, rangeOf(period), currency))
   })
+
+  // Something the shop spent outside its orders; it comes off what's left after costs.
+  app.post('/expenses', can('update', 'Workspace'), zValidator('json', expenseBody), async (c) => {
+    const { currency } = await getWorkspace(db)
+    const id = await addExpense(
+      db,
+      { ...c.req.valid('json'), currency },
+      { createdBy: 'user', userId: c.get('user').id },
+    )
+    return c.json({ id }, 201)
+  })
+  app.delete(
+    '/expenses/:id',
+    can('update', 'Workspace'),
+    zValidator('param', z.object({ id: z.uuid() })),
+    async (c) => {
+      const [gone] = await db
+        .delete(expenses)
+        .where(eq(expenses.id, c.req.valid('param').id))
+        .returning({ id: expenses.id })
+      return gone ? c.body(null, 204) : c.json({ error: 'Expense not found' }, 404)
+    },
+  )
 
   app.get('/to-collect', zValidator('query', z.object({ source: z.string().min(1).max(100) })), async (c) =>
     c.json(await ordersToCollect(db, c.req.valid('query').source)),

@@ -77,6 +77,7 @@ import { competitorTools } from '../competitor-tools.ts'
 import { connectorToolsets } from '../connectors.ts'
 import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
+import { expenseTools } from '../expense-tools.ts'
 import { ToolResultCleaner } from '../guardrails/tool-results.ts'
 import { toolNames, UntrustedInputLock } from '../guardrails/untrusted-input.ts'
 import { describeInsights } from '../insights.ts'
@@ -1892,6 +1893,7 @@ const PLAN_TOOLS: Record<string, ChangeTool> = {
   updateShopPage,
   updateProductDetails,
   schedulePost: postTools.schedulePost,
+  recordExpense: expenseTools.recordExpense,
 }
 const MAX_PLAN_STEPS = 25
 

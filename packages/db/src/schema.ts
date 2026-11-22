@@ -2520,3 +2520,26 @@ export const competitorSnapshots = pgTable(
   },
   (t) => [uniqueIndex('competitor_snapshots_site_uq').on(t.shopId, t.site)],
 )
+
+/**
+ * What the shop spent outside its orders (Lifetimely's and EverCFO's expenses): rent, ads, packaging, wages. Typed
+ * by a teammate or recorded by the owner's agent from a message or a bill photo; the Money page subtracts them.
+ */
+export const expenses = pgTable(
+  'expenses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** The day it was spent, as the owner says it. */
+    spentOn: date('spent_on', { mode: 'string' }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2, mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    /** What it was for, in the owner's words ("Packaging", "Facebook ads"). */
+    category: text('category').notNull(),
+    note: text('note'),
+    createdBy: text('created_by').$type<'user' | 'ai'>().notNull(),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('expenses_spent_idx').on(t.shopId, t.spentOn)],
+)
