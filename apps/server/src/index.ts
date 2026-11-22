@@ -54,6 +54,7 @@ import { paymentRoutes } from './routes/payments.ts'
 import { playbookRoutes } from './routes/playbooks.ts'
 import { postRoutes } from './routes/posts.ts'
 import { productRoutes } from './routes/products.ts'
+import { purchaseOrderRoutes } from './routes/purchase-orders.ts'
 import { pushRoutes } from './routes/push.ts'
 import { qualityRoutes } from './routes/quality.ts'
 import { questionRoutes } from './routes/questions.ts'
@@ -246,6 +247,7 @@ app.route('/api/orders', orderRoutes({ db, boss }))
 app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/customer-fields', customerFieldRoutes({ db }))
 app.route('/api/suppliers', supplierRoutes({ db }))
+app.route('/api/purchase-orders', purchaseOrderRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))
 app.route('/api/onboarding', onboardingRoutes({ db }))

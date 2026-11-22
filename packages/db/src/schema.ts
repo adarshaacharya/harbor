@@ -2431,3 +2431,48 @@ export const suppliers = pgTable(
   },
   (t) => [uniqueIndex('suppliers_name_uq').on(t.shopId, t.name)],
 )
+
+/**
+ * An order to a supplier (Prediko's purchase orders): drafted by the stock agent or a teammate, placed once the owner
+ * approves it, and received when the goods arrive, which adds them to stock. The message is what to send the
+ * supplier; the shop sends it itself.
+ */
+export const purchaseOrders = pgTable(
+  'purchase_orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'cascade' }),
+    status: text('status').$type<'draft' | 'ordered' | 'received' | 'cancelled'>().notNull().default('draft'),
+    /** What to send the supplier, in the shop's words. */
+    message: text('message').notNull().default(''),
+    /** Why it was drafted, e.g. what sold lately. */
+    reason: text('reason'),
+    createdBy: text('created_by').$type<'ai' | 'user'>().notNull(),
+    orderedAt: timestamp('ordered_at', { withTimezone: true }),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index('purchase_orders_status_idx').on(t.shopId, t.status, t.createdAt.desc())],
+)
+
+/** One line of an order to a supplier: how many of a product option, and how many arrived. */
+export const purchaseOrderItems = pgTable(
+  'purchase_order_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    purchaseOrderId: uuid('purchase_order_id')
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: 'cascade' }),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull(),
+    /** Set when it arrives: may be fewer than ordered. */
+    received: integer('received'),
+  },
+  (t) => [index('purchase_order_items_order_idx').on(t.purchaseOrderId)],
+)

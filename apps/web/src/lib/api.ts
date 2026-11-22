@@ -129,6 +129,7 @@ import type {
   PracticeResult,
   ProductItem,
   ProductsSummary,
+  PurchaseOrderView,
   QualitySummary,
   REWRITE_MODE_IDS,
   ReportData,
@@ -1686,3 +1687,12 @@ export const createSupplier = (body: SupplierBody) =>
 export const updateSupplier = (id: string, body: Partial<SupplierBody>) =>
   request<SupplierItem>(`/suppliers/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 export const deleteSupplier = (id: string) => request<void>(`/suppliers/${id}`, { method: 'DELETE' })
+
+/** Orders to suppliers, newest first. */
+export const purchaseOrdersQuery = queryOptions({
+  queryKey: ['purchase-orders'],
+  queryFn: () => request<PurchaseOrderView[]>('/purchase-orders'),
+})
+/** Place, cancel or receive an order to a supplier. */
+export const movePurchaseOrder = (id: string, step: 'place' | 'cancel' | 'receive') =>
+  request<void>(`/purchase-orders/${id}/${step}`, { method: 'POST' })

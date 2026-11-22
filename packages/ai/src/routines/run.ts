@@ -43,6 +43,7 @@ import { ownerCustomTools } from '../custom-tools.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { routinePostTools } from '../post-tools.ts'
+import { purchaseOrderTools } from '../purchase-order-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { TaskCostCap } from '../task-cost.ts'
@@ -70,6 +71,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   learning: learningTools,
   files: { copyToSandbox, readPhoto, shareSandboxFile },
   posts: routinePostTools,
+  restock: purchaseOrderTools,
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */

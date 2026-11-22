@@ -86,6 +86,7 @@ import { OwnUploads, opensOwnUploads } from '../owner-files.ts'
 import { draftProductFromPhotos } from '../photos.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { postTools } from '../post-tools.ts'
+import { purchaseOrderTools } from '../purchase-order-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { undoChange } from '../revisions.ts'
@@ -1845,6 +1846,8 @@ const readTools = {
   recentPosts: postTools.recentPosts,
   savePostPhotos: postTools.savePostPhotos,
   savePostIdea: postTools.savePostIdea,
+  // Only a draft: the owner approves it on the Suppliers page.
+  draftPurchaseOrder: purchaseOrderTools.draftPurchaseOrder,
   checkListings,
   findConnections,
   findDeliveryArea,

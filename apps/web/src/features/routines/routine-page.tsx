@@ -7,6 +7,7 @@ import {
   type RoutineItem,
   type RoutineRunItem,
   type RoutineRunStatus,
+  type RoutineToolset,
   type RoutineTrigger,
   timedTriggerSchema,
 } from '@omni/shared'
@@ -376,12 +377,14 @@ function Property({ label, children }: { label: string; children: React.ReactNod
   )
 }
 
-const TOOLSET_SHORT: Record<string, string> = {
+const TOOLSET_SHORT: Record<RoutineToolset, string> = {
   shop: 'shop data',
   team: 'team and chats',
   outreach: 'customer follow-ups',
   learning: 'learning from chats',
   files: 'files',
+  posts: 'posts',
+  restock: 'orders to suppliers',
 }
 
 /** Run history, newest first and paged on the server; each run opens on its own page. */

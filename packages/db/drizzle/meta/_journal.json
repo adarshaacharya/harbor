@@ -1261,6 +1261,13 @@
       "when": 1795320532823,
       "tag": "0179_rare_blink",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1795321053946,
+      "tag": "0180_black_annihilus",
+      "breakpoints": true
     }
   ]
 }

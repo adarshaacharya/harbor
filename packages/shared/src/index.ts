@@ -3731,6 +3731,7 @@ export const ROUTINE_TOOLSETS = {
   learning: 'Study chats and suggest skills and knowledge',
   files: 'Make files: charts, PDFs and Excel',
   posts: 'Write Facebook and Instagram posts for you to approve',
+  restock: 'Draft orders to suppliers for you to approve',
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 
@@ -3746,7 +3747,7 @@ export const ROUTINE_MODES = {
 export type RoutineMode = keyof typeof ROUTINE_MODES
 export function routineMode(r: { followUp: unknown; toolsets: readonly RoutineToolset[] }): RoutineMode {
   if (r.followUp || r.toolsets.includes('outreach')) return 'messages'
-  if (r.toolsets.some((t) => t === 'team' || t === 'posts' || t === 'learning')) return 'asks'
+  if (r.toolsets.some((t) => t === 'team' || t === 'posts' || t === 'learning' || t === 'restock')) return 'asks'
   return 'reports'
 }
 
@@ -5005,6 +5006,30 @@ export type SupplierItem = {
   notes: string | null
   /** How many of the shop's products come from them. */
   products: number
+}
+
+export const PURCHASE_ORDER_STATUSES = ['draft', 'ordered', 'received', 'cancelled'] as const
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number]
+/** An order to a supplier as the Suppliers page shows it. */
+export type PurchaseOrderView = {
+  id: string
+  supplier: { id: string; name: string; contact: string | null }
+  status: PurchaseOrderStatus
+  /** What to send the supplier. */
+  message: string
+  reason: string | null
+  createdBy: 'ai' | 'user'
+  createdAt: string
+  orderedAt: string | null
+  receivedAt: string | null
+  lines: {
+    variantId: string
+    productId: string
+    name: string
+    quantity: number
+    received: number | null
+    stock: number
+  }[]
 }
 
 /** A teammate's better answer to one of the AI's replies: it goes into the shop's knowledge. */

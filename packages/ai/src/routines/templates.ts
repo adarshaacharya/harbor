@@ -457,6 +457,24 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Ask how {order} went and invite a review or a photo; if they rate it, record their review in their own words. Mention anything that goes well with it.',
   },
   {
+    key: 'weekly-restock',
+    name: 'Weekly restock',
+    description:
+      'Every Monday: looks at what sold and what runs low, and drafts one order per supplier for you to approve. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '08:00', days: [1] },
+    followUp: null,
+    toolsets: ['shop', 'restock'],
+    notify: 'needed',
+    channels: ['inbox', 'telegram'],
+    installed: false,
+    instructions: [
+      'Plan this week’s restock. With the shop’s data, find product options that are low or out of stock and what each sold in the last 30 days, grouped by supplier (products.supplier_id; suppliers.lead_days says how long they take). Skip products with no supplier and anything that hardly sells.',
+      'For each supplier, order enough to cover about the next 30 days of sales plus their lead time, minus what is in stock. Skip a supplier that already has a draft or open order (purchase_orders with status draft or ordered).',
+      'Draft one order per supplier with draft-purchase-order: the lines, a short polite message to send them listing the items and amounts, and in the reason what sold and when it runs out.',
+      'Report in a few lines: which suppliers got a draft and why, and that they wait on the [Suppliers](/products/suppliers) page.',
+    ].join('\n'),
+  },
+  {
     key: 'reorder-reminder',
     name: 'Reorder reminders',
     description:

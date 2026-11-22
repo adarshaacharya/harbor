@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { createSupplier, deleteSupplier, suppliersQuery, updateProduct, updateSupplier } from '@/lib/api'
+import { PurchaseOrders } from './purchase-orders'
 
 // The server's rules; the form types numbers as text.
 const supplierForm = z.object({
@@ -56,6 +57,7 @@ export function Suppliers() {
         }
       />
       <div className="flex max-w-3xl flex-col gap-4 p-4 text-[13px] md:p-6">
+        <PurchaseOrders />
         {isPending && <Skeleton className="h-32 w-full" />}
         {!isPending && suppliers.length === 0 && (
           <Empty className="border">
@@ -67,6 +69,9 @@ export function Suppliers() {
               <EmptyDescription>Add who you buy from, then pick them on each product.</EmptyDescription>
             </EmptyHeader>
           </Empty>
+        )}
+        {suppliers.length > 0 && (
+          <h2 className="-mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Suppliers</h2>
         )}
         {suppliers.length > 0 && (
           <ul className="divide-y overflow-hidden rounded-xl border">
