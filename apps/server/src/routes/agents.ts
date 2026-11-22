@@ -13,6 +13,7 @@ import {
   agentSpend,
   aiSettings,
   clearAiSettingsCache,
+  contacts,
   createAgent,
   type Db,
   deleteAgent,
@@ -20,6 +21,7 @@ import {
   getAgents,
   getAiSettings,
   getWorkspace,
+  inArray,
   playbooks,
   routines,
   saveAgent,
@@ -220,6 +222,18 @@ export function agentRoutes({ db }: { db: Db }) {
         return { date, values: { done: run?.done ?? 0, failed: run?.failed ?? 0, chats } }
       })
     const rows = await getAgents(db)
+    // The customers each draft is tried with, by name.
+    const testerIds = [...new Set(rows.flatMap((r) => r.testers))]
+    const testerNames = new Map(
+      testerIds.length
+        ? (
+            await db
+              .select({ id: contacts.id, name: contacts.name })
+              .from(contacts)
+              .where(inArray(contacts.id, testerIds))
+          ).map((c) => [c.id, c.name])
+        : [],
+    )
     const own = (r: AgentRow) => {
       return {
         id: r.key,
@@ -231,6 +245,7 @@ export function agentRoutes({ db }: { db: Db }) {
         topics: r.topics,
         status: r.status,
         toolGroups: r.toolGroups,
+        testers: r.testers.map((id) => ({ id, name: testerNames.get(id) ?? null })),
         model: r.model,
         cheapModel: r.cheapModel,
         monthlyLimitUsd: r.monthlyLimit,
@@ -339,10 +354,15 @@ export function agentRoutes({ db }: { db: Db }) {
               { label: 'Chats', value: (w?.chats ?? 0).toLocaleString('en') },
             ],
             needs: [],
-            where: live ? names.join(', ') || 'No channel yet' : 'Draft',
-            week: live
-              ? [plural(w?.replies ?? 0, 'reply', 'replies'), plural(w?.chats ?? 0, 'chat')].join(' · ')
-              : 'Not taking chats yet',
+            where: live
+              ? names.join(', ') || 'No channel yet'
+              : r.testers.length
+                ? `Trying with ${plural(r.testers.length, 'customer')}`
+                : 'Draft',
+            week:
+              live || r.testers.length
+                ? [plural(w?.replies ?? 0, 'reply', 'replies'), plural(w?.chats ?? 0, 'chat')].join(' · ')
+                : 'Not taking chats yet',
             costUsd: await agentSpend(db, r.key),
           }
         }),
@@ -410,7 +430,8 @@ export function agentRoutes({ db }: { db: Db }) {
     const id = c.req.param('id') as AgentId
     const row = (await getAgents(db)).find((a) => a.key === id)
     if (!row) return c.notFound()
-    const { monthlyLimitUsd, model, cheapModel, name, job, topics, status, toolGroups, ...rest } = c.req.valid('json')
+    const { monthlyLimitUsd, model, cheapModel, name, job, topics, status, toolGroups, testers, ...rest } =
+      c.req.valid('json')
     // Topics, going live and tool groups belong to the customer agents the owner made.
     const customer = row.kind === 'customer' && !row.builtIn
     await saveAgent(db, id, {
@@ -421,6 +442,7 @@ export function agentRoutes({ db }: { db: Db }) {
             ...(topics !== undefined ? { topics } : {}),
             ...(status ? { status } : {}),
             ...(toolGroups ? { toolGroups: [...new Set(toolGroups)] } : {}),
+            ...(testers ? { testers: [...new Set(testers)] } : {}),
           }
         : {}),
       ...rest,

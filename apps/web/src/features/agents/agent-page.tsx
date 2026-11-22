@@ -52,6 +52,7 @@ import {
   LimitValue,
   ModelValue,
 } from './settings'
+import { Testers } from './testers'
 import { CustomerTools, SalesTools, TeamTools } from './tools'
 import { BuiltIn, WakesOn } from './wakes-on'
 
@@ -158,6 +159,8 @@ function SidePanel({ id }: { id: AgentId }) {
         <dt className="text-muted-foreground">Limit</dt>
         <dd className="min-w-0">{agent ? <LimitValue agent={agent} /> : '…'}</dd>
       </dl>
+
+      {agent?.kind === 'customer' && custom && agent.status === 'draft' && <Testers agent={agent} canEdit={canEdit} />}
 
       <section className="flex flex-col gap-2 border-t pt-4">
         <div className="flex items-center justify-between gap-2">

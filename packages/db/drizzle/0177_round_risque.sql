@@ -1,0 +1,1 @@
+ALTER TABLE "agents" ADD COLUMN "testers" uuid[] DEFAULT '{}'::uuid[] NOT NULL;

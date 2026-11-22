@@ -807,8 +807,10 @@ export const agents = pgTable(
      * Decisions model routes a chat to the live agent whose words fit the customer's message.
      */
     topics: text('topics').notNull().default(''),
-    /** A draft agent takes no chats; a live one does. */
+    /** A draft agent takes no chats but its testers'; a live one takes everyone's. */
     status: text('status').$type<'draft' | 'live'>().notNull().default('live'),
+    /** Customers (contacts.id) a draft customer agent answers, so the owner can try it on real chats first. */
+    testers: uuid('testers').array().notNull().default(sql`'{}'::uuid[]`),
     /** Customer agents: the groups of tools it may use (CUSTOMER_TOOL_GROUPS); the sales agent has them all. */
     toolGroups: text('tool_groups').array().$type<CustomerToolGroup[]>().notNull().default(sql`'{}'::text[]`),
     /** Models from the shop's provider; empty uses the shop's model. The cheap one runs routines. */

@@ -62,11 +62,13 @@ export async function getAgent(db: Db, key: AgentId): Promise<AgentRow> {
 }
 
 /**
- * The customer agents that take chats now: made by the owner, live, and saying when they step in. The sales agent
- * isn't one of them: it has every chat these don't.
+ * The customer agents that may take a customer's chats: the owner's own, saying when they step in, and live, or a
+ * draft this customer tries out. The sales agent isn't one of them: it has every chat these don't.
  */
-export async function liveCustomerAgents(db: Db) {
-  return (await getAgents(db)).filter((a) => a.kind === 'customer' && !a.builtIn && a.status === 'live' && a.topics)
+export async function customerAgentsFor(db: Db, contactId: string) {
+  return (await getAgents(db)).filter(
+    (a) => a.kind === 'customer' && !a.builtIn && a.topics && (a.status === 'live' || a.testers.includes(contactId)),
+  )
 }
 
 /** Whether an agent may run routines and owner chats: one that works for the team. */

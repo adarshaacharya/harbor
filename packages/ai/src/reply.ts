@@ -1,6 +1,6 @@
 import type { TracingContext } from '@mastra/core/observability'
 import { RequestContext } from '@mastra/core/request-context'
-import { conversations, eq, getDb, liveCustomerAgents } from '@omni/db'
+import { conversations, customerAgentsFor, eq, getDb } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
@@ -121,13 +121,13 @@ export async function generateReply({
   }
 }
 
-/** The customer agent that has the chat, if it is still live; else the sales agent. */
+/** The customer agent that has the chat, if it may still take this customer's chats; else the sales agent. */
 async function owner(conversationId: string) {
   const db = getDb()
   const [chat] = await db
-    .select({ agentKey: conversations.agentKey })
+    .select({ agentKey: conversations.agentKey, contactId: conversations.contactId })
     .from(conversations)
     .where(eq(conversations.id, conversationId))
   const key = chat?.agentKey
-  return key && (await liveCustomerAgents(db)).some((a) => a.key === key) ? key : 'sales'
+  return key && chat && (await customerAgentsFor(db, chat.contactId)).some((a) => a.key === key) ? key : 'sales'
 }

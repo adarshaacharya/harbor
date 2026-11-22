@@ -35,6 +35,19 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('switch', { name: 'Returns' })).toBeChecked()
   await page.screenshot({ path: test.info().outputPath('tools.png') })
+  // Tried with one customer first: it answers only them while it's a draft.
+  const trying = page.getByRole('region', { name: 'Try it with' })
+  await trying.getByRole('button', { name: 'Add' }).click()
+  await page.getByPlaceholder('Search customers').fill('Priya')
+  await page
+    .getByRole('option', { name: /Priya Rai/ })
+    .first()
+    .click()
+  await expect(trying.getByText('Priya Rai')).toBeVisible()
+  await page.goto('/agents')
+  await expect(page.getByRole('link', { name: /Order tracking/ })).toContainText('Trying with 1 customer')
+  await page.getByRole('link', { name: /Order tracking/ }).click()
+
   await page.getByRole('button', { name: 'Go live' }).click()
   await expect(page.getByRole('button', { name: 'Back to draft' })).toBeVisible()
 

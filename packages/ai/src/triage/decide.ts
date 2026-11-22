@@ -3,6 +3,7 @@ import {
   aiModelReady,
   and,
   conversations,
+  customerAgentsFor,
   type Db,
   eq,
   getAiSettingsCached,
@@ -10,7 +11,6 @@ import {
   inboxes,
   isNotNull,
   labels,
-  liveCustomerAgents,
   messages,
   notifyTeam,
 } from '@omni/db'
@@ -101,7 +101,13 @@ export async function decideOnMessage(db: Db, conversationId: string, messageId:
     .select({ name: labels.name, description: labels.description })
     .from(labels)
     .where(and(eq(labels.autoApply, true), isNotNull(labels.description)))
-  const routes = (await liveCustomerAgents(db)).map((a) => ({ key: a.key, topics: a.topics }))
+  const [chat] = await db
+    .select({ contactId: conversations.contactId })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+  const routes = chat
+    ? (await customerAgentsFor(db, chat.contactId)).map((a) => ({ key: a.key, topics: a.topics }))
+    : []
   try {
     const input: TriageInput = {
       messages: turns.map((t) => ({ from: t.role === 'user' ? 'customer' : 'shop', text: String(t.content) })),

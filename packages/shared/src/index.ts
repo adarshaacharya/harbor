@@ -4910,6 +4910,8 @@ export type AgentSummary = {
   status: 'draft' | 'live'
   /** Customer agents: what it may do (see CUSTOMER_TOOL_GROUPS). */
   toolGroups: CustomerToolGroup[]
+  /** Customer agents: the customers a draft answers, to try it first. */
+  testers: { id: string; name: string | null }[]
   /** Model overrides from the shop's provider; null uses the shop's model. */
   model: string | null
   cheapModel: string | null
@@ -4948,6 +4950,7 @@ export const updateAgentBody = z
     topics: agentTopics,
     status: z.enum(['draft', 'live']),
     toolGroups: z.array(customerToolGroup),
+    testers: z.array(z.uuid()).max(10, 'Try it with up to 10 customers'),
     model: z.string().trim().max(200).nullable(),
     cheapModel: z.string().trim().max(200).nullable(),
     monthlyLimitUsd: z.number().positive().max(1_000_000).nullable(),
