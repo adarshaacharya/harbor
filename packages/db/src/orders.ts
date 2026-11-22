@@ -8,6 +8,7 @@ import {
   standardPhone,
   type TablePage,
   type TableQuery,
+  taxLine,
 } from '@omni/shared'
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
@@ -206,7 +207,10 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     }
     // The shop's discount code, checked and worked out here. A code the order already had is dropped quietly when
     // it no longer fits the new items; a code named now that doesn't work is an error the caller reports.
-    let off = { discount: 0, discountCode: null as string | null }
+    let off: { discount: number; discountCode: string | null; tax?: number; taxIncluded?: boolean } = {
+      discount: 0,
+      discountCode: null,
+    }
     const code = input.discountCode ?? existing?.discountCode
     if (code) {
       const check = await checkDiscountCode(tx, {
@@ -218,13 +222,17 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       if (check.works) off = { discount: check.amount, discountCode: check.code }
       else if (input.discountCode) throw new OrderError(`Code ${check.code}: ${check.reason}`)
     }
+    // The shop's tax on what's left after the discount, worked out here; added to the total unless prices include it.
+    const taxed = taxLine(await shopTax(tx), subtotal - off.discount)
+    const added = taxed.taxIncluded ? 0 : taxed.tax
+    off = { ...off, ...taxed }
     let order: { id: string; number: number }
-    let total = money(subtotal - off.discount)
+    let total = money(subtotal - off.discount + added)
     if (existing) {
       // Fields left out keep their earlier values (the AI often resends only what changed).
       const changes = Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined))
       const fee = input.delivery ? input.delivery.fee : existing.deliveryFee
-      total = money(subtotal - off.discount + fee)
+      total = money(subtotal - off.discount + added + fee)
       await tx
         .update(orders)
         .set({
@@ -239,7 +247,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       await tx.delete(orderItems).where(eq(orderItems.orderId, existing.id))
       order = existing
     } else {
-      if (input.delivery) total = money(subtotal - off.discount + input.delivery.fee)
+      if (input.delivery) total = money(subtotal - off.discount + added + input.delivery.fee)
       // Each shop counts its own order numbers; the row lock on its settings keeps them unique.
       const [counter] = await tx
         .insert(workspaceSettings)
@@ -338,6 +346,8 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       deliveryFeeRule: o.deliveryFeeRule,
       discount: o.discount,
       discountCode: o.discountCode,
+      tax: o.tax,
+      taxIncluded: o.taxIncluded,
       total: o.total,
       customerName: o.customerName,
       phone: o.phone,
@@ -735,7 +745,7 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     }
 
     const deliveryFee = options.deliveryFee ?? order.deliveryFee
-    const total = money(order.subtotal - order.discount + deliveryFee)
+    const total = money(order.subtotal - order.discount + (order.taxIncluded ? 0 : order.tax) + deliveryFee)
     await tx
       .update(orders)
       .set({
@@ -1039,7 +1049,9 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
   if (order.discountCode && !off.discountCode) changes.push(`Code ${order.discountCode} no longer applies`)
   else if (off.discount !== order.discount) changes.push(`Discount: ${fmt(order.discount)} → ${fmt(off.discount)}`)
   Object.assign(set, off)
-  const total = money(subtotal - off.discount + deliveryFee)
+  const taxed = taxLine(await shopTax(tx), subtotal - off.discount)
+  Object.assign(set, taxed)
+  const total = money(subtotal - off.discount + (taxed.taxIncluded ? 0 : taxed.tax) + deliveryFee)
   if (total !== order.total) changes.push(`Total: ${fmt(order.total)} → ${fmt(total)}`)
   const plan: OrderChangePlan = {
     orderId: order.id,
@@ -1152,6 +1164,7 @@ export async function ordersForExport(db: Db, filter: { status?: OrderStatus; fr
       subtotal: orders.subtotal,
       discount: orders.discount,
       discountCode: orders.discountCode,
+      tax: orders.tax,
       deliveryFee: orders.deliveryFee,
       total: orders.total,
       amountPaid: orders.amountPaid,
@@ -1170,4 +1183,10 @@ export async function ordersForExport(db: Db, filter: { status?: OrderStatus; fr
       ),
     )
     .orderBy(desc(orders.createdAt))
+}
+
+/** The shop's tax setting, or null when it charges none. */
+async function shopTax(db: Db | Tx) {
+  const [row] = await db.select({ tax: workspaceSettings.tax }).from(workspaceSettings)
+  return row?.tax ?? null
 }

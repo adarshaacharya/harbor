@@ -227,6 +227,12 @@ export function OrderDetail({
                 <dd className="text-end">−{formatMoney(order.discount, order.currency)}</dd>
               </>
             )}
+            {order.tax > 0 && (
+              <>
+                <dt className="text-muted-foreground">Tax{order.taxIncluded ? ' (included)' : ''}</dt>
+                <dd className="text-end">{formatMoney(order.tax, order.currency)}</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Delivery</dt>
             <dd className="text-end">
               {order.status === 'pending' && order.deliveryFee === 0 ? (

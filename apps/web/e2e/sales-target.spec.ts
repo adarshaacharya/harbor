@@ -9,7 +9,7 @@ test('a monthly sales target shows on Today', async ({ page }) => {
   try {
     await page.goto('/settings/shop')
     await page.getByLabel('Monthly sales target').fill('900000000')
-    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('Shop settings saved')).toBeVisible()
 
     await page.goto('/today')

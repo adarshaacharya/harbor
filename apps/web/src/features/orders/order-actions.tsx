@@ -197,7 +197,10 @@ function ActionForm({ order, action, onDone }: { order: OrderView; action: Order
                       <span className="text-[13px] text-muted-foreground">
                         Total{' '}
                         <span className="font-semibold text-foreground tabular-nums">
-                          {formatMoney(order.subtotal - order.discount + deliveryFee, order.currency)}
+                          {formatMoney(
+                            order.subtotal - order.discount + (order.taxIncluded ? 0 : order.tax) + deliveryFee,
+                            order.currency,
+                          )}
                         </span>
                       </span>
                     </div>

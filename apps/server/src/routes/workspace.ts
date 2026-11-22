@@ -2,9 +2,10 @@ import { zValidator } from '@hono/zod-validator'
 import { syncShopSchedules } from '@omni/ai'
 import { type Db, eq, getWorkspace, organizations, requireShopId, workspaceSettings } from '@omni/db'
 import { log } from '@omni/log'
-import { workspaceSettingsBody } from '@omni/shared'
+import { shopTaxBody, workspaceSettingsBody } from '@omni/shared'
 import { deleteUpload } from '@omni/storage'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -12,6 +13,25 @@ export function workspaceRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', async (c) => c.json(await getWorkspace(db)))
+
+  // Sales tax on orders and invoices (null: none). Changing it affects new orders and changes, not past ones.
+  app.get('/tax', async (c) => {
+    const [row] = await db.select({ tax: workspaceSettings.tax }).from(workspaceSettings)
+    return c.json({ tax: row?.tax ?? null })
+  })
+  app.put(
+    '/tax',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ tax: shopTaxBody.nullable() })),
+    async (c) => {
+      const { tax } = c.req.valid('json')
+      await db
+        .insert(workspaceSettings)
+        .values({ tax })
+        .onConflictDoUpdate({ target: workspaceSettings.shopId, set: { tax } })
+      return c.json({ tax })
+    },
+  )
 
   app.patch('/', can('update', 'Workspace'), zValidator('json', workspaceSettingsBody), async (c) => {
     const before = await getWorkspace(db)

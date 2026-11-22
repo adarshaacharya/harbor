@@ -1784,6 +1784,9 @@ export type OrderView = {
   /** Taken off by the shop's discount code (discountCode). */
   discount: number
   discountCode: string | null
+  /** The shop's tax on the items, inside the total when `taxIncluded`, else added to it. */
+  tax: number
+  taxIncluded: boolean
   total: number
   customerName: string | null
   phone: string | null
@@ -1893,6 +1896,27 @@ export type TargetItem = {
   state: 'on-track' | 'behind' | 'hit' | 'missed' | 'stopped'
   /** The agent's plan toward it, once drafted. */
   plan: TargetPlan | null
+}
+
+/**
+ * The shop's sales tax (VAT, GST): its name, rate, whether catalogue prices already include it, and the tax number
+ * on invoices. One rate for the shop; delivery isn't taxed. Null: no tax lines.
+ */
+export const shopTaxBody = z.object({
+  name: z.string().trim().min(1, 'Name it, like VAT').max(20),
+  rate: z.number({ error: 'Enter the rate' }).positive('More than 0').max(50),
+  pricesInclude: z.boolean(),
+  number: z.string().trim().max(40),
+})
+export type ShopTax = z.infer<typeof shopTaxBody>
+
+/** The tax on items after any discount: inside the price (included) or added on top. Worked out in code only. */
+export function taxLine(tax: ShopTax | null, itemsAfterDiscount: number) {
+  if (!tax || itemsAfterDiscount <= 0) return { tax: 0, taxIncluded: false }
+  const amount = tax.pricesInclude
+    ? (itemsAfterDiscount * tax.rate) / (100 + tax.rate)
+    : (itemsAfterDiscount * tax.rate) / 100
+  return { tax: Math.round(amount * 100) / 100, taxIncluded: tax.pricesInclude }
 }
 
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const

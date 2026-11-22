@@ -716,6 +716,16 @@ const orderView = z.object({
  */
 const totalText = (o: Awaited<ReturnType<typeof listOrders>>[number]) => {
   const total = formatMoney(o.total, o.currency)
+  // Tax added on top: every part is spelled out so the AI never adds it again.
+  if (o.tax > 0 && !o.taxIncluded) {
+    const parts = [
+      `items ${formatMoney(o.subtotal, o.currency)}`,
+      o.discount > 0 ? `− code ${o.discountCode} ${formatMoney(o.discount, o.currency)}` : '',
+      `+ tax ${formatMoney(o.tax, o.currency)}`,
+      o.deliveryFee > 0 ? `+ delivery ${formatMoney(o.deliveryFee, o.currency)}` : '',
+    ].filter(Boolean)
+    return `${total} (${parts.join(' ')})`
+  }
   if (o.discount > 0) {
     const delivery = o.deliveryFee > 0 ? ` + delivery ${formatMoney(o.deliveryFee, o.currency)}` : ''
     return `${total} (items ${formatMoney(o.subtotal, o.currency)} − code ${o.discountCode} ${formatMoney(o.discount, o.currency)}${delivery})`

@@ -1,4 +1,4 @@
-import { type Db, getAiSettings, getOrder, getWorkspace, inShop, invoiceOrder } from '@omni/db'
+import { type Db, getAiSettings, getOrder, getWorkspace, inShop, invoiceOrder, workspaceSettings } from '@omni/db'
 import { formatMoney, type OrderView } from '@omni/shared'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
@@ -72,6 +72,8 @@ export function invoiceRoutes({ db }: { db: Db }) {
     }
     const shop = await getWorkspace(db)
     const { business } = await getAiSettings(db)
+    const [settings] = await db.select({ tax: workspaceSettings.tax }).from(workspaceSettings)
+    const tax = settings?.tax ?? null
     const money = (n: number) => formatMoney(n, order.currency)
     const due = Math.max(0, order.total - order.amountPaid)
     const to = [order.customerName ?? order.contact.name, order.phone ?? order.contact.phone, order.address, order.city]
@@ -84,6 +86,7 @@ export function invoiceRoutes({ db }: { db: Db }) {
               <h1>${shop.name}</h1>
               ${business.location ? html`<div class="muted">${business.location}</div>` : ''}
               ${business.contact ? html`<div class="muted">${business.contact}</div>` : ''}
+              ${tax?.number ? html`<div class="muted">${tax.name} no. ${tax.number}</div>` : ''}
             </div>
             <div class="meta">
               <div><strong>Invoice #${order.number}</strong></div>
@@ -107,8 +110,10 @@ export function invoiceRoutes({ db }: { db: Db }) {
             <tbody>
               <tr class="sum"><td>Items</td><td class="num">${money(order.subtotal)}</td></tr>
               ${order.discount > 0 ? html`<tr class="sum"><td>Code ${order.discountCode}</td><td class="num">−${money(order.discount)}</td></tr>` : ''}
+              ${order.tax > 0 && !order.taxIncluded && tax ? html`<tr class="sum"><td>${tax.name} ${tax.rate}%</td><td class="num">${money(order.tax)}</td></tr>` : ''}
               ${order.deliveryFee > 0 ? html`<tr class="sum"><td>Delivery</td><td class="num">${money(order.deliveryFee)}</td></tr>` : ''}
               <tr class="sum total"><td>Total</td><td class="num">${money(order.total)}</td></tr>
+              ${order.tax > 0 && order.taxIncluded && tax ? html`<tr class="sum"><td class="muted">Includes ${tax.name} ${tax.rate}%</td><td class="num muted">${money(order.tax)}</td></tr>` : ''}
               ${order.amountPaid > 0 && due > 0 ? html`<tr class="sum"><td>Paid</td><td class="num">${money(order.amountPaid)}</td></tr>` : ''}
             </tbody>
           </table>

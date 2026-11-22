@@ -165,6 +165,7 @@ import type {
   ShopChange,
   ShopifyConnectBody,
   ShopSummary,
+  ShopTax,
   ShopTeammate,
   SignIn,
   SkillCheck,
@@ -1722,6 +1723,14 @@ export const updateCustomerField = (id: string, body: Partial<CustomerFieldBody>
   request<CustomerFieldItem>(`/customer-fields/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteCustomerField = (id: string) => request<void>(`/customer-fields/${id}`, { method: 'DELETE' })
+
+export const shopTaxQuery = queryOptions({
+  queryKey: ['workspace', 'tax'],
+  queryFn: () => request<{ tax: ShopTax | null }>('/workspace/tax'),
+})
+
+export const saveShopTax = (tax: ShopTax | null) =>
+  request<{ tax: ShopTax | null }>('/workspace/tax', { method: 'PUT', body: JSON.stringify({ tax }) })
 
 export const targetsQuery = queryOptions({
   queryKey: ['targets'],

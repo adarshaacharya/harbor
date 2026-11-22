@@ -14,6 +14,7 @@ import { ContentSection } from '../components/content-section'
 import { CountryPicker } from './country-picker'
 import { CurrencyPicker } from './currency-picker'
 import { ShopPageCard } from './shop-page'
+import { ShopTaxCard } from './tax'
 import { browserZone, TimezonePicker } from './timezone-picker'
 
 const rules = workspaceSettingsBody.shape
@@ -47,6 +48,7 @@ export function SettingsShop() {
   return (
     <ContentSection title="Shop" desc="Your shop’s name and the defaults for new products and orders.">
       {data ? <ShopForm key={JSON.stringify(data)} settings={data} /> : <Skeleton className="h-56 w-full" />}
+      <ShopTaxCard canEdit={canEdit} />
       {data && <ShopPageCard settings={data} canEdit={canEdit} />}
     </ContentSection>
   )

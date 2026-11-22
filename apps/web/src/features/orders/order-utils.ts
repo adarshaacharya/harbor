@@ -106,8 +106,9 @@ export function defaultMessage(
       '',
       ...lines,
       ...(order.discount > 0 ? [`Code ${order.discountCode} – −${formatMoney(order.discount, order.currency)}`] : []),
+      ...(order.tax > 0 && !order.taxIncluded ? [`Tax – ${formatMoney(order.tax, order.currency)}`] : []),
       ...(deliveryFee > 0 ? [`Delivery – ${formatMoney(deliveryFee, order.currency)}`] : []),
-      `Total: ${formatMoney(order.subtotal - order.discount + deliveryFee, order.currency)}`,
+      `Total: ${formatMoney(order.subtotal - order.discount + (order.taxIncluded ? 0 : order.tax) + deliveryFee, order.currency)}`,
       ...(order.address ? ['', `Delivering to: ${order.address}`] : []),
     ].join('\n')
   }

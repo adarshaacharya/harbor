@@ -78,6 +78,7 @@ import type {
   ShopEventData,
   ShopEventType,
   ShopPage,
+  ShopTax,
   SkillCheck,
   StampCard,
   TargetMeasure,
@@ -533,6 +534,9 @@ export const orders = pgTable(
     /** Taken off the items by the shop's discount code (discountCode), worked out in code; never more than the subtotal. */
     discount: numeric('discount', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     discountCode: text('discount_code'),
+    /** The shop's tax (shopTax) on items after discount: included in the prices, or added to the total. */
+    tax: numeric('tax', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+    taxIncluded: boolean('tax_included').notNull().default(false),
     /** The chat link the order's chat came from, kept when the order is placed. */
     chatLinkId: uuid('chat_link_id').references((): AnyPgColumn => chatLinks.id, { onDelete: 'set null' }),
     /** The private link's token for the order's invoice page (/invoice/<token>); made the first time it's asked for. */
@@ -870,6 +874,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   referral: jsonb('referral').$type<ReferralOffer>(),
   /** Stamp card: every Nth order earns a thank-you the owner approves; null is off. */
   stamps: jsonb('stamps').$type<StampCard>(),
+  /** Sales tax on orders and invoices; null for none. */
+  tax: jsonb('tax').$type<ShopTax>(),
   /** The next order number; each shop counts from #1001. */
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
   /** First-run setup: when the test chat got a reply and when the owner finished. */
