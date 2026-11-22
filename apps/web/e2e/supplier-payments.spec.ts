@@ -40,7 +40,7 @@ test('a received order is owed to the supplier until it is paid, in parts', asyn
       })
       .then((r) => r.json())
     await page.request.post(`/api/purchase-orders/${id}/place`)
-    await page.request.post(`/api/purchase-orders/${id}/receive`)
+    await page.request.post(`/api/purchase-orders/${id}/receive`, { data: {} })
 
     await page.goto('/money?tab=expenses')
     const owed = page.getByRole('region', { name: 'Owed to suppliers' }).getByRole('listitem').filter({ hasText: name })

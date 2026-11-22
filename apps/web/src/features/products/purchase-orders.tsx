@@ -6,9 +6,11 @@ import { Copy } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { PaySupplierDialog } from '@/features/money/expenses'
 import { useAbility } from '@/hooks/use-ability'
-import { movePurchaseOrder, purchaseOrdersQuery, workspaceQuery } from '@/lib/api'
+import { movePurchaseOrder, purchaseOrdersQuery, receivePurchaseOrder, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const STATUS: Record<PurchaseOrderStatus, { label: string; className: string }> = {
@@ -49,17 +51,15 @@ function OrderCard({ order: o }: { order: PurchaseOrderView }) {
   const canEdit = ability.can('update', 'Product')
   const { data: workspace } = useQuery(workspaceQuery)
   const [paying, setPaying] = useState(false)
+  const [receiving, setReceiving] = useState(false)
   const money = (n: number) => (workspace ? formatMoney(n, workspace.currency) : String(n))
   const live = o.status === 'ordered' || o.status === 'received'
   const canPay = ability.can('update', 'Workspace') && live && (o.cost === null || o.paid < o.cost)
   const move = useMutation({
-    mutationFn: (step: 'place' | 'cancel' | 'receive') => movePurchaseOrder(o.id, step),
+    mutationFn: (step: 'place' | 'cancel') => movePurchaseOrder(o.id, step),
     onSuccess: (_, step) => {
-      toast.success(
-        step === 'place' ? 'Ordered. Send them the message.' : step === 'receive' ? 'Added to stock' : 'Cancelled',
-      )
+      toast.success(step === 'place' ? 'Ordered. Send them the message.' : 'Cancelled')
       void queryClient.invalidateQueries({ queryKey: purchaseOrdersQuery.queryKey })
-      if (step === 'receive') void queryClient.invalidateQueries({ queryKey: ['products'] })
     },
     onError: (err) => toast.error(err.message),
   })
@@ -131,7 +131,7 @@ function OrderCard({ order: o }: { order: PurchaseOrderView }) {
             </Button>
           )}
           {canEdit && o.status === 'ordered' && (
-            <Button size="sm" disabled={move.isPending} onClick={() => move.mutate('receive')}>
+            <Button size="sm" disabled={move.isPending} onClick={() => setReceiving(true)}>
               Mark received
             </Button>
           )}
@@ -160,6 +160,70 @@ function OrderCard({ order: o }: { order: PurchaseOrderView }) {
         }
         onClose={() => setPaying(false)}
       />
+      <Dialog open={receiving} onOpenChange={setReceiving}>
+        <DialogContent className="sm:max-w-md">
+          {receiving && <ReceiveForm order={o} onDone={() => setReceiving(false)} />}
+        </DialogContent>
+      </Dialog>
     </li>
+  )
+}
+
+/** What arrived, line by line: all of it unless the owner counts fewer. */
+function ReceiveForm({ order: o, onDone }: { order: PurchaseOrderView; onDone: () => void }) {
+  const queryClient = useQueryClient()
+  const [counts, setCounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(o.lines.map((l) => [l.variantId, String(l.quantity)])),
+  )
+  const parsed = Object.entries(counts).map(([id, n]) => [id, /^\d+$/.test(n) ? Number(n) : null] as const)
+  const valid = parsed.every(([, n]) => n !== null)
+  const receive = useMutation({
+    mutationFn: () => receivePurchaseOrder(o.id, Object.fromEntries(parsed) as Record<string, number>),
+    onSuccess: () => {
+      toast.success('Added to stock')
+      void queryClient.invalidateQueries({ queryKey: purchaseOrdersQuery.queryKey })
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+      void queryClient.invalidateQueries({ queryKey: ['money'] })
+      onDone()
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <form
+      className="flex flex-col gap-5 text-[13px]"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid) receive.mutate()
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle className="text-[15px]">What arrived from {o.supplier.name}</DialogTitle>
+      </DialogHeader>
+      <ul className="flex flex-col gap-2">
+        {o.lines.map((l) => (
+          <li key={l.variantId} className="flex items-center gap-3">
+            <label htmlFor={`got-${l.variantId}`} className="min-w-0 flex-1 truncate">
+              {l.name}
+            </label>
+            <Input
+              id={`got-${l.variantId}`}
+              inputMode="numeric"
+              className="h-8 w-20 text-end tabular-nums"
+              value={counts[l.variantId] ?? ''}
+              onChange={(e) => setCounts((c) => ({ ...c, [l.variantId]: e.target.value.trim() }))}
+            />
+            <span className="w-12 text-xs text-muted-foreground tabular-nums">of {l.quantity}</span>
+          </li>
+        ))}
+      </ul>
+      <DialogFooter>
+        <Button type="button" size="sm" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!valid || receive.isPending}>
+          Add to stock
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }

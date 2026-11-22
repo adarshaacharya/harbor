@@ -5088,6 +5088,11 @@ export type PurchaseOrderView = {
   }[]
 }
 
+/** What arrived on an order to a supplier, per product option; an option left out arrived in full. */
+export const receivePurchaseOrderBody = z.object({
+  received: z.record(z.uuid(), z.number().int().min(0).max(100_000)).default({}),
+})
+
 /** The ad a customer tapped to start the chat (WhatsApp's click-to-chat ads), as the channel reports it. */
 export type AdReferral = {
   headline?: string

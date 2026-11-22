@@ -1698,8 +1698,11 @@ export const purchaseOrdersQuery = queryOptions({
   queryFn: () => request<PurchaseOrderView[]>('/purchase-orders'),
 })
 /** Place, cancel or receive an order to a supplier. */
-export const movePurchaseOrder = (id: string, step: 'place' | 'cancel' | 'receive') =>
+export const movePurchaseOrder = (id: string, step: 'place' | 'cancel') =>
   request<void>(`/purchase-orders/${id}/${step}`, { method: 'POST' })
+/** Marks an order received: each option's count arrived, or all of it when left out. */
+export const receivePurchaseOrder = (id: string, received: Record<string, number>) =>
+  request<void>(`/purchase-orders/${id}/receive`, { method: 'POST', body: JSON.stringify({ received }) })
 
 /** Who stopped or restarted broadcasts, newest first. */
 export const optOutsQuery = queryOptions({

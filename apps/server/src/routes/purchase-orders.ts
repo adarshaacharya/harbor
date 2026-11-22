@@ -8,6 +8,7 @@ import {
   placePurchaseOrder,
   receivePurchaseOrder,
 } from '@omni/db'
+import { receivePurchaseOrderBody } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -48,8 +49,10 @@ export function purchaseOrderRoutes({ db }: { db: Db }) {
   })
   app.post('/:id/place', can('update', 'Product'), (c) => attempt(c, () => placePurchaseOrder(db, c.req.param('id'))))
   app.post('/:id/cancel', can('update', 'Product'), (c) => attempt(c, () => cancelPurchaseOrder(db, c.req.param('id'))))
-  app.post('/:id/receive', can('update', 'Product'), (c) =>
-    attempt(c, () => receivePurchaseOrder(db, c.req.param('id'), { userId: c.get('user').id })),
+  app.post('/:id/receive', can('update', 'Product'), zValidator('json', receivePurchaseOrderBody), (c) =>
+    attempt(c, () =>
+      receivePurchaseOrder(db, c.req.param('id'), { userId: c.get('user').id }, c.req.valid('json').received),
+    ),
   )
   return app
 }
