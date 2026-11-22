@@ -1,5 +1,16 @@
 import { zValidator } from '@hono/zod-validator'
-import { createTarget, type Db, deleteTarget, getTarget, listTargets, stopTarget, TargetError } from '@omni/db'
+import { draftTargetPlan } from '@omni/ai'
+import {
+  createTarget,
+  type Db,
+  deleteTarget,
+  getTarget,
+  listTargets,
+  saveTargetPlan,
+  stopTarget,
+  TargetError,
+  targetFacts,
+} from '@omni/db'
 import { targetBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
@@ -19,6 +30,19 @@ export function targetRoutes({ db }: { db: Db }) {
       if (err instanceof TargetError) return c.json({ error: err.message }, 400)
       throw err
     }
+  })
+
+  // The agent drafts a plan toward the target from facts counted here. It costs an AI call, so only on request.
+  app.post('/:id/plan', can('update', 'Workspace'), async (c) => {
+    const id = c.req.param('id')
+    const facts = await targetFacts(db, id)
+    if (!facts) return c.json({ error: 'Target not found' }, 404)
+    try {
+      await saveTargetPlan(db, id, await draftTargetPlan(facts))
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Couldn’t draft a plan' }, 502)
+    }
+    return c.json(await getTarget(db, id))
   })
 
   app.post('/:id/stop', can('update', 'Workspace'), async (c) => {

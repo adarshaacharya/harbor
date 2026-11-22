@@ -1734,6 +1734,9 @@ export const createTarget = (body: TargetBody) =>
 
 export const stopTarget = (id: string) => request<TargetItem>(`/targets/${id}/stop`, { method: 'POST' })
 
+/** The agent drafts a plan toward the target (an AI call). */
+export const draftTargetPlan = (id: string) => request<TargetItem>(`/targets/${id}/plan`, { method: 'POST' })
+
 export const chatLinksQuery = queryOptions({
   queryKey: ['chat-links'],
   queryFn: () => request<{ whatsapp: string | null; links: ChatLinkItem[] }>('/chat-links'),

@@ -1,4 +1,4 @@
-import { type TargetBody, type TargetItem, WINBACK_DAYS } from '@omni/shared'
+import { type TargetBody, type TargetItem, type TargetPlan, WINBACK_DAYS } from '@omni/shared'
 import { desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { getWorkspace } from './routing.ts'
@@ -56,6 +56,7 @@ function toItem(t: Row, done: number, currency: string): TargetItem {
     endsAt: t.endsAt.toISOString(),
     daysLeft: Math.max(0, Math.ceil((t.endsAt.getTime() - now) / DAY)),
     state,
+    plan: t.plan ?? null,
   }
 }
 
@@ -91,6 +92,62 @@ export async function createTarget(db: Db, body: TargetBody) {
 
 export async function stopTarget(db: Db, id: string) {
   await db.update(targets).set({ stoppedAt: new Date() }).where(eq(targets.id, id))
+}
+
+/**
+ * What the planner gets to work from, all counted here: the shop's pace over the last 60 days, its customers by how
+ * recently they bought (only those broadcasts may reach), best sellers that are in stock, and codes that are on.
+ */
+export async function targetFacts(db: Db, id: string) {
+  const target = await getTarget(db, id)
+  if (!target) return undefined
+  const { rows } = await db.execute<{
+    orders_60: number
+    sales_60: number
+    buyers: number
+    lapsed: number
+    reachable: number
+  }>(sql`
+    select
+      (select count(*)::int from orders where status <> 'cancelled' and created_at > now() - interval '60 days') as orders_60,
+      (select coalesce(sum(total), 0)::float from orders where status <> 'cancelled' and created_at > now() - interval '60 days') as sales_60,
+      (select count(distinct contact_id)::int from orders where status <> 'cancelled') as buyers,
+      (select count(*)::int from (select contact_id from orders where status <> 'cancelled' group by contact_id
+        having max(created_at) < now() - make_interval(days => ${WINBACK_DAYS})) l) as lapsed,
+      (select count(*)::int from contacts where opted_out_at is null and blocked_at is null
+        and exists (select 1 from orders o where o.contact_id = contacts.id and o.status <> 'cancelled')) as reachable`)
+  const { rows: sellers } = await db.execute<{ name: string; sold: number; stock: number }>(sql`
+    select p.name, sum(i.quantity)::int as sold, (select coalesce(sum(v.stock), 0)::int from product_variants v where v.product_id = p.id) as stock
+    from order_items i join orders o on o.id = i.order_id join product_variants pv on pv.id = i.variant_id
+    join products p on p.id = pv.product_id
+    where o.status <> 'cancelled' and o.created_at > now() - interval '60 days' and p.active
+    group by p.id, p.name order by sold desc limit 8`)
+  const { rows: codes } = await db.execute<{ code: string; kind: string; value: number }>(sql`
+    select code, kind, value::float from discount_codes where enabled and (ends_at is null or ends_at > now())
+      and contact_id is null and referrer_id is null limit 10`)
+  return {
+    target,
+    pace: { ordersLast60Days: rows[0]?.orders_60 ?? 0, salesLast60Days: rows[0]?.sales_60 ?? 0 },
+    customers: {
+      everBought: rows[0]?.buyers ?? 0,
+      lapsed90Days: rows[0]?.lapsed ?? 0,
+      reachableByBroadcast: rows[0]?.reachable ?? 0,
+    },
+    bestSellersInStock: sellers.filter((s) => s.stock > 0),
+    codesOn: codes,
+  }
+}
+
+/** Keeps the agent's plan on the target, its shares scaled so they add up to the goal. */
+export async function saveTargetPlan(db: Db, id: string, parts: TargetPlan['parts']) {
+  const [t] = await db.select({ goal: targets.goal }).from(targets).where(eq(targets.id, id))
+  if (!t) return
+  const total = parts.reduce((n, p) => n + Math.max(0, p.share), 0) || 1
+  const scaled = parts.map((p) => ({ ...p, share: Math.round((Math.max(0, p.share) / total) * t.goal) }))
+  await db
+    .update(targets)
+    .set({ plan: { parts: scaled, madeAt: new Date().toISOString() } })
+    .where(eq(targets.id, id))
 }
 
 export async function deleteTarget(db: Db, id: string) {

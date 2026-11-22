@@ -1,4 +1,4 @@
-import { formatMoney, type TargetItem, targetBody } from '@omni/shared'
+import { formatMoney, type TargetItem, type TargetStep, targetBody } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
@@ -13,7 +13,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { createTarget, stopTarget, targetsQuery } from '@/lib/api'
+import { createTarget, draftTargetPlan, stopTarget, targetsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const STATE: Record<TargetItem['state'], { label: string; className: string }> = {
@@ -161,6 +161,72 @@ function TargetDetail({ target: t, canSet }: { target: TargetItem; canSet: boole
       <p className="text-xs text-muted-foreground">
         Counted from orders that weren’t cancelled, placed since you set it.
       </p>
+      <TargetPlanView target={t} canSet={canSet} />
+    </section>
+  )
+}
+
+const STEP_KIND: Record<TargetStep['kind'], string> = {
+  broadcast: 'Broadcast',
+  post: 'Post',
+  code: 'Code',
+  routine: 'Routine',
+  rule: 'Rule',
+}
+
+/** The agent's plan toward the target: parts with their share, why, and their steps. Drafts; nothing goes out. */
+function TargetPlanView({ target: t, canSet }: { target: TargetItem; canSet: boolean }) {
+  const queryClient = useQueryClient()
+  const draft = useMutation({
+    mutationFn: () => draftTargetPlan(t.id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: targetsQuery.queryKey }),
+    onError: (err) => toast.error(err.message),
+  })
+  const running = t.state === 'on-track' || t.state === 'behind'
+  return (
+    <section aria-label="Plan" className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 font-semibold text-foreground">The plan</h3>
+        {canSet && running && (
+          <Button
+            size="sm"
+            variant={t.plan ? 'ghost' : 'default'}
+            disabled={draft.isPending}
+            onClick={() => draft.mutate()}
+          >
+            {draft.isPending ? 'Planning…' : t.plan ? 'Plan again' : 'Draft a plan'}
+          </Button>
+        )}
+      </div>
+      {!t.plan && !draft.isPending && (
+        <p className="text-muted-foreground">
+          The agent looks at your sales, customers and stock and suggests how to get there.
+        </p>
+      )}
+      {t.plan && (
+        <ol className="flex flex-col overflow-hidden rounded-xl border">
+          {t.plan.parts.map((part, i) => (
+            <li key={part.title} className="flex flex-col gap-2 border-b px-4 py-3 last:border-b-0">
+              <div className="flex items-baseline gap-3">
+                <span className="flex-1 font-medium text-foreground">
+                  {i + 1} · {part.title}
+                </span>
+                <span className="text-xs text-muted-foreground tabular-nums">{amount(t, part.share)}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{part.why}</p>
+              <ul className="flex flex-col gap-1 border-s-2 ps-3">
+                {part.steps.map((s) => (
+                  <li key={`${s.kind}:${s.what}`} className="flex gap-3">
+                    <span className="w-18 shrink-0 text-muted-foreground">{STEP_KIND[s.kind]}</span>
+                    <span className="text-foreground">{s.what}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      )}
+      {t.plan && <p className="text-xs text-muted-foreground">A draft: nothing goes out from here.</p>}
     </section>
   )
 }

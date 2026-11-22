@@ -80,6 +80,7 @@ export {
 } from './connectors.ts'
 export {
   draftJob,
+  draftTargetPlan,
   type JobDraft,
   type PostFinding,
   postFindings,

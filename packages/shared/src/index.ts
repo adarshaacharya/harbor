@@ -1865,6 +1865,13 @@ export const targetBody = z.object({
 })
 export type TargetBody = z.infer<typeof targetBody>
 
+export const TARGET_STEP_KINDS = ['broadcast', 'post', 'code', 'routine', 'rule'] as const
+/** One thing to do toward a target: a broadcast, a post, a discount code, a routine, or a rule for the sales agent. */
+export type TargetStep = { kind: (typeof TARGET_STEP_KINDS)[number]; what: string }
+/** A part of the plan: its share of the target (in the target's measure), why it should work, and its steps. */
+export type TargetPart = { title: string; share: number; why: string; steps: TargetStep[] }
+export type TargetPlan = { parts: TargetPart[]; madeAt: string }
+
 /** A target with its progress, counted from orders: on track while at least 90% of where it should be by now. */
 export type TargetItem = {
   id: string
@@ -1879,6 +1886,8 @@ export type TargetItem = {
   endsAt: string
   daysLeft: number
   state: 'on-track' | 'behind' | 'hit' | 'missed' | 'stopped'
+  /** The agent's plan toward it, once drafted. */
+  plan: TargetPlan | null
 }
 
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const

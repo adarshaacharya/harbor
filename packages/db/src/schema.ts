@@ -81,6 +81,7 @@ import type {
   SkillCheck,
   StampCard,
   TargetMeasure,
+  TargetPlan,
   TemplateComponent,
   TestChatTurn,
   TestToolMock,
@@ -712,6 +713,8 @@ export const targets = pgTable('targets', {
   endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
   /** Stopped by the owner; a target past its end is simply over. */
   stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+  /** The agent's plan toward it: parts with their share and steps. Drafts only; nothing goes out from here. */
+  plan: jsonb('plan').$type<TargetPlan>(),
   ...timestamps,
 })
 

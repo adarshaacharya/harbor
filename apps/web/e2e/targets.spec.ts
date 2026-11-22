@@ -57,3 +57,51 @@ test('a sales target counts orders placed since it was set', async ({ page }) =>
     if (target) await page.request.delete(`/api/targets/${target.id}`)
   }
 })
+
+/** The agent's plan toward a target: drafted on request (mocked here, so no AI runs), shown as parts and steps. */
+test('a target shows the plan the agent drafted', async ({ page }) => {
+  const name = `E2E plan ${Date.now().toString().slice(-5)}`
+  const made = (await page.request
+    .post('/api/targets', {
+      data: { name, measure: 'sales', goal: 300000, endsOn: format(addDays(new Date(), 10), 'yyyy-MM-dd') },
+    })
+    .then((r) => r.json())) as Target & Record<string, unknown>
+  const plan = {
+    madeAt: new Date().toISOString(),
+    parts: [
+      {
+        title: 'Past buyers come back',
+        share: 180000,
+        why: '180 customers bought before and can get broadcasts.',
+        steps: [{ kind: 'broadcast', what: 'Dashain sarees to past saree buyers, with DASHAIN10' }],
+      },
+      {
+        title: 'New buyers from Instagram',
+        share: 120000,
+        why: 'The red set is the best seller and in stock.',
+        steps: [{ kind: 'post', what: 'A Reel of the red set' }],
+      },
+    ],
+  }
+  let planned = false
+  await page.route('**/api/targets', async (route) => {
+    const res = await route.fetch()
+    const list = (await res.json()) as (Target & { plan: unknown })[]
+    await route.fulfill({ json: list.map((t) => (t.id === made.id && planned ? { ...t, plan } : t)) })
+  })
+  await page.route(`**/api/targets/${made.id}/plan`, (route) => {
+    planned = true
+    return route.fulfill({ json: { ...made, plan } })
+  })
+  try {
+    await page.goto(`/targets?id=${made.id}`)
+    await page.getByRole('button', { name: 'Draft a plan' }).click()
+    const section = page.getByRole('region', { name: 'Plan' })
+    await expect(section.getByText('1 · Past buyers come back')).toBeVisible()
+    await expect(section.getByText('A Reel of the red set')).toBeVisible()
+    await expect(section.getByText('A draft: nothing goes out from here.')).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('target-plan.png') })
+  } finally {
+    await page.request.delete(`/api/targets/${made.id}`)
+  }
+})
