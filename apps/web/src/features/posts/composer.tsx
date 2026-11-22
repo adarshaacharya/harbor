@@ -78,6 +78,7 @@ type Draft = {
   products: { id: string; name: string }[]
   caption: string
   captions: Partial<Record<PostChannel, string>>
+  firstComment: string
   /** null: as soon as it's saved (or approved). */
   at: Date | null
 }
@@ -89,6 +90,7 @@ const startOf = (post: Post | undefined, accounts: PostAccount[], day?: Date): D
   products: post?.products ?? [],
   caption: post?.caption ?? '',
   captions: post?.captions ?? {},
+  firstComment: post?.firstComment ?? '',
   at: post?.scheduledAt
     ? new Date(post.scheduledAt)
     : day
@@ -152,6 +154,8 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
     captions: Object.fromEntries(
       Object.entries(draft.captions).filter(([c, v]) => v?.trim() && channels.includes(c as PostChannel)),
     ),
+    // Only Facebook and Instagram take one.
+    firstComment: channels.some((c) => c !== 'telegram') ? draft.firstComment.trim() : '',
     images: draft.images,
     photoNotes: Object.fromEntries(Object.entries(draft.photoNotes).filter(([src]) => draft.images.includes(src))),
     accountIds: draft.accountIds,
@@ -666,6 +670,16 @@ function Words({
           </span>
         )}
       </div>
+      {channels.some((c) => c !== 'telegram') && (
+        <Input
+          aria-label="First comment"
+          value={draft.firstComment}
+          maxLength={2200}
+          onChange={(e) => onChange({ firstComment: e.target.value })}
+          placeholder="First comment, posted under it (optional)"
+          className="h-8 text-[13px]"
+        />
+      )}
     </Section>
   )
 }
@@ -966,6 +980,11 @@ function Results({ post, accounts }: { post: Post; accounts: PostAccount[] }) {
               <span className="min-w-0 flex-1 truncate">
                 {accounts.find((a) => a.accountId === r.accountId)?.name ?? POST_RULES[r.channel].label}
               </span>
+              {r.commentError && r.externalId && (
+                <span className="truncate text-xs text-warning-foreground" title={r.commentError}>
+                  First comment didn’t post
+                </span>
+              )}
               {r.error && !r.externalId ? (
                 <span className="text-destructive">{r.error}</span>
               ) : (

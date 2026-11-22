@@ -1980,6 +1980,8 @@ export const posts = pgTable(
     status: text('status').$type<PostStatus>().notNull().default('draft'),
     caption: text('caption').notNull().default(''),
     captions: jsonb('captions').$type<Partial<Record<PostChannel, string>>>().notNull().default({}),
+    /** Posted as the shop's own first comment under it on Facebook and Instagram; empty for none. */
+    firstComment: text('first_comment').notNull().default(''),
     images: text('images').array().notNull().default(sql`'{}'::text[]`),
     /** What each photo shows, read by the AI, and its alt text the owner can edit; keyed by the photo's path. */
     photoNotes: jsonb('photo_notes').$type<Record<string, PostPhotoNote>>().notNull().default({}),

@@ -77,6 +77,23 @@ check(
   'the post id and link come back',
   r.value?.externalId === '1001_77' && r.value?.url === 'https://www.facebook.com/1001/posts/77',
 )
+given({ body: { id: '1001_77_9' } })
+r = await outcome(fb.comment?.('1001_77', '#kurta #newin') ?? Promise.resolve())
+check(
+  'a first comment goes on the post’s comments edge as message',
+  !r.error &&
+    calls[0]?.method === 'POST' &&
+    path(0) === '/v23.0/1001_77/comments' &&
+    params(0).get('message') === '#kurta #newin',
+  `${path(0)} ${calls[0]?.body}`,
+)
+given({ status: 400, body: { error: { message: 'Comments are off' } } })
+r = await outcome(fb.comment?.('1001_77', 'hi') ?? Promise.resolve())
+check(
+  'a refused comment comes back in Meta’s words',
+  r.error?.message.includes('Comments are off') === true,
+  r.error?.message,
+)
 
 given({ body: { id: '501', post_id: '1001_78' } }, { body: {} })
 r = await outcome(fb.publish({ caption: 'Blue set', photos: [photo(1)] }))
@@ -163,6 +180,13 @@ check(
 check(
   'the post and its permalink come back',
   r.value?.externalId === 'm1' && r.value?.url === 'https://www.instagram.com/p/abc/',
+)
+given({ body: { id: 'cm1' } })
+r = await outcome(ig.comment?.('m1', '#kurta') ?? Promise.resolve())
+check(
+  'a first comment goes on the media’s comments edge',
+  !r.error && path(0) === '/v23.0/m1/comments' && params(0).get('message') === '#kurta',
+  `${path(0)} ${calls[0]?.body}`,
 )
 
 given(

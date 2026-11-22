@@ -172,6 +172,12 @@ const postInput = z.object({
   instagramWords: z.string().trim().max(2200).optional().describe('Different words for Instagram, if they differ'),
   facebookWords: z.string().trim().max(5000).optional().describe('Different words for Facebook, if they differ'),
   telegramWords: z.string().trim().max(4096).optional().describe('Different words for Telegram, if they differ'),
+  firstComment: z
+    .string()
+    .trim()
+    .max(2200)
+    .optional()
+    .describe('Posted as the shop’s own first comment on Facebook and Instagram, e.g. hashtags or the shop link'),
   products: z
     .array(z.string())
     .max(10)
@@ -229,6 +235,7 @@ async function planned(input: PostInput) {
   const values = {
     caption: input.words,
     captions,
+    firstComment: input.firstComment ?? '',
     images,
     accountIds: wanted.map((a) => a.accountId),
     productIds: found.map((p) => p.id),

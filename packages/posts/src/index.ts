@@ -8,7 +8,8 @@ import { type HttpClient, HttpClientRequest } from 'effect/http'
  * saved for that channel, and to its Telegram channels through the shop's bot. A publish is sent once: a failed one
  * is never resent on its own, since a second try can be a second post. Calls follow Meta's docs: Pages API posts and
  * photos (multi-photo posts via attached_media), and Instagram content publishing (a container per photo, a carousel
- * container, then media_publish); and the Telegram Bot API (sendMessage, sendPhoto, sendMediaGroup).
+ * container, then media_publish), with a first comment through each one's comments edge; and the Telegram Bot API
+ * (sendMessage, sendPhoto, sendMediaGroup).
  */
 export class PublishError extends Error {
   /** Nothing was posted (it failed before the publishing call, or the app said slow down), and it may pass later. */
@@ -38,6 +39,8 @@ const altOf = (photo: PostPhoto | undefined): { alt_text?: string } =>
 export interface PublishPlug {
   channel: PostChannel
   publish(post: { caption: string; photos: PostPhoto[] }): Promise<Published>
+  /** The shop's own comment under a post it published; absent where the app has none (Telegram channels). */
+  comment?(externalId: string, message: string): Promise<void>
   /** Likes, comments and the like; absent where the app doesn't give them (Telegram gives bots no view counts). */
   stats?(externalId: string): Promise<PostStats>
   /** The account's followers (a Telegram channel's subscribers) now, saved once a day for Insights. */
@@ -144,6 +147,10 @@ export function facebookPage(account: Account): PublishPlug {
           }
           return { externalId: postId, url: yield* link(postId) }
         }),
+      ),
+    comment: (postId, message) =>
+      runPublish(
+        call('Facebook', g.post(`${encodeURIComponent(postId)}/comments`, { message }), Id).pipe(Effect.asVoid),
       ),
     stats: (postId) =>
       runPublish(
@@ -253,6 +260,10 @@ export function instagramAccount(account: Account): PublishPlug {
       ),
     // Likes and comments from the media's fields; reach, views, saves and shares from its insights, which need the
     // insights permission and can lag a day: without them the counts still come back.
+    comment: (mediaId, message) =>
+      runPublish(
+        call('Instagram', g.post(`${encodeURIComponent(mediaId)}/comments`, { message }), Id).pipe(Effect.asVoid),
+      ),
     stats: (mediaId) =>
       runPublish(
         Effect.gen(function* () {

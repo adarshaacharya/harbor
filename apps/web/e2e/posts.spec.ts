@@ -168,3 +168,21 @@ test('accounts say which are ready and what to fix', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Set up the bot' })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('accounts.png') })
 })
+
+test('a first comment is kept with the post', async ({ page }) => {
+  await page.goto('/posts?tab=posts&filter=drafts')
+  await page.getByRole('button', { name: /Customers keep asking for kids/ }).click()
+  await page.getByRole('textbox', { name: 'First comment' }).fill('#kidswear #kurta')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved')).toBeVisible()
+  const { posts } = (await page.request.get('/api/posts').then((r) => r.json())) as {
+    posts: { id: string; caption: string; firstComment: string }[]
+  }
+  const saved = posts.find((p) => p.caption.startsWith('Customers keep asking for kids'))
+  expect(saved?.firstComment).toBe('#kidswear #kurta')
+  // Put back as the sample data had it.
+  await page.getByRole('button', { name: /Customers keep asking for kids/ }).click()
+  await page.getByRole('textbox', { name: 'First comment' }).fill('')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved').first()).toBeVisible()
+})

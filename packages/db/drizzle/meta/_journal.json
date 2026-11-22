@@ -1331,6 +1331,13 @@
       "when": 1795326799655,
       "tag": "0189_yummy_bruce_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1795329317447,
+      "tag": "0190_lyrical_deathstrike",
+      "breakpoints": true
     }
   ]
 }

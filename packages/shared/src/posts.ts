@@ -34,6 +34,8 @@ export type PostResult = {
   stats?: PostStats
   /** Tries that failed before anything was posted; it goes again on its own a few times. */
   tries?: number
+  /** The post went out but its first comment didn't, in the app's words; never tried again. */
+  commentError?: string
 }
 
 /** An account posts can go to: the Facebook Page or Instagram account of a connected channel, or a Telegram channel. */
@@ -54,6 +56,8 @@ export type Post = {
   caption: string
   /** Words for one app in place of the shared caption. */
   captions: Partial<Record<PostChannel, string>>
+  /** Posted as the shop's own first comment under it on Facebook and Instagram (Postiz's first comment). */
+  firstComment: string
   images: string[]
   /** Keyed by photo path; a photo without one wasn't read yet. */
   photoNotes: Record<string, PostPhotoNote>

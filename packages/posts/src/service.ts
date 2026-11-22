@@ -115,7 +115,7 @@ async function productPrices(db: Db, productIds: string[]) {
  */
 export async function checkPost(
   db: Db,
-  post: Pick<Row, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds'>,
+  post: Pick<Row, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds'> & { firstComment?: string },
 ): Promise<string[]> {
   const accounts = await postAccounts(db)
   const chosen = post.accountIds.map((id) => accounts.find((a) => a.accountId === id))
@@ -126,7 +126,7 @@ export async function checkPost(
   if (chosen.some((a) => !a)) problems.push('One of the accounts is no longer connected')
   for (const a of chosen) if (a?.problem) problems.push(`${a.name}: ${a.problem}`)
   const prices = await productPrices(db, post.productIds)
-  const words = [post.caption, ...Object.values(post.captions)].join('\n')
+  const words = [post.caption, ...Object.values(post.captions), post.firstComment ?? ''].join('\n')
   const wrong = wrongCaptionPrices(words, prices)
   if (wrong.length) {
     problems.push(
@@ -152,6 +152,7 @@ async function toPosts(db: Db, rows: Row[]): Promise<Post[]> {
     status: r.status,
     caption: r.caption,
     captions: r.captions,
+    firstComment: r.firstComment,
     images: r.images,
     photoNotes: r.photoNotes,
     accountIds: r.accountIds,
@@ -197,6 +198,7 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
   const values = {
     caption: body.caption,
     captions: body.captions,
+    firstComment: body.firstComment,
     images: body.images,
     // Only the photos the post still has.
     photoNotes: Object.fromEntries(Object.entries(body.photoNotes).filter(([path]) => body.images.includes(path))),
@@ -243,6 +245,7 @@ export async function savePost(db: Db, body: PostBody, userId: string, id?: stri
 export async function draftAiPost(
   db: Db,
   input: Pick<PostBody, 'caption' | 'captions' | 'images' | 'accountIds' | 'productIds' | 'scheduledAt'> & {
+    firstComment?: string
     note: string
     routineId?: string
   },
@@ -250,6 +253,7 @@ export async function draftAiPost(
   const values = {
     caption: input.caption,
     captions: input.captions,
+    firstComment: input.firstComment ?? '',
     images: input.images,
     accountIds: input.accountIds,
     productIds: input.productIds,
@@ -394,6 +398,14 @@ async function publishPost(db: Db, row: Row) {
       try {
         const published = await plug.publish({ caption: captionFor(row, plug.channel), photos })
         result = { accountId, channel, ...published, postedAt: new Date().toISOString() }
+        // The post is out either way: a refused comment is noted, never tried again (it could post twice).
+        if (row.firstComment && plug.comment) {
+          try {
+            await plug.comment(published.externalId, row.firstComment)
+          } catch (err) {
+            result.commentError = err instanceof PublishError ? err.message : 'Couldn’t add the first comment'
+          }
+        }
       } catch (err) {
         const again = err instanceof PublishError && err.again
         const tries = (results[at]?.tries ?? 0) + (again ? 1 : 0)

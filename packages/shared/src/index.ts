@@ -605,6 +605,7 @@ export const postBody = z.object({
     })
     .partial()
     .default({}),
+  firstComment: z.string().trim().max(2200).default(''),
   images: z.array(z.string().regex(UPLOAD_PATH)).max(10),
   photoNotes: postPhotoNotes,
   accountIds: z.array(z.string().uuid()).max(10),

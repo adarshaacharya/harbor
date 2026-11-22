@@ -3,7 +3,8 @@ import { log } from '@omni/log'
 /**
  * Checks the post flow on the dev database against a fake Meta: an AI post waits and isn't sent until approved,
  * an approved post goes out when due and records each account's result, a failed account is kept with Meta's words
- * and retrying doesn't post twice where it worked, and a wrong price stops a post. Then a Telegram channel: the shop's
+ * and retrying doesn't post twice where it worked, a first comment follows the post (and a refused one leaves the
+ * post posted, noted, not retried), and a wrong price stops a post. Then a Telegram channel: the shop's
  * bot made an admin of it adds it as an account, a post goes out there through a fake Telegram, and removing the
  * bot takes the account away. Its channels and posts are removed afterwards.
  *
@@ -11,6 +12,7 @@ import { log } from '@omni/log'
  */
 let fail = false
 let busy = false
+let commentFails = false
 const sent: string[] = []
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
@@ -20,6 +22,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (request.url.includes('reactions.summary'))
     return Response.json({ reactions: { summary: { total_count: 12 } }, comments: { summary: { total_count: 3 } } })
   if (request.url.includes('fields=followers_count')) return Response.json({ followers_count: 1200 })
+  if (commentFails && request.url.endsWith('/comments'))
+    return Response.json({ error: { message: 'Comments are off for this post' } }, { status: 400 })
   if (fail) return Response.json({ error: { message: 'Token expired' } }, { status: 400 })
   if (busy) return Response.json({ error: { message: 'Slow down' } }, { status: 429 })
   if (request.method === 'GET') return Response.json({ permalink_url: 'https://www.facebook.com/p/1' })
@@ -89,6 +93,8 @@ await inShop(shop.shop_id, async () => {
     const base = {
       caption: 'New kurtas are in',
       captions: {},
+      firstComment: '',
+      photoNotes: {},
       images: [],
       accountIds: [inbox.id],
       productIds: [],
@@ -120,6 +126,7 @@ await inShop(shop.shop_id, async () => {
     sent.length = 0
     await publishDuePosts(db)
     check('a posted post is never sent again', sent.length === 0)
+
     await refreshPostStats(db)
     const [day] = await db.select().from(postDays).where(eq(postDays.postId, approved.id))
     check(
@@ -211,6 +218,35 @@ await inShop(shop.shop_id, async () => {
       ids.push(right.id)
       check('the catalogue price is fine', right.status === 'draft')
     }
+
+    const withComment = { ...base, firstComment: '#kurta #newin', action: 'now' as const }
+    const commented = await savePost(db, withComment, shop.user_id)
+    ids.push(commented.id)
+    sent.length = 0
+    await publishDuePosts(db)
+    const [c1] = await db.select().from(posts).where(eq(posts.id, commented.id))
+    check(
+      'a first comment goes under the post it published',
+      c1?.status === 'posted' &&
+        sent.some((s) => s.startsWith('POST') && s.endsWith(`/${c1.results[0]?.externalId}/comments`)),
+      sent.join(', '),
+    )
+    commentFails = true
+    const refused = await savePost(db, withComment, shop.user_id)
+    ids.push(refused.id)
+    await publishDuePosts(db)
+    const [c2] = await db.select().from(posts).where(eq(posts.id, refused.id))
+    check(
+      'a refused first comment leaves the post posted, with the app’s words noted',
+      c2?.status === 'posted' &&
+        Boolean(c2.results[0]?.externalId) &&
+        c2.results[0]?.commentError?.includes('Comments are off') === true,
+      JSON.stringify(c2?.results),
+    )
+    sent.length = 0
+    await publishDuePosts(db)
+    check('...and nothing is tried again', sent.length === 0)
+    commentFails = false
 
     // A Telegram channel, through the shop's bot (a stand-in one when the shop has none).
     const [hadBot] = await db.select({ shopId: telegramBots.shopId }).from(telegramBots)
