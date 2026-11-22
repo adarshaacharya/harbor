@@ -345,5 +345,43 @@ const india = { ...booking, phone: '+919812345678', country: 'IN', city: 'Pune',
   check('Nepal Can Move price without a branch: none, and nothing asked', r.value === null && calls.length === 0)
 }
 
+{
+  const rx = redx({ token: 'rxtoken', pickupAreaId: '1' }, true)
+  given({ body: { deliveryCharge: 60, codCharge: 15 } })
+  const r = await outcome(rx.quote({ ...booking, area: { areaId: '42', areaName: 'Mirpur' } }))
+  const url = new URL(calls[0]?.url ?? 'http://x')
+  check(
+    'RedX price: charge calculator from the shop’s area, weight in grams, delivery plus cash charge',
+    url.pathname.endsWith('/charge/charge_calculator') &&
+      url.searchParams.get('pickup_area_id') === '1' &&
+      url.searchParams.get('delivery_area_id') === '42' &&
+      url.searchParams.get('weight') === '200' &&
+      url.searchParams.get('cash_collection_amount') === '1800' &&
+      r.value === 75,
+    JSON.stringify({ url: calls[0]?.url, r }),
+  )
+  given()
+  const none = await outcome(redx({ token: 'rxtoken' }, true).quote({ ...booking, area: { areaId: '42' } }))
+  check('RedX price without the shop’s area: none, and nothing asked', none.value === null && calls.length === 0)
+}
+{
+  const srq = shiprocket({ email: 'q@example.com', password: 'pw', pickupLocation: 'Home', pickupPostcode: '400001' })
+  given(
+    { body: { token: 'srtok' } },
+    { body: { data: { available_courier_companies: [{ freight_charge: 82.5 }, { freight_charge: 64 }] } } },
+  )
+  const r = await outcome(srq.quote({ ...booking, postcode: '110001' }))
+  const url = new URL(calls.at(-1)?.url ?? 'http://x')
+  check(
+    'Shiprocket price: the cheapest freight between the two PIN codes',
+    url.pathname === '/v1/external/courier/serviceability/' &&
+      url.searchParams.get('pickup_postcode') === '400001' &&
+      url.searchParams.get('delivery_postcode') === '110001' &&
+      url.searchParams.get('cod') === '1' &&
+      r.value === 64,
+    JSON.stringify({ url: calls.at(-1)?.url, r }),
+  )
+}
+
 log.info(`\n${passed}/${total} passed`)
 process.exit(passed === total ? 0 : 1)

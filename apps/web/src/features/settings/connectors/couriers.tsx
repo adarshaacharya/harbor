@@ -51,7 +51,7 @@ function CourierForm({ courier, onClose }: { courier: CourierId; onClose: () => 
   const [values, setValues] = useState<Record<string, string>>({})
   const [testMode, setTestMode] = useState(setting?.testMode ?? info.testMode)
   const typed = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))
-  const complete = connected || info.fields.every((f) => values[f.name]?.trim())
+  const complete = connected || info.fields.every((f) => f.optional || values[f.name]?.trim())
   const refresh = () => queryClient.invalidateQueries({ queryKey: couriersQuery.queryKey })
   const save = useMutation({
     mutationFn: () =>
@@ -107,7 +107,10 @@ function CourierForm({ courier, onClose }: { courier: CourierId; onClose: () => 
       <div className="flex flex-col gap-3.5 px-5 py-4">
         {info.fields.map((f) => (
           <div key={f.name} className="flex flex-col gap-1.5">
-            <Label htmlFor={`courier-${f.name}`}>{f.label}</Label>
+            <Label htmlFor={`courier-${f.name}`}>
+              {f.label}
+              {f.optional && <span className="font-normal text-muted-foreground">Optional</span>}
+            </Label>
             {f.secret ? (
               <PasswordInput
                 id={`courier-${f.name}`}

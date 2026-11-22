@@ -875,7 +875,8 @@ const courierPrices = createTool({
   id: 'courier-prices',
   description:
     'Compare what couriers charge for one confirmed order before booking: give each courier with the place ' +
-    'find-delivery-area gave (Pathao: cityId and zoneId; Nepal Can Move: branch). Couriers without a price API show ' +
+    'find-delivery-area gave (Pathao: cityId and zoneId; Nepal Can Move: branch; RedX: areaId; Shiprocket: the PIN ' +
+    'code). RedX and Shiprocket price only once the shop added its own area or PIN code in Connectors. Couriers without a price API show ' +
     'no price. Tell the owner the prices; they choose.',
   inputSchema: z.object({
     orderNumber: z.number().int(),
@@ -885,7 +886,9 @@ const courierPrices = createTool({
           courier: z.enum(courierIds),
           cityId: z.string().optional(),
           zoneId: z.string().optional(),
+          areaId: z.string().optional(),
           branch: z.string().optional(),
+          postcode: z.string().max(12).optional(),
         }),
       )
       .min(1)
@@ -900,7 +903,8 @@ const courierPrices = createTool({
     const prices = await Promise.all(
       couriers.map(async (c) => {
         const fee = await quoteDelivery(db(), order.id, c.courier, {
-          area: { cityId: c.cityId, zoneId: c.zoneId, branch: c.branch },
+          area: { cityId: c.cityId, zoneId: c.zoneId, areaId: c.areaId, branch: c.branch },
+          postcode: c.postcode,
         })
         return {
           courier: COURIER_INFO[c.courier].label,
@@ -975,7 +979,8 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
   // The courier's own price when it has one to ask; the card shows it, it never blocks the booking.
   const fee = await quoteDelivery(db(), order.id, input.courier, {
     weightKg: input.weightKg,
-    area: { cityId: input.cityId, zoneId: input.zoneId, branch: input.branch },
+    area: { cityId: input.cityId, zoneId: input.zoneId, areaId: input.areaId, branch: input.branch },
+    postcode: input.postcode,
   })
   return {
     card: {

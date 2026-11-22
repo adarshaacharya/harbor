@@ -10,7 +10,7 @@ export type CourierInfo = {
   description: string
   countries: string[]
   /** What the owner pastes; secrets are saved encrypted and never sent back. */
-  fields: { name: string; label: string; secret?: boolean }[]
+  fields: { name: string; label: string; secret?: boolean; optional?: boolean }[]
   /** none: the address is enough; optional: an area helps; required: pick one (a branch) before booking. */
   area: 'none' | 'optional' | 'required'
   /** Address parts it needs that orders don't keep (India: PIN code and state), taken from the customer's address. */
@@ -68,7 +68,10 @@ export const COURIER_INFO: Record<CourierId, CourierInfo> = {
     label: 'RedX',
     description: 'Book and track deliveries across Bangladesh.',
     countries: ['BD'],
-    fields: [{ name: 'token', label: 'API token', secret: true }],
+    fields: [
+      { name: 'token', label: 'API token', secret: true },
+      { name: 'pickupAreaId', label: 'Your area ID, for prices', optional: true },
+    ],
     area: 'required',
     testMode: true,
     help: 'RedX merchant panel → Developer API. Turn test mode on to use the sandbox token shown there.',
@@ -82,6 +85,7 @@ export const COURIER_INFO: Record<CourierId, CourierInfo> = {
       { name: 'email', label: 'API user email' },
       { name: 'password', label: 'API user password', secret: true },
       { name: 'pickupLocation', label: 'Pickup location name' },
+      { name: 'pickupPostcode', label: 'Pickup PIN code, for prices', optional: true },
     ],
     area: 'none',
     needs: ['postcode', 'state'],

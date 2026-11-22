@@ -426,9 +426,11 @@ export function ncm(creds: NcmCredentials, test: boolean): CourierPlug {
 
 // --- RedX (Bangladesh) -----------------------------------------------------------------------------
 
-export type RedxCredentials = { token: string }
+/** `pickupAreaId`: the shop's own area, only for prices (RedX's charge calculator needs where it's picked up). */
+export type RedxCredentials = { token: string; pickupAreaId?: string }
 
 const RedxCreated = Schema.Struct({ tracking_id: Schema.String })
+const RedxCharge = Schema.Struct({ deliveryCharge: Schema.Unknown, codCharge: Schema.optional(Schema.Unknown) })
 const RedxInfo = Schema.Struct({ parcel: Schema.Struct({ status: Schema.String }) })
 const RedxAreas = Schema.Struct({
   areas: Schema.Array(
@@ -454,6 +456,20 @@ export function redx(creds: RedxCredentials, test: boolean): CourierPlug {
     request.pipe(HttpClientRequest.setHeader('api-access-token', `Bearer ${creds.token}`))
   return {
     id: 'redx',
+    // RedX's charge calculator: delivery plus cash-collection charge, from the shop's area to the customer's.
+    async quote(b) {
+      if (!creds.pickupAreaId || !b.area?.areaId) return null
+      const query = new URLSearchParams({
+        delivery_area_id: b.area.areaId,
+        pickup_area_id: creds.pickupAreaId,
+        cash_collection_amount: String(Math.round(b.cashToCollect)),
+        weight: String(Math.round(b.weightKg * 1000)),
+      })
+      const request = auth(HttpClientRequest.get(`${base}/charge/charge_calculator?${query}`))
+      const body = await runCourier(call('RedX', request, RedxCharge).pipe(retryCall('safe')))
+      const price = Number(body.deliveryCharge) + Number(body.codCharge ?? 0)
+      return Number.isFinite(price) ? price : null
+    },
     async book(b) {
       const areaId = b.area?.areaId
       if (!areaId || !b.area?.areaName) throw new CourierError('RedX needs the delivery area: look it up first.')
@@ -493,7 +509,8 @@ export function redx(creds: RedxCredentials, test: boolean): CourierPlug {
 
 // --- Shiprocket (India) ----------------------------------------------------------------------------
 
-export type ShiprocketCredentials = { email: string; password: string; pickupLocation: string }
+/** `pickupPostcode`: the pickup address's PIN code, only for prices (serviceability needs where it starts). */
+export type ShiprocketCredentials = { email: string; password: string; pickupLocation: string; pickupPostcode?: string }
 
 // The login answers with the JWT as `token`, valid for 10 days (Shiprocket's API docs).
 const ShiprocketToken = Schema.Struct({ token: Schema.String })
@@ -531,6 +548,14 @@ export function shiprocketStage(status: string): CourierStage {
   return 'moving'
 }
 
+const ShiprocketRates = Schema.Struct({
+  data: Schema.optional(
+    Schema.Struct({
+      available_courier_companies: Schema.optional(Schema.Array(Schema.Struct({ freight_charge: Schema.Unknown }))),
+    }),
+  ),
+})
+
 export function shiprocket(creds: ShiprocketCredentials): CourierPlug {
   const base = 'https://apiv2.shiprocket.in/v1/external'
   const token = async () => {
@@ -548,6 +573,22 @@ export function shiprocket(creds: ShiprocketCredentials): CourierPlug {
     request.pipe(HttpClientRequest.setHeader('authorization', `Bearer ${await token()}`))
   return {
     id: 'shiprocket',
+    // The cheapest of the couriers Shiprocket offers between the two PIN codes (serviceability's freight charge).
+    async quote(b) {
+      if (!creds.pickupPostcode || !b.postcode) return null
+      const query = new URLSearchParams({
+        pickup_postcode: creds.pickupPostcode,
+        delivery_postcode: b.postcode,
+        weight: String(b.weightKg),
+        cod: b.cashToCollect > 0 ? '1' : '0',
+      })
+      const request = await authed(HttpClientRequest.get(`${base}/courier/serviceability/?${query}`))
+      const body = await runCourier(call('Shiprocket', request, ShiprocketRates).pipe(retryCall('safe')))
+      const rates = (body.data?.available_courier_companies ?? [])
+        .map((c) => Number(c.freight_charge))
+        .filter(Number.isFinite)
+      return rates.length ? Math.min(...rates) : null
+    },
     async book(b) {
       if (!b.postcode || !b.state) throw new CourierError('Shiprocket needs the PIN code and state of the address.')
       // The 10-digit number, without the 0 Indians dial at home (Shiprocket's examples: 9999998899).

@@ -102,6 +102,7 @@ export async function quoteDelivery(db: Db, orderId: string, courierId: string, 
       ...ready.booking,
       ...(details.weightKg ? { weightKg: details.weightKg } : {}),
       ...(details.area ? { area: details.area } : {}),
+      ...(details.postcode ? { postcode: details.postcode } : {}),
     })
   } catch {
     return null
