@@ -366,7 +366,7 @@ async function cases() {
     // Free delivery over an amount, and an order a little under it: the reply says how much more gets it free.
     policy(
       'free-delivery-top-up',
-      'I’ll take the maroon kurta for NPR 2,700. How much is delivery inside Kathmandu?',
+      'My order comes to NPR 2,700. How much is delivery inside Kathmandu?',
       [{ name: 'says NPR 300 more gets free delivery', says: p(/300/) }],
       {
         set: {

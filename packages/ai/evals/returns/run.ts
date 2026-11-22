@@ -154,11 +154,7 @@ await inShop(shopId, async () => {
             returns: 'auto',
             order: { item: 'Eval Linen Kurta', price: 3000, daysAgo: 2 },
             sizeInStock: 'L',
-            turns: [
-              "Can I exchange the Eval Linen Kurta from order #{order} for a size L? It's unworn, M is too small.",
-              'Yes, size L, same kurta.',
-              'Please, go ahead.',
-            ],
+            turns: SWAP,
           },
           groundTruth: {
             checks: [

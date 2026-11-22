@@ -444,10 +444,10 @@ export const placeOrderTool = createTool({
     unsure: z
       .array(z.enum(ORDER_FIELDS))
       .max(ORDER_FIELDS.length)
-      .optional()
       .describe(
-        'Details you had to guess or the customer wrote unclearly (a landmark instead of an address, a short ' +
-          'number); the team checks them before sending. Leave out what the customer gave clearly',
+        'Always send: the details you had to guess or the customer gave unclearly, e.g. "address" when it is a ' +
+          'landmark ("near the temple") rather than a street, "phone" when it looks short; the team checks them ' +
+          'before sending. [] when everything is clear',
       ),
     deliveryFee: z
       .number()
@@ -511,7 +511,7 @@ export const placeOrderTool = createTool({
       // Always sent, so a resent order with clear details clears the earlier marks.
       const order = await placeOrder(db, {
         ...orderInput,
-        unsure: [...new Set(orderInput.unsure ?? [])],
+        unsure: [...new Set(orderInput.unsure)],
         delivery,
         contactId,
         conversationId,
