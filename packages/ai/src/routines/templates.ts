@@ -633,6 +633,24 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'courier-claims',
+    name: 'Courier claims',
+    description:
+      'Every Monday: lists parcels lost, damaged or returned by the courier last week, with a claim message ready for each. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '10:00', days: [1] },
+    followUp: null,
+    toolsets: ['shop'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Find what the shop could claim from its couriers (Minimal’s carrier claims). Only report: the owner sends the claims.',
+      'With the shop’s data, find orders from the last 7 days that came back undelivered (returned_at, return_reason), are still not delivered long after the courier took them, or whose customer said in the chat the parcel was damaged, opened or missing. Skip ones the customer refused or gave a wrong address for: those aren’t the courier’s fault.',
+      'For each, write a short claim message to the courier in the shop’s name: the tracking number, order number, date sent, what went wrong in the customer’s words, the order’s value, and what the shop asks for (a refund of the delivery charge or the parcel’s value). Facts only from the shop’s data and the chat.',
+      'Report grouped by courier: each order with its claim message to copy. If there is nothing to claim, say so in one line.',
+    ].join('\n'),
+  },
+  {
     key: 'team-reply-review',
     name: 'Review team replies',
     description:
