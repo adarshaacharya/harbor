@@ -199,6 +199,12 @@ export function OrderDetail({
           <dl className="grid grid-cols-[1fr_auto] gap-y-1 border-t pt-2.5 tabular-nums">
             <dt className="text-muted-foreground">Subtotal</dt>
             <dd className="text-end">{formatMoney(order.subtotal, order.currency)}</dd>
+            {order.discount > 0 && (
+              <>
+                <dt className="text-muted-foreground">Code {order.discountCode}</dt>
+                <dd className="text-end">−{formatMoney(order.discount, order.currency)}</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Delivery</dt>
             <dd className="text-end">
               {order.status === 'pending' && order.deliveryFee === 0 ? (

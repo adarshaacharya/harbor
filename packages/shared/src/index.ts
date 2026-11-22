@@ -1764,6 +1764,9 @@ export type OrderView = {
   deliveryFee: number
   /** The shop's delivery rule the AI used for the fee; empty when nobody chose one. */
   deliveryFeeRule: string | null
+  /** Taken off by the shop's discount code (discountCode). */
+  discount: number
+  discountCode: string | null
   total: number
   customerName: string | null
   phone: string | null
@@ -1817,6 +1820,47 @@ export type OrderView = {
  */
 export type CodCheck = { kind: 'care' | 'trust'; text: string }
 
+export const DISCOUNT_KINDS = ['percent', 'amount'] as const
+export type DiscountKind = (typeof DISCOUNT_KINDS)[number]
+
+/** One of the shop's own discount codes, with how often it was used on orders that weren't cancelled. */
+export type DiscountCode = {
+  id: string
+  code: string
+  kind: DiscountKind
+  value: number
+  minOrder: number
+  maxUses: number | null
+  perCustomer: number
+  contact: { id: string; name: string | null } | null
+  endsAt: string | null
+  enabled: boolean
+  note: string
+  used: number
+  createdAt: string
+}
+
+export const discountCodeBody = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(3, 'At least 3 letters or numbers')
+      .max(40)
+      .regex(/^[A-Za-z0-9_-]+$/, 'Letters, numbers, - and _ only'),
+    kind: z.enum(DISCOUNT_KINDS),
+    value: z.number().positive('More than 0').max(1_000_000),
+    minOrder: z.number().min(0).max(1_000_000),
+    maxUses: z.number().int().min(1).max(1_000_000).nullable(),
+    perCustomer: z.number().int().min(1).max(1000),
+    contactId: z.uuid().nullable(),
+    endsAt: z.iso.datetime().nullable(),
+    enabled: z.boolean(),
+    note: z.string().trim().max(300),
+  })
+  .refine((b) => b.kind !== 'percent' || b.value <= 100, { message: '100% at most', path: ['value'] })
+export type DiscountCodeBody = z.infer<typeof discountCodeBody>
+
 /** Staff order actions. `notify` is sent to the customer in the order's conversation when given. */
 export const orderActionBody = z.object({ notify: z.string().trim().max(4096).optional() })
 export const cancelOrderBody = orderActionBody.extend({ reason: z.string().trim().max(300).optional() })
@@ -1840,6 +1884,8 @@ export const createOrderBody = z.object({
   /** Confirm straight away (takes stock off) instead of leaving it awaiting approval. */
   confirm: z.boolean(),
   deliveryFee: z.number().min(0).max(1_000_000).optional(),
+  /** One of the shop's discount codes; checked and worked out on the server. */
+  discountCode: z.string().trim().max(40).optional(),
   /** Message sent in the chat after the order is saved. */
   notify: z.string().trim().max(4000).optional(),
 })

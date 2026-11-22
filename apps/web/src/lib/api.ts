@@ -82,6 +82,8 @@ import type {
   catalogSettingsBody,
   connectorSettingsBody,
   conversationHandlerBody,
+  DiscountCode,
+  DiscountCodeBody,
   ExpenseBody,
   FulfillOrderBody,
   GoalItem,
@@ -1699,6 +1701,20 @@ export const updateCustomerField = (id: string, body: Partial<CustomerFieldBody>
   request<CustomerFieldItem>(`/customer-fields/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const deleteCustomerField = (id: string) => request<void>(`/customer-fields/${id}`, { method: 'DELETE' })
+
+export const discountCodesQuery = queryOptions({
+  queryKey: ['discounts'],
+  queryFn: () => request<DiscountCode[]>('/discounts'),
+  staleTime: 30_000,
+})
+
+export const saveDiscountCode = (body: DiscountCodeBody, id?: string) =>
+  request<DiscountCode>(id ? `/discounts/${id}` : '/discounts', {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const deleteDiscountCode = (id: string) => request<void>(`/discounts/${id}`, { method: 'DELETE' })
 
 /** A teammate's better answer to an AI reply: saved to the shop's knowledge. */
 export const correctReply = (messageId: string, text: string) =>

@@ -15,6 +15,7 @@ import {
   askOrderAdvance,
   autoAssign,
   bargainFloor,
+  checkDiscountCode,
   checkOrder,
   contacts,
   conversations,
@@ -465,6 +466,11 @@ export const placeOrderTool = createTool({
       .describe(
         'Only for an exchange or replacement: the return it settles (from the team’s note). Its value counts as paid',
       ),
+    discountCode: z
+      .string()
+      .max(40)
+      .optional()
+      .describe('A discount code the customer gave that check-coupon said works; what it takes off is worked out here'),
   }),
   outputSchema: z.object({
     ok: z.boolean(),
@@ -547,7 +553,9 @@ export const placeOrderTool = createTool({
         ok: true,
         orderNumber: order.number,
         status: 'awaiting approval by the team',
-        total: formatMoney(order.total, order.currency),
+        total: order.discount
+          ? `${formatMoney(order.total, order.currency)} (code ${order.discountCode} took ${formatMoney(order.discount, order.currency)} off)`
+          : formatMoney(order.total, order.currency),
         replacedPendingOrder: order.updated,
       }
     } catch (err) {
@@ -697,6 +705,10 @@ const orderView = z.object({
  */
 const totalText = (o: Awaited<ReturnType<typeof listOrders>>[number]) => {
   const total = formatMoney(o.total, o.currency)
+  if (o.discount > 0) {
+    const delivery = o.deliveryFee > 0 ? ` + delivery ${formatMoney(o.deliveryFee, o.currency)}` : ''
+    return `${total} (items ${formatMoney(o.subtotal, o.currency)} − code ${o.discountCode} ${formatMoney(o.discount, o.currency)}${delivery})`
+  }
   if (o.deliveryFee > 0)
     return `${total} (items ${formatMoney(o.subtotal, o.currency)} + delivery ${formatMoney(o.deliveryFee, o.currency)})`
   return o.deliveryFeeRule ? `${total} (free delivery)` : total
@@ -1104,11 +1116,32 @@ export const addNoteTool = createTool({
   }),
 })
 
+/** A code from the shop's own list, checked for this customer; undefined when the shop has no such code. */
+async function shopCouponCheck(db: Db, code: string, contactId: string) {
+  // The items total isn't known yet: the minimum is reported, and place-order works out the real amount.
+  const check = await checkDiscountCode(db, { code, subtotal: Number.MAX_SAFE_INTEGER, contactId })
+  if (!check.row) return undefined
+  const { row } = check
+  const { currency } = await getWorkspace(db)
+  return {
+    found: true,
+    valid: check.works,
+    ...(check.works ? {} : { reason: check.reason }),
+    discount:
+      row.kind === 'percent' ? `${row.value}% off the items` : `${formatMoney(row.value, currency)} off the items`,
+    ...(row.minOrder > 0 ? { minimumSpend: formatMoney(row.minOrder, currency) } : {}),
+    ...(row.endsAt ? { expires: row.endsAt.toISOString().slice(0, 10) } : {}),
+    onlySomeCustomers: Boolean(row.contactId),
+    ...(row.note ? { note: row.note } : {}),
+  }
+}
+
 export const checkCouponTool = createTool({
   id: 'check-coupon',
   description:
-    'Check a coupon code the customer mentions against the online store: whether it works, how much it takes ' +
-    'off, minimum spend and expiry. Never say a code works, or how much it gives, without checking it here.',
+    'Check a discount code the customer mentions, the shop’s own or its online store’s: whether it works, how much ' +
+    'it takes off, minimum spend and expiry. Never say a code works, or how much it gives, without checking it here. ' +
+    'A shop code goes on the order through place-order’s discountCode.',
   inputSchema: z.object({ code: z.string().min(1).max(60).describe('The code exactly as the customer wrote it') }),
   outputSchema: z.object({
     found: z.boolean(),
@@ -1125,6 +1158,8 @@ export const checkCouponTool = createTool({
   }),
   execute: async ({ code }, context) => {
     if (isTest(context)) return { found: false, note: 'Test run: coupons are not checked.' }
+    const shopCode = await shopCouponCheck(getDb(), code, fromContext(context, 'contactId'))
+    if (shopCode) return shopCode
     try {
       return await storeCoupon(getDb(), code)
     } catch (err) {

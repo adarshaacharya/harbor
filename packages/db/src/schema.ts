@@ -37,6 +37,7 @@ import type {
   CustomerAttributes,
   CustomerStage,
   CustomerToolGroup,
+  DiscountKind,
   EmailMeta,
   EmbeddingProviderId,
   FollowUpStop,
@@ -507,11 +508,14 @@ export const orders = pgTable(
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
     status: orderStatusEnum('status').notNull().default('pending'),
     currency: text('currency').notNull(),
-    /** Items only. total = subtotal + deliveryFee. */
+    /** Items only. total = subtotal - discount + deliveryFee. */
     subtotal: numeric('subtotal', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
     /** Which of the shop's delivery rules the AI used for the fee ("Outside the valley"); empty when nobody chose one yet. */
     deliveryFeeRule: text('delivery_fee_rule'),
+    /** Taken off the items by the shop's discount code (discountCode), worked out in code; never more than the subtotal. */
+    discount: numeric('discount', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+    discountCode: text('discount_code'),
     total: numeric('total', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     customerName: text('customer_name'),
     phone: text('phone'),
@@ -623,6 +627,37 @@ export const orderChecks = pgTable(
  * Prices the AI offered in a chat while bargaining, one row per offer. The floor is worked out in code (never by
  * the model), and an order placed in the same chat takes the latest offer still open.
  */
+/**
+ * The shop's own discount codes, for shops without an online store to hold them. The owner makes them; the AI only
+ * checks and applies one a customer names. What it takes off is worked out in code (discounts.ts).
+ */
+export const discountCodes = pgTable(
+  'discount_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Upper case, as customers type it in any case. */
+    code: text('code').notNull(),
+    kind: text('kind').$type<DiscountKind>().notNull(),
+    /** A percent (1 to 100) or an amount in the shop's currency. */
+    value: numeric('value', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    /** Items total it needs; 0 for none. */
+    minOrder: numeric('min_order', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+    /** Orders it can be used on in all; null for no limit. */
+    maxUses: integer('max_uses'),
+    /** Orders one customer can use it on. */
+    perCustomer: integer('per_customer').notNull().default(1),
+    /** Only this customer can use it (a thank-you or win-back code); null for anyone. */
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    enabled: boolean('enabled').notNull().default(true),
+    /** What it's for, in the owner's words; the AI reads it. */
+    note: text('note').notNull().default(''),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('discount_codes_shop_code_uq').on(t.shopId, t.code)],
+)
+
 export const priceOffers = pgTable(
   'price_offers',
   {

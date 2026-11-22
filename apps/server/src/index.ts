@@ -36,6 +36,7 @@ import { connectorRoutes } from './routes/connectors.ts'
 import { contactRoutes } from './routes/contacts.ts'
 import { courierRoutes } from './routes/couriers.ts'
 import { customerFieldRoutes } from './routes/customer-fields.ts'
+import { discountRoutes } from './routes/discounts.ts'
 import { goalRoutes } from './routes/goals.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
@@ -249,6 +250,7 @@ app.route('/api/orders', orderRoutes({ db, boss }))
 app.route('/api/labels', labelRoutes({ db }))
 app.route('/api/customer-fields', customerFieldRoutes({ db }))
 app.route('/api/suppliers', supplierRoutes({ db }))
+app.route('/api/discounts', discountRoutes({ db }))
 app.route('/api/purchase-orders', purchaseOrderRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))
 app.route('/api/workspace', workspaceRoutes({ db }))

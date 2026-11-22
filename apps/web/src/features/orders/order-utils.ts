@@ -105,8 +105,9 @@ export function defaultMessage(
       `${greeting}your order #${order.number} is confirmed.`,
       '',
       ...lines,
+      ...(order.discount > 0 ? [`Code ${order.discountCode} – −${formatMoney(order.discount, order.currency)}`] : []),
       ...(deliveryFee > 0 ? [`Delivery – ${formatMoney(deliveryFee, order.currency)}`] : []),
-      `Total: ${formatMoney(order.subtotal + deliveryFee, order.currency)}`,
+      `Total: ${formatMoney(order.subtotal - order.discount + deliveryFee, order.currency)}`,
       ...(order.address ? ['', `Delivering to: ${order.address}`] : []),
     ].join('\n')
   }

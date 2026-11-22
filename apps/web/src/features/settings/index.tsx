@@ -20,6 +20,7 @@ import {
   Store,
   Tag,
   TextCursorInput,
+  TicketPercent,
   Users,
   Zap,
 } from 'lucide-react'
@@ -60,6 +61,7 @@ export function Settings() {
       items: [
         { title: 'Shop', href: '/settings/shop', icon: Store },
         { title: 'Payments', href: '/settings/payments', icon: CreditCard },
+        { title: 'Discount codes', href: '/settings/discounts', icon: TicketPercent },
         { title: 'Channels', href: '/settings/channels', icon: Radio, count: inboxes?.length },
         { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
         { title: 'Assignment & hours', href: '/settings/routing', icon: Clock },

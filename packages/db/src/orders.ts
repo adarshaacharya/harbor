@@ -13,6 +13,7 @@ import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
 import { codChecks } from './cod-checks.ts'
+import { checkDiscountCode, rediscount } from './discounts.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
 import {
@@ -51,6 +52,8 @@ export type PlaceOrderInput = {
   unsure?: OrderField[]
   /** The delivery fee the AI picked from the shop's delivery rules, and which rule; checked by the caller. */
   delivery?: { fee: number; rule: string }
+  /** One of the shop's discount codes; a code that doesn't work is an error. Left out, a resent order keeps its code. */
+  discountCode?: string
   /** Staff placing an order for a customer. */
   actorUserId?: string
   /**
@@ -186,7 +189,12 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
   return db.transaction(async (tx) => {
     const [existing] = input.conversationId
       ? await tx
-          .select({ id: orders.id, number: orders.number, deliveryFee: orders.deliveryFee })
+          .select({
+            id: orders.id,
+            number: orders.number,
+            deliveryFee: orders.deliveryFee,
+            discountCode: orders.discountCode,
+          })
           .from(orders)
           .where(and(eq(orders.conversationId, input.conversationId), eq(orders.status, 'pending')))
           .for('update')
@@ -195,19 +203,34 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
     if (existing && input.replacePending === false) {
       throw new OrderError(`This chat already has order #${existing.number} waiting for approval`)
     }
+    // The shop's discount code, checked and worked out here. A code the order already had is dropped quietly when
+    // it no longer fits the new items; a code named now that doesn't work is an error the caller reports.
+    let off = { discount: 0, discountCode: null as string | null }
+    const code = input.discountCode ?? existing?.discountCode
+    if (code) {
+      const check = await checkDiscountCode(tx, {
+        code,
+        subtotal,
+        contactId: input.contactId,
+        notOrderId: existing?.id,
+      })
+      if (check.works) off = { discount: check.amount, discountCode: check.code }
+      else if (input.discountCode) throw new OrderError(`Code ${check.code}: ${check.reason}`)
+    }
     let order: { id: string; number: number }
-    let total = subtotal
+    let total = money(subtotal - off.discount)
     if (existing) {
       // Fields left out keep their earlier values (the AI often resends only what changed).
       const changes = Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined))
       const fee = input.delivery ? input.delivery.fee : existing.deliveryFee
-      total = money(subtotal + fee)
+      total = money(subtotal - off.discount + fee)
       await tx
         .update(orders)
         .set({
           ...changes,
           currency,
           subtotal,
+          ...off,
           total,
           ...(input.delivery ? { deliveryFee: fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
@@ -215,7 +238,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       await tx.delete(orderItems).where(eq(orderItems.orderId, existing.id))
       order = existing
     } else {
-      if (input.delivery) total = money(subtotal + input.delivery.fee)
+      if (input.delivery) total = money(subtotal - off.discount + input.delivery.fee)
       // Each shop counts its own order numbers; the row lock on its settings keeps them unique.
       const [counter] = await tx
         .insert(workspaceSettings)
@@ -236,6 +259,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           createdBy: input.createdBy,
           currency,
           subtotal,
+          ...off,
           total,
           ...(input.delivery ? { deliveryFee: input.delivery.fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
@@ -259,7 +283,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       input.conversationId,
       `Order #${order.number} ${existing ? 'updated' : 'placed'} by ${by} · ${formatMoney(total, currency)} · awaiting approval`,
     )
-    return { ...order, updated: Boolean(existing), currency, total, lines }
+    return { ...order, updated: Boolean(existing), currency, total, ...off, lines }
   })
 }
 
@@ -308,6 +332,8 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       subtotal: o.subtotal,
       deliveryFee: o.deliveryFee,
       deliveryFeeRule: o.deliveryFeeRule,
+      discount: o.discount,
+      discountCode: o.discountCode,
       total: o.total,
       customerName: o.customerName,
       phone: o.phone,
@@ -705,7 +731,7 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     }
 
     const deliveryFee = options.deliveryFee ?? order.deliveryFee
-    const total = money(order.subtotal + deliveryFee)
+    const total = money(order.subtotal - order.discount + deliveryFee)
     await tx
       .update(orders)
       .set({
@@ -995,7 +1021,15 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
   const deliveryFee = change.delivery ? change.delivery.fee : order.deliveryFee
   if (deliveryFee !== order.deliveryFee) changes.push(`Delivery: ${fmt(order.deliveryFee)} → ${fmt(deliveryFee)}`)
   const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
-  const total = money(subtotal + deliveryFee)
+  // The order's code is worked out again on the new items, or dropped once it no longer fits them.
+  const off =
+    subtotal === order.subtotal
+      ? { discount: order.discount, discountCode: order.discountCode }
+      : await rediscount(tx, order, subtotal)
+  if (order.discountCode && !off.discountCode) changes.push(`Code ${order.discountCode} no longer applies`)
+  else if (off.discount !== order.discount) changes.push(`Discount: ${fmt(order.discount)} → ${fmt(off.discount)}`)
+  Object.assign(set, off)
+  const total = money(subtotal - off.discount + deliveryFee)
   if (total !== order.total) changes.push(`Total: ${fmt(order.total)} → ${fmt(total)}`)
   const plan: OrderChangePlan = {
     orderId: order.id,
