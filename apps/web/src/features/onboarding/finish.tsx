@@ -13,6 +13,10 @@ const rise = {
   show: { opacity: 1, y: 0, transition: { duration: 0.6, ease } },
 }
 
+/** Triple Whale's kickoff: the owner's agent takes a first look at the shop, typed for the owner to send. */
+const KICKOFF =
+  'Give me a first look at my shop: what sells, what is missing (products without photos, stock or prices), which skills or settings to set up first, and the three things to do this week.'
+
 const serverOrigin = () => (import.meta.env.DEV ? 'http://localhost:3000' : window.location.origin)
 
 /** The end of setup: the shop's mark settles in, what's ready ticks in one by one, then the inbox. */
@@ -96,6 +100,14 @@ export function Finish({ workspace }: { workspace: WorkspaceSettings }) {
           >
             Open inbox
             <ArrowRight data-icon="inline-end" />
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="h-11 px-5 text-[15px]"
+            onClick={() => void navigate({ to: '/assistant', search: { draft: KICKOFF }, replace: true })}
+          >
+            Get a first look
           </Button>
           {widget && (
             <Button size="lg" variant="outline" className="h-11 px-5 text-[15px]" asChild>
