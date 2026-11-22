@@ -11,6 +11,8 @@ test('a library agent is added as a draft, ready to change', async ({ page }) =>
   await page.goto('/agents')
   await page.getByRole('button', { name: 'Library' }).click()
   await expect(page.getByRole('dialog', { name: 'Library' })).toBeVisible()
+  // Fcomation's phone-shop pack is in the library too.
+  await expect(page.getByRole('button', { name: 'Add Phone advisor' })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('library.png') })
   await page.getByRole('button', { name: 'Add Returns' }).click()
 

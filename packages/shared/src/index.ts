@@ -5076,6 +5076,16 @@ export const AGENT_TEMPLATES = [
       'Ask the booking questions the service has before booking. Offer two or three free times close to what they asked. Confirm the day, time and service back in one line.',
     toolGroups: ['bookings', 'products'],
   },
+  {
+    // Fcomation's phone-shop pack.
+    id: 'phone-advisor',
+    name: 'Phone advisor',
+    job: 'Helps customers choose phones and gadgets',
+    topics: 'Phone and gadget models, specs, used or new condition, battery, warranty, comparing models, trade-ins',
+    instructions:
+      'Give specs, condition and battery health only as the product details and knowledge say; never guess them. Say plainly whether a phone is new or used and what its warranty is. To compare, show two or three in stock side by side in a few words each. For a trade-in, ask the model, storage, condition and a photo, then hand over for a price. Never promise unlocking or repairs.',
+    toolGroups: ['products'],
+  },
 ] as const satisfies {
   id: string
   name: string
