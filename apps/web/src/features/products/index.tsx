@@ -82,6 +82,7 @@ import { toTableQuery } from '@/lib/data-table-query'
 import { cn } from '@/lib/utils'
 import { savedToast } from '../changes/undo'
 import { PhotoDrafts } from './photo-drafts'
+import { PriceIdeas } from './price-ideas'
 import { ProductThumb } from './product-thumb'
 import { Stocktake } from './stocktake'
 
@@ -294,6 +295,7 @@ export function Products() {
 
       {!summary && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" />}
       {summary && total > 0 && <StatStrip stats={productStats(summary, pickFilter)} />}
+      <PriceIdeas />
 
       {total > 0 && (
         <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-2 md:flex-row md:items-center md:gap-3 md:px-6">

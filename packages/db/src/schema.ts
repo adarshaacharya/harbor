@@ -2531,6 +2531,31 @@ export const competitorSnapshots = pgTable(
 )
 
 /**
+ * A new price a routine suggests for one product option, from what it found (Palisade's repricing cards): it waits
+ * on the Products page until the owner applies or dismisses it, and is never applied on its own. One open
+ * suggestion per option; a newer one replaces it.
+ */
+export const priceSuggestions = pgTable(
+  'price_suggestions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    price: numeric('price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    /** Why, for the owner, with the facts ("Rival.com sells it for 4,100 since Monday"). */
+    reason: text('reason').notNull(),
+    status: text('status').$type<'open' | 'applied' | 'dismissed'>().notNull().default('open'),
+    routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
+    decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('price_suggestions_open_uq').on(t.variantId).where(sql`${t.status} = 'open'`)],
+)
+
+/**
  * What the shop spent outside its orders (Lifetimely's and EverCFO's expenses): rent, ads, packaging, wages. Typed
  * by a teammate or recorded by the owner's agent from a message or a bill photo; the Money page subtracts them.
  */

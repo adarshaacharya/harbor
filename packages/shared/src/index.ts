@@ -3806,6 +3806,7 @@ export const ROUTINE_TOOLSETS = {
   posts: 'Write Facebook and Instagram posts for you to approve',
   restock: 'Draft orders to suppliers for you to approve',
   competitors: 'Read competitors’ public catalogues',
+  pricing: 'Suggest new prices for you to apply',
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 
@@ -3821,7 +3822,8 @@ export const ROUTINE_MODES = {
 export type RoutineMode = keyof typeof ROUTINE_MODES
 export function routineMode(r: { followUp: unknown; toolsets: readonly RoutineToolset[] }): RoutineMode {
   if (r.followUp || r.toolsets.includes('outreach')) return 'messages'
-  if (r.toolsets.some((t) => t === 'team' || t === 'posts' || t === 'learning' || t === 'restock')) return 'asks'
+  if (r.toolsets.some((t) => t === 'team' || t === 'posts' || t === 'learning' || t === 'restock' || t === 'pricing'))
+    return 'asks'
   return 'reports'
 }
 
@@ -4565,6 +4567,19 @@ export type AiQuickSetupBody = z.infer<typeof aiQuickSetupBody>
 export const MAX_IMPORT_PRODUCTS = 500
 
 /** Products from a spreadsheet: rows with the same name are one product's variants. Photo links are fetched. */
+/** A new price a routine suggests for one option, waiting for the owner on the Products page. */
+export type PriceSuggestion = {
+  id: string
+  productId: string
+  /** "Silk Saree (Maroon)". */
+  name: string
+  currency: string
+  current: number
+  price: number
+  reason: string
+  createdAt: string
+}
+
 /** A stocktake: what the owner counted on the shelf, per product option. */
 export const stocktakeBody = z.object({
   counts: z

@@ -5,13 +5,16 @@ import {
   and,
   createProduct,
   type Db,
+  decidePriceSuggestion,
   eq,
   getProduct,
   getWorkspace,
   isNotNull,
   isSyncedProduct,
+  listPriceSuggestions,
   listProducts,
   makeChanges,
+  PriceSuggestionError,
   productReviews,
   products,
   productsSummary,
@@ -184,6 +187,23 @@ export function productRoutes({ db }: { db: Db }) {
       via: 'app',
     })
     return c.json({ ...(await getProduct(db, productId)), ...(made.changed ? { changeId: made.batchId } : {}) })
+  })
+
+  // Prices a routine suggested (Palisade's repricing cards), waiting for the owner.
+  app.get('/price-ideas', can('update', 'Product'), async (c) => c.json(await listPriceSuggestions(db)))
+  app.post('/price-ideas/:id/:answer{apply|dismiss}', can('update', 'Product'), async (c) => {
+    try {
+      const made = await decidePriceSuggestion(
+        db,
+        c.req.param('id'),
+        c.req.param('answer') === 'apply',
+        c.get('user').id,
+      )
+      return c.json(made)
+    } catch (err) {
+      if (err instanceof PriceSuggestionError) return c.json({ error: err.message }, 409)
+      throw err
+    }
   })
 
   // A stocktake (Prediko's): every option the owner counted, applied as one change they can undo. Options whose

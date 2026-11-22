@@ -129,6 +129,7 @@ import type {
   PostRewriteMode,
   PracticePersonaId,
   PracticeResult,
+  PriceSuggestion,
   ProductItem,
   ProductsSummary,
   PurchaseOrderView,
@@ -1493,6 +1494,12 @@ export const aiQuickSetup = (body: AiQuickSetupBody) =>
     body: JSON.stringify(body),
   })
 
+export const priceIdeasQuery = queryOptions({
+  queryKey: ['products', 'price-ideas'],
+  queryFn: () => request<PriceSuggestion[]>('/products/price-ideas'),
+})
+export const answerPriceIdea = (id: string, answer: 'apply' | 'dismiss') =>
+  request<{ changeId?: string }>(`/products/price-ideas/${id}/${answer}`, { method: 'POST' })
 export const saveStocktake = (body: StocktakeBody) =>
   request<{ changed: number; skipped: number; changeId?: string }>('/products/stocktake', {
     method: 'POST',

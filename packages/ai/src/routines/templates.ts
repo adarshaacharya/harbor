@@ -615,6 +615,24 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'price-ideas',
+    name: 'Price ideas from competitors',
+    description:
+      'Every Wednesday: compares your prices with competitors you watch and suggests changes for you to apply on Products. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '10:00', days: [3] },
+    followUp: null,
+    toolsets: ['shop', 'competitors', 'pricing'],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Find prices worth changing (Palisade’s repricing). Nothing changes until the owner applies it on Products.',
+      'Read each competitor the shop’s skills or knowledge name with read-competitor. Match their products to the shop’s by name and kind with stock-levels; skip any match you are not sure of.',
+      'Suggest a price with suggest-price only when it clearly helps: a close match sells for noticeably less and the shop’s option is slow to sell, or the shop is much cheaper on something that sells fast. Never below the option’s cost price (the shop’s data), and at most 5 suggestions. Put the competitor’s price, its address and how the option sold in the reason.',
+      'Report in short lines what you suggested and why, or that prices look fine.',
+    ].join('\n'),
+  },
+  {
     key: 'team-reply-review',
     name: 'Review team replies',
     description:

@@ -44,6 +44,7 @@ import { ownerCustomTools } from '../custom-tools.ts'
 import { resolveModel } from '../model.ts'
 import { playbookSkills } from '../playbooks.ts'
 import { routinePostTools } from '../post-tools.ts'
+import { pricingTools } from '../pricing-tools.ts'
 import { purchaseOrderTools } from '../purchase-order-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
@@ -74,6 +75,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   posts: routinePostTools,
   restock: purchaseOrderTools,
   competitors: competitorTools,
+  pricing: pricingTools,
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */

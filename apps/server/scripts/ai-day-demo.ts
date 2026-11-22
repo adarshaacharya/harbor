@@ -26,6 +26,7 @@ import {
   missedSearches,
   orderEvents,
   orders,
+  priceSuggestions,
   products,
   productVariants,
   reviews,
@@ -474,7 +475,17 @@ await inShop(shopId, async () => {
     .values({ name: SAMPLE_SERVICE, currency, durationMinutes: 45 })
     .returning({ id: products.id })
   if (draping) {
-    await db.insert(productVariants).values({ productId: draping.id, price: 800, stock: 0 })
+    const [option] = await db
+      .insert(productVariants)
+      .values({ productId: draping.id, price: 800, stock: 0 })
+      .returning({ id: productVariants.id })
+    // A price idea from the competitor routine, waiting on Products (removed with the service).
+    if (option)
+      await db.insert(priceSuggestions).values({
+        variantId: option.id,
+        price: 900,
+        reason: 'Rival Drapes charges 950 for the same since last week, and this was booked twice this week.',
+      })
     const at = (dayOffset: number, hour: number) => {
       const d = new Date()
       d.setDate(d.getDate() + dayOffset)
