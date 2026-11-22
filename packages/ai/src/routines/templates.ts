@@ -457,6 +457,22 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Ask how {order} went and invite a review or a photo; if they rate it, record their review in their own words. Mention anything that goes well with it.',
   },
   {
+    key: 'competitor-watch',
+    name: 'Competitor watch',
+    description:
+      'Every morning: what changed in your competitors’ online shops (new products, prices, sold out). Add their websites before turning it on.',
+    trigger: { type: 'daily', time: '08:30' },
+    followUp: null,
+    toolsets: ['shop', 'competitors'],
+    notify: 'needed',
+    channels: ['inbox', 'telegram'],
+    installed: false,
+    instructions: [
+      'Competitors (one website per line, replace these): rival-shop.com',
+      'Read each with read-competitor. Report only what changed since last time that matters to this shop: a product like ours priced lower or higher (compare with search-products), a new product we don’t have, a best seller of theirs sold out. Say what the owner could do in one line each. Nothing changed: say so in one line.',
+    ].join('\n'),
+  },
+  {
     key: 'daily-coach',
     name: 'Daily tip',
     description:

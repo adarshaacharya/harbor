@@ -3738,6 +3738,7 @@ export const ROUTINE_TOOLSETS = {
   files: 'Make files: charts, PDFs and Excel',
   posts: 'Write Facebook and Instagram posts for you to approve',
   restock: 'Draft orders to suppliers for you to approve',
+  competitors: 'Read competitors’ public catalogues',
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 

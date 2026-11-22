@@ -13,5 +13,8 @@ test('reorder and win-back routines are ready to add', async ({ page }) => {
   await expect(reorder).toContainText('Messages customers')
   const report = page.getByRole('article').filter({ hasText: 'Weekly sales report' }).first()
   await expect(report).toContainText('Only reports')
+  // StoreClaw's competitor watch only reports; Prediko's restock asks before anything is ordered.
+  await expect(page.getByRole('article').filter({ hasText: 'Competitor watch' })).toContainText('Only reports')
+  await expect(page.getByRole('article').filter({ hasText: 'Weekly restock' })).toContainText('Asks you first')
   await page.screenshot({ path: test.info().outputPath('routine-templates.png'), fullPage: true })
 })

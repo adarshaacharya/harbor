@@ -2501,3 +2501,22 @@ export const consentLog = pgTable(
   },
   (t) => [index('consent_log_created_idx').on(t.shopId, t.createdAt.desc())],
 )
+
+/**
+ * The last look at a competitor's public catalogue (StoreClaw's competitor watch), so the next look can say what
+ * changed: new products, prices, stock. One row per competitor site.
+ */
+export const competitorSnapshots = pgTable(
+  'competitor_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** The competitor's site, as its origin ("https://rival.com"). */
+    site: text('site').notNull(),
+    products: jsonb('products')
+      .$type<{ name: string; price: number | null; inStock: boolean; url: string }[]>()
+      .notNull(),
+    seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('competitor_snapshots_site_uq').on(t.shopId, t.site)],
+)

@@ -73,6 +73,7 @@ import { MAX_ASSISTANT_FILE, saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 import { AGENT_MEMORY_RULES, assistantMemory } from '../agent-memory.ts'
 import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'
+import { competitorTools } from '../competitor-tools.ts'
 import { connectorToolsets } from '../connectors.ts'
 import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
@@ -1848,6 +1849,7 @@ const readTools = {
   savePostIdea: postTools.savePostIdea,
   // Only a draft: the owner approves it on the Suppliers page.
   draftPurchaseOrder: purchaseOrderTools.draftPurchaseOrder,
+  readCompetitor: competitorTools.readCompetitor,
   checkListings,
   findConnections,
   findDeliveryArea,

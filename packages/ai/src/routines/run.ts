@@ -37,6 +37,7 @@ import { AGENT_MEMORY_RULES, agentMemory, agentResource, agentThread, cleanAgent
 import { agentOf, ownerWords, whoYouAre } from '../agents/owner-words.ts'
 import { assistantTools } from '../agents/shop-assistant.ts'
 import { queryShopData, shopDataGuide } from '../agents/shop-data.ts'
+import { competitorTools } from '../competitor-tools.ts'
 import { connectorToolsets } from '../connectors.ts'
 import { CurrentTime } from '../current-time.ts'
 import { ownerCustomTools } from '../custom-tools.ts'
@@ -72,6 +73,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   files: { copyToSandbox, readPhoto, shareSandboxFile },
   posts: routinePostTools,
   restock: purchaseOrderTools,
+  competitors: competitorTools,
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */
