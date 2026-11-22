@@ -1857,6 +1857,13 @@ export const referralOfferBody = z.object({
 })
 export type ReferralOffer = z.infer<typeof referralOfferBody>
 
+/** A stamp card: every `orders`-th order, the customer gets `reward` once you approve. */
+export const stampCardBody = z.object({
+  orders: z.number().int().min(2).max(50),
+  reward: z.object({ kind: z.enum(DISCOUNT_KINDS), value: z.number().positive().max(1_000_000) }),
+})
+export type StampCard = z.infer<typeof stampCardBody>
+
 export const discountCodeBody = z
   .object({
     code: z
@@ -4397,11 +4404,11 @@ export const APPROVAL_KINDS = [
   /** A reply to a comment on a post, held because its rule says to ask first. */
   'comment_reply',
   /** A thank-you code for a customer whose friend ordered with their referral code. */
-  'referral_reward',
+  'reward',
 ] as const
 
 /** Kinds that move money: only an owner or admin decides them, they never get a wider scope than Once. */
-export const MONEY_APPROVALS: readonly ApprovalKind[] = ['payment_link', 'payment_check', 'refund', 'referral_reward']
+export const MONEY_APPROVALS: readonly ApprovalKind[] = ['payment_link', 'payment_check', 'refund', 'reward']
 
 /** Where an ask came from: a customer chat, the owner's assistant, a specialist's background task, or a routine. */
 export const ASK_SOURCES = ['chat', 'assistant', 'task', 'routine'] as const

@@ -13,7 +13,7 @@ import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
 import { codChecks } from './cod-checks.ts'
-import { askReferralReward, checkDiscountCode, rediscount } from './discounts.ts'
+import { askReferralReward, askStampReward, checkDiscountCode, rediscount } from './discounts.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
 import {
@@ -753,7 +753,10 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     return order.id
   })
   // A friend ordered with someone's referral code: their thank-you waits for the owner on Today.
-  if (confirmed) await askReferralReward(db, confirmed)
+  if (confirmed) {
+    await askReferralReward(db, confirmed)
+    await askStampReward(db, confirmed)
+  }
   return confirmed
 }
 

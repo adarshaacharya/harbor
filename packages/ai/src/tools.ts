@@ -59,6 +59,7 @@ import {
   searchKnowledge,
   searchProducts,
   sql,
+  stampsFor,
   users,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
@@ -1191,6 +1192,33 @@ export const referralCodeTool = createTool({
     return {
       code: mine.code,
       friendGets: `${f.kind === 'percent' ? `${f.value}%` : formatMoney(f.value, currency)} off their first order`,
+    }
+  },
+})
+
+export const stampCardTool = createTool({
+  id: 'stamp-card',
+  description:
+    'How many stamps this customer has on the shop’s stamp card and how many more orders earn a thank-you. Use ' +
+    'when they ask about points, rewards or loyalty. The thank-you is sent once the shop approves it.',
+  inputSchema: z.object({}),
+  outputSchema: z.object({
+    stamps: z.number().optional(),
+    of: z.number().optional(),
+    reward: z.string().optional(),
+    note: z.string().optional(),
+  }),
+  execute: async (_input, context) => {
+    if (isTest(context)) return { stamps: 2, of: 5, reward: '10% off' }
+    const db = getDb()
+    const status = await stampsFor(db, fromContext(context, 'contactId'))
+    if (!status) return { note: 'The shop has no stamp card.' }
+    const { currency } = await getWorkspace(db)
+    const r = status.card.reward
+    return {
+      stamps: Math.min(status.stamps, status.card.orders),
+      of: status.card.orders,
+      reward: r.kind === 'percent' ? `${r.value}% off` : `${formatMoney(r.value, currency)} off`,
     }
   },
 })

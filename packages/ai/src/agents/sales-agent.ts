@@ -33,6 +33,7 @@ import {
   playbooks,
   referralOffer,
   sql,
+  stampCard,
   workspaceSettings,
 } from '@omni/db'
 import { type AiSellingStyle, type AiTone, shopStatus } from '@omni/shared'
@@ -92,6 +93,7 @@ import {
   sendPaymentLinkTool,
   sendProductCardsTool,
   sendProductPhotosTool,
+  stampCardTool,
   storeCheckoutTool,
   updateCustomerProfileTool,
 } from '../tools.ts'
@@ -592,6 +594,7 @@ const salesConfig = {
       // Codes from the online store, or the shop's own (Settings → Discount codes).
       ...((await hasOnlineStore(db, 'coupons')) || (await hasDiscountCodes(db)) ? { checkCouponTool } : {}),
       ...((await referralOffer(db)) ? { referralCodeTool } : {}),
+      ...((await stampCard(db)) ? { stampCardTool } : {}),
       ...((await hasOnlineStore(db, 'delivery')) && (await storeDeliveryReadable(db)) ? { deliveryFeeTool } : {}),
       ...((await hasOnlineStore(db, 'refunds')) ? { requestRefundTool } : {}),
       ...(await customTools()),

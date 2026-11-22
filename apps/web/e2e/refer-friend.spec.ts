@@ -64,7 +64,7 @@ test('a friend’s first order with a referral code asks the owner to thank the 
     orderId = ((await placed.json()) as { id: string }).id
 
     const asks = (await page.request.get('/api/approvals').then((r) => r.json())) as Ask[]
-    const thank = asks.find((a) => a.kind === 'referral_reward' && a.summary.includes(friendName))
+    const thank = asks.find((a) => a.kind === 'reward' && a.summary.includes(friendName))
     expect(thank?.summary).toContain('Thank Priya Rai')
     if (thank) await page.request.post(`/api/approvals/${thank.id}/reject`, { data: {} })
   } finally {

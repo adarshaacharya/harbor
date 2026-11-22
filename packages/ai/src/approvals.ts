@@ -22,7 +22,7 @@ import {
   OrderError,
   ownerQuestions,
   type Queue,
-  referralOffer,
+  type RewardAsk,
   saveThankYouCode,
   sendAiMessage,
 } from '@omni/db'
@@ -270,26 +270,12 @@ async function applyApproval(
     }
   }
 
-  // A friend ordered with this customer's referral code: they get a thank-you code of their own, in their chat.
-  if (item.kind === 'referral_reward') {
-    const p = item.payload as { orderNumber: number; referrerId: string; friend: string | null }
-    const offer = await referralOffer(db)
-    if (!offer) throw new ApprovalError('Refer a friend is off, so there is no thank-you to give')
-    const { currency } = await getWorkspace(db)
-    const code = await saveThankYouCode(
-      db,
-      p.referrerId,
-      offer.reward,
-      `Thanks for referring ${p.friend ?? 'a friend'} (#${p.orderNumber})`,
-    )
-    const off =
-      offer.reward.kind === 'percent'
-        ? `${offer.reward.value}% off`
-        : `${formatMoney(offer.reward.value, currency)} off`
-    await sendAiMessage(db, queue, {
-      conversationId: chatId,
-      text: `Thank you for sending ${p.friend ?? 'a friend'} our way! Here is ${off} your next order: ${code}`,
-    })
+  // A thank-you the owner approved (a referral, a full stamp card): a one-time code only this customer can use,
+  // sent in their chat. The amount was fixed when it was asked, so the owner approved exactly what goes out.
+  if (item.kind === 'reward') {
+    const p = item.payload as RewardAsk
+    const code = await saveThankYouCode(db, p.contactId, p.off, p.note)
+    await sendAiMessage(db, queue, { conversationId: chatId, text: p.message.replace('{code}', code) })
     return `Sent ${code}`
   }
 

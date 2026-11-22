@@ -169,6 +169,7 @@ import type {
   SkillTestCheck,
   SocialCommentItem,
   SocialPost,
+  StampCard,
   StocktakeBody,
   SuggestChecksBody,
   SupplierBody,
@@ -1729,6 +1730,14 @@ export const referralQuery = queryOptions({
   queryKey: ['discounts', 'referral'],
   queryFn: () => request<{ offer: ReferralOffer | null }>('/discounts/referral'),
 })
+
+export const stampCardQuery = queryOptions({
+  queryKey: ['discounts', 'stamps'],
+  queryFn: () => request<{ card: StampCard | null }>('/discounts/stamps'),
+})
+
+export const saveStampCard = (card: StampCard | null) =>
+  request<{ card: StampCard | null }>('/discounts/stamps', { method: 'PUT', body: JSON.stringify({ card }) })
 
 export const saveReferral = (offer: ReferralOffer | null) =>
   request<{ offer: ReferralOffer | null }>('/discounts/referral', { method: 'PUT', body: JSON.stringify({ offer }) })

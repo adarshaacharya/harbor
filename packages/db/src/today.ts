@@ -30,7 +30,7 @@ const HANDED_OVER_DAYS = 7
 /** The chip each kind of ask gets on Today. */
 const ASK_KIND: Record<ApprovalKind, TodayKind> = {
   refund: 'money',
-  referral_reward: 'money',
+  reward: 'money',
   payment_check: 'money',
   payment_link: 'money',
   order_change: 'order',
@@ -46,7 +46,7 @@ const ASK_KIND: Record<ApprovalKind, TodayKind> = {
 /** What Approve does for each kind, as its button says it. */
 const APPROVE: Record<ApprovalKind, string> = {
   refund: 'Refund',
-  referral_reward: 'Send thank-you',
+  reward: 'Send thank-you',
   payment_link: 'Send link',
   payment_check: 'Money arrived',
   return: 'Accept return',
@@ -108,7 +108,7 @@ function askItem(a: AskRow): TodayItem {
       custom_action: a.summary,
       change: a.summary,
       question: a.summary,
-      referral_reward: `Thank ${who} for a referral`,
+      reward: `Thank ${who} for a referral`,
     }[a.kind]
   const chat = a.conversation_id ? `/inbox/${a.conversation_id}` : null
   const kind: TodayKind = a.kind === 'change' && a.risk === 'high' ? 'money' : ASK_KIND[a.kind]

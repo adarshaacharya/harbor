@@ -79,6 +79,7 @@ import type {
   ShopEventType,
   ShopPage,
   SkillCheck,
+  StampCard,
   TemplateComponent,
   TestChatTurn,
   TestToolMock,
@@ -820,6 +821,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   quietHours: jsonb('quiet_hours').$type<QuietHours>().notNull().default({ from: '21:00', to: '08:00' }),
   /** Refer a friend: what a friend gets off a first order, and the thank-you the owner approves; null is off. */
   referral: jsonb('referral').$type<ReferralOffer>(),
+  /** Stamp card: every Nth order earns a thank-you the owner approves; null is off. */
+  stamps: jsonb('stamps').$type<StampCard>(),
   /** The next order number; each shop counts from #1001. */
   nextOrderNumber: integer('next_order_number').notNull().default(1001),
   /** First-run setup: when the test chat got a reply and when the owner finished. */

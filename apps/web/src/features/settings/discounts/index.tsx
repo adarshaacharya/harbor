@@ -1,4 +1,11 @@
-import { type DiscountCode, type DiscountKind, discountCodeBody, formatMoney, type ReferralOffer } from '@omni/shared'
+import {
+  type DiscountCode,
+  type DiscountKind,
+  discountCodeBody,
+  formatMoney,
+  type ReferralOffer,
+  type StampCard,
+} from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -20,6 +27,8 @@ import {
   referralQuery,
   saveDiscountCode,
   saveReferral,
+  saveStampCard,
+  stampCardQuery,
   workspaceQuery,
 } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
@@ -63,7 +72,10 @@ export function SettingsDiscounts() {
         )
       }
     >
-      <ReferFriend currency={currency} canManage={canManage} />
+      <div className="grid gap-3 md:grid-cols-2">
+        <ReferFriend currency={currency} canManage={canManage} />
+        <StampCardSection currency={currency} canManage={canManage} />
+      </div>
       {isPending && <Skeleton className="h-32 w-full" />}
       {!isPending && codes.length === 0 && (
         <Empty className="border">
@@ -343,36 +355,7 @@ function ReferFriendForm({
   const [on, setOn] = useState(Boolean(offer))
   const [friend, setFriend] = useState(offer?.friend ?? { kind: 'percent' as DiscountKind, value: 10 })
   const [reward, setReward] = useState(offer?.reward ?? { kind: 'amount' as DiscountKind, value: 200 })
-  const valid = (o: { kind: DiscountKind; value: number }) => o.value > 0 && (o.kind !== 'percent' || o.value <= 100)
   const changed = JSON.stringify(on ? { friend, reward } : null) !== JSON.stringify(offer)
-  const amount = (
-    label: string,
-    o: { kind: DiscountKind; value: number },
-    set: (o: { kind: DiscountKind; value: number }) => void,
-  ) => (
-    <label className="flex items-center gap-2">
-      <span className="w-36 shrink-0 text-muted-foreground">{label}</span>
-      <input
-        type="number"
-        min={1}
-        aria-label={`${label} amount`}
-        value={o.value || ''}
-        disabled={!canManage || !on}
-        onChange={(e) => set({ ...o, value: Number(e.target.value) })}
-        className="h-8 w-20 rounded-md border bg-background px-2 text-end tabular-nums"
-      />
-      <select
-        aria-label={`${label} kind`}
-        value={o.kind}
-        disabled={!canManage || !on}
-        onChange={(e) => set({ ...o, kind: e.target.value as DiscountKind })}
-        className="h-8 rounded-md border bg-background px-2"
-      >
-        <option value="percent">% off</option>
-        <option value="amount">{currency} off</option>
-      </select>
-    </label>
-  )
   return (
     <section aria-label="Refer a friend" className="flex flex-col gap-3 rounded-xl border p-4 text-[13px]">
       <div className="flex items-center gap-3">
@@ -381,8 +364,20 @@ function ReferFriendForm({
       </div>
       {on && (
         <>
-          {amount('Friend’s first order', friend, setFriend)}
-          {amount('Thank-you for them', reward, setReward)}
+          <OffField
+            label="Friend’s first order"
+            off={friend}
+            onChange={setFriend}
+            currency={currency}
+            disabled={!canManage}
+          />
+          <OffField
+            label="Thank-you for them"
+            off={reward}
+            onChange={setReward}
+            currency={currency}
+            disabled={!canManage}
+          />
           <p className="text-xs text-muted-foreground">
             Customers ask the AI for their code. Each thank-you waits for you on Today.
           </p>
@@ -392,8 +387,134 @@ function ReferFriendForm({
         <Button
           size="sm"
           className="self-start"
-          disabled={!changed || saving || (on && !(valid(friend) && valid(reward)))}
+          disabled={!changed || saving || (on && !(validOff(friend) && validOff(reward)))}
           onClick={() => onSave(on ? { friend, reward } : null)}
+        >
+          Save
+        </Button>
+      )}
+    </section>
+  )
+}
+
+type Off = { kind: DiscountKind; value: number }
+const validOff = (o: Off) => o.value > 0 && (o.kind !== 'percent' || o.value <= 100)
+
+/** What a thank-you or offer takes off: a number and whether it's a percent or an amount. */
+function OffField({
+  label,
+  off,
+  onChange,
+  currency,
+  disabled,
+}: {
+  label: string
+  off: Off
+  onChange: (off: Off) => void
+  currency: string
+  disabled: boolean
+}) {
+  return (
+    <label className="flex items-center gap-2">
+      <span className="w-36 shrink-0 text-muted-foreground">{label}</span>
+      <input
+        type="number"
+        min={1}
+        aria-label={`${label} amount`}
+        value={off.value || ''}
+        disabled={disabled}
+        onChange={(e) => onChange({ ...off, value: Number(e.target.value) })}
+        className="h-8 w-20 rounded-md border bg-background px-2 text-end tabular-nums"
+      />
+      <select
+        aria-label={`${label} kind`}
+        value={off.kind}
+        disabled={disabled}
+        onChange={(e) => onChange({ ...off, kind: e.target.value as DiscountKind })}
+        className="h-8 rounded-md border bg-background px-2"
+      >
+        <option value="percent">% off</option>
+        <option value="amount">{currency} off</option>
+      </select>
+    </label>
+  )
+}
+
+/** A stamp card (Kyte's, Smile.io's): every Nth order, a thank-you that waits for you on Today. */
+function StampCardSection({ currency, canManage }: { currency: string; canManage: boolean }) {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(stampCardQuery)
+  const save = useMutation({
+    mutationFn: (card: StampCard | null) => saveStampCard(card),
+    onSuccess: ({ card }) => {
+      queryClient.setQueryData(stampCardQuery.queryKey, { card })
+      toast.success(card ? 'Stamp card is on' : 'Stamp card is off')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return <Skeleton className="h-20 w-full" />
+  return (
+    <StampCardForm
+      key={JSON.stringify(data.card)}
+      card={data.card}
+      currency={currency}
+      canManage={canManage}
+      onSave={(c) => save.mutate(c)}
+      saving={save.isPending}
+    />
+  )
+}
+
+function StampCardForm({
+  card,
+  currency,
+  canManage,
+  onSave,
+  saving,
+}: {
+  card: StampCard | null
+  currency: string
+  canManage: boolean
+  onSave: (card: StampCard | null) => void
+  saving: boolean
+}) {
+  const [on, setOn] = useState(Boolean(card))
+  const [orders, setOrders] = useState(card?.orders ?? 5)
+  const [reward, setReward] = useState<Off>(card?.reward ?? { kind: 'percent', value: 10 })
+  const next = on ? { orders, reward } : null
+  const changed = JSON.stringify(next) !== JSON.stringify(card)
+  return (
+    <section aria-label="Stamp card" className="flex flex-col gap-3 rounded-xl border p-4 text-[13px]">
+      <div className="flex items-center gap-3">
+        <span className="flex-1 font-medium">Stamp card</span>
+        <Switch checked={on} onCheckedChange={setOn} disabled={!canManage} aria-label="Stamp card on" />
+      </div>
+      {on && (
+        <>
+          <label className="flex items-center gap-2">
+            <span className="w-36 shrink-0 text-muted-foreground">Every</span>
+            <input
+              type="number"
+              min={2}
+              max={50}
+              aria-label="Orders per thank-you"
+              value={orders || ''}
+              disabled={!canManage}
+              onChange={(e) => setOrders(Number(e.target.value))}
+              className="h-8 w-20 rounded-md border bg-background px-2 text-end tabular-nums"
+            />
+            <span className="text-muted-foreground">orders</span>
+          </label>
+          <OffField label="Thank-you" off={reward} onChange={setReward} currency={currency} disabled={!canManage} />
+          <p className="text-xs text-muted-foreground">Each thank-you waits for you on Today.</p>
+        </>
+      )}
+      {canManage && (
+        <Button
+          size="sm"
+          className="self-start"
+          disabled={!changed || saving || (on && !(orders >= 2 && orders <= 50 && validOff(reward)))}
+          onClick={() => onSave(next)}
         >
           Save
         </Button>

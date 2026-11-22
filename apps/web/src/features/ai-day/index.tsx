@@ -261,7 +261,7 @@ const TONES = {
 /** What approving each held action does, as its button says it. */
 const APPROVE: Record<ApprovalKind, string> = {
   refund: 'Refund',
-  referral_reward: 'Send thank-you',
+  reward: 'Send thank-you',
   payment_link: 'Send link',
   payment_check: 'Money arrived',
   return: 'Accept return',
@@ -275,7 +275,7 @@ const APPROVE: Record<ApprovalKind, string> = {
 }
 const HELD_CHIP: Record<ApprovalKind, string> = {
   refund: 'Money',
-  referral_reward: 'Money',
+  reward: 'Money',
   payment_link: 'Money',
   payment_check: 'Money',
   return: 'Return',
