@@ -1,4 +1,5 @@
 import type { WidgetConfig, WidgetMessage } from '@omni/shared'
+import { RTL, widgetWords } from './i18n.ts'
 import { styles } from './styles.ts'
 
 /**
@@ -17,6 +18,8 @@ const TYPING_TIMEOUT_MS = 45_000
 
 /** A document, audio or video the shop sent, shown in the chat. */
 type SentFile = { type: string; url: string; name?: string }
+// The visitor's language for the widget's own words.
+const { lang, words: t } = widgetWords()
 const script = document.currentScript as HTMLScriptElement | null
 
 const icons = {
@@ -115,7 +118,7 @@ class OmnichannelWidget extends HTMLElement {
     this.mode = mode
     if (mode === 'team') this.typingSince = 0
     const subtitle = this.root.querySelector('.subtitle')
-    if (subtitle) subtitle.textContent = mode === 'ai' ? 'Replies in seconds' : 'A teammate will reply soon'
+    if (subtitle) subtitle.textContent = mode === 'ai' ? t.fastReply : t.teamReply
     this.renderMessages()
   }
 
@@ -165,7 +168,7 @@ class OmnichannelWidget extends HTMLElement {
       }).catch(() => null)
       if (!res?.ok) {
         const reason = (await res?.json().catch(() => null)) as { error?: string } | null
-        return fail(reason?.error ?? 'Photo not sent. Try again.')
+        return fail(reason?.error ?? t.photoFailed)
       }
       images.push(((await res.json()) as { path: string }).path)
     }
@@ -176,7 +179,7 @@ class OmnichannelWidget extends HTMLElement {
       body: JSON.stringify({ text, images }),
     }).catch(() => null)
     if (!res?.ok) {
-      return fail(res?.status === 429 ? 'You are sending messages too fast.' : 'Message not sent. Try again.')
+      return fail(res?.status === 429 ? t.tooFast : t.messageFailed)
     }
     setTimeout(() => void this.poll(), 600)
   }
@@ -185,8 +188,8 @@ class OmnichannelWidget extends HTMLElement {
   private sendPhotos(list: FileList | File[]) {
     const files = [...list]
     const ok = files.filter((f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_IMAGE_BYTES)
-    if (ok.length < files.length) this.showError('Photos must be JPG, PNG, WebP or GIF, up to 5 MB.')
-    if (ok.length > MAX_IMAGES) this.showError(`Up to ${MAX_IMAGES} photos at a time.`)
+    if (ok.length < files.length) this.showError(t.photoRules)
+    if (ok.length > MAX_IMAGES) this.showError(t.tooManyPhotos(MAX_IMAGES))
     if (ok.length > 0) void this.send('', ok.slice(0, MAX_IMAGES))
   }
 
@@ -196,7 +199,7 @@ class OmnichannelWidget extends HTMLElement {
     panel.hidden = !this.open
     const launcher = this.$('.launcher')
     launcher.setAttribute('aria-expanded', String(this.open))
-    launcher.setAttribute('aria-label', this.open ? 'Close chat' : 'Open chat')
+    launcher.setAttribute('aria-label', this.open ? t.closeChat : t.openChat)
     if (this.open) {
       this.unread = 0
       this.seenCount = this.messages.filter((m) => m.from === 'business').length
@@ -220,26 +223,26 @@ class OmnichannelWidget extends HTMLElement {
   private render() {
     this.root.innerHTML = `
       <style>${styles}</style>
-      <section class="panel" role="dialog" aria-label="Chat" hidden>
+      <section class="panel" role="dialog" aria-label="${t.chat}" lang="${lang}" dir="${RTL.has(lang) ? 'rtl' : 'ltr'}" hidden>
         <header>
           <div class="avatar" aria-hidden="true"></div>
           <div class="heading">
             <div class="title"></div>
-            <div class="subtitle">Replies in seconds</div>
+            <div class="subtitle">${t.fastReply}</div>
           </div>
-          <button class="icon close" aria-label="Close chat">${icons.close}</button>
+          <button class="icon close" aria-label="${t.closeChat}">${icons.close}</button>
         </header>
         <ol class="messages" aria-live="polite"></ol>
         <div class="error" role="alert" hidden></div>
         <form>
-          <button class="icon attach" type="button" aria-label="Send a photo">${icons.photo}</button>
+          <button class="icon attach" type="button" aria-label="${t.sendPhoto}">${icons.photo}</button>
           <input class="file" type="file" accept="${IMAGE_TYPES.join(',')}" multiple hidden>
-          <textarea rows="1" maxlength="2000" placeholder="Type a message…" aria-label="Message"></textarea>
-          <button class="icon send" type="submit" aria-label="Send">${icons.send}</button>
+          <textarea rows="1" maxlength="2000" placeholder="${t.placeholder}" aria-label="${t.message}"></textarea>
+          <button class="icon send" type="submit" aria-label="${t.send}">${icons.send}</button>
         </form>
         <footer>Powered by <a href="https://github.com/adarshaacharya/omnichannel" target="_blank" rel="noopener">Omnichannel</a></footer>
       </section>
-      <button class="launcher" aria-label="Open chat" aria-expanded="false"><span class="icon-chat">${icons.chat}</span><span class="icon-close">${icons.close}</span><span class="badge" hidden></span></button>
+      <button class="launcher" aria-label="${t.openChat}" aria-expanded="false"><span class="icon-chat">${icons.chat}</span><span class="icon-close">${icons.close}</span><span class="badge" hidden></span></button>
     `
     this.$('.launcher').addEventListener('click', () => this.toggle())
     this.$('.close').addEventListener('click', () => this.toggle(false))
@@ -346,7 +349,7 @@ class OmnichannelWidget extends HTMLElement {
       link.href = f.url
       link.target = '_blank'
       link.rel = 'noopener'
-      link.textContent = `📄 ${f.name ?? 'File'}`
+      link.textContent = `📄 ${f.name ?? t.file}`
       box.append(link)
     }
     return box
@@ -378,7 +381,7 @@ class OmnichannelWidget extends HTMLElement {
     if (!this.emailAsked && this.messages.some((m) => m.from === 'visitor')) list.append(this.emailAsk())
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {
       const typing = this.bubble('business', '', 'typing')
-      typing.setAttribute('aria-label', 'Typing')
+      typing.setAttribute('aria-label', t.typing)
       typing.innerHTML = '<span></span><span></span><span></span>'
       list.append(typing)
     }
@@ -406,12 +409,12 @@ class OmnichannelWidget extends HTMLElement {
     li.className = 'email-ask'
     li.innerHTML = `
       <form>
-        <label for="omni-email">Leave your email and we’ll reply there if you go.</label>
+        <label for="omni-email">${t.emailAsk}</label>
         <div class="row">
           <input id="omni-email" type="email" required maxlength="200" placeholder="you@example.com" autocomplete="email">
-          <button type="submit">Save</button>
+          <button type="submit">${t.save}</button>
         </div>
-        <button type="button" class="skip">No thanks</button>
+        <button type="button" class="skip">${t.noThanks}</button>
       </form>`
     const form = li.querySelector('form') as HTMLFormElement
     form.addEventListener('submit', async (e) => {
@@ -422,7 +425,7 @@ class OmnichannelWidget extends HTMLElement {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
         body: JSON.stringify({ email }),
       }).catch(() => null)
-      if (!res?.ok) return this.showError('That email didn’t save. Check it and try again.')
+      if (!res?.ok) return this.showError(t.emailFailed)
       this.doneAsking('saved')
     })
     ;(li.querySelector('.skip') as HTMLButtonElement).addEventListener('click', () => this.doneAsking('skipped'))
