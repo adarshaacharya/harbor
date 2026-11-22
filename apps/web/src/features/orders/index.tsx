@@ -416,6 +416,8 @@ export function Orders() {
           if (picked.length === 0) return null
           const pending = picked.filter((o) => o.status === 'pending')
           const openOnes = picked.filter((o) => o.status === 'pending' || o.status === 'confirmed')
+          // Sent ones too, until delivered: their slip carries the courier's tracking number, as the parcel's label.
+          const packable = picked.filter((o) => o.status !== 'cancelled' && !o.deliveredAt)
           return (
             <div className="absolute start-1/2 bottom-5 z-20 hidden -translate-x-1/2 items-center gap-1.5 rounded-[10px] bg-foreground py-1.5 ps-3.5 pe-1.5 text-[13px] whitespace-nowrap text-background shadow-xl md:flex">
               <span className="font-medium">{picked.length} selected</span>
@@ -425,9 +427,9 @@ export function Orders() {
                   currency,
                 )}
               </span>
-              {openOnes.length > 0 && (
+              {packable.length > 0 && (
                 <a
-                  href={`/api/orders/packing?ids=${openOnes.map((o) => o.id).join(',')}`}
+                  href={`/api/orders/packing?ids=${packable.map((o) => o.id).join(',')}`}
                   target="_blank"
                   rel="noopener"
                   className="inline-flex h-7 items-center gap-1.25 rounded-md px-2.5 font-medium opacity-85 hover:bg-background/10"

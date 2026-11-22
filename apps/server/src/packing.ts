@@ -37,6 +37,7 @@ export function packingPage(shop: string, orders: OrderView[]) {
           .num { text-align:right; white-space:nowrap; }
           .box { width:22px; } .box span { display:inline-block; width:14px; height:14px; border:1.5px solid #999; border-radius:3px; }
           .head { display:flex; justify-content:space-between; gap:12px; }
+          .track { margin-top:10px; font-size:17px; letter-spacing:0.02em; border:2px dashed var(--line); border-radius:8px; padding:8px 12px; }
           .to { margin-top:14px; font-size:15px; }
           .cod { margin-top:14px; display:inline-block; border:2px solid var(--fg); border-radius:8px; padding:6px 12px; font-weight:700; font-size:16px; }
           .print { display:block; margin:0 auto 16px; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 16px; font:inherit; cursor:pointer; }
@@ -62,6 +63,7 @@ export function packingPage(shop: string, orders: OrderView[]) {
           const due = Math.max(0, o.total - o.amountPaid)
           return html`<section class="page" aria-label="Order ${o.number}">
             <div class="head"><h2>#${o.number}</h2><span class="muted">${shop}</span></div>
+            ${o.trackingNumber ? html`<div class="track">${o.courier ?? 'Courier'} · <b>${o.trackingNumber}</b></div>` : ''}
             <div class="to">
               <strong>${o.customerName ?? o.contact.name ?? 'Customer'}</strong>
               ${(o.phone ?? o.contact.phone) ? html`<div>${o.phone ?? o.contact.phone}</div>` : ''}
