@@ -457,6 +457,19 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Ask how {order} went and invite a review or a photo; if they rate it, record their review in their own words. Mention anything that goes well with it.',
   },
   {
+    key: 'daily-money',
+    name: 'Yesterday’s money',
+    description: 'Every morning: what came in yesterday, what went out, and what was left. Off until you turn it on.',
+    trigger: { type: 'daily', time: '08:00' },
+    followUp: null,
+    toolsets: ['shop'],
+    notify: 'always',
+    channels: ['inbox', 'telegram'],
+    installed: false,
+    instructions:
+      'Work out yesterday in the shop’s time zone with the shop’s data, every number computed, never added up by hand: money received (payments marked paid and payouts), fees kept by couriers and wallets, refunds, expenses, and what was left. Add orders placed and cash on delivery still to collect. Report in four short lines with the date, then one line on anything unusual (no money in on a normal day, an expense far above usual). Link [Money](/money).',
+  },
+  {
     key: 'competitor-watch',
     name: 'Competitor watch',
     description:
