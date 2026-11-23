@@ -70,6 +70,9 @@ export type DatasetDefaults = {
  * A dataset equal to these cases: new ones added, changed ones updated, removed ones deleted (each a new version).
  * Mastra's `externalId` only makes adding idempotent, so the update and delete are ours.
  */
+/** The case an item is for: its external id, without the suffix a case that came back gets. */
+const caseOf = (externalId: string | null | undefined) => (externalId ?? '').replace(/#\d+$/, '')
+
 export async function syncDataset<I, G>(
   name: string,
   description: string,
@@ -83,12 +86,20 @@ export async function syncDataset<I, G>(
     : await datasets.create({ name, description, ...defaults })
   if (found[0] && defaults) await dataset.update({ description, ...defaults })
   const items = await allItems(dataset)
-  const byCase = new Map(items.map((i) => [i.externalId ?? '', i]))
+  const byCase = new Map(items.map((i) => [caseOf(i.externalId), i]))
   const added = cases.filter((c) => !byCase.has(c.id))
   if (added.length) {
-    await dataset.addItems({
-      items: added.map((c) => ({ externalId: c.id, ...fields(c) })),
-    })
+    try {
+      await dataset.addItems({ items: added.map((c) => ({ externalId: c.id, ...fields(c) })) })
+    } catch (err) {
+      // A case that was removed and is back: Mastra keeps an id for good once used, so it comes back under a new one.
+      const conflicts = (err as { conflicts?: { externalId: string; reason: string }[] }).conflicts ?? []
+      if (!conflicts.length || conflicts.some((c) => c.reason !== 'deleted')) throw err
+      const back = new Set(conflicts.map((c) => c.externalId))
+      await dataset.addItems({
+        items: added.map((c) => ({ externalId: back.has(c.id) ? `${c.id}#${Date.now()}` : c.id, ...fields(c) })),
+      })
+    }
   }
   for (const c of cases) {
     const item = byCase.get(c.id)
@@ -103,7 +114,7 @@ export async function syncDataset<I, G>(
     )
       await dataset.updateItem({ itemId: item.id, ...fields(c) })
   }
-  const gone = items.filter((i) => !cases.some((c) => c.id === i.externalId)).map((i) => i.id)
+  const gone = items.filter((i) => !cases.some((c) => c.id === caseOf(i.externalId))).map((i) => i.id)
   if (gone.length) await dataset.deleteItems({ itemIds: gone })
   return dataset
 }
@@ -149,9 +160,9 @@ async function someCases(
     name,
     ...(run.target ? { targetType: run.target.type, targetId: run.target.id, scorers: scorerIds } : {}),
   })
-  const picked = items.filter((i) => cases.includes(i.externalId ?? ''))
+  const picked = items.filter((i) => cases.includes(caseOf(i.externalId)))
   if (picked.length < cases.length) {
-    const known = new Set(items.map((i) => i.externalId))
+    const known = new Set(items.map((i) => caseOf(i.externalId)))
     throw new Error(`Unknown case: ${cases.filter((c) => !known.has(c)).join(', ')}`)
   }
   const results = []

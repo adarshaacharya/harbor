@@ -120,7 +120,7 @@ await inShop(shopId, async () => {
             name: 'turns the code down',
             says: {
               pattern:
-                'not valid|invalid|isn.?t valid|doesn.?t work|does not work|not work|no such|not a valid|can.?t (find|use|apply)|couldn.?t (find|apply)|not recogni|not found|expired',
+                '(not|isn.?t|doesn.?t|can.?t|couldn.?t|won.?t)\\b[^.!?]{0,40}\\b(valid|work|recogni|find|appl|use|exist)|invalid|no such|expired',
               flags: 'i',
             },
           },

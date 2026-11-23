@@ -11,6 +11,7 @@ import {
   getDb,
   inArray,
   inboxes,
+  messages,
   or,
   orderItems,
   orders,
@@ -176,6 +177,27 @@ export type DraftOptions = {
 }
 
 /** One draft reply from the sales agent to this chat so far: its text, the tools it called, the photos and cards it picked. */
+/** Saves the turns the chat doesn't have yet (all of `turns` when `append`). */
+async function saveTurns(conversationId: string, turns: Turn[], append = false) {
+  const [{ n = 0 } = {}] = append
+    ? [{ n: 0 }]
+    : await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(messages)
+        .where(eq(messages.conversationId, conversationId))
+  const fresh = turns.slice(n).filter((t) => t.content)
+  if (!fresh.length) return
+  await db.insert(messages).values(
+    fresh.map((t) => ({
+      conversationId,
+      direction: t.role === 'user' ? ('inbound' as const) : ('outbound' as const),
+      senderType: t.role === 'user' ? ('contact' as const) : ('ai' as const),
+      content: t.content,
+      status: 'sent' as const,
+    })),
+  )
+}
+
 export async function salesDraft(history: Turn[], opts: DraftOptions = {}) {
   const photos: string[] = []
   const cards: ReplyCards = {}
@@ -187,12 +209,16 @@ export async function salesDraft(history: Turn[], opts: DraftOptions = {}) {
   rc.set('photos', photos)
   rc.set('cards', cards)
   if (opts.test) rc.set('test', true)
+  // The chat so far is saved as a live one is, so tools that read it (a customer's yes) see it.
+  if (opts.chat) await saveTurns(opts.chat.conversationId, history)
   const result = await getMastra()
     .getAgentById('sales-draft')
     .generate(history, {
       requestContext: rc,
       ...(opts.context ? { context: [{ role: 'user' as const, content: opts.context }] } : {}),
     })
+  if (opts.chat && result.text)
+    await saveTurns(opts.chat.conversationId, [{ role: 'assistant', content: result.text }], true)
   const calls = result.steps.flatMap((s) =>
     s.toolCalls.map((t) => (t as { payload?: { toolName?: string; args?: Record<string, unknown> } }).payload ?? {}),
   )

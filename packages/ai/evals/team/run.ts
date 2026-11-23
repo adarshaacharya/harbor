@@ -120,8 +120,12 @@ await inShop(shop.id, async () => {
         .getAgentById('shop-assistant')
         .generate(input, {
           requestContext: rc,
-          // A fresh chat per case, as an eval's own (the assistant keeps chats in Mastra memory).
-          memory: { thread: { id: `eval-team-${randomUUID()}`, metadata: { kind: 'eval' } }, resource: 'eval-team' },
+          // A fresh chat and a fresh memory per case: the eval's stopped hand-offs must not become a lesson the
+          // assistant carries into the next case ("hand-offs get declined, do it myself").
+          memory: {
+            thread: { id: `eval-team-${randomUUID()}`, metadata: { kind: 'eval' } },
+            resource: `eval-team-${randomUUID()}`,
+          },
           maxSteps: 2,
           // Mostly the choice is what's measured: stop the hand-off before the specialist does the work.
           ...((groundTruth as Truth).answers
