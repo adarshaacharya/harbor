@@ -24,7 +24,7 @@ export class PublishError extends Error {
  * A step before anything is posted (Instagram's containers, Facebook's unpublished photos): failing here posted
  * nothing, so the post may be tried again later without a second post.
  */
-const beforePosting = <A, R>(step: Effect.Effect<A, CallProblem, R>) =>
+export const beforePosting = <A, R>(step: Effect.Effect<A, CallProblem, R>) =>
   step.pipe(Effect.mapError((p) => problem(p.message, { status: p.status, retryable: p.retryable, notRun: true })))
 
 /** A photo to post: its bytes for Facebook (uploaded straight), its public address for Instagram (Meta fetches it). */
@@ -71,7 +71,7 @@ const call = <S extends Schema.Top>(name: string, request: HttpClientRequest.Htt
 
 const runtime = ManagedRuntime.make(fetchLayer())
 
-const runPublish = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
+export const runPublish = <A>(effect: Effect.Effect<A, CallProblem, HttpClient.HttpClient>) =>
   runtime.runPromise(effect.pipe(Effect.mapError((p) => new PublishError(p.message, p.retryable && p.notRun))))
 
 type Account = { accountId: string; accessToken: string; graphVersion: string }

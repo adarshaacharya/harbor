@@ -2,9 +2,11 @@
  * Posts the shop puts on its Facebook Page, Instagram and Telegram channels from the app: the words people see in
  * each app's rules, so the composer, the server and the AI check a post the same way before anything goes out.
  * Limits follow each app's docs (Instagram media reference: 2,200 characters, 30 hashtags, 20 @ tags, JPEG photos,
- * 4:5 to 1.91:1; Telegram Bot API: 4,096 characters in a message, 1,024 in a photo's caption).
+ * 4:5 to 1.91:1; Telegram Bot API: 4,096 characters in a message, 1,024 in a photo's caption; Threads: 500
+ * characters, 20 in a carousel; X: 280 characters, 4 photos; Pinterest: a 100-character title and 800-character
+ * description, 2 to 5 photos in a carousel, photos only here).
  */
-export const POST_CHANNELS = ['facebook', 'instagram', 'telegram'] as const
+export const POST_CHANNELS = ['facebook', 'instagram', 'telegram', 'threads', 'x', 'pinterest'] as const
 export type PostChannel = (typeof POST_CHANNELS)[number]
 
 /**
@@ -38,13 +40,18 @@ export type PostResult = {
   commentError?: string
 }
 
-/** An account posts can go to: the Facebook Page or Instagram account of a connected channel, or a Telegram channel. */
+/**
+ * An account posts can go to: the Facebook Page or Instagram account of a connected channel, a Telegram channel, or
+ * a Threads, X or Pinterest account the owner added keys for.
+ */
 export type PostAccount = {
   accountId: string
   channel: PostChannel
   name: string
   /** Why it can't post now, in the owner's words; absent when it can. */
   problem?: string
+  /** Added here with pasted keys (Threads, X, Pinterest), so it's removed here too. */
+  ownKeys?: true
 }
 
 /** What a post photo shows, as the AI read it (facts the words may use), and its alt text for Instagram and Facebook. */
@@ -84,6 +91,10 @@ type Rule = {
   maxMentions?: number
   needsPhoto: boolean
   jpegOnly: boolean
+  /** Photos one post takes, when fewer than MAX_POST_PHOTOS. */
+  maxPhotos?: number
+  /** Takes photos only here. */
+  noVideo?: boolean
 }
 
 export const POST_RULES: Record<PostChannel, Rule> = {
@@ -97,6 +108,9 @@ export const POST_RULES: Record<PostChannel, Rule> = {
     jpegOnly: true,
   },
   telegram: { label: 'Telegram', maxCaption: 4096, maxPhotoCaption: 1024, needsPhoto: false, jpegOnly: false },
+  threads: { label: 'Threads', maxCaption: 500, needsPhoto: false, jpegOnly: false },
+  x: { label: 'X', maxCaption: 280, maxPhotos: 4, needsPhoto: false, jpegOnly: false },
+  pinterest: { label: 'Pinterest', maxCaption: 900, maxPhotos: 5, needsPhoto: true, noVideo: true, jpegOnly: false },
 }
 
 /** A post's video: an MP4 the shop uploaded (16 MB at most, so short clips and Reels). */
@@ -150,7 +164,10 @@ export function postProblems(
   for (const channel of new Set(channels)) {
     const rule = POST_RULES[channel]
     const text = captionFor(post, channel)
-    if (rule.needsPhoto && !media) problems.push(`${rule.label} needs a photo or a video`)
+    if (rule.needsPhoto && !media) problems.push(`${rule.label} needs a photo${rule.noVideo ? '' : ' or a video'}`)
+    if (rule.noVideo && post.video) problems.push(`${rule.label} takes photos, not a video`)
+    if (rule.maxPhotos && post.images.length > rule.maxPhotos)
+      problems.push(`${rule.label}: ${rule.maxPhotos} photos at most`)
     if (!text && !media) problems.push(`${rule.label}: add words, a photo or a video`)
     if (rule.jpegOnly && post.images.some((p) => !/\.jpe?g$/i.test(p)))
       problems.push(`${rule.label} takes JPEG photos only`)

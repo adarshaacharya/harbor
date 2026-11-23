@@ -5,16 +5,27 @@ import { log } from '@omni/log'
 import { postInsights } from '@omni/posts/insights'
 import {
   approvePost,
+  checkPostAccount,
+  connectPostAccount,
   deletePost,
   getPost,
   listPosts,
   movePost,
   PostProblem,
   postAccounts,
+  removePostAccount,
   retryPost,
   savePost,
 } from '@omni/posts/service'
-import { INSIGHTS_RANGES, POST_CHANNELS, POST_REWRITE_MODES, postBody, postPhotoNotes, UPLOAD_PATH } from '@omni/shared'
+import {
+  INSIGHTS_RANGES,
+  POST_CHANNELS,
+  POST_REWRITE_MODES,
+  postAccountBody,
+  postBody,
+  postPhotoNotes,
+  UPLOAD_PATH,
+} from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -118,6 +129,24 @@ export function postRoutes({ db }: { db: Db }) {
     const post = await getPost(db, c.req.param('id'))
     return post ? c.json(post) : c.json({ error: 'Post not found' }, 404)
   })
+
+  // Threads, X and Pinterest accounts from keys the owner pastes: checked with the app (giving Pinterest's boards to
+  // pick from), then saved encrypted. The keys never come back to the browser.
+  app.post('/accounts/check', can('update', 'Workspace'), zValidator('json', postAccountBody), (c) =>
+    handled(c, async () => {
+      const found = await checkPostAccount(c.req.valid('json'))
+      return { name: found.name, boards: found.boards ?? [] }
+    }),
+  )
+  app.post('/accounts', can('update', 'Workspace'), zValidator('json', postAccountBody), (c) =>
+    handled(c, () => connectPostAccount(db, c.req.valid('json'))),
+  )
+  app.delete('/accounts/:id', can('update', 'Workspace'), (c) =>
+    handled(c, async () => {
+      await removePostAccount(db, c.req.param('id'))
+      return { ok: true }
+    }),
+  )
 
   app.post('/', can('update', 'Workspace'), zValidator('json', postBody), (c) =>
     handled(c, () => savePost(db, c.req.valid('json'), c.get('user').id)),

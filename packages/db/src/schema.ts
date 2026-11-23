@@ -1942,6 +1942,32 @@ export const telegramChannels = pgTable(
 )
 
 /**
+ * An account the shop only posts to, on an app it doesn't chat on (Pinterest, Threads, X): the owner pastes the keys
+ * they made in that app. Facebook Pages and Instagram post through their chat channel, Telegram through the bot.
+ */
+export const postAccounts = pgTable(
+  'post_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    network: text('network').$type<'pinterest' | 'threads' | 'x'>().notNull(),
+    /** The app's id for the account. */
+    externalId: text('external_id').notNull(),
+    name: text('name').notNull(),
+    /** Its @name, for links to posts. */
+    handle: text('handle'),
+    /** The pasted keys, as JSON, encrypted with `encryptSecret()`. */
+    credentialsEncrypted: text('credentials_encrypted').notNull(),
+    /** What the account posts with besides its keys (Pinterest's board). */
+    settings: jsonb('settings').$type<{ boardId?: string; boardName?: string }>().notNull().default({}),
+    /** Why posting stopped working (the app refused the keys), in the owner's words; null when it works. */
+    problem: text('problem'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('post_accounts_network_uq').on(t.shopId, t.network, t.externalId)],
+)
+
+/**
  * A question the AI asked the team about a chat, e.g. a wholesale price, without handing the chat over. A teammate
  * answers in the app or by replying on Telegram and the AI passes the answer on to the customer, or sends the AI's
  * own draft as it is. Nothing goes to the customer while nobody answers.

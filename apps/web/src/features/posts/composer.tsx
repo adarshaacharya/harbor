@@ -32,7 +32,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { FacebookIcon, InstagramIcon, TelegramIcon } from '@/assets/brand-icons'
+import { FacebookIcon, InstagramIcon, PinterestIcon, TelegramIcon, ThreadsIcon, XIcon } from '@/assets/brand-icons'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -58,11 +58,21 @@ import { cn } from '@/lib/utils'
 import { postPhoto } from './photo'
 import { PostPreview } from './preview'
 
-export const CHANNEL_ICON = { facebook: FacebookIcon, instagram: InstagramIcon, telegram: TelegramIcon } as const
+export const CHANNEL_ICON = {
+  facebook: FacebookIcon,
+  instagram: InstagramIcon,
+  telegram: TelegramIcon,
+  threads: ThreadsIcon,
+  x: XIcon,
+  pinterest: PinterestIcon,
+} as const
 export const CHANNEL_TINT = {
   facebook: 'text-[#0866FF]',
   instagram: 'text-[#DD2A7B]',
   telegram: 'text-[#26A5E4]',
+  threads: 'text-foreground',
+  x: 'text-foreground',
+  pinterest: 'text-[#E60023]',
 } as const
 
 /** "Today 6:00 pm", "Tomorrow 11:00 am", "Thu 7 Nov, 6:00 pm". */

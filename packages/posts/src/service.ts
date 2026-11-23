@@ -4,6 +4,7 @@ import {
   type Db,
   decryptSecret,
   desc,
+  encryptSecret,
   eq,
   getWorkspace,
   gte,
@@ -17,6 +18,7 @@ import {
   notifyTeam,
   or,
   postAccountDays,
+  postAccounts as postAccountRows,
   postDays,
   posts,
   products,
@@ -32,6 +34,7 @@ import {
   captionFor,
   type Post,
   type PostAccount,
+  type PostAccountBody,
   type PostBody,
   type PostChannel,
   type PostResult,
@@ -47,6 +50,9 @@ import {
   type PublishPlug,
   telegramChannel,
 } from './index.ts'
+import { type PinterestKeys, pinterestBoard, pinterestProfile } from './pinterest.ts'
+import { refreshThreadsToken, threadsAccount, threadsProfile } from './threads.ts'
+import { type XKeys, xAccount, xProfile } from './x.ts'
 
 /** Tells routines and webhooks a post was scheduled, went out or couldn't, by its first words. */
 function postEvent(db: Db, type: 'post.scheduled' | 'post.published' | 'post.failed', row: Row, detail = '') {
@@ -67,13 +73,22 @@ const CHANNEL_OF: Record<string, PostChannel> = { messenger: 'facebook', instagr
  * its bot is an admin of.
  */
 export async function postAccounts(db: Db): Promise<PostAccount[]> {
-  const [rows, channels, [bot]] = await Promise.all([
+  const [rows, channels, [bot], keyed] = await Promise.all([
     db
       .select({ id: inboxes.id, channel: inboxes.channel, name: inboxes.name, config: inboxes.config })
       .from(inboxes)
       .where(inArray(inboxes.channel, ['messenger', 'instagram'])),
     db.select().from(telegramChannels).orderBy(telegramChannels.title),
     db.select({ shopId: telegramBots.shopId }).from(telegramBots),
+    db
+      .select({
+        id: postAccountRows.id,
+        network: postAccountRows.network,
+        name: postAccountRows.name,
+        problem: postAccountRows.problem,
+      })
+      .from(postAccountRows)
+      .orderBy(postAccountRows.createdAt),
   ])
   const local = !publicLink('/uploads/x.jpg')
   const telegram = channels.map((c): PostAccount => {
@@ -96,7 +111,112 @@ export async function postAccounts(db: Db): Promise<PostAccount[]> {
           : undefined
     return { accountId: r.id, channel, name: r.name, ...(problem ? { problem } : {}) }
   })
-  return [...meta, ...telegram]
+  const own = keyed.map((r): PostAccount => {
+    const problem = r.problem ?? (r.network === 'threads' && local ? 'Needs the app on a public address' : undefined)
+    return { accountId: r.id, channel: r.network, name: r.name, ownKeys: true, ...(problem ? { problem } : {}) }
+  })
+  return [...meta, ...telegram, ...own]
+}
+
+type SavedKeys =
+  | { network: 'threads'; accessToken: string; userId: string; refreshedAt?: string }
+  | ({ network: 'x' } & XKeys)
+  | ({ network: 'pinterest' } & PinterestKeys)
+
+/** The app account behind pasted keys, checked with the app; for Pinterest also the boards to pick from. */
+export async function checkPostAccount(body: PostAccountBody) {
+  try {
+    if (body.network === 'threads') {
+      const p = await threadsProfile(body.accessToken)
+      return { externalId: p.id, name: p.name || `@${p.username}`, handle: p.username }
+    }
+    if (body.network === 'x') {
+      const p = await xProfile(body)
+      return { externalId: p.id, name: p.name, handle: p.username }
+    }
+    const p = await pinterestProfile(body)
+    return {
+      externalId: p.username,
+      name: p.business_name || p.username,
+      handle: p.username,
+      boards: p.boards.map((b) => ({ id: b.id, name: b.name })),
+    }
+  } catch (err) {
+    throw new PostProblem(err instanceof Error ? err.message : 'The app didn’t accept these keys')
+  }
+}
+
+/** Saves an account from pasted keys once the app accepts them; adding the same account again updates its keys. */
+export async function connectPostAccount(db: Db, body: PostAccountBody) {
+  const found = await checkPostAccount(body)
+  let settings: { boardId?: string; boardName?: string } = {}
+  if (body.network === 'pinterest') {
+    const board = found.boards?.find((b) => b.id === body.boardId)
+    if (!board) throw new PostProblem('Pick a board for the pins')
+    settings = { boardId: board.id, boardName: board.name }
+  }
+  const keys: SavedKeys =
+    body.network === 'threads'
+      ? { network: 'threads', accessToken: body.accessToken, userId: found.externalId }
+      : body.network === 'x'
+        ? {
+            network: 'x',
+            apiKey: body.apiKey,
+            apiSecret: body.apiSecret,
+            accessToken: body.accessToken,
+            accessSecret: body.accessSecret,
+          }
+        : { network: 'pinterest', appId: body.appId, appSecret: body.appSecret }
+  const values = {
+    network: body.network,
+    externalId: found.externalId,
+    name: found.name,
+    handle: found.handle,
+    credentialsEncrypted: encryptSecret(JSON.stringify(keys)),
+    settings,
+    problem: null,
+  }
+  const [row] = await db
+    .insert(postAccountRows)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [postAccountRows.shopId, postAccountRows.network, postAccountRows.externalId],
+      set: { ...values, updatedAt: new Date() },
+    })
+    .returning({ id: postAccountRows.id, name: postAccountRows.name })
+  return row
+}
+
+/** Removes an account added with keys. Posts already out stay where they were posted. */
+export async function removePostAccount(db: Db, id: string) {
+  await db.delete(postAccountRows).where(eq(postAccountRows.id, id))
+}
+
+/**
+ * Keeps each Threads token alive: a token lasts 60 days and can be renewed once it's a day old, so each one is
+ * renewed weekly. A refused one is marked for the owner to paste again.
+ */
+export async function refreshThreadsTokens(db: Db) {
+  const rows = await db.select().from(postAccountRows).where(eq(postAccountRows.network, 'threads'))
+  for (const row of rows) {
+    const keys = JSON.parse(decryptSecret(row.credentialsEncrypted)) as Extract<SavedKeys, { network: 'threads' }>
+    const last = keys.refreshedAt ? Date.parse(keys.refreshedAt) : row.updatedAt.getTime()
+    if (Date.now() - last < 7 * 86_400_000) continue
+    try {
+      const fresh = await refreshThreadsToken(keys.accessToken)
+      const next = { ...keys, accessToken: fresh.access_token, refreshedAt: new Date().toISOString() }
+      await db
+        .update(postAccountRows)
+        .set({ credentialsEncrypted: encryptSecret(JSON.stringify(next)), problem: null })
+        .where(eq(postAccountRows.id, row.id))
+    } catch (err) {
+      if (err instanceof PublishError && !err.again)
+        await db
+          .update(postAccountRows)
+          .set({ problem: 'Threads stopped taking its token. Add the account again with a new one.' })
+          .where(eq(postAccountRows.id, row.id))
+    }
+  }
 }
 
 /** Prices of the products a post shows: their sizes, so a caption can't state a price the catalogue doesn't have. */
@@ -353,7 +473,21 @@ async function plugFor(db: Db, accountId: string): Promise<PublishPlug | null> {
       username: channel.username,
     })
   }
+  const [own] = await db.select().from(postAccountRows).where(eq(postAccountRows.id, accountId))
+  if (own) return keyedPlug(own)
   return metaPlug(db, accountId)
+}
+
+/** A Threads, X or Pinterest account, with the keys the owner pasted. */
+function keyedPlug(row: typeof postAccountRows.$inferSelect): PublishPlug | null {
+  if (row.problem) return null
+  const keys = JSON.parse(decryptSecret(row.credentialsEncrypted)) as SavedKeys
+  const handle = row.handle ?? row.name
+  if (keys.network === 'threads')
+    return threadsAccount({ userId: keys.userId, accessToken: keys.accessToken, username: handle })
+  if (keys.network === 'x') return xAccount({ ...keys, username: handle })
+  if (!row.settings.boardId) return null
+  return pinterestBoard({ ...keys, boardId: row.settings.boardId, username: handle })
 }
 
 /** A Messenger inbox posts on its Facebook Page, an Instagram one on that account, with the channel's token. */
@@ -602,11 +736,12 @@ export async function runAllPosts(db: Db, what: 'publish' | 'stats') {
   const shops = await db.execute<{ shop_id: string }>(
     what === 'publish'
       ? sql`select distinct shop_id from posts where status in ('scheduled', 'publishing') and scheduled_at <= now() + interval '1 hour'`
-      : sql`select distinct shop_id from posts`,
+      : sql`select shop_id from posts union select shop_id from post_accounts where network = 'threads'`,
   )
   for (const { shop_id } of shops.rows) {
     await inShop(shop_id, async () => {
       if (what === 'stats') {
+        await refreshThreadsTokens(db)
         await saveFollowers(db)
         return void (await refreshPostStats(db))
       }

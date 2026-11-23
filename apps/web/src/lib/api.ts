@@ -127,6 +127,7 @@ import type {
   PlaybookVersion,
   Post,
   PostAccount,
+  PostAccountBody,
   PostBody,
   PostChannel,
   PostInsights,
@@ -1633,6 +1634,15 @@ export const postsQuery = queryOptions({
   queryKey: ['posts'],
   queryFn: () => request<{ posts: Post[]; accounts: PostAccount[] }>('/posts'),
 })
+
+export const checkPostAccount = (body: PostAccountBody) =>
+  request<{ name: string; boards: { id: string; name: string }[] }>('/posts/accounts/check', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+export const connectPostAccount = (body: PostAccountBody) =>
+  request<{ id: string; name: string }>('/posts/accounts', { method: 'POST', body: JSON.stringify(body) })
+export const removePostAccount = (id: string) => request<{ ok: true }>(`/posts/accounts/${id}`, { method: 'DELETE' })
 
 export const savePost = (body: PostBody, id?: string) =>
   request<Post>(id ? `/posts/${id}` : '/posts', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })

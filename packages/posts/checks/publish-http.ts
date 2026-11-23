@@ -34,7 +34,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { Duration } = await import('effect')
 const { facebookPage, instagramAccount, instagramWait, PublishError, telegramChannel } = await import('../src/index.ts')
 const { postProblems, wrongCaptionPrices, captionPrices } = await import('@omni/shared')
+const { threadsAccount, threadsWait } = await import('../src/threads.ts')
+const { oauthHeader, xAccount, xWait } = await import('../src/x.ts')
+const { pinterestBoard, pinWords } = await import('../src/pinterest.ts')
 instagramWait.between = Duration.millis(0)
+threadsWait.between = Duration.millis(0)
+xWait.between = Duration.millis(0)
 
 const given = (...next: Reply[]) => {
   replies = next
@@ -385,6 +390,199 @@ check(
   (await tg.followers()) === 230 && path(0).endsWith('/getChatMemberCount'),
 )
 
+log.info('\n## Threads')
+const th = threadsAccount({ userId: '77', accessToken: 'thtok', username: 'kathmandukurta' })
+given(
+  { body: { id: 'c1' } },
+  { body: { status: 'FINISHED' } },
+  { body: { id: 'm1' } },
+  { body: { permalink: 'https://www.threads.net/@kathmandukurta/post/abc' } },
+)
+r = await outcome(th.publish({ caption: 'Blue set', photos: [{ ...photo(1), alt: 'A blue kurta' }] }))
+check(
+  'one photo: an IMAGE container with its public address and words',
+  path(0) === '/v1.0/77/threads' &&
+    params(0).get('media_type') === 'IMAGE' &&
+    params(0).get('image_url') === 'https://shop.example.com/uploads/p1.jpg' &&
+    params(0).get('text') === 'Blue set' &&
+    params(0).get('alt_text') === 'A blue kurta',
+  `${path(0)} ${calls[0]?.body}`,
+)
+check('with the pasted token', calls[0]?.headers.get('authorization') === 'Bearer thtok')
+check(
+  'then published by its container id',
+  path(2) === '/v1.0/77/threads_publish' && params(2).get('creation_id') === 'c1',
+)
+check(
+  'its id and link come back',
+  r.value?.externalId === 'm1' && r.value?.url === 'https://www.threads.net/@kathmandukurta/post/abc',
+)
+given(
+  { body: { id: 'i1' } },
+  { body: { status: 'FINISHED' } },
+  { body: { id: 'i2' } },
+  { body: { status: 'FINISHED' } },
+  { body: { id: 'car' } },
+  { body: { status: 'FINISHED' } },
+  { body: { id: 'm2' } },
+  { body: {} },
+)
+r = await outcome(th.publish({ caption: 'Two looks', photos: [photo(1), photo(2)] }))
+check(
+  'several photos: carousel items, then a CAROUSEL with their ids',
+  params(0).get('is_carousel_item') === 'true' &&
+    params(4).get('media_type') === 'CAROUSEL' &&
+    params(4).get('children') === 'i1,i2' &&
+    params(6).get('creation_id') === 'car',
+  `${calls.map((c) => c.body).join(' | ')}`,
+)
+given({ body: { id: 'c9' } }, { body: { status: 'ERROR', error_message: 'Bad image' } })
+r = await outcome(th.publish({ caption: 'x', photos: [photo(1)] }))
+check(
+  'a photo Threads can’t use: its words, and nothing was posted',
+  r.error instanceof PublishError &&
+    /Bad image/.test(r.error.message) &&
+    !calls.some((c) => c.url.includes('threads_publish')),
+  r.error?.message,
+)
+r = await outcome(th.publish({ caption: 'x', photos: [{ ...photo(1), url: undefined }] }))
+check('no public address: says so before calling Threads', /public address/.test(r.error?.message ?? ''))
+given({ body: { id: 'rc' } }, { body: { status: 'FINISHED' } }, { body: { id: 'reply' } })
+r = await outcome(th.comment?.('m1', '#kurta') ?? Promise.resolve())
+check(
+  'a first comment is a reply to the post',
+  !r.error && params(0).get('reply_to_id') === 'm1' && params(0).get('text') === '#kurta',
+)
+given({
+  body: {
+    data: [
+      { name: 'likes', values: [{ value: 12 }] },
+      { name: 'replies', values: [{ value: 3 }] },
+      { name: 'views', values: [{ value: 400 }] },
+      { name: 'reposts', values: [{ value: 2 }] },
+      { name: 'quotes', values: [{ value: 1 }] },
+    ],
+  },
+})
+r = await outcome(th.stats?.('m1') ?? Promise.resolve())
+check(
+  'likes, replies, views and reposts read as stats',
+  JSON.stringify(r.value) === JSON.stringify({ likes: 12, comments: 3, views: 400, shares: 3 }),
+  JSON.stringify(r.value),
+)
+
+log.info('\n## X')
+// X's own example of a signed request (docs.x.com, "Creating a signature").
+const header = oauthHeader(
+  {
+    apiKey: 'xvz1evFS4wEEPTGEFPHBog',
+    apiSecret: 'kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw',
+    accessToken: '370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb',
+    accessSecret: 'LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE',
+  },
+  'POST',
+  'https://api.twitter.com/1.1/statuses/update.json?include_entities=true',
+  { status: 'Hello Ladies + Gentlemen, a signed OAuth request!' },
+  { nonce: 'kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg', timestamp: '1318622958' },
+)
+check(
+  'the OAuth 1.0a signature matches X’s worked example',
+  header.includes('oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"'),
+  header,
+)
+const xa = xAccount({ apiKey: 'k', apiSecret: 's', accessToken: 't', accessSecret: 'ts', username: 'kurtashop' })
+given(
+  { body: { data: { id: 'md1' } } },
+  { body: { data: { id: 'md2' } } },
+  { status: 201, body: { data: { id: '9001' } } },
+)
+r = await outcome(xa.publish({ caption: 'Blue set', photos: [photo(1), photo(2)] }))
+check(
+  'photos are uploaded as bytes first',
+  path(0) === '/2/media/upload' &&
+    calls[0]?.form?.get('media') instanceof Blob &&
+    calls[0]?.form?.get('media_category') === 'tweet_image',
+)
+const tweetBody = JSON.parse(calls[2]?.body || '{}')
+check(
+  'then one post with their ids',
+  path(2) === '/2/tweets' && tweetBody.text === 'Blue set' && tweetBody.media?.media_ids?.join() === 'md1,md2',
+  calls[2]?.body,
+)
+check(
+  'each call is signed',
+  calls.every((c) => c.headers.get('authorization')?.startsWith('OAuth ')),
+)
+check('its link comes back', r.value?.url === 'https://x.com/kurtashop/status/9001')
+given(
+  { body: { data: { id: 'v1' } } },
+  { body: {} },
+  { body: { data: { processing_info: { state: 'pending' } } } },
+  { body: { data: { processing_info: { state: 'succeeded' } } } },
+  { status: 201, body: { data: { id: '9002' } } },
+)
+r = await outcome(xa.publish({ caption: 'Reel', photos: [], video: clip }))
+check(
+  'a video goes up in chunks: initialize, append, finalize, wait, then the post',
+  path(0) === '/2/media/upload/initialize' &&
+    path(1) === '/2/media/upload/v1/append' &&
+    path(2) === '/2/media/upload/v1/finalize' &&
+    path(3) === '/2/media/upload' &&
+    JSON.parse(calls[4]?.body || '{}').media?.media_ids?.[0] === 'v1',
+  calls.map((c) => path(calls.indexOf(c))).join(' '),
+)
+given({ body: { data: { public_metrics: { like_count: 5, reply_count: 1, repost_count: 2, quote_count: 0 } } } })
+await outcome(xa.stats?.('9001') ?? Promise.resolve())
+const auth = calls[0]?.headers.get('authorization') ?? ''
+const part = (k: string) => decodeURIComponent(auth.match(new RegExp(`${k}="([^"]*)"`))?.[1] ?? '')
+const again = oauthHeader(
+  { apiKey: 'k', apiSecret: 's', accessToken: 't', accessSecret: 'ts' },
+  'GET',
+  calls[0]?.url ?? '',
+  {},
+  { nonce: part('oauth_nonce'), timestamp: part('oauth_timestamp') },
+)
+check(
+  'a GET’s query is in its signature (the address sent is the one signed)',
+  calls[0]?.url.includes('tweet.fields=public_metrics') === true && again === auth,
+  `${calls[0]?.url}`,
+)
+given({ status: 402, body: { title: 'Payment Required' } })
+r = await outcome(xa.publish({ caption: 'x', photos: [] }))
+check('no credits left: says to add some', /out of credits/.test(r.error?.message ?? ''), r.error?.message)
+given({ status: 201, body: { data: { id: '9003' } } })
+await outcome(xa.comment?.('9001', '#kurta') ?? Promise.resolve())
+check('a first comment replies to the post', JSON.parse(calls[0]?.body || '{}').reply?.in_reply_to_tweet_id === '9001')
+
+log.info('\n## Pinterest')
+const pin = pinterestBoard({ appId: 'app', appSecret: 'sec', boardId: 'b1', username: 'kurtashop' })
+given({ body: { access_token: 'pinc1' } }, { status: 201, body: { id: 'p77' } })
+r = await outcome(pin.publish({ caption: 'Blue kurta set\nCotton, M to XL.', photos: [photo(1)] }))
+check(
+  'a token is made from the app’s ID and secret',
+  path(0) === '/v5/oauth/token' &&
+    calls[0]?.headers.get('authorization') === `Basic ${btoa('app:sec')}` &&
+    params(0).get('grant_type') === 'client_credentials',
+)
+const pinBody = JSON.parse(calls[1]?.body || '{}')
+check(
+  'the pin goes to the board, the first line as its title, photo as bytes',
+  path(1) === '/v5/pins' &&
+    calls[1]?.headers.get('authorization') === 'Bearer pinc1' &&
+    pinBody.board_id === 'b1' &&
+    pinBody.title === 'Blue kurta set' &&
+    pinBody.description === 'Cotton, M to XL.' &&
+    pinBody.media_source?.source_type === 'image_base64',
+  calls[1]?.body?.slice(0, 200),
+)
+check('its link comes back', r.value?.url === 'https://www.pinterest.com/pin/p77/')
+given({ body: { access_token: 'pinc1' } }, { status: 201, body: { id: 'p78' } })
+await outcome(pin.publish({ caption: 'Two', photos: [photo(1), photo(2)] }))
+check('several photos: one carousel pin', JSON.parse(calls[1]?.body || '{}').media_source?.items?.length === 2)
+r = await outcome(pin.publish({ caption: 'x', photos: [], video: clip }))
+check('a video: says Pinterest takes photos here', /photos here/.test(r.error?.message ?? ''))
+check('a long first line is cut to 100 for the title', pinWords('a'.repeat(150)).title.length === 100)
+
 log.info('\n## Rules and prices')
 const ok = { caption: 'Hi', captions: {}, images: ['/uploads/a.jpg'] }
 check('a good post has no problems', postProblems(ok, ['instagram', 'facebook']).length === 0)
@@ -438,6 +636,33 @@ check('a wrong price is caught', JSON.stringify(wrongCaptionPrices('Only Rs 1,50
 check(
   'sizes and counts aren’t prices',
   wrongCaptionPrices('Sizes 38 to 44, 3 colours, 100% cotton', [1800]).length === 0,
+)
+
+check(
+  'X: 280 characters at most',
+  postProblems({ caption: 'a'.repeat(281), captions: {}, images: [] }, ['x']).some((p) => /280/.test(p)),
+)
+check(
+  'X: 4 photos at most',
+  postProblems(
+    {
+      caption: 'hi',
+      captions: {},
+      images: ['/uploads/a.jpg', '/uploads/b.jpg', '/uploads/c.jpg', '/uploads/d.jpg', '/uploads/e.jpg'],
+    },
+    ['x'],
+  ).some((p) => /4 photos/.test(p)),
+)
+check(
+  'Pinterest: needs a photo, and takes no video',
+  postProblems({ caption: 'hi', captions: {}, images: [] }, ['pinterest']).some((p) => /needs a photo/.test(p)) &&
+    postProblems({ caption: 'hi', captions: {}, images: [], video: '/uploads/v.mp4' }, ['pinterest']).some((p) =>
+      /not a video/.test(p),
+    ),
+)
+check(
+  'Threads: 500 characters at most',
+  postProblems({ caption: 'a'.repeat(501), captions: {}, images: [] }, ['threads']).some((p) => /500/.test(p)),
 )
 
 log.info(`\n${passed}/${total} passed`)

@@ -431,7 +431,14 @@ function PostChip({
 }
 
 /** Each app's colour on the edge of its posts, the same as its icon. */
-const CHANNEL_BORDER = { facebook: '#0866FF', instagram: '#DD2A7B', telegram: '#26A5E4' } as const
+const CHANNEL_BORDER = {
+  facebook: '#0866FF',
+  instagram: '#DD2A7B',
+  telegram: '#26A5E4',
+  threads: 'var(--foreground)',
+  x: 'var(--foreground)',
+  pinterest: '#E60023',
+} as const
 
 function MonthGrid({
   posts,

@@ -609,6 +609,27 @@ export const postPhotoNotes = z
   )
   .default({})
 
+/** Keys the owner pastes to post on Threads, X or Pinterest; checked with the app before they're saved. */
+export const postAccountBody = z.discriminatedUnion('network', [
+  z.object({ network: z.literal('threads'), accessToken: z.string().trim().min(20, 'Paste the token') }),
+  z.object({
+    network: z.literal('x'),
+    apiKey: z.string().trim().min(10, 'Paste the API key'),
+    apiSecret: z.string().trim().min(10, 'Paste the API key secret'),
+    accessToken: z.string().trim().min(10, 'Paste the access token'),
+    accessSecret: z.string().trim().min(10, 'Paste the access token secret'),
+  }),
+  z.object({
+    network: z.literal('pinterest'),
+    appId: z.string().trim().min(3, 'Paste the app ID'),
+    appSecret: z.string().trim().min(10, 'Paste the app secret'),
+    /** The board pins go to; left out when only checking the keys, which gives the boards to pick from. */
+    boardId: z.string().trim().optional(),
+  }),
+])
+export type PostAccountBody = z.infer<typeof postAccountBody>
+export type PostAccountNetwork = PostAccountBody['network']
+
 export const postBody = z.object({
   caption: z.string().trim().max(5000),
   captions: z
