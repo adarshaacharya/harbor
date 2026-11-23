@@ -1252,7 +1252,9 @@ export const goalStatsQuery = (routine: string | 'none') =>
   queryOptions({
     queryKey: ['goals', 'stats', routine],
     queryFn: () =>
-      request<{ active: number; done: number; failed: number; paid: number }>(`/goals/stats${toQuery({ routine })}`),
+      request<{ active: number; done: number; failed: number; paid: number; soldOrders: number; sold: number }>(
+        `/goals/stats${toQuery({ routine })}`,
+      ),
   })
 
 export const createGoal = (body: CreateGoalBody) =>

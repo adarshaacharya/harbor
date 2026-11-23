@@ -103,14 +103,33 @@ export function goalRoutes({ db }: { db: Db }) {
   app.get('/stats', zValidator('query', z.object({ routine: z.union([z.uuid(), z.literal('none')]) })), async (c) => {
     const { routine } = c.req.valid('query')
     const scope = routine === 'none' ? sql`g.routine_id is null` : sql`g.routine_id = ${routine}`
-    const { rows } = await db.execute<{ active: number; done: number; failed: number; recovered: string | null }>(sql`
+    const { rows } = await db.execute<{
+      active: number
+      done: number
+      failed: number
+      recovered: string | null
+      sold_orders: number
+      sold: number
+    }>(sql`
+      with sold as (
+        select distinct o.id, o.total from goals g
+        join goal_events e on e.goal_id = g.id and e.kind = 'messaged' and e.created_at > now() - interval '30 days'
+        left join conversations c on c.id = g.conversation_id
+        join orders o on o.contact_id = coalesce(g.contact_id, c.contact_id) and o.status <> 'cancelled'
+          and o.created_at > e.created_at and o.created_at < e.created_at + interval '7 days'
+          and o.id is distinct from g.order_id
+        where ${scope}
+      )
       select
         (count(*) filter (where g.status = 'active'))::int as active,
         (count(*) filter (where g.status = 'done' and g.completed_at > now() - interval '30 days'))::int as done,
         (count(*) filter (where g.status = 'failed' and g.completed_at > now() - interval '30 days'))::int as failed,
         (select sum(o.total) from goals p join orders o on o.id = p.order_id
           where p.id = any(array_agg(g.id)) and p.status = 'done' and p.outcome = 'Paid'
-            and p.completed_at > now() - interval '30 days') as recovered
+            and p.completed_at > now() - interval '30 days') as recovered,
+        -- New orders (not the one a reminder was about) placed within a week of a message it sent, last 30 days.
+        (select count(*) from sold)::int as sold_orders,
+        (select coalesce(sum(total), 0) from sold)::float as sold
       from goals g where ${scope}`)
     const row = rows[0]
     return c.json({
@@ -118,6 +137,8 @@ export function goalRoutes({ db }: { db: Db }) {
       done: row?.done ?? 0,
       failed: row?.failed ?? 0,
       paid: Number(row?.recovered ?? 0),
+      soldOrders: row?.sold_orders ?? 0,
+      sold: row?.sold ?? 0,
     })
   })
 

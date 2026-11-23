@@ -591,11 +591,19 @@ function FollowUpNumbers({ routine }: { routine: RoutineItem }) {
         tone={stats?.failed ? 'bad' : undefined}
         hint="Gave up, last 30 days"
       />
-      <Stat
-        label="Paid after reminders"
-        value={formatMoney(stats?.paid ?? 0, workspace?.currency ?? 'USD')}
-        hint="Last 30 days"
-      />
+      {stats?.paid ? (
+        <Stat
+          label="Paid after reminders"
+          value={formatMoney(stats.paid, workspace?.currency ?? 'USD')}
+          hint="Last 30 days"
+        />
+      ) : (
+        <Stat
+          label="Sold after messages"
+          value={formatMoney(stats?.sold ?? 0, workspace?.currency ?? 'USD')}
+          hint={`${stats?.soldOrders ?? 0} ${stats?.soldOrders === 1 ? 'order' : 'orders'} within a week, last 30 days`}
+        />
+      )}
     </div>
   )
 }
