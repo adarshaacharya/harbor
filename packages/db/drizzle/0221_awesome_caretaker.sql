@@ -1,0 +1,1 @@
+ALTER TABLE "broadcasts" ADD COLUMN "waiting_until" timestamp with time zone;

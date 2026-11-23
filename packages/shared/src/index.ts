@@ -1348,6 +1348,8 @@ export type BroadcastItem = {
   audience: BroadcastAudience
   scheduledAt: string
   completedAt: string | null
+  /** Paused at the WhatsApp number's daily limit on new chats; sending goes on then. */
+  waitingUntil: string | null
   createdBy: string | null
   counts: {
     recipients: number

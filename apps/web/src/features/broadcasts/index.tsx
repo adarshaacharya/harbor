@@ -176,7 +176,9 @@ function StatusPill({ broadcast: b }: { broadcast: BroadcastItem }) {
   }
   const label = {
     scheduled: `Scheduled · ${when(b.scheduledAt)}`,
-    sending: `Sending · ${b.counts.recipients - b.counts.pending}/${b.counts.recipients}`,
+    sending: b.waitingUntil
+      ? `Daily limit reached · goes on ${format(new Date(b.waitingUntil), 'h:mm a')}`
+      : `Sending · ${b.counts.recipients - b.counts.pending}/${b.counts.recipients}`,
     sent: `Sent · ${when(b.completedAt ?? b.scheduledAt)}`,
     cancelled: 'Cancelled',
   }[b.status]

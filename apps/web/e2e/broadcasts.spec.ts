@@ -82,3 +82,40 @@ test('a broadcast shows the orders it brought', async ({ page }) => {
   await expect(page.getByText('3 orders').first()).toBeVisible()
   await expect(page.getByText('3 orders within a week')).toBeVisible()
 })
+
+/** A broadcast that hit the WhatsApp number's daily limit says when it goes on. The list is answered by the test. */
+test('a broadcast waiting for the daily limit says when it goes on', async ({ page }) => {
+  const at = new Date(Date.now() + 3600_000)
+  await page.route('**/api/broadcasts', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'b3',
+          name: 'New arrivals',
+          status: 'sending',
+          templateName: 'arrivals',
+          inbox: { id: 'i1', name: 'WhatsApp' },
+          audience: { type: 'all' },
+          scheduledAt: new Date().toISOString(),
+          completedAt: null,
+          waitingUntil: at.toISOString(),
+          createdBy: 'Test Owner',
+          counts: {
+            recipients: 250,
+            pending: 0,
+            sent: 250,
+            delivered: 240,
+            read: 100,
+            failed: 0,
+            replied: 9,
+            orders: 0,
+            sales: 0,
+          },
+        },
+      ],
+    }),
+  )
+  await page.goto('/broadcasts')
+  await expect(page.getByText(/Daily limit reached · goes on \d{1,2}:\d{2} (AM|PM)/).first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('broadcast-daily-limit.png') })
+})

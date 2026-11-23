@@ -34,6 +34,7 @@ type Row = {
   audience: BroadcastAudience
   scheduled_at: Date
   completed_at: Date | null
+  waiting_until: Date | null
   inbox_id: string
   inbox_name: string
   created_by: string | null
@@ -53,7 +54,7 @@ type Row = {
  * is any customer message in that chat after the broadcast message.
  */
 const listQuery = (where: ReturnType<typeof sql>) => sql`
-  select b.id, b.name, b.status, b.template, b.audience, b.scheduled_at, b.completed_at,
+  select b.id, b.name, b.status, b.template, b.audience, b.scheduled_at, b.completed_at, b.waiting_until,
     i.id as inbox_id, i.name as inbox_name, u.name as created_by,
     count(r.id)::int as recipients,
     (count(*) filter (where m.status = 'pending'))::int as pending,
@@ -89,6 +90,7 @@ const toItem = (r: Row): BroadcastItem => ({
   audience: r.audience,
   scheduledAt: new Date(r.scheduled_at).toISOString(),
   completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
+  waitingUntil: r.waiting_until ? new Date(r.waiting_until).toISOString() : null,
   createdBy: r.created_by,
   counts: {
     recipients: r.recipients,

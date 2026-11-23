@@ -1791,6 +1791,8 @@ export const broadcasts = pgTable('broadcasts', {
   status: broadcastStatusEnum('status').notNull().default('scheduled'),
   scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull().defaultNow(),
   completedAt: timestamp('completed_at', { withTimezone: true }),
+  /** Paused at the number's daily limit on new chats with Meta; sending goes on from then. */
+  waitingUntil: timestamp('waiting_until', { withTimezone: true }),
   createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   ...timestamps,
 })
