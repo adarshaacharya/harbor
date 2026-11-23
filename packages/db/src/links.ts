@@ -3,7 +3,7 @@ import { env } from '@omni/env'
 import { type AdReport, LINK_ATTRIBUTION_DAYS, type LinkReport } from '@omni/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
-import { trackedLinks } from './schema.ts'
+import { shopPageClicks, trackedLinks } from './schema.ts'
 
 /** How many links the report lists, most orders first. */
 const REPORT_LINKS = 8
@@ -78,6 +78,23 @@ export async function openLink(db: Db, code: string, { count }: { count: boolean
     .where(eq(trackedLinks.code, code))
     .returning({ url: trackedLinks.url })
   return row?.url
+}
+
+/** Counts an open of a link on the shop page. Runs in the shop. */
+export async function countShopPageClick(db: Db, linkId: string) {
+  await db
+    .insert(shopPageClicks)
+    .values({ linkId, clicks: 1 })
+    .onConflictDoUpdate({
+      target: [shopPageClicks.shopId, shopPageClicks.linkId],
+      set: { clicks: sql`${shopPageClicks.clicks} + 1`, lastClickAt: sql`now()` },
+    })
+}
+
+/** Opens of each shop page link, by link id. */
+export async function shopPageClickCounts(db: Db): Promise<Record<string, number>> {
+  const rows = await db.select({ id: shopPageClicks.linkId, clicks: shopPageClicks.clicks }).from(shopPageClicks)
+  return Object.fromEntries(rows.map((r) => [r.id, r.clicks]))
 }
 
 /**

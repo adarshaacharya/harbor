@@ -1,6 +1,14 @@
 import { zValidator } from '@hono/zod-validator'
 import { syncShopSchedules } from '@omni/ai'
-import { type Db, eq, getWorkspace, organizations, requireShopId, workspaceSettings } from '@omni/db'
+import {
+  type Db,
+  eq,
+  getWorkspace,
+  organizations,
+  requireShopId,
+  shopPageClickCounts,
+  workspaceSettings,
+} from '@omni/db'
 import { log } from '@omni/log'
 import { shopTaxBody, workspaceSettingsBody } from '@omni/shared'
 import { deleteUpload } from '@omni/storage'
@@ -13,6 +21,9 @@ export function workspaceRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/', async (c) => c.json(await getWorkspace(db)))
+
+  // How often each link on the shop page was opened, by link id.
+  app.get('/shop-page/clicks', async (c) => c.json(await shopPageClickCounts(db)))
 
   // Sales tax on orders and invoices (null: none). Changing it affects new orders and changes, not past ones.
   app.get('/tax', async (c) => {

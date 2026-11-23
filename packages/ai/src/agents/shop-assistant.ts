@@ -67,6 +67,7 @@ import {
   QUEUES,
   SALES_PACE_DAYS,
   type SendMessageJob,
+  shopPageLink,
   templatesFor,
   UPLOAD_PATH,
 } from '@omni/shared'
@@ -1626,6 +1627,14 @@ const shopPageInput = z.object({
     .describe('Product names to show first, in this order (replaces the current featured list)'),
   hide: z.array(z.string()).max(50).optional().describe('Product names to keep off the page (still sold in chat)'),
   show: z.array(z.string()).max(50).optional().describe('Hidden product names to put back'),
+  links: z
+    .array(z.object({ label: z.string().max(40), url: z.string().max(500) }))
+    .max(12)
+    .optional()
+    .describe(
+      'Every link at the top of the page, link-in-bio style, in order (replaces the current list; [] removes all): ' +
+        'a short label ("Our TikTok", "Size guide") and a full https address',
+    ),
 })
 
 /** Product names as the owner says them, to catalogue products; names that match nothing come back as missing. */
@@ -1651,11 +1660,18 @@ async function plannedShopPage(input: z.infer<typeof shopPageInput>) {
   const hidden = new Set(page.hidden)
   for (const p of hide.found) hidden.add(p.id)
   for (const p of show.found) hidden.delete(p.id)
+  // A link kept at the same address keeps its id, so its open count carries on.
+  const links = input.links?.map((l) => ({
+    id: page.links.find((old) => old.url === l.url.trim())?.id ?? crypto.randomUUID(),
+    label: l.label.trim(),
+    url: l.url.trim(),
+  }))
   const next = {
     enabled: input.enabled ?? page.enabled,
     intro: input.intro ?? page.intro,
     featured: input.feature ? feature.found.map((p) => p.id) : page.featured,
     hidden: [...hidden],
+    links: links ?? page.links,
   }
   return { page, next, slug, feature, hide, show, missing }
 }
@@ -1664,6 +1680,9 @@ async function checkShopPage(input: z.infer<typeof shopPageInput>): Promise<Chan
   const plan = await plannedShopPage(input)
   if (plan.missing.length) return { error: `No product matches: ${plan.missing.join(', ')}` }
   if (!plan.slug) return { error: 'The shop has no link name yet' }
+  const badLink = plan.next.links.find((l) => !shopPageLink.safeParse(l).success)
+  if (badLink)
+    return { error: `Not a usable link: ${badLink.label || '(no label)'} ${badLink.url}. Use a full https address.` }
   // A long list reads as a wall of names on a phone: the first few, then how many more.
   const few = (products: { name: string }[]) =>
     products.length > 3
@@ -1683,6 +1702,9 @@ async function checkShopPage(input: z.infer<typeof shopPageInput>): Promise<Chan
     ...(input.feature ? [{ name: 'First', to: few(plan.feature.found) || 'Newest first' }] : []),
     ...(plan.hide.found.length ? [{ name: `Hide ${plan.hide.found.length}`, to: few(plan.hide.found) }] : []),
     ...(plan.show.found.length ? [{ name: `Show ${plan.show.found.length} again`, to: few(plan.show.found) }] : []),
+    ...(input.links && JSON.stringify(plan.next.links) !== JSON.stringify(plan.page.links)
+      ? [{ name: 'Links', to: few(plan.next.links.map((l) => ({ name: l.label }))) || 'No links' }]
+      : []),
   ]
   if (!rows.length) return { error: 'Nothing to change on the shop page' }
   return { card: { title: 'Change your shop page?', link: '/settings/shop', rows } }
@@ -1692,7 +1714,8 @@ const updateShopPage = changeTool({
   id: 'update-shop-page',
   description:
     'Arrange the shop’s public page (/s/<shop>): turn it on or off, write its intro, choose which products show ' +
-    'first, hide or show products. Prices, photos and stock always come from the catalogue.',
+    'first, hide or show products, and set its links (link-in-bio: TikTok, size guide, anything). Prices, photos ' +
+    'and stock always come from the catalogue.',
   inputSchema: shopPageInput,
   check: checkShopPage,
   execute: async (input, context) => {

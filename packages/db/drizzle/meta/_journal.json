@@ -1534,6 +1534,13 @@
       "when": 1795407220577,
       "tag": "0218_sticky_nitro",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1795414868386,
+      "tag": "0219_thin_meteorite",
+      "breakpoints": true
     }
   ]
 }

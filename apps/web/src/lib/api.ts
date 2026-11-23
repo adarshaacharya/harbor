@@ -709,6 +709,11 @@ export const notificationsQuery = queryOptions({
 export const markNotificationsRead = (ids?: string[]) =>
   request<{ ok: true }>('/notifications/read', { method: 'POST', body: JSON.stringify({ ids }) })
 
+export const shopPageClicksQuery = queryOptions({
+  queryKey: ['workspace', 'shop-page-clicks'],
+  queryFn: () => request<Record<string, number>>('/workspace/shop-page/clicks'),
+})
+
 export const workspaceQuery = queryOptions({
   queryKey: ['workspace'],
   queryFn: () => request<WorkspaceSettings>('/workspace'),

@@ -2,7 +2,7 @@ import { type Db, openLink } from '@omni/db'
 import { Hono } from 'hono'
 
 // Apps fetch every link sent in a chat to show its preview; those fetches aren't the customer opening it.
-const NOT_A_PERSON =
+export const NOT_A_PERSON =
   /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord|skype|viber|headless|curl|wget|python|okhttp|go-http/i
 
 /** Short links sent to customers (PUBLIC_URL/l/<code>): counts the open, then goes to the link as written. */

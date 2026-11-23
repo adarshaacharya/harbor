@@ -2621,6 +2621,18 @@ export const trackedLinks = pgTable(
   ],
 )
 
+/** Opens of each link on the shop page (link-in-bio), by the link's id in the page settings. */
+export const shopPageClicks = pgTable(
+  'shop_page_clicks',
+  {
+    shopId: shopId(),
+    linkId: uuid('link_id').notNull(),
+    clicks: integer('clicks').notNull().default(0),
+    lastClickAt: timestamp('last_click_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.shopId, t.linkId] })],
+)
+
 /**
  * Who the shop buys its products from (Prediko's suppliers): how to reach them, how long they take and how they're
  * paid. Restocking goes by them, and the stock agent drafts orders to them for the owner to approve.

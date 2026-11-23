@@ -1563,6 +1563,14 @@ export function shopStatus(hours: BusinessHours, timezone: string, now = new Dat
   }
   return { open: false, opensAt: null }
 }
+/** A link on the shop page ("Our TikTok", "Size guide"). */
+export const shopPageLink = z.object({
+  id: z.uuid(),
+  label: z.string().trim().min(1).max(40),
+  url: z.url({ protocol: /^https?$/ }).max(500),
+})
+export type ShopPageLink = z.infer<typeof shopPageLink>
+
 /**
  * The shop's public page (/s/<shop>): on or off, an intro, and which products lead or stay off it. Products,
  * prices and stock always come from the catalogue; the Operations agent arranges the rest on request.
@@ -1574,9 +1582,11 @@ export const shopPageBody = z.object({
   featured: z.array(z.uuid()).max(24),
   /** Kept off the page (still sold in chat). */
   hidden: z.array(z.uuid()).max(500),
+  /** The shop's own links at the top, link-in-bio style; each open is counted. */
+  links: z.array(shopPageLink).max(12),
 })
 export type ShopPage = z.infer<typeof shopPageBody>
-export const EMPTY_SHOP_PAGE: ShopPage = { enabled: false, intro: '', featured: [], hidden: [] }
+export const EMPTY_SHOP_PAGE: ShopPage = { enabled: false, intro: '', featured: [], hidden: [], links: [] }
 
 export const workspaceSettingsBody = z
   .object({

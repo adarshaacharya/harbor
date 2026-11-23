@@ -2,6 +2,7 @@ import {
   and,
   asc,
   type CatalogProduct,
+  countShopPageClick,
   type Db,
   eq,
   getWorkspace,
@@ -15,6 +16,7 @@ import { publicUrl } from '@omni/env'
 import { formatMoney, standardPhone, type WorkspaceSettings } from '@omni/shared'
 import { Hono } from 'hono'
 import { html, raw } from 'hono/html'
+import { NOT_A_PERSON } from './links.ts'
 
 /**
  * A shop's public page (/s/<shop>): its products with photos, prices and stock, each with its own page, and buy
@@ -32,6 +34,7 @@ type ChatLinks = { whatsapp?: string; messenger?: string; widgetKey?: string }
 const base = (slug: string) => `${publicUrl}/s/${slug}`
 const productUrl = (slug: string, id: string) => `${base(slug)}/p/${id}`
 const helpUrl = (slug: string) => `${base(slug)}/help`
+const goUrl = (slug: string, id: string) => `${base(slug)}/go/${id}`
 const imageUrl = (path: string) => (path.startsWith('http') ? path : `${publicUrl}${path}`)
 const inStock = (p: CatalogProduct) => p.variants.some((v) => v.stock > 0)
 const priceText = (p: CatalogProduct) => {
@@ -193,6 +196,8 @@ function layout(
           header.shop img { width:44px; height:44px; border-radius:12px; object-fit:cover; border:1px solid var(--line); background:#fff; }
           header.shop h1 { font-size:20px; margin:0; letter-spacing:-0.01em; }
           .intro { color:var(--muted); margin:0 0 20px; max-width:640px; }
+          .links { display:grid; gap:8px; max-width:480px; margin:0 0 24px; }
+          .links a { display:block; text-align:center; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px; font-weight:600; }
           .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 20px; }
           .chips a { border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13px; color:var(--muted); background:#fff; }
           .chips a.on { background:var(--fg); color:#fff; border-color:var(--fg); }
@@ -295,6 +300,15 @@ export function shopPageRoutes({ db }: { db: Db }) {
         url: base(slug),
         body: html`${intro ? html`<p class="intro">${intro}</p>` : ''}
           ${
+            shop.settings.shopPage.links.length
+              ? html`<nav class="links" aria-label="Links">
+                ${shop.settings.shopPage.links.map(
+                  (l) => html`<a href="${goUrl(slug, l.id)}" rel="noopener">${l.label}</a>`,
+                )}
+              </nav>`
+              : ''
+          }
+          ${
             categories.length > 1
               ? html`<nav class="chips" aria-label="Categories">
                 <a href="${base(slug)}" class="${category ? '' : 'on'}">All</a>
@@ -355,6 +369,21 @@ export function shopPageRoutes({ db }: { db: Db }) {
       })
     })
     return page ? c.html(page) : c.html(notOn(), 404)
+  })
+
+  // A link on the page: counts the open (not link previews or bots), then goes where the owner pointed it.
+  app.get('/:slug/go/:id', async (c) => {
+    const agent = c.req.header('user-agent') ?? ''
+    const url = await withShop(c.req.param('slug'), async (shop) => {
+      const link = shop.settings.shopPage.links.find((l) => l.id === c.req.param('id'))
+      if (!link) return null
+      if (agent && !NOT_A_PERSON.test(agent)) await countShopPageClick(db, link.id)
+      return link.url
+    })
+    if (!url) return c.html(notOn(), 404)
+    c.header('Cache-Control', 'no-store')
+    c.header('X-Robots-Tag', 'noindex')
+    return c.redirect(url, 302)
   })
 
   app.get('/:slug/help', async (c) => {
