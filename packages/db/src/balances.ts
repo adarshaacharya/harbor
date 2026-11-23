@@ -119,7 +119,10 @@ export async function statementContact(db: Db, token: string) {
   return row
 }
 
-/** Every customer who owes the shop, most owed first: the khata across the shop, worked out from the orders. */
+/**
+ * Every customer who owes the shop on credit (a day to pay by, or part paid), most owed first: the khata across the
+ * shop, worked out from the orders.
+ */
 export async function customersOwing(db: Db): Promise<OwingCustomer[]> {
   const { rows } = await db.execute<OwingCustomer>(sql`
     with owed as (
@@ -128,6 +131,9 @@ export async function customersOwing(db: Db): Promise<OwingCustomer[]> {
       where o.contact_id is not null and o.status not in ('cancelled', 'pending') and o.payment_status <> 'paid'
         and o.total - o.amount_paid > 0.005
         and not (coalesce(o.pays_on_delivery, false) and o.delivered_at is null)
+        -- Credit only: a day to pay by, or part paid. An order waiting for its online payment isn't owed on credit
+        -- (it's under To collect).
+        and (o.pay_by is not null or o.payment_status = 'partial')
     ),
     reminders as (
       select g.contact_id, max(e.created_at) as last_at, count(e.id)::int as sent,
