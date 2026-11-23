@@ -614,6 +614,17 @@ function ChannelRow({
                 </a>
               </Button>
             </div>
+            <span className="text-xs text-muted-foreground">
+              On WordPress or WooCommerce,{' '}
+              <a
+                className="underline underline-offset-2"
+                href={`/widget-wordpress.zip?key=${inbox.externalAccountId}`}
+                download
+              >
+                download the plugin
+              </a>{' '}
+              and upload it in Plugins → Add New. No code to paste.
+            </span>
           </div>
           <div className="flex flex-col gap-2 rounded-[10px] border bg-sidebar p-3">
             <span className="text-xs text-muted-foreground">Visitors see</span>

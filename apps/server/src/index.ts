@@ -84,6 +84,7 @@ import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
 import { workspaceRoutes } from './routes/workspace.ts'
 import { telegramNotification } from './telegram-alerts.ts'
+import { wordpressPlugin } from './wordpress-plugin.ts'
 
 const db = getDb()
 await migrateDb(db)
@@ -188,6 +189,14 @@ app.get('/widget.js', async (c) => {
   c.header('Content-Type', 'application/javascript; charset=utf-8')
   c.header('Cache-Control', 'public, max-age=300')
   return c.body(script)
+})
+// The website chat as a WordPress plugin, with the key written in: uploaded and activated, no code to paste.
+app.get('/widget-wordpress.zip', (c) => {
+  const key = (c.req.query('key') ?? '').replace(/[^\w-]/g, '')
+  if (!key) return c.text('Missing key', 400)
+  c.header('Content-Type', 'application/zip')
+  c.header('Content-Disposition', 'attachment; filename="shop-chat.zip"')
+  return c.body(wordpressPlugin(env.PUBLIC_URL.replace(/\/$/, ''), key))
 })
 // A blank page with the widget on it, for trying a widget before embedding it anywhere.
 app.get('/widget-demo', (c) => {
