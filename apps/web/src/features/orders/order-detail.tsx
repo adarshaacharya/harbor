@@ -82,6 +82,18 @@ function historySteps(order: OrderView): Step[] {
         return [{ key: e.id, time, text: `Out for delivery${e.detail ? ` · ${e.detail}` : ''}` }]
       case 'late':
         return [{ key: e.id, time, text: `Running late${e.detail ? ` · ${e.detail}` : ''}` }]
+      case 'pay_by':
+        return [
+          {
+            key: e.id,
+            time,
+            ai: e.actorType === 'ai',
+            text: e.detail
+              ? `${e.actorType === 'ai' ? `${first} promised to pay by` : `Pay by set by ${who(e)} for`} ${format(new Date(`${e.detail}T00:00`), 'EEE d MMM')}`
+              : `Pay-by day removed by ${who(e)}`,
+            quote: e.quote,
+          },
+        ]
       case 'attempt_failed':
         return [{ key: e.id, time, text: `Not delivered yet${e.detail ? ` · ${e.detail}` : ''}` }]
       case 'returned':

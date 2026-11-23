@@ -1,6 +1,13 @@
-import { type CustomerProfile, formatMoney, type UpdateContactBody, updateContactBody } from '@omni/shared'
+import {
+  type CustomerProfile,
+  formatMoney,
+  type LedgerItem,
+  type UpdateContactBody,
+  updateContactBody,
+} from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Brain, Lock, Pencil } from 'lucide-react'
+import { format } from 'date-fns'
+import { Ban, Bell, Brain, CalendarClock, HandCoins, Link2, Lock, Pencil, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -10,16 +17,38 @@ import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAbility } from '@/hooks/use-ability'
-import { blockContact, contactQuery, customerBalanceQuery, receiveFromCustomer, updateContact } from '@/lib/api'
+import {
+  blockContact,
+  contactQuery,
+  customerBalanceQuery,
+  receiveFromCustomer,
+  remindCustomers,
+  statementLink,
+  suggestReplyFor,
+  updateContact,
+} from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { BuyingSummary, StageBadges } from '../customers/insights-card'
 import { ContactAvatar, channelMeta } from './channel'
+import { useComposerDraft } from './composer-draft'
 
 /**
  * Customer memory: what the AI and the team know about this person. `withHeader` false leaves out the name,
  * phone and email for places that already show them (the customer sheet).
  */
-export function CustomerPanel({ contactId, withHeader = true }: { contactId: string; withHeader?: boolean }) {
+export function CustomerPanel({
+  contactId,
+  conversationId,
+  withHeader = true,
+}: {
+  contactId: string
+  /** The chat open beside the panel; Remind drafts into its composer. */
+  conversationId?: string
+  withHeader?: boolean
+}) {
   const { data: profile, isPending } = useQuery(contactQuery(contactId))
   const [editing, setEditing] = useState(false)
 
@@ -35,7 +64,12 @@ export function CustomerPanel({ contactId, withHeader = true }: { contactId: str
   return editing ? (
     <ProfileForm profile={profile} onDone={() => setEditing(false)} />
   ) : (
-    <ProfileView profile={profile} withHeader={withHeader} onEdit={() => setEditing(true)} />
+    <ProfileView
+      profile={profile}
+      conversationId={conversationId}
+      withHeader={withHeader}
+      onEdit={() => setEditing(true)}
+    />
   )
 }
 
@@ -77,10 +111,12 @@ function Chips({
 
 function ProfileView({
   profile,
+  conversationId,
   withHeader,
   onEdit,
 }: {
   profile: CustomerProfile
+  conversationId?: string
   withHeader: boolean
   onEdit: () => void
 }) {
@@ -112,7 +148,7 @@ function ProfileView({
       )}
 
       <BuyingSummary contactId={profile.id} />
-      <Balance contactId={profile.id} />
+      <Balance contactId={profile.id} conversationId={conversationId} />
 
       {!withHeader && (
         <div className="-mb-3 flex items-center justify-between">
@@ -155,36 +191,106 @@ function ProfileView({
 }
 
 /**
- * What the customer owes across their orders (a khata), and recording money they paid toward it, which settles
- * their oldest orders first. Hidden when they owe nothing.
+ * What the customer owes across their orders (a khata): the amount, how late, the ways to act (remind, record money
+ * they paid, share their statement) and the ledger behind it. Hidden when they owe nothing. Remind drafts the
+ * reminder into the chat's composer when the chat is open; elsewhere the AI sends it in their chat.
  */
-function Balance({ contactId }: { contactId: string }) {
+function Balance({ contactId, conversationId }: { contactId: string; conversationId?: string }) {
   const queryClient = useQueryClient()
   const { data } = useQuery(customerBalanceQuery(contactId))
   const canRecord = useAbility().can('update', 'Order')
+  const putDraft = useComposerDraft((s) => s.put)
   const [amount, setAmount] = useState('')
+  const [recording, setRecording] = useState(false)
   const receive = useMutation({
     mutationFn: () => receiveFromCustomer(contactId, Number(amount)),
     onSuccess: (after) => {
       setAmount('')
+      setRecording(false)
       queryClient.setQueryData(customerBalanceQuery(contactId).queryKey, after)
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      void queryClient.invalidateQueries({ queryKey: ['money'] })
       toast.success(`Recorded on order${after.settled.length > 1 ? 's' : ''} #${after.settled.join(', #')}`)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const remind = useMutation({
+    mutationFn: async () =>
+      conversationId
+        ? { kind: 'draft' as const, text: (await suggestReplyFor(conversationId, 'remind')).text }
+        : { kind: 'sent' as const, sent: await remindCustomers([contactId]) },
+    onSuccess: (r) => {
+      if (r.kind === 'draft') {
+        if (r.text && conversationId) putDraft(conversationId, r.text)
+        else toast('Nothing to draft')
+      } else {
+        if (r.sent.reminded.length) toast.success('The AI will remind them in their chat')
+        for (const s of r.sent.skipped) toast(s.why)
+        void queryClient.invalidateQueries({ queryKey: ['money', 'customers-owe'] })
+      }
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const statement = useMutation({
+    mutationFn: () => statementLink(contactId),
+    onSuccess: async ({ url }) => {
+      await navigator.clipboard.writeText(url).catch(() => undefined)
+      toast.success('Statement link copied', { action: { label: 'Open', onClick: () => window.open(url, '_blank') } })
     },
     onError: (err) => toast.error(err.message),
   })
   if (!data || data.owed <= 0 || !data.currency) return null
   const money = (n: number) => formatMoney(n, data.currency ?? 'USD')
+  const days = data.orders.flatMap((o) => (o.payBy ? [o.payBy] : [])).sort()
+  const promised = data.history.find((h) => h.kind === 'pay_by')
   return (
-    <section aria-label="Owes" className="flex flex-col gap-2 rounded-lg border px-3 py-2.5 text-[13px]">
-      <div className="flex items-baseline gap-2">
-        <span className="font-medium text-foreground">Owes {money(data.owed)}</span>
-        <span className="text-xs text-muted-foreground">{data.orders.map((o) => `#${o.number}`).join(', ')}</span>
+    <section aria-label="Owes" className="flex flex-col gap-2.5 rounded-lg border px-3 py-2.5 text-[13px]">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-lg font-semibold tabular-nums">{money(data.owed)}</span>
+        {data.overdue > 0 ? (
+          <span className="rounded-full bg-warning/12 px-1.75 py-px text-[11.5px] font-medium text-warning-foreground">
+            {money(data.overdue)} late
+          </span>
+        ) : days[0] ? (
+          <span className="rounded-full bg-muted px-1.75 py-px text-[11.5px] font-medium text-muted-foreground">
+            Pay by {format(new Date(`${days[0]}T00:00`), 'd MMM')}
+          </span>
+        ) : null}
       </div>
-      {data.overdue > 0 && (
-        <span className="text-xs text-warning-foreground">{money(data.overdue)} past the day they said they’d pay</span>
-      )}
+      <span className="-mt-2 text-xs text-muted-foreground">
+        Owes on {data.orders.map((o) => `#${o.number}`).join(', ')}
+        {promised?.by === 'ai' && promised.detail
+          ? ` · promised ${format(new Date(`${promised.detail}T00:00`), 'EEE d MMM')}`
+          : ''}
+      </span>
       {canRecord && (
+        <div className="flex gap-1.5">
+          <Button size="sm" variant="outline" disabled={remind.isPending} onClick={() => remind.mutate()}>
+            {remind.isPending ? <Spinner /> : <Bell data-icon="inline-start" />}
+            Remind
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setRecording(!recording)}>
+            <HandCoins data-icon="inline-start" />
+            Record payment
+          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Statement"
+                className="ms-auto text-muted-foreground"
+                disabled={statement.isPending}
+                onClick={() => statement.mutate()}
+              >
+                <Link2 />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Copy the link to what they owe</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
+      {canRecord && recording && (
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -196,16 +302,59 @@ function Balance({ contactId }: { contactId: string }) {
             aria-label="Amount received"
             inputMode="decimal"
             placeholder="Amount received"
+            autoFocus
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
             className="h-8"
           />
-          <Button type="submit" size="sm" variant="outline" disabled={!(Number(amount) > 0) || receive.isPending}>
+          <Button type="submit" size="sm" disabled={!(Number(amount) > 0) || receive.isPending}>
             Record
           </Button>
         </form>
       )}
+      {data.history.length > 0 && (
+        <ol aria-label="Ledger" className="-mb-1 flex flex-col border-t pt-1">
+          {data.history.slice(0, 6).map((h) => (
+            <LedgerRow key={`${h.kind}-${h.at}-${h.orderNumber}`} item={h} money={money} />
+          ))}
+        </ol>
+      )}
     </section>
+  )
+}
+
+const LEDGER_ICONS = { order: ShoppingBag, paid: HandCoins, pay_by: CalendarClock, reminder: Bell } as const
+
+/** One line of the khata: an order owed on (+), money paid (−), a day to pay by, a reminder the AI sent. */
+function LedgerRow({ item: h, money }: { item: LedgerItem; money: (n: number) => string }) {
+  const Icon = LEDGER_ICONS[h.kind]
+  const when = format(new Date(h.at), 'd MMM')
+  const title =
+    h.kind === 'order'
+      ? `#${h.orderNumber}`
+      : h.kind === 'paid'
+        ? 'Paid'
+        : h.kind === 'pay_by'
+          ? h.detail
+            ? `${h.by === 'ai' ? 'Promised' : 'Pay by'} ${format(new Date(`${h.detail}T00:00`), 'EEE d MMM')}`
+            : 'Pay-by day removed'
+          : 'Reminder sent'
+  return (
+    <li className="flex items-start gap-2.5 py-1.5">
+      <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{title}</span>
+        <span className="text-xs text-muted-foreground">
+          {h.kind === 'order' ? when : `${h.orderNumber ? `#${h.orderNumber} · ` : ''}${when}`}
+        </span>
+      </span>
+      {h.amount !== null && (
+        <span className={cn('tabular-nums', h.kind === 'paid' && 'text-success-foreground')}>
+          {h.kind === 'paid' ? '− ' : '+ '}
+          {money(h.amount)}
+        </span>
+      )}
+    </li>
   )
 }
 

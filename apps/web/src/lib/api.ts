@@ -105,6 +105,7 @@ import type {
   LearnedSkill,
   Learning,
   LearningTrial,
+  LedgerItem,
   MessageItem,
   MessageTemplate,
   ModelPriceBody,
@@ -116,6 +117,7 @@ import type {
   OrderStatus,
   OrdersSummary,
   OrderView,
+  OwingCustomer,
   OwnerQuestion,
   PaymentMethodInput,
   PaymentSettings,
@@ -889,6 +891,20 @@ export const toCollectQuery = (source: string) =>
     queryFn: () => request<ToCollectOrder[]>(`/money/to-collect?source=${encodeURIComponent(source)}`),
   })
 
+/** Every customer who owes the shop, most owed first. */
+export const customersOweQuery = () =>
+  queryOptions({
+    queryKey: ['money', 'customers-owe'],
+    queryFn: () => request<OwingCustomer[]>('/money/customers-owe'),
+  })
+
+/** The AI reminds each picked customer once, in their chat; who was skipped comes back with why. */
+export const remindCustomers = (contactIds: string[]) =>
+  request<{ reminded: string[]; skipped: { name: string; why: string }[] }>('/money/remind', {
+    method: 'POST',
+    body: JSON.stringify({ contactIds }),
+  })
+
 export const payoutQuery = (id: string) =>
   queryOptions({ queryKey: ['money', 'payout', id], queryFn: () => request<PayoutDetail>(`/money/payouts/${id}`) })
 
@@ -1141,8 +1157,9 @@ export const testAiTool = (
   },
 ) => request<AiToolTestResult>('/ai-tools/test', { method: 'POST', body: JSON.stringify(body) })
 
-export const suggestReplyFor = (conversationId: string) =>
-  request<{ text: string }>(`/conversations/${conversationId}/suggest`, { method: 'POST' })
+/** The AI's draft for a teammate to edit: the next reply, or what the team asked for (`remind`: what they owe). */
+export const suggestReplyFor = (conversationId: string, ask?: 'remind') =>
+  request<{ text: string }>(`/conversations/${conversationId}/suggest${ask ? `?ask=${ask}` : ''}`, { method: 'POST' })
 
 export const summarizeConversation = (conversationId: string) =>
   request<{ summary: string }>(`/conversations/${conversationId}/summary`, { method: 'POST' })
@@ -1851,6 +1868,7 @@ export type CustomerBalance = {
   orders: { id: string; number: number; due: number; payBy: string | null }[]
   /** Owed on orders past the day the customer said they'd pay by. */
   overdue: number
+  history: LedgerItem[]
 }
 
 /** What a customer owes across their orders. */
@@ -1859,6 +1877,9 @@ export const customerBalanceQuery = (contactId: string) =>
     queryKey: ['contacts', contactId, 'balance'],
     queryFn: () => request<CustomerBalance>(`/contacts/${contactId}/balance`),
   })
+
+/** The private link to what a customer owes (their statement page). */
+export const statementLink = (contactId: string) => request<{ url: string }>(`/contacts/${contactId}/statement-link`)
 
 /** Money a customer paid toward what they owe; it settles their oldest orders first. */
 export const receiveFromCustomer = (contactId: string, amount: number) =>

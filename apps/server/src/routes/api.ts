@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { explainTrace, recordFeedback, suggestReply, summarizeChat, translateMessage } from '@omni/ai'
+import { DRAFT_ASKS, explainTrace, recordFeedback, suggestReply, summarizeChat, translateMessage } from '@omni/ai'
 import {
   agentStatus,
   and,
@@ -55,6 +55,8 @@ import type { AuthEnv } from '../auth.ts'
 import { forbidden } from '../authorize.ts'
 import { messageAttachments, queueTeammateMessage } from '../outbound.ts'
 import { modelError } from './ai.ts'
+
+const DRAFT_ASK_IDS = Object.keys(DRAFT_ASKS) as [keyof typeof DRAFT_ASKS]
 
 const escapeLike = (value: string) => value.replace(/[%_\\]/g, '\\$&')
 
@@ -638,19 +640,25 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   })
 
   // Copilot: the reply the AI would send, put in the teammate's composer to edit.
-  app.post('/conversations/:id/suggest', async (c) => {
-    const [row] = await db
-      .select({ contactId: conversations.contactId, channel: inboxes.channel })
-      .from(conversations)
-      .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
-      .where(eq(conversations.id, c.req.param('id')))
-    if (!row) return c.json({ error: 'Conversation not found' }, 404)
-    try {
-      return c.json({ text: await suggestReply(c.req.param('id'), row.contactId, row.channel, db) })
-    } catch (err) {
-      return c.json({ error: modelError(err) }, 502)
-    }
-  })
+  app.post(
+    '/conversations/:id/suggest',
+    zValidator('query', z.object({ ask: z.enum(DRAFT_ASK_IDS).optional() })),
+    async (c) => {
+      const [row] = await db
+        .select({ contactId: conversations.contactId, channel: inboxes.channel })
+        .from(conversations)
+        .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+        .where(eq(conversations.id, c.req.param('id')))
+      if (!row) return c.json({ error: 'Conversation not found' }, 404)
+      try {
+        return c.json({
+          text: await suggestReply(c.req.param('id'), row.contactId, row.channel, db, c.req.valid('query').ask),
+        })
+      } catch (err) {
+        return c.json({ error: modelError(err) }, 502)
+      }
+    },
+  )
 
   // "Why?": what the AI read, thought and did for one of its replies.
   app.get('/messages/:id/explain', async (c) => {

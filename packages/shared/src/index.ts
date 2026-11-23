@@ -515,6 +515,37 @@ export type ToCollectOrder = {
   overdue: boolean | null
 }
 
+/** One customer who owes the shop, for Money → Customers owe. Days are counted from the shop's own today. */
+export type OwingCustomer = {
+  contactId: string
+  conversationId: string | null
+  name: string
+  currency: string
+  owed: number
+  orders: number[]
+  /** The earliest day they said they'd pay by, among the orders still due (YYYY-MM-DD). */
+  payBy: string | null
+  /** Days past that day (negative: days left). */
+  lateDays: number | null
+  /** The day came from the customer in chat (the AI noted their promise), not from the team. */
+  promised: boolean
+  lastReminderAt: string | null
+  reminders: number
+  /** A follow-up is working on it now. */
+  reminding: boolean
+}
+
+/** One line of a customer's khata: an order they owe on, money they paid, a day they promised, a reminder sent. */
+export type LedgerItem = {
+  kind: 'order' | 'paid' | 'pay_by' | 'reminder'
+  at: string
+  orderNumber: number | null
+  amount: number | null
+  detail: string | null
+  /** Who did it: the customer in chat (the AI noted it), a teammate, or the system. */
+  by: 'ai' | 'user' | 'contact' | 'system'
+}
+
 /** The Money page for one period, in the shop's currency. */
 export type MoneyOverview = {
   currency: string
@@ -1843,6 +1874,8 @@ export const ORDER_EVENT_KINDS = [
   'attempt_failed',
   'out_for_delivery',
   'late',
+  /** The day the customer said they'd pay by was set or moved (sold on credit, or a promise in chat). */
+  'pay_by',
 ] as const
 export type OrderEvent = {
   id: string
@@ -3978,6 +4011,7 @@ export const ROUTINE_EVENTS = {
   'order.cancelled': 'An order is cancelled',
   'order.fulfilled': 'An order is fulfilled',
   'order.customer_confirmed': 'A customer confirms their order in chat',
+  'order.pay_by_set': 'A customer gets a day to pay by',
   'order.out_for_delivery': 'An order is out for delivery',
   'order.attempt_failed': 'The courier couldn’t deliver an order',
   'order.late': 'An order takes longer than usual to arrive',
@@ -4047,6 +4081,7 @@ export const CUSTOMER_EVENTS = [
   'order.cancelled',
   'order.fulfilled',
   'order.customer_confirmed',
+  'order.pay_by_set',
   'order.out_for_delivery',
   'order.attempt_failed',
   'order.late',

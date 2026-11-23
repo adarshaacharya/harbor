@@ -71,6 +71,7 @@ const ORDER_WORDS: Record<string, { title: string; status: string; tone: AiDayEv
   returned: { title: 'Came back', status: 'Returned', tone: 'bad' },
   cancelled: { title: 'Cancelled', status: 'Cancelled', tone: 'plain' },
   paid: { title: 'Paid', status: 'Paid', tone: 'good' },
+  pay_by: { title: 'Day to pay set', status: 'Promised', tone: 'plain' },
 }
 
 /** An order's step as a line of the day: money in under Money, the rest under Orders. */

@@ -696,6 +696,8 @@ const orderStatusText = {
 /** An order as the customer may hear it: no phone, and only the town of the address. */
 const orderView = z.object({
   orderNumber: z.number(),
+  /** Sold on credit, or promised in chat: the day (YYYY-MM-DD) they said they'd pay what's still due by. */
+  payBy: z.string().optional(),
   /** The customer confirmed the delivery details in chat (delivery-confirmed). */
   customerConfirmed: z.boolean().optional(),
   /** The delivery address of the customer's own order not yet sent, to confirm with them; never from find-order. */
@@ -777,6 +779,7 @@ const forCustomer = (
       : o.paymentStatus === 'partial'
         ? `${formatMoney(o.amountPaid, o.currency)} paid, ${formatMoney(o.total - o.amountPaid, o.currency)} still due`
         : 'not paid yet',
+  payBy: o.paymentStatus === 'paid' ? undefined : (o.payBy ?? undefined),
   paymentMethod: o.paymentMethod,
   paysOnDelivery: o.paysOnDelivery,
   toPayOnDelivery:

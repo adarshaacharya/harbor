@@ -23,7 +23,10 @@ import {
   orders,
   previewOrderChange,
   requestApproval,
+  setPayBy,
+  statementToken,
 } from '@omni/db'
+import { publicUrl } from '@omni/env'
 import { formatMoney, phoneProblem } from '@omni/shared'
 import { z } from 'zod'
 import { judge } from './guardrails/second-opinion.ts'
@@ -308,6 +311,49 @@ export const markDeliveredTool = createTool({
       throw err
     }
     return { ok: true, status: 'delivered', note: `Noted that order #${orderNumber} arrived.` }
+  },
+})
+
+export const payByTool = createTool({
+  id: 'pay-by',
+  outputValidation: 'warn',
+  description:
+    'Note the day the customer says they will pay what is still due on one of their orders ("I\u2019ll pay Friday", ' +
+    '"after my salary on the 1st"). Reminders then wait for that day. Only a day they said themselves; never one you ' +
+    'suggest. It records a promise, it is not a payment.',
+  inputSchema: z.object({
+    orderNumber: z.number().int().min(1),
+    day: z.iso.date().describe('The day they named, as YYYY-MM-DD (use today\u2019s date to work it out)'),
+    quote: z.string().max(300).describe('What the customer said, e.g. "I\u2019ll send it Friday"'),
+  }),
+  outputSchema: result,
+  execute: async ({ orderNumber, day, quote }, context) => {
+    if (isTest(context)) return { ok: true, note: 'Test run: nothing changed.' }
+    const order = await ownOrder(context, orderNumber)
+    if (!order) return { ok: false, note: 'That is not one of this customer\u2019s orders here.' }
+    if (day < new Date(Date.now() - 86_400_000).toISOString().slice(0, 10))
+      return { ok: false, note: 'That day has passed; ask which day they mean.' }
+    try {
+      await setPayBy(getDb(), order.id, day, AGENT, quote)
+    } catch (err) {
+      if (err instanceof OrderError) return { ok: false, note: err.message }
+      throw err
+    }
+    return { ok: true, note: `Noted: they will pay order #${orderNumber} by ${day}.` }
+  },
+})
+
+export const statementLinkTool = createTool({
+  id: 'statement-link',
+  description:
+    'Get the link to the page showing everything this customer still owes the shop (orders, what they paid, how to ' +
+    'pay), to send when they ask how much they owe or for their account.',
+  inputSchema: z.object({}),
+  outputSchema: z.object({ ok: z.boolean(), url: z.string().optional() }),
+  execute: async (_input, context) => {
+    if (isTest(context)) return { ok: true, url: 'https://example.com/statement/test' }
+    const token = await statementToken(getDb(), fromContext(context, 'contactId'))
+    return token ? { ok: true, url: `${publicUrl}/statement/${token}` } : { ok: false }
   },
 })
 

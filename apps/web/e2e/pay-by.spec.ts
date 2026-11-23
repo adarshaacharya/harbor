@@ -46,7 +46,7 @@ test('an order with a pay-by day shows as late once the day has passed', async (
     }
     expect(balance.overdue).toBeCloseTo(order.total, 2)
     await page.goto(`/customers?customer=${customer.id}`)
-    await expect(page.getByRole('region', { name: 'Owes' })).toContainText('past the day they said they’d pay')
+    await expect(page.getByRole('region', { name: 'Owes' })).toContainText(/late/)
 
     await page.goto('/money?tab=collect')
     const credit = page.getByRole('button', { name: /Owed by customers/ })

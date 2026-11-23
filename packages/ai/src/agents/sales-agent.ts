@@ -64,6 +64,8 @@ import {
   confirmOrderTool,
   deliveryConfirmedTool,
   markDeliveredTool,
+  payByTool,
+  statementLinkTool,
 } from '../order-tools.ts'
 import { playbookSkills, type TrialChange } from '../playbooks.ts'
 import { mockedTool } from '../replay.ts'
@@ -612,6 +614,8 @@ const salesConfig = {
       ...(permissions.orderChanges === 'never' ? {} : { confirmOrderTool, cancelOrderTool, changeOrderTool }),
       markDeliveredTool,
       deliveryConfirmedTool,
+      payByTool,
+      statementLinkTool,
     })
   },
 } satisfies Omit<ConstructorParameters<typeof Agent>[0], 'id' | 'name'>

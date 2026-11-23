@@ -103,6 +103,7 @@ const SHOP_EVENTS = {
   out_for_delivery: 'order.out_for_delivery',
   late: 'order.late',
   customer_confirmed: 'order.customer_confirmed',
+  pay_by: 'order.pay_by_set',
 } as const
 
 async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {
@@ -596,6 +597,31 @@ async function lockOrder(tx: Tx, id: string, allowed: OrderStatus[], action: str
     throw new OrderError(`Order #${order.number} is ${order.status}, so it cannot be ${action}`)
   }
   return order
+}
+
+/**
+ * Sets or clears the day the customer said they'd pay by (sold on credit, or a promise made in chat). Not money, so
+ * the AI may record it; it shows in the order's history, and a new day starts the shop's payment reminders.
+ */
+export async function setPayBy(db: Db, id: string, payBy: string | null, actor: OrderActor, quote?: string) {
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id, ['pending', 'confirmed', 'fulfilled'], 'given a day to pay by')
+    if (!order) return undefined
+    if (order.paymentStatus === 'paid') throw new OrderError(`Order #${order.number} is already paid`)
+    if (order.payBy === payBy) return order
+    await tx.update(orders).set({ payBy }).where(eq(orders.id, id))
+    const event = {
+      orderId: id,
+      kind: 'pay_by' as const,
+      ...actorOf(actor),
+      detail: payBy,
+      quote: quote?.slice(0, 500) || null,
+    }
+    // Taking the day off is history only: nothing should start reminding.
+    if (payBy) await addEvent(tx, event)
+    else await tx.insert(orderEvents).values(event)
+    return { ...order, payBy }
+  })
 }
 
 /** Records that the customer got a sent order (they said so, or the courier did). Not money: no approval. */

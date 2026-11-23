@@ -661,7 +661,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
         </DetailRow>
       </section>
       <ReturnsSection conversationId={conversation.id} canUpdate={canUpdate} />
-      <CustomerPanel contactId={conversation.contact.id} />
+      <CustomerPanel contactId={conversation.contact.id} conversationId={conversation.id} />
       <CustomerOrders contactId={conversation.contact.id} conversationId={conversation.id} />
       <PastChats contactId={conversation.contact.id} exceptId={conversation.id} />
     </div>

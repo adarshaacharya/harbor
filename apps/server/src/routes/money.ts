@@ -1,6 +1,8 @@
 import { zValidator } from '@hono/zod-validator'
+import { remindToPay } from '@omni/ai'
 import {
   addExpense,
+  customersOwing,
   type Db,
   eq,
   expenses,
@@ -69,6 +71,15 @@ export function moneyRoutes({ db }: { db: Db }) {
 
   app.get('/to-collect', zValidator('query', z.object({ source: z.string().min(1).max(100) })), async (c) =>
     c.json(await ordersToCollect(db, c.req.valid('query').source)),
+  )
+
+  // Every customer who owes the shop (the khata across the shop), and reminding the ones the team picks.
+  app.get('/customers-owe', async (c) => c.json(await customersOwing(db)))
+  app.post(
+    '/remind',
+    can('update', 'Order'),
+    zValidator('json', z.object({ contactIds: z.array(z.uuid()).min(1).max(50) })),
+    async (c) => c.json(await remindToPay(c.req.valid('json').contactIds, { id: c.get('user').id })),
   )
 
   app.get('/payouts/:id', zValidator('param', z.object({ id: z.uuid() })), async (c) => {

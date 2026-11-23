@@ -19,10 +19,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { openAssistant } from '@/features/assistant/open'
 import { moneyQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { CustomersOwe } from './customers-owe'
 import { PayoutSheet, ToCollectSheet } from './details'
 import { Expenses } from './expenses'
 
-type Tab = 'collect' | 'received' | 'out' | 'expenses'
+type Tab = 'collect' | 'owe' | 'received' | 'out' | 'expenses'
 
 const PERIODS: { value: MoneyPeriodKey; label: string }[] = [
   { value: 'this-month', label: 'This month' },
@@ -141,6 +142,7 @@ export function Money() {
           onChange={(t) => set({ tab: t })}
           tabs={[
             { value: 'collect', label: 'To collect', count: data?.toCollect.length },
+            { value: 'owe', label: 'Customers owe' },
             { value: 'received', label: 'Received', count: data?.received.length },
             { value: 'out', label: 'Fees and refunds', count: data?.out.length },
             { value: 'expenses', label: 'Expenses', count: data?.expenses.length },
@@ -159,6 +161,8 @@ export function Money() {
               />
             ))}
           </Rows>
+        ) : tab === 'owe' ? (
+          <CustomersOwe />
         ) : tab === 'received' ? (
           <Rows empty="Nothing came in during this period.">
             {data.received.map((r) => (

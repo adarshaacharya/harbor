@@ -142,9 +142,26 @@ export async function writeHandoverNote(db: Db, conversationId: string): Promise
  * The reply the AI would send next, for a teammate to edit. Runs the sales agent with its knowledge and
  * catalogue, but tools that change anything only report back, as in the playground.
  */
-export async function suggestReply(conversationId: string, contactId: string, channel: Channel | undefined, db: Db) {
-  const history = await chatHistory(db, conversationId)
-  if (history.length === 0) return ''
+/** What a teammate can ask the draft for, beyond "the next reply". */
+export const DRAFT_ASKS = {
+  remind:
+    'The team wants to remind this customer of what they still owe. Check their orders (check-orders) and write one ' +
+    'short, kind reminder with only the facts: the amount, the orders and the day they said they would pay, plus ' +
+    'their statement link (statement-link). No offers, no pressure, no fees.',
+} as const
+export type DraftAsk = keyof typeof DRAFT_ASKS
+
+export async function suggestReply(
+  conversationId: string,
+  contactId: string,
+  channel: Channel | undefined,
+  db: Db,
+  ask?: DraftAsk,
+) {
+  const chat = await chatHistory(db, conversationId)
+  // A reminder needs no chat to answer; the next reply does.
+  if (chat.length === 0 && !ask) return ''
+  const history = ask ? [...chat, { role: 'system' as const, content: DRAFT_ASKS[ask] }] : chat
   // Drafts use the agent without memory: a teammate may never send them.
   const agent = getMastra().getAgentById('sales-draft')
   const requestContext = new RequestContext<{

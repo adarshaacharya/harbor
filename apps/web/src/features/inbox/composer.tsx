@@ -25,6 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cannedResponsesQuery, rewriteText, suggestReplyFor, uploadFile, uploadImage, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContactAvatar } from './channel'
+import { useComposerDraft } from './composer-draft'
 
 export type ComposerMode = 'reply' | 'note'
 
@@ -150,6 +151,13 @@ export function Composer({
   const [mode, setMode] = useState<ComposerMode>('reply')
   const [forAi, setForAi] = useState(false)
   const [text, setText] = useState('')
+  // A draft written elsewhere on the screen (Remind in the customer panel) replaces what's typed, once.
+  const handed = useComposerDraft((s) => s.pending)
+  const [tookDraft, setTookDraft] = useState(handed?.at ?? 0)
+  if (handed && handed.conversationId === conversationId && handed.at !== tookDraft) {
+    setTookDraft(handed.at)
+    setText(handed.text)
+  }
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null)
   const [highlight, setHighlight] = useState(0)
   const mentioned = useRef(new Map<string, string>())

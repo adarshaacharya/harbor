@@ -19,7 +19,15 @@ const GROUP_TOOLS: Record<Exclude<CustomerToolGroup, 'apis' | 'bookings'>, strin
     'stamp-card',
     'delivery-fee',
   ],
-  'order-lookup': ['check-orders', 'find-order', 'invoice-link', 'mark-delivered', 'delivery-confirmed'],
+  'order-lookup': [
+    'check-orders',
+    'find-order',
+    'invoice-link',
+    'mark-delivered',
+    'delivery-confirmed',
+    'pay-by',
+    'statement-link',
+  ],
   orders: ['place-order', 'confirm-order', 'cancel-order', 'change-order', 'send-payment-link', 'store-checkout'],
   returns: ['check-return', 'start-return', 'return-status', 'request-refund'],
 }

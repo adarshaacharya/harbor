@@ -190,6 +190,8 @@ export const contacts = pgTable(
     optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
     /** Blocked by the team (spam, scams): messages are kept, the chat stays closed and the AI never answers. */
     blockedAt: timestamp('blocked_at', { withTimezone: true }),
+    /** The private link's token for what they owe (/statement/<token>); made the first time it's asked for. */
+    statementToken: text('statement_token').unique(),
     ...timestamps,
   },
   (t) => [index('contacts_labels_idx').using('gin', t.labels)],
@@ -515,6 +517,7 @@ export const orderEventKindEnum = pgEnum('order_event_kind', [
   'attempt_failed',
   'out_for_delivery',
   'late',
+  'pay_by',
 ])
 
 /**

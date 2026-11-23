@@ -34,12 +34,14 @@ import {
   segmentFilter,
   setBroadcastConsent,
   sql,
+  statementToken,
   tableOffset,
   tableOrderBy,
   tableWhere,
   withFieldValues,
   workspaceSettings,
 } from '@omni/db'
+import { publicUrl } from '@omni/env'
 import {
   type ContactChat,
   type ContactList,
@@ -240,6 +242,11 @@ export function contactRoutes({ db }: { db: Db }) {
 
   // What a customer owes across their orders (a khata), and recording money they paid toward it.
   app.get('/:id/balance', can('read', 'Order'), async (c) => c.json(await customerBalance(db, c.req.param('id'))))
+  // The private link to what they owe (the statement page), for the team to copy or send.
+  app.get('/:id/statement-link', can('read', 'Order'), async (c) => {
+    const token = await statementToken(db, c.req.param('id'))
+    return token ? c.json({ url: `${publicUrl}/statement/${token}` }) : c.json({ error: 'Customer not found' }, 404)
+  })
   app.post(
     '/:id/payment',
     can('update', 'Order'),

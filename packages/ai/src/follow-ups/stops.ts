@@ -1,7 +1,7 @@
 import { and, eq, getDb, goals, type SQL, sql } from '@omni/db'
 import type { FollowUpStop, ShopEventType } from '@omni/shared'
 import type { Ending } from './finish.ts'
-import { endFollowUp } from './run.ts'
+import { endFollowUp, wakeFollowUp } from './run.ts'
 
 type OrderStop = Exclude<FollowUpStop, 'replied'>
 
@@ -57,6 +57,16 @@ async function endAll(rows: { id: string }[], ending: Ending) {
 
 /** A shop event in the current shop ends the follow-ups it settles: their order was paid, cancelled, sent, delivered or back. */
 export async function followUpsOnEvent(event: { type: ShopEventType; subjectId: string }) {
+  // A new day to pay by (often a promise in chat): reminders on the order look again now and wait for it.
+  if (event.type === 'order.pay_by_set') {
+    const running = await getDb()
+      .select({ id: goals.id })
+      .from(goals)
+      .where(and(eq(goals.status, 'active'), eq(goals.orderId, event.subjectId)))
+    let woken = 0
+    for (const { id } of running) if (await wakeFollowUp(id, { kind: 'due' })) woken++
+    return woken
+  }
   const entry = Object.entries(ORDER_STOPS).find(([, s]) => s.event === event.type)
   if (!entry) return 0
   const [stop, { ending }] = entry

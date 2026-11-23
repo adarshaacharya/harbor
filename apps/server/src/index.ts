@@ -70,6 +70,7 @@ import { secretRoutes } from './routes/secrets.ts'
 import { securityRoutes } from './routes/security.ts'
 import { robotsTxt, shopPageRoutes } from './routes/shop-page.ts'
 import { shopRoutes } from './routes/shops.ts'
+import { statementRoutes } from './routes/statement.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
 import { supplierRoutes } from './routes/suppliers.ts'
 import { systemRoutes } from './routes/system.ts'
@@ -175,6 +176,7 @@ app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup(), emai
 // Customer-facing payment pages: public, outside /api.
 app.route('/pay', payRoutes({ db, boss }))
 app.route('/invoice', invoiceRoutes({ db }))
+app.route('/statement', statementRoutes({ db }))
 // Short links sent to customers: count the open, then go on.
 app.route('/l', linkRoutes({ db }))
 // Shops' public pages, sitemaps and product feeds.

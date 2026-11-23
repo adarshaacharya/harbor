@@ -234,6 +234,32 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
       'Only for an order the customer chose to pay online and has not paid yet (check-orders shows how they pay); otherwise give up, it is not for this order. Get {order} paid online: remind the customer kindly with the payment link. If they would rather pay cash on delivery or cancel, settle the order that way.',
   },
   {
+    key: 'payment-reminders',
+    name: 'Payment reminders',
+    description:
+      'For orders sold on credit: a kind reminder a day before the day they said they’d pay, on the day, and a few days after. Off until you turn it on.',
+    trigger: { type: 'event', event: 'order.pay_by_set' },
+    followUp: {
+      firstAfterHours: 1,
+      gapHours: 24,
+      maxMessages: 3,
+      giveUpAfterDays: 45,
+      onlyIf: [],
+      stopWhen: [],
+      cooldownDays: 0,
+    },
+    toolsets: [],
+    notify: 'needed',
+    channels: ['inbox'],
+    installed: false,
+    instructions: [
+      'Get what is still due on {order} paid by the day the customer said (check-orders shows payBy and what is due). Never remind before one day ahead of that day: until then, wait.',
+      'Remind one day before, on the day, and three days after. Each reminder is short and only facts: the amount, the order and the day, with the ways to pay (send-payment-link). No offers, no pressure, never fees.',
+      'If they name a new day, note it with pay-by and wait for it. If they say they paid, thank them and tell the team; never mark it paid yourself.',
+      'Needs attention: a day passed with no payment and no new day.',
+    ].join('\n'),
+  },
+  {
     key: 'check-cod-orders',
     name: 'Check cash-on-delivery orders',
     description: 'Before a cash-on-delivery order goes out, confirms the address, phone and a good time.',

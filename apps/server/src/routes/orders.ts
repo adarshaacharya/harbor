@@ -18,12 +18,12 @@ import {
   markReturned,
   OrderError,
   orderItems,
-  orders,
   ordersForExport,
   ordersSummary,
   placeOrder,
   queryOrders,
   setOrderTracking,
+  setPayBy,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
 import { PaymentError } from '@omni/payments'
@@ -299,12 +299,14 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     zValidator('json', z.object({ payBy: z.iso.date().nullable() })),
     async (c) => {
       const id = c.req.param('id')
-      const [updated] = await db
-        .update(orders)
-        .set({ payBy: c.req.valid('json').payBy })
-        .where(eq(orders.id, id))
-        .returning({ id: orders.id })
-      if (!updated) return c.json({ error: 'Order not found' }, 404)
+      const user = c.get('user')
+      try {
+        const updated = await setPayBy(db, id, c.req.valid('json').payBy, { id: user.id, name: user.name })
+        if (!updated) return c.json({ error: 'Order not found' }, 404)
+      } catch (err) {
+        if (err instanceof OrderError) return c.json({ error: err.message }, 409)
+        throw err
+      }
       const [order] = await listOrders(db, { ids: [id] })
       return c.json(order)
     },

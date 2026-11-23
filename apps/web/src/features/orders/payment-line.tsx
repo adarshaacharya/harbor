@@ -1,6 +1,6 @@
 import type { OrderView } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
+import { addDays, format, nextFriday } from 'date-fns'
 import { CalendarClock, Check } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -90,6 +90,15 @@ export function PaymentLine({ order }: { order: OrderView }) {
 
 const day = (iso: string) => new Date(`${iso}T00:00`)
 const isPast = (iso: string) => day(iso) < new Date(new Date().toDateString())
+/** Khatabook's quick picks: next week, this Friday (payday for many), next month. */
+function presets() {
+  const today = new Date(new Date().toDateString())
+  return [
+    { label: 'In 7 days', day: addDays(today, 7) },
+    { label: 'This Friday', day: nextFriday(today) },
+    { label: 'In 30 days', day: addDays(today, 30) },
+  ]
+}
 const dueText = (iso: string) => `${isPast(iso) ? 'Was due' : 'Pay by'} ${format(day(iso), 'd MMM')}`
 
 /**
@@ -122,7 +131,21 @@ function PayBy({ order }: { order: OrderView }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
+        <fieldset className="m-0 flex flex-col border-0 border-b p-1" aria-label="Quick picks">
+          {presets().map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => save.mutate(format(p.day, 'yyyy-MM-dd'))}
+              className="flex justify-between gap-6 rounded-md px-2 py-1.5 text-start text-[13px] hover:bg-accent"
+            >
+              {p.label}
+              <span className="text-muted-foreground">{format(p.day, 'EEE d MMM')}</span>
+            </button>
+          ))}
+        </fieldset>
         <Calendar
+          disabled={{ before: new Date() }}
           mode="single"
           selected={order.payBy ? day(order.payBy) : undefined}
           onSelect={(d) => d && save.mutate(format(d, 'yyyy-MM-dd'))}

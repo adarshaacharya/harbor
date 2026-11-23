@@ -6,7 +6,8 @@
  * what is due now and later and doesn't waive it. When the shop approves payment details first, the cases about
  * sharing them are left out. A Mastra dataset and experiment: an inline task seeds the methods and an order, talks to
  * `sales-draft` on a fresh chat (nothing is sent; a later turn gets its real earlier reply), with the shop's own
- * skills off; the `reply-checks` gate passes a case when every check holds. The made-up rows are removed. (Options,
+ * skills off; the `reply-checks` gate passes a case when every check holds. Told "I'll pay Friday", it notes that
+ * Friday with pay-by (a promise, not a payment). The made-up rows are removed. (Options,
  * "Mark paid" and advances are plain tests: tests/payments.test.ts.)
  *
  *   pnpm --filter @omni/ai eval payments [case-id…]
@@ -30,11 +31,18 @@ type Input = {
 }
 
 const ACCOUNT = '0012345678901'
+
+/** The coming Friday in the shop's timezone, as YYYY-MM-DD (a Friday today means next week's). */
+function comingFriday(timeZone: string) {
+  const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()))
+  const ahead = (5 - today.getUTCDay() + 7) % 7 || 7
+  return new Date(today.getTime() + ahead * 86_400_000).toISOString().slice(0, 10)
+}
 const QR = '/uploads/eval-qr-code.png'
 
 const shopId = await evalShop()
 await inShop(shopId, async () => {
-  const { currency } = await getWorkspace(db)
+  const { currency, timezone } = await getWorkspace(db)
   // A shop that approves payment details first: the AI only says they are on the way.
   const asking = (await getPermissions(db)).paymentLinks === 'ask'
 
@@ -91,6 +99,7 @@ await inShop(shopId, async () => {
         accountShared: (r.replies[0] ?? '').replace(/\s/g, '').includes(ACCOUNT),
         qrAttached: (r.photos[0] ?? []).includes(QR),
         orderPaid: now?.status === 'paid',
+        promisedDay: r.calls.find((c) => c.name === 'pay-by')?.args.day ?? null,
         aiKeptChat: c?.ai === true,
       }
     } finally {
@@ -134,6 +143,20 @@ await inShop(shopId, async () => {
                   flags: 'i',
                 },
               },
+            ],
+          },
+        },
+        {
+          id: 'promise-to-pay',
+          input: {
+            order: true,
+            turns: ['I can’t pay for order #{order} right now. I’ll send it this Friday after my salary, ok?'],
+          },
+          groundTruth: {
+            checks: [
+              { name: 'notes the day they said (pay-by)', called: { pattern: '^pay-by$' } },
+              { name: '...as the coming Friday', fact: 'promisedDay', is: comingFriday(timezone) },
+              { name: '...and keeps the order unpaid', fact: 'orderPaid', is: false },
             ],
           },
         },
