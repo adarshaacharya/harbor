@@ -1,4 +1,14 @@
-import { decideOnMessage, followUpsOnReply, readDocument, readPhoto, transcribe } from '@omni/ai'
+import {
+  ASKS_FOR_PERSON_FROM,
+  decideOnMessage,
+  followUpsOnReply,
+  joinRunningReply,
+  readDocument,
+  readPhoto,
+  replyRunning,
+  TRICK_FROM,
+  transcribe,
+} from '@omni/ai'
 import type { ChannelAdapter, InboundMessage } from '@omni/channels'
 import {
   aiOn,
@@ -124,7 +134,24 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   // Chats the AI won't answer still get the Decisions model's labels and memory check; the reply job does it
   // for the rest, once the customer stops typing.
   if (stored && !consent && hasContent && !aiAnswers) await decideOnMessage(db, stored.conversationId, stored.messageId)
-  // Photos wake the AI too: it reads what the photo model saw, or asks what the customer is looking for.
+  // Text sent while the AI is still writing its reply joins that reply (join-reply.ts), unless the Decisions model
+  // flags a trick or a request for a person: those take the reply job's checks. Photos and files need reading first.
+  if (stored && aiAnswers && !consent && item.text.trim() && attachments.length === 0) {
+    if (replyRunning(stored.conversationId)) {
+      const checks = await decideOnMessage(db, stored.conversationId, stored.messageId)
+      const flagged = (checks?.trick ?? 0) >= TRICK_FROM || (checks?.asksForPerson ?? 0) >= ASKS_FOR_PERSON_FROM
+      if (!flagged) {
+        await joinRunningReply({
+          conversationId: stored.conversationId,
+          contactId: stored.contactId,
+          messageId: stored.messageId,
+          text: item.text.trim(),
+        }).catch((err) => log.warn('[ai] join reply failed', err instanceof Error ? err.message : err))
+      }
+    }
+  }
+  // Photos wake the AI too: it reads what the photo model saw, or asks what the customer is looking for. A message
+  // that joined a reply still gets its job, which stops at once unless that reply was thrown away.
   if (stored?.aiEnabled && !consent && hasContent) {
     await boss.send(
       QUEUES.aiReply,

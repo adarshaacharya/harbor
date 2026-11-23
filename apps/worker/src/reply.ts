@@ -8,6 +8,7 @@ import {
   goingInCircles,
   handOver,
   handoverSignals,
+  joinedReply,
   SKIP_REPLY_BELOW,
   TRICK_FROM,
   withAiNotice,
@@ -32,6 +33,7 @@ import {
   logAiActivity,
   messages,
   ne,
+  notInArray,
   sql,
   trackLinks,
   workspaceSettings,
@@ -56,7 +58,7 @@ const cardCaption = (card: ProductCard) => [`${card.title} · ${card.price}`, ca
  * Whether the customer wrote again after this message. Compared in the database, because a JS Date
  * keeps milliseconds while Postgres keeps microseconds: the message itself would otherwise look newer.
  */
-async function hasNewerCustomerMessage(db: Db, conversationId: string, messageId: string) {
+async function hasNewerCustomerMessage(db: Db, conversationId: string, messageId: string, answered: string[] = []) {
   const [newer] = await db
     .select({ id: messages.id })
     .from(messages)
@@ -65,6 +67,7 @@ async function hasNewerCustomerMessage(db: Db, conversationId: string, messageId
         eq(messages.conversationId, conversationId),
         eq(messages.senderType, 'contact'),
         ne(messages.id, messageId),
+        answered.length ? notInArray(messages.id, answered) : undefined,
         gt(messages.createdAt, sql`(select m.created_at from messages m where m.id = ${messageId})`),
       ),
     )
@@ -72,7 +75,9 @@ async function hasNewerCustomerMessage(db: Db, conversationId: string, messageId
   return Boolean(newer)
 }
 
-/** Runs the AI agent for one inbound message and queues its reply. */
+/** How many chats get an AI reply written at the same time. */
+export const REPLIES_AT_ONCE = 5
+
 /** Whether the AI already wrote in this chat (sent, or waiting to be sent). */
 async function aiSpokeIn(db: Db, conversationId: string) {
   const [row] = await db
@@ -83,10 +88,13 @@ async function aiSpokeIn(db: Db, conversationId: string) {
   return Boolean(row)
 }
 
+/** Runs the AI agent for one inbound message and queues its reply. */
 export async function processAiReply(db: Db, boss: PgBoss, conversationId: string, messageId: string) {
   const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId))
   const [inbound] = await db.select().from(messages).where(eq(messages.id, messageId))
   if (!conversation?.aiEnabled || !inbound) return
+  // The customer sent this while the AI was writing, and that reply took it in (join-reply.ts).
+  if (joinedReply(inbound.id)) return
   // A teammate just replied here: the AI stays quiet a while so it doesn't talk over them.
   if (conversation.aiPausedUntil && conversation.aiPausedUntil > new Date()) return
   // The master switch in Settings → AI assistant turns the AI off on every channel, as does having no model.
@@ -184,6 +192,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       channel: inbox?.channel,
       note: note || undefined,
       runKey: `reply:${inbound.id}`,
+      joinable: true,
     })
   } catch (err) {
     // Every model in the agent's fallback list failed (provider down, key out of credit): a person replies instead
@@ -220,8 +229,9 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     }
     return
   }
-  // The customer wrote again while the AI was thinking; that message's job answers everything.
-  if (await hasNewerCustomerMessage(db, conversationId, inbound.id)) return
+  // The customer wrote again while the AI was thinking and the reply couldn't take it in; that message's job answers
+  // everything. Messages the reply took in are answered by it.
+  if (await hasNewerCustomerMessage(db, conversationId, inbound.id, reply.joined)) return
 
   if (firstMessage && text.trim()) {
     const [shop] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)

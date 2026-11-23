@@ -2,6 +2,7 @@ import {
   alertMissedRoutines,
   getMastra,
   onDailyUpkeep,
+  oneReplyAtATime,
   onFrequentChecks,
   onRoutineFire,
   recoverAssistantRuns,
@@ -66,7 +67,7 @@ import { startInsights } from './insights.ts'
 import { startLogCleanup } from './log-cleanup.ts'
 import { relayOwnerAnswer, relayReturnUpdate } from './questions.ts'
 import { checkQuietChannels } from './quiet-channels.ts'
-import { processAiReply, processSend } from './reply.ts'
+import { processAiReply, processSend, REPLIES_AT_ONCE } from './reply.ts'
 import { dailyRoutineChecks, prepareRoutines, processRoutineRun, startRoutines } from './routines.ts'
 import { checkTargets } from './target-checks.ts'
 import { sendRecoveredReplies, startTelegram } from './telegram.ts'
@@ -102,10 +103,15 @@ await boss.work<InboundWebhookJob>(QUEUES.inboundWebhook, async ([job]) => {
   if (job) await processInboundEvent(db, boss, adapters, job.data.eventId)
 })
 
-// Each job runs in the shop its row belongs to (see @omni/db tenant.ts).
-await boss.work<AiReplyJob>(QUEUES.aiReply, async ([job]) => {
+// Each job runs in the shop its row belongs to (see @omni/db tenant.ts). Several chats get replies at once, one at
+// a time per chat (join-reply.ts).
+await boss.work<AiReplyJob>(QUEUES.aiReply, { localConcurrency: REPLIES_AT_ONCE }, async ([job]) => {
   const shop = job && (await shopOf(db, conversations, job.data.conversationId))
-  if (job && shop) await inShop(shop, () => processAiReply(db, boss, job.data.conversationId, job.data.messageId))
+  if (job && shop) {
+    await oneReplyAtATime(job.data.conversationId, () =>
+      inShop(shop, () => processAiReply(db, boss, job.data.conversationId, job.data.messageId)),
+    )
+  }
 })
 
 await boss.work<SendMessageJob>(QUEUES.sendMessage, async ([job]) => {

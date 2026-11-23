@@ -108,12 +108,22 @@ export async function syncChat(db: Db, memory: MastraMemory, conversationId: str
     perPage: 100,
     filter: { dateRange: { start: new Date(Date.now() - RECONCILE_MS) } },
   })
+  // Customer messages that joined a running reply (join-reply.ts) are in the thread as Mastra's copy; ours, synced
+  // above under our message id, takes its place.
+  const joined = recent.filter((m) => m.role === 'signal' && isJoinedSignal(m)).map((m) => m.id)
+  if (joined.length) await memory.deleteMessages(joined)
   const replies = recent.filter((m) => m.role === 'assistant').map((m) => m.id)
   if (replies.length === 0) return
   const kept = await db.select({ id: messages.id }).from(messages).where(inArray(messages.id, replies))
   const known = new Set(kept.map((k) => k.id))
   const unsent = replies.filter((id) => !known.has(id))
   if (unsent.length) await memory.deleteMessages(unsent)
+}
+
+/** A customer message that joined a running reply (its metadata is set by joinRunningReply). */
+function isJoinedSignal(m: { content: unknown }) {
+  const meta = (m.content as { metadata?: { signal?: { metadata?: { joinedMessageId?: unknown } } } }).metadata
+  return typeof meta?.signal?.metadata?.joinedMessageId === 'string'
 }
 
 /** Deletes the memory threads of deleted chats, so a deleted customer is gone from the AI's memory too. */

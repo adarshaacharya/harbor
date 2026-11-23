@@ -14,6 +14,7 @@
     "check:task-cost": "tsx --env-file-if-exists=../../.env checks/task-cost.ts",
     "check:market-trends": "tsx --env-file-if-exists=../../.env checks/market-trends.ts",
     "check:chat-state-tools": "tsx --env-file-if-exists=../../.env checks/chat-state-tools.ts",
+    "check:join-reply": "tsx --env-file-if-exists=../../.env checks/join-reply.ts",
     "check:mcp-posts": "tsx --env-file-if-exists=../../.env checks/mcp-posts.ts"
   },
   "dependencies": {

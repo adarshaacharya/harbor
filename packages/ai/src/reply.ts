@@ -5,6 +5,7 @@ import type { Channel } from '@omni/shared'
 import { latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { getMastra } from './index.ts'
+import { whileReplying } from './join-reply.ts'
 import { recordPlaybookRuns } from './playbooks.ts'
 import type { AgentContext, ReplyCards, ReplyPhotos } from './tools.ts'
 
@@ -26,6 +27,11 @@ export type ReplyInput = AgentContext & {
    * key doesn't repeat the AI's actions (run-once.ts).
    */
   runKey?: string
+  /**
+   * A reply to the customer's message: their next messages may join it while it's written (join-reply.ts), and
+   * `joined` says which did.
+   */
+  joinable?: boolean
 }
 
 /**
@@ -43,6 +49,7 @@ export async function generateReply({
   ownerAnswer,
   tracingContext,
   runKey,
+  joinable,
 }: ReplyInput) {
   const agent = getMastra().getAgentById('sales-agent')
   const memory = await agent.getMemory()
@@ -80,12 +87,16 @@ export async function generateReply({
 
   // The newest message as input: it is already in the thread under the same id, so it is not stored twice.
   const latest = await latestMessage(db, conversationId)
-  const result = await agent.generate(latest ? [latest] : [], {
-    requestContext,
-    memory: { thread: conversationId, resource: contactId },
-    ...(note ? { context: [{ role: 'user' as const, content: note }] } : {}),
-    tracingContext,
-  })
+  const write = () =>
+    agent.generate(latest ? [latest] : [], {
+      requestContext,
+      memory: { thread: conversationId, resource: contactId },
+      ...(note ? { context: [{ role: 'user' as const, content: note }] } : {}),
+      tracingContext,
+    })
+  const { result, joined } = joinable
+    ? await whileReplying(conversationId, agent, write)
+    : { result: await write(), joined: [] as string[] }
   await recordPlaybookRuns(db, conversationId, result.steps)
   // A guardrail stopped the reply after one fix: nothing goes to the customer, the caller hands over.
   if (result.tripwire) {
@@ -100,6 +111,7 @@ export async function generateReply({
       goalDecision: undefined,
       memoryMessageId: undefined,
       agentKey,
+      joined,
     }
   }
   // result.text joins every step's text (narration before a tool call, earlier drafts). The customer
@@ -118,6 +130,7 @@ export async function generateReply({
     goalDecision: requestContext.get('goalDecision'),
     memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
     agentKey,
+    joined,
   }
 }
 
