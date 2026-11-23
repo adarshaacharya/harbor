@@ -10,15 +10,15 @@ import {
   type Db,
   desc,
   eq,
-  gt,
   gte,
   inArray,
   logAiActivity,
   messages,
   notifyTeam,
+  type OrderTrust,
+  orderAccess,
   orderChecks,
   orderItems,
-  orders,
   products,
   productVariants,
   type Queue,
@@ -53,6 +53,8 @@ export type ReturnableLine = {
 
 export type ReturnableOrder = {
   orderId: string | null
+  /** How the chat showed the order is theirs: a claimed one never gets an automatic yes. */
+  trust: OrderTrust
   storeOrderId: string | null
   orderNumber: number
   currency: string
@@ -95,10 +97,10 @@ export async function returnableOrder(
   ctx: { conversationId: string; contactId: string },
   orderNumber: number,
 ): Promise<ReturnableOrder | { problem: string }> {
-  const [own] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.number, orderNumber), eq(orders.contactId, ctx.contactId)))
+  const access = await orderAccess(db, { ...ctx, orderNumber })
+  const own = access?.order
+  // A website order only the store has was opened with its number and phone or email: the weakest proof.
+  const trust: OrderTrust = access?.trust ?? 'claimed'
   let storeOrderId = own?.externalOrderId ?? null
   if (!own) {
     const [opened] = await db
@@ -132,6 +134,7 @@ export async function returnableOrder(
     const taken = await alreadyReturned(db, byOrder, true)
     return {
       orderId: own?.id ?? null,
+      trust,
       storeOrderId,
       orderNumber,
       currency: store.currency,
@@ -155,6 +158,7 @@ export async function returnableOrder(
   const taken = await alreadyReturned(db, byOrder, false)
   return {
     orderId: own.id,
+    trust,
     storeOrderId: null,
     orderNumber,
     currency: own.currency,
@@ -259,7 +263,7 @@ export async function startReturn(
     })
     .returning()
   if (!row) throw new Error('return insert failed')
-  return { row, daysSinceShipped: order.daysSinceShipped }
+  return { row, daysSinceShipped: order.daysSinceShipped, trust: order.trust }
 }
 
 /** One line for cards and notes: "1× Kurta (M) from #1024 · too small · wants size L". */

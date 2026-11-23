@@ -51,6 +51,7 @@ import {
   notifyWhenBackTool,
   notifyWhenCheaperTool,
 } from '../goal-tools.ts'
+import { ChatStateTools } from '../guardrails/chat-state-tools.ts'
 import { FinalStepReminder } from '../guardrails/final-step.ts'
 import { LoopGuard } from '../guardrails/loop-guard.ts'
 import { ReplyGuard } from '../guardrails/reply-guard.ts'
@@ -459,6 +460,8 @@ const REPLY_LIMIT_MS = 180_000
  * stops the run so a person takes over.
  */
 const inputChecks = [
+  // Order tools only once the chat has an order they can act on.
+  new ChatStateTools(),
   new TokenLimiterProcessor({ limit: 48_000, trimMode: 'contiguous' }),
   new LoopGuard(),
   new FinalStepReminder(SALES_MAX_STEPS),

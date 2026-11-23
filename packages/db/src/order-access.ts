@@ -1,19 +1,22 @@
 import { samePhone } from '@omni/shared'
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
 import { listOrders } from './orders.ts'
-import { contactIdentities, orderChecks, orders } from './schema.ts'
+import { contactIdentities, orderChecks, orders, returns } from './schema.ts'
 
 /**
- * Which orders a customer in a chat may hear about, decided here in code so no message can talk the AI past it.
- * Like Shopify's agents (only orders they placed) and Google's UCP (only after the buyer logs in), a chat sees
- * the orders it can prove are the customer's:
- *   - orders placed from the customer's own profile;
- *   - orders whose phone is the customer's WhatsApp number, which WhatsApp itself vouches for;
- *   - orders opened in this chat with the order number and the phone on it, the way Shopify chat and Tidio
- *     ask for number + email, with limits against guessing.
+ * Which orders a customer in a chat may hear about and change, decided here in code so no message can talk the AI
+ * past it. Like Shopify's agents (only orders they placed) and Google's UCP (only after the buyer logs in), a chat
+ * sees the orders it can prove are the customer's, and how well it proved it (OrderTrust):
+ *   - own: placed from the customer's own profile;
+ *   - channel: the order's phone is the customer's WhatsApp number, which WhatsApp itself vouches for;
+ *   - claimed: opened in this chat with the order number and the phone on it, the way Shopify chat and Tidio ask
+ *     for number + email, with limits against guessing. Anyone holding the parcel slip knows both, so (like Fin,
+ *     which asks for a code before changing data) a claimed order can be read, but changes go to the team.
  */
+export type OrderTrust = 'own' | 'channel' | 'claimed'
+
 export const ORDER_CHECK_LIMITS = {
   /** Wrong tries in one chat before a teammate takes over. */
   perChat: 3,
@@ -23,11 +26,19 @@ export const ORDER_CHECK_LIMITS = {
   hours: 24,
 }
 
-/** The customer's orders this chat may talk about, newest first. */
-export async function ordersForChat(
-  db: Db,
-  { conversationId, contactId, limit = 5 }: { conversationId: string; contactId: string; limit?: number },
-) {
+type ChatIds = { conversationId: string; contactId: string }
+
+/** The customer's WhatsApp numbers: the phones a channel vouches for. */
+async function vouchedPhones(db: Db, contactId: string) {
+  const rows = await db
+    .select({ phone: contactIdentities.externalId })
+    .from(contactIdentities)
+    .where(and(eq(contactIdentities.contactId, contactId), eq(contactIdentities.channel, 'whatsapp')))
+  return rows.map((r) => r.phone)
+}
+
+/** Every order this chat may see, with how it was proved (the strongest way wins). */
+async function chatOrderTrust(db: Db, { conversationId, contactId }: ChatIds, limit: number) {
   const [own, phones, opened] = await Promise.all([
     db
       .select({ id: orders.id })
@@ -35,29 +46,113 @@ export async function ordersForChat(
       .where(eq(orders.contactId, contactId))
       .orderBy(desc(orders.createdAt))
       .limit(limit),
-    db
-      .select({ phone: contactIdentities.externalId })
-      .from(contactIdentities)
-      .where(and(eq(contactIdentities.contactId, contactId), eq(contactIdentities.channel, 'whatsapp'))),
+    vouchedPhones(db, contactId),
     db
       .select({ id: orderChecks.orderId })
       .from(orderChecks)
       .where(and(eq(orderChecks.conversationId, conversationId), eq(orderChecks.matched, true))),
   ])
   // The last 7 digits narrow the search; samePhone decides.
-  const tails = phones.map((p) => p.phone.replace(/\D/g, '').slice(-7)).filter((t) => t.length === 7)
+  const tails = phones.map((p) => p.replace(/\D/g, '').slice(-7)).filter((t) => t.length === 7)
   const byPhone = tails.length
     ? await db
         .select({ id: orders.id, phone: orders.phone })
         .from(orders)
         .where(inArray(sql`right(regexp_replace(${orders.phone}, '[^0-9]', '', 'g'), 7)`, tails))
     : []
-  const ids = new Set([
-    ...own.map((o) => o.id),
-    ...byPhone.filter((o) => phones.some((p) => samePhone(p.phone, o.phone))).map((o) => o.id),
-    ...opened.flatMap((o) => (o.id ? [o.id] : [])),
+  const trust = new Map<string, OrderTrust>()
+  for (const o of opened) if (o.id) trust.set(o.id, 'claimed')
+  for (const o of byPhone) if (phones.some((p) => samePhone(p, o.phone))) trust.set(o.id, 'channel')
+  for (const o of own) trust.set(o.id, 'own')
+  return trust
+}
+
+/** The customer's orders this chat may talk about, newest first. */
+export async function ordersForChat(db: Db, { limit = 5, ...chat }: ChatIds & { limit?: number }) {
+  const trust = await chatOrderTrust(db, chat, limit)
+  return listOrders(db, { ids: [...trust.keys()], limit })
+}
+
+/** One order this chat may act on, by number, with how it was proved; null when the chat can't show it's theirs. */
+export async function orderAccess(db: Db, { orderNumber, ...chat }: ChatIds & { orderNumber: number }) {
+  const [order] = await db.select().from(orders).where(eq(orders.number, orderNumber))
+  if (!order) return null
+  if (order.contactId === chat.contactId) return { order, trust: 'own' as OrderTrust }
+  const phones = await vouchedPhones(db, chat.contactId)
+  if (phones.some((p) => samePhone(p, order.phone))) return { order, trust: 'channel' as OrderTrust }
+  const [opened] = await db
+    .select({ id: orderChecks.id })
+    .from(orderChecks)
+    .where(
+      and(
+        eq(orderChecks.conversationId, chat.conversationId),
+        eq(orderChecks.orderId, order.id),
+        eq(orderChecks.matched, true),
+      ),
+    )
+    .limit(1)
+  return opened ? { order, trust: 'claimed' as OrderTrust } : null
+}
+
+/** Sold on credit: the team set a pay-by day, it's part paid, or it was delivered and not paid yet. */
+export function onCredit(order: {
+  payBy: string | null
+  paymentStatus: 'unpaid' | 'partial' | 'paid'
+  deliveredAt: Date | null
+}) {
+  return (
+    order.payBy !== null ||
+    order.paymentStatus === 'partial' ||
+    (order.deliveredAt !== null && order.paymentStatus !== 'paid')
+  )
+}
+
+/**
+ * What a chat has to act on, for the tools the AI is offered (chat-state tools): any order, one not sent yet, one
+ * sent, money owed on credit, a return under way. A website order opened with find-order counts as sent.
+ */
+export type ChatOrderState = { any: boolean; open: boolean; sent: boolean; owes: boolean; returns: boolean }
+
+export async function chatOrderState(db: Db, chat: ChatIds): Promise<ChatOrderState> {
+  const trust = await chatOrderTrust(db, chat, 20)
+  const [rows, storeOpened, openReturns] = await Promise.all([
+    trust.size
+      ? db
+          .select({
+            status: orders.status,
+            fulfilledAt: orders.fulfilledAt,
+            deliveredAt: orders.deliveredAt,
+            payBy: orders.payBy,
+            paymentStatus: orders.paymentStatus,
+          })
+          .from(orders)
+          .where(inArray(orders.id, [...trust.keys()]))
+      : [],
+    db
+      .select({ id: orderChecks.id })
+      .from(orderChecks)
+      .where(
+        and(
+          eq(orderChecks.conversationId, chat.conversationId),
+          eq(orderChecks.matched, true),
+          isNull(orderChecks.orderId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: returns.id })
+      .from(returns)
+      .where(and(eq(returns.contactId, chat.contactId), sql`${returns.state} in ('asked', 'accepted', 'received')`))
+      .limit(1),
   ])
-  return listOrders(db, { ids: [...ids], limit })
+  const live = rows.filter((o) => o.status !== 'cancelled')
+  return {
+    any: rows.length > 0 || storeOpened.length > 0,
+    open: live.some((o) => o.status === 'pending' || o.status === 'confirmed'),
+    sent: storeOpened.length > 0 || live.some((o) => o.status === 'fulfilled' || o.deliveredAt !== null),
+    owes: live.some((o) => o.paymentStatus !== 'paid' && onCredit(o)),
+    returns: openReturns.length > 0,
+  }
 }
 
 /** An order kept somewhere else (the shop's online store), found by its number: who it belongs to, and its view. */

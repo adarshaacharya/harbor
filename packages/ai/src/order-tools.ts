@@ -19,6 +19,9 @@ import {
   type OrderChange,
   type OrderChangePlan,
   OrderError,
+  type OrderTrust,
+  onCredit,
+  orderAccess,
   orderItems,
   orders,
   previewOrderChange,
@@ -37,7 +40,7 @@ import { deliveryDoubt } from './tools.ts'
 /**
  * The Sales agent moving a customer's own order on: confirming it, cancelling it, or noting that it arrived. When
  * it may is the shop's call (its Orders skill and the "Confirming and cancelling orders" permission); what code
- * keeps is exact: only this customer's chat orders, the stock check, and no step an order's state doesn't allow.
+ * keeps is exact: only orders the chat can show are the customer's (orderAccess), the stock check, and no step an order's state doesn't allow.
  * Marking an order paid is never the AI's.
  */
 
@@ -50,14 +53,17 @@ const fromContext = (context: ToolContext, key: 'conversationId' | 'contactId') 
 const isTest = (context: ToolContext) => context.requestContext?.get('test') === true
 const AGENT = { ai: true as const, name: 'the sales agent' }
 
-/** One of this customer's own chat orders, by number. Website orders stay with the team. */
-async function ownOrder(context: ToolContext, orderNumber: number) {
-  const [order] = await getDb()
-    .select()
-    .from(orders)
-    .where(and(eq(orders.number, orderNumber), eq(orders.contactId, fromContext(context, 'contactId'))))
-  return order
+/** An order this chat can show is the customer's, by number, and how it showed it (orderAccess). */
+function chatOrder(context: ToolContext, orderNumber: number) {
+  return orderAccess(getDb(), {
+    conversationId: fromContext(context, 'conversationId'),
+    contactId: fromContext(context, 'contactId'),
+    orderNumber,
+  })
 }
+
+/** Said on the team's card when the chat only proved the order by typing its number and phone. */
+const claimedNote = (trust: OrderTrust) => (trust === 'claimed' ? ' · opened with its number and phone' : '')
 
 const result = z.object({
   ok: z.boolean(),
@@ -81,15 +87,16 @@ export const confirmOrderTool = createTool({
   execute: async ({ orderNumber, why }, context) => {
     if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
     const db = getDb()
-    const order = await ownOrder(context, orderNumber)
-    if (!order) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const found = await chatOrder(context, orderNumber)
+    if (!found) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const { order, trust } = found
     if (order.status !== 'pending') return { ok: false, note: `Order #${orderNumber} is already ${order.status}.` }
     const conversationId = fromContext(context, 'conversationId')
-    if ((await getPermissions(db)).orderChanges !== 'auto') {
+    if ((await getPermissions(db)).orderChanges !== 'auto' || trust === 'claimed') {
       await requestApproval(db, {
         kind: 'order_change',
         conversationId,
-        summary: `Confirm order #${orderNumber} (${formatMoney(order.total, order.currency)}) · ${why}`,
+        summary: `Confirm order #${orderNumber} (${formatMoney(order.total, order.currency)}) · ${why}${claimedNote(trust)}`,
         payload: { orderId: order.id, action: 'confirm' },
       })
       return {
@@ -178,8 +185,9 @@ export const cancelOrderTool = createTool({
   execute: runOnce('cancel-order', async ({ orderNumber, reason, rule }, context) => {
     if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
     const db = getDb()
-    const order = await ownOrder(context, orderNumber)
-    if (!order) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const found = await chatOrder(context, orderNumber)
+    if (!found) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const { order, trust } = found
     if (order.status === 'cancelled') return { ok: false, note: `Order #${orderNumber} is already cancelled.` }
     if (order.status === 'fulfilled') {
       return {
@@ -207,13 +215,14 @@ export const cancelOrderTool = createTool({
         note: `Not cancelled. Ask the customer to confirm they want order #${orderNumber} cancelled.`,
       }
     }
-    // A paid order needs its money back, which is always the owner's: it goes to the team either way.
+    // A paid order needs its money back, which is always the owner's: it goes to the team either way. So does an
+    // order the chat only opened with its number and phone.
     const paid = order.amountPaid > 0
-    if ((await getPermissions(db)).orderChanges !== 'auto' || paid) {
+    if ((await getPermissions(db)).orderChanges !== 'auto' || paid || trust === 'claimed') {
       await requestApproval(db, {
         kind: 'order_change',
         conversationId,
-        summary: `Cancel order #${orderNumber} (${formatMoney(order.total, order.currency)}${paid ? `, ${formatMoney(order.amountPaid, order.currency)} paid` : ''}) · ${reason}`,
+        summary: `Cancel order #${orderNumber} (${formatMoney(order.total, order.currency)}${paid ? `, ${formatMoney(order.amountPaid, order.currency)} paid` : ''}) · ${reason}${claimedNote(trust)}`,
         payload: { orderId: order.id, action: 'cancel', reason },
         rule,
       })
@@ -261,7 +270,7 @@ export const deliveryConfirmedTool = createTool({
   execute: async ({ orderNumber }, context) => {
     if (isTest(context)) return { ok: true, note: 'Test run: nothing changed.' }
     const db = getDb()
-    const order = await ownOrder(context, orderNumber)
+    const order = (await chatOrder(context, orderNumber))?.order
     if (!order) return { ok: false, note: 'That is not one of this customer’s orders here.' }
     // The proof is what the customer wrote, read here: the AI can't put a yes in their mouth.
     const [said] = await db
@@ -302,7 +311,7 @@ export const markDeliveredTool = createTool({
   execute: async ({ orderNumber, quote }, context) => {
     if (isTest(context)) return { ok: true, note: 'Test run: nothing changed.' }
     const db = getDb()
-    const order = await ownOrder(context, orderNumber)
+    const order = (await chatOrder(context, orderNumber))?.order
     if (!order) return { ok: false, note: 'That is not one of this customer’s orders here.' }
     try {
       await markDelivered(db, order.id, AGENT, quote)
@@ -329,15 +338,11 @@ export const payByTool = createTool({
   outputSchema: result,
   execute: async ({ orderNumber, day, quote }, context) => {
     if (isTest(context)) return { ok: true, note: 'Test run: nothing changed.' }
-    const order = await ownOrder(context, orderNumber)
+    const order = (await chatOrder(context, orderNumber))?.order
     if (!order) return { ok: false, note: 'That is not one of this customer\u2019s orders here.' }
     // Noting a promise is the AI's; giving credit is the shop's. Only an order already on credit: the team set a day,
     // it's part paid, or it was delivered and not paid yet.
-    const onCredit =
-      order.payBy !== null ||
-      order.paymentStatus === 'partial' ||
-      (order.deliveredAt !== null && order.paymentStatus !== 'paid')
-    if (!onCredit)
+    if (!onCredit(order))
       return {
         ok: false,
         note: 'This order isn’t on credit, and only the team can give time to pay. Share the ways to pay now (send-payment-link), or hand it to the team if they ask for time.',
@@ -420,8 +425,9 @@ export const changeOrderTool = createTool({
   execute: runOnce('change-order', async (input, context) => {
     if (isTest(context)) return { ok: true, status: 'test run', note: 'Test run: nothing changed.' }
     const db = getDb()
-    const order = await ownOrder(context, input.orderNumber)
-    if (!order) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const found = await chatOrder(context, input.orderNumber)
+    if (!found) return { ok: false, note: 'That is not one of this customer’s orders here; a teammate will help.' }
+    const { order, trust } = found
     const conversationId = fromContext(context, 'conversationId')
     const { orderNumber, deliveryFee, deliveryRule, rule, ...fields } = input
     const addressChanged =
@@ -497,12 +503,13 @@ export const changeOrderTool = createTool({
         note: `Not changed yet. Tell the customer exactly this and ask them to confirm: ${planText(plan)}.${owed}`,
       }
 
-    // Money going back is always the owner's; otherwise the shop's "Confirming and cancelling orders" setting.
-    if (plan.refundOwed > 0 || (await getPermissions(db)).orderChanges !== 'auto') {
+    // Money going back is always the owner's, and so is an order only opened with its number and phone; otherwise
+    // the shop's "Confirming and cancelling orders" setting.
+    if (plan.refundOwed > 0 || trust === 'claimed' || (await getPermissions(db)).orderChanges !== 'auto') {
       await requestApproval(db, {
         kind: 'order_change',
         conversationId,
-        summary: `Change order #${orderNumber}: ${planText(plan)}${plan.refundOwed ? ` · refund ${money(plan.refundOwed)}` : ''}`,
+        summary: `Change order #${orderNumber}: ${planText(plan)}${plan.refundOwed ? ` · refund ${money(plan.refundOwed)}` : ''}${claimedNote(trust)}`,
         payload: { orderId: order.id, action: 'change', change },
         rule,
       })

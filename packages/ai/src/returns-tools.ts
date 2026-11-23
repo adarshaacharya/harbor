@@ -120,12 +120,13 @@ export const startReturnTool = createTool({
       if (err instanceof ReturnProblem) return { ok: false, error: err.message }
       throw err
     }
-    const { row, daysSinceShipped } = started
+    const { row, daysSinceShipped, trust } = started
     const permissions = await getPermissions(db)
     // The skill the agent says it followed, fetched exactly: the second check judges against the shop's own words.
     const rules = input.skill ? await agentSkill(input.skill) : null
     // "Decide using my rules": only when the agent named a real skill, says it fits, and a second check agrees.
-    if (permissions.returns === 'auto' && row.fitsRules && rules) {
+    // Never for an order only opened with its number and phone: anyone with the parcel slip knows both.
+    if (permissions.returns === 'auto' && trust !== 'claimed' && row.fitsRules && rules) {
       const agrees = await judge(
         {
           instructions: 'Does this return request clearly fit the shop’s written return rules?',
