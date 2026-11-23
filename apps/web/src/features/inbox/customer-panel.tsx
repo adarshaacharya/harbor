@@ -210,7 +210,10 @@ function Balance({ contactId, conversationId }: { contactId: string; conversatio
       queryClient.setQueryData(customerBalanceQuery(contactId).queryKey, after)
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
       void queryClient.invalidateQueries({ queryKey: ['money'] })
-      toast.success(`Recorded on order${after.settled.length > 1 ? 's' : ''} #${after.settled.join(', #')}`)
+      // OkCredit's receipt: in the chat, offer to tell the customer, drafted by the AI for the team to send.
+      toast.success(`Recorded on order${after.settled.length > 1 ? 's' : ''} #${after.settled.join(', #')}`, {
+        action: conversationId ? { label: 'Tell them', onClick: () => receipt.mutate() } : undefined,
+      })
     },
     onError: (err) => toast.error(err.message),
   })
@@ -228,6 +231,13 @@ function Balance({ contactId, conversationId }: { contactId: string; conversatio
         for (const s of r.sent.skipped) toast(s.why)
         void queryClient.invalidateQueries({ queryKey: ['money', 'customers-owe'] })
       }
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  const receipt = useMutation({
+    mutationFn: () => suggestReplyFor(conversationId ?? '', 'receipt'),
+    onSuccess: (r) => {
+      if (r.text && conversationId) putDraft(conversationId, r.text)
     },
     onError: (err) => toast.error(err.message),
   })

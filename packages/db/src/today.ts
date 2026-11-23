@@ -12,6 +12,7 @@ import {
   type TodayNumber,
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
+import { customersOwing } from './balances.ts'
 import { latestThemes, unmetDemand } from './demand.ts'
 import type { Db } from './index.ts'
 import { LOW_REVIEW } from './reviews.ts'
@@ -354,6 +355,8 @@ export async function todayData(db: Db): Promise<TodayData> {
         href: TESTS_PAGE,
       }),
     ),
+    // Khatabook's "due" digest: one line for everyone past the day they said they'd pay, not one per customer.
+    ...lateToPay(await customersOwing(db)),
   ]
 
   const [sold, chats, customers, paid, cost, month] = await Promise.all([
@@ -487,4 +490,30 @@ async function bookingsToday(db: Db) {
     customer: r.customer ?? 'A customer',
     service: r.service,
   }))
+}
+
+/** One Today line for every customer past the day they said they'd pay, in the shop's main currency. */
+function lateToPay(owing: Awaited<ReturnType<typeof customersOwing>>): TodayItem[] {
+  const late = owing.filter((c) => c.lateDays !== null && c.lateDays > 0)
+  const currency = late[0]?.currency
+  if (!currency) return []
+  const same = late.filter((c) => c.currency === currency)
+  const names = same.slice(0, 3).map((c) => c.name)
+  return [
+    {
+      id: 'owe:late',
+      kind: 'money',
+      askKind: null,
+      title: `${same.length} ${same.length === 1 ? 'customer is' : 'customers are'} late to pay`,
+      detail: `${names.join(', ')}${same.length > names.length ? ` and ${same.length - names.length} more` : ''}`,
+      amount: Math.round(same.reduce((n, c) => n + c.owed, 0) * 100) / 100,
+      currency,
+      risk: 'medium',
+      dueAt: null,
+      since: new Date().toISOString(),
+      action: { do: 'open', href: '/money?tab=owe', label: 'See who' },
+      heldFromGroup: null,
+      href: '/money?tab=owe',
+    },
+  ]
 }

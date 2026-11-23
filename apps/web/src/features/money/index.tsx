@@ -137,7 +137,7 @@ export function Money() {
       <div className="flex flex-col gap-3 px-4 pt-5 pb-8 md:px-7">
         <ViewTabs
           label="Money"
-          className="w-fit"
+          className="w-fit max-w-full"
           value={tab}
           onChange={(t) => set({ tab: t })}
           tabs={[

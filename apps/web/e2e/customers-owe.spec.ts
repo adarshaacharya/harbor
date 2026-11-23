@@ -40,6 +40,10 @@ test('customers who owe: list, remind, draft, statement', async ({ page, context
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
     expect((await page.request.put(`/api/orders/${order.id}/pay-by`, { data: { payBy: yesterday } })).ok()).toBe(true)
 
+    // Today: one line for everyone late to pay.
+    await page.goto('/')
+    await expect(page.getByText(/customers? (is|are) late to pay/)).toBeVisible()
+
     // Money → Customers owe: they're late.
     let reminded: string[] = []
     await page.route('**/api/money/remind', async (route) => {
@@ -73,6 +77,16 @@ test('customers who owe: list, remind, draft, statement', async ({ page, context
     await expect(page.getByRole('textbox').filter({ hasText: `order #${order.number} is still due` })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('remind-draft.png') })
 
+    // Money they paid: recorded, then "Tell them" drafts a receipt (OkCredit) for the team to send.
+    await page.route('**/api/conversations/*/suggest?ask=receipt', (route) =>
+      route.fulfill({ json: { text: 'Thank you! We got NPR 100. The rest is still due.' } }),
+    )
+    await owes.getByRole('button', { name: 'Record payment' }).click()
+    await owes.getByLabel('Amount received').fill('100')
+    await owes.getByRole('button', { name: 'Record', exact: true }).click()
+    await page.getByRole('button', { name: 'Tell them' }).click()
+    await expect(page.getByRole('textbox').filter({ hasText: 'We got NPR 100' })).toBeVisible()
+
     // Statement: a link the customer can open, with what they owe.
     await owes.getByRole('button', { name: 'Statement' }).click()
     await expect(page.getByText('Statement link copied')).toBeVisible()
@@ -81,7 +95,7 @@ test('customers who owe: list, remind, draft, statement', async ({ page, context
       .then((r) => r.json())) as { url: string }
     await page.goto(new URL(url).pathname)
     await expect(page.getByText(/you owe/i)).toBeVisible()
-    await expect(page.getByText(`#${order.number}`)).toBeVisible()
+    await expect(page.getByText(`#${order.number}`).first()).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('statement.png'), fullPage: true })
 
     // The pay-by picker's quick picks.

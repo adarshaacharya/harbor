@@ -2071,6 +2071,7 @@ const readTools = {
   // Starts a report; the owner OKs its plan on Products → Trends before any search.
   researchMarket: trendsTools.researchMarketTool,
   recentMarketReports: trendsTools.recentReportsTool,
+  readMarketReport: trendsTools.readReportTool,
   checkListings,
   findConnections,
   findDeliveryArea,

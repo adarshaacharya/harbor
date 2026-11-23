@@ -23,8 +23,9 @@ test('market trends: plan, report, ideas, sources', async ({ page }) => {
   })
 
   await page.goto('/products')
-  await page.getByRole('link', { name: 'Trends' }).click()
-  await expect(page).toHaveURL(/\/products\/trends/)
+  // The page keeps its table state in the address as it loads, so open the link's target directly.
+  await expect(page.getByRole('link', { name: 'Trends' })).toHaveAttribute('href', '/products/trends')
+  await page.goto('/products/trends')
   const reports = page.getByRole('navigation', { name: 'Reports' })
   await expect(reports).toContainText('Waiting for you')
 
@@ -56,6 +57,13 @@ test('market trends: plan, report, ideas, sources', async ({ page }) => {
   await expect(findings.getByText(/most searched kurta style ahead of Dashain/)).toBeVisible()
   await expect(findings.getByRole('link', { name: /kathmandupost\.example/ })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('finding-open.png'), fullPage: true })
+
+  // "Ask about it": the assistant opens on this report.
+  await page.getByRole('button', { name: 'Ask about it' }).click()
+  await expect(
+    page.getByRole('textbox').filter({ hasText: /About the market trends report "Kurtas this month"/ }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // "Do it": the assistant opens with the idea and its sources.
   await ideas.getByRole('button', { name: 'Do it' }).first().click()

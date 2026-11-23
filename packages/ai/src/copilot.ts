@@ -148,6 +148,9 @@ export const DRAFT_ASKS = {
     'The team wants to remind this customer of what they still owe. Check their orders (check-orders) and write one ' +
     'short, kind reminder with only the facts: the amount, the orders and the day they said they would pay, plus ' +
     'their statement link (statement-link). No offers, no pressure, no fees.',
+  receipt:
+    'The team just recorded money this customer paid toward what they owe. Check their orders (check-orders) and ' +
+    'write one short thank-you that confirms what they paid and what they still owe now, if anything. Facts only.',
 } as const
 export type DraftAsk = keyof typeof DRAFT_ASKS
 

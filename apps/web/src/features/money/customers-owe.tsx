@@ -85,7 +85,7 @@ export function CustomersOwe() {
       <div className="flex flex-wrap items-center gap-2">
         <ViewTabs
           label="When"
-          className="w-fit"
+          className="w-fit max-w-full"
           value={when}
           onChange={(w) => {
             setWhen(w)

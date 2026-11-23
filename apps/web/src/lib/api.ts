@@ -1162,8 +1162,11 @@ export const testAiTool = (
   },
 ) => request<AiToolTestResult>('/ai-tools/test', { method: 'POST', body: JSON.stringify(body) })
 
-/** The AI's draft for a teammate to edit: the next reply, or what the team asked for (`remind`: what they owe). */
-export const suggestReplyFor = (conversationId: string, ask?: 'remind') =>
+/**
+ * The AI's draft for a teammate to edit: the next reply, or what the team asked for (`remind`: what they owe;
+ * `receipt`: thanks for a payment just recorded, with what's left).
+ */
+export const suggestReplyFor = (conversationId: string, ask?: 'remind' | 'receipt') =>
   request<{ text: string }>(`/conversations/${conversationId}/suggest${ask ? `?ask=${ask}` : ''}`, { method: 'POST' })
 
 export const summarizeConversation = (conversationId: string) =>

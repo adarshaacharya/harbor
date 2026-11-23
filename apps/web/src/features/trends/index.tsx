@@ -17,7 +17,9 @@ import {
   Boxes,
   Check,
   ChevronDown,
+  ChevronLeft,
   Circle,
+  MessageCircle,
   Minus,
   PackagePlus,
   PenLine,
@@ -79,8 +81,21 @@ export function Trends() {
       />
       {asking && <AskBar busy={start.isPending} onAsk={(q) => start.mutate(q)} onClose={() => setAsking(false)} />}
       <div className="flex min-h-0 flex-1">
-        <ReportList reports={reports} current={current} onSelect={select} onNew={() => setAsking(true)} />
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        {/* Phones show one at a time: the list, or the report picked from it. */}
+        <ReportList
+          reports={reports}
+          current={current}
+          onSelect={select}
+          onNew={() => setAsking(true)}
+          className={open ? 'max-md:hidden' : 'max-md:w-full max-md:border-e-0'}
+        />
+        <div className={cn('min-w-0 flex-1 overflow-y-auto', !open && 'max-md:hidden')}>
+          {open && (
+            <Button variant="ghost" size="sm" className="ms-3 mt-3 md:hidden" onClick={() => select(undefined)}>
+              <ChevronLeft data-icon="inline-start" />
+              All reports
+            </Button>
+          )}
           {current ? (
             <ReportView key={current} id={current} onRunAgain={(q) => start.mutate(q)} running={start.isPending} />
           ) : reports ? null : (
@@ -134,15 +149,17 @@ function ReportList({
   current,
   onSelect,
   onNew,
+  className,
 }: {
   reports: MarketReportRow[] | undefined
   current: string | undefined
   onSelect: (id: string) => void
   onNew: () => void
+  className?: string
 }) {
   if (!reports) return <Skeleton className="m-3 h-40 w-72" />
   return (
-    <nav aria-label="Reports" className="w-72 shrink-0 overflow-y-auto border-e max-md:hidden">
+    <nav aria-label="Reports" className={cn('w-72 shrink-0 overflow-y-auto border-e', className)}>
       {reports.length === 0 ? (
         <div className="flex flex-col items-start gap-2 p-4 text-muted-foreground">
           No reports yet. Ask what's selling in your category.
@@ -210,12 +227,26 @@ function ReportView({
             {r.costUsd > 0 && ` · $${r.costUsd.toFixed(2)}`}
           </p>
         </div>
-        {(r.status === 'ready' || r.status === 'failed' || r.status === 'declined') && (
-          <Button size="sm" variant="outline" disabled={running} onClick={() => onRunAgain(r.question)}>
-            <RotateCw data-icon="inline-start" />
-            Run again
-          </Button>
-        )}
+        <div className="flex gap-1.5">
+          {r.status === 'ready' && r.findingsList.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                openAssistant(`About the market trends report "${r.title ?? r.question}" (report ${r.id}): `)
+              }
+            >
+              <MessageCircle data-icon="inline-start" />
+              Ask about it
+            </Button>
+          )}
+          {(r.status === 'ready' || r.status === 'failed' || r.status === 'declined') && (
+            <Button size="sm" variant="outline" disabled={running} onClick={() => onRunAgain(r.question)}>
+              <RotateCw data-icon="inline-start" />
+              Run again
+            </Button>
+          )}
+        </div>
       </header>
 
       {r.status === 'waiting' && r.brief ? (
