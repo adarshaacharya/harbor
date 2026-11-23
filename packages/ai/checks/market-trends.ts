@@ -242,6 +242,12 @@ await inShop(shopId, async () => {
       report.steps.every((s) => s.status === 'done' || s.status === 'skipped'),
       JSON.stringify(report.steps),
     )
+    check(
+      'each kept quote carries the page text around it, for reading in the app',
+      report.claims.length > 0 &&
+        report.claims.every((c) => c.context?.toLowerCase().includes(c.quote.toLowerCase().slice(0, 30))),
+      JSON.stringify(report.claims.map((c) => c.context)),
+    )
     check('the read step counted the verified claims', report.steps.find((s) => s.key === 'read')?.count === 4)
   } finally {
     if (reportId) {

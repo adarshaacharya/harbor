@@ -55,8 +55,21 @@ test('market trends: plan, report, ideas, sources', async ({ page }) => {
   // A finding opens to its quotes, each with its site and date.
   await findings.getByRole('button', { name: /Chikankari kurtas are the style/ }).click()
   await expect(findings.getByText(/most searched kurta style ahead of Dashain/)).toBeVisible()
-  await expect(findings.getByRole('link', { name: /kathmandupost\.example/ })).toBeVisible()
+  await expect(findings.getByRole('button', { name: /kathmandupost\.example ·/ })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('finding-open.png'), fullPage: true })
+
+  // A site chip opens that page beside the report (Perplexity): the quote marked in the text around it.
+  await findings.getByRole('button', { name: 'kathmandupost.example' }).first().click()
+  const panel = page.getByRole('dialog')
+  await expect(panel).toContainText('New Road festive rush begins')
+  await expect(panel.locator('mark')).toContainText('sold out within a week')
+  await expect(panel.getByRole('link', { name: 'Open original' })).toHaveAttribute(
+    'href',
+    'https://kathmandupost.example/new-road-festive-rush',
+  )
+  await page.waitForTimeout(400) // the panel slides in
+  await page.screenshot({ path: test.info().outputPath('source-panel.png') })
+  await page.keyboard.press('Escape')
 
   // "Ask about it": the assistant opens on this report.
   await page.getByRole('button', { name: 'Ask about it' }).click()

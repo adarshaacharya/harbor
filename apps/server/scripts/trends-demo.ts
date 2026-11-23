@@ -49,6 +49,8 @@ await inShop(shopId, async () => {
       id: id('a'),
       text: 'Chikankari kurtas are the most searched festive style',
       quote: 'Chikankari work is the most searched kurta style ahead of Dashain this year.',
+      context:
+        'Festive shopping has started early in Kathmandu. Chikankari work is the most searched kurta style ahead of Dashain this year. Lighter fabrics are also in demand as the season stays warm.',
       url: 'https://fashion.example/dashain-2026-styles',
       domain: 'fashion.example',
       title: 'Dashain 2026: the kurta styles everyone wants',
@@ -58,6 +60,8 @@ await inShop(shopId, async () => {
       id: id('b'),
       text: 'Shops in New Road report chikankari selling out',
       quote: 'Several New Road shops told us their chikankari kurtas sold out within a week.',
+      context:
+        '… Several New Road shops told us their chikankari kurtas sold out within a week. Owners expect new stock from India by early next month …',
       url: 'https://kathmandupost.example/new-road-festive-rush',
       domain: 'kathmandupost.example',
       title: 'New Road festive rush begins',
@@ -67,6 +71,8 @@ await inShop(shopId, async () => {
       id: id('c'),
       text: 'Pastel colours lead festive sales',
       quote: 'Pastel shades such as mint and peach are outselling deep reds this season.',
+      context:
+        'Pastel shades such as mint and peach are outselling deep reds this season. Stylists say younger buyers want pieces they can wear after the festival too.',
       url: 'https://fashion.example/colour-report',
       domain: 'fashion.example',
       title: 'Colour report: festive season',
@@ -76,6 +82,8 @@ await inShop(shopId, async () => {
       id: id('d'),
       text: 'Heavy embroidered sets are slowing down',
       quote: 'Heavily embroidered three-piece sets are moving slower than last year.',
+      context:
+        '… Heavily embroidered three-piece sets are moving slower than last year, as shoppers choose simpler kurtas they can mix and match …',
       url: 'https://retailnepal.example/festive-outlook',
       domain: 'retailnepal.example',
       title: 'Festive retail outlook',

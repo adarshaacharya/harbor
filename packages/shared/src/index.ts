@@ -5668,6 +5668,8 @@ export type MarketClaim = {
   domain: string
   title: string
   publishedAt: string | null
+  /** The text around the quote on the page, as read, so it can be shown in place without leaving the app. */
+  context?: string | null
 }
 
 /** Evidence from the shop's own data, counted by code (never by the AI). */

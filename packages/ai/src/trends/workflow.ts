@@ -247,6 +247,15 @@ const extracted = z.object({
 
 const squash = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim()
 
+/** About two sentences either side of the quote, from the page's text (same spacing and quote marks as `squash`). */
+function around(flat: string, quote: string) {
+  const at = flat.toLowerCase().indexOf(quote)
+  if (at < 0) return null
+  const from = Math.max(0, flat.lastIndexOf(' ', at - 280) + 1)
+  const to = flat.indexOf(' ', at + quote.length + 280)
+  return `${from > 0 ? '… ' : ''}${flat.slice(from, to < 0 ? undefined : to).trim()}${to < 0 ? '' : ' …'}`
+}
+
 const readStep = createStep({
   id: 'read',
   inputSchema: page,
@@ -266,6 +275,7 @@ const readStep = createStep({
         tracingContext,
       ).catch(() => ({ claims: [] }))
       const text = squash(read.text)
+      const flat = read.text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ')
       // A quote the page doesn't hold is the model's own words: dropped, so every claim can be checked by a click.
       out.claims = got.claims
         .filter((c) => text.includes(squash(c.quote)))
@@ -277,6 +287,7 @@ const readStep = createStep({
           domain: domainOf(inputData.url),
           title: read.title || inputData.title,
           publishedAt: read.publishedAt,
+          context: around(flat, squash(c.quote)),
         }))
       return out
     }),

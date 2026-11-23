@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronLeft,
   Circle,
+  ExternalLink,
   MessageCircle,
   Minus,
   PackagePlus,
@@ -36,6 +37,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { openAssistant } from '@/features/assistant/open'
@@ -368,6 +370,7 @@ function Progress({ steps }: { steps: MarketStep[] }) {
 }
 
 function Ready({ report: r }: { report: MarketReport }) {
+  const [source, setSource] = useState<string | null>(null)
   const open = r.ideas.filter((i) => i.status !== 'dismissed')
   const archived = r.ideas.filter((i) => i.status === 'dismissed')
   if (r.findingsList.length === 0)
@@ -394,12 +397,13 @@ function Ready({ report: r }: { report: MarketReport }) {
         <h3 className="font-semibold">What we found</h3>
         <ul className="divide-y overflow-hidden rounded-[10px] border">
           {r.findingsList.map((f) => (
-            <FindingRow key={f.title} finding={f} report={r} />
+            <FindingRow key={f.title} finding={f} report={r} onSource={setSource} />
           ))}
         </ul>
       </section>
-      {r.claims.length > 0 && <Sources claims={r.claims} />}
+      {r.claims.length > 0 && <Sources claims={r.claims} onSource={setSource} />}
       {archived.length > 0 && <Archived report={r} ideas={archived} />}
+      <SourcePanel claims={r.claims.filter((c) => c.url === source)} onClose={() => setSource(null)} />
     </>
   )
 }
@@ -492,7 +496,15 @@ const STANCE: Record<MarketFinding['stance'], string> = {
 }
 
 /** One finding (Google Trends' row, WGSN's stance): direction, what to do, and its evidence as site chips. */
-function FindingRow({ finding: f, report: r }: { finding: MarketFinding; report: MarketReport }) {
+function FindingRow({
+  finding: f,
+  report: r,
+  onSource,
+}: {
+  finding: MarketFinding
+  report: MarketReport
+  onSource: (url: string) => void
+}) {
   const [open, setOpen] = useState(false)
   const cited = f.claimIds.flatMap((id) => r.claims.find((c) => c.id === id) ?? [])
   const mine = f.ownIds.flatMap((id) => r.own.find((o) => o.id === id) ?? [])
@@ -524,31 +536,35 @@ function FindingRow({ finding: f, report: r }: { finding: MarketFinding; report:
                 · <span>{f.seasonal}</span>
               </>
             )}
-            {sites.slice(0, 2).map((d) => (
-              <Chip key={d}>{d}</Chip>
-            ))}
-            {sites.length > 2 && <Chip>+{sites.length - 2}</Chip>}
-            {mine.length > 0 && <Chip>Your shop · {mine.length}</Chip>}
           </span>
         </span>
         <ChevronDown
           className={cn('mt-1 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
         />
       </button>
+      {/* Perplexity's site chips: each opens that page's quotes beside the report. */}
+      <div className="-mt-1.5 flex flex-wrap items-center gap-1.5 px-3.5 pb-3 ps-[calc(0.875rem+76px)]">
+        {sites.slice(0, 3).map((d) => (
+          <Chip key={d} onClick={() => onSource(cited.find((c) => c.domain === d)?.url ?? '')}>
+            {d}
+          </Chip>
+        ))}
+        {sites.length > 3 && <Chip onClick={() => setOpen(true)}>+{sites.length - 3}</Chip>}
+        {mine.length > 0 && <Chip onClick={() => setOpen(true)}>Your shop · {mine.length}</Chip>}
+      </div>
       {open && (
         <div className="flex flex-col gap-2 px-3.5 pb-3 ps-[calc(0.875rem+76px)]">
           {cited.map((c) => (
             <blockquote key={c.id} className="flex flex-col gap-0.5 border-s-2 ps-3">
               <span>“{c.quote}”</span>
-              <a
-                href={c.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-muted-foreground hover:underline"
+              <button
+                type="button"
+                onClick={() => onSource(c.url)}
+                className="self-start text-xs text-muted-foreground hover:underline"
               >
                 {c.domain}
                 {c.publishedAt && ` · ${format(new Date(c.publishedAt), 'd MMM yyyy')}`}
-              </a>
+              </button>
             </blockquote>
           ))}
           {mine.map((o) => (
@@ -563,13 +579,18 @@ function FindingRow({ finding: f, report: r }: { finding: MarketFinding; report:
   )
 }
 
-const Chip = ({ children }: { children: ReactNode }) => (
-  <span className="inline-flex items-center rounded-full border bg-background px-1.75 py-px text-[11px] text-muted-foreground">
-    {children}
-  </span>
-)
+const chipClass =
+  'inline-flex items-center rounded-full border bg-background px-1.75 py-px text-[11px] text-muted-foreground'
+const Chip = ({ children, onClick }: { children: ReactNode; onClick?: () => void }) =>
+  onClick ? (
+    <button type="button" onClick={onClick} className={cn(chipClass, 'hover:bg-accent hover:text-foreground')}>
+      {children}
+    </button>
+  ) : (
+    <span className={chipClass}>{children}</span>
+  )
 
-function Sources({ claims }: { claims: MarketClaim[] }) {
+function Sources({ claims, onSource }: { claims: MarketClaim[]; onSource: (url: string) => void }) {
   const [open, setOpen] = useState(false)
   const pages = [...new Map(claims.map((c) => [c.url, c])).values()]
   return (
@@ -586,9 +607,9 @@ function Sources({ claims }: { claims: MarketClaim[] }) {
         <ol className="flex list-decimal flex-col gap-1 ps-5 text-muted-foreground">
           {pages.map((c) => (
             <li key={c.url}>
-              <a href={c.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              <button type="button" onClick={() => onSource(c.url)} className="text-start hover:underline">
                 {c.domain} · {c.title}
-              </a>
+              </button>
               {c.publishedAt && ` · ${formatDistanceToNowStrict(new Date(c.publishedAt), { addSuffix: true })}`}
             </li>
           ))}
@@ -623,5 +644,68 @@ function Archived({ report: r, ideas }: { report: MarketReport; ideas: MarketIde
           </div>
         ))}
     </section>
+  )
+}
+
+/**
+ * One source beside the report (Perplexity's source panel): the page's quotes in place, highlighted in the text we
+ * read around them, with the site and date. "Open original" is the only way out; most sites won't show inside
+ * another app, so the panel shows what the AI read.
+ */
+function SourcePanel({ claims, onClose }: { claims: MarketClaim[]; onClose: () => void }) {
+  const page = claims[0]
+  return (
+    <Sheet open={Boolean(page)} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        {page && (
+          <>
+            <SheetHeader className="border-b px-4 py-3.5">
+              <SheetTitle className="leading-snug">{page.title || page.domain}</SheetTitle>
+              <SheetDescription>
+                {page.domain}
+                {page.publishedAt && ` · ${format(new Date(page.publishedAt), 'd MMM yyyy')}`}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 text-[13px] leading-relaxed">
+              {claims.map((c) => (
+                <section key={c.id} aria-label={c.text} className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">{c.text}</span>
+                  <p className="text-foreground">
+                    <Highlighted text={c.context ?? c.quote} quote={c.quote} />
+                  </p>
+                </section>
+              ))}
+            </div>
+            <div className="border-t p-3">
+              <Button variant="outline" size="sm" asChild>
+                <a href={page.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink data-icon="inline-start" />
+                  Open original
+                </a>
+              </Button>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+/** The text with the quote marked, matched without caring about case, spaces or curly quotes. */
+function Highlighted({ text, quote }: { text: string; quote: string }) {
+  const norm = (s: string) =>
+    s
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201c\u201d]/g, '"')
+      .toLowerCase()
+  const at = norm(text).indexOf(norm(quote).replace(/\s+/g, ' ').trim())
+  if (at < 0) return <mark className="rounded bg-warning/20 px-0.5 text-foreground">{quote}</mark>
+  const end = at + quote.replace(/\s+/g, ' ').trim().length
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="rounded bg-warning/20 px-0.5 text-foreground">{text.slice(at, end)}</mark>
+      {text.slice(end)}
+    </>
   )
 }
