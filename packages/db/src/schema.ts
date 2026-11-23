@@ -488,6 +488,8 @@ export const productVariants = pgTable(
     price: numeric('price', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     /** What the shop paid for it. Never shown to customers or the customer AI; sets the bargaining floor. */
     costPrice: numeric('cost_price', { precision: 12, scale: 2, mode: 'number' }),
+    /** The price before a sale ("was"), shown struck through; null when it isn't on sale. Above `price` when set. */
+    compareAtPrice: numeric('compare_at_price', { precision: 12, scale: 2, mode: 'number' }),
     stock: integer('stock').notNull().default(0),
     /** The variant's key in the product's catalogue source (its SKU, or its label in lower case). */
     externalId: text('external_id'),

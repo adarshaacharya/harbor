@@ -176,7 +176,7 @@ function summary(p: ProductItem) {
 }
 
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_90px_auto_28px] items-center gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_auto_28px]'
+  'grid grid-cols-[minmax(0,1fr)_90px_auto_28px] items-center gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_90px_110px_auto_28px]'
 
 /** Every variant, edited in place: changes save when you leave a field. */
 function VariantsEditor({ product }: { product: ProductItem }) {
@@ -220,6 +220,9 @@ function VariantsEditor({ product }: { product: ProductItem }) {
         <div className={`${GRID} h-8 border-b bg-sidebar px-2.5 text-xs text-muted-foreground`}>
           <span>Name</span>
           <span className="max-sm:hidden">SKU</span>
+          <span className="max-sm:hidden" title="The price before a sale, shown struck through">
+            Was
+          </span>
           <span>Price</span>
           <span>Stock</span>
           <span />
@@ -249,6 +252,7 @@ function VariantsEditor({ product }: { product: ProductItem }) {
               onChange={(e) => setSku(e.target.value.toUpperCase())}
               className="h-8 font-mono text-xs max-sm:hidden"
             />
+            <span className="max-sm:hidden" />
             <Input
               aria-label="New variant price"
               inputMode="decimal"
@@ -287,7 +291,8 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['products'] })
   const save = useMutation({
-    mutationFn: (body: { label?: string; sku?: string; price?: number }) => updateVariant(product.id, variant.id, body),
+    mutationFn: (body: { label?: string; sku?: string; price?: number; compareAtPrice?: number | null }) =>
+      updateVariant(product.id, variant.id, body),
     onSuccess: (saved) => {
       savedToast(queryClient, 'Saved', saved.changeId)
       refresh()
@@ -300,19 +305,33 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
     onError: (err) => toast.error(err.message),
   })
 
-  const field = (key: 'label' | 'sku' | 'price', initial: string, extra: { className?: string; numeric?: boolean }) => (
+  const field = (
+    key: 'label' | 'sku' | 'price' | 'compareAtPrice',
+    initial: string,
+    extra: { className?: string; numeric?: boolean; placeholder?: string },
+  ) => (
     <Input
       // Keyed by its value, so an Undo (or a change from Ask) shows here.
       key={initial}
-      aria-label={`${variant.label} ${key}`}
+      aria-label={`${variant.label} ${key === 'compareAtPrice' ? 'was price' : key}`}
       defaultValue={initial}
+      placeholder={extra.placeholder}
       disabled={!canEdit}
       inputMode={extra.numeric ? 'decimal' : undefined}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       onBlur={(e) => {
         const value = e.target.value.trim()
         if (value === initial) return
-        if (key === 'price') {
+        if (key === 'compareAtPrice') {
+          const n = Number(value)
+          // Empty takes it off sale; a "was" at or under the price means nothing.
+          if (value && (!Number.isFinite(n) || n <= variant.price)) {
+            e.target.value = initial
+            toast.error('Put a price above the current one, or leave it empty')
+            return
+          }
+          save.mutate({ compareAtPrice: value ? n : null })
+        } else if (key === 'price') {
           const n = Number(value)
           if (!Number.isFinite(n) || n < 0) {
             e.target.value = initial
@@ -338,6 +357,16 @@ function VariantEditRow({ product, variant, canEdit }: { product: ProductItem; v
         {field('label', variant.label, {})}
       </span>
       <span className="max-sm:hidden">{field('sku', variant.sku ?? '', { className: 'font-mono text-xs' })}</span>
+      <span className="max-sm:hidden">
+        {field('compareAtPrice', variant.compareAtPrice == null ? '' : String(variant.compareAtPrice), {
+          className:
+            variant.compareAtPrice == null
+              ? 'text-end tabular-nums'
+              : 'text-end tabular-nums text-muted-foreground line-through',
+          numeric: true,
+          placeholder: '—',
+        })}
+      </span>
       {field('price', String(variant.price), { className: 'text-end tabular-nums', numeric: true })}
       <StockStepper product={product} variant={variant} />
       <Button

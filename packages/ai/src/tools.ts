@@ -266,6 +266,8 @@ export const searchProductsTool = createTool({
           variantId: v.id,
           label: v.label,
           price: v.price,
+          // On sale: the price it was before, which the AI may mention ("was 1,200, now 900").
+          ...(v.compareAtPrice ? { wasPrice: v.compareAtPrice } : {}),
           // A service has no stock to run out of.
           inStock: Boolean(p.durationMinutes) || v.stock > 0,
           stock: v.stock,

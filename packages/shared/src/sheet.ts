@@ -77,7 +77,15 @@ export type SheetProduct = {
   pageUrl?: string
   /** What the store calls its options, in label order ("Colour", "Size"). */
   optionNames?: string[]
-  variants: { externalId?: string; label: string; price: number; stock: number; sku?: string }[]
+  variants: {
+    externalId?: string
+    label: string
+    price: number
+    stock: number
+    sku?: string
+    /** The price before a sale, when the store marks it on sale. */
+    compareAtPrice?: number
+  }[]
 }
 
 export type SheetResult = {

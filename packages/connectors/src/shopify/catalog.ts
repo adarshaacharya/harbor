@@ -6,6 +6,7 @@ type Variant = {
   id: string
   title: string
   price: string
+  compareAtPrice: string | null
   sku: string | null
   inventoryQuantity: number | null
   inventoryPolicy: 'DENY' | 'CONTINUE'
@@ -28,7 +29,7 @@ const PRODUCT_FIELDS = `
   id title status description productType onlineStoreUrl
   images(first: 3) { nodes { url } }
   variants(first: 100) {
-    nodes { id title price sku inventoryQuantity inventoryPolicy inventoryItem { tracked } selectedOptions { name value } }
+    nodes { id title price compareAtPrice sku inventoryQuantity inventoryPolicy inventoryItem { tracked } selectedOptions { name value } }
   }`
 
 /** "gid://shopify/Product/123" → "123", the id kept on our side. */
@@ -52,6 +53,7 @@ export function shopifyItem(p: Product, problems: string[]): SheetProduct | null
         externalId: shopifyId(v.id),
         label: label.slice(0, 80),
         price,
+        ...(Number(v.compareAtPrice) > price ? { compareAtPrice: Number(v.compareAtPrice) } : {}),
         stock: stockOf(v),
         ...(v.sku ? { sku: v.sku.slice(0, 80) } : {}),
       },

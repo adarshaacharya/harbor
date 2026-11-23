@@ -37,7 +37,16 @@ export type CatalogProduct = {
   pageUrl: string | null
   /** Who the shop buys it from. */
   supplierId: string | null
-  variants: { id: string; label: string; sku: string | null; price: number; stock: number; image: string | null }[]
+  variants: {
+    id: string
+    label: string
+    sku: string | null
+    price: number
+    /** The price before a sale ("was"); null when not on sale. */
+    compareAtPrice: number | null
+    stock: number
+    image: string | null
+  }[]
   synced: boolean
 }
 
@@ -73,7 +82,15 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     synced: p.sourceId !== null,
     variants: variants
       .filter((v) => v.productId === p.id)
-      .map((v) => ({ id: v.id, label: v.label, sku: v.sku, price: v.price, stock: v.stock, image: v.image })),
+      .map((v) => ({
+        id: v.id,
+        label: v.label,
+        sku: v.sku,
+        price: v.price,
+        compareAtPrice: v.compareAtPrice,
+        stock: v.stock,
+        image: v.image,
+      })),
   }))
 }
 

@@ -54,7 +54,10 @@ const priceText = (p: CatalogProduct) => {
   const prices = p.variants.map((v) => v.price)
   const low = Math.min(...prices)
   const high = Math.max(...prices)
-  return low === high ? formatMoney(low, p.currency) : `From ${formatMoney(low, p.currency)}`
+  // On sale: the cheapest option's "was" price, struck through beside it.
+  const was = p.variants.find((v) => v.price === low)?.compareAtPrice
+  const now = low === high ? formatMoney(low, p.currency) : `From ${formatMoney(low, p.currency)}`
+  return was ? html`${now} <s class="was">${formatMoney(was, p.currency)}</s>` : now
 }
 
 /** "★ 4.6 (12)": a product's stars from reviews customers gave in chat. */
@@ -233,6 +236,7 @@ function layout(
           .sale .item img { width:120px; height:120px; object-fit:cover; background:#f2f2f0; display:block; }
           .sale .item .tx { padding:10px 12px 12px 0; display:grid; gap:6px; align-content:start; }
           .sale .item .btn { padding:9px 12px; }
+          .was { color:var(--muted); font-weight:400; margin-left:4px; }
           .stars { font-size:13px; font-variant-numeric:tabular-nums; }
           .reviews { display:grid; gap:10px; max-width:640px; margin:28px 0 0; }
           .reviews h2 { font-size:16px; margin:0; }
@@ -400,7 +404,7 @@ export function shopPageRoutes({ db }: { db: Db }) {
                     ${p.variants.map(
                       (v) =>
                         html`<li class="${v.stock > 0 ? '' : 'sold'}">
-                          ${v.label}${p.variants.some((o) => o.price !== v.price) ? ` · ${formatMoney(v.price, p.currency)}` : ''}
+                          ${v.label}${p.variants.some((o) => o.price !== v.price) ? ` · ${formatMoney(v.price, p.currency)}` : ''}${v.compareAtPrice ? html` <s class="was">${formatMoney(v.compareAtPrice, p.currency)}</s>` : ''}
                         </li>`,
                     )}
                   </ul>`
@@ -553,6 +557,7 @@ export function shopPageRoutes({ db }: { db: Db }) {
         'image_link',
         'availability',
         'price',
+        'sale_price',
         'brand',
         'identifier_exists',
       ]
@@ -566,7 +571,9 @@ export function shopPageRoutes({ db }: { db: Db }) {
             productUrl(slug, p.id),
             p.images[0] ? imageUrl(p.images[0]) : '',
             v.stock > 0 ? 'in_stock' : 'out_of_stock',
-            `${v.price.toFixed(2)} ${p.currency}`,
+            // On sale, Google wants the full price as price and what it sells for now as sale_price.
+            `${(v.compareAtPrice ?? v.price).toFixed(2)} ${p.currency}`,
+            v.compareAtPrice ? `${v.price.toFixed(2)} ${p.currency}` : '',
             shop.settings.name,
             'no',
           ]

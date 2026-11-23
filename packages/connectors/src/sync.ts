@@ -215,7 +215,14 @@ async function applyItems(
           continue
         }
         seen.add(key)
-        const row = { label: v.label, sku: v.sku ?? null, price: v.price, stock: v.stock, externalId: key }
+        const row = {
+          label: v.label,
+          sku: v.sku ?? null,
+          price: v.price,
+          compareAtPrice: v.compareAtPrice && v.compareAtPrice > v.price ? v.compareAtPrice : null,
+          stock: v.stock,
+          externalId: key,
+        }
         const loose = byLooseKey.get(variantKey(v))
         const known = byVariant.get(key) ?? (loose && !kept.has(loose.id) ? loose : undefined)
         if (known) {

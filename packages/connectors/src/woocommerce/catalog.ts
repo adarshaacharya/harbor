@@ -59,6 +59,11 @@ export async function wooCurrency(store: WooStore) {
 }
 
 const priceOf = (p: { price: string; regular_price: string }) => Number(p.price || p.regular_price)
+/** WooCommerce's regular price while a sale price applies: the "was" price. */
+const wasOf = (p: { price: string; regular_price: string }) => {
+  const was = Number(p.regular_price)
+  return Number.isFinite(was) && was > priceOf(p) ? { compareAtPrice: was } : {}
+}
 function stockOf(p: { manage_stock: boolean | 'parent'; stock_quantity: number | null; stock_status: string }) {
   if (p.manage_stock === true && p.stock_quantity != null) return Math.max(0, p.stock_quantity)
   return p.stock_status === 'instock' || p.stock_status === 'onbackorder' ? UNTRACKED_IN_STOCK : 0
@@ -99,6 +104,7 @@ async function toItem(store: WooStore, p: WooProduct, problems: string[]): Promi
           externalId: String(v.id),
           label: (v.attributes.map(optionLabel).join(' / ') || 'Default').slice(0, 80),
           price,
+          ...wasOf(v),
           stock: stockOf(
             v.manage_stock === 'parent' ? { ...v, manage_stock: p.manage_stock, stock_quantity: p.stock_quantity } : v,
           ),
@@ -125,6 +131,7 @@ async function toItem(store: WooStore, p: WooProduct, problems: string[]): Promi
           externalId: String(p.id),
           label: 'Default',
           price,
+          ...wasOf(p),
           stock: stockOf(p),
           ...(p.sku ? { sku: p.sku.slice(0, 80) } : {}),
         },

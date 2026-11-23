@@ -706,6 +706,8 @@ export const updateVariantBody = z.object({
   label: z.string().trim().min(1).max(80).optional(),
   sku: z.string().trim().max(80).optional(),
   price: z.number().nonnegative().max(9_999_999_999).optional(),
+  /** The price before a sale, shown struck through; null takes it off sale. */
+  compareAtPrice: z.number().positive().max(9_999_999_999).nullable().optional(),
   stock: z.number().int().min(0).optional(),
 })
 export type UpdateVariantBody = z.infer<typeof updateVariantBody>
@@ -727,7 +729,16 @@ export type ProductItem = {
   active: boolean
   images: string[]
   /** `image`: which of the product's photos shows this option, if the owner picked one. */
-  variants: { id: string; label: string; sku: string | null; price: number; stock: number; image: string | null }[]
+  variants: {
+    id: string
+    label: string
+    sku: string | null
+    price: number
+    /** The price before a sale ("was"); null when not on sale. */
+    compareAtPrice: number | null
+    stock: number
+    image: string | null
+  }[]
   /** Comes from the shop's sheet: only its photos, on/off and supplier can change here. */
   synced: boolean
   /** Who the shop buys it from. */

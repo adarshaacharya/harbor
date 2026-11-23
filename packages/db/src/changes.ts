@@ -11,7 +11,13 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 /** How long changes can be undone. */
 export const KEEP_CHANGES_DAYS = 7
 
-type VariantSet = Partial<{ price: number; stock: number; label: string; sku: string | null }>
+type VariantSet = Partial<{
+  price: number
+  compareAtPrice: number | null
+  stock: number
+  label: string
+  sku: string | null
+}>
 type ProductSet = Partial<{
   name: string
   description: string | null
@@ -53,6 +59,8 @@ const SHOP_PAGE_FIELDS: Record<keyof ShopPage, string> = {
 /** A value as the owner reads it. */
 function show(kind: Change['kind'], field: string, value: unknown, currency = ''): string {
   if (kind === 'variant' && field === 'price') return formatMoney(Number(value), currency)
+  if (kind === 'variant' && field === 'compareAtPrice')
+    return value == null ? 'Not on sale' : formatMoney(Number(value), currency)
   if (kind === 'product' && field === 'active') return value ? 'On' : 'Off'
   if (kind === 'product' && field === 'durationMinutes') return value ? `${value} min` : 'Not bookable'
   if (kind === 'shop_page' && field === 'enabled') return value ? 'On' : 'Off'
@@ -67,6 +75,7 @@ function show(kind: Change['kind'], field: string, value: unknown, currency = ''
 
 const FIELD_NAMES: Record<string, string> = {
   price: 'Price',
+  compareAtPrice: 'Was',
   stock: 'Stock',
   label: 'Option',
   sku: 'SKU',
