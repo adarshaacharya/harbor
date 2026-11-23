@@ -1,10 +1,19 @@
-import { type AgentId, type Playbook, type PlaybookBody, playbookBody, SKILL_CHECK_ACTIONS } from '@omni/shared'
+import {
+  type AgentId,
+  brokenBy,
+  type Playbook,
+  type PlaybookBody,
+  playbookBody,
+  SKILL_CHECK_ACTIONS,
+  type TestChatRunSummary,
+  testsForSkill,
+} from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Link2, MoreHorizontal, Pencil, Plus, Trash2, Unlink, Workflow } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
@@ -23,13 +32,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
-import { deletePlaybook, playbooksQuery, savePlaybook, testChatsQuery } from '@/lib/api'
+import {
+  checkSkill,
+  deletePlaybook,
+  playbooksQuery,
+  savePlaybook,
+  testChatsQuery,
+  testsAfterEditsQuery,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
 import { SkillHistory } from './history'
-import { SkillTestDialog, type SkillToCheck } from './test-check'
+import { BrokenTests } from './test-check'
 
 /** Starting points; the owner edits names to match their own team. */
 const EXAMPLES: Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'>[] = [
@@ -413,29 +429,27 @@ export function PlaybookDialog({
   agent?: AgentId
   onClose: () => void
 }) {
-  const { data: tests = [] } = useQuery(testChatsQuery)
-  const [toCheck, setToCheck] = useState<SkillToCheck | null>(null)
   return (
-    <>
-      <Dialog open={value !== null} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="sm:max-w-lg">
-          {value !== null && (
-            <PlaybookForm
-              key={typeof value === 'string' ? 'new' : 'id' in value ? value.id : value.name}
-              value={value}
-              agent={agent}
-              onDone={onClose}
-              // Its words changed and the shop has tests: offer to check them (asked, never automatic).
-              onReworded={(saved) =>
-                tests.length && setToCheck({ id: saved.id, name: saved.name, tests: tests.length })
-              }
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-      <SkillTestDialog skill={toCheck} onClose={() => setToCheck(null)} />
-    </>
+    <Dialog open={value !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        {value !== null && (
+          <PlaybookForm
+            key={typeof value === 'string' ? 'new' : 'id' in value ? value.id : value.name}
+            value={value}
+            agent={agent}
+            onDone={onClose}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   )
+}
+
+/** What a run of some of the shop's tests costs, from the last run of all of them. */
+function costOf(tests: number, all: number, allCost: number | null | undefined) {
+  if (allCost == null || !all) return null
+  const usd = (allCost * tests) / all
+  return usd < 0.01 ? 'under $0.01' : `about $${usd.toFixed(2)}`
 }
 
 // The server's rules; enabled is kept as it is.
@@ -445,51 +459,78 @@ function PlaybookForm({
   value,
   agent,
   onDone,
-  onReworded,
 }: {
   value: Exclude<Editing, null>
   agent?: AgentId
   onDone: () => void
-  /** Saved with new words (name, when, steps): what the AI follows changed. */
-  onReworded: (saved: Playbook) => void
 }) {
   const queryClient = useQueryClient()
   const { agents: allAgents, nameOf } = useAgents()
+  const { data: allTests = [] } = useQuery(testChatsQuery)
+  const { data: testRuns } = useQuery(testsAfterEditsQuery)
   const existing = typeof value === 'object' && 'id' in value ? value : undefined
   const [agents, setAgents] = useState<AgentId[]>(existing?.agents ?? [agent ?? 'sales'])
   const [checks, setChecks] = useState<DraftCheck[]>(toDraft(existing?.checks ?? []))
+  // New words that broke tests: shown before anything is saved.
+  const [broke, setBroke] = useState<{ body: PlaybookBody; run: TestChatRunSummary } | null>(null)
+  const skipCheck = useRef(false)
   // Opened from one agent's page: the other agents this skill reaches.
   const shared = agent && existing ? existing.agents.filter((a) => a !== agent) : []
   const start = typeof value === 'object' ? value : { name: '', trigger: '', instructions: '' }
   const save = useMutation({
-    mutationFn: (body: PlaybookBody) => savePlaybook(body, existing?.id),
-    onSuccess: (saved, body) => {
-      toast.success(existing ? 'Skill saved' : 'Skill added. The AI uses it from the next message.')
+    mutationFn: ({ body }: { body: PlaybookBody; note?: string }) => savePlaybook(body, existing?.id),
+    onSuccess: (_saved, { note }) => {
+      toast.success(note ?? (existing ? 'Skill saved' : 'Skill added. The AI uses it from the next message.'))
       void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
       onDone()
-      const reworded =
-        !existing ||
-        body.name !== existing.name ||
-        body.trigger !== existing.trigger ||
-        body.instructions !== existing.instructions
-      if (reworded) onReworded(saved)
     },
   })
+  const check = useMutation({ mutationFn: checkSkill })
+  const enabled = existing?.enabled ?? true
+  const tests = testsForSkill(allTests, agents)
+  /** New words (name, when, steps), or a new skill: what the AI follows changes. */
+  const reworded = (w: { name: string; trigger: string; instructions: string }) =>
+    !existing ||
+    w.name.trim() !== existing.name ||
+    w.trigger.trim() !== existing.trigger ||
+    w.instructions.trim() !== existing.instructions
   const form = useAppForm({
     defaultValues: { name: start.name, trigger: start.trigger, instructions: start.instructions },
     validators: { onChange: playbookForm },
-    onSubmit: ({ value }) =>
-      save.mutateAsync({
+    onSubmit: async ({ value }) => {
+      const body = {
         name: value.name.trim(),
         trigger: value.trigger.trim(),
         instructions: value.instructions.trim(),
-        enabled: existing?.enabled ?? true,
+        enabled,
         agents,
         checks: fromDraft(checks),
-      }),
+      }
+      const skip = skipCheck.current
+      skipCheck.current = false
+      // Checked before it goes live, when what the AI follows changes and tests can show it.
+      if (skip || !reworded(body) || !enabled || !tests.length) return save.mutateAsync({ body })
+      const run = await check.mutateAsync({ id: existing?.id, ...body })
+      if (brokenBy(run).length) return setBroke({ body, run })
+      return save.mutateAsync({
+        body,
+        note: `${existing ? 'Saved' : 'Added'}. ${run.passed} of ${run.total} tests pass.`,
+      })
+    },
   })
   const words = useStore(form.store, (s) => s.values)
+  const checking = enabled && tests.length > 0
+  const cost = costOf(tests.length, allTests.length, testRuns?.costUsd)
 
+  if (broke)
+    return (
+      <BrokenTests
+        run={broke.run}
+        saving={save.isPending}
+        onSave={() => save.mutate({ body: broke.body })}
+        onBack={() => setBroke(null)}
+      />
+    )
   return (
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
@@ -540,11 +581,31 @@ function PlaybookForm({
         {/* Checked before the sales agent's actions, so only offered when it uses the skill. */}
         {agents.includes('sales') && <SkillChecks value={checks} onChange={setChecks} skill={words} />}
         {existing && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
-        <form.FormError error={save.error} />
+        <form.FormError error={save.error ?? check.error} />
+        {checking && reworded(words) && (
+          <p className="text-xs text-muted-foreground">
+            {check.isPending
+              ? `Checking with ${tests.length} ${tests.length === 1 ? 'test' : 'tests'}…`
+              : `Checked with ${tests.length} ${tests.length === 1 ? 'test' : 'tests'} before saving${cost ? ` (${cost})` : ''}.`}
+          </p>
+        )}
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel
           </Button>
+          {checking && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!reworded(words) || check.isPending || save.isPending}
+              onClick={() => {
+                skipCheck.current = true
+                void form.handleSubmit()
+              }}
+            >
+              Save without checking
+            </Button>
+          )}
           <form.SubmitButton>{existing ? 'Save' : 'Add skill'}</form.SubmitButton>
         </DialogFooter>
       </form>

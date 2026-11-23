@@ -2169,6 +2169,11 @@ export const testChatRuns = pgTable(
     reply: text('reply').notNull().default(''),
     /** What ran it: the weekly run, the owner's Run, a check after a skill edit, or the rerun after any edit. */
     source: text('source').$type<'weekly' | 'manual' | 'skill' | 'edit'>().notNull(),
+    /**
+     * Runs it took to settle, since a reply can fail by chance: a failure is tried again and fails the test only
+     * when it fails twice. 1 = passed first time; 2 = failed twice; 3 = a failure and a pass, the third try decided.
+     */
+    tries: integer('tries').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('test_chat_runs_test_idx').on(t.testId, t.createdAt)],

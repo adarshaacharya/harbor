@@ -3231,6 +3231,12 @@ export type PlaybookBody = z.infer<typeof playbookBody>
 export const suggestChecksBody = playbookBody.pick({ name: true, trigger: true, instructions: true })
 export type SuggestChecksBody = z.infer<typeof suggestChecksBody>
 
+/** A skill's new words, checked against the shop's tests before they're saved; `id` when editing one. */
+export const skillCheckBody = playbookBody
+  .pick({ name: true, trigger: true, instructions: true, agents: true })
+  .extend({ id: z.string().uuid().optional() })
+export type SkillCheckBody = z.input<typeof skillCheckBody>
+
 /** One saved version of a skill, newest first; `runs` is how often the AI followed it while it was current. */
 export type PlaybookVersion = {
   id: string
@@ -4495,7 +4501,7 @@ export type TestChat = {
   conversationId: string | null
   createdAt: string
   /** The latest run, and the one before it, to show what changed. */
-  last: { passed: boolean; reply: string; at: string } | null
+  last: { passed: boolean; tries: number; reply: string; at: string } | null
   previous: { passed: boolean } | null
 }
 
@@ -4516,11 +4522,29 @@ export const updateTestChatBody = z.object({
 export type TestChatRunSummary = {
   total: number
   passed: number
-  results: { testId: string; name: string; passed: boolean; was: boolean | null; reply: string }[]
+  results: { testId: string; name: string; passed: boolean; tries: number; was: boolean | null; reply: string }[]
 }
 
-/** The shop's tests run after a skill edit, and the version before the edit to go back to (none for a new skill). */
-export type SkillTestCheck = TestChatRunSummary & { undoVersionId: string | null }
+/**
+ * The tests a skill can change: every customer test when the sales agent uses it (the shop's own customer agents
+ * load the sales agent's skills too), else the tests of the agents that use it. None for an Operations-only skill.
+ */
+export function testsForSkill<T extends { agentKey: string | null }>(tests: T[], agents: string[]) {
+  return agents.includes('sales') ? tests : tests.filter((t) => t.agentKey !== null && agents.includes(t.agentKey))
+}
+
+/** Tests a change broke: they passed last time and fail now. One that never passed isn't the change's doing. */
+export const brokenBy = (run: TestChatRunSummary) => run.results.filter((r) => !r.passed && r.was === true)
+
+/**
+ * How a test's result settled, when it took more than one try (see `tries` on test runs): "Passed 2 of 3" for a pass
+ * that also failed once, "Failed 2 of 3" or "Failed twice" for a failure. Null for a first-try pass.
+ */
+export function triesNote({ passed, tries }: { passed: boolean; tries: number }) {
+  if (tries <= 1) return null
+  if (passed) return 'Passed 2 of 3'
+  return tries === 3 ? 'Failed 2 of 3' : 'Failed twice'
+}
 
 /**
  * "Try it" on a suggestion: each chat it came from replayed with the change, the customer's message, what the AI said

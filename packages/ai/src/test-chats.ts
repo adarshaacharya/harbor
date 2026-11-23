@@ -19,6 +19,7 @@ import {
   type TestChat,
   type TestChatRunSummary,
   type TestChatTurn,
+  testsForSkill,
 } from '@omni/shared'
 import { helper } from './copilot.ts'
 import { judge } from './guardrails/second-opinion.ts'
@@ -162,8 +163,29 @@ export async function simulateChat(start: TestChatTurn[], persona: string, expec
 const transcript = (turns: TestChatTurn[]) =>
   turns.map((t) => `${t.role === 'user' ? 'Customer' : 'Shop'}: ${t.content || '(stopped by the checks)'}`).join('\n\n')
 
+type TestRun = { reply: string; passed: boolean }
+type SettledRun = TestRun & { tries: number }
+
+/**
+ * A test run until its result is clear, since the reply and the judge are both AI and a good reply sometimes fails by
+ * chance: a pass on the first try stands; a failure is tried again and fails the test only when it fails twice
+ * (pass^k, from Sierra's τ-bench, but only failures repeat so a passing test costs one run). The reply kept is the
+ * last one, which matches the result.
+ */
+export async function settle(once: () => Promise<TestRun>): Promise<SettledRun> {
+  const first = await once()
+  if (first.passed) return { ...first, tries: 1 }
+  const second = await once()
+  if (!second.passed) return { ...second, tries: 2 }
+  return { ...(await once()), tries: 3 }
+}
+
 /** Runs one test, with a suggestion in place when one is being checked; with a persona, as a simulated chat. */
-async function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange) {
+function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange) {
+  return settle(() => runOnce(test, trial))
+}
+
+async function runOnce(test: typeof testChats.$inferSelect, trial?: TrialChange): Promise<TestRun> {
   const reply = (turns: TestChatTurn[]) =>
     replyInTest({ turns, toolMocks: test.toolMocks, trial, agentKey: test.agentKey ?? undefined })
   if (test.persona) {
@@ -198,10 +220,10 @@ async function lastResults(ids: string[]) {
 }
 
 /**
- * Runs every test chat and saves each result (weekly, when the owner asks, or after they edit a skill and say yes
- * to checking it). `source` says which, for the history.
+ * Runs every test chat and saves each result (weekly, when the owner asks, or after edits settle). `source` says
+ * which, for the history.
  */
-export async function runTestChats(source: 'weekly' | 'manual' | 'skill' | 'edit'): Promise<TestChatRunSummary> {
+export async function runTestChats(source: 'weekly' | 'manual' | 'edit'): Promise<TestChatRunSummary> {
   const db = getDb()
   const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
   const was = await lastResults(tests.map((t) => t.id))
@@ -213,7 +235,13 @@ export async function runTestChats(source: 'weekly' | 'manual' | 'skill' | 'edit
     await db
       .insert(testChatRuns)
       .values(
-        tests.map((t, i) => ({ testId: t.id, passed: runs[i]?.passed ?? false, reply: runs[i]?.reply ?? '', source })),
+        tests.map((t, i) => ({
+          testId: t.id,
+          passed: runs[i]?.passed ?? false,
+          tries: runs[i]?.tries ?? 1,
+          reply: runs[i]?.reply ?? '',
+          source,
+        })),
       )
   return summary(tests, runs, was)
 }
@@ -227,20 +255,48 @@ export async function runTestChatsWith(learningId: string, edited: ApproveLearni
   const [item] = await db.select().from(learnings).where(eq(learnings.id, learningId))
   if (!item || item.kind === 'retire') throw new Error('Nothing to test for this suggestion')
   const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  return tryTests(tests, trialOf(item, edited))
+}
+
+/** Tests run with a change in place, against each one's last result. Nothing is saved: the change isn't live. */
+export async function tryTests(
+  tests: (typeof testChats.$inferSelect)[],
+  trial: TrialChange,
+  run: (test: typeof testChats.$inferSelect, trial: TrialChange) => Promise<SettledRun> = runOne,
+) {
   const was = await lastResults(tests.map((t) => t.id))
-  const trial = trialOf(item, edited)
-  return summary(tests, await inBatches(tests, (t) => runOne(t, trial)), was)
+  return summary(tests, await inBatches(tests, (t) => run(t, trial)), was)
+}
+
+/**
+ * A skill edit checked before it goes live: the tests it can change run with the new words in its place (or added,
+ * for a new skill). Nothing is saved; the owner saves after seeing the result.
+ */
+export async function checkSkillEdit(
+  draft: { id?: string; name: string; trigger: string; instructions: string; agents: string[] },
+  run?: Parameters<typeof tryTests>[2],
+) {
+  const all = await getDb().select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  const trial: TrialChange = {
+    kind: 'skill',
+    name: draft.name,
+    trigger: draft.trigger,
+    content: draft.instructions,
+    replaces: draft.id ?? null,
+  }
+  return tryTests(testsForSkill(all, draft.agents), trial, run)
 }
 
 function summary(
   tests: (typeof testChats.$inferSelect)[],
-  runs: { reply: string; passed: boolean }[],
+  runs: SettledRun[],
   was: Map<string, boolean>,
 ): TestChatRunSummary {
   const results = tests.map((t, i) => ({
     testId: t.id,
     name: t.name,
     passed: runs[i]?.passed ?? false,
+    tries: runs[i]?.tries ?? 1,
     was: was.get(t.id) ?? null,
     reply: runs[i]?.reply ?? '',
   }))
@@ -266,6 +322,7 @@ export async function runAgentTests(agentKey: string): Promise<TestChatRunSummar
       tests.map((t, i) => ({
         testId: t.id,
         passed: runs[i]?.passed ?? false,
+        tries: runs[i]?.tries ?? 1,
         reply: runs[i]?.reply ?? '',
         source: 'manual' as const,
       })),
@@ -324,7 +381,9 @@ export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
       persona: t.persona,
       conversationId: t.conversationId,
       createdAt: t.createdAt.toISOString(),
-      last: last ? { passed: last.passed, reply: last.reply, at: last.createdAt.toISOString() } : null,
+      last: last
+        ? { passed: last.passed, tries: last.tries, reply: last.reply, at: last.createdAt.toISOString() }
+        : null,
       previous: previous ? { passed: previous.passed } : null,
     }
   })

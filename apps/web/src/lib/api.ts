@@ -179,7 +179,7 @@ import type {
   ShopTeammate,
   SignIn,
   SkillCheck,
-  SkillTestCheck,
+  SkillCheckBody,
   SocialCommentItem,
   SocialPost,
   StampCard,
@@ -1124,7 +1124,9 @@ export const playbookVersionsQuery = (id: string) =>
   })
 
 /** The shop's test chats after a skill edit, with the version to go back to. */
-export const runSkillTests = (id: string) => request<SkillTestCheck>(`/playbooks/${id}/run-tests`, { method: 'POST' })
+/** A skill's new words run against the shop's tests, before they're saved. */
+export const checkSkill = (body: SkillCheckBody) =>
+  request<TestChatRunSummary>('/playbooks/check', { method: 'POST', body: JSON.stringify(body) })
 
 export const restorePlaybook = (id: string, versionId: string) =>
   request<Playbook>(`/playbooks/${id}/restore/${versionId}`, { method: 'POST' })

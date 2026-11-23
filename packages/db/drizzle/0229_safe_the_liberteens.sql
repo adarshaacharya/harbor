@@ -1,0 +1,1 @@
+ALTER TABLE "test_chat_runs" ADD COLUMN "tries" integer DEFAULT 1 NOT NULL;

@@ -4,6 +4,7 @@ import {
   type LearningTrial,
   type TestChat,
   type TestChatRunSummary,
+  triesNote,
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
@@ -762,6 +763,7 @@ function TestChatRow({ test, canEdit }: { test: TestChat; canEdit: boolean }) {
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">
           {changed && (test.last?.passed ? 'Fixed · ' : 'Got worse · ')}
+          {test.last && triesNote(test.last) && `${triesNote(test.last)} · `}
           {test.last ? formatDistanceToNowStrict(new Date(test.last.at), { addSuffix: true }) : 'Not run yet'}
         </span>
       </button>

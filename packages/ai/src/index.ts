@@ -196,6 +196,7 @@ export { putInSandbox, runInSandbox, sandboxHealth } from './sandbox.ts'
 export { proposeSetup } from './setup.ts'
 export { suggestSkillChecks } from './skill-checks.ts'
 export {
+  checkSkillEdit,
   createTestChat,
   listTestChats,
   runAgentTests,
