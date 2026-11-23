@@ -5,7 +5,8 @@ import { stable } from '../stable.ts'
 const NUDGE_AT = 3
 const STOP_AT = 4
 
-type Call = { payload?: { toolName?: string; args?: unknown } }
+/** A step's tool call: the AI SDK's shape inside a run (toolName, input), or Mastra's chunk shape (under payload). */
+type Call = { toolName?: string; input?: unknown; payload?: { toolName?: string; args?: unknown } }
 
 /**
  * Stops the AI repeating itself within one reply (OpenHands' stuck detector, Fin's loop handover): the same tool
@@ -20,9 +21,9 @@ export class LoopGuard implements Processor<'loop-guard'> {
     const counts = new Map<string, { tool: string; n: number }>()
     for (const step of steps)
       for (const call of (step.toolCalls ?? []) as Call[]) {
-        const tool = call.payload?.toolName
+        const tool = call.toolName ?? call.payload?.toolName
         if (!tool) continue
-        const key = `${tool}:${stable(call.payload?.args ?? {})}`
+        const key = `${tool}:${stable(call.input ?? call.payload?.args ?? {})}`
         counts.set(key, { tool, n: (counts.get(key)?.n ?? 0) + 1 })
       }
     const worst = [...counts.values()].sort((a, b) => b.n - a.n)[0]
