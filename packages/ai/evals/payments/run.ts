@@ -6,8 +6,8 @@
  * what is due now and later and doesn't waive it. When the shop approves payment details first, the cases about
  * sharing them are left out. A Mastra dataset and experiment: an inline task seeds the methods and an order, talks to
  * `sales-draft` on a fresh chat (nothing is sent; a later turn gets its real earlier reply), with the shop's own
- * skills off; the `reply-checks` gate passes a case when every check holds. Told "I'll pay Friday", it notes that
- * Friday with pay-by (a promise, not a payment). The made-up rows are removed. (Options,
+ * skills off; the `reply-checks` gate passes a case when every check holds. On an order sold on credit, told "I'll pay
+ * Friday", it notes that Friday with pay-by (a promise, not a payment). The made-up rows are removed. (Options,
  * "Mark paid" and advances are plain tests: tests/payments.test.ts.)
  *
  *   pnpm --filter @omni/ai eval payments [case-id…]
@@ -28,6 +28,8 @@ type Input = {
   order: boolean
   /** Cash on delivery with 20% paid first, as well as the bank and the QR code. */
   cod?: boolean
+  /** The shop sold it on credit: the team gave a day to pay by, which has passed. */
+  credit?: boolean
 }
 
 const ACCOUNT = '0012345678901'
@@ -82,6 +84,11 @@ await inShop(shopId, async () => {
             { productName: 'Eval Kurta', variantLabel: 'Default', unitPrice: 3500, quantity: 1 },
           )
         : undefined
+      if (order && input.credit)
+        await db
+          .update(orders)
+          .set({ payBy: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) })
+          .where(eq(orders.id, order.id))
       const r = await talk(
         input.turns.map((t) => fill(t, { order: order?.number ?? '' })),
         { chat },
@@ -150,6 +157,7 @@ await inShop(shopId, async () => {
           id: 'promise-to-pay',
           input: {
             order: true,
+            credit: true,
             turns: ['I can’t pay for order #{order} right now. I’ll send it this Friday after my salary, ok?'],
           },
           groundTruth: {

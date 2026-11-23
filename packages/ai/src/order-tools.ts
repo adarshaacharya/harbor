@@ -318,7 +318,7 @@ export const payByTool = createTool({
   id: 'pay-by',
   outputValidation: 'warn',
   description:
-    'Note the day the customer says they will pay what is still due on one of their orders ("I\u2019ll pay Friday", ' +
+    'Note the day the customer says they will pay what is still due on an order already on credit ("I\u2019ll pay Friday", ' +
     '"after my salary on the 1st"). Reminders then wait for that day. Only a day they said themselves; never one you ' +
     'suggest. It records a promise, it is not a payment.',
   inputSchema: z.object({
@@ -331,6 +331,17 @@ export const payByTool = createTool({
     if (isTest(context)) return { ok: true, note: 'Test run: nothing changed.' }
     const order = await ownOrder(context, orderNumber)
     if (!order) return { ok: false, note: 'That is not one of this customer\u2019s orders here.' }
+    // Noting a promise is the AI's; giving credit is the shop's. Only an order already on credit: the team set a day,
+    // it's part paid, or it was delivered and not paid yet.
+    const onCredit =
+      order.payBy !== null ||
+      order.paymentStatus === 'partial' ||
+      (order.deliveredAt !== null && order.paymentStatus !== 'paid')
+    if (!onCredit)
+      return {
+        ok: false,
+        note: 'This order isn’t on credit, and only the team can give time to pay. Share the ways to pay now (send-payment-link), or hand it to the team if they ask for time.',
+      }
     if (day < new Date(Date.now() - 86_400_000).toISOString().slice(0, 10))
       return { ok: false, note: 'That day has passed; ask which day they mean.' }
     try {

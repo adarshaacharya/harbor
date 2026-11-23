@@ -17,7 +17,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openAssistant } from '@/features/assistant/open'
-import { moneyQuery } from '@/lib/api'
+import { customersOweQuery, moneyQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { CustomersOwe } from './customers-owe'
 import { PayoutSheet, ToCollectSheet } from './details'
@@ -39,6 +39,7 @@ export function Money() {
   const { period, tab } = useSearch({ from: '/_authenticated/money/' })
   const navigate = useNavigate({ from: '/money/' })
   const { data } = useQuery(moneyQuery(period))
+  const { data: owing } = useQuery(customersOweQuery())
   const [collecting, setCollecting] = useState<string>()
   const [payout, setPayout] = useState<string>()
   const set = (next: { period?: MoneyPeriodKey; tab?: Tab }) =>
@@ -142,7 +143,10 @@ export function Money() {
           onChange={(t) => set({ tab: t })}
           tabs={[
             { value: 'collect', label: 'To collect', count: data?.toCollect.length },
-            { value: 'owe', label: 'Customers owe' },
+            // Only shops that sell on credit see it.
+            ...(owing?.length || tab === 'owe'
+              ? [{ value: 'owe' as const, label: 'Customers owe', count: owing?.length }]
+              : []),
             { value: 'received', label: 'Received', count: data?.received.length },
             { value: 'out', label: 'Fees and refunds', count: data?.out.length },
             { value: 'expenses', label: 'Expenses', count: data?.expenses.length },
