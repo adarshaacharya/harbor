@@ -156,6 +156,7 @@ import type {
   RoutineRunItem,
   RoutinesState,
   RoutineTemplate,
+  SalePageItem,
   SecurityEvent,
   SegmentRules,
   SendMessageBody,
@@ -1914,3 +1915,10 @@ export const optOutsQuery = queryOptions({
 export const addExpense = (body: ExpenseBody) =>
   request<{ id: string }>('/money/expenses', { method: 'POST', body: JSON.stringify(body) })
 export const deleteExpense = (id: string) => request<void>(`/money/expenses/${id}`, { method: 'DELETE' })
+
+export const salePagesQuery = queryOptions({
+  queryKey: ['sale-pages'],
+  queryFn: () => request<SalePageItem[]>('/sale-pages'),
+})
+
+export const deleteSalePage = (id: string) => request<void>(`/sale-pages/${id}`, { method: 'DELETE' })

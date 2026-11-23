@@ -13,6 +13,7 @@ import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
 import { CountryPicker } from './country-picker'
 import { CurrencyPicker } from './currency-picker'
+import { SalePagesCard } from './sale-pages'
 import { ShopPageCard } from './shop-page'
 import { ShopTaxCard } from './tax'
 import { browserZone, TimezonePicker } from './timezone-picker'
@@ -50,6 +51,7 @@ export function SettingsShop() {
       {data ? <ShopForm key={JSON.stringify(data)} settings={data} /> : <Skeleton className="h-56 w-full" />}
       <ShopTaxCard canEdit={canEdit} />
       {data && <ShopPageCard settings={data} canEdit={canEdit} />}
+      {data && <SalePagesCard settings={data} canEdit={canEdit} />}
     </ContentSection>
   )
 }

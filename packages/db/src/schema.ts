@@ -2621,6 +2621,32 @@ export const trackedLinks = pgTable(
   ],
 )
 
+/**
+ * A sale page (/s/<shop>/sale/<slug>): a title, a few chosen products and, if the owner wants, one of the shop's
+ * discount codes, for a broadcast, a post or an ad to point at. Buttons open a chat, like the shop page. Made by the
+ * Operations agent on the owner's approval; prices and stock come from the catalogue.
+ */
+export const salePages = pgTable(
+  'sale_pages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Its part of the address: lower case, digits and dashes. */
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    intro: text('intro').notNull().default(''),
+    /** In the order shown. */
+    productIds: jsonb('product_ids').$type<string[]>().notNull().default([]),
+    /** One of the shop's discount codes shown on the page; its orders count as the page's sales. */
+    code: text('code'),
+    /** After this the page says the sale has ended. */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    opens: integer('opens').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('sale_pages_slug_uq').on(t.shopId, t.slug)],
+)
+
 /** Opens of each link on the shop page (link-in-bio), by the link's id in the page settings. */
 export const shopPageClicks = pgTable(
   'shop_page_clicks',

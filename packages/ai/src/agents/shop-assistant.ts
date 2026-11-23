@@ -97,6 +97,7 @@ import { ReplyLanguage } from '../reply-language.ts'
 import { describeReturn, ReturnProblem, receiveReturn } from '../returns.ts'
 import { undoChange } from '../revisions.ts'
 import { changeRoutineTool, createRoutineTool, listRoutinesTool } from '../routines/assistant-tools.ts'
+import { salePageTools } from '../sale-page-tools.ts'
 import {
   copyToSandbox,
   ownerFilePath,
@@ -2059,6 +2060,7 @@ const setupForCountry = createTool({
 
 const readTools = {
   recentPosts: postTools.recentPosts,
+  listSalePages: salePageTools.listSalePages,
   savePostPhotos: postTools.savePostPhotos,
   savePostIdea: postTools.savePostIdea,
   // Only a draft: the owner approves it on the Suppliers page.
@@ -2106,6 +2108,7 @@ const PLAN_TOOLS: Record<string, ChangeTool> = {
   addSkill,
   bookDelivery: bookDeliveryTool,
   updateShopPage,
+  saveSalePage: salePageTools.saveSalePage,
   updateProductDetails,
   schedulePost: postTools.schedulePost,
   recordExpense: expenseTools.recordExpense,
@@ -2391,6 +2394,8 @@ const ON_DEMAND = new Set<string>([
   'draftProduct',
   'createProduct',
   'updateShopPage',
+  'saveSalePage',
+  'listSalePages',
   'returnReceived',
 ])
 const allTools = { ...readTools, ...changeTools } as Record<string, Tool<unknown, unknown>>

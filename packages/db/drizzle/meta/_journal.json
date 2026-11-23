@@ -1541,6 +1541,13 @@
       "when": 1795414868386,
       "tag": "0219_thin_meteorite",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1795415517243,
+      "tag": "0220_thin_proudstar",
+      "breakpoints": true
     }
   ]
 }

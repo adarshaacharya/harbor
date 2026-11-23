@@ -65,6 +65,7 @@ import { reportRoutes } from './routes/reports.ts'
 import { returnRoutes } from './routes/returns.ts'
 import { revisionRoutes } from './routes/revisions.ts'
 import { routineRoutes } from './routes/routines.ts'
+import { salePageRoutes } from './routes/sale-pages.ts'
 import { secretRoutes } from './routes/secrets.ts'
 import { securityRoutes } from './routes/security.ts'
 import { robotsTxt, shopPageRoutes } from './routes/shop-page.ts'
@@ -256,6 +257,7 @@ app.route('/api/customer-fields', customerFieldRoutes({ db }))
 app.route('/api/suppliers', supplierRoutes({ db }))
 app.route('/api/discounts', discountRoutes({ db }))
 app.route('/api/chat-links', chatLinkRoutes({ db }))
+app.route('/api/sale-pages', salePageRoutes({ db }))
 app.route('/api/targets', targetRoutes({ db }))
 app.route('/api/purchase-orders', purchaseOrderRoutes({ db }))
 app.route('/api/canned-responses', cannedRoutes({ db }))

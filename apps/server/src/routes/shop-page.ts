@@ -2,6 +2,7 @@ import {
   and,
   asc,
   type CatalogProduct,
+  countSalePageOpen,
   countShopPageClick,
   type Db,
   eq,
@@ -11,6 +12,7 @@ import {
   knowledgeSources,
   listProducts,
   organizations,
+  salePageBySlug,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
 import { formatMoney, standardPhone, type WorkspaceSettings } from '@omni/shared'
@@ -35,6 +37,7 @@ const base = (slug: string) => `${publicUrl}/s/${slug}`
 const productUrl = (slug: string, id: string) => `${base(slug)}/p/${id}`
 const helpUrl = (slug: string) => `${base(slug)}/help`
 const goUrl = (slug: string, id: string) => `${base(slug)}/go/${id}`
+const saleUrl = (slug: string, sale: string) => `${base(slug)}/sale/${sale}`
 const imageUrl = (path: string) => (path.startsWith('http') ? path : `${publicUrl}${path}`)
 const inStock = (p: CatalogProduct) => p.variants.some((v) => v.stock > 0)
 const priceText = (p: CatalogProduct) => {
@@ -90,12 +93,12 @@ async function shopData(db: Db, slug: string): Promise<Shop | null> {
 /** A message the customer sends to start an order, in plain words. */
 const orderText = (shop: Shop, p: CatalogProduct) => `Hi ${shop.settings.name}, I’d like the ${p.name}.`
 
-function buyButtons(shop: Shop, p: CatalogProduct) {
+function buyButtons(shop: Shop, p: CatalogProduct, text = orderText(shop, p)) {
   const { whatsapp, messenger, widgetKey } = shop.chat
   return html`<div class="buy">
     ${
       whatsapp
-        ? html`<a class="btn wa" href="https://wa.me/${whatsapp}?text=${encodeURIComponent(orderText(shop, p))}"
+        ? html`<a class="btn wa" href="https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}"
           >Order on WhatsApp</a
         >`
         : ''
@@ -198,6 +201,13 @@ function layout(
           .intro { color:var(--muted); margin:0 0 20px; max-width:640px; }
           .links { display:grid; gap:8px; max-width:480px; margin:0 0 24px; }
           .links a { display:block; text-align:center; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px; font-weight:600; }
+          .sale h2 { font-size:22px; margin:8px 0 4px; letter-spacing:-0.01em; }
+          .sale .code { display:inline-block; border:1px dashed var(--fg); border-radius:10px; padding:6px 12px; font-weight:600; margin:0 0 20px; }
+          .sale .items { display:grid; gap:12px; max-width:640px; }
+          .sale .item { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; display:grid; grid-template-columns:120px 1fr; gap:12px; }
+          .sale .item img { width:120px; height:120px; object-fit:cover; background:#f2f2f0; display:block; }
+          .sale .item .tx { padding:10px 12px 12px 0; display:grid; gap:6px; align-content:start; }
+          .sale .item .btn { padding:9px 12px; }
           .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 20px; }
           .chips a { border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13px; color:var(--muted); background:#fff; }
           .chips a.on { background:var(--fg); color:#fff; border-color:var(--fg); }
@@ -237,7 +247,7 @@ function layout(
         <div class="wrap">
           <header class="shop">
             ${settings.logo ? html`<img src="${settings.logo}" alt="" />` : ''}
-            <h1><a href="${base(shop.slug)}">${settings.name}</a></h1>
+            <h1>${settings.shopPage.enabled ? html`<a href="${base(shop.slug)}">${settings.name}</a>` : settings.name}</h1>
             ${shop.help.length ? html`<a class="help" href="${helpUrl(shop.slug)}">Help</a>` : ''}
           </header>
           ${opts.body}
@@ -369,6 +379,63 @@ export function shopPageRoutes({ db }: { db: Db }) {
       })
     })
     return page ? c.html(page) : c.html(notOn(), 404)
+  })
+
+  // A sale page: works even when the shop page itself is off, and shows its chosen products whether or not they're
+  // hidden from the shop page. After its end it says so.
+  app.get('/:slug/sale/:sale', async (c) => {
+    const slug = c.req.param('slug')
+    const agent = c.req.header('user-agent') ?? ''
+    const found = await loadShop(db, slug)
+    if (!found) return c.html(notOn(), 404)
+    const page = await inShop(found.shopId, async () => {
+      const sale = await salePageBySlug(db, c.req.param('sale'))
+      if (!sale) return null
+      const [settings, all, chat] = await Promise.all([getWorkspace(db), listProducts(db), chatLinks(db)])
+      const shop: Shop = { settings, slug, products: [], chat, help: [] }
+      const products = sale.productIds
+        .map((id) => all.find((p) => p.id === id))
+        .filter((p): p is CatalogProduct => Boolean(p?.active && p.variants.length))
+      const ended = Boolean(sale.endsAt && sale.endsAt < new Date())
+      if (!ended && agent && !NOT_A_PERSON.test(agent)) await countSalePageOpen(db, sale.id)
+      const ask = (p: CatalogProduct) =>
+        `Hi ${settings.name}, I’d like the ${p.name} from the ${sale.title}${sale.code ? ` (code ${sale.code})` : ''}.`
+      const ends = sale.endsAt
+        ? new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long', timeZone: settings.timezone }).format(
+            sale.endsAt,
+          )
+        : null
+      const items = products.map(
+        (p) => html`<article class="item">
+          ${p.images[0] ? html`<img src="${p.images[0]}" alt="${p.name}" loading="lazy" />` : html`<span></span>`}
+          <div class="tx">
+            <span class="nm">${p.name}</span>
+            <span class="price">${priceText(p)}</span>
+            ${inStock(p) ? buyButtons(shop, p, ask(p)) : html`<span class="out">Sold out</span>`}
+          </div>
+        </article>`,
+      )
+      return layout(shop, {
+        title: `${sale.title} · ${settings.name}`,
+        description: (sale.intro || `${sale.title} at ${settings.name}`).slice(0, 160),
+        image: products[0]?.images[0] ? imageUrl(products[0].images[0]) : undefined,
+        url: saleUrl(slug, sale.slug),
+        body: html`<section class="sale">
+          <h2>${sale.title}</h2>
+          ${
+            ended
+              ? html`<p class="intro">This sale has ended.</p>`
+              : html`${sale.intro ? html`<p class="intro">${sale.intro}</p>` : ''}
+                ${ends ? html`<p class="muted">Until ${ends}</p>` : ''}
+                ${sale.code ? html`<p class="code">Code ${sale.code}</p>` : ''}
+                <div class="items">${items}</div>`
+          }
+        </section>`,
+      })
+    })
+    if (!page) return c.html(notOn(), 404)
+    c.header('Cache-Control', 'no-store')
+    return c.html(page)
   })
 
   // A link on the page: counts the open (not link previews or bots), then goes where the owner pointed it.

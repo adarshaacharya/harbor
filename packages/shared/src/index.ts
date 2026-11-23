@@ -1563,6 +1563,20 @@ export function shopStatus(hours: BusinessHours, timezone: string, now = new Dat
   }
   return { open: false, opensAt: null }
 }
+/** A sale page as the owner sees it in Settings; orders and sales are counted from its code (null: no code). */
+export type SalePageItem = {
+  id: string
+  slug: string
+  title: string
+  intro: string
+  products: number
+  code: string | null
+  endsAt: string | null
+  opens: number
+  orders: number | null
+  sales: number | null
+}
+
 /** A link on the shop page ("Our TikTok", "Size guide"). */
 export const shopPageLink = z.object({
   id: z.uuid(),
