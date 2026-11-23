@@ -27,6 +27,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  TrendingUp,
   Truck,
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
@@ -234,6 +235,12 @@ export function Products() {
         }
         actions={
           <>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/products/trends">
+                <TrendingUp data-icon="inline-start" />
+                Trends
+              </Link>
+            </Button>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/products/suppliers">
                 <Truck data-icon="inline-start" />

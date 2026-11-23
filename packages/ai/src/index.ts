@@ -62,6 +62,8 @@ import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { SHOP_SCORERS } from './scorers.ts'
 import { TraceLabels } from './trace-labels.ts'
 import { TraceSize } from './trace-size.ts'
+import { trendsAgent, trendsSearcher } from './trends/agents.ts'
+import { marketTrendsWorkflow } from './trends/workflow.ts'
 import { triageChatModelWorkflow, triageJevWorkflow } from './triage/workflows.ts'
 import { AiUsageExporter } from './usage.ts'
 
@@ -311,6 +313,8 @@ export function getMastra(): Mastra {
         shopAssistant: shopAssistant(),
         routineAgent,
         copilot: copilotAgent,
+        trends: trendsAgent,
+        'trends-searcher': trendsSearcher,
         decisions: decisionsAgent,
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
@@ -326,6 +330,7 @@ export function getMastra(): Mastra {
         dailyUpkeep: dailyUpkeepWorkflow,
         frequentChecks: frequentChecksWorkflow,
         followUp: followUpWorkflow,
+        marketTrends: marketTrendsWorkflow,
         followUpSweeper: followUpSweeperWorkflow,
         triageJev: triageJevWorkflow,
         triageChatModel: triageChatModelWorkflow,
@@ -1426,3 +1431,7 @@ export const agentNote = {
   decide: async (agentKey: string, id: string, keep: boolean) =>
     decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }
+export { setTrendsModel } from './trends/agents.ts'
+export { pageText, type SearchBackend, setSearchBackend } from './trends/search.ts'
+export { answerMarketPlan, startMarketReport } from './trends/start.ts'
+export { checkReport } from './trends/workflow.ts'

@@ -45,6 +45,13 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
+  MarketBrief,
+  MarketClaim,
+  MarketFinding,
+  MarketIdea,
+  MarketOwnEvidence,
+  MarketReportStatus,
+  MarketStep,
   MessageChecks,
   ModelPrice,
   OnboardingState,
@@ -1729,6 +1736,7 @@ export const notificationKindEnum = pgEnum('notification_kind', [
   'job',
   'ai_failing',
   'target',
+  'trends',
 ])
 
 /** A teammate's bell: things that need them, kept until read. New customer messages are alerted live instead. */
@@ -2456,6 +2464,7 @@ export const aiUsageSourceEnum = pgEnum('ai_usage_source', [
   'job',
   'helpers',
   'search',
+  'trends',
 ] as const satisfies readonly AiUsageSource[])
 
 /**
@@ -2780,6 +2789,38 @@ export const consentLog = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('consent_log_created_idx').on(t.shopId, t.createdAt.desc())],
+)
+
+/**
+ * A market trends report: what the AI looked into (the brief), what it found on the web with verified quotes and in
+ * the shop's own data, and up to five ideas the owner acts on or dismisses. Written by the marketTrends workflow,
+ * whose run id is the report's id; `steps` is its live progress.
+ */
+export const marketReports = pgTable(
+  'market_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    question: text('question').notNull(),
+    status: text('status').$type<MarketReportStatus>().notNull().default('planning'),
+    /** The owner started it by hand: the plan waits for their OK. Routine runs go straight on. */
+    askFirst: boolean('ask_first').notNull().default(true),
+    brief: jsonb('brief').$type<MarketBrief>(),
+    steps: jsonb('steps').$type<MarketStep[]>().notNull().default([]),
+    summary: text('summary'),
+    findings: jsonb('findings').$type<MarketFinding[]>().notNull().default([]),
+    claims: jsonb('claims').$type<MarketClaim[]>().notNull().default([]),
+    own: jsonb('own').$type<MarketOwnEvidence[]>().notNull().default([]),
+    ideas: jsonb('ideas').$type<MarketIdea[]>().notNull().default([]),
+    webNote: text('web_note'),
+    error: text('error'),
+    startedBy: text('started_by').references(() => users.id, { onDelete: 'set null' }),
+    routineId: uuid('routine_id'),
+    /** The run's trace: every model call it made is in ai_usage under it, which is what the report cost. */
+    traceId: text('trace_id'),
+    ...timestamps,
+  },
+  (t) => [index('market_reports_shop_idx').on(t.shopId, t.createdAt)],
 )
 
 /**

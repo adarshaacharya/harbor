@@ -80,6 +80,7 @@ import { telegramRoutes } from './routes/telegram.ts'
 import { templateRoutes } from './routes/templates.ts'
 import { todayRoutes } from './routes/today.ts'
 import { toolRoutes } from './routes/tools.ts'
+import { trendsRoutes } from './routes/trends.ts'
 import { uploadRoutes } from './routes/uploads.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { widgetRoutes } from './routes/widget.ts'
@@ -278,6 +279,7 @@ app.route('/api/notifications', notificationRoutes({ db }))
 app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
 app.route('/api/reports', reportRoutes({ db }))
 app.route('/api/money', moneyRoutes({ db }))
+app.route('/api/trends', trendsRoutes({ db }))
 app.route('/api/ai', aiRoutes({ db }))
 app.route('/api/ai-tools', aiToolRoutes({ db }))
 app.route('/api/connectors', connectorRoutes({ db }))

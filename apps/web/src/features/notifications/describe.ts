@@ -13,6 +13,7 @@ export function notificationTarget(n: NotificationItem) {
       : ({ to: '/routines' } as const)
   if (n.kind === 'usage') return { to: '/settings/ai-model', search: { tab: 'usage' } } as const
   if (n.kind === 'post') return { to: '/posts' } as const
+  if (n.kind === 'trends') return { to: '/products/trends', search: { report: n.taskId ?? undefined } } as const
   if (n.conversation) return { to: '/inbox/$conversationId', params: { conversationId: n.conversation.id } } as const
   return { to: '/inbox' } as const
 }

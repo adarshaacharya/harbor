@@ -106,6 +106,11 @@ import type {
   Learning,
   LearningTrial,
   LedgerItem,
+  MarketBrief,
+  MarketDismissReason,
+  MarketIdea,
+  MarketReport,
+  MarketReportRow,
   MessageItem,
   MessageTemplate,
   ModelPriceBody,
@@ -1960,3 +1965,25 @@ export const giveawayDrawsQuery = (postId: string) =>
 
 export const drawGiveaway = (postId: string, mustInclude?: string) =>
   request<GiveawayDraw>(`/posts/${postId}/giveaway`, { method: 'POST', body: JSON.stringify({ mustInclude }) })
+
+// --- Market trends ---------------------------------------------------------------------------------------------
+
+export const marketReportsQuery = () =>
+  queryOptions({ queryKey: ['trends'], queryFn: () => request<MarketReportRow[]>('/trends') })
+
+/** One report; while it plans or researches, it's read again every two seconds (its steps move live). */
+export const marketReportQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['trends', id],
+    queryFn: () => request<MarketReport>(`/trends/${id}`),
+    refetchInterval: (q) => (q.state.data && ['planning', 'researching'].includes(q.state.data.status) ? 2000 : false),
+  })
+
+export const startMarketReport = (question: string) =>
+  request<{ id: string }>('/trends', { method: 'POST', body: JSON.stringify({ question }) })
+
+export const answerMarketPlan = (id: string, approved: boolean, brief?: MarketBrief) =>
+  request<{ ok: true }>(`/trends/${id}/plan`, { method: 'POST', body: JSON.stringify({ approved, brief }) })
+
+export const setMarketIdea = (id: string, ideaId: string, status: MarketIdea['status'], reason?: MarketDismissReason) =>
+  request<MarketIdea[]>(`/trends/${id}/ideas/${ideaId}`, { method: 'PATCH', body: JSON.stringify({ status, reason }) })

@@ -53,6 +53,7 @@ import { purchaseOrderTools } from '../purchase-order-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { TaskCostCap } from '../task-cost.ts'
+import { trendsTools } from '../trends/tools.ts'
 import { type BriefButton, buildBrief } from './brief.ts'
 import { startFollowUp } from './follow-up.ts'
 import { ROUTINE_MAX_BLOCKS, routineAsksFor } from './guard.ts'
@@ -80,6 +81,7 @@ const TOOLSETS: Record<RoutineToolset, Record<string, unknown>> = {
   restock: purchaseOrderTools,
   competitors: competitorTools,
   pricing: pricingTools,
+  trends: trendsTools,
 }
 
 /** The routine's last step: whether the owner should hear about it, and what to tell them. */

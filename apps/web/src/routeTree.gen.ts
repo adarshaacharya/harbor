@@ -48,6 +48,7 @@ import { Route as AuthenticatedProductsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedProductsProductIdRouteImport } from './routes/_authenticated/products/$productId'
 import { Route as AuthenticatedProductsNewRouteImport } from './routes/_authenticated/products/new'
 import { Route as AuthenticatedProductsSuppliersRouteImport } from './routes/_authenticated/products/suppliers'
+import { Route as AuthenticatedProductsTrendsRouteImport } from './routes/_authenticated/products/trends'
 import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authenticated/reports/index'
 import { Route as AuthenticatedRoutinesIndexRouteImport } from './routes/_authenticated/routines/index'
 import { Route as AuthenticatedRoutinesRoutineIdRouteImport } from './routes/_authenticated/routines/$routineId'
@@ -308,6 +309,12 @@ const AuthenticatedProductsSuppliersRoute =
   AuthenticatedProductsSuppliersRouteImport.update({
     id: '/products/suppliers',
     path: '/products/suppliers',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProductsTrendsRoute =
+  AuthenticatedProductsTrendsRouteImport.update({
+    id: '/products/trends',
+    path: '/products/trends',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedReportsIndexRoute =
@@ -628,6 +635,7 @@ export interface FileRoutesByFullPath {
   '/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/products/new': typeof AuthenticatedProductsNewRoute
   '/products/suppliers': typeof AuthenticatedProductsSuppliersRoute
+  '/products/trends': typeof AuthenticatedProductsTrendsRoute
   '/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
   '/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -715,6 +723,7 @@ export interface FileRoutesByTo {
   '/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/products/new': typeof AuthenticatedProductsNewRoute
   '/products/suppliers': typeof AuthenticatedProductsSuppliersRoute
+  '/products/trends': typeof AuthenticatedProductsTrendsRoute
   '/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
   '/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -806,6 +815,7 @@ export interface FileRoutesById {
   '/_authenticated/products/$productId': typeof AuthenticatedProductsProductIdRoute
   '/_authenticated/products/new': typeof AuthenticatedProductsNewRoute
   '/_authenticated/products/suppliers': typeof AuthenticatedProductsSuppliersRoute
+  '/_authenticated/products/trends': typeof AuthenticatedProductsTrendsRoute
   '/_authenticated/routines/$routineId': typeof AuthenticatedRoutinesRoutineIdRoute
   '/_authenticated/routines/new': typeof AuthenticatedRoutinesNewRoute
   '/_authenticated/settings/agents': typeof AuthenticatedSettingsAgentsRoute
@@ -897,6 +907,7 @@ export interface FileRouteTypes {
     | '/products/$productId'
     | '/products/new'
     | '/products/suppliers'
+    | '/products/trends'
     | '/routines/$routineId'
     | '/routines/new'
     | '/settings/agents'
@@ -984,6 +995,7 @@ export interface FileRouteTypes {
     | '/products/$productId'
     | '/products/new'
     | '/products/suppliers'
+    | '/products/trends'
     | '/routines/$routineId'
     | '/routines/new'
     | '/settings/agents'
@@ -1074,6 +1086,7 @@ export interface FileRouteTypes {
     | '/_authenticated/products/$productId'
     | '/_authenticated/products/new'
     | '/_authenticated/products/suppliers'
+    | '/_authenticated/products/trends'
     | '/_authenticated/routines/$routineId'
     | '/_authenticated/routines/new'
     | '/_authenticated/settings/agents'
@@ -1427,6 +1440,13 @@ declare module '@tanstack/react-router' {
       path: '/products/suppliers'
       fullPath: '/products/suppliers'
       preLoaderRoute: typeof AuthenticatedProductsSuppliersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/products/trends': {
+      id: '/_authenticated/products/trends'
+      path: '/products/trends'
+      fullPath: '/products/trends'
+      preLoaderRoute: typeof AuthenticatedProductsTrendsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/reports/': {
@@ -1903,6 +1923,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProductsProductIdRoute: typeof AuthenticatedProductsProductIdRoute
   AuthenticatedProductsNewRoute: typeof AuthenticatedProductsNewRoute
   AuthenticatedProductsSuppliersRoute: typeof AuthenticatedProductsSuppliersRoute
+  AuthenticatedProductsTrendsRoute: typeof AuthenticatedProductsTrendsRoute
   AuthenticatedRoutinesRoutineIdRoute: typeof AuthenticatedRoutinesRoutineIdRoute
   AuthenticatedRoutinesNewRoute: typeof AuthenticatedRoutinesNewRoute
   AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
@@ -1941,6 +1962,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProductsProductIdRoute: AuthenticatedProductsProductIdRoute,
   AuthenticatedProductsNewRoute: AuthenticatedProductsNewRoute,
   AuthenticatedProductsSuppliersRoute: AuthenticatedProductsSuppliersRoute,
+  AuthenticatedProductsTrendsRoute: AuthenticatedProductsTrendsRoute,
   AuthenticatedRoutinesRoutineIdRoute: AuthenticatedRoutinesRoutineIdRoute,
   AuthenticatedRoutinesNewRoute: AuthenticatedRoutinesNewRoute,
   AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,

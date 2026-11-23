@@ -35,6 +35,7 @@ export const SOURCE_COLOR: Record<AiUsageSource, string> = {
   job: 'bg-[#7c5cd6] dark:bg-[#8b6ce0]',
   helpers: 'bg-[#e87ba4] dark:bg-[#d55181]',
   search: 'bg-[#008300]',
+  trends: 'bg-[#5b6b7a] dark:bg-[#8696a5]',
 }
 
 const RANGE_LABEL: Record<UsageRange, string> = { month: 'This month', 'last-month': 'Last month', '30d': '30 days' }

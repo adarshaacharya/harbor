@@ -659,6 +659,20 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
     ].join('\n'),
   },
   {
+    key: 'market-trends',
+    name: 'Market trends',
+    description:
+      'Every Monday: what’s new, rising or fading in your market, from the web and your own chats, with up to 5 ideas. Off until you turn it on.',
+    trigger: { type: 'weekly', time: '08:00', days: [1] },
+    followUp: null,
+    toolsets: ['trends'],
+    notify: 'always',
+    channels: ['inbox'],
+    installed: false,
+    instructions:
+      'Start this week’s market trends report with research-market, about what the shop sells in its country (one short question in the owner’s words, e.g. "what phones are selling in Nepal now"). Check recent-market-reports first: skip it if one ran in the last 5 days. Report one line: what you started and that the owner will be told when it is ready.',
+  },
+  {
     key: 'product-scout',
     name: 'Products worth adding',
     description:

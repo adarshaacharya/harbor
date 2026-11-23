@@ -107,6 +107,7 @@ import {
   shopWorkspace,
 } from '../sandbox.ts'
 import { TaskCostCap } from '../task-cost.ts'
+import { trendsTools } from '../trends/tools.ts'
 import { ASSISTANT_SKILLS } from './assistant-skills.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
@@ -2067,6 +2068,9 @@ const readTools = {
   // Only a draft: the owner approves it on the Suppliers page.
   draftPurchaseOrder: purchaseOrderTools.draftPurchaseOrder,
   readCompetitor: competitorTools.readCompetitor,
+  // Starts a report; the owner OKs its plan on Products → Trends before any search.
+  researchMarket: trendsTools.researchMarketTool,
+  recentMarketReports: trendsTools.recentReportsTool,
   checkListings,
   findConnections,
   findDeliveryArea,

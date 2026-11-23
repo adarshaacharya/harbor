@@ -387,6 +387,7 @@ const TOOLSET_SHORT: Record<RoutineToolset, string> = {
   restock: 'orders to suppliers',
   competitors: 'competitors’ catalogues',
   pricing: 'price ideas',
+  trends: 'web research',
 }
 
 /** Run history, newest first and paged on the server; each run opens on its own page. */

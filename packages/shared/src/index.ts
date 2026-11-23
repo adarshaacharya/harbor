@@ -831,6 +831,8 @@ export const NOTIFICATION_KINDS = [
   'ai_failing',
   /** A target fell behind where it should be by now (once a day). */
   'target',
+  /** A market trends report is ready (its id rides in taskId). */
+  'trends',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -965,6 +967,8 @@ export function describeNotification(n: NotificationItem): { title: string; body
       return { title: 'The AI keeps failing to reply', body: n.body }
     case 'target':
       return { title: 'A target is behind', body: n.body }
+    case 'trends':
+      return { title: 'Market trends are ready', body: n.body }
     case 'post': {
       // Its first line is the headline ("A post couldn’t go out"), the rest the detail.
       const [title = 'Posts', ...rest] = n.body.split('\n')
@@ -2652,6 +2656,7 @@ export const AI_USAGE_SOURCES = {
   job: 'Background jobs',
   helpers: 'Drafts & summaries',
   search: 'Search & voice notes',
+  trends: 'Market trends',
 } as const
 export type AiUsageSource = keyof typeof AI_USAGE_SOURCES
 
@@ -4149,6 +4154,7 @@ export const ROUTINE_TOOLSETS = {
   restock: 'Draft orders to suppliers for you to approve',
   competitors: 'Read competitors’ public catalogues',
   pricing: 'Suggest new prices for you to apply',
+  trends: 'Research your market on the web',
 } as const
 export type RoutineToolset = keyof typeof ROUTINE_TOOLSETS
 
@@ -5627,4 +5633,126 @@ export type AgentActivityPage = { items: AgentActivityItem[]; next: string | nul
 export const agentActivityParams = z.object({
   before: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(6),
+})
+
+// --- Market trends: the AI researches the shop's market and suggests what to do -------------------------------
+
+export const MARKET_REPORT_STATUSES = ['planning', 'waiting', 'researching', 'ready', 'failed', 'declined'] as const
+export type MarketReportStatus = (typeof MARKET_REPORT_STATUSES)[number]
+
+/** What the AI will look into, written first; a run the owner starts waits for their OK on it. */
+export const marketBrief = z.object({
+  /** A few plain words, e.g. "Phones in Nepal". */
+  title: z.string().min(3).max(80),
+  /** How far back news counts, in days (launches move fast, fashion by season). */
+  windowDays: z.number().int().min(14).max(365),
+  questions: z
+    .array(
+      z.object({
+        question: z.string().min(5).max(200),
+        /** Web searches for it, in the shop's language(s) and English. */
+        queries: z.array(z.string().min(2).max(120)).min(1).max(2),
+      }),
+    )
+    .min(1)
+    .max(6),
+})
+export type MarketBrief = z.infer<typeof marketBrief>
+
+/** A sentence from a web page that a finding rests on; its quote was found in the page's text by code. */
+export type MarketClaim = {
+  id: string
+  text: string
+  quote: string
+  url: string
+  domain: string
+  title: string
+  publishedAt: string | null
+}
+
+/** Evidence from the shop's own data, counted by code (never by the AI). */
+export type MarketOwnEvidence = {
+  id: string
+  kind: 'asked' | 'theme' | 'rival' | 'sales'
+  text: string
+  count: number | null
+}
+
+export const MARKET_DIRECTIONS = ['rising', 'new', 'steady', 'fading'] as const
+export const MARKET_STANCES = ['try', 'stock_up', 'watch', 'clear_stock'] as const
+
+export type MarketFinding = {
+  title: string
+  direction: (typeof MARKET_DIRECTIONS)[number]
+  /** What to do about it (WGSN's stance). */
+  stance: (typeof MARKET_STANCES)[number]
+  /** Strong: two or more sites, or one plus the shop's own data. Worked out in code. */
+  strength: 'strong' | 'some'
+  claimIds: string[]
+  ownIds: string[]
+  /** "Comes back every Dashain", when the sources say it's seasonal. */
+  seasonal: string | null
+}
+
+export const MARKET_IDEA_KINDS = ['add_product', 'restock', 'post', 'price_check'] as const
+export type MarketIdeaKind = (typeof MARKET_IDEA_KINDS)[number]
+
+export const MARKET_DISMISS_REASONS = {
+  not_for_us: 'Not for my shop',
+  doing_it: 'Already doing it',
+  wrong: 'Wrong info',
+  not_now: 'Not now',
+} as const
+export type MarketDismissReason = keyof typeof MARKET_DISMISS_REASONS
+
+export type MarketIdea = {
+  id: string
+  kind: MarketIdeaKind
+  title: string
+  why: string
+  /** The finding it comes from, by index. */
+  finding: number
+  status: 'open' | 'done' | 'dismissed'
+  dismissReason: MarketDismissReason | null
+}
+
+/** One step of a run, shown live while it researches. */
+export type MarketStep = {
+  key: 'brief' | 'approve' | 'search' | 'read' | 'ours' | 'write'
+  status: 'waiting' | 'running' | 'done' | 'skipped'
+  count: number | null
+  note: string | null
+}
+
+export type MarketReportRow = {
+  id: string
+  question: string
+  status: MarketReportStatus
+  title: string | null
+  summary: string | null
+  ideasOpen: number
+  findings: number
+  createdAt: string
+}
+
+export type MarketReport = MarketReportRow & {
+  brief: MarketBrief | null
+  steps: MarketStep[]
+  findingsList: MarketFinding[]
+  claims: MarketClaim[]
+  own: MarketOwnEvidence[]
+  ideas: MarketIdea[]
+  /** Why the web wasn't searched, when it wasn't. */
+  webNote: string | null
+  error: string | null
+  costUsd: number
+}
+
+export const startMarketReportBody = z.object({
+  question: z.string().trim().min(3, 'Say what to look into').max(300),
+})
+export const answerMarketPlanBody = z.object({ approved: z.boolean(), brief: marketBrief.optional() })
+export const marketIdeaBody = z.object({
+  status: z.enum(['done', 'dismissed', 'open']),
+  reason: z.enum(Object.keys(MARKET_DISMISS_REASONS) as [MarketDismissReason, ...MarketDismissReason[]]).optional(),
 })

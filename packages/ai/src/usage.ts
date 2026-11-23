@@ -116,6 +116,8 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
     'routine-agent': () => ({ source: 'routine', routineId: uuid(c.routineId), ...ownAgent() }),
     copilot: () => ({ source: 'helpers', agent: `copilot.${typeof c.task === 'string' ? c.task : 'other'}` }),
     'sales-draft': () => ({ source: 'helpers', agent: c.comment ? 'comment-reply' : 'sales-draft' }),
+    trends: () => ({ source: 'trends' }),
+    'trends-searcher': () => ({ source: 'trends' }),
   }
   const { agent, ...rest } = sources[run.agent]?.() ?? { source: 'helpers' as const }
   return { ...base, ...rest, agent: agent ?? run.agent }
