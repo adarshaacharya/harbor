@@ -1,6 +1,7 @@
 import { formatMoney } from '@omni/shared'
 import { and, asc, eq, gt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
+import { shopToday } from './money.ts'
 import { type Actor, markOrderPaid, OrderError } from './orders.ts'
 import { orders } from './schema.ts'
 
@@ -15,6 +16,8 @@ export async function customerBalance(db: Db, contactId: string) {
       number: orders.number,
       currency: orders.currency,
       due: sql<number>`(${orders.total} - ${orders.amountPaid})::float`,
+      payBy: orders.payBy,
+      late: sql<boolean>`coalesce(${orders.payBy} < ${shopToday}, false)`,
       createdAt: orders.createdAt,
     })
     .from(orders)
@@ -33,7 +36,9 @@ export async function customerBalance(db: Db, contactId: string) {
   return {
     owed: Math.round(owed * 100) / 100,
     currency: rows[0]?.currency ?? null,
-    orders: rows.map((r) => ({ id: r.id, number: r.number, due: r.due })),
+    orders: rows.map((r) => ({ id: r.id, number: r.number, due: r.due, payBy: r.payBy })),
+    /** Owed on orders past the day the customer said they'd pay by. */
+    overdue: Math.round(rows.filter((r) => r.late).reduce((n, r) => n + r.due, 0) * 100) / 100,
   }
 }
 

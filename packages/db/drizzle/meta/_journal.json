@@ -1569,6 +1569,13 @@
       "when": 1795420095259,
       "tag": "0223_soft_vector",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1795420775048,
+      "tag": "0224_gray_talos",
+      "breakpoints": true
     }
   ]
 }

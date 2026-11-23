@@ -868,6 +868,9 @@ export const setOrderTracking = (orderId: string, body: TrackingBody) =>
   request<OrderView>(`/orders/${orderId}/tracking`, { method: 'PUT', body: JSON.stringify(body) })
 
 export const markOrderPaid = (orderId: string) => request<OrderView>(`/orders/${orderId}/paid`, { method: 'POST' })
+/** Sold on credit: the day (YYYY-MM-DD) the customer said they'd pay by; null takes it off. */
+export const setOrderPayBy = (orderId: string, payBy: string | null) =>
+  request<OrderView>(`/orders/${orderId}/pay-by`, { method: 'PUT', body: JSON.stringify({ payBy }) })
 export const markOrderDelivered = (orderId: string) =>
   request<OrderView>(`/orders/${orderId}/delivered`, { method: 'POST' })
 export const markOrderReturned = (orderId: string, body: ReturnOrderBody) =>
@@ -1845,7 +1848,9 @@ export const mergeContact = (id: string, into: string) =>
 export type CustomerBalance = {
   owed: number
   currency: string | null
-  orders: { id: string; number: number; due: number }[]
+  orders: { id: string; number: number; due: number; payBy: string | null }[]
+  /** Owed on orders past the day the customer said they'd pay by. */
+  overdue: number
 }
 
 /** What a customer owes across their orders. */

@@ -181,6 +181,9 @@ function Balance({ contactId }: { contactId: string }) {
         <span className="font-medium text-foreground">Owes {money(data.owed)}</span>
         <span className="text-xs text-muted-foreground">{data.orders.map((o) => `#${o.number}`).join(', ')}</span>
       </div>
+      {data.overdue > 0 && (
+        <span className="text-xs text-warning-foreground">{money(data.overdue)} past the day they said they’d pay</span>
+      )}
       {canRecord && (
         <form
           className="flex gap-2"

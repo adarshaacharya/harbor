@@ -21,12 +21,17 @@ export type MoneyPeriod = { from: Date; to: Date }
 
 const NOT_SENT = 'Not sent yet'
 const ONLINE = 'Waiting for online payment'
+const CREDIT = 'Owed by customers'
+
+/** Today in the shop's timezone (the shop in scope), so a pay-by day turns late at the shop's midnight. */
+export const shopToday = sql`(now() at time zone (select timezone from workspace_settings))::date`
 
 /** The orders behind "to collect", grouped by who holds the money. Now, not for a period. */
 async function toCollect(db: Db) {
   const { rows } = await db.execute<ToCollect>(sql`
     select
       case
+        when pay_by is not null then ${CREDIT}
         when status = 'fulfilled' then coalesce(nullif(trim(courier), ''), 'Sent, no courier')
         when coalesce(pays_on_delivery, true) then ${NOT_SENT}
         else ${ONLINE}
@@ -34,7 +39,8 @@ async function toCollect(db: Db) {
       currency,
       count(*)::int as orders,
       sum(total - amount_paid)::float as amount,
-      extract(day from now() - min(coalesce(fulfilled_at, confirmed_at, created_at)))::int as "oldestDays"
+      extract(day from now() - min(coalesce(fulfilled_at, confirmed_at, created_at)))::int as "oldestDays",
+      (count(*) filter (where pay_by < ${shopToday}))::int as overdue
     from orders
     where status in ('confirmed', 'fulfilled') and payment_status <> 'paid' and total > amount_paid
     group by 1, 2
@@ -47,15 +53,17 @@ export async function ordersToCollect(db: Db, source: string) {
   const { rows } = await db.execute<ToCollectOrder>(sql`
     select number, coalesce(nullif(customer_name, ''), phone, '') as customer, (total - amount_paid)::float as due, currency,
       coalesce(fulfilled_at, confirmed_at, created_at) as since,
-      extract(day from now() - coalesce(fulfilled_at, confirmed_at, created_at))::int as days, tracking_number as tracking
+      extract(day from now() - coalesce(fulfilled_at, confirmed_at, created_at))::int as days, tracking_number as tracking,
+      pay_by::text as "payBy", (pay_by < ${shopToday}) as overdue
     from orders
     where status in ('confirmed', 'fulfilled') and payment_status <> 'paid' and total > amount_paid
       and case
+        when pay_by is not null then ${CREDIT}
         when status = 'fulfilled' then coalesce(nullif(trim(courier), ''), 'Sent, no courier')
         when coalesce(pays_on_delivery, true) then ${NOT_SENT}
         else ${ONLINE}
       end = ${source}
-    order by since asc
+    order by pay_by asc nulls last, since asc
     limit 500`)
   return rows
 }

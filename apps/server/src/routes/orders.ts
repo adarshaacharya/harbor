@@ -18,6 +18,7 @@ import {
   markReturned,
   OrderError,
   orderItems,
+  orders,
   ordersForExport,
   ordersSummary,
   placeOrder,
@@ -290,6 +291,24 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const [order] = await listOrders(db, { ids: [id] })
     return order ? c.json(order) : c.json({ error: 'Order not found' }, 404)
   })
+
+  // Sold on credit: the day the customer said they'd pay by (null takes it off). Past it and unpaid, it's overdue.
+  app.put(
+    '/:id/pay-by',
+    can('update', 'Order'),
+    zValidator('json', z.object({ payBy: z.iso.date().nullable() })),
+    async (c) => {
+      const id = c.req.param('id')
+      const [updated] = await db
+        .update(orders)
+        .set({ payBy: c.req.valid('json').payBy })
+        .where(eq(orders.id, id))
+        .returning({ id: orders.id })
+      if (!updated) return c.json({ error: 'Order not found' }, 404)
+      const [order] = await listOrders(db, { ids: [id] })
+      return c.json(order)
+    },
+  )
 
   app.post('/:id/cancel', can('update', 'Order'), zValidator('json', cancelOrderBody), async (c) => {
     const id = c.req.param('id')

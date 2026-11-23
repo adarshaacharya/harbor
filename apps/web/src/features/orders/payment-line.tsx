@@ -1,10 +1,15 @@
 import type { OrderView } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check } from 'lucide-react'
+import { format } from 'date-fns'
+import { CalendarClock, Check } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAbility } from '@/hooks/use-ability'
-import { invalidateConversations, markOrderPaid, sendPaymentLink } from '@/lib/api'
+import { invalidateConversations, markOrderPaid, sendPaymentLink, setOrderPayBy } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { orderCustomer, paymentInfo } from './order-utils'
 
 /**
@@ -73,8 +78,63 @@ export function PaymentLine({ order }: { order: OrderView }) {
           >
             Send payment details
           </Button>
+          <PayBy order={order} />
         </span>
       )}
+      {!open && !pay.paid && order.payBy && (
+        <span className="basis-full text-xs text-muted-foreground">{dueText(order.payBy)}</span>
+      )}
     </span>
+  )
+}
+
+const day = (iso: string) => new Date(`${iso}T00:00`)
+const isPast = (iso: string) => day(iso) < new Date(new Date().toDateString())
+const dueText = (iso: string) => `${isPast(iso) ? 'Was due' : 'Pay by'} ${format(day(iso), 'd MMM')}`
+
+/**
+ * Sold on credit (a khata): the day the customer said they'd pay by. Past it and unpaid, the order shows as late here
+ * and under Money → To collect.
+ */
+function PayBy({ order }: { order: OrderView }) {
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const save = useMutation({
+    mutationFn: (payBy: string | null) => setOrderPayBy(order.id, payBy),
+    onSuccess: (_, payBy) => {
+      setOpen(false)
+      toast.success(payBy ? `Pay by ${format(day(payBy), 'd MMM')}` : 'Pay-by day removed')
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      invalidateConversations(queryClient)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          size="xs"
+          variant="ghost"
+          className={cn('h-6 text-xs', order.payBy && isPast(order.payBy) && 'text-warning-foreground')}
+        >
+          <CalendarClock data-icon="inline-start" />
+          {order.payBy ? dueText(order.payBy) : 'Pay by…'}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={order.payBy ? day(order.payBy) : undefined}
+          onSelect={(d) => d && save.mutate(format(d, 'yyyy-MM-dd'))}
+        />
+        {order.payBy && (
+          <div className="border-t p-2">
+            <Button size="sm" variant="ghost" className="w-full" onClick={() => save.mutate(null)}>
+              No pay-by day
+            </Button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -467,7 +467,15 @@ export const MONEY_PERIODS = ['this-month', 'last-month', '3-months'] as const
 export type MoneyPeriodKey = (typeof MONEY_PERIODS)[number]
 
 /** Who still holds money for orders: a courier, the customer (cash on delivery, not sent yet), or an online payment. */
-export type ToCollect = { source: string; currency: string; orders: number; amount: number; oldestDays: number }
+export type ToCollect = {
+  source: string
+  currency: string
+  orders: number
+  amount: number
+  oldestDays: number
+  /** Orders past the day the customer said they'd pay by. */
+  overdue: number
+}
 
 export type MoneyIn = {
   kind: 'payout' | 'online' | 'marked'
@@ -502,6 +510,9 @@ export type ToCollectOrder = {
   since: string
   days: number
   tracking: string | null
+  /** Sold on credit: the day they said they'd pay by, and whether it has passed. */
+  payBy: string | null
+  overdue: boolean | null
 }
 
 /** The Money page for one period, in the shop's currency. */
@@ -1907,6 +1918,8 @@ export type OrderView = {
   unsure: OrderField[]
   /** The customer got it. */
   deliveredAt: string | null
+  /** Sold on credit: the day (YYYY-MM-DD) the customer said they'd pay by. */
+  payBy: string | null
   /** It came back undelivered, and why (refused, not reachable, wrong address). */
   returnedAt: string | null
   returnReason: string | null

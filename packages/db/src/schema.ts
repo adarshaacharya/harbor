@@ -578,6 +578,8 @@ export const orders = pgTable(
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
     /** When the customer got it (they said so, or the courier did). Returns count their days from here. */
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    /** Sold on credit: the day the customer said they'd pay by. Past it and unpaid, it's overdue. */
+    payBy: date('pay_by', { mode: 'string' }),
     /** When it came back undelivered, and why in the courier's or teammate's words (refused, not reachable). */
     returnedAt: timestamp('returned_at', { withTimezone: true }),
     returnReason: text('return_reason'),

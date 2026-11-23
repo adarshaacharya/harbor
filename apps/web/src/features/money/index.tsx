@@ -56,7 +56,11 @@ export function Money() {
           value: money(data.totals.toCollect),
           aside: others('toCollect'),
           hint: 'Orders not paid yet',
-          tone: data.toCollect.some((r) => r.oldestDays > OVERDUE_DAYS && r.source !== 'Not sent yet')
+          tone: data.toCollect.some(
+            (r) =>
+              r.overdue > 0 ||
+              (r.oldestDays > OVERDUE_DAYS && r.source !== 'Not sent yet' && r.source !== 'Owed by customers'),
+          )
             ? 'warning'
             : 'default',
           onClick: () => set({ tab: 'collect' }),
@@ -197,14 +201,19 @@ function CollectRow({
   money: (n: number, currency?: string) => string
   onOpen: () => void
 }) {
-  const overdue = row.oldestDays > OVERDUE_DAYS && row.source !== 'Not sent yet'
+  // Credit sales are late by the day the customer named; the rest by how long the money has been out.
+  const overdue =
+    row.overdue > 0 ||
+    (row.oldestDays > OVERDUE_DAYS && row.source !== 'Not sent yet' && row.source !== 'Owed by customers')
   return (
     <button type="button" onClick={onOpen} className={rowClass}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-medium text-foreground">{row.source}</span>
         <span className={cn('text-xs text-muted-foreground', overdue && 'text-warning-foreground')}>
-          {row.orders} {row.orders === 1 ? 'order' : 'orders'} · oldest {row.oldestDays}{' '}
-          {row.oldestDays === 1 ? 'day' : 'days'}
+          {row.orders} {row.orders === 1 ? 'order' : 'orders'} ·{' '}
+          {row.overdue > 0
+            ? `${row.overdue} past the day they said`
+            : `oldest ${row.oldestDays} ${row.oldestDays === 1 ? 'day' : 'days'}`}
         </span>
       </span>
       <span className="font-medium tabular-nums">{money(row.amount, row.currency)}</span>

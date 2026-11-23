@@ -24,7 +24,9 @@ export function ToCollectSheet({
         <SheetHeader className="border-b px-4 py-3.5">
           <SheetTitle>{source}</SheetTitle>
           <SheetDescription>
-            {data ? `${data.length} ${data.length === 1 ? 'order' : 'orders'}, oldest first` : ' '}
+            {data
+              ? `${data.length} ${data.length === 1 ? 'order' : 'orders'}, ${data.some((o) => o.payBy) ? 'earliest due first' : 'oldest first'}`
+              : ' '}
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto text-[13px]">
@@ -43,8 +45,15 @@ export function ToCollectSheet({
                       <span className="font-medium text-foreground">
                         #{o.number} {o.customer && <span className="font-normal">· {o.customer}</span>}
                       </span>
-                      <span className={cn('text-xs text-muted-foreground', o.days > 7 && 'text-warning-foreground')}>
-                        {format(new Date(o.since), 'd MMM')} · {o.days} {o.days === 1 ? 'day' : 'days'}
+                      <span
+                        className={cn(
+                          'text-xs text-muted-foreground',
+                          (o.payBy ? o.overdue : o.days > 7) && 'text-warning-foreground',
+                        )}
+                      >
+                        {o.payBy
+                          ? `${o.overdue ? 'Was due' : 'Due'} ${format(new Date(`${o.payBy}T00:00`), 'd MMM')}`
+                          : `${format(new Date(o.since), 'd MMM')} · ${o.days} ${o.days === 1 ? 'day' : 'days'}`}
                         {o.tracking && ` · ${o.tracking}`}
                       </span>
                     </span>
