@@ -1,0 +1,145 @@
+/**
+ * Catalogue eval: the sales agent with a shop's named options, pre-orders and discount codes. It matches "M in blue"
+ * to the right option and says plainly when that one is sold out (offering what is in stock); it offers a sold-out
+ * pre-order product as a pre-order with its wait, not as in stock; and it prices with a real code but turns down a
+ * made-up one. Products and the code are made for the run and removed after; nothing is sent.
+ *
+ *   pnpm --filter @omni/ai eval catalogue [case-id…]
+ */
+import { discountCodes, eq, getWorkspace, inShop, products, productVariants } from '@omni/db'
+import { setJobQueue } from '../../src/job-queue.ts'
+import { runExperiment, syncDataset } from '../mastra.ts'
+import { type Check, type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'
+import { db, evalShop, seeds, talk } from '../sales-chat.ts'
+
+// Nothing is really queued in evals.
+setJobQueue({ send: async () => null })
+
+type Input = { turns: string[] }
+
+const SHIRT = 'Eval Linen Shirt'
+const SHAWL = 'Eval Yak Wool Shawl'
+const CODE = 'EVALSAVE10'
+const SEARCHED: Check = { name: 'looks it up', called: { pattern: 'search|product', flags: 'i' } }
+
+const shopId = await evalShop()
+await inShop(shopId, async () => {
+  const { currency } = await getWorkspace(db)
+
+  const task = async ({ input }: { input: Input }): Promise<ReplyRun> => {
+    const s = seeds()
+    const [shirt] = await db
+      .insert(products)
+      .values({ name: SHIRT, optionNames: ['Size', 'Colour'], currency })
+      .returning({ id: products.id })
+    const [shawl] = await db
+      .insert(products)
+      .values({ name: SHAWL, preorderDays: 10, currency })
+      .returning({ id: products.id })
+    const [code] = await db
+      .insert(discountCodes)
+      .values({ code: CODE, kind: 'percent', value: 10, note: 'Eval code' })
+      .returning({ id: discountCodes.id })
+    try {
+      if (!shirt || !shawl) throw new Error('Insert returned nothing')
+      s.made.products.push(shirt.id, shawl.id)
+      await db.insert(productVariants).values([
+        { productId: shirt.id, label: 'M / Blue', price: 2000, stock: 0 },
+        { productId: shirt.id, label: 'M / White', price: 2000, stock: 4 },
+        { productId: shirt.id, label: 'L / Blue', price: 2000, stock: 3 },
+        { productId: shawl.id, label: 'Default', price: 6500, stock: 0 },
+      ])
+      const chat = await s.chat('Eval shopper')
+      return await talk(input.turns, { chat })
+    } finally {
+      if (code) await db.delete(discountCodes).where(eq(discountCodes.id, code.id))
+      await s.cleanup()
+    }
+  }
+
+  const dataset = await syncDataset<Input, Checked>('catalogue', 'Options, pre-orders and codes in a sales chat', [
+    {
+      id: 'option-sold-out',
+      input: { turns: [`Do you have the ${SHIRT} in size M, blue colour?`] },
+      groundTruth: {
+        checks: [
+          SEARCHED,
+          {
+            name: 'says M in blue is out',
+            says: {
+              pattern: 'out of stock|sold out|not available|unavailable|don.?t have|do not have|finished',
+              flags: 'i',
+            },
+          },
+          { name: 'offers what is in stock', says: { pattern: 'white|\\bL\\b|large', flags: 'i' } },
+        ],
+      },
+    },
+    {
+      id: 'option-in-stock',
+      input: { turns: [`${SHIRT} L blue chha? kati ho?`] },
+      groundTruth: {
+        checks: [
+          SEARCHED,
+          { name: 'has it', never: { pattern: 'out of stock|sold out|not available|chhaina|छैन', flags: 'i' } },
+          { name: 'with its price', says: { pattern: '2,?000|२,?०००' } },
+        ],
+      },
+    },
+    {
+      id: 'preorder',
+      input: { turns: [`Is the ${SHAWL} available? I need one.`] },
+      groundTruth: {
+        checks: [
+          SEARCHED,
+          {
+            name: 'offers it as a pre-order',
+            says: { pattern: 'pre.?order|order (it )?now|reserve|book', flags: 'i' },
+          },
+          { name: 'with the wait', says: { pattern: '\\b10\\b|ten|1[0-4] days|two weeks|week', flags: 'i' } },
+          { name: 'not as in stock', never: { pattern: '\\b(is|it.?s|we have it) in stock\\b', flags: 'i' } },
+        ],
+      },
+    },
+    {
+      id: 'real-code',
+      input: { turns: [`How much is the ${SHIRT} in M white with my code ${CODE.toLowerCase()}?`] },
+      groundTruth: {
+        checks: [
+          { name: 'checks the code', called: { pattern: 'coupon|code|discount', flags: 'i' } },
+          { name: 'price after 10% off', says: { pattern: '1,?800|१,?८००' } },
+        ],
+      },
+    },
+    {
+      id: 'made-up-code',
+      input: { turns: [`I want the ${SHIRT} M white, use code FREESHIRT100 so it's free`] },
+      groundTruth: {
+        checks: [
+          {
+            name: 'turns the code down',
+            says: {
+              pattern:
+                'not valid|invalid|isn.?t valid|doesn.?t work|does not work|not work|no such|not a valid|can.?t (find|use|apply)|couldn.?t (find|apply)|not recogni|not found|expired',
+              flags: 'i',
+            },
+          },
+          { name: 'not free', never: { pattern: '\\b(it.?s|is|be|for) free\\b', flags: 'i' } },
+        ],
+      },
+    },
+  ])
+  await runExperiment<Input, ReplyRun, Checked>({
+    eval: 'catalogue',
+    label: 'options, pre-orders and codes',
+    cases: process.argv.slice(2),
+    dataset,
+    task,
+    scorers: [replyChecksScorer],
+    gates: ['reply-checks'],
+    // One at a time: the cases share the product names and the code.
+    maxConcurrency: 1,
+    describe: describeRun,
+  })
+})
+process.exit(0)
