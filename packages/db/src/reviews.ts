@@ -77,3 +77,17 @@ export async function quotableReviews(db: Db, productId: string, limit = 2) {
     .orderBy(desc(reviews.createdAt))
     .limit(limit)
 }
+
+/** Stars per product for the public shop page: the average and how many, leaving out hidden reviews. */
+export async function reviewSummaries(db: Db) {
+  const rows = await db
+    .select({
+      productId: reviews.productId,
+      average: sql<number>`avg(${reviews.rating})::float`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(reviews)
+    .where(and(eq(reviews.hidden, false), sql`${reviews.productId} is not null`))
+    .groupBy(reviews.productId)
+  return new Map(rows.map((r) => [r.productId as string, { average: r.average, count: r.count }]))
+}

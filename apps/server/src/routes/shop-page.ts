@@ -12,6 +12,8 @@ import {
   knowledgeSources,
   listProducts,
   organizations,
+  productReviews,
+  reviewSummaries,
   salePageBySlug,
 } from '@omni/db'
 import { publicUrl } from '@omni/env'
@@ -29,7 +31,15 @@ import { NOT_A_PERSON } from './links.ts'
  * only the answers the owner marked public: the rest of what the AI knows stays private.
  */
 
-type Shop = { settings: WorkspaceSettings; slug: string; products: CatalogProduct[]; chat: ChatLinks; help: Help[] }
+type Shop = {
+  settings: WorkspaceSettings
+  slug: string
+  products: CatalogProduct[]
+  chat: ChatLinks
+  help: Help[]
+  stars: Map<string, Stars>
+}
+type Stars = { average: number; count: number }
 type Help = { id: string; title: string; content: string }
 type ChatLinks = { whatsapp?: string; messenger?: string; widgetKey?: string }
 
@@ -46,6 +56,15 @@ const priceText = (p: CatalogProduct) => {
   const high = Math.max(...prices)
   return low === high ? formatMoney(low, p.currency) : `From ${formatMoney(low, p.currency)}`
 }
+
+/** "★ 4.6 (12)": a product's stars from reviews customers gave in chat. */
+const starsText = (stars?: Stars) =>
+  stars
+    ? html`<span class="stars" aria-label="${stars.average.toFixed(1)} out of 5 stars from ${stars.count} ${stars.count === 1 ? 'review' : 'reviews'}">★ ${stars.average.toFixed(1)} <span class="muted">(${stars.count})</span></span>`
+    : ''
+
+/** A customer's first name only, for a review shown in public. */
+const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || 'A customer'
 
 /** Where a customer can start a chat: WhatsApp with a ready message, Messenger, or the website chat bubble. */
 async function chatLinks(db: Db): Promise<ChatLinks> {
@@ -87,7 +106,7 @@ async function shopData(db: Db, slug: string): Promise<Shop | null> {
     .from(knowledgeSources)
     .where(and(eq(knowledgeSources.public, true), eq(knowledgeSources.enabled, true)))
     .orderBy(asc(knowledgeSources.title))
-  return { settings, slug, products, chat: await chatLinks(db), help }
+  return { settings, slug, products, chat: await chatLinks(db), help, stars: await reviewSummaries(db) }
 }
 
 /** A message the customer sends to start an order, in plain words. */
@@ -137,6 +156,10 @@ function productMarkup(shop: Shop, p: CatalogProduct) {
     availability: v.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
     url: p.variants.length > 1 ? `${url}?option=${v.id}` : url,
   })
+  const stars = shop.stars.get(p.id)
+  const aggregateRating = stars
+    ? { '@type': 'AggregateRating', ratingValue: stars.average.toFixed(1), reviewCount: stars.count }
+    : undefined
   const single = p.variants.length === 1 && p.variants[0]
   const data = single
     ? {
@@ -148,6 +171,7 @@ function productMarkup(shop: Shop, p: CatalogProduct) {
         sku: single.sku ?? single.id,
         brand,
         url,
+        aggregateRating,
         offers: offer(single),
       }
     : {
@@ -158,6 +182,7 @@ function productMarkup(shop: Shop, p: CatalogProduct) {
         image: images,
         brand,
         url,
+        aggregateRating,
         productGroupID: p.id,
         hasVariant: p.variants.map((v) => ({
           '@type': 'Product',
@@ -208,6 +233,10 @@ function layout(
           .sale .item img { width:120px; height:120px; object-fit:cover; background:#f2f2f0; display:block; }
           .sale .item .tx { padding:10px 12px 12px 0; display:grid; gap:6px; align-content:start; }
           .sale .item .btn { padding:9px 12px; }
+          .stars { font-size:13px; font-variant-numeric:tabular-nums; }
+          .reviews { display:grid; gap:10px; max-width:640px; margin:28px 0 0; }
+          .reviews h2 { font-size:16px; margin:0; }
+          .review { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 14px; display:grid; gap:4px; }
           .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 20px; }
           .chips a { border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13px; color:var(--muted); background:#fff; }
           .chips a.on { background:var(--fg); color:#fff; border-color:var(--fg); }
@@ -269,6 +298,7 @@ function productCard(shop: Shop, p: CatalogProduct) {
     <span class="tx">
       <span class="nm">${p.name}</span>
       <span class="price">${priceText(p)}</span>
+      ${starsText(shop.stars.get(p.id))}
       ${inStock(p) ? '' : html`<span class="out">Sold out</span>`}
     </span>
   </a>`
@@ -348,6 +378,8 @@ export function shopPageRoutes({ db }: { db: Db }) {
       const p = shop.products.find((x) => x.id === id)
       if (!p) return null
       const url = productUrl(slug, p.id)
+      // Reviews with words, newest first; stars alone count toward the average only.
+      const said = (await productReviews(db, p.id, 20)).items.filter((r) => r.text).slice(0, 5)
       return layout(shop, {
         title: `${p.name} · ${shop.settings.name}`,
         description: (p.description ?? `${p.name} from ${shop.settings.name}`).slice(0, 160),
@@ -360,6 +392,7 @@ export function shopPageRoutes({ db }: { db: Db }) {
             <div>
               <h1>${p.name}</h1>
               <p class="price">${priceText(p)}</p>
+              ${shop.stars.get(p.id) ? html`<p>${starsText(shop.stars.get(p.id))}</p>` : ''}
               ${p.description ? html`<p class="desc">${p.description}</p>` : ''}
               ${
                 p.variants.length > 1 || p.variants[0]?.label !== 'Default'
@@ -375,7 +408,21 @@ export function shopPageRoutes({ db }: { db: Db }) {
               }
               ${inStock(p) ? buyButtons(shop, p) : html`<p class="out">Sold out for now. Message the shop to hear when it’s back.</p>${buyButtons(shop, p)}`}
             </div>
-          </article>`,
+          </article>
+          ${
+            said.length
+              ? html`<section class="reviews" aria-label="Reviews">
+                <h2>What customers said</h2>
+                ${said.map(
+                  (r) => html`<div class="review">
+                    <span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+                    <span>${r.text}</span>
+                    <span class="muted">${firstName(r.customer)}</span>
+                  </div>`,
+                )}
+              </section>`
+              : ''
+          }`,
       })
     })
     return page ? c.html(page) : c.html(notOn(), 404)
@@ -392,7 +439,7 @@ export function shopPageRoutes({ db }: { db: Db }) {
       const sale = await salePageBySlug(db, c.req.param('sale'))
       if (!sale) return null
       const [settings, all, chat] = await Promise.all([getWorkspace(db), listProducts(db), chatLinks(db)])
-      const shop: Shop = { settings, slug, products: [], chat, help: [] }
+      const shop: Shop = { settings, slug, products: [], chat, help: [], stars: new Map() }
       const products = sale.productIds
         .map((id) => all.find((p) => p.id === id))
         .filter((p): p is CatalogProduct => Boolean(p?.active && p.variants.length))

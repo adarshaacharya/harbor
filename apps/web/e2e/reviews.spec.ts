@@ -27,3 +27,49 @@ test('a low review is on Today, and reviews show on the product', async ({ page 
   }
   throw new Error('No product with the sample reviews')
 })
+
+/**
+ * The same reviews on the public shop page (Judge.me's stars): the product's card shows its average and count, and
+ * its page lists what customers said with their first name only. Reviews the owner hid stay off.
+ */
+test('reviews show as stars on the public shop page', async ({ page }) => {
+  const before = (await page.request.get('/api/workspace').then((r) => r.json())) as {
+    slug: string
+    shopPage: Record<string, unknown> & { hidden: string[] }
+  }
+  const products = (await page.request.get('/api/products').then((r) => r.json())) as { id: string; name: string }[]
+  let reviewed: { id: string; name: string } | undefined
+  for (const p of products) {
+    const r = await page.request.get(`/api/products/${p.id}/reviews`).then((x) => x.json())
+    if (r.count >= 2) {
+      reviewed = p
+      break
+    }
+  }
+  if (!reviewed) throw new Error('No product with the sample reviews')
+  try {
+    await page.request.patch('/api/workspace', {
+      data: {
+        shopPage: {
+          ...before.shopPage,
+          enabled: true,
+          hidden: before.shopPage.hidden.filter((h) => h !== reviewed.id),
+        },
+      },
+    })
+    await page.goto(`/s/${before.slug}`)
+    const card = page.locator('a.card', { hasText: reviewed.name })
+    await expect(card.getByLabel(/out of 5 stars from \d+ reviews/)).toBeVisible()
+
+    await card.click()
+    const said = page.getByRole('region', { name: 'Reviews' })
+    await expect(said.getByText('Beautiful colour, fits perfectly. Will order again!')).toBeVisible()
+    // First name only: no surname in public.
+    await expect(said).not.toContainText('Gurung')
+    const markup = await page.locator('script[type="application/ld+json"]').textContent()
+    expect(markup).toContain('"AggregateRating"')
+    await page.screenshot({ path: test.info().outputPath('shop-page-reviews.png'), fullPage: true })
+  } finally {
+    await page.request.patch('/api/workspace', { data: { shopPage: before.shopPage } })
+  }
+})
