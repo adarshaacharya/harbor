@@ -2060,6 +2060,7 @@ const setupForCountry = createTool({
 
 const readTools = {
   recentPosts: postTools.recentPosts,
+  pickGiveawayWinner: postTools.pickGiveawayWinner,
   listSalePages: salePageTools.listSalePages,
   savePostPhotos: postTools.savePostPhotos,
   savePostIdea: postTools.savePostIdea,
@@ -2396,6 +2397,7 @@ const ON_DEMAND = new Set<string>([
   'updateShopPage',
   'saveSalePage',
   'listSalePages',
+  'pickGiveawayWinner',
   'returnReceived',
 ])
 const allTools = { ...readTools, ...changeTools } as Record<string, Tool<unknown, unknown>>

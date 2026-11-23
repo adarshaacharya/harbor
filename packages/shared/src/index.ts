@@ -1576,6 +1576,15 @@ export function shopStatus(hours: BusinessHours, timezone: string, now = new Dat
   }
   return { open: false, opensAt: null }
 }
+/** A giveaway draw on a post; `winner` is null when nobody had entered. */
+export type GiveawayDraw = {
+  id: string
+  mustInclude: string | null
+  entries: number
+  winner: { name: string | null; comment: string | null } | null
+  createdAt: string
+}
+
 /** A sale page as the owner sees it in Settings; orders and sales are counted from its code (null: no code). */
 export type SalePageItem = {
   id: string

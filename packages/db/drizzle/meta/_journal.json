@@ -1562,6 +1562,13 @@
       "when": 1795419395507,
       "tag": "0222_peaceful_tomorrow_man",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1795420095259,
+      "tag": "0223_soft_vector",
+      "breakpoints": true
     }
   ]
 }

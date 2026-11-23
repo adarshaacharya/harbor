@@ -1,6 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import { type PostFinding, postFindings, rewritePostWords, writePostWords } from '@omni/ai'
-import { currentShopId, type Db } from '@omni/db'
+import { currentShopId, type Db, drawGiveaway, GiveawayError, listGiveawayDraws } from '@omni/db'
 import { log } from '@omni/log'
 import { postInsights } from '@omni/posts/insights'
 import {
@@ -170,6 +170,28 @@ export function postRoutes({ db }: { db: Db }) {
     (c) => handled(c, () => movePost(db, c.req.param('id'), new Date(c.req.valid('json').scheduledAt))),
   )
   app.post('/:id/retry', can('update', 'Workspace'), (c) => handled(c, () => retryPost(db, c.req.param('id'))))
+
+  // Giveaway draws on a posted post: a random commenter, picked in code; every draw is kept.
+  app.get('/:id/giveaway', can('read', 'Workspace'), async (c) =>
+    c.json(await listGiveawayDraws(db, c.req.param('id'))),
+  )
+  app.post(
+    '/:id/giveaway',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ mustInclude: z.string().trim().max(60).optional() })),
+    async (c) => {
+      try {
+        const draw = await drawGiveaway(db, c.req.param('id'), {
+          mustInclude: c.req.valid('json').mustInclude,
+          userId: c.get('user').id,
+        })
+        return c.json(draw, 201)
+      } catch (err) {
+        if (err instanceof GiveawayError) return c.json({ error: err.message }, 409)
+        throw err
+      }
+    },
+  )
 
   app.delete('/:id', can('update', 'Workspace'), (c) =>
     handled(c, async () => {

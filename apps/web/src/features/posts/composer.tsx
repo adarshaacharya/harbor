@@ -55,6 +55,7 @@ import {
   writePost,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { Giveaway } from './giveaway'
 import { postPhoto } from './photo'
 import { PostPreview } from './preview'
 
@@ -245,7 +246,10 @@ function Composer({ post, day, onClose }: { post?: Post; day?: Date; onClose: ()
         <div className="flex min-w-0 flex-col gap-5 px-5 py-4 md:overflow-y-auto">
           {status === 'failed' && <Failures post={post as Post} accounts={accounts} />}
           {readOnly ? (
-            <Results post={post as Post} accounts={accounts} />
+            <>
+              <Results post={post as Post} accounts={accounts} />
+              <Giveaway post={post as Post} />
+            </>
           ) : (
             <>
               <Accounts accounts={accounts} picked={draft.accountIds} onChange={(accountIds) => set({ accountIds })} />

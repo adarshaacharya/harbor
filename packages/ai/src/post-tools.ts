@@ -3,6 +3,8 @@ import {
   addShopEvent,
   type Db,
   desc,
+  drawGiveaway,
+  GiveawayError,
   getDb,
   getWorkspace,
   inArray,
@@ -128,6 +130,7 @@ const recentPosts = createTool({
         ...(a.problem ? { cantPost: a.problem } : {}),
       })),
       posts: rows.map((r) => ({
+        ...(r.status === 'posted' ? { postId: r.id } : {}),
         status: r.status,
         when: when(r.scheduledAt?.toISOString(), timezone),
         products: r.productIds.flatMap((id) => named.filter((p) => p.id === id).map((p) => p.name)),
@@ -358,6 +361,33 @@ const savePostIdea = createTool({
 })
 
 /** In Ask: the owner approves each post on its card. */
-export const postTools = { recentPosts, savePostPhotos, schedulePost, savePostIdea }
+/**
+ * A giveaway winner from a posted post's comments, picked at random in code: the AI only passes the post and the
+ * words entries must contain, so it can't choose who wins. Every draw is kept and shows on the post.
+ */
+const pickGiveawayWinner = createTool({
+  id: 'pick-giveaway-winner',
+  description:
+    'Pick a giveaway winner at random from the people who commented on a posted Facebook or Instagram post (postId ' +
+    'from recent-posts), once each, leaving out hidden comments and the shop. mustInclude keeps only comments with ' +
+    'those words ("done"). The app picks; report the winner and how many entered as given. Every draw is listed on ' +
+    'the post, so only draw again if the owner asks.',
+  inputSchema: z.object({ postId: z.uuid(), mustInclude: z.string().max(60).optional() }),
+  execute: async ({ postId, mustInclude }, context) => {
+    if (!mayPost(context)) return { ok: false, error: 'Only admins can run a giveaway' }
+    try {
+      const draw = await drawGiveaway(getDb(), postId, {
+        mustInclude,
+        userId: userOf(context).id || null,
+      })
+      return { ok: true, entered: draw.entries, winner: draw.winner, link: '/posts?tab=posts' }
+    } catch (err) {
+      if (err instanceof GiveawayError) return { ok: false, error: err.message }
+      throw err
+    }
+  },
+})
+
+export const postTools = { recentPosts, savePostPhotos, schedulePost, savePostIdea, pickGiveawayWinner }
 /** In routines: posts wait in Posts for approval. */
 export const routinePostTools = { recentPosts, draftPost, savePostIdea }

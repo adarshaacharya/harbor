@@ -2626,6 +2626,31 @@ export const trackedLinks = pgTable(
 )
 
 /**
+ * A giveaway draw on a post: one commenter picked at random in code (never by the AI) from everyone who commented
+ * on it, once each, leaving out the shop and hidden comments. Every draw is kept, so a second draw shows.
+ */
+export const giveawayDraws = pgTable(
+  'giveaway_draws',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    /** Only comments with these words entered; null for any comment. */
+    mustInclude: text('must_include'),
+    /** People in the draw. */
+    entries: integer('entries').notNull(),
+    winnerCommentId: uuid('winner_comment_id').references(() => socialComments.id, { onDelete: 'set null' }),
+    winnerName: text('winner_name'),
+    winnerText: text('winner_text'),
+    drawnByUserId: text('drawn_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('giveaway_draws_post_idx').on(t.postId, t.createdAt)],
+)
+
+/**
  * A sale page (/s/<shop>/sale/<slug>): a title, a few chosen products and, if the owner wants, one of the shop's
  * discount codes, for a broadcast, a post or an ad to point at. Buttons open a chat, like the shop page. Made by the
  * Operations agent on the owner's approval; prices and stock come from the catalogue.

@@ -89,6 +89,7 @@ import type {
   DiscountCodeBody,
   ExpenseBody,
   FulfillOrderBody,
+  GiveawayDraw,
   GoalItem,
   HandoverNote,
   ImportContactsBody,
@@ -1924,3 +1925,12 @@ export const salePagesQuery = queryOptions({
 })
 
 export const deleteSalePage = (id: string) => request<void>(`/sale-pages/${id}`, { method: 'DELETE' })
+
+export const giveawayDrawsQuery = (postId: string) =>
+  queryOptions({
+    queryKey: ['posts', postId, 'giveaway'],
+    queryFn: () => request<GiveawayDraw[]>(`/posts/${postId}/giveaway`),
+  })
+
+export const drawGiveaway = (postId: string, mustInclude?: string) =>
+  request<GiveawayDraw>(`/posts/${postId}/giveaway`, { method: 'POST', body: JSON.stringify({ mustInclude }) })
