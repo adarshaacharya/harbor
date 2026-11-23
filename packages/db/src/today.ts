@@ -357,6 +357,14 @@ export async function todayData(db: Db): Promise<TodayData> {
     ),
     // Khatabook's "due" digest: one line for everyone past the day they said they'd pay, not one per customer.
     ...lateToPay(await customersOwing(db)),
+    // Ideas from market trends reports the owner hasn't acted on or dismissed (two weeks), as one line.
+    ...trendIdeas(
+      await db.execute<{ id: string; title: string; open: number; at: Date }>(sql`
+        select id, coalesce(brief->>'title', question) as title, created_at as at,
+          (select count(*)::int from jsonb_array_elements(ideas) i where i->>'status' = 'open') as open
+        from market_reports where status = 'ready' and created_at > now() - interval '14 days'
+        order by created_at desc`),
+    ),
   ]
 
   const [sold, chats, customers, paid, cost, month] = await Promise.all([
@@ -514,6 +522,32 @@ function lateToPay(owing: Awaited<ReturnType<typeof customersOwing>>): TodayItem
       action: { do: 'open', href: '/money?tab=owe', label: 'See who' },
       heldFromGroup: null,
       href: '/money?tab=owe',
+    },
+  ]
+}
+
+/** One Today line for open ideas from recent trends reports, opening the newest report that has any. */
+function trendIdeas({ rows }: { rows: { id: string; title: string; open: number; at: Date }[] }): TodayItem[] {
+  const withIdeas = rows.filter((r) => r.open > 0)
+  const newest = withIdeas[0]
+  if (!newest) return []
+  const open = withIdeas.reduce((n, r) => n + r.open, 0)
+  const href = `/products/trends?report=${newest.id}`
+  return [
+    {
+      id: 'trends:ideas',
+      kind: 'action',
+      askKind: null,
+      title: `Trends: ${open} ${open === 1 ? 'idea' : 'ideas'} waiting`,
+      detail: newest.title,
+      amount: null,
+      currency: null,
+      risk: 'low',
+      dueAt: null,
+      since: new Date(newest.at).toISOString(),
+      action: { do: 'open', href, label: 'See ideas' },
+      heldFromGroup: null,
+      href,
     },
   ]
 }
