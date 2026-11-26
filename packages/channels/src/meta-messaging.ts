@@ -12,7 +12,15 @@ import {
 
 const attachment = z.object({
   type: z.string(),
-  payload: z.looseObject({ url: z.string().optional() }).nullish(),
+  payload: z
+    .looseObject({
+      url: z.string().optional(),
+      /** A shared post or reel: its caption. */
+      title: z.string().optional(),
+      ig_post_media_id: z.string().optional(),
+      reel_video_id: z.string().optional(),
+    })
+    .nullish(),
 })
 
 const messagingEvent = z.object({
@@ -184,6 +192,11 @@ export function createMetaMessagingAdapter(
           // Echoes are the business's own sends (from here or Meta's apps); our copies are already stored.
           if (e.message && !e.message.is_echo) {
             const file = e.message.attachments?.find((a) => a.payload?.url && a.type in fileType)
+            // Instagram: a post or reel the customer shared from the app (`share` is the old name for `ig_post`).
+            const found = (type: string) => e.message?.attachments?.find((a) => a.type === type)
+            const post = found('ig_post') ?? found('share')
+            const reel = found('ig_reel') ?? found('reel')
+            const shared = post ?? reel
             // Instagram stories: a reply to the shop's story, or the shop tagged in the customer's own story.
             const story = e.message.reply_to?.story
             const mention = e.message.attachments?.find((a) => a.type === 'story_mention')
@@ -200,10 +213,16 @@ export function createMetaMessagingAdapter(
               from: e.sender.id,
               externalId: e.message.mid,
               timestamp: new Date(e.timestamp),
-              type: file ? fileType[file.type as keyof typeof fileType] : 'text',
+              type: post ? 'post' : reel ? 'reel' : file ? fileType[file.type as keyof typeof fileType] : 'text',
               text: e.message.text ?? '',
               // The CDN link expires, so the worker downloads it right away.
-              media: file?.payload?.url ? { id: file.payload.url } : undefined,
+              media: (shared ?? file)?.payload?.url ? { id: (shared ?? file)?.payload?.url as string } : undefined,
+              ...(shared && {
+                shared: {
+                  caption: shared.payload?.title,
+                  mediaId: shared.payload?.ig_post_media_id ?? shared.payload?.reel_video_id,
+                },
+              }),
               ...(referral && { referral }),
             })
           }

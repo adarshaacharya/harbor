@@ -4,14 +4,15 @@ import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 
-const isVisual = (a: Attachment) => (a.type === 'image' || a.type === 'sticker') && a.url && !a.card
+const isVisual = (a: Attachment) => (a.type === 'image' || a.type === 'sticker') && a.url && !a.card && !a.post
 
 /** Photos, voice notes, videos and files on a message, above its text. */
 export function MessageAttachments({ attachments, align }: { attachments: Attachment[]; align: 'start' | 'end' }) {
   const [open, setOpen] = useState<number | null>(null)
   const images = attachments.filter(isVisual)
   const cards = attachments.filter((a) => a.card && a.url)
-  const others = attachments.filter((a) => !isVisual(a) && !(a.card && a.url))
+  const shared = attachments.filter((a) => a.post)
+  const others = attachments.filter((a) => !isVisual(a) && !(a.card && a.url) && !a.post)
   if (attachments.length === 0) return null
 
   return (
@@ -51,6 +52,9 @@ export function MessageAttachments({ attachments, align }: { attachments: Attach
         </div>
       )}
       {cards.length > 0 && <ProductCards cards={cards} />}
+      {shared.map((a, i) => (
+        <SharedPostCard key={a.url ?? a.post?.link ?? i} attachment={a} />
+      ))}
       {others.map((a, i) => (
         <OtherFile key={a.url ?? a.mediaId ?? i} attachment={a} />
       ))}
@@ -90,6 +94,46 @@ function ProductCards({ cards }: { cards: Attachment[] }) {
           </div>
         ) : null,
       )}
+    </div>
+  )
+}
+
+/** A post or reel the customer shared or linked to: its picture, caption, and what the shop posted it for. */
+function SharedPostCard({ attachment: a }: { attachment: Attachment }) {
+  const post = a.post ?? {}
+  const video = a.url && (a.type === 'reel' || a.mimeType?.startsWith('video/'))
+  const products = post.products?.map((p) => p.name).join(', ')
+  return (
+    <div className="flex w-60 flex-col overflow-hidden rounded-2xl border bg-card">
+      {a.url &&
+        (video ? (
+          // biome-ignore lint/a11y/useMediaCaption: a customer's shared reel comes without captions
+          <video controls preload="metadata" src={a.url} className="max-h-80 w-full bg-black" />
+        ) : (
+          <img src={a.url} alt="" loading="lazy" className="max-h-72 w-full bg-muted object-cover" />
+        ))}
+      <div className="flex flex-col gap-1 px-3 py-2">
+        <span className="text-xs text-muted-foreground">
+          {post.ours
+            ? `Your ${a.type === 'reel' ? 'reel' : 'post'}`
+            : a.type === 'reel'
+              ? 'Shared reel'
+              : 'Shared post'}
+          {products ? ` · ${products}` : ''}
+        </span>
+        {post.caption && <span className="line-clamp-3 text-sm">{post.caption}</span>}
+        {post.link && (
+          <a
+            href={post.link}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            <ExternalLink className="size-3" />
+            Open
+          </a>
+        )}
+      </div>
     </div>
   )
 }

@@ -51,6 +51,8 @@ export type InboundMessage = {
   email?: EmailMeta
   /** WhatsApp: the ad they tapped to start this chat. */
   referral?: AdReferral
+  /** Instagram: a post or reel they shared from the app (type 'post' or 'reel'); its picture or video is `media`. */
+  shared?: { caption?: string; mediaId?: string }
 }
 
 export type StatusUpdate = {

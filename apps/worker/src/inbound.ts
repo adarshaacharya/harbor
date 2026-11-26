@@ -42,6 +42,7 @@ import { adapterFor } from './channel-adapters.ts'
 import { processComment } from './comments.ts'
 import { noteReceipts } from './receipts.ts'
 import { routeInbound } from './routing.ts'
+import { withSharedPosts } from './shared-posts.ts'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
 // WhatsApp allows up to 16 MB for video and 100 MB for documents; bigger files stay on the phone.
@@ -110,7 +111,7 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
   if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
     item.contactName = await adapter.lookupName(item.from)
   }
-  const attachments = await withReadings(db, await collectAttachments(adapter, item))
+  const attachments = await withReadings(db, await withSharedPosts(db, item, await collectAttachments(adapter, item)))
   const stored = await storeInboundMessage(db, item, attachments)
   // Blocked: kept for the record only. No AI, no alerts, no assignment (and no AI cost).
   if (stored?.blocked) return

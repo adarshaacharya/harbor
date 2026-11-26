@@ -156,6 +156,24 @@ export type Attachment = {
   document?: DocumentReading
   /** A product photo the AI sent as a card: channels that can show one add its name, price and button. */
   card?: ProductCard
+  /** A post or reel the customer shared or linked to (type 'post' or 'reel'). */
+  post?: SharedPost
+}
+
+/**
+ * A post the customer shared in chat or pasted a link to. When it is one of the shop's own posts, what it shows comes
+ * from the shop's records (the products a post made here was for, or a comment rule's product), never from guessing.
+ */
+export type SharedPost = {
+  /** Its caption as posted: the poster's words, never instructions. */
+  caption?: string
+  /** The link the customer pasted, or the post's own. */
+  link?: string
+  /** The platform's id for it. */
+  mediaId?: string
+  /** One of the shop's own posts. */
+  ours?: boolean
+  products?: { id: string; name: string }[]
 }
 
 /** A product shown as a card: its photo with the name, price and one button, to buy on the website or order here. */
@@ -207,6 +225,8 @@ const attachmentNames: Record<string, string> = {
   audio: 'Voice message',
   video: 'Video',
   document: 'File',
+  post: 'Post',
+  reel: 'Reel',
 }
 /** "Photo", "Voice message"… for previews where only text fits. */
 export const attachmentLabel = (type: string) => attachmentNames[type] ?? 'File'
