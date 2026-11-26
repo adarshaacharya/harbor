@@ -634,6 +634,11 @@ function ChannelRow({
               </a>{' '}
               and upload it in Plugins → Add New. No code to paste.
             </span>
+            {/* Shopify closed new script tags in Oct 2026 and Wix has no install API, so these are pasted by hand. */}
+            <span className="text-xs text-muted-foreground">
+              On Shopify, paste it in Online Store → Themes → Edit code → theme.liquid. On Wix, in Settings → Custom
+              code, placed in Body – end.
+            </span>
           </div>
           <div className="flex flex-col gap-2 rounded-[10px] border bg-sidebar p-3">
             <span className="text-xs text-muted-foreground">Visitors see</span>
