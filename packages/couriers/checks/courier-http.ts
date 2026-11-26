@@ -297,6 +297,51 @@ const india = { ...booking, phone: '+919812345678', country: 'IN', city: 'Pune',
     r.error?.message,
   )
 }
+// Shiprocket's label: from the booking's answer when it has one, else asked for once; a label that can't be had never
+// fails the booking (the parcel is booked either way).
+{
+  const placed = { ...india, postcode: '411001', state: 'Maharashtra' }
+  const labelled = shiprocket({ email: 'label1@shop.in', password: 'pw', pickupLocation: 'Home' })
+  given(
+    { body: { token: 't1' } },
+    { body: { status: 1, payload: { awb_code: '111', shipment_id: 9001, label_url: 'https://sr.example/l/111.pdf' } } },
+  )
+  const a = await outcome(labelled.book(placed))
+  check(
+    'Shiprocket label in the booking’s answer: kept, nothing more asked',
+    a.value?.labelUrl === 'https://sr.example/l/111.pdf' && calls.length === 2,
+    JSON.stringify({ a, calls: calls.map((c) => c.url) }),
+  )
+
+  const asked = shiprocket({ email: 'label2@shop.in', password: 'pw', pickupLocation: 'Home' })
+  given(
+    { body: { token: 't2' } },
+    { body: { status: 1, payload: { awb_code: '222', shipment_id: 9002 } } },
+    { body: { label_created: 1, label_url: 'https://sr.example/l/222.pdf', response: 'Label has been created' } },
+  )
+  const b = await outcome(asked.book(placed))
+  check(
+    'Shiprocket label not in the answer: asked for by shipment id',
+    calls[2]?.url.endsWith('/v1/external/courier/generate/label') &&
+      JSON.stringify(json(2)) === JSON.stringify({ shipment_id: [9002] }) &&
+      calls[2]?.headers.get('authorization') === 'Bearer t2' &&
+      b.value?.labelUrl === 'https://sr.example/l/222.pdf',
+    JSON.stringify({ b, sent: json(2) }),
+  )
+
+  const failing = shiprocket({ email: 'label3@shop.in', password: 'pw', pickupLocation: 'Home' })
+  given(
+    { body: { token: 't3' } },
+    { body: { status: 1, payload: { awb_code: '333', shipment_id: 9003 } } },
+    { status: 422, body: { message: 'Label could not be generated' } },
+  )
+  const c = await outcome(failing.book(placed))
+  check(
+    'Shiprocket label fails: still booked, just no label',
+    c.value?.trackingNumber === '333' && c.value.labelUrl === undefined && c.error === null,
+    JSON.stringify(c),
+  )
+}
 {
   given({ body: { tracking_data: { track_status: 1, shipment_track: [{ current_status: 'RTO Delivered' }] } } })
   const r = await outcome(sr.track('14326421307048'))

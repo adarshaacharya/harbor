@@ -1,6 +1,6 @@
 import type { OrderView } from '@omni/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,17 @@ export function TrackingLine({ order }: { order: OrderView }) {
             >
               Track
               <ExternalLink className="size-3" />
+            </a>
+          )}
+          {order.labelUrl && (
+            <a
+              href={order.labelUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 text-primary hover:underline"
+            >
+              <Printer className="size-3" />
+              Print label
             </a>
           )}
         </>

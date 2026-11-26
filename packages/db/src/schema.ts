@@ -606,6 +606,8 @@ export const orders = pgTable(
     courierStatus: text('courier_status'),
     courierStage: text('courier_stage').$type<CourierStage>(),
     courierCheckedAt: timestamp('courier_checked_at', { withTimezone: true }),
+    /** The courier's own shipping label (a PDF link), for couriers that make one with the booking (Shiprocket). */
+    courierLabelUrl: text('courier_label_url'),
     /**
      * When a courier booking started. Set before the courier is called, so a second booking of the same order is
      * refused; cleared when the courier plainly refused. Still set on an order that isn't sent means the booking

@@ -9,6 +9,7 @@ import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } fr
 import { QuickJsCodeModeTransport } from '@mastra/quickjs'
 import { activeStore } from '@omni/connectors'
 import { CourierError } from '@omni/couriers'
+import { type CourierRecord, courierRecord, recordFacts, recordLine } from '@omni/couriers/record'
 import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers, quoteDelivery } from '@omni/couriers/service'
 import {
   type AgentRow,
@@ -870,17 +871,23 @@ const findDeliveryArea = createTool({
   },
 })
 
+/** A courier's record in the order's town (or all areas), by the name the shop's orders use. */
+const recordFor = (records: CourierRecord[], label: string) =>
+  records.find((r) => r.courier.toLowerCase() === label.toLowerCase())
+
 /**
- * What each courier would charge for one order, to pick the cheapest: Pathao (with the city and zone) and Nepal Can
- * Move (with the branch) say; the others have no price to ask, so they show as unknown.
+ * Couriers side by side for one order: what each would charge (Pathao with the city and zone, Nepal Can Move with the
+ * branch, RedX and Shiprocket with the shop's own area or PIN code) and how each has delivered for this shop, in the
+ * order's town when there's enough to go on. The owner chooses; the shop's skill says what matters to it.
  */
-const courierPrices = createTool({
-  id: 'courier-prices',
+const compareCouriers = createTool({
+  id: 'compare-couriers',
   description:
-    'Compare what couriers charge for one confirmed order before booking: give each courier with the place ' +
-    'find-delivery-area gave (Pathao: cityId and zoneId; Nepal Can Move: branch; RedX: areaId; Shiprocket: the PIN ' +
-    'code). RedX and Shiprocket price only once the shop added its own area or PIN code in Connectors. Couriers without a price API show ' +
-    'no price. Tell the owner the prices; they choose.',
+    'Compare couriers for one confirmed order before booking: price, and how each has delivered for this shop ' +
+    '(parcels sent, % delivered, usual days, % that came back), in the order’s town when there are enough. Give each ' +
+    'courier with the place find-delivery-area gave (Pathao: cityId and zoneId; Nepal Can Move: branch; RedX: areaId; ' +
+    'Shiprocket: the PIN code). Suggest one with a short reason, following the shop’s skill on choosing a courier if it ' +
+    'has one; few parcels mean little to go on, so say so. The owner chooses.',
   inputSchema: z.object({
     orderNumber: z.number().int(),
     couriers: z
@@ -899,27 +906,35 @@ const courierPrices = createTool({
   }),
   execute: async ({ orderNumber, couriers }) => {
     const [order] = await db()
-      .select({ id: orders.id, currency: orders.currency })
+      .select({ id: orders.id, currency: orders.currency, city: orders.city })
       .from(orders)
       .where(eq(orders.number, orderNumber))
     if (!order) return { error: `No order #${orderNumber}` }
-    const prices = await Promise.all(
+    const records = await courierRecord(db(), order.city)
+    const compared = await Promise.all(
       couriers.map(async (c) => {
         const fee = await quoteDelivery(db(), order.id, c.courier, {
           area: { cityId: c.cityId, zoneId: c.zoneId, areaId: c.areaId, branch: c.branch },
           postcode: c.postcode,
         })
+        const label = COURIER_INFO[c.courier].label
+        const record = recordFor(records, label)
         return {
-          courier: COURIER_INFO[c.courier].label,
-          price: fee === null ? null : formatMoney(fee, order.currency),
+          courier: label,
+          price: fee === null ? 'no price from this courier' : formatMoney(fee, order.currency),
+          record: record ? recordLine(record) : 'not used by this shop in the last 6 months',
           fee,
         }
       }),
     )
-    const known = prices.filter((p) => p.fee !== null).sort((a, b) => (a.fee ?? 0) - (b.fee ?? 0))
+    const known = compared.filter((p) => p.fee !== null).sort((a, b) => (a.fee ?? 0) - (b.fee ?? 0))
+    const named = new Set(compared.map((c) => c.courier.toLowerCase()))
+    // Couriers the shop also used (typed in, or not asked about), for the whole picture.
+    const others = records.filter((r) => !named.has(r.courier.toLowerCase())).map(recordLine)
     return {
-      prices: prices.map(({ courier, price }) => ({ courier, price: price ?? 'no price from this courier' })),
+      couriers: compared.map(({ fee: _, ...c }) => c),
       ...(known[0] ? { cheapest: known[0].courier } : {}),
+      ...(others.length ? { otherCouriersUsed: others } : {}),
     }
   },
 })
@@ -985,6 +1000,8 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
     area: { cityId: input.cityId, zoneId: input.zoneId, areaId: input.areaId, branch: input.branch },
     postcode: input.postcode,
   })
+  // How this courier has delivered for the shop, so the owner approves knowing it.
+  const record = recordFor(await courierRecord(db(), order.city), label)
   return {
     card: {
       title: `Book order #${input.orderNumber} with ${label}?`,
@@ -998,6 +1015,7 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
         ...(input.areaName ? [{ name: 'Area', to: input.areaName }] : []),
         ...(input.postcode ? [{ name: 'PIN code, state', to: `${input.postcode}, ${input.state ?? ''}` }] : []),
         ...(fee !== null ? [{ name: `${label} charges`, to: money(fee) }] : []),
+        ...(record ? [{ name: 'Its record', to: `${record.town ?? 'All areas'}: ${recordFacts(record)}` }] : []),
       ],
       notes: [
         // Not blocked: the owner may have confirmed by phone. Unconfirmed cash on delivery comes back more often.
@@ -2075,7 +2093,7 @@ const readTools = {
   checkListings,
   findConnections,
   findDeliveryArea,
-  courierPrices,
+  compareCouriers,
   setupForCountry,
   shopStats,
   findOrders,
@@ -2388,7 +2406,7 @@ const ON_DEMAND = new Set<string>([
   'updateProductDetails',
   'findConnections',
   'findDeliveryArea',
-  'courierPrices',
+  'compareCouriers',
   'bookDelivery',
   'setupForCountry',
   'addSkill',

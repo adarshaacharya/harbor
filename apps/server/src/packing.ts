@@ -38,11 +38,12 @@ export function packingPage(shop: string, orders: OrderView[]) {
           .box { width:22px; } .box span { display:inline-block; width:14px; height:14px; border:1.5px solid #999; border-radius:3px; }
           .head { display:flex; justify-content:space-between; gap:12px; }
           .track { margin-top:10px; font-size:17px; letter-spacing:0.02em; border:2px dashed var(--line); border-radius:8px; padding:8px 12px; }
+          .label { display:inline-block; margin-top:8px; color:inherit; font-size:13px; }
           .to { margin-top:14px; font-size:15px; }
           .cod { margin-top:14px; display:inline-block; border:2px solid var(--fg); border-radius:8px; padding:6px 12px; font-weight:700; font-size:16px; }
           .print { display:block; margin:0 auto 16px; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 16px; font:inherit; cursor:pointer; }
           @media print {
-            body { background:#fff; padding:0; } .print { display:none; }
+            body { background:#fff; padding:0; } .print, .label { display:none; }
             .page { border:0; border-radius:0; margin:0; max-width:none; break-after:page; }
           }
         </style>
@@ -64,6 +65,7 @@ export function packingPage(shop: string, orders: OrderView[]) {
           return html`<section class="page" aria-label="Order ${o.number}">
             <div class="head"><h2>#${o.number}</h2><span class="muted">${shop}</span></div>
             ${o.trackingNumber ? html`<div class="track">${o.courier ?? 'Courier'} · <b>${o.trackingNumber}</b></div>` : ''}
+            ${o.labelUrl ? html`<a class="label" href="${o.labelUrl}" target="_blank" rel="noreferrer">Print ${o.courier ?? 'the courier'}’s label</a>` : ''}
             <div class="to">
               <strong>${o.customerName ?? o.contact.name ?? 'Customer'}</strong>
               ${(o.phone ?? o.contact.phone) ? html`<div>${o.phone ?? o.contact.phone}</div>` : ''}

@@ -47,8 +47,11 @@ import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
 import { SkillHistory } from './history'
 import { BrokenTests } from './test-check'
 
+/** A starting point: the words, and the agents it's for when not the sales agent. */
+type Example = Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'> & { agents?: AgentId[] }
+
 /** Starting points; the owner edits names to match their own team. */
-const EXAMPLES: Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'>[] = [
+const EXAMPLES: Example[] = [
   {
     name: 'Bargaining',
     trigger: 'The customer asks for a lower price, a discount, or a better deal on an item.',
@@ -96,6 +99,13 @@ const EXAMPLES: Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'>[] = [
     trigger: 'An order you place totals more than NPR 10,000.',
     instructions:
       'After placing it, leave a team note mentioning the owner so they confirm it quickly, and add the label "vip".',
+  },
+  {
+    name: 'Choosing a courier',
+    agents: ['assistant'],
+    trigger: 'Choosing which courier sends an order.',
+    instructions:
+      'Inside the valley, Pathao. Outside, whichever delivered more of our parcels to that town; if they are close, the cheaper one. Cash on delivery over NPR 5,000: the courier with fewer parcels coming back.',
   },
   {
     name: 'Out of stock request',
@@ -330,7 +340,7 @@ export function PlaybookRow({
   )
 }
 
-type Editing = Playbook | Pick<PlaybookBody, 'name' | 'trigger' | 'instructions'> | 'new' | null
+type Editing = Playbook | Example | 'new' | null
 
 /** A skill as an agent's page shows it: the whole thing, read-only, with the way to the library to edit it. */
 function SkillSheet({
@@ -469,7 +479,9 @@ function PlaybookForm({
   const { data: allTests = [] } = useQuery(testChatsQuery)
   const { data: testRuns } = useQuery(testsAfterEditsQuery)
   const existing = typeof value === 'object' && 'id' in value ? value : undefined
-  const [agents, setAgents] = useState<AgentId[]>(existing?.agents ?? [agent ?? 'sales'])
+  const [agents, setAgents] = useState<AgentId[]>(
+    existing?.agents ?? (typeof value === 'object' ? value.agents : undefined) ?? [agent ?? 'sales'],
+  )
   const [checks, setChecks] = useState<DraftCheck[]>(toDraft(existing?.checks ?? []))
   // New words that broke tests: shown before anything is saved.
   const [broke, setBroke] = useState<{ body: PlaybookBody; run: TestChatRunSummary } | null>(null)

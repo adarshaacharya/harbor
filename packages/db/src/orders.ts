@@ -403,6 +403,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       courier: o.courier,
       trackingNumber: o.trackingNumber,
       trackingUrl: o.trackingUrl,
+      labelUrl: o.courierLabelUrl,
       cancelledAt: o.cancelledAt?.toISOString() ?? null,
       customerConfirmedAt: o.customerConfirmedAt?.toISOString() ?? null,
       unsure: o.unsureFields,

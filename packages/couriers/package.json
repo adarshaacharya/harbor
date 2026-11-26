@@ -5,13 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./service": "./src/service.ts"
+    "./service": "./src/service.ts",
+    "./record": "./src/record.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "check:http": "tsx --env-file-if-exists=../../.env checks/courier-http.ts",
     "check:booking": "tsx --env-file-if-exists=../../.env checks/booking-once.ts",
-    "check:tracking": "tsx --env-file-if-exists=../../.env checks/tracking.ts"
+    "check:tracking": "tsx --env-file-if-exists=../../.env checks/tracking.ts",
+    "check:courier-record": "tsx --env-file-if-exists=../../.env checks/courier-record.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",

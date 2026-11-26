@@ -171,7 +171,13 @@ export async function bookDelivery(
   // The tracking number first, so it is kept even if marking the order sent fails.
   await db
     .update(orders)
-    .set({ trackingNumber: booked.trackingNumber, courierStatus: booked.status, courierCheckedAt: new Date() })
+    .set({
+      trackingNumber: booked.trackingNumber,
+      courierStatus: booked.status,
+      courierCheckedAt: new Date(),
+      // Only a web link: it's opened from the order and the packing page.
+      courierLabelUrl: booked.labelUrl?.startsWith('https://') ? booked.labelUrl : null,
+    })
     .where(eq(orders.id, orderId))
   await fulfillOrder(db, orderId, actor, { courier: label, trackingNumber: booked.trackingNumber })
   return { ...booked, courier: label, orderNumber: ready.order.number }

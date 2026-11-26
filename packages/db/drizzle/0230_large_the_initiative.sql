@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "courier_label_url" text;

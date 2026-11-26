@@ -44,7 +44,13 @@ export type Booking = {
   /** What the order is worth, for couriers that insure by declared value. */
   value?: number
 }
-export type Booked = { trackingNumber: string; status: string; fee?: number }
+export type Booked = {
+  trackingNumber: string
+  status: string
+  fee?: number
+  /** The courier's own shipping label (a PDF), for couriers that make one with the booking. */
+  labelUrl?: string
+}
 export type Tracked = { status: string; stage: CourierStage }
 export type AreaOption = { id: string; name: string }
 export type AreaLevel = 'city' | 'zone' | 'area' | 'branch'
@@ -520,6 +526,8 @@ const ShiprocketShipped = Schema.Struct({
     Schema.Struct({
       awb_code: Schema.optional(Schema.NullOr(Schema.Unknown)),
       courier_name: Schema.optional(Schema.NullOr(Schema.String)),
+      shipment_id: Schema.optional(Schema.NullOr(Schema.Unknown)),
+      label_url: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   ),
   message: Schema.optional(Schema.String),
@@ -530,6 +538,9 @@ const ShiprocketTrack = Schema.Struct({
     track_url: Schema.optional(Schema.String),
   }),
 })
+
+// generate/label answers with the PDF's link (Shiprocket's API helpsheet).
+const ShiprocketLabel = Schema.Struct({ label_url: Schema.optional(Schema.NullOr(Schema.String)) })
 
 const shiprocketTokens = new Map<string, { token: string; until: number }>()
 
@@ -571,6 +582,21 @@ export function shiprocket(creds: ShiprocketCredentials): CourierPlug {
   }
   const authed = async (request: HttpClientRequest.HttpClientRequest) =>
     request.pipe(HttpClientRequest.setHeader('authorization', `Bearer ${await token()}`))
+  /** The label Shiprocket made for a shipment, when the booking's answer didn't carry it; never fails a booking. */
+  const label = async (shipmentId: unknown) => {
+    if (shipmentId === undefined || shipmentId === null || shipmentId === '') return undefined
+    try {
+      const request = await authed(
+        HttpClientRequest.post(`${base}/courier/generate/label`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({ shipment_id: [shipmentId] }),
+        ),
+      )
+      const body = await runCourier(call('Shiprocket', request, ShiprocketLabel).pipe(retryCall('safe')))
+      return body.label_url || undefined
+    } catch {
+      return undefined
+    }
+  }
   return {
     id: 'shiprocket',
     // The cheapest of the couriers Shiprocket offers between the two PIN codes (serviceability's freight charge).
@@ -627,6 +653,7 @@ export function shiprocket(creds: ShiprocketCredentials): CourierPlug {
       return {
         trackingNumber: String(awb),
         status: `AWB Assigned${body.payload?.courier_name ? ` (${body.payload.courier_name})` : ''}`,
+        labelUrl: body.payload?.label_url || (await label(body.payload?.shipment_id)),
       }
     },
     async track(trackingNumber) {

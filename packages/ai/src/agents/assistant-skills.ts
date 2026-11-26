@@ -38,7 +38,7 @@ export const ASSISTANT_SKILLS = [
     name: 'courier-booking',
     description: 'Sending an order with a courier. Use when: the owner wants an order sent with a courier.',
     instructions:
-      'To send an order with a courier ("send order 1042 with Pathao"): find-delivery-area for the couriers set up and, when the courier needs one, the customer’s area or branch by name, then book-delivery; the owner approves it on a card. To compare prices first ("which courier is cheapest?"), courier-prices with each courier’s place. Never guess an area id. Its tools are off until found: search_tools for them (findDeliveryArea, courierPrices, bookDelivery).',
+      'To send an order with a courier ("send order 1042 with Pathao"): find-delivery-area for the couriers set up and, when the courier needs one, the customer’s area or branch by name, then book-delivery; the owner approves it on a card. To choose a courier ("which courier for 1042?", "which is cheapest?"), compare-couriers with each courier’s place: price and how each has delivered for the shop. Never guess an area id. Its tools are off until found: search_tools for them (findDeliveryArea, compareCouriers, bookDelivery).',
   }),
   createSkill({
     name: 'social-posts',

@@ -1948,6 +1948,8 @@ export type OrderView = {
   courier: string | null
   trackingNumber: string | null
   trackingUrl: string | null
+  /** The courier's own shipping label to print (Shiprocket makes one with each booking). */
+  labelUrl: string | null
   cancelledAt: string | null
   /** The customer confirmed the delivery details in chat. */
   customerConfirmedAt: string | null
