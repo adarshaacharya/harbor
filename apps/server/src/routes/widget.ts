@@ -111,6 +111,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       greeting: config.greeting ?? 'Hi! How can we help you today?',
       color: config.color ?? '#D4441F',
       suggestions: help.map((h) => h.title),
+      askFirst: config.askFirst ?? false,
     } satisfies WidgetConfig)
   })
 
@@ -240,6 +241,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       messageId: `widget:${randomUUID()}`,
       text: c.req.valid('json').text,
       images: c.req.valid('json').images,
+      visitor: c.req.valid('json').visitor,
       sentAt: new Date().toISOString(),
     }
     const [event] = await db

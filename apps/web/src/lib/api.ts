@@ -818,6 +818,9 @@ export const updateInbox = (inboxId: string, body: UpdateInboxBody) =>
 export const createWidgetInbox = (body: CreateWidgetInboxBody) =>
   request<InboxItem>('/inboxes/widget', { method: 'POST', body: JSON.stringify(body) })
 
+export const updateWidgetInbox = (inboxId: string, body: CreateWidgetInboxBody) =>
+  request<InboxItem>(`/inboxes/${inboxId}/widget`, { method: 'PUT', body: JSON.stringify(body) })
+
 export const ordersQuery = (status?: OrderStatus) =>
   queryOptions({
     queryKey: ['orders', 'list', status ?? 'all'],

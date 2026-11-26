@@ -17,6 +17,8 @@ export function createWidgetAdapter(): ChannelAdapter {
       const p = payload as Partial<WidgetInboundPayload>
       if (!p.inboxKey || !p.visitorId || !p.messageId || typeof p.text !== 'string') return []
       const images = p.images ?? []
+      // One box takes a phone number or an email; which it is shows by the @.
+      const reach = p.visitor?.reach?.trim()
       const event: InboundEvent = {
         kind: 'message',
         channel: 'widget',
@@ -27,6 +29,8 @@ export function createWidgetAdapter(): ChannelAdapter {
         type: images.length > 0 ? 'image' : 'text',
         text: p.text,
         images,
+        ...(p.visitor?.name?.trim() ? { contactName: p.visitor.name.trim() } : {}),
+        ...(reach ? (reach.includes('@') ? { contactEmail: reach } : { contactPhone: reach }) : {}),
       }
       return [event]
     },

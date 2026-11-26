@@ -210,7 +210,11 @@ textarea::placeholder { color: var(--omni-muted); }
 
 footer { text-align: center; font-size: 11px; color: var(--omni-muted); padding: 0 0 10px; }
 footer a { color: inherit; font-weight: 600; text-decoration: none; }
-.email-ask { list-style: none; align-self: stretch; }
+.email-ask, .details { list-style: none; align-self: stretch; }
+.details form { border: 1px solid var(--omni-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+.details input { height: 34px; border: 1px solid var(--omni-border); border-radius: 8px; padding: 0 8px; font: inherit; background: var(--omni-bg); color: var(--omni-text); }
+.details button { height: 34px; border: 0; border-radius: 8px; background: var(--omni-accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.panel.asking > form { display: none; }
 .email-ask form { border: 1px solid var(--omni-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
 .email-ask .row { display: flex; gap: 6px; }
 .email-ask input { flex: 1; min-width: 0; height: 32px; border: 1px solid var(--omni-border); border-radius: 8px; padding: 0 8px; font: inherit; background: var(--omni-bg); color: var(--omni-text); }

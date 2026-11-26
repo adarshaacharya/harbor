@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { zValidator } from '@hono/zod-validator'
 import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@omni/channels'
-import { conversations, type Db, decryptSecret, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
+import { and, conversations, type Db, decryptSecret, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
 import {
   connectEmailBody,
   connectMetaBody,
@@ -89,18 +89,30 @@ export function inboxRoutes({ db }: { db: Db }) {
 
   // A widget inbox is identified by a public key that goes into the embed snippet.
   app.post('/widget', can('create', 'Inbox'), zValidator('json', createWidgetInboxBody), async (c) => {
-    const { name, greeting, color } = c.req.valid('json')
+    const { name, ...config } = c.req.valid('json')
     const [row] = await db
       .insert(inboxes)
       .values({
         channel: 'widget',
         name,
         externalAccountId: `wk_${randomBytes(12).toString('base64url')}`,
-        config: { greeting, color },
+        config,
       })
       .returning()
     if (!row) return c.json({ error: 'Could not create the widget' }, 500)
     return c.json(toItem(row), 201)
+  })
+
+  // What visitors see changes on their next page load; the key, and so the snippet, stays.
+  app.put('/:id/widget', can('update', 'Inbox'), zValidator('json', createWidgetInboxBody), async (c) => {
+    const { name, ...config } = c.req.valid('json')
+    const [row] = await db
+      .update(inboxes)
+      .set({ name, config })
+      .where(and(eq(inboxes.id, c.req.param('id')), eq(inboxes.channel, 'widget')))
+      .returning()
+    if (!row) return c.json({ error: 'No such website chat' }, 404)
+    return c.json(toItem(row))
   })
 
   // Logs in to IMAP and SMTP before saving, so a wrong password is caught here and not on the first send.

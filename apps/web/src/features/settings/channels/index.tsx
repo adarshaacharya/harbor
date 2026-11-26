@@ -8,7 +8,7 @@ import {
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Copy, ExternalLink, type LucideIcon, Mail, MessageCircle } from 'lucide-react'
+import { Copy, ExternalLink, type LucideIcon, Mail, MessageCircle, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -38,6 +38,7 @@ import {
   inboxesQuery,
   updateAiSettings,
   updateInbox,
+  updateWidgetInbox,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
@@ -163,7 +164,7 @@ export function ChannelList() {
           </>
         )}
       </SettingsBox>
-      <CreateWidgetDialog open={creating} onOpenChange={setCreating} />
+      <WidgetDialog open={creating} onOpenChange={setCreating} />
       <ConnectDialog target={connecting} onClose={() => setConnecting(null)} />
       <EmailDialog open={connectingEmail} onOpenChange={setConnectingEmail} />
     </>
@@ -483,6 +484,7 @@ function ChannelRow({
     ? (inbox.config as MetaInboxPublic)
     : null
   const [editingEmail, setEditingEmail] = useState(false)
+  const [editingWidget, setEditingWidget] = useState(false)
   const disconnect = useMutation({
     mutationFn: () => disconnectInbox(inbox.id),
     onSuccess: () => {
@@ -613,7 +615,14 @@ function ChannelRow({
                   Open test page
                 </a>
               </Button>
+              {canEdit && (
+                <Button variant="outline" onClick={() => setEditingWidget(true)}>
+                  <Pencil data-icon="inline-start" />
+                  Edit
+                </Button>
+              )}
             </div>
+            <WidgetDialog open={editingWidget} onOpenChange={setEditingWidget} existing={inbox} />
             <span className="text-xs text-muted-foreground">
               On WordPress or WooCommerce,{' '}
               <a
@@ -654,25 +663,42 @@ const widgetForm = z.object({
   name: createWidgetInboxBody.shape.name,
   greeting: createWidgetInboxBody.shape.greeting.unwrap(),
   color: createWidgetInboxBody.shape.color.unwrap(),
+  askFirst: z.boolean(),
 })
 
-function CreateWidgetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** Adds a website chat, or changes one (`existing`): the key, and so the pasted snippet, stays the same. */
+function WidgetDialog({
+  open,
+  onOpenChange,
+  existing,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  existing?: InboxItem
+}) {
   const queryClient = useQueryClient()
+  const config = existing?.config ?? {}
 
-  const create = useMutation({
-    mutationFn: createWidgetInbox,
+  const save = useMutation({
+    mutationFn: (body: z.infer<typeof widgetForm>) =>
+      existing ? updateWidgetInbox(existing.id, body) : createWidgetInbox(body),
     onSuccess: (inbox) => {
-      toast.success(`Created ${inbox.name}`)
+      toast.success(existing ? 'Saved. Visitors see it on their next page.' : `Created ${inbox.name}`)
       void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
       onOpenChange(false)
       // Greeting and colour stay as they were for the next widget.
-      form.reset({ ...form.state.values, name: '' }, { keepDefaultValues: true })
+      if (!existing) form.reset({ ...form.state.values, name: '' }, { keepDefaultValues: true })
     },
   })
   const form = useAppForm({
-    defaultValues: { name: '', greeting: 'Hi! How can we help you today?', color: '#D4441F' },
+    defaultValues: {
+      name: existing?.name ?? '',
+      greeting: typeof config.greeting === 'string' ? config.greeting : 'Hi! How can we help you today?',
+      color: typeof config.color === 'string' ? config.color : '#D4441F',
+      askFirst: config.askFirst === true,
+    },
     validators: { onChange: widgetForm },
-    onSubmit: ({ value }) => create.mutateAsync({ ...value, name: value.name.trim(), greeting: value.greeting.trim() }),
+    onSubmit: ({ value }) => save.mutateAsync({ ...value, name: value.name.trim(), greeting: value.greeting.trim() }),
   })
 
   return (
@@ -681,10 +707,12 @@ function CreateWidgetDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         <form.AppForm>
           <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-6">
             <DialogHeader>
-              <DialogTitle>Add website chat</DialogTitle>
-              <DialogDescription>
-                A chat bubble for your website. Visitors' messages land in this inbox.
-              </DialogDescription>
+              <DialogTitle>{existing ? 'Website chat' : 'Add website chat'}</DialogTitle>
+              {!existing && (
+                <DialogDescription>
+                  A chat bubble for your website. Visitors' messages land in this inbox.
+                </DialogDescription>
+              )}
             </DialogHeader>
             <FieldGroup>
               <form.AppField name="name">
@@ -733,13 +761,21 @@ function CreateWidgetDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                   )
                 }}
               </form.Field>
+              <form.AppField name="askFirst">
+                {(field) => (
+                  <field.SwitchField
+                    label="Ask name and phone or email first"
+                    description="So you can reach them after they leave."
+                  />
+                )}
+              </form.AppField>
             </FieldGroup>
-            <form.FormError error={create.error} />
+            <form.FormError error={save.error} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <form.SubmitButton>Create widget</form.SubmitButton>
+              <form.SubmitButton>{existing ? 'Save' : 'Create widget'}</form.SubmitButton>
             </DialogFooter>
           </form>
         </form.AppForm>

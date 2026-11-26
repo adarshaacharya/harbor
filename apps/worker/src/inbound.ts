@@ -29,11 +29,13 @@ import {
   messageTemplates,
   setBroadcastConsent,
   shopForAccount,
+  sql,
   tagChatFromLink,
   webhookEvents,
+  workspaceSettings,
 } from '@omni/db'
 import { log } from '@omni/log'
-import { type AiReplyJob, type Attachment, type Channel, QUEUES, WINDOWED_CHANNELS } from '@omni/shared'
+import { type AiReplyJob, type Attachment, type Channel, QUEUES, standardPhone, WINDOWED_CHANNELS } from '@omni/shared'
 import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
@@ -303,17 +305,31 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
         await tx.insert(contactIdentities).values({ contactId, channel: m.channel, externalId: m.from })
       }
     }
+    // A phone number the customer typed themselves, in the standard form the shop's other numbers use.
+    const givenPhone = m.contactPhone
+      ? standardPhone(m.contactPhone, (await tx.select({ c: workspaceSettings.country }).from(workspaceSettings))[0]?.c)
+      : null
     if (!contactId) {
       const [contact] = await tx
         .insert(contacts)
         .values({
           name: m.contactName ?? null,
-          phone: m.channel === 'whatsapp' && /^\d+$/.test(m.from) ? m.from : null,
-          email: m.channel === 'email' ? m.from : null,
+          phone: m.channel === 'whatsapp' && /^\d+$/.test(m.from) ? m.from : givenPhone,
+          email: m.channel === 'email' ? m.from : (m.contactEmail ?? null),
         })
         .returning({ id: contacts.id })
       if (!contact) throw new Error('contact insert failed')
       contactId = contact.id
+    } else if (m.contactEmail || givenPhone || (m.contactName && m.channel === 'widget')) {
+      // Given again later (a new device, a cleared browser): fills what the profile lacks, never overwrites.
+      await tx
+        .update(contacts)
+        .set({
+          name: sql`coalesce(${contacts.name}, ${m.contactName ?? null})`,
+          email: sql`coalesce(${contacts.email}, ${m.contactEmail ?? null})`,
+          phone: sql`coalesce(${contacts.phone}, ${givenPhone})`,
+        })
+        .where(eq(contacts.id, contactId))
     }
     await tx
       .insert(contactIdentities)

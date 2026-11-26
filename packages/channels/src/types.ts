@@ -34,6 +34,9 @@ export type InboundMessage = {
   /** WhatsApp only: the business-scoped user ID, kept as a second identity so either finds the customer. */
   userId?: string
   contactName?: string
+  /** Details the customer gave themselves (the website chat's ask-first form), kept where the profile has none. */
+  contactEmail?: string
+  contactPhone?: string
   externalId: string
   timestamp: Date
   type: string

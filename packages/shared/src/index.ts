@@ -1440,6 +1440,8 @@ export type WidgetConfig = {
   color: string
   /** Questions a new visitor can tap: the answers the owner put on the help page. */
   suggestions: string[]
+  /** Ask the visitor's name and phone or email before the chat starts. */
+  askFirst: boolean
 }
 
 export type WidgetMessage = {
@@ -1452,8 +1454,18 @@ export type WidgetMessage = {
   createdAt: string
 }
 
+/** What a visitor gave before the chat (the widget's ask-first form): their name, and a phone number or email. */
+export const widgetVisitorBody = z.object({
+  name: z.string().trim().max(80).optional(),
+  reach: z.string().trim().max(200).optional(),
+})
+
 export const widgetMessageBody = z
-  .object({ text: z.string().trim().max(2000).default(''), images: messageImages })
+  .object({
+    text: z.string().trim().max(2000).default(''),
+    images: messageImages,
+    visitor: widgetVisitorBody.optional(),
+  })
   .refine((b) => b.text || b.images.length > 0, 'Write a message or attach a photo')
 
 /** Payload the server stores for a visitor message; parsed by the widget channel adapter. */
@@ -1464,6 +1476,8 @@ export type WidgetInboundPayload = {
   text: string
   /** Photos the visitor uploaded, already stored under /uploads. */
   images?: string[]
+  /** Details the visitor gave before the chat; kept on the customer where they're still empty. */
+  visitor?: z.infer<typeof widgetVisitorBody>
   sentAt: string
 }
 
@@ -1474,6 +1488,7 @@ export const createWidgetInboxBody = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Hex colour, e.g. #D4441F')
     .default('#D4441F'),
+  askFirst: z.boolean().default(false),
 })
 export type CreateWidgetInboxBody = z.infer<typeof createWidgetInboxBody>
 

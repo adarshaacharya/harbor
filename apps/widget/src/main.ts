@@ -35,7 +35,13 @@ class OmnichannelWidget extends HTMLElement {
   private readonly key: string
   private readonly api: string
   private token = ''
-  private config: WidgetConfig = { name: 'Chat', greeting: 'Hi! How can we help?', color: '#D4441F', suggestions: [] }
+  private config: WidgetConfig = {
+    name: 'Chat',
+    greeting: 'Hi! How can we help?',
+    color: '#D4441F',
+    suggestions: [],
+    askFirst: false,
+  }
   private messages: WidgetMessage[] = []
   /** Messages shown before the server has stored them; previews are local object URLs. */
   private pending: { id: string; content: string; previews: string[] }[] = []
@@ -45,6 +51,7 @@ class OmnichannelWidget extends HTMLElement {
   private typingSince = 0
   /** "team" once a teammate handles the chat: no instant-reply promise and no typing dots. */
   private mode: 'ai' | 'team' = 'ai'
+  private given: { name: string; reach: string } | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private readonly root: ShadowRoot
 
@@ -176,7 +183,8 @@ class OmnichannelWidget extends HTMLElement {
     const res = await fetch(`${this.api}/api/widget/${this.key}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
-      body: JSON.stringify({ text, images }),
+      // Sent with their messages until the chat starts on the server, which keeps them on the customer.
+      body: JSON.stringify({ text, images, ...(this.started ? {} : { visitor: this.details ?? undefined }) }),
     }).catch(() => null)
     if (!res?.ok) {
       return fail(res?.status === 429 ? t.tooFast : t.messageFailed)
@@ -369,8 +377,33 @@ class OmnichannelWidget extends HTMLElement {
       .map((a) => ({ type: a.type, url: `${this.api}${a.url}`, name: a.name }))
   }
 
+  /** The chat has a message from them on the server, so the shop has their details. */
+  private get started() {
+    return this.messages.some((m) => m.from === 'visitor')
+  }
+
+  /** What they gave in the ask-first form, kept in this browser. */
+  private get details(): { name: string; reach: string } | null {
+    try {
+      return this.given ?? JSON.parse(localStorage.getItem(`${this.storageKey}:details`) ?? 'null')
+    } catch {
+      return this.given
+    }
+  }
+
+  /** The shop asks who they are before the chat; not again once they've written. */
+  private get asking() {
+    // Older servers don't send askFirst.
+    return this.config.askFirst === true && !this.started && !this.details
+  }
+
   private renderMessages() {
+    this.$('.panel').classList.toggle('asking', this.asking)
     const list = this.$('.messages')
+    if (this.asking) {
+      list.replaceChildren(this.bubble('business', this.config.greeting), this.detailsAsk())
+      return
+    }
     list.replaceChildren(
       this.bubble('business', this.config.greeting),
       ...this.messages.map((m) => this.bubble(m.from, m.content, '', this.fileUrls(m), this.sentFiles(m))),
@@ -378,7 +411,8 @@ class OmnichannelWidget extends HTMLElement {
     )
     if (this.messages.length === 0 && this.pending.length === 0 && this.config.suggestions.length > 0)
       list.append(this.suggestions())
-    if (!this.emailAsked && this.messages.some((m) => m.from === 'visitor')) list.append(this.emailAsk())
+    // Gave a way to reach them already: no second ask.
+    if (!this.emailAsked && !this.details && this.started) list.append(this.emailAsk())
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {
       const typing = this.bubble('business', '', 'typing')
       typing.setAttribute('aria-label', t.typing)
@@ -429,6 +463,36 @@ class OmnichannelWidget extends HTMLElement {
       this.doneAsking('saved')
     })
     ;(li.querySelector('.skip') as HTMLButtonElement).addEventListener('click', () => this.doneAsking('skipped'))
+    return li
+  }
+
+  /** Before the chat, when the shop asks: their name and a phone number or email, in one form. */
+  private detailsAsk() {
+    const li = document.createElement('li')
+    li.className = 'details'
+    li.innerHTML = `
+      <form novalidate>
+        <span>${t.detailsAsk}</span>
+        <input name="name" required maxlength="80" autocomplete="name" aria-label="${t.yourName}" placeholder="${t.yourName}">
+        <input name="reach" required maxlength="200" autocomplete="email" aria-label="${t.phoneOrEmail}" placeholder="${t.phoneOrEmail}">
+        <button type="submit">${t.startChat}</button>
+      </form>`
+    const form = li.querySelector('form') as HTMLFormElement
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      const value = (field: string) => (form.elements.namedItem(field) as HTMLInputElement).value.trim()
+      const name = value('name')
+      const reach = value('reach')
+      const looksRight = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reach) || reach.replace(/\D/g, '').length >= 7
+      if (!name || !looksRight) return this.showError(t.reachWrong)
+      // Also kept in memory, for browsers that keep nothing.
+      this.given = { name, reach }
+      try {
+        localStorage.setItem(`${this.storageKey}:details`, JSON.stringify(this.given))
+      } catch {}
+      this.renderMessages()
+      ;(this.$('textarea') as HTMLTextAreaElement).focus()
+    })
     return li
   }
 
