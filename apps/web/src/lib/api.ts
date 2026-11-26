@@ -1760,6 +1760,13 @@ export const createBooking = (body: CreateBookingBody) =>
 export const updateBooking = (id: string, body: UpdateBookingBody) =>
   request<{ ok: true }>(`/bookings/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
+/** Products bought in the same order as this one (at least twice in a year), most first. */
+export const boughtTogetherQuery = (productId: string) =>
+  queryOptions({
+    queryKey: ['products', productId, 'bought-together'],
+    queryFn: () => request<{ productId: string; orders: number }[]>(`/products/${productId}/bought-together`),
+  })
+
 /** What customers said about a product in chat, newest first, with the average. */
 export const productReviewsQuery = (productId: string) =>
   queryOptions({

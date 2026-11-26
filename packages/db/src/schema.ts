@@ -474,6 +474,8 @@ export const products = pgTable(
     syncState: jsonb('sync_state').$type<{ hash: string; imageUrls: string[]; removed?: boolean }>(),
     /** Who the shop buys it from, for restocking. */
     supplierId: uuid('supplier_id').references((): AnyPgColumn => suppliers.id, { onDelete: 'set null' }),
+    /** Products the owner says go well with it (a belt with jeans, gift wrap with anything): the AI suggests them. */
+    pairsWith: uuid('pairs_with').array().notNull().default(sql`'{}'::uuid[]`),
     ...timestamps,
   },
   (t) => [

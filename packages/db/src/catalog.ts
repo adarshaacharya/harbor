@@ -37,6 +37,8 @@ export type CatalogProduct = {
   pageUrl: string | null
   /** Who the shop buys it from. */
   supplierId: string | null
+  /** Products the owner says go well with it. */
+  pairsWith: string[]
   variants: {
     id: string
     label: string
@@ -79,6 +81,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     storePhotoLinks: p.syncState?.imageUrls ?? [],
     pageUrl: p.pageUrl,
     supplierId: p.supplierId,
+    pairsWith: p.pairsWith,
     synced: p.sourceId !== null,
     variants: variants
       .filter((v) => v.productId === p.id)
@@ -293,4 +296,71 @@ export async function catalogCurrencyMismatch(db: Db, shopCurrency: string) {
     .orderBy(desc(sql`count(*)`))
     .limit(1)
   return row ? { shop: shopCurrency, catalogue: row.currency, products: row.n } : null
+}
+
+/** What goes with a product, for the AI to suggest: the owner's pick, or what its customers bought with it. */
+export type GoesWith = { productId: string; name: string; why: 'shop’s pick' | `bought together in ${number} orders` }
+
+/** Orders that had both before two products count as bought together; fewer is chance. */
+const TOGETHER_MIN = 2
+/** How far back bought-together looks. */
+const TOGETHER_DAYS = 365
+
+/** For each of these products, the others the shop's customers bought in the same order (at least twice), most first. */
+export async function boughtTogether(db: Db, productIds: string[]) {
+  if (!productIds.length) return []
+  const { rows } = await db.execute<{ product: string; other: string; orders: number }>(sql`
+    select va.product_id as product, vb.product_id as other, count(distinct a.order_id)::int as orders
+    from order_items a
+    join order_items b on b.order_id = a.order_id
+    join product_variants va on va.id = a.variant_id
+    join product_variants vb on vb.id = b.variant_id and vb.product_id <> va.product_id
+    join orders o on o.id = a.order_id
+    where va.product_id in (${sql.join(
+      productIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )})
+      and o.status <> 'cancelled'
+      and o.created_at > now() - make_interval(days => ${TOGETHER_DAYS})
+    group by 1, 2
+    having count(distinct a.order_id) >= ${TOGETHER_MIN}
+    order by 3 desc, 2`)
+  return rows
+}
+
+/**
+ * What goes with each of these products, at most `limit` each: the owner's own picks ("Goes well with" on the product,
+ * in their order) and, when there are none, what the shop's customers most often bought in the same order over the
+ * last year (at least twice). Only products shown to the AI.
+ */
+export async function goesWith(db: Db, productIds: string[], limit = 3): Promise<Map<string, GoesWith[]>> {
+  const out = new Map<string, GoesWith[]>()
+  if (!productIds.length) return out
+  const own = await db
+    .select({ id: products.id, pairsWith: products.pairsWith })
+    .from(products)
+    .where(inArray(products.id, productIds))
+  const together = await boughtTogether(db, productIds)
+  const wanted = [...new Set([...own.flatMap((p) => p.pairsWith), ...together.map((r) => r.other)])]
+  const shown = wanted.length
+    ? await db
+        .select({ id: products.id, name: products.name })
+        .from(products)
+        .where(and(inArray(products.id, wanted), eq(products.active, true)))
+    : []
+  const nameOf = new Map(shown.map((p) => [p.id, p.name]))
+  for (const id of productIds) {
+    const picks = (own.find((p) => p.id === id)?.pairsWith ?? []).flatMap((other): GoesWith[] => {
+      const name = nameOf.get(other)
+      return name ? [{ productId: other, name, why: 'shop’s pick' }] : []
+    })
+    const bought = together
+      .filter((r) => r.product === id)
+      .flatMap((r): GoesWith[] => {
+        const name = nameOf.get(r.other)
+        return name ? [{ productId: r.other, name, why: `bought together in ${r.orders} orders` }] : []
+      })
+    out.set(id, (picks.length ? picks : bought).slice(0, limit))
+  }
+  return out
 }

@@ -38,6 +38,7 @@ import {
 import { ChangeHistory, savedToast } from '../changes/undo'
 import { sourceWord } from '../settings/connectors/sheet-page'
 import { StockStepper } from '.'
+import { ProductPairs } from './pairs'
 import { ProductForm } from './product-form'
 import { ProductThumb } from './product-thumb'
 import { ProductReviews } from './reviews'
@@ -136,6 +137,7 @@ export function ProductPage({ productId }: { productId?: string }) {
             {product && <VariantsEditor product={product} />}
             {product && <CostPrices product={product} />}
             {product && <ProductSupplier productId={product.id} supplierId={product.supplierId} />}
+            {product && <ProductPairs product={product} />}
             {product && <ProductReviews productId={product.id} />}
             {product && <StockHistory productId={product.id} />}
             <ProductForm key={product?.id ?? 'new'} product={product} onDone={back} onCancel={back} />

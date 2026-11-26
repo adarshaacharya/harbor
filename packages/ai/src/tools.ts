@@ -27,6 +27,7 @@ import {
   getProduct,
   getWorkspace,
   goals,
+  goesWith,
   ilike,
   inArray,
   invoiceToken,
@@ -222,6 +223,9 @@ export const searchProductsTool = createTool({
           .string()
           .nullable()
           .describe('Set when it can be ordered out of stock: say when it would be ready; place-order takes it'),
+        goesWith: z
+          .array(z.object({ productId: z.string(), name: z.string(), why: z.string() }))
+          .describe('What goes well with it: the shop’s picks, or what its customers bought with it'),
         variants: z.array(
           z.object({
             variantId: z.string(),
@@ -247,6 +251,10 @@ export const searchProductsTool = createTool({
       await noteMissedSearch(getDb(), query, context?.requestContext?.get('conversationId') as string | undefined)
     }
     const quotes = await Promise.all(found.map((p) => quotableReviews(getDb(), p.id)))
+    const pairs = await goesWith(
+      getDb(),
+      found.map((p) => p.id),
+    )
     return {
       results: found.map((p, i) => ({
         productId: p.id,
@@ -258,6 +266,8 @@ export const searchProductsTool = createTool({
           : null,
         photos: p.images.length,
         reviews: (quotes[i] ?? []).map((r) => ({ stars: r.rating, said: r.text ?? '' })),
+        // Not the products already found: the AI has those.
+        goesWith: (pairs.get(p.id) ?? []).filter((g) => !found.some((f) => f.id === g.productId)),
         booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,
         preorder: p.preorderDays
           ? `Can be ordered when out of stock: ready about ${p.preorderDays} days after ordering`

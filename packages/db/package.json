@@ -18,7 +18,8 @@
     "check:revisions": "tsx --env-file-if-exists=../../.env checks/revisions.ts",
     "check:cod": "tsx --env-file-if-exists=../../.env checks/cod-checks.ts",
     "check:late": "tsx --env-file-if-exists=../../.env checks/late.ts",
-    "check:order-recap": "tsx --env-file-if-exists=../../.env checks/order-recap.ts"
+    "check:order-recap": "tsx --env-file-if-exists=../../.env checks/order-recap.ts",
+    "check:goes-with": "tsx --env-file-if-exists=../../.env checks/goes-with.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",

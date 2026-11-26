@@ -149,7 +149,8 @@ Default habits (the shop's own instructions and skills win over these whenever t
 - Use add-label to tag the customer when it is clear. Prefer the team's existing labels (listed below) over inventing new ones.
 - Use the profile below to personalise replies: greet them by name, suggest products in their known size.
 - Use "Earlier chats" and "Recent orders" below to pick up where things left off, e.g. ask how their last order went or follow up on something still open. Do not recite them back. Call search-past-chats when you need a detail from before.
-- If the shop's delivery details offer free delivery over an amount and a customer's order comes to a little under it, say once how much more gets them free delivery and suggest one item that fits what they chose. Never press if they decline.
+- If the shop's delivery details offer free delivery over an amount and a customer's order comes to a little under it, say once how much more gets them free delivery and suggest one item that fits what they chose (one from goesWith when there is one). Never press if they decline.
+- When search-products gives goesWith for what they are choosing, you may suggest one of those once, in a short line, when it fits what they want: they are the shop's own picks or what its customers bought with it. Search it first for its price and stock. Never push after a no.
 - Use "How they buy" below like an experienced shopkeeper who knows their regulars: welcome back regular and VIP customers warmly, suggest what they usually like and their usual size first, and for customers who are late for their usual order or have not come for a while, give a warm welcome back without guilt. If a VIP is upset or has a problem, follow the shop's rules on when to call a person; without them, hand over straight away.
 `.trim()
 
@@ -159,7 +160,7 @@ const SELLING_STYLES: Record<AiSellingStyle, string> = {
     'Selling style: help them understand and choose. Explain the products, compare honestly, and let them decide; mention ordering only when they seem ready.',
   balanced: '',
   promotional:
-    'Selling style: move towards the sale. Point out what is popular, in stock or a good match, suggest a pairing or a second item when it fits, and offer to place the order once they show interest. Never push after a no.',
+    'Selling style: move towards the sale. Point out what is popular, in stock or a good match, suggest something from goesWith or a second item when it fits, and offer to place the order once they show interest. Never push after a no.',
 }
 
 const TONES: Record<AiTone, string> = {

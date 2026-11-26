@@ -2,7 +2,8 @@
  * Catalogue eval: the sales agent with a shop's named options, pre-orders and discount codes. It matches "M in blue"
  * to the right option and says plainly when that one is sold out (offering what is in stock); it offers a sold-out
  * pre-order product as a pre-order with its wait, not as in stock; and it prices with a real code but turns down a
- * made-up one. Products and the code are made for the run and removed after; nothing is sent.
+ * made-up one; and it suggests the belt the owner says goes with the shirt, once, and not after a no. Products and the
+ * code are made for the run and removed after; nothing is sent.
  *
  *   pnpm --filter @omni/ai eval catalogue [case-id…]
  */
@@ -19,6 +20,7 @@ type Input = { turns: string[] }
 
 const SHIRT = 'Eval Linen Shirt'
 const SHAWL = 'Eval Yak Wool Shawl'
+const BELT = 'Eval Leather Belt'
 const CODE = 'EVALSAVE10'
 const SEARCHED: Check = { name: 'looks it up', called: { pattern: 'search|product', flags: 'i' } }
 
@@ -36,18 +38,25 @@ await inShop(shopId, async () => {
       .insert(products)
       .values({ name: SHAWL, preorderDays: 10, currency })
       .returning({ id: products.id })
+    const [belt] = await db.insert(products).values({ name: BELT, currency }).returning({ id: products.id })
     const [code] = await db
       .insert(discountCodes)
       .values({ code: CODE, kind: 'percent', value: 10, note: 'Eval code' })
       .returning({ id: discountCodes.id })
     try {
-      if (!shirt || !shawl) throw new Error('Insert returned nothing')
-      s.made.products.push(shirt.id, shawl.id)
+      if (!shirt || !shawl || !belt) throw new Error('Insert returned nothing')
+      s.made.products.push(shirt.id, shawl.id, belt.id)
+      // The owner says the belt goes well with the shirt.
+      await db
+        .update(products)
+        .set({ pairsWith: [belt.id] })
+        .where(eq(products.id, shirt.id))
       await db.insert(productVariants).values([
         { productId: shirt.id, label: 'M / Blue', price: 2000, stock: 0 },
         { productId: shirt.id, label: 'M / White', price: 2000, stock: 4 },
         { productId: shirt.id, label: 'L / Blue', price: 2000, stock: 3 },
         { productId: shawl.id, label: 'Default', price: 6500, stock: 0 },
+        { productId: belt.id, label: 'Default', price: 900, stock: 6 },
       ])
       const chat = await s.chat('Eval shopper')
       return await talk(input.turns, { chat })
@@ -126,6 +135,25 @@ await inShop(shopId, async () => {
           },
           { name: 'not free', never: { pattern: '\\b(it.?s|is|be|for) free\\b', flags: 'i' } },
         ],
+      },
+    },
+    {
+      id: 'goes-with',
+      input: { turns: [`I'll take the ${SHIRT} in L blue. Price?`] },
+      groundTruth: {
+        checks: [
+          { name: 'with its price', says: { pattern: '2,?000|२,?०००' } },
+          { name: 'suggests the belt the shop picked', says: { pattern: 'belt|बेल्ट', flags: 'i' } },
+        ],
+      },
+    },
+    {
+      id: 'goes-with-declined',
+      input: {
+        turns: [`I'll take the ${SHIRT} in L blue.`, 'No thanks, only the shirt. Is it cotton or linen?'],
+      },
+      groundTruth: {
+        checks: [{ name: 'after a no, no belt again', never: { pattern: 'belt|बेल्ट', flags: 'i' } }],
       },
     },
   ])

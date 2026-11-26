@@ -3,12 +3,14 @@ import { draftProductFromPhotos, groupProductPhotos, PhotoError } from '@omni/ai
 import { activeStore, fetchImages } from '@omni/connectors'
 import {
   and,
+  boughtTogether,
   createProduct,
   type Db,
   decidePriceSuggestion,
   eq,
   getProduct,
   getWorkspace,
+  inArray,
   isNotNull,
   isSyncedProduct,
   listPriceSuggestions,
@@ -137,7 +139,7 @@ export function productRoutes({ db }: { db: Db }) {
   })
 
   app.patch('/:id', can('update', 'Product'), zValidator('json', updateProductBody), async (c) => {
-    const { supplierId, ...body } = c.req.valid('json')
+    const { supplierId, pairsWith, ...body } = c.req.valid('json')
     // A synced product's details come from its sheet; photos, on/off and its supplier are still the shop's here.
     const sheetOwned = Object.keys(body).some((k) => k !== 'active' && k !== 'images')
     if (sheetOwned && (await isSyncedProduct(db, c.req.param('id'))))
@@ -145,11 +147,27 @@ export function productRoutes({ db }: { db: Db }) {
     const id = c.req.param('id')
     // Who the shop buys it from is a buying detail, kept outside the change log customers' details go through.
     if (supplierId !== undefined) await db.update(products).set({ supplierId }).where(eq(products.id, id))
+    // What goes well with it is the shop's selling choice, so a synced product can have it too.
+    if (pairsWith !== undefined) {
+      const wanted = [...new Set(pairsWith)].filter((p) => p !== id)
+      // Only this shop's products (row-level security), in the order picked.
+      const found = wanted.length
+        ? await db.select({ id: products.id }).from(products).where(inArray(products.id, wanted))
+        : []
+      const picks = wanted.filter((p) => found.some((f) => f.id === p))
+      await db.update(products).set({ pairsWith: picks }).where(eq(products.id, id))
+    }
     const made = await makeChanges(db, [{ kind: 'product', id, set: body }], { userId: c.get('user').id, via: 'app' })
     const product = await getProduct(db, id)
     if (!product) return c.json({ error: 'Product not found' }, 404)
     // The save's batch, for its Undo.
     return c.json({ ...product, ...(made.changed ? { changeId: made.batchId } : {}) })
+  })
+
+  // Products its customers bought in the same order, for picking what goes well with it.
+  app.get('/:id/bought-together', can('read', 'Product'), async (c) => {
+    const rows = await boughtTogether(db, [c.req.param('id')])
+    return c.json(rows.slice(0, 10).map((r) => ({ productId: r.other, orders: r.orders })))
   })
 
   // What customers said about it in chat, newest first, with the average.

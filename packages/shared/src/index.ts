@@ -454,6 +454,8 @@ export const variantInput = z.object({
 export type VariantInput = z.input<typeof variantInput>
 
 export const MAX_PRODUCT_IMAGES = 8
+/** "Goes well with" picks per product: a few the AI can suggest, not a second catalogue. */
+export const MAX_PAIRS = 5
 
 export const createProductBody = z.object({
   name: z.string().trim().min(1).max(200),
@@ -757,6 +759,8 @@ export const updateProductBody = z
     optionNames: z.array(z.string().trim().min(1).max(30)).max(3),
     /** Who the shop buys it from; null clears it. */
     supplierId: z.uuid().nullable(),
+    /** Products that go well with it, in order; the AI suggests them. */
+    pairsWith: z.array(z.uuid()).max(MAX_PAIRS),
   })
   .partial()
 export type UpdateProductBody = z.infer<typeof updateProductBody>
@@ -805,6 +809,8 @@ export type ProductItem = {
   synced: boolean
   /** Who the shop buys it from. */
   supplierId: string | null
+  /** Products the owner says go well with it, in their order. */
+  pairsWith: string[]
 }
 
 /** One field the owner or the AI changed, as its history shows it. */
