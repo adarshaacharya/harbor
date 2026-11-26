@@ -10,7 +10,7 @@ import {
   type TableQuery,
   taxLine,
 } from '@omni/shared'
-import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
 import { tagOrderFromChat } from './chat-links.ts'
@@ -125,15 +125,45 @@ async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {
 }
 
 /** The customer's latest message, kept with an AI order as their confirmation in their own words. */
-async function lastCustomerMessage(tx: Tx, conversationId: string | null) {
+/**
+ * The customer's latest message in a chat and the shop's message just before it, which it answers (usually the order
+ * recap): kept together on the order as proof of what they agreed to. Read here, never written by the AI.
+ */
+export async function customerSaid(db: Db | Tx, conversationId: string | null) {
   if (!conversationId) return null
-  const [row] = await tx
-    .select({ content: messages.content })
+  const [said] = await db
+    .select({ content: messages.content, at: messages.createdAt })
     .from(messages)
-    .where(and(eq(messages.conversationId, conversationId), eq(messages.senderType, 'contact')))
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.senderType, 'contact'),
+        eq(messages.isPrivate, false),
+      ),
+    )
     .orderBy(desc(messages.createdAt))
     .limit(1)
-  return row?.content.slice(0, 500) || null
+  if (!said) return null
+  const [asked] = await db
+    .select({ content: messages.content })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.direction, 'outbound'),
+        eq(messages.isPrivate, false),
+        lt(messages.createdAt, said.at),
+      ),
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(1)
+  return { quote: said.content.slice(0, 500), asked: asked?.content.slice(0, 1000) || null, at: said.at }
+}
+
+/** The customer's words and what they answered, for an order event; nothing when they have said nothing. */
+async function saidOnEvent(tx: Tx, conversationId: string | null) {
+  const said = await customerSaid(tx, conversationId)
+  return said?.quote ? { quote: said.quote, asked: said.asked } : { quote: null, asked: null }
 }
 
 /**
@@ -288,7 +318,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       actorType: input.createdBy,
       actorUserId: input.actorUserId,
       detail: `${units} ${units === 1 ? 'item' : 'items'} · ${formatMoney(total, currency)}`,
-      quote: input.createdBy === 'ai' ? await lastCustomerMessage(tx, input.conversationId) : null,
+      ...(input.createdBy === 'ai' ? await saidOnEvent(tx, input.conversationId) : {}),
     })
 
     const by = input.createdBy === 'ai' ? 'AI' : 'a teammate'
@@ -393,6 +423,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
             actorName,
             detail: e.detail,
             quote: e.quote,
+            asked: e.asked,
             createdAt: e.createdAt.toISOString(),
           }),
         ),
@@ -649,12 +680,18 @@ export async function markDelivered(db: Db, id: string, actor: OrderActor, quote
  * Records that the customer confirmed the delivery details of an order not yet sent, in their own words (`quote`,
  * taken from their message by code, not written by the AI). Confirming again after a change records it again.
  */
-export async function markCustomerConfirmed(db: Db, id: string, quote: string) {
+export async function markCustomerConfirmed(db: Db, id: string, said: { quote: string; asked: string | null }) {
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id, ['pending', 'confirmed'], 'confirmed by the customer')
     if (!order) return undefined
     await tx.update(orders).set({ customerConfirmedAt: new Date() }).where(eq(orders.id, id))
-    await addEvent(tx, { orderId: id, kind: 'customer_confirmed', actorType: 'contact', quote: quote.slice(0, 500) })
+    await addEvent(tx, {
+      orderId: id,
+      kind: 'customer_confirmed',
+      actorType: 'contact',
+      quote: said.quote.slice(0, 500),
+      asked: said.asked?.slice(0, 1000) ?? null,
+    })
     return order.id
   })
 }
@@ -1177,7 +1214,7 @@ export async function changeOrder(db: Db, id: string, actor: OrderActor, change:
       kind: 'updated',
       ...actorOf(actor),
       detail: plan.changes.join(' · ').slice(0, 500),
-      quote: 'ai' in actor ? await lastCustomerMessage(tx, order.conversationId) : null,
+      ...('ai' in actor ? await saidOnEvent(tx, order.conversationId) : {}),
     })
     await addNote(
       tx,

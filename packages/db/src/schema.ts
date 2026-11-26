@@ -827,6 +827,8 @@ export const orderEvents = pgTable(
     detail: text('detail'),
     /** The customer's own words when they confirmed in chat. */
     quote: text('quote'),
+    /** What the shop said just before `quote`, which the customer was answering: usually the order recap. */
+    asked: text('asked'),
     /** Money received, in the order's currency: set on 'paid' events, so a day's takings add up. */
     amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

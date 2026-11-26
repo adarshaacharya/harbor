@@ -17,7 +17,8 @@
     "check:chat-limit": "tsx --env-file-if-exists=../../.env checks/chat-limit.ts",
     "check:revisions": "tsx --env-file-if-exists=../../.env checks/revisions.ts",
     "check:cod": "tsx --env-file-if-exists=../../.env checks/cod-checks.ts",
-    "check:late": "tsx --env-file-if-exists=../../.env checks/late.ts"
+    "check:late": "tsx --env-file-if-exists=../../.env checks/late.ts",
+    "check:order-recap": "tsx --env-file-if-exists=../../.env checks/order-recap.ts"
   },
   "dependencies": {
     "@omni/env": "workspace:*",

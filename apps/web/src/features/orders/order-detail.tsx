@@ -31,7 +31,16 @@ const LOW_AFTER = 2
 
 const clock = (iso: string) => format(new Date(iso), isToday(new Date(iso)) ? 'h:mm a' : 'd MMM, h:mm a').toLowerCase()
 
-type Step = { key: string; text: string; time?: string; ai?: boolean; now?: boolean; quote?: string | null }
+type Step = {
+  key: string
+  text: string
+  time?: string
+  ai?: boolean
+  now?: boolean
+  quote?: string | null
+  /** What the shop said that `quote` answers: the recap the customer agreed to. */
+  asked?: string | null
+}
 
 /** Turns the stored events into the timeline the team reads, newest last. */
 function historySteps(order: OrderView): Step[] {
@@ -40,7 +49,7 @@ function historySteps(order: OrderView): Step[] {
   const steps: Step[] = order.history.flatMap((e): Step[] => {
     const time = clock(e.createdAt)
     const quote: Step[] = e.quote
-      ? [{ key: `${e.id}-q`, text: `${first} confirmed in chat`, time, quote: e.quote }]
+      ? [{ key: `${e.id}-q`, text: `${first} confirmed in chat`, time, quote: e.quote, asked: e.asked }]
       : []
     switch (e.kind) {
       case 'placed':
@@ -77,7 +86,7 @@ function historySteps(order: OrderView): Step[] {
           },
         ]
       case 'customer_confirmed':
-        return [{ key: e.id, time, text: `${first} confirmed the delivery details`, quote: e.quote }]
+        return [{ key: e.id, time, text: `${first} confirmed the delivery details`, quote: e.quote, asked: e.asked }]
       case 'out_for_delivery':
         return [{ key: e.id, time, text: `Out for delivery${e.detail ? ` · ${e.detail}` : ''}` }]
       case 'late':
@@ -330,6 +339,11 @@ export function OrderDetail({
                     </span>
                     {s.time && <span className="text-xs whitespace-nowrap text-muted-foreground">{s.time}</span>}
                   </div>
+                  {s.quote && s.asked && (
+                    <span className="max-w-[85%] self-end rounded-[10px_10px_3px_10px] border px-2.5 py-1.5 whitespace-pre-line text-muted-foreground">
+                      {s.asked}
+                    </span>
+                  )}
                   {s.quote && (
                     <span className="self-start rounded-[10px_10px_10px_3px] bg-muted px-2.5 py-1.5 text-foreground">
                       {s.quote}

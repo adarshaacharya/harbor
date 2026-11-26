@@ -1618,6 +1618,13 @@
       "when": 1795684300688,
       "tag": "0230_large_the_initiative",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1795690671261,
+      "tag": "0231_modern_boomer",
+      "breakpoints": true
     }
   ]
 }

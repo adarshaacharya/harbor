@@ -1903,6 +1903,8 @@ export type OrderEvent = {
   actorName: string | null
   detail: string | null
   quote: string | null
+  /** What the shop said that `quote` answers: usually the order recap they agreed to. */
+  asked: string | null
   createdAt: string
 }
 

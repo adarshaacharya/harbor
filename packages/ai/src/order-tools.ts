@@ -5,6 +5,7 @@ import {
   cancelOrder,
   changeOrder,
   confirmOrder,
+  customerSaid,
   desc,
   eq,
   getAiSettings,
@@ -272,24 +273,13 @@ export const deliveryConfirmedTool = createTool({
     const db = getDb()
     const order = (await chatOrder(context, orderNumber))?.order
     if (!order) return { ok: false, note: 'That is not one of this customer’s orders here.' }
-    // The proof is what the customer wrote, read here: the AI can't put a yes in their mouth.
-    const [said] = await db
-      .select({ text: messages.content, at: messages.createdAt })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.conversationId, fromContext(context, 'conversationId')),
-          eq(messages.direction, 'inbound'),
-          eq(messages.isPrivate, false),
-        ),
-      )
-      .orderBy(desc(messages.createdAt))
-      .limit(1)
+    // The proof is what the customer wrote and what they were answering, read here: the AI can't put a yes in their mouth.
+    const said = await customerSaid(db, fromContext(context, 'conversationId'))
     if (!said || said.at < order.createdAt || Date.now() - said.at.getTime() > CONFIRM_WITHIN_MS) {
       return { ok: false, note: 'They haven’t said yes in this chat just now: ask them to confirm first.' }
     }
     try {
-      await markCustomerConfirmed(db, order.id, said.text)
+      await markCustomerConfirmed(db, order.id, said)
     } catch (err) {
       if (err instanceof OrderError) return { ok: false, note: err.message }
       throw err
