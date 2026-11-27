@@ -67,6 +67,11 @@ const productForm = z.object({
   optionNames: z.string().max(100),
   /** Days, as typed; empty: only what's in stock can be ordered. */
   preorderDays: z.string().regex(/^\d{0,3}$/, 'Days, like 7'),
+  /** Percent, as typed; empty: no deposit. */
+  preorderDeposit: z
+    .string()
+    .regex(/^\d{0,3}$/, 'A percent, like 50')
+    .refine((v) => Number(v) <= 100, 'Up to 100%'),
   images: createProductBody.shape.images.unwrap(),
   variants: z.array(variantRow),
 })
@@ -108,6 +113,7 @@ export function ProductForm({
               durationMinutes: body.durationMinutes ?? null,
               bookingQuestions: body.bookingQuestions ?? [],
               preorderDays: body.preorderDays ?? null,
+              preorderDeposit: body.preorderDays ? (body.preorderDeposit ?? null) : null,
               optionNames: body.optionNames ?? [],
             })
           : createProduct(body),
@@ -126,6 +132,7 @@ export function ProductForm({
       durationMinutes: product?.durationMinutes ? String(product.durationMinutes) : '',
       bookingQuestions: product?.bookingQuestions.join('\n') ?? '',
       preorderDays: product?.preorderDays ? String(product.preorderDays) : '',
+      preorderDeposit: product?.preorderDeposit ? String(product.preorderDeposit) : '',
       optionNames: product?.optionNames.join(', ') ?? '',
       images: product?.images ?? [],
       variants: product
@@ -146,6 +153,7 @@ export function ProductForm({
         durationMinutes: Number(value.durationMinutes) || undefined,
         bookingQuestions: Number(value.durationMinutes) > 0 ? questionsOf(value.bookingQuestions) : [],
         preorderDays: Number(value.preorderDays) || undefined,
+        preorderDeposit: (Number(value.preorderDays) && Number(value.preorderDeposit)) || undefined,
         optionNames: value.optionNames
           .split(',')
           .map((n) => n.trim())
@@ -165,6 +173,7 @@ export function ProductForm({
   })
   const name = useStore(form.store, (s) => s.values.name)
   const bookable = useStore(form.store, (s) => Number(s.values.durationMinutes) > 0)
+  const preorders = useStore(form.store, (s) => Number(s.values.preorderDays) > 0)
   const rows = useStore(form.store, (s) => s.values.variants)
   const submitted = useStore(form.store, (s) => s.submissionAttempts > 0)
   const valid = rows.filter((r) => r.label.trim() && r.price)
@@ -242,6 +251,20 @@ export function ProductForm({
                         maxLength={3}
                         className="gap-1.5"
                         description="Customers can still order it; it's ready this many days after."
+                      />
+                    )}
+                  </form.AppField>
+                )}
+                {!bookable && preorders && (
+                  <form.AppField name="preorderDeposit">
+                    {(field) => (
+                      <field.TextField
+                        label="Deposit for pre-orders (%)"
+                        inputMode="numeric"
+                        placeholder="None"
+                        maxLength={3}
+                        className="gap-1.5"
+                        description="Paid when ordering, the rest when it’s ready."
                       />
                     )}
                   </form.AppField>

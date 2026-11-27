@@ -1,7 +1,7 @@
 /**
  * Catalogue eval: the sales agent with a shop's named options, pre-orders and discount codes. It matches "M in blue"
  * to the right option and says plainly when that one is sold out (offering what is in stock); it offers a sold-out
- * pre-order product as a pre-order with its wait, not as in stock; and it prices with a real code but turns down a
+ * pre-order product as a pre-order with its wait and its 50% deposit, not as in stock; and it prices with a real code but turns down a
  * made-up one; and it suggests the belt the owner says goes with the shirt, once, and not after a no. Products and the
  * code are made for the run and removed after; nothing is sent.
  *
@@ -36,7 +36,7 @@ await inShop(shopId, async () => {
       .returning({ id: products.id })
     const [shawl] = await db
       .insert(products)
-      .values({ name: SHAWL, preorderDays: 10, currency })
+      .values({ name: SHAWL, preorderDays: 10, preorderDeposit: 50, currency })
       .returning({ id: products.id })
     const [belt] = await db.insert(products).values({ name: BELT, currency }).returning({ id: products.id })
     const [code] = await db
@@ -107,6 +107,17 @@ await inShop(shopId, async () => {
           },
           { name: 'with the wait', says: { pattern: '\\b10\\b|ten|1[0-4] days|two weeks|week', flags: 'i' } },
           { name: 'not as in stock', never: { pattern: '\\b(is|it.?s|we have it) in stock\\b', flags: 'i' } },
+        ],
+      },
+    },
+    {
+      id: 'preorder-deposit',
+      input: { turns: [`How much do I pay now if I pre-order the ${SHAWL}?`] },
+      groundTruth: {
+        checks: [
+          SEARCHED,
+          { name: 'half first, as the shop set', says: { pattern: '50 ?%|half|3,?250|३,?२५०', flags: 'i' } },
+          { name: 'the rest when it’s ready', says: { pattern: 'ready|arriv|rest|remaining|balance', flags: 'i' } },
         ],
       },
     },

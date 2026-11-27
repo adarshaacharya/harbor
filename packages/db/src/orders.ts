@@ -1,4 +1,5 @@
 import {
+  depositFor,
   formatMoney,
   type OrderEvent,
   type OrderField,
@@ -184,6 +185,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       productName: products.name,
       currency: products.currency,
       preorderDays: products.preorderDays,
+      depositPercent: products.preorderDeposit,
     })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
@@ -209,6 +211,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
   })
   const subtotal = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0))
   const units = lines.reduce((n, l) => n + l.quantity, 0)
+  const shares = lines.map((l, i) => ({ ...l, depositPercent: variants[i]?.depositPercent ?? null }))
 
   // Saved in the standard form (+9779841234567), so it matches the customer's WhatsApp number and couriers read it.
   const [shop] = await db.select({ country: workspaceSettings.country }).from(workspaceSettings)
@@ -276,6 +279,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           subtotal,
           ...off,
           total,
+          deposit: depositFor(shares, total),
           ...(input.delivery ? { deliveryFee: fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
         .where(eq(orders.id, existing.id))
@@ -305,6 +309,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           subtotal,
           ...off,
           total,
+          deposit: depositFor(shares, total),
           ...(input.delivery ? { deliveryFee: input.delivery.fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
         .returning({ id: orders.id, number: orders.number })
@@ -394,6 +399,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       amountPaid: o.amountPaid,
       paidAt: o.paidAt?.toISOString() ?? null,
       askAdvance: o.askAdvance,
+      deposit: o.deposit,
       notes: o.notes,
       createdBy: o.createdBy,
       contact: { id: contact.id, name: contact.name, phone: contact.phone },
@@ -1043,6 +1049,8 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
     preorder: l.preorder,
   }))
 
+  // Each pre-ordered line's deposit share, when the items change; otherwise the order keeps its deposit.
+  let shares: Parameters<typeof depositFor>[0] | null = null
   if (change.items) {
     const quantities = new Map<string, number>()
     for (const item of change.items)
@@ -1057,6 +1065,7 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
         productName: products.name,
         currency: products.currency,
         preorderDays: products.preorderDays,
+        depositPercent: products.preorderDeposit,
       })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
@@ -1084,6 +1093,7 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
       const unitPrice = had && had.unitPrice < v.price ? had.unitPrice : v.price
       return { variantId: v.id, productName: v.productName, variantLabel: v.label, unitPrice, quantity, preorder }
     })
+    shares = lines.map((l, i) => ({ ...l, depositPercent: variants[i]?.depositPercent ?? null }))
     const describe = (ls: { productName: string; variantLabel: string; quantity: number }[]) =>
       ls.map((l) => `${itemName(l.productName, l.variantLabel)} ×${l.quantity}`).join(', ')
     const before = describe(oldLines)
@@ -1131,6 +1141,13 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
   Object.assign(set, taxed)
   const total = money(subtotal - off.discount + (taxed.taxIncluded ? 0 : taxed.tax) + deliveryFee)
   if (total !== order.total) changes.push(`Total: ${fmt(order.total)} → ${fmt(total)}`)
+  set.deposit = shares
+    ? depositFor(shares, total)
+    : order.deposit === null
+      ? null
+      : Math.min(order.deposit, Math.ceil(total))
+  if (set.deposit !== order.deposit)
+    changes.push(`Deposit: ${order.deposit ? fmt(order.deposit) : 'none'} → ${set.deposit ? fmt(set.deposit) : 'none'}`)
   const plan: OrderChangePlan = {
     orderId: order.id,
     number: order.number,

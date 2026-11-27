@@ -479,6 +479,8 @@ export const createProductBody = z.object({
   bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10).optional(),
   /** Can be ordered when out of stock, ready this many days after. */
   preorderDays: z.number().int().min(1).max(365).optional(),
+  /** The share of a pre-order paid first, in percent. */
+  preorderDeposit: z.number().int().min(1, 'At least 1%').max(100, 'Up to 100%').optional(),
   /** What its options are called, in order ("Colour", "Size"); variant labels are written "Red / L". */
   optionNames: z.array(z.string().trim().min(1).max(30)).max(3).optional(),
   variants: z.array(variantInput).min(1).max(100),
@@ -755,6 +757,8 @@ export const updateProductBody = z
     bookingQuestions: z.array(z.string().trim().min(2).max(120)).max(10),
     /** Can be ordered when out of stock, ready this many days after; null: only what's in stock. */
     preorderDays: z.number().int().min(1).max(365).nullable(),
+    /** The share of a pre-order paid first, in percent; null asks none. */
+    preorderDeposit: z.number().int().min(1, 'At least 1%').max(100, 'Up to 100%').nullable(),
     /** What its options are called, in order; variant labels are written "Red / L". */
     optionNames: z.array(z.string().trim().min(1).max(30)).max(3),
     /** Who the shop buys it from; null clears it. */
@@ -789,6 +793,8 @@ export type ProductItem = {
   bookingQuestions: string[]
   /** Can be ordered when out of stock, ready this many days after; null: only what's in stock. */
   preorderDays: number | null
+  /** The share of a pre-order paid first, in percent; null asks none. */
+  preorderDeposit: number | null
   /** What its options are called, in order ("Colour", "Size"). */
   optionNames: string[]
   currency: string
@@ -1976,6 +1982,8 @@ export type OrderView = {
   paidAt: string | null
   /** The shop's advance is asked on this order even under its minimum (a skill said so). */
   askAdvance: boolean
+  /** Paid first for its pre-ordered items; null when none. */
+  deposit: number | null
   notes: string | null
   createdBy: 'contact' | 'user' | 'ai' | 'system'
   contact: { id: string; name: string | null; phone: string | null }
@@ -3187,6 +3195,22 @@ export function advanceFor(total: number, rule: AdvanceRule | null | undefined, 
   if (!rule || (!askAnyway && rule.minTotal !== null && total < rule.minTotal)) return null
   const amount = Math.ceil(rule.type === 'fixed' ? rule.value : (total * rule.value) / 100)
   return amount > 0 && amount < total ? amount : null
+}
+
+/**
+ * What an order's pre-ordered lines ask first: each line's value times its product's deposit share, rounded up, and
+ * never more than the total. Null when nothing is pre-ordered or no pre-ordered product asks a deposit.
+ */
+export function depositFor(
+  lines: { unitPrice: number; quantity: number; preorder: boolean; depositPercent: number | null }[],
+  total: number,
+) {
+  const share = lines.reduce(
+    (sum, l) => (l.preorder && l.depositPercent ? sum + (l.unitPrice * l.quantity * l.depositPercent) / 100 : sum),
+    0,
+  )
+  const amount = Math.min(Math.ceil(share), Math.ceil(total))
+  return amount > 0 ? amount : null
 }
 
 /**

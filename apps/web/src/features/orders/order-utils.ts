@@ -52,13 +52,17 @@ export function paymentInfo(order: OrderView) {
         ? `${formatMoney(order.amountPaid, order.currency)} paid${closed ? '' : ` · ${due} to collect`}`
         : closed
           ? 'Not paid'
-          : !method
-            ? 'Ask the customer'
-            : isCash(method)
-              ? order.askAdvance
-                ? 'Advance asked first'
-                : 'Collect on delivery'
-              : 'Not paid yet'
+          : order.deposit
+            ? order.deposit >= order.total
+              ? 'Paid in full first'
+              : `${formatMoney(order.deposit, order.currency)} deposit first`
+            : !method
+              ? 'Ask the customer'
+              : isCash(method)
+                ? order.askAdvance
+                  ? 'Advance asked first'
+                  : 'Collect on delivery'
+                : 'Not paid yet'
   return {
     label,
     note,

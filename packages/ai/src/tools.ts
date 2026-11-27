@@ -270,7 +270,13 @@ export const searchProductsTool = createTool({
         goesWith: (pairs.get(p.id) ?? []).filter((g) => !found.some((f) => f.id === g.productId)),
         booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,
         preorder: p.preorderDays
-          ? `Can be ordered when out of stock: ready about ${p.preorderDays} days after ordering`
+          ? `Can be ordered when out of stock: ready about ${p.preorderDays} days after ordering${
+              p.preorderDeposit === 100
+                ? ', paid in full first'
+                : p.preorderDeposit
+                  ? `, with ${p.preorderDeposit}% paid first as a deposit`
+                  : ''
+            }`
           : null,
         variants: p.variants.map((v) => ({
           variantId: v.id,
@@ -948,8 +954,10 @@ export const sendPaymentLinkTool = createTool({
   outputSchema: z.object({
     ok: z.boolean(),
     total: z.string().optional(),
-    payNow: z.string().optional().describe('What to ask for now: an advance, or what is still due'),
+    payNow: z.string().optional().describe('What to ask for now: a deposit or an advance, or what is still due'),
     onDelivery: z.string().optional().describe('The rest, paid in cash on delivery'),
+    whenReady: z.string().optional().describe('The rest of a pre-order, paid when it is ready'),
+    payFirst: z.boolean().optional().describe('A pre-order paid in full first: no cash on delivery'),
     url: z.string().optional().describe('Online payment page; put it in the reply as is'),
     onlineMethods: z.array(z.string()).optional(),
     shopMethods: z
@@ -1020,7 +1028,10 @@ export const sendPaymentLinkTool = createTool({
         ok: true,
         total: money(options.order.total),
         payNow: money(options.advance ?? options.order.due),
-        ...(options.advance ? { onDelivery: money(options.order.total - options.advance) } : {}),
+        ...(options.advance
+          ? { [options.deposit ? 'whenReady' : 'onDelivery']: money(options.order.total - options.advance) }
+          : {}),
+        ...(options.payFirst ? { payFirst: true } : {}),
         ...(options.link ? { url: options.link.url, onlineMethods: options.link.providers } : {}),
         shopMethods: options.methods.map((m) => ({
           details: describePaymentMethod(m),

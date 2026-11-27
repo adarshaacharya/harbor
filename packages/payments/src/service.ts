@@ -142,13 +142,22 @@ async function payableOrder(db: Db, orderId: string) {
 type OrderRow = typeof orders.$inferSelect
 
 /**
- * What an order asks for now, worked out here so the AI only quotes it: with nothing paid yet and cash on
- * delivery set to ask for an advance, the advance now and the rest on delivery; otherwise what's still due.
+ * What an order asks for now, worked out here so the AI only quotes it. With nothing paid yet: a pre-order's
+ * deposit now and the rest when it's ready (all of it first when the deposit is the whole order), or cash on
+ * delivery's advance now and the rest on delivery, whichever is more; otherwise what's still due.
  */
-export async function amountsDue(db: Db, order: { total: number; amountPaid: number; askAdvance: boolean }) {
+export async function amountsDue(
+  db: Db,
+  order: { total: number; amountPaid: number; askAdvance: boolean; deposit: number | null },
+) {
   const due = order.total - order.amountPaid
-  if (order.amountPaid > 0) return { due, advance: null }
-  return { due, advance: advanceFor(order.total, await advanceRule(db), order.askAdvance) }
+  const none = { due, advance: null, deposit: false, payFirst: false }
+  if (order.amountPaid > 0) return none
+  const advance = advanceFor(order.total, await advanceRule(db), order.askAdvance)
+  const deposit = order.deposit ?? 0
+  if (deposit >= order.total) return { ...none, payFirst: true }
+  if (deposit > 0 && deposit >= (advance ?? 0)) return { ...none, advance: deposit, deposit: true }
+  return { ...none, advance }
 }
 
 /** The shop's cash-on-delivery advance (Settings → Payments), or null when it asks none. */
@@ -194,16 +203,22 @@ export async function paymentLink(db: Db, orderId: string) {
  */
 export async function paymentOptions(db: Db, orderId: string) {
   const order = await payableOrder(db, orderId)
-  const [link, methods, { due, advance }] = await Promise.all([
+  const [link, shopMethods, { due, advance, deposit, payFirst }] = await Promise.all([
     onlineLink(db, order),
     enabledMethods(db),
     amountsDue(db, order),
   ])
+  // A pre-order paid in full first can't be paid in cash on delivery.
+  const methods = payFirst ? shopMethods.filter((m) => m.kind !== 'cash') : shopMethods
   if (!link && methods.length === 0) throw new PaymentError('No payment method is set up yet')
   return {
     order: { number: order.number, total: order.total, currency: order.currency, paid: order.amountPaid, due },
-    /** Pay this now, the rest on delivery. */
+    /** Pay this now, the rest on delivery (or, for a pre-order's deposit, when it's ready). */
     advance,
+    /** The advance is a pre-order's deposit. */
+    deposit,
+    /** A pre-order paid in full before it's made. */
+    payFirst,
     link,
     methods,
   }
@@ -215,10 +230,14 @@ export function paymentDetailsText(options: Awaited<ReturnType<typeof paymentOpt
   const { number, total, paid, due } = options.order
   return [
     options.advance
-      ? `Order #${number}: ${money(total)}. Please pay ${money(options.advance)} now as an advance and ${money(total - options.advance)} on delivery.`
-      : paid > 0
-        ? `Order #${number}: ${money(due)} left to pay (${money(paid)} paid).`
-        : `Order #${number}: ${money(total)}`,
+      ? options.deposit
+        ? `Order #${number}: ${money(total)}. Please pay a ${money(options.advance)} deposit now and ${money(total - options.advance)} when it’s ready.`
+        : `Order #${number}: ${money(total)}. Please pay ${money(options.advance)} now as an advance and ${money(total - options.advance)} on delivery.`
+      : options.payFirst
+        ? `Order #${number}: ${money(total)}, paid in full first as it’s a pre-order.`
+        : paid > 0
+          ? `Order #${number}: ${money(due)} left to pay (${money(paid)} paid).`
+          : `Order #${number}: ${money(total)}`,
     ...(options.link ? [`Pay online: ${options.link.url}`] : []),
     ...options.methods.map(describePaymentMethod),
   ].join('\n')

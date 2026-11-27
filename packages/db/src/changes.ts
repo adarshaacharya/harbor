@@ -27,6 +27,7 @@ type ProductSet = Partial<{
   durationMinutes: number | null
   bookingQuestions: string[]
   preorderDays: number | null
+  preorderDeposit: number | null
   optionNames: string[]
 }>
 
@@ -86,6 +87,7 @@ const FIELD_NAMES: Record<string, string> = {
   images: 'Photos',
   durationMinutes: 'Booking length',
   preorderDays: 'Pre-order',
+  preorderDeposit: 'Pre-order deposit',
   optionNames: 'Options',
   bookingQuestions: 'Asked before booking',
 }

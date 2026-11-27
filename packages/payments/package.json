@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "check:http": "tsx checks/provider-http.ts",
     "check:packs": "tsx checks/country-packs.ts",
-    "check:advance": "tsx --env-file-if-exists=../../.env checks/advance.ts"
+    "check:advance": "tsx --env-file-if-exists=../../.env checks/advance.ts",
+    "check:preorder-deposit": "tsx --env-file-if-exists=../../.env checks/preorder-deposit.ts"
   },
   "dependencies": {
     "@omni/db": "workspace:*",

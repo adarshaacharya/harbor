@@ -65,7 +65,7 @@ export async function noteReceipts(
     const money = (n: number) => formatMoney(n, open?.currency ?? '')
     if (open && expected != null && pay?.amount != null && Math.abs(expected - pay.amount) >= 1) {
       lines.push(
-        `⚠️ Order #${open.number} asks for ${money(expected)}${asks?.advance === expected ? ' advance' : ''}, the receipt says ${pay.amount}.`,
+        `⚠️ Order #${open.number} asks for ${money(expected)}${asks?.advance === expected ? (asks.deposit ? ' deposit' : ' advance') : ''}, the receipt says ${pay.amount}.`,
       )
     }
     await db.insert(messages).values({
@@ -94,7 +94,7 @@ export async function noteReceipts(
       conversationId: stored.conversationId,
       summary:
         asks?.advance === expected
-          ? `Mark the ${money(expected)} advance for order #${open.number} received?`
+          ? `Mark the ${money(expected)} ${asks.deposit ? 'deposit' : 'advance'} for order #${open.number} received?`
           : `Mark order #${open.number} paid (${money(expected)})?`,
       text: lines.join('\n'),
       photos: receipt.photo ? [receipt.photo] : [],

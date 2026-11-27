@@ -97,7 +97,7 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     const paid = payment.status === 'paid' || order.paymentStatus === 'paid'
     const providers = paid ? [] : (await enabledProviders(db)).filter((p) => supports(p, order.currency))
     const canceled = c.req.query('canceled') === '1'
-    const { due, advance } = await amountsDue(db, order)
+    const { due, advance, deposit } = await amountsDue(db, order)
     const money = (n: number) => formatMoney(n, order.currency)
     // Some providers send a receipt by email; ask only when one of them is offered and we don't have it.
     const askEmail = providers.some((p) => p.needsEmail) && !(await customerEmail(db, order.contact.id))
@@ -134,7 +134,7 @@ export function payRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
                     advance
                       ? html`<fieldset class="choice">
                           <label><input type="radio" name="part" value="advance" checked />
-                            <span>Pay ${money(advance)} now<small>The rest, ${money(order.total - advance)}, on delivery</small></span></label>
+                            <span>Pay ${money(advance)} ${deposit ? 'deposit ' : ''}now<small>The rest, ${money(order.total - advance)}, ${deposit ? 'when it’s ready' : 'on delivery'}</small></span></label>
                           <label><input type="radio" name="part" value="full" />
                             <span>Pay the full ${money(due)}</span></label>
                         </fieldset>`

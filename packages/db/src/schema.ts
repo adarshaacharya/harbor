@@ -460,6 +460,8 @@ export const products = pgTable(
     optionNames: text('option_names').array().notNull().default(sql`'{}'::text[]`),
     /** Pre-order: when out of stock it can still be ordered, ready this many days after; null means it can't. */
     preorderDays: integer('preorder_days'),
+    /** Pre-order: the share of a pre-ordered line paid first (1–100%); the rest when it's ready. Null asks none. */
+    preorderDeposit: integer('preorder_deposit'),
     /** What to ask before booking it ("Event date?"): the AI can't book until each is answered. */
     bookingQuestions: text('booking_questions').array().notNull().default(sql`'{}'::text[]`),
     /** Uploaded photo paths, the first is the cover. The AI can send them in chat. */
@@ -579,6 +581,8 @@ export const orders = pgTable(
      * shop's skills said to (a past parcel came back, say). The amount still comes from the shop's advance setting.
      */
     askAdvance: boolean('ask_advance').notNull().default(false),
+    /** Paid first for its pre-ordered items, from each product's deposit when it was placed or changed; null: none. */
+    deposit: numeric('deposit', { precision: 12, scale: 2, mode: 'number' }),
     notes: text('notes'),
     /** Delivery details the AI marked as guessed or unclear when it placed the order; the team checks them. */
     unsureFields: text('unsure_fields').array().$type<OrderField[]>().notNull().default(sql`'{}'::text[]`),
