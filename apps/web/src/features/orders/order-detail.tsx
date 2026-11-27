@@ -22,6 +22,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { type OrderAction, orderInvoiceUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { EditOrderDialog } from './edit-order'
+import { OrderTags } from './order-tags'
 import { itemsText, orderCustomer, orderStage } from './order-utils'
 import { DeliveryOutcome } from './outcome'
 import { PaymentLine } from './payment-line'
@@ -220,6 +221,7 @@ export function OrderDetail({
       {canUpdate && <EditOrderDialog order={order} open={editing} onOpenChange={setEditing} />}
 
       <div className="flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-5 pt-4.5 pb-6">
+        <OrderTags order={order} canEdit={canUpdate} />
         <Section label="Items">
           {order.lines.map((line) => {
             const left = line.stock

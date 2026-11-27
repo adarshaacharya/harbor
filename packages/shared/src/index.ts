@@ -2020,7 +2020,19 @@ export type OrderView = {
   codChecks: CodCheck[]
   /** Why the team can't edit it here (sent, booked with a courier, from the shop's website); null when they can. */
   cantChange: string | null
+  /** The team's own short tags ("gift wrap", "fragile"). */
+  tags: string[]
 }
+
+export const MAX_ORDER_TAGS = 10
+/** One tag: trimmed, single spaces, up to 30 characters. */
+export const orderTag = z
+  .string()
+  .transform((t) => t.trim().replace(/\s+/g, ' '))
+  .pipe(z.string().min(1).max(30, 'Up to 30 characters'))
+export const orderTagsBody = z.object({ tags: z.array(orderTag).max(MAX_ORDER_TAGS, `Up to ${MAX_ORDER_TAGS} tags`) })
+/** Tags in use across the shop's orders, most used first, for suggestions and the Orders filter. */
+export type OrderTagCount = { tag: string; orders: number }
 
 /** What a change does, as the customer and the team read it, and what it means for money already paid. */
 export type OrderChangePlan = {

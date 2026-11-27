@@ -584,6 +584,8 @@ export const orders = pgTable(
     /** Paid first for its pre-ordered items, from each product's deposit when it was placed or changed; null: none. */
     deposit: numeric('deposit', { precision: 12, scale: 2, mode: 'number' }),
     notes: text('notes'),
+    /** The team's own short tags ("gift wrap", "fragile"), as typed; the AI adds them when the shop's rules say. */
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     /** Delivery details the AI marked as guessed or unclear when it placed the order; the team checks them. */
     unsureFields: text('unsure_fields').array().$type<OrderField[]>().notNull().default(sql`'{}'::text[]`),
     createdBy: senderTypeEnum('created_by').notNull(),
@@ -628,6 +630,7 @@ export const orders = pgTable(
     uniqueIndex('orders_number_uq').on(t.shopId, t.number),
     index('orders_status_created_idx').on(t.shopId, t.status, t.createdAt.desc()),
     index('orders_contact_idx').on(t.contactId),
+    index('orders_tags_idx').using('gin', t.tags),
     // At most one order awaiting approval per conversation; the AI updates it instead of adding more.
     uniqueIndex('orders_one_pending_per_conversation_uq')
       .on(t.conversationId)

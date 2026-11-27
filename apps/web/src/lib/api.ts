@@ -123,6 +123,7 @@ import type {
   OrderChangePlan,
   OrderStatus,
   OrdersSummary,
+  OrderTagCount,
   OrderView,
   OwingCustomer,
   OwnerQuestion,
@@ -841,6 +842,15 @@ export const ordersTableQuery = (q: TableQueryInput, status?: OrderStatus) =>
     placeholderData: keepPreviousData,
     refetchInterval: LIVE_INTERVAL_MS,
   })
+
+/** Tags in use on orders, most used first. */
+export const orderTagsQuery = queryOptions({
+  queryKey: ['orders', 'tags'],
+  queryFn: () => request<OrderTagCount[]>('/orders/tags'),
+})
+
+export const setOrderTags = (id: string, tags: string[]) =>
+  request<OrderView>(`/orders/${id}/tags`, { method: 'PUT', body: JSON.stringify({ tags }) })
 
 /** The Orders page's headline numbers and tab counts, over every order. */
 export const ordersSummaryQuery = queryOptions({

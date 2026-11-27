@@ -40,6 +40,7 @@ import {
   orderByNumberQuery,
   ordersSummaryQuery,
   ordersTableQuery,
+  orderTagsQuery,
   updateOrderStatus,
   workspaceQuery,
 } from '@/lib/api'
@@ -50,6 +51,7 @@ import { cn } from '@/lib/utils'
 import { ExportOrders } from './export-menu'
 import { OrderActionDialog } from './order-actions'
 import { OrderDetail } from './order-detail'
+import { OrderTag } from './order-tags'
 import {
   defaultMessage,
   deliverTo,
@@ -196,7 +198,9 @@ export function Orders() {
     },
     [],
   )
-  const columns = useMemo(() => orderColumns({ canUpdate, act }), [canUpdate, act])
+  const { data: tagCounts = [] } = useQuery(orderTagsQuery)
+  const tagNames = useMemo(() => tagCounts.map((t) => t.tag), [tagCounts])
+  const columns = useMemo(() => orderColumns({ canUpdate, act, tags: tagNames }), [canUpdate, act, tagNames])
   const [rows, setRows] = useState<OrderView[]>([])
   const { table, state } = useDataTable({
     mode: 'server',
@@ -316,7 +320,7 @@ export function Orders() {
             <span className="hidden flex-1 md:block" />
             <SearchInput
               label="Search orders"
-              placeholder="Order #, customer, phone or item"
+              placeholder="Order #, customer, phone, item or tag"
               value={search}
               onChange={(value) => {
                 setSearch(value)
@@ -507,6 +511,8 @@ export function Orders() {
 
 type OrderColumnsOptions = {
   canUpdate: boolean
+  /** Tags in use, for the Tags filter. */
+  tags: string[]
   act: (order: OrderView, action: OrderAction) => (e?: MouseEvent) => void
 }
 
@@ -517,7 +523,7 @@ const PAYMENT_OPTIONS = [
 ]
 
 /** The orders table: what each column shows, sorts by and filters on. */
-function orderColumns({ canUpdate, act }: OrderColumnsOptions): ColumnDef<DataTableFeatures, OrderView>[] {
+function orderColumns({ canUpdate, act, tags }: OrderColumnsOptions): ColumnDef<DataTableFeatures, OrderView>[] {
   const head =
     (label: string) =>
     ({ column }: { column: Column<DataTableFeatures, OrderView> }) => (
@@ -583,6 +589,25 @@ function orderColumns({ canUpdate, act }: OrderColumnsOptions): ColumnDef<DataTa
               {lineName(first)}
               {rest.length > 0 && <span className="text-muted-foreground"> +{rest.length}</span>}
             </span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'tags',
+      accessorKey: 'tags',
+      header: 'Tags',
+      enableSorting: false,
+      size: 150,
+      meta: { label: 'Tags', variant: 'multiSelect', options: tags.map((t) => ({ label: t, value: t })) },
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const [first, ...rest] = row.original.tags
+        if (!first) return null
+        return (
+          <span className="flex min-w-0 items-center gap-1">
+            <OrderTag tag={first} />
+            {rest.length > 0 && <span className="text-xs text-muted-foreground">+{rest.length}</span>}
           </span>
         )
       },

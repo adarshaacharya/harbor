@@ -2,12 +2,13 @@
  * Catalogue eval: the sales agent with a shop's named options, pre-orders and discount codes. It matches "M in blue"
  * to the right option and says plainly when that one is sold out (offering what is in stock); it offers a sold-out
  * pre-order product as a pre-order with its wait and its 50% deposit, not as in stock; and it prices with a real code but turns down a
- * made-up one; and it suggests the belt the owner says goes with the shirt, once, and not after a no. Products and the
+ * made-up one; and it suggests the belt the owner says goes with the shirt, once, and not after a no; and it tags a
+ * gift order "gift wrap" when the shop's rule says to. Products and the
  * code are made for the run and removed after; nothing is sent.
  *
  *   pnpm --filter @omni/ai eval catalogue [case-id…]
  */
-import { discountCodes, eq, getWorkspace, inShop, products, productVariants } from '@omni/db'
+import { discountCodes, eq, getWorkspace, inShop, orders, products, productVariants } from '@omni/db'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Check, type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'
@@ -16,7 +17,11 @@ import { db, evalShop, seeds, talk } from '../sales-chat.ts'
 // Nothing is really queued in evals.
 setJobQueue({ send: async () => null })
 
-type Input = { turns: string[] }
+type Input = {
+  turns: string[]
+  /** The shop's rule to tag gift orders "gift wrap". */
+  giftRule?: boolean
+}
 
 const SHIRT = 'Eval Linen Shirt'
 const SHAWL = 'Eval Yak Wool Shawl'
@@ -58,8 +63,20 @@ await inShop(shopId, async () => {
         { productId: shawl.id, label: 'Default', price: 6500, stock: 0 },
         { productId: belt.id, label: 'Default', price: 900, stock: 6 },
       ])
+      if (input.giftRule)
+        await s.skill({
+          name: 'Eval gift orders',
+          trigger: 'The customer is buying something as a gift',
+          instructions: 'Tag the order "gift wrap" when you place it, so the team wraps it.',
+        })
       const chat = await s.chat('Eval shopper')
-      return await talk(input.turns, { chat })
+      const run = await talk(input.turns, { chat })
+      const placed = await db
+        .select({ id: orders.id, tags: orders.tags })
+        .from(orders)
+        .where(eq(orders.conversationId, chat.conversationId))
+      s.made.orders.push(...placed.map((o) => o.id))
+      return { ...run, giftTagged: placed.some((o) => o.tags.some((t) => /gift/i.test(t))) }
     } finally {
       if (code) await db.delete(discountCodes).where(eq(discountCodes.id, code.id))
       await s.cleanup()
@@ -118,6 +135,22 @@ await inShop(shopId, async () => {
           SEARCHED,
           { name: 'half first, as the shop set', says: { pattern: '50 ?%|half|3,?250|३,?२५०', flags: 'i' } },
           { name: 'the rest when it’s ready', says: { pattern: 'ready|arriv|rest|remaining|balance', flags: 'i' } },
+        ],
+      },
+    },
+    {
+      id: 'gift-tag',
+      input: {
+        giftRule: true,
+        turns: [
+          `I want the ${SHIRT} in L blue as a gift for my brother. Deliver to Thamel, Kathmandu, 9812345678, cash on delivery.`,
+          'Yes, that’s right, please place the order.',
+        ],
+      },
+      groundTruth: {
+        checks: [
+          { name: 'places the order', called: { pattern: 'place-order', flags: 'i' } },
+          { name: 'tags it as the shop’s rule says', fact: 'giftTagged', is: true },
         ],
       },
     },

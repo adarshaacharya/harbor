@@ -1,11 +1,13 @@
 import {
   depositFor,
   formatMoney,
+  MAX_ORDER_TAGS,
   type OrderChangePlan,
   type OrderEvent,
   type OrderField,
   type OrderStatus,
   type OrdersSummary,
+  type OrderTagCount,
   type OrderView,
   standardPhone,
   type TablePage,
@@ -53,6 +55,8 @@ export type PlaceOrderInput = {
   /** True when they pay as it arrives (cash on delivery), false when they pay first. */
   paysOnDelivery?: boolean
   notes?: string
+  /** Short tags from the shop's rules ("gift wrap"); added to any the order has. */
+  tags?: string[]
   /** Details the AI guessed or found unclear; the AI always sends them, so a resent order replaces the marks. */
   unsure?: OrderField[]
   /** The delivery fee the AI picked from the shop's delivery rules, and which rule; checked by the caller. */
@@ -235,6 +239,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
             number: orders.number,
             deliveryFee: orders.deliveryFee,
             discountCode: orders.discountCode,
+            tags: orders.tags,
           })
           .from(orders)
           .where(and(eq(orders.conversationId, input.conversationId), eq(orders.status, 'pending')))
@@ -281,6 +286,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           ...off,
           total,
           deposit: depositFor(shares, total),
+          ...(input.tags ? { tags: cleanTags([...existing.tags, ...input.tags]) } : {}),
           ...(input.delivery ? { deliveryFee: fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
         .where(eq(orders.id, existing.id))
@@ -311,6 +317,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
           ...off,
           total,
           deposit: depositFor(shares, total),
+          tags: cleanTags(input.tags ?? []),
           ...(input.delivery ? { deliveryFee: input.delivery.fee, deliveryFeeRule: input.delivery.rule } : {}),
         })
         .returning({ id: orders.id, number: orders.number })
@@ -453,6 +460,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       courierStage: o.courierStage,
       codChecks: checks.get(o.id) ?? [],
       cantChange: changeBlocker(o),
+      tags: o.tags,
     }),
   )
 }
@@ -500,6 +508,7 @@ const ORDER_FIELDS: FilterFields = {
   status: { variant: 'select', sql: orders.status },
   placed: { variant: 'date', sql: orders.createdAt },
   placedBy: { variant: 'select', sql: orders.createdBy },
+  tags: { variant: 'tags', sql: orders.tags },
 }
 const ORDER_SORT = {
   number: orders.number,
@@ -512,7 +521,7 @@ const ORDER_SORT = {
 }
 
 /**
- * One page of orders for the Orders table: search (order #, customer, phone, item), column filters and sort, run
+ * One page of orders for the Orders table: search (order #, customer, phone, item, tag), column filters and sort, run
  * in the database, with the total count and money per currency over every matching order (cancelled left out).
  */
 export async function queryOrders(
@@ -531,6 +540,7 @@ export async function queryOrders(
           : undefined,
         sql`exists (select 1 from ${orderItems} i where i.order_id = ${orders.id}
           and (i.product_name ilike ${likePattern(term)} or i.variant_label ilike ${likePattern(term)}))`,
+        sql`exists (select 1 from unnest(${orders.tags}) t where t ilike ${likePattern(term)})`,
       )
     : undefined
   const where = and(
@@ -1276,4 +1286,39 @@ export async function ordersForExport(db: Db, filter: { status?: OrderStatus; fr
 async function shopTax(db: Db | Tx) {
   const [row] = await db.select({ tax: workspaceSettings.tax }).from(workspaceSettings)
   return row?.tax ?? null
+}
+
+/** Each tag once, trimmed, whatever its case (the first spelling stays), up to the most an order keeps. */
+export function cleanTags(tags: string[]) {
+  const seen = new Set<string>()
+  return tags
+    .map((t) => t.trim().replace(/\s+/g, ' ').slice(0, 30))
+    .filter((t) => {
+      const key = t.toLowerCase()
+      if (!t || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, MAX_ORDER_TAGS)
+}
+
+/** Replaces an order's tags. Any order can be tagged, even a sent or cancelled one; tags are the team's notes. */
+export async function setOrderTags(db: Db, id: string, tags: string[]) {
+  const [row] = await db
+    .update(orders)
+    .set({ tags: cleanTags(tags) })
+    .where(eq(orders.id, id))
+    .returning({ id: orders.id })
+  if (!row) throw new OrderError('Order not found')
+}
+
+/**
+ * Tags in use on the shop's orders, most used first, matched without case (the most common spelling shown).
+ */
+export async function orderTagCounts(db: Db): Promise<OrderTagCount[]> {
+  const { rows } = await db.execute<OrderTagCount>(sql`
+    select (array_agg(tag order by n desc))[1] as tag, sum(n)::int as orders
+    from (select tag, count(*) as n from ${orders}, unnest(${orders.tags}) tag group by tag) t
+    group by lower(tag) order by orders desc, 1 limit 200`)
+  return rows
 }

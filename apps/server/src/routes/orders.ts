@@ -22,9 +22,11 @@ import {
   orderItems,
   ordersForExport,
   ordersSummary,
+  orderTagCounts,
   placeOrder,
   previewOrderChange,
   queryOrders,
+  setOrderTags,
   setOrderTracking,
   setPayBy,
 } from '@omni/db'
@@ -40,6 +42,7 @@ import {
   ORDER_STATUSES,
   type OrderChangeBody,
   orderChangeBody,
+  orderTagsBody,
   parseTableQuery,
   returnOrderBody,
   trackingBody,
@@ -182,6 +185,9 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
 
   app.get('/counts', async (c) => c.json(await countOrdersByStatus(db)))
 
+  // Tags in use, most used first: suggestions when tagging, and the Orders filter.
+  app.get('/tags', async (c) => c.json(await orderTagCounts(db)))
+
   app.get('/:id', async (c) => {
     const order = await getOrder(db, c.req.param('id'))
     if (!order) return c.json({ error: 'Order not found' }, 404)
@@ -316,6 +322,17 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       return c.json(order)
     },
   )
+
+  app.put('/:id/tags', can('update', 'Order'), zValidator('json', orderTagsBody), async (c) => {
+    const id = c.req.param('id')
+    try {
+      await setOrderTags(db, id, c.req.valid('json').tags)
+    } catch (err) {
+      if (err instanceof OrderError) return c.json({ error: err.message }, 404)
+      throw err
+    }
+    return c.json(await getOrder(db, id))
+  })
 
   // A teammate edits an order not yet sent: what would change first (nothing saved), then the change itself.
   const asChange = ({ deliveryFee, ...fields }: OrderChangeBody): OrderChange => ({

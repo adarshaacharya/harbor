@@ -486,6 +486,11 @@ export const placeOrderTool = createTool({
         'true if they pay when it arrives (cash on delivery, in any words), false if they pay first; leave out if not said',
       ),
     notes: z.string().max(500).optional().describe('Anything the team should know, e.g. "gift wrap"'),
+    tags: z
+      .array(z.string().max(30))
+      .max(5)
+      .optional()
+      .describe('Short tags for the team, only when the shop\'s rules say to tag such orders, e.g. "gift wrap"'),
     unsure: z
       .array(z.enum(ORDER_FIELDS))
       .max(ORDER_FIELDS.length)
