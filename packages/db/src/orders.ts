@@ -1,6 +1,7 @@
 import {
   depositFor,
   formatMoney,
+  type OrderChangePlan,
   type OrderEvent,
   type OrderField,
   type OrderStatus,
@@ -451,6 +452,7 @@ async function toViews(db: Db, rows: { order: typeof orders.$inferSelect; contac
       courierStatus: o.courierStatus,
       courierStage: o.courierStage,
       codChecks: checks.get(o.id) ?? [],
+      cantChange: changeBlocker(o),
     }),
   )
 }
@@ -1000,28 +1002,16 @@ export type OrderChange = {
   city?: string
   paysOnDelivery?: boolean
   paymentMethod?: string
-  /** The charge for the new address from the shop's delivery rules, and which rule; checked by the caller. */
-  delivery?: { fee: number; rule: string }
+  /** The charge for the new address from the shop's delivery rules and which rule (null: a teammate typed it); checked by the caller. */
+  delivery?: { fee: number; rule: string | null }
 }
 
-/** What a change does, as the customer and the team read it, and what it means for money already paid. */
-export type OrderChangePlan = {
-  orderId: string
-  number: number
-  status: OrderStatus
-  currency: string
-  /** One line per thing that changes: "Items: Red kurta (M) ×1 → Red kurta (L) ×1". */
-  changes: string[]
-  total: number
-  totalBefore: number
-  /** Paid more than the new total: this much goes back to the customer (always the owner's call). */
-  refundOwed: number
-  /** Paid something, but less than the new total: this much is still to pay. */
-  balanceDue: number
-}
+export type { OrderChangePlan }
 
 /** Orders that can't change here: the team handles them (sent, with a courier, or from the shop's own store). */
-function changeBlocker(order: typeof orders.$inferSelect) {
+export function changeBlocker(
+  order: Pick<typeof orders.$inferSelect, 'number' | 'status' | 'trackingNumber' | 'courier' | 'externalOrderId'>,
+) {
   if (order.status !== 'pending' && order.status !== 'confirmed')
     return `Order #${order.number} is ${order.status}, so it can’t be changed`
   if (order.trackingNumber || order.courier) return `Order #${order.number} is already booked with a courier`

@@ -119,6 +119,8 @@ import type {
   NotificationList,
   OnboardingStatus,
   OrderActionBody,
+  OrderChangeBody,
+  OrderChangePlan,
   OrderStatus,
   OrdersSummary,
   OrderView,
@@ -998,6 +1000,13 @@ export const deleteKnowledge = (id: string) => request<{ ok: true }>(`/knowledge
 
 export const createOrder = (body: CreateOrderBody) =>
   request<OrderView>('/orders', { method: 'POST', body: JSON.stringify(body) })
+
+/** What a teammate's edit would change, worked out on the server; nothing is saved. */
+export const previewOrderChange = (id: string, body: OrderChangeBody) =>
+  request<OrderChangePlan>(`/orders/${id}/change/preview`, { method: 'POST', body: JSON.stringify(body) })
+
+export const changeOrder = (id: string, body: OrderChangeBody) =>
+  request<OrderView>(`/orders/${id}/change`, { method: 'POST', body: JSON.stringify(body) })
 
 export const connectEmail = (body: ConnectEmailBody) =>
   request<InboxItem>('/inboxes/email', { method: 'POST', body: JSON.stringify(body) })

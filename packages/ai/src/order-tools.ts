@@ -432,19 +432,18 @@ export const changeOrderTool = createTool({
       const wrong = phoneProblem(fields.phone, (await getWorkspace(db)).country)
       if (wrong) return { ok: false, note: wrong }
     }
-    const change: OrderChange = {
-      ...fields,
-      ...(deliveryFee !== undefined
-        ? { delivery: { fee: deliveryFee, rule: deliveryRule?.trim() || 'From the delivery details' } }
-        : {}),
-    }
-    if (change.delivery) {
+    const delivery =
+      deliveryFee !== undefined
+        ? { fee: deliveryFee, rule: deliveryRule?.trim() || 'From the delivery details' }
+        : undefined
+    const change: OrderChange = { ...fields, ...(delivery ? { delivery } : {}) }
+    if (delivery) {
       const items =
         change.items ??
         (await db.select().from(orderItems).where(eq(orderItems.orderId, order.id))).flatMap((l) =>
           l.variantId ? [{ variantId: l.variantId, quantity: l.quantity }] : [],
         )
-      const doubt = await deliveryDoubt(db, change.delivery, items, [
+      const doubt = await deliveryDoubt(db, delivery, items, [
         change.address ?? order.address ?? undefined,
         change.city ?? order.city ?? undefined,
       ])

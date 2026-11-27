@@ -6,6 +6,7 @@ import {
   Check,
   MapPin,
   MessageSquare,
+  Pencil,
   ReceiptText,
   ShieldAlert,
   ShieldCheck,
@@ -13,13 +14,14 @@ import {
   Truck,
   X,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
 import { type OrderAction, orderInvoiceUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { EditOrderDialog } from './edit-order'
 import { itemsText, orderCustomer, orderStage } from './order-utils'
 import { DeliveryOutcome } from './outcome'
 import { PaymentLine } from './payment-line'
@@ -170,6 +172,7 @@ export function OrderDetail({
   const canUpdate = useAbility().can('update', 'Order')
   const name = orderCustomer(order)
   const cancelled = order.status === 'cancelled'
+  const [editing, setEditing] = useState(false)
 
   return (
     <div className="flex h-full min-h-0 flex-col text-[13px]">
@@ -186,6 +189,18 @@ export function OrderDetail({
           >
             {formatMoney(order.total, order.currency)}
           </span>
+          {canUpdate && !cancelled && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Edit order"
+              title={order.cantChange ?? 'Edit order'}
+              disabled={Boolean(order.cantChange)}
+              onClick={() => setEditing(true)}
+            >
+              <Pencil />
+            </Button>
+          )}
           {!cancelled && (
             <Button
               size="icon-sm"
@@ -202,6 +217,7 @@ export function OrderDetail({
           </Button>
         </div>
       </header>
+      {canUpdate && <EditOrderDialog order={order} open={editing} onOpenChange={setEditing} />}
 
       <div className="flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-5 pt-4.5 pb-6">
         <Section label="Items">

@@ -3,6 +3,7 @@ import { refreshStoreStock } from '@omni/connectors'
 import {
   and,
   cancelOrder,
+  changeOrder,
   confirmOrder,
   conversations,
   countOrdersByStatus,
@@ -16,11 +17,13 @@ import {
   markDelivered,
   markOrderPaid,
   markReturned,
+  type OrderChange,
   OrderError,
   orderItems,
   ordersForExport,
   ordersSummary,
   placeOrder,
+  previewOrderChange,
   queryOrders,
   setOrderTracking,
   setPayBy,
@@ -35,6 +38,8 @@ import {
   csvCell,
   fulfillOrderBody,
   ORDER_STATUSES,
+  type OrderChangeBody,
+  orderChangeBody,
   parseTableQuery,
   returnOrderBody,
   trackingBody,
@@ -311,6 +316,30 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       return c.json(order)
     },
   )
+
+  // A teammate edits an order not yet sent: what would change first (nothing saved), then the change itself.
+  const asChange = ({ deliveryFee, ...fields }: OrderChangeBody): OrderChange => ({
+    ...fields,
+    ...(deliveryFee !== undefined ? { delivery: { fee: deliveryFee, rule: null } } : {}),
+  })
+  app.post('/:id/change/preview', can('update', 'Order'), zValidator('json', orderChangeBody), async (c) => {
+    try {
+      return c.json(await previewOrderChange(db, c.req.param('id'), asChange(c.req.valid('json'))))
+    } catch (err) {
+      if (err instanceof OrderError) return c.json({ error: err.message }, 409)
+      throw err
+    }
+  })
+  app.post('/:id/change', can('update', 'Order'), zValidator('json', orderChangeBody), async (c) => {
+    const id = c.req.param('id')
+    try {
+      await changeOrder(db, id, c.get('user'), asChange(c.req.valid('json')))
+    } catch (err) {
+      if (err instanceof OrderError) return c.json({ error: err.message }, 409)
+      throw err
+    }
+    return c.json(await getOrder(db, id))
+  })
 
   app.post('/:id/cancel', can('update', 'Order'), zValidator('json', cancelOrderBody), async (c) => {
     const id = c.req.param('id')

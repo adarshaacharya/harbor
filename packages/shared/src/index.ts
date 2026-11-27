@@ -2018,6 +2018,24 @@ export type OrderView = {
   courierStage: CourierStage | null
   /** For an open cash-on-delivery order: what this shop's own records say about it (see CodCheck). */
   codChecks: CodCheck[]
+  /** Why the team can't edit it here (sent, booked with a courier, from the shop's website); null when they can. */
+  cantChange: string | null
+}
+
+/** What a change does, as the customer and the team read it, and what it means for money already paid. */
+export type OrderChangePlan = {
+  orderId: string
+  number: number
+  status: OrderStatus
+  currency: string
+  /** One line per thing that changes: "Items: Red kurta (M) ×1 → Red kurta (L) ×1". */
+  changes: string[]
+  total: number
+  totalBefore: number
+  /** Paid more than the new total: this much goes back to the customer (always the owner's call). */
+  refundOwed: number
+  /** Paid something, but less than the new total: this much is still to pay. */
+  balanceDue: number
 }
 
 /**
@@ -2190,6 +2208,18 @@ export const createOrderBody = z.object({
   notify: z.string().trim().max(4000).optional(),
 })
 export type CreateOrderBody = z.infer<typeof createOrderBody>
+
+/** A teammate's edit to an order not yet sent: only what they changed. Prices come from the catalogue. */
+export const orderChangeBody = z.object({
+  items: createOrderBody.shape.items.optional(),
+  customerName: z.string().trim().min(1).max(200).optional(),
+  phone: z.string().trim().min(1).max(40).optional(),
+  address: z.string().trim().min(1).max(300).optional(),
+  city: z.string().trim().min(1).max(80).optional(),
+  paymentMethod: z.string().trim().min(1).max(60).optional(),
+  deliveryFee: z.number().min(0).max(1_000_000).optional(),
+})
+export type OrderChangeBody = z.infer<typeof orderChangeBody>
 
 export const confirmOrderBody = orderActionBody.extend({ deliveryFee: z.number().min(0).max(1_000_000).optional() })
 /** How a shipped order is tracked: any courier, by name, number and the courier's own tracking page. */
