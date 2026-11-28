@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar } from '@/features/inbox/channel'
@@ -178,7 +179,9 @@ export function Orders() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [acting, setActing] = useState<{ order: OrderView; action: OrderAction } | null>(null)
-  const [bulk, setBulk] = useState<{ kind: 'confirm' | 'cancel'; orders: OrderView[] } | null>(null)
+  const [bulk, setBulk] = useState<{ kind: BulkKind; orders: OrderView[] } | null>(null)
+  // One courier for the parcels shipped together; each order keeps the tracking it already has.
+  const [bulkCourier, setBulkCourier] = useState('')
   // Orders read best grouped by day; once sorted by something else, groups would only break the list up.
   const [sort] = useQueryState('sort')
   // The server's count of matching orders, which sets how many pages the table has.
@@ -239,24 +242,32 @@ export function Orders() {
   const open = shown.find((o) => o.number === openNumber) ?? linked ?? undefined
   const pageTotal = page?.totals?.[currency]
 
-  async function runBulk(kind: 'confirm' | 'cancel', list: OrderView[]) {
+  async function runBulk(kind: BulkKind, list: OrderView[]) {
     const fee = workspace?.deliveryFee ?? 0
     const failed: string[] = []
     for (const order of list) {
-      const notify = order.conversationId ? defaultMessage(kind, order, order.deliveryFee || fee) : undefined
+      const tracking = {
+        courier: order.courier || bulkCourier.trim() || undefined,
+        trackingNumber: order.trackingNumber || undefined,
+        trackingUrl: order.trackingUrl || undefined,
+      }
+      const notify = order.conversationId ? defaultMessage(kind, order, order.deliveryFee || fee, tracking) : undefined
       try {
         await updateOrderStatus(
           order.id,
           kind,
-          kind === 'confirm' ? { notify, deliveryFee: order.deliveryFee || fee } : { notify },
+          kind === 'confirm'
+            ? { notify, deliveryFee: order.deliveryFee || fee }
+            : kind === 'fulfill'
+              ? { notify, ...tracking }
+              : { notify },
         )
       } catch (err) {
         failed.push(`#${order.number}: ${err instanceof Error ? err.message : 'failed'}`)
       }
     }
     const done = list.length - failed.length
-    if (done)
-      toast.success(`${done} ${done === 1 ? 'order' : 'orders'} ${kind === 'confirm' ? 'confirmed' : 'cancelled'}`)
+    if (done) toast.success(`${done} ${done === 1 ? 'order' : 'orders'} ${bulkDone[kind]}`)
     if (failed.length) toast.error(failed.join('\n'))
     table.resetRowSelection()
     void queryClient.invalidateQueries({ queryKey: ['orders'] })
@@ -267,6 +278,9 @@ export function Orders() {
   const brandNew = !isPending && count('all') === 0 && summary !== undefined
   const bulkPending = bulk?.orders.filter((o) => o.status === 'pending') ?? []
   const bulkOpen = bulk?.orders.filter((o) => o.status === 'pending' || o.status === 'confirmed') ?? []
+  const bulkConfirmed = bulk?.orders.filter((o) => o.status === 'confirmed') ?? []
+  const bulkList = bulk?.kind === 'confirm' ? bulkPending : bulk?.kind === 'fulfill' ? bulkConfirmed : bulkOpen
+  const plural = (n: number) => `${n} ${n === 1 ? 'order' : 'orders'}`
 
   const detail = open && (
     <OrderDetail
@@ -419,6 +433,7 @@ export function Orders() {
           const picked = getVisibleSelectedRows(table).map((r) => r.original)
           if (picked.length === 0) return null
           const pending = picked.filter((o) => o.status === 'pending')
+          const confirmed = picked.filter((o) => o.status === 'confirmed')
           const openOnes = picked.filter((o) => o.status === 'pending' || o.status === 'confirmed')
           // Sent ones too, until delivered: their slip carries the courier's tracking number, as the parcel's label.
           const packable = picked.filter((o) => o.status !== 'cancelled' && !o.deliveredAt)
@@ -451,6 +466,22 @@ export function Orders() {
                   Cancel orders
                 </button>
               )}
+              {canUpdate && confirmed.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkCourier('')
+                    setBulk({ kind: 'fulfill', orders: picked })
+                  }}
+                  className={cn(
+                    'inline-flex h-7 items-center gap-1.25 rounded-md px-2.5 font-medium',
+                    pending.length ? 'opacity-85 hover:bg-background/10' : 'bg-primary text-primary-foreground',
+                  )}
+                >
+                  <Truck className="size-3" />
+                  Ship {confirmed.length}
+                </button>
+              )}
               {canUpdate && pending.length > 0 && (
                 <button
                   type="button"
@@ -481,26 +512,43 @@ export function Orders() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {bulk?.kind === 'confirm'
-                ? `Confirm ${bulkPending.length} ${bulkPending.length === 1 ? 'order' : 'orders'}?`
-                : `Cancel ${bulkOpen.length} ${bulkOpen.length === 1 ? 'order' : 'orders'}?`}
+                ? `Confirm ${plural(bulkPending.length)}?`
+                : bulk?.kind === 'fulfill'
+                  ? `Mark ${plural(bulkConfirmed.length)} as shipped?`
+                  : `Cancel ${plural(bulkOpen.length)}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {bulk?.kind === 'confirm'
-                ? `Takes ${bulkPending.reduce((n, o) => n + itemCount(o), 0)} items off stock${
-                    workspace?.deliveryFee
-                      ? `, adds your ${formatMoney(workspace.deliveryFee, currency)} delivery charge`
-                      : ''
-                  } and sends each customer the standard confirmation message.`
-                : 'Each customer gets a short cancellation message. Items from confirmed orders go back into stock.'}
+              {bulk?.kind === 'fulfill'
+                ? 'Each customer gets the standard “on its way” message, with their tracking if the order has it.'
+                : bulk?.kind === 'confirm'
+                  ? `Takes ${bulkPending.reduce((n, o) => n + itemCount(o), 0)} items off stock${
+                      workspace?.deliveryFee
+                        ? `, adds your ${formatMoney(workspace.deliveryFee, currency)} delivery charge`
+                        : ''
+                    } and sends each customer the standard confirmation message.`
+                  : 'Each customer gets a short cancellation message. Items from confirmed orders go back into stock.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {bulk?.kind === 'fulfill' && (
+            <Input
+              aria-label="Courier"
+              placeholder="Courier · optional, e.g. DHL, Pathao"
+              maxLength={80}
+              value={bulkCourier}
+              onChange={(e) => setBulkCourier(e.target.value)}
+            />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
             <AlertDialogAction
               className={bulk?.kind === 'cancel' ? buttonVariants({ variant: 'destructive' }) : undefined}
-              onClick={() => bulk && void runBulk(bulk.kind, bulk.kind === 'confirm' ? bulkPending : bulkOpen)}
+              onClick={() => bulk && void runBulk(bulk.kind, bulkList)}
             >
-              {bulk?.kind === 'confirm' ? 'Confirm orders' : 'Cancel orders'}
+              {bulk?.kind === 'confirm'
+                ? 'Confirm orders'
+                : bulk?.kind === 'fulfill'
+                  ? 'Mark shipped'
+                  : 'Cancel orders'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -508,6 +556,9 @@ export function Orders() {
     </div>
   )
 }
+
+type BulkKind = 'confirm' | 'fulfill' | 'cancel'
+const bulkDone = { confirm: 'confirmed', fulfill: 'marked shipped', cancel: 'cancelled' } as const
 
 type OrderColumnsOptions = {
   canUpdate: boolean
