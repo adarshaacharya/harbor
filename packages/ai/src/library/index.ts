@@ -157,7 +157,8 @@ export async function listLibrary(): Promise<LibraryItem[]> {
 }
 
 /** Saves an entry's test chats for the agent that answers them (null: the Sales agent), within the shop's cap. */
-async function addTests(tests: LibraryTest[], agentKey: string | null) {
+/** A Library entry's tests; a skill's belong to it (`playbookId`), so saving the skill runs them first. */
+async function addTests(tests: LibraryTest[], agentKey: string | null, playbookId: string | null = null) {
   const db = getDb()
   const [{ n = 0 } = {}] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -171,6 +172,7 @@ async function addTests(tests: LibraryTest[], agentKey: string | null) {
         chat: [{ role: 'user' as const, content: t.customer }],
         expect: t.expect,
         agentKey,
+        playbookId,
         persona: t.persona ?? null,
       })),
     )
@@ -215,7 +217,7 @@ export async function addFromLibrary(key: string, userId: string): Promise<Libra
       .values({ name, trigger, instructions, templateKey: skill.key, agents: ['sales'], enabled: true })
       .returning({ id: playbooks.id })
     if (!row) throw new Error('skill insert failed')
-    return { kind: 'skill', id: row.id, tests: await addTests(skill.tests, null) }
+    return { kind: 'skill', id: row.id, tests: await addTests(skill.tests, null, row.id) }
   }
 
   const routine = LIBRARY_ROUTINES.find((r) => r.key === key)

@@ -318,10 +318,11 @@ export const chatReviewQuery = (conversationId: string) =>
   })
 
 /** The Inspector page: how the AI did over the last 7 or 30 days, and the flagged chats. */
-export const inspectorQuery = (days: 7 | 30) =>
+/** The Inspector's report; with `skill`, only chats where the AI followed that skill. */
+export const inspectorQuery = (days: 7 | 30, skill?: string) =>
   queryOptions({
-    queryKey: ['inspector', days],
-    queryFn: () => request<InspectorReport>(`/quality/inspector${toQuery({ days })}`),
+    queryKey: ['inspector', days, skill ?? null],
+    queryFn: () => request<InspectorReport>(`/quality/inspector${toQuery({ days, skill })}`),
   })
 
 export const qualitySummaryQuery = queryOptions({

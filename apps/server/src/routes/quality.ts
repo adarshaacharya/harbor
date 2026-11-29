@@ -54,13 +54,19 @@ export function qualityRoutes({ db }: { db: Db }) {
           .int()
           .refine((d) => d === 7 || d === 30)
           .default(7),
+        /** One skill's page: only chats where the AI followed it before the check. */
+        skill: z.uuid().optional(),
       }),
     ),
     async (c) => {
-      const { days } = c.req.valid('query')
+      const { days, skill } = c.req.valid('query')
       const since = new Date(Date.now() - days * 24 * 60 * 60_000)
+      const followed = skill
+        ? sql`and exists (select 1 from playbook_runs pr where pr.playbook_id = ${skill}
+            and pr.conversation_id = chat_reviews.conversation_id and pr.created_at <= chat_reviews.covers_until)`
+        : sql``
       // A chat counts as right unless it was flagged and a teammate didn't call it "not a problem".
-      const checkedChats = sql`(select * from chat_reviews where created_at > ${since} and signals <> '{}'::jsonb)`
+      const checkedChats = sql`(select * from chat_reviews where created_at > ${since} and signals <> '{}'::jsonb ${followed})`
       const bad = sql`(r.flagged and coalesce(r.verdict, '') <> 'wrong')`
       const [totals, agentsRows, skillRows, themeRows, flagRows, agents] = await Promise.all([
         db.execute<{ checked: number; bad: number; open: number; fixed: number }>(sql`

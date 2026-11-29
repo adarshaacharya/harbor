@@ -14,6 +14,7 @@ import {
   playbookHistory,
   playbooks,
   restorePlaybookVersion,
+  skillVersions,
   sql,
 } from '@omni/db'
 import {
@@ -29,8 +30,9 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 type Stats = { playbook_id: string; total: number; last7d: number; last_at: string | null }
+type Version = { version: number; savedBy: Playbook['savedBy'] }
 
-const toItem = (row: typeof playbooks.$inferSelect, timezone: string, s?: Stats): Playbook => ({
+const toItem = (row: typeof playbooks.$inferSelect, timezone: string, s?: Stats, v?: Version): Playbook => ({
   id: row.id,
   name: row.name,
   trigger: row.trigger,
@@ -39,14 +41,20 @@ const toItem = (row: typeof playbooks.$inferSelect, timezone: string, s?: Stats)
   agents: row.agents,
   source: row.source,
   checks: row.checks,
+  uses: row.uses,
+  handOver: row.handOver,
+  tone: row.tone,
   ...endsOnOf(row.endsAt, timezone),
   runs: { total: s?.total ?? 0, last7d: s?.last7d ?? 0, lastAt: s?.last_at ? new Date(s.last_at).toISOString() : null },
+  version: v?.version ?? 1,
+  savedBy: v?.savedBy ?? null,
 })
 
 /** Plain-language procedures the AI follows, with how often it followed each. */
 export function playbookRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
-  const item = async (row: typeof playbooks.$inferSelect) => toItem(row, (await getWorkspace(db)).timezone)
+  const item = async (row: typeof playbooks.$inferSelect) =>
+    toItem(row, (await getWorkspace(db)).timezone, undefined, (await skillVersions(db, [row.id])).get(row.id))
   /** The body as columns: an "until" day becomes its end in the shop's timezone; left out, the end stays. */
   const values = async ({ endsOn, ...body }: PlaybookBody) => ({
     ...body,
@@ -55,14 +63,15 @@ export function playbookRoutes({ db }: { db: Db }) {
 
   app.get('/', can('read', 'Workspace'), async (c) => {
     const { timezone } = await getWorkspace(db)
-    const [rows, stats] = await Promise.all([
+    const [rows, stats, versions] = await Promise.all([
       db.select().from(playbooks).orderBy(asc(playbooks.createdAt)),
       db.execute<Stats>(sql`select playbook_id, count(*)::int as total,
         (count(*) filter (where created_at > now() - interval '7 days'))::int as last7d, max(created_at) as last_at
         from playbook_runs group by playbook_id`),
+      skillVersions(db),
     ])
     const byId = new Map(stats.rows.map((s) => [s.playbook_id, s]))
-    return c.json(rows.map((r) => toItem(r, timezone, byId.get(r.id))))
+    return c.json(rows.map((r) => toItem(r, timezone, byId.get(r.id), versions.get(r.id))))
   })
 
   app.post('/', can('update', 'Workspace'), zValidator('json', playbookBody), async (c) => {

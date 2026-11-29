@@ -1451,6 +1451,12 @@ export const playbooks = pgTable('playbooks', {
   endsAt: timestamp('ends_at', { withTimezone: true }),
   /** The Library entry it was added from, so the Library knows it is in the shop. */
   templateKey: text('template_key'),
+  /** Knowledge entries it reads when the AI follows it (a size chart, the returns policy). */
+  uses: uuid('uses').array().notNull().default(sql`'{}'::uuid[]`),
+  /** When to hand the chat to the team while following it, in the owner's words. */
+  handOver: text('hand_over').array().notNull().default(sql`'{}'::text[]`),
+  /** How to sound while following it, in the owner's words; empty keeps the agent's tone. */
+  tone: text('tone').notNull().default(''),
   ...timestamps,
 })
 
@@ -2237,6 +2243,8 @@ export const testChats = pgTable(
     toolMocks: jsonb('tool_mocks').$type<TestToolMock[]>().notNull().default([]),
     /** The customer agent it tests (agents.key), speaking as that agent; empty for the sales agent. */
     agentKey: text('agent_key'),
+    /** The skill it tests, when it belongs to one: saving that skill runs these first. */
+    playbookId: uuid('playbook_id').references((): AnyPgColumn => playbooks.id, { onDelete: 'set null' }),
     /**
      * How the customer behaves (Intercom's simulated customer): with it, an AI plays the customer for a few turns
      * against the agent and the whole chat is judged; without it, one reply to the message is.

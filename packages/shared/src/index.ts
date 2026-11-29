@@ -3371,6 +3371,16 @@ export type Playbook = {
   /** Past its last day: no agent loads it. */
   ended: boolean
   runs: { total: number; last7d: number; lastAt: string | null }
+  /** Knowledge entries it reads when followed (knowledge_sources.id). */
+  uses: string[]
+  /** When to hand the chat to the team while following it. */
+  handOver: string[]
+  /** How to sound while following it; empty keeps the agent's tone. */
+  tone: string
+  /** Its version number: how many times its words (name, when, steps) were saved. */
+  version: number
+  /** Who saved the version in use: a teammate, or the AI with the teammate who approved it. */
+  savedBy: { name: string | null; ai: boolean; at: string } | null
 }
 
 /** Actions a skill can hold back until its "must happen before" lines are done, by the tool that does each. */
@@ -3390,6 +3400,10 @@ export const skillCheck = z.object({
 })
 export type SkillCheck = z.infer<typeof skillCheck>
 
+/** A skill reads at most this many knowledge entries, and has at most this many hand-over lines. */
+export const MAX_SKILL_USES = 5
+export const MAX_SKILL_HAND_OVERS = 5
+
 export const playbookBody = z.object({
   name: z.string().trim().min(1).max(80),
   trigger: z.string().trim().min(3).max(500),
@@ -3403,6 +3417,15 @@ export const playbookBody = z.object({
     .default([]),
   /** Left out: kept as it is. */
   endsOn: endsOnField.optional(),
+  /** Knowledge entries it reads when followed. Left out: kept as they are. */
+  uses: z.array(z.uuid()).max(MAX_SKILL_USES, `Up to ${MAX_SKILL_USES}`).optional(),
+  /** When to hand the chat to the team while following it. Left out: kept as they are. */
+  handOver: z
+    .array(z.string().trim().min(3).max(200))
+    .max(MAX_SKILL_HAND_OVERS, `Up to ${MAX_SKILL_HAND_OVERS}`)
+    .optional(),
+  /** How to sound while following it; empty keeps the agent's tone. Left out: kept as it is. */
+  tone: z.string().trim().max(200).optional(),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
 
@@ -3419,6 +3442,8 @@ export type SkillCheckBody = z.input<typeof skillCheckBody>
 /** One saved version of a skill, newest first; `runs` is how often the AI followed it while it was current. */
 export type PlaybookVersion = {
   id: string
+  /** Its number among the skill's versions, from 1. */
+  version: number
   name: string
   trigger: string
   instructions: string
@@ -3428,6 +3453,12 @@ export type PlaybookVersion = {
   /** Of those chats, how many bought within a week of it, and how many went to a person within a day (Gorgias's per-skill numbers). */
   bought: number
   handedOver: number
+  /** Of those chats, how many the Inspector checked, and how many it found right. */
+  checked: number
+  right: number
+  /** Who saved it, and why when the app knows (an Inspector fix, a restore). */
+  by: string | null
+  reason: string | null
   current: boolean
 }
 
@@ -4700,6 +4731,8 @@ export type TestChat = {
   expect: string
   /** The customer agent it tests; null for the sales agent. */
   agentKey: string | null
+  /** The skill it belongs to, if any: saving that skill runs it first. */
+  playbookId: string | null
   /** How the simulated customer behaves over a few turns; null for a single message. */
   persona: string | null
   source: TestSource
@@ -4717,6 +4750,8 @@ export const createTestChatBody = z.object({
   /** The suggestion it came from: its words help write what a good reply must do. */
   learningId: z.string().uuid().optional(),
   expect: z.string().trim().min(5).max(300).optional(),
+  /** Kept from a skill's page: the test belongs to that skill. */
+  playbookId: z.uuid().optional(),
 })
 export type CreateTestChatBody = z.infer<typeof createTestChatBody>
 

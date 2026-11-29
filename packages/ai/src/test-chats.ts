@@ -69,6 +69,7 @@ export async function createTestChat(body: CreateTestChatBody, userId: string | 
       source: 'chat',
       conversationId: body.conversationId,
       learningId: learning?.id ?? null,
+      playbookId: body.playbookId ?? null,
       createdByUserId: userId,
     })
     .returning()
@@ -324,7 +325,9 @@ export async function checkSkillEdit(
     content: draft.instructions,
     replaces: draft.id ?? null,
   }
-  return tryTests(testsForSkill(all, draft.agents), trial, run)
+  // Its own tests first (the ones that belong to it); a skill without any is checked with its agents' tests.
+  const own = draft.id ? all.filter((t) => t.playbookId === draft.id) : []
+  return tryTests(own.length ? own : testsForSkill(all, draft.agents), trial, run)
 }
 
 /**
@@ -461,6 +464,7 @@ export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
       name: t.name,
       expect: t.expect,
       agentKey: t.agentKey,
+      playbookId: t.playbookId,
       persona: t.persona,
       source: t.source,
       safety: t.safety,
