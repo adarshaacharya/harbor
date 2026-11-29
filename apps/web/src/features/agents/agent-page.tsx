@@ -39,6 +39,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Status } from '.'
 import { Personality } from './ai-profile'
+import { CustomerAgentScreen } from './customer-agent-page'
 import { AgentMemory } from './memory'
 import { AGENT_META, type AgentTab } from './meta'
 import { Playground } from './playground'
@@ -67,7 +68,17 @@ export function AgentPage() {
   const { agentId } = route.useParams()
   const id = agentId as AgentId
   const { data: agents } = useQuery(agentsQuery)
-  const name = agents?.find((a) => a.id === id)?.name ?? (isBuiltInAgent(id) ? AGENT_META[id].name : '')
+  const agent = agents?.find((a) => a.id === id)
+  const name = agent?.name ?? (isBuiltInAgent(id) ? AGENT_META[id].name : '')
+  // A customer agent the owner made fits on one screen, with a test chat beside it.
+  if (agent?.kind === 'customer' && !agent.builtIn)
+    return (
+      <CustomerAgentScreen
+        agent={agent}
+        identity={<Identity agent={agent} />}
+        menu={<AgentMenu id={id} name={agent.name} />}
+      />
+    )
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader title={name} back={{ to: '/agents', label: 'Agents' }} />
