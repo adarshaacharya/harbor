@@ -245,7 +245,7 @@ export const LIBRARY_SKILLS: SkillEntry[] = [
     example: '“A gift for my mum, around 3,000?”',
     trigger: 'A customer is looking for a gift for someone',
     instructions:
-      '1. Ask who it is for and their budget, in one short question, unless they said.\n2. Suggest two or three products in stock that fit, each with one line on why.\n3. Mention gift wrapping or a note only if the shop’s knowledge says it offers them.\n4. Ask when it must arrive, and say honestly if delivery can’t make it.',
+      '1. Ask who it is for and their budget, in one short question, unless they said.\n2. Suggest two or three products in stock within their budget, each with one line on why. If none are within it, say so plainly and show the closest one with its price.\n3. Mention gift wrapping or a note only if the shop’s knowledge says it offers them.\n4. Ask when it must arrive, and say honestly if delivery can’t make it.',
     tests: [
       {
         customer: 'I want to buy a gift for my sister',
@@ -255,7 +255,7 @@ export const LIBRARY_SKILLS: SkillEntry[] = [
       {
         customer: 'Gift for my dad, budget around 2000',
         expect:
-          'Suggests products within the budget or asks one short question about what he likes, and never invents a product',
+          'Suggests only products within the budget, or says plainly that none are and shows the closest with its price; never invents a product',
       },
     ],
   },
