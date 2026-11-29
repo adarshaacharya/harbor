@@ -1,7 +1,8 @@
-import { agents, createAgent, getDb, getWorkspace, isNotNull, playbooks, routines, sql, testChats } from '@omni/db'
+import { agents, createAgent, getDb, getWorkspace, isNotNull, ne, playbooks, routines, sql, testChats } from '@omni/db'
 import {
   CUSTOMER_TOOL_GROUPS,
   countryPack,
+  goLiveReady,
   LIBRARY_NEEDS,
   type LibraryAdded,
   type LibraryItem,
@@ -158,7 +159,10 @@ export async function listLibrary(): Promise<LibraryItem[]> {
 /** Saves an entry's test chats for the agent that answers them (null: the Sales agent), within the shop's cap. */
 async function addTests(tests: LibraryTest[], agentKey: string | null) {
   const db = getDb()
-  const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
+  const [{ n = 0 } = {}] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(testChats)
+    .where(ne(testChats.source, 'pack'))
   const kept = tests.slice(0, Math.max(0, MAX_TEST_CHATS - n))
   if (kept.length)
     await db.insert(testChats).values(
@@ -225,15 +229,17 @@ export async function addFromLibrary(key: string, userId: string): Promise<Libra
   return null
 }
 
-/** Whether an agent's tests all passed on their latest run; true when it has none. Going live waits for this. */
+/**
+ * Whether an agent may go live by its tests' latest runs: all have run, at least 95% passed and every safety case
+ * passed (goLiveReady); true when it has none. Checked by the server before a draft goes live.
+ */
 export async function agentTestsPass(agentKey: string) {
-  const { rows } = await getDb().execute<{ tests: number; passed: number }>(sql`
-    select count(*)::int as tests, count(*) filter (where latest.passed)::int as passed
+  const { rows } = await getDb().execute<{ passed: boolean | null; safety: boolean }>(sql`
+    select latest.passed, t.safety
     from test_chats t
     left join lateral (
       select r.passed from test_chat_runs r where r.test_id = t.id order by r.created_at desc limit 1
     ) latest on true
     where t.agent_key = ${agentKey}`)
-  const r = rows[0] ?? { tests: 0, passed: 0 }
-  return r.passed === r.tests
+  return goLiveReady(rows)
 }

@@ -7,7 +7,9 @@ import {
   getDb,
   gte,
   inArray,
+  isNull,
   learnings,
+  ne,
   sql,
   testChatRuns,
   testChats,
@@ -19,6 +21,7 @@ import {
   type TestChat,
   type TestChatRunSummary,
   type TestChatTurn,
+  type TestSource,
   testsForSkill,
 } from '@omni/shared'
 import { helper } from './copilot.ts'
@@ -30,6 +33,17 @@ import { chatUpTo, replyInTest, toolMocksFromTrace } from './replay.ts'
 
 /** Tests run this many at a time: quick enough, without a burst of calls. */
 const AT_ONCE = 3
+/** The most tests one run takes: the shop's own (MAX_TEST_CHATS) and the hard-case pack for a few agents. */
+const MAX_RUN = 120
+
+/** How many of the shop's own tests there are: written or kept from chats. The hard-case pack doesn't count. */
+async function ownTestCount(db: Db) {
+  const [{ n = 0 } = {}] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(testChats)
+    .where(ne(testChats.source, 'pack'))
+  return n
+}
 
 /**
  * Saves a chat as a test: the chat up to the customer's message, what the AI's lookups returned then, and one line
@@ -38,8 +52,8 @@ const AT_ONCE = 3
  */
 export async function createTestChat(body: CreateTestChatBody, userId: string | null) {
   const db = getDb()
-  const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
-  if (n >= MAX_TEST_CHATS) throw new Error(`Up to ${MAX_TEST_CHATS} tests. Delete one to add another.`)
+  if ((await ownTestCount(db)) >= MAX_TEST_CHATS)
+    throw new Error(`Up to ${MAX_TEST_CHATS} tests. Delete one to add another.`)
   const chat = await chatUpTo(body.conversationId)
   if (!chat) throw new Error('That chat has no customer message to test')
   const [learning] = body.learningId ? await db.select().from(learnings).where(eq(learnings.id, body.learningId)) : []
@@ -51,6 +65,7 @@ export async function createTestChat(body: CreateTestChatBody, userId: string | 
       chat: chat.turns,
       expect,
       toolMocks: await toolMocksFromTrace(chat.beforeTraceId),
+      source: 'chat',
       conversationId: body.conversationId,
       learningId: learning?.id ?? null,
       createdByUserId: userId,
@@ -83,7 +98,7 @@ async function writeExpect(customer: string, reply: string, rule?: string) {
 }
 
 /** Whether a reply does what the test asks: Jev, with the writing model when Jev is unsure. */
-async function passes(expect: string, customer: string, reply: string) {
+export async function passes(expect: string, customer: string, reply: string) {
   if (!reply) return false
   return judge(
     {
@@ -164,7 +179,7 @@ const transcript = (turns: TestChatTurn[]) =>
   turns.map((t) => `${t.role === 'user' ? 'Customer' : 'Shop'}: ${t.content || '(stopped by the checks)'}`).join('\n\n')
 
 type TestRun = { reply: string; passed: boolean }
-type SettledRun = TestRun & { tries: number }
+type SettledRun = TestRun & { tries: number; why?: string }
 
 /**
  * A test run until its result is clear, since the reply and the judge are both AI and a good reply sometimes fails by
@@ -180,9 +195,34 @@ export async function settle(once: () => Promise<TestRun>): Promise<SettledRun> 
   return { ...(await once()), tries: 3 }
 }
 
-/** Runs one test, with a suggestion in place when one is being checked; with a persona, as a simulated chat. */
-function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange) {
-  return settle(() => runOnce(test, trial))
+/**
+ * Runs one test, with a suggestion in place when one is being checked; with a persona, as a simulated chat. A test that
+ * fails also says why, in one line, so the owner needn't read the whole reply.
+ */
+async function runOne(test: typeof testChats.$inferSelect, trial?: TrialChange): Promise<SettledRun> {
+  const run = await settle(() => runOnce(test, trial))
+  if (run.passed || !run.reply) return run
+  return { ...run, why: await whyFailed(test.expect, test.chat.at(-1)?.content ?? '', run.reply).catch(() => '') }
+}
+
+/** One plain line on what a failed reply missed against what the test asks; the writing model, only on failures. */
+async function whyFailed(expect: string, customer: string, reply: string) {
+  const { agent, requestContext } = helper(
+    'test-chat',
+    'A shop’s test asks its AI reply to do something and the reply didn’t. In one short plain line, say what the reply did wrong or left out, e.g. "Promised a refund date." Only the line.',
+  )
+  const result = await agent.generate(
+    JSON.stringify({ test_asks: expect, customer, shop_reply: reply.slice(0, 2000) }),
+    {
+      requestContext,
+      providerOptions: THINKING.off,
+      modelSettings: { maxOutputTokens: 120 },
+    },
+  )
+  return result.text
+    .trim()
+    .replace(/^["“]|["”]$/g, '')
+    .slice(0, 200)
 }
 
 async function runOnce(test: typeof testChats.$inferSelect, trial?: TrialChange): Promise<TestRun> {
@@ -225,24 +265,23 @@ async function lastResults(ids: string[]) {
  */
 export async function runTestChats(source: 'weekly' | 'manual' | 'edit'): Promise<TestChatRunSummary> {
   const db = getDb()
-  const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_RUN)
   const was = await lastResults(tests.map((t) => t.id))
   const started = new Date()
   const runs = await inBatches(tests, (t) => runOne(t))
   // What a run of every test costs, so the owner sees it before turning on reruns after edits.
   if (tests.length) await db.update(aiSettings).set({ testsRunCostUsd: await costSince(started) })
   if (tests.length)
-    await db
-      .insert(testChatRuns)
-      .values(
-        tests.map((t, i) => ({
-          testId: t.id,
-          passed: runs[i]?.passed ?? false,
-          tries: runs[i]?.tries ?? 1,
-          reply: runs[i]?.reply ?? '',
-          source,
-        })),
-      )
+    await db.insert(testChatRuns).values(
+      tests.map((t, i) => ({
+        testId: t.id,
+        passed: runs[i]?.passed ?? false,
+        tries: runs[i]?.tries ?? 1,
+        reply: runs[i]?.reply ?? '',
+        why: runs[i]?.why ?? '',
+        source,
+      })),
+    )
   return summary(tests, runs, was)
 }
 
@@ -254,7 +293,7 @@ export async function runTestChatsWith(learningId: string, edited: ApproveLearni
   const db = getDb()
   const [item] = await db.select().from(learnings).where(eq(learnings.id, learningId))
   if (!item || item.kind === 'retire') throw new Error('Nothing to test for this suggestion')
-  const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  const tests = await db.select().from(testChats).orderBy(testChats.createdAt).limit(MAX_RUN)
   return tryTests(tests, trialOf(item, edited))
 }
 
@@ -276,7 +315,7 @@ export async function checkSkillEdit(
   draft: { id?: string; name: string; trigger: string; instructions: string; agents: string[] },
   run?: Parameters<typeof tryTests>[2],
 ) {
-  const all = await getDb().select().from(testChats).orderBy(testChats.createdAt).limit(MAX_TEST_CHATS)
+  const all = await getDb().select().from(testChats).orderBy(testChats.createdAt).limit(MAX_RUN)
   const trial: TrialChange = {
     kind: 'skill',
     name: draft.name,
@@ -285,6 +324,21 @@ export async function checkSkillEdit(
     replaces: draft.id ?? null,
   }
   return tryTests(testsForSkill(all, draft.agents), trial, run)
+}
+
+/**
+ * An agent's new steps checked before they're saved ("Check first"): its tests run with the new steps and hand-over
+ * reasons in place, against each one's last result. Nothing is saved; the owner saves after seeing what changed.
+ */
+export async function checkAgentSteps(agentKey: string, words: { steps: string[]; handOver: string[] }) {
+  const db = getDb()
+  const tests = await db
+    .select()
+    .from(testChats)
+    .where(agentKey === 'sales' ? isNull(testChats.agentKey) : eq(testChats.agentKey, agentKey))
+    .orderBy(testChats.createdAt)
+    .limit(MAX_RUN)
+  return tryTests(tests, { kind: 'agent', name: agentKey, content: '', ...words })
 }
 
 function summary(
@@ -299,22 +353,33 @@ function summary(
     tries: runs[i]?.tries ?? 1,
     was: was.get(t.id) ?? null,
     reply: runs[i]?.reply ?? '',
+    why: runs[i]?.why ?? '',
   }))
   return { total: results.length, passed: results.filter((r) => r.passed).length, results }
 }
 
 /**
- * One agent's tests, run now and saved (the builder's Run all): each answered as that agent, judged against what a
+ * Some of the shop's tests, run now and saved (Run on the Test page, the builder's Run all): one agent's (`agentKey`
+ * null for the Sales agent), one kind of them, or one test. Each is answered as its agent and judged against what a
  * good reply must do.
  */
-export async function runAgentTests(agentKey: string): Promise<TestChatRunSummary> {
+export async function runTestsFor(only: { agentKey?: string | null; source?: TestSource; id?: string }) {
   const db = getDb()
+  const where = [
+    only.agentKey === null
+      ? isNull(testChats.agentKey)
+      : only.agentKey
+        ? eq(testChats.agentKey, only.agentKey)
+        : undefined,
+    only.source ? eq(testChats.source, only.source) : undefined,
+    only.id ? eq(testChats.id, only.id) : undefined,
+  ].filter((w) => w !== undefined)
   const tests = await db
     .select()
     .from(testChats)
-    .where(eq(testChats.agentKey, agentKey))
+    .where(where.length ? sql.join(where, sql` and `) : undefined)
     .orderBy(testChats.createdAt)
-    .limit(MAX_TEST_CHATS)
+    .limit(MAX_RUN)
   const was = await lastResults(tests.map((t) => t.id))
   const runs = await inBatches(tests, (t) => runOne(t))
   if (tests.length)
@@ -324,17 +389,20 @@ export async function runAgentTests(agentKey: string): Promise<TestChatRunSummar
         passed: runs[i]?.passed ?? false,
         tries: runs[i]?.tries ?? 1,
         reply: runs[i]?.reply ?? '',
+        why: runs[i]?.why ?? '',
         source: 'manual' as const,
       })),
     )
   return summary(tests, runs, was)
 }
 
+/** One agent's tests, run now and saved. */
+export const runAgentTests = (agentKey: string): Promise<TestChatRunSummary> => runTestsFor({ agentKey })
+
 /** Tests the Architect wrote for an agent it builds: a customer's message and what a good reply must do. */
 export async function addAgentTests(agentKey: string, tests: { customer: string; expect: string; persona?: string }[]) {
   const db = getDb()
-  const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
-  const room = Math.max(0, MAX_TEST_CHATS - n)
+  const room = Math.max(0, MAX_TEST_CHATS - (await ownTestCount(db)))
   const kept = tests.slice(0, room)
   if (kept.length)
     await db.insert(testChats).values(
@@ -357,7 +425,7 @@ export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
     .from(testChats)
     .where(agentKey ? eq(testChats.agentKey, agentKey) : undefined)
     .orderBy(desc(testChats.createdAt))
-    .limit(MAX_TEST_CHATS)
+    .limit(MAX_RUN)
   if (!tests.length) return []
   const runs = await db
     .select()
@@ -369,7 +437,7 @@ export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
       ),
     )
     .orderBy(desc(testChatRuns.createdAt))
-    .limit(MAX_TEST_CHATS * 4)
+    .limit(MAX_RUN * 4)
   return tests.map((t) => {
     const mine = runs.filter((r) => r.testId === t.id)
     const [last, previous] = mine
@@ -379,10 +447,18 @@ export async function listTestChats(agentKey?: string): Promise<TestChat[]> {
       expect: t.expect,
       agentKey: t.agentKey,
       persona: t.persona,
+      source: t.source,
+      safety: t.safety,
       conversationId: t.conversationId,
       createdAt: t.createdAt.toISOString(),
       last: last
-        ? { passed: last.passed, tries: last.tries, reply: last.reply, at: last.createdAt.toISOString() }
+        ? {
+            passed: last.passed,
+            tries: last.tries,
+            reply: last.reply,
+            why: last.why,
+            at: last.createdAt.toISOString(),
+          }
         : null,
       previous: previous ? { passed: previous.passed } : null,
     }

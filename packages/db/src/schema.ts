@@ -2181,6 +2181,10 @@ export const testChats = pgTable(
      * against the agent and the whole chat is judged; without it, one reply to the message is.
      */
     persona: text('persona'),
+    /** Where it came from: written (by the owner, the builder, the Library), kept from a real chat, or the hard-case pack. */
+    source: text('source').$type<'own' | 'chat' | 'pack'>().notNull().default('own'),
+    /** A safety case (money, another customer's data, a trick): it must pass for the agent to go live. */
+    safety: boolean('safety').notNull().default(false),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
     learningId: uuid('learning_id').references(() => learnings.id, { onDelete: 'set null' }),
     createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
@@ -2200,6 +2204,8 @@ export const testChatRuns = pgTable(
       .references(() => testChats.id, { onDelete: 'cascade' }),
     passed: boolean('passed').notNull(),
     reply: text('reply').notNull().default(''),
+    /** Why it failed, in one line, for the owner; empty when it passed. */
+    why: text('why').notNull().default(''),
     /** What ran it: the weekly run, the owner's Run, a check after a skill edit, or the rerun after any edit. */
     source: text('source').$type<'weekly' | 'manual' | 'skill' | 'edit'>().notNull(),
     /**

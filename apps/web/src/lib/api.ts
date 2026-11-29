@@ -207,6 +207,7 @@ import type {
   TelegramStatus,
   TestChat,
   TestChatRunSummary,
+  TestSource,
   ToCollectOrder,
   TodayData,
   TrackingBody,
@@ -1491,6 +1492,18 @@ export const agentTestsQuery = (agent: string) =>
   })
 export const runAgentTests = (agent: string) =>
   request<TestChatRunSummary>(`/learning/tests/run?agent=${encodeURIComponent(agent)}`, { method: 'POST' })
+/** Some tests now (Test page): one agent's (`sales` for the Sales agent's own), one kind of them, or one test. */
+export const runTests = (only: { agent?: string; source?: TestSource; test?: string }) =>
+  request<TestChatRunSummary>(`/learning/tests/run${toQuery(only)}`, { method: 'POST' })
+/** The hard-case pack added to one agent's tests (`sales` for the Sales agent). */
+export const addHardCases = (agent: string) =>
+  request<{ added: number }>(`/learning/tests/hard-cases${toQuery({ agent })}`, { method: 'POST' })
+/** An agent's tests with new steps in place ("Check first"); nothing is saved. */
+export const checkAgentSteps = (agent: string, body: { steps: string[]; handOver: string[] }) =>
+  request<TestChatRunSummary>(`/agents/${encodeURIComponent(agent)}/check`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
 
 /** Whether tests rerun after edits, and what the last run of all of them cost (null before any run). */
 export const testsAfterEditsQuery = queryOptions({

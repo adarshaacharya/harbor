@@ -9,13 +9,21 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsKnowledge } from '@/features/settings/knowledge'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useAbility } from '@/hooks/use-ability'
-import { agentsOverviewQuery, agentsQuery, knowledgeQuery, libraryQuery, playbooksQuery } from '@/lib/api'
+import {
+  agentsOverviewQuery,
+  agentsQuery,
+  knowledgeQuery,
+  libraryQuery,
+  playbooksQuery,
+  testChatsQuery,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
 import { LibraryTab } from './library'
 import type { AgentsPageTab } from './meta'
 import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
+import { TestTab } from './test-tab'
 import { BuiltIn } from './wakes-on'
 
 /**
@@ -28,10 +36,13 @@ export function AgentsPage() {
   const { data: playbooks = [] } = useQuery(playbooksQuery)
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
   const { data: library = [] } = useQuery(libraryQuery)
+  const { data: tests = [] } = useQuery(testChatsQuery)
+  const failing = tests.filter((t) => t.last && !t.last.passed).length
   const canEdit = useAbility().can('update', 'Workspace')
   const tabs: { id: AgentsPageTab; label: string; count?: number }[] = [
     { id: 'agents', label: 'Agents', count: agents.length },
     { id: 'library', label: 'Library', count: library.length },
+    { id: 'test', label: 'Test', count: failing },
     { id: 'skills', label: 'Skills', count: playbooks.length },
     { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
   ]
@@ -75,6 +86,7 @@ export function AgentsPage() {
         </>
       )}
       {tab === 'library' && <LibraryTab />}
+      {tab === 'test' && <TestTab />}
       {tab === 'skills' && (
         <div className="max-w-5xl px-4 pt-5 pb-12 md:px-6">
           <SettingsPlaybooks openSkill={skill} />

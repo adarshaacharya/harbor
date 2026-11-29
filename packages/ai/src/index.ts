@@ -109,6 +109,7 @@ export { followUpsOnEvent, followUpsOnReply } from './follow-ups/stops.ts'
 export { followedSteps } from './followed-steps.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { goingInCircles } from './guardrails/loop-guard.ts'
+export { addHardCases, HARD_CASES } from './hard-cases.ts'
 export { chatHistory } from './history.ts'
 export { explainTrace } from './inspect.ts'
 export { type JobQueue, setJobQueue } from './job-queue.ts'
@@ -201,6 +202,7 @@ export { suggestSkillChecks } from './skill-checks.ts'
 export { draftSkillRule } from './skill-rule.ts'
 export {
   addAgentTests,
+  checkAgentSteps,
   checkSkillEdit,
   createTestChat,
   listTestChats,
@@ -208,6 +210,7 @@ export {
   runTestChats,
   runTestChatsWith,
   runTestsAfterEdits,
+  runTestsFor,
   testsAfterEditsDue,
 } from './test-chats.ts'
 export { groupCustomerThemes } from './themes.ts'

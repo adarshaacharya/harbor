@@ -131,7 +131,7 @@ export async function replyCheckState(
     shop_facts: {
       ...detailsByKey(shop),
       ...(knowledge.inline ? { knowledge: knowledge.inline } : {}),
-      ...(reply.trial ? { [reply.trial.name]: reply.trial.content } : {}),
+      ...(reply.trial && reply.trial.kind !== 'agent' ? { [reply.trial.name]: reply.trial.content } : {}),
     },
     facts_from_tools: reply.facts,
     approved_by_shop: reply.approved,

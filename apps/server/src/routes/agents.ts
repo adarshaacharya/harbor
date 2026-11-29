@@ -5,6 +5,7 @@ import {
   agentNote,
   agentPrompt,
   agentTestsPass,
+  checkAgentSteps,
   findTemplate,
   linesOfRules,
   listAppChats,
@@ -42,7 +43,9 @@ import {
   type AgentsOverview,
   type AiActivityKind,
   agentActivityParams,
+  agentHandOver,
   agentMemoryBody,
+  agentSteps,
   applySetupBody,
   CHANNELS,
   createAgentBody,
@@ -595,6 +598,18 @@ export function agentRoutes({ db }: { db: Db }) {
     const row = await createAgent(db, c.req.valid('json'))
     return c.json({ id: row.key }, 201)
   })
+
+  // "Check first": the agent's tests with new steps in place, against their last results. Nothing is saved.
+  app.post(
+    '/:id/check',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ steps: agentSteps, handOver: agentHandOver.default([]) })),
+    async (c) => {
+      const id = c.req.param('id')
+      if (!(await getAgents(db)).some((a) => a.key === id)) return c.notFound()
+      return c.json(await checkAgentSteps(id, c.req.valid('json')))
+    },
+  )
 
   // Removes an agent the owner made; its jobs go back to the operations agent.
   app.delete('/:id', can('update', 'Workspace'), async (c) => {

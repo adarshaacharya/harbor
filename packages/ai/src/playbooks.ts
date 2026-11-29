@@ -44,12 +44,16 @@ export async function playbookList(db: Db) {
  * knowledge it names (`replaces`), or comes on top. Nothing is saved.
  */
 export type TrialChange = {
-  kind: 'skill' | 'knowledge'
+  /** 'agent': an agent's steps being checked before they're saved ("Check first"); `name` is its key. */
+  kind: 'skill' | 'knowledge' | 'agent'
   name: string
   trigger?: string
   content: string
   /** The playbook (skill) or knowledge source it changes. */
   replaces?: string | null
+  /** An agent's new steps and hand-over reasons, in place of its saved ones. */
+  steps?: string[]
+  handOver?: string[]
 }
 
 /**

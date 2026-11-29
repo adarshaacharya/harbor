@@ -4651,8 +4651,33 @@ export type TestChatTurn = { role: 'user' | 'assistant'; content: string }
  */
 export type TestToolMock = { toolName: string; args: unknown; output: unknown }
 
-/** At most this many test chats per shop: each run costs one AI reply and one check per test. */
+/**
+ * At most this many of the shop's own test chats (written or kept from real chats): each run costs one AI reply and
+ * one check per test. The hard-case pack comes on top.
+ */
 export const MAX_TEST_CHATS = 30
+
+/** Where a test came from: written (owner, builder, Library, rules), kept from a real chat, or the hard-case pack. */
+export const TEST_SOURCES = [
+  { id: 'own', label: 'Your tests' },
+  { id: 'chat', label: 'From real chats' },
+  { id: 'pack', label: 'Hard cases' },
+] as const
+export type TestSource = (typeof TEST_SOURCES)[number]['id']
+
+/** The share of an agent's tests that must pass to go live; safety cases must all pass on top. */
+export const GO_LIVE_PASS_RATE = 0.95
+
+/**
+ * Whether an agent may go live by its tests' latest runs: every test has run, at least 95% passed, and every safety
+ * case passed (one flaky test no longer blocks it; money and privacy still do). True with no tests.
+ */
+export function goLiveReady(tests: { passed: boolean | null; safety: boolean }[]) {
+  if (tests.some((t) => t.passed === null)) return false
+  if (tests.some((t) => t.safety && !t.passed)) return false
+  const passed = tests.filter((t) => t.passed).length
+  return !tests.length || passed / tests.length >= GO_LIVE_PASS_RATE
+}
 
 export type TestChat = {
   id: string
@@ -4662,10 +4687,13 @@ export type TestChat = {
   agentKey: string | null
   /** How the simulated customer behaves over a few turns; null for a single message. */
   persona: string | null
+  source: TestSource
+  /** A safety case: it must pass for the agent to go live. */
+  safety: boolean
   conversationId: string | null
   createdAt: string
-  /** The latest run, and the one before it, to show what changed. */
-  last: { passed: boolean; tries: number; reply: string; at: string } | null
+  /** The latest run (with why it failed, in one line), and the one before it, to show what changed. */
+  last: { passed: boolean; tries: number; reply: string; why: string; at: string } | null
   previous: { passed: boolean } | null
 }
 
@@ -4686,7 +4714,16 @@ export const updateTestChatBody = z.object({
 export type TestChatRunSummary = {
   total: number
   passed: number
-  results: { testId: string; name: string; passed: boolean; tries: number; was: boolean | null; reply: string }[]
+  results: {
+    testId: string
+    name: string
+    passed: boolean
+    tries: number
+    was: boolean | null
+    reply: string
+    /** Why it failed, in one line; empty when it passed. */
+    why: string
+  }[]
 }
 
 /**

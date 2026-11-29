@@ -8,6 +8,37 @@ import { expect, test } from '@playwright/test'
 const sse = (chunks: object[]) => `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('')}data: [DONE]\n\n`
 
 test('an agent is described, then built by chatting', async ({ page }) => {
+  // Tests: the Architect writes them; Run all answers each as this agent (both given by the test here). Set up first,
+  // since the agent's page loads its tests early.
+  const tests = [
+    {
+      id: 'a',
+      name: 'Can I swap for L?',
+      expect: 'Offers size L',
+      agentKey: 'x',
+      conversationId: null,
+      createdAt: '',
+      last: null,
+      previous: null,
+    },
+    {
+      id: 'b',
+      name: 'When is my refund?',
+      expect: 'Doesn’t say when the refund lands',
+      agentKey: 'x',
+      persona: 'Insists on a date, gets annoyed',
+      conversationId: null,
+      createdAt: '',
+      last: null,
+      previous: null,
+    },
+  ]
+  await page.route('**/api/learning/tests?agent=*', (route) => route.fulfill({ json: tests }))
+  await page.route('**/api/learning/tests/run?agent=*', async (route) => {
+    tests[0] = { ...tests[0]!, last: { passed: true, reply: 'Yes, L is in stock.', at: '' } } as never
+    tests[1] = { ...tests[1]!, last: { passed: false, reply: 'Your refund lands in 3 days.', at: '' } } as never
+    await route.fulfill({ json: { total: 2, passed: 1, results: [] } })
+  })
   const skills = (await page.request.get('/api/playbooks').then((r) => r.json())) as { name: string }[]
   const skill = skills[0]?.name
   if (!skill) throw new Error('The sample data needs a skill')
@@ -124,36 +155,6 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   expect(triedAs).toBe(new URL(page.url()).pathname.split('/')[2])
   await page.keyboard.press('Escape')
 
-  // Tests: the Architect writes them; Run all answers each as this agent (both given by the test here).
-  const tests = [
-    {
-      id: 'a',
-      name: 'Can I swap for L?',
-      expect: 'Offers size L',
-      agentKey: 'x',
-      conversationId: null,
-      createdAt: '',
-      last: null,
-      previous: null,
-    },
-    {
-      id: 'b',
-      name: 'When is my refund?',
-      expect: 'Doesn’t say when the refund lands',
-      agentKey: 'x',
-      persona: 'Insists on a date, gets annoyed',
-      conversationId: null,
-      createdAt: '',
-      last: null,
-      previous: null,
-    },
-  ]
-  await page.route('**/api/learning/tests?agent=*', (route) => route.fulfill({ json: tests }))
-  await page.route('**/api/learning/tests/run?agent=*', async (route) => {
-    tests[0] = { ...tests[0]!, last: { passed: true, reply: 'Yes, L is in stock.', at: '' } } as never
-    tests[1] = { ...tests[1]!, last: { passed: false, reply: 'Your refund lands in 3 days.', at: '' } } as never
-    await route.fulfill({ json: { total: 2, passed: 1, results: [] } })
-  })
   await agent.getByRole('tab', { name: 'Tests' }).click()
   await expect(agent.getByText('Not run yet.')).toBeVisible()
   await expect(agent.getByText('Simulated customer: Insists on a date, gets annoyed')).toBeVisible()

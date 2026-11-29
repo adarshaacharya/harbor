@@ -228,7 +228,14 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
       `Product prices are in ${mismatch.catalogue}, but the shop's other amounts (delivery charges, totals it sets) are in ${mismatch.shop}. Never add amounts in different currencies together: give each with its own currency, and say a teammate will confirm the total.`,
     )
   }
-  const ownWords = agentWordsText(await getAgentCached(db, 'sales'))
+  // An agent's words, or the new ones being checked before they're saved ("Check first" on its page).
+  const wordsOf = (a: { key: string; steps: string[]; handOver: string[] }) =>
+    agentWordsText(
+      trial?.kind === 'agent' && trial.name === a.key
+        ? { steps: trial.steps ?? [], handOver: trial.handOver ?? [] }
+        : a,
+    )
+  const ownWords = wordsOf(await getAgentCached(db, 'sales'))
   // The owner's own words win over the tone preset above ("no emojis" beats "an emoji now and then").
   if (ownWords) {
     parts.push(
@@ -242,8 +249,8 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
       [
         `In this chat you are the shop's ${agent.name}${agent.job ? `: ${agent.job}` : ''}. You step in for: ${agent.topics}`,
         'If the customer asks about something else, still help as well as you can.',
-        agentWordsText(agent) &&
-          `The shop owner's steps for this job, in order (follow them over the ones above):\n${agentWordsText(agent)}`,
+        wordsOf(agent) &&
+          `The shop owner's steps for this job, in order (follow them over the ones above):\n${wordsOf(agent)}`,
         agent.neverRules.length > 0 &&
           `Never, in this job (every reply is checked for these before it is sent):\n${agent.neverRules.map((r) => `- ${r}`).join('\n')}`,
       ]

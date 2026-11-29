@@ -1,11 +1,12 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  addHardCases,
   createTestChat,
   listTestChats,
-  runAgentTests,
   runRoutine,
   runTestChats,
   runTestChatsWith,
+  runTestsFor,
   tryLearning,
 } from '@omni/ai'
 import {
@@ -38,6 +39,13 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+
+const runTestsQuery = z.object({
+  agent: z.string().min(1).max(60).optional(),
+  source: z.enum(['own', 'chat', 'pack']).optional(),
+  test: z.uuid().optional(),
+})
+const hardCasesQuery = z.object({ agent: z.string().min(1).max(60) })
 
 const toItem = (r: typeof learnings.$inferSelect): Learning => ({
   id: r.id,
@@ -250,9 +258,18 @@ export function learningRoutes({ db }: { db: Db }) {
     return c.json({ ok: true })
   })
 
-  app.post('/tests/run', can('update', 'Workspace'), async (c) => {
-    const agent = c.req.query('agent')
-    return c.json(agent ? await runAgentTests(agent) : await runTestChats('manual'))
+  // Run some tests now: ?agent= one agent's (sales for the Sales agent's own), &source= one kind, ?test= one test;
+  // all of them with none.
+  app.post('/tests/run', can('update', 'Workspace'), zValidator('query', runTestsQuery), async (c) => {
+    const { agent, source, test } = c.req.valid('query')
+    if (!agent && !source && !test) return c.json(await runTestChats('manual'))
+    return c.json(await runTestsFor({ agentKey: agent === 'sales' ? null : agent, source, id: test }))
+  })
+
+  // The hard-case pack for one agent (sales for the Sales agent), each case once.
+  app.post('/tests/hard-cases', can('update', 'Workspace'), zValidator('query', hardCasesQuery), async (c) => {
+    const { agent } = c.req.valid('query')
+    return c.json({ added: await addHardCases(agent === 'sales' ? null : agent) })
   })
 
   // Every test with the suggestion in place, before it's approved; nothing is saved.

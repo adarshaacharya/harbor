@@ -3,11 +3,13 @@ import {
   AI_PROVIDERS,
   CUSTOMER_TOOL_GROUPS,
   formatUsd,
+  goLiveReady,
   MAX_AGENT_STEPS,
   MAX_HAND_OVERS,
+  type TestChatRunSummary,
   updateAgentBody,
 } from '@omni/shared'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronDown, Pencil } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -25,9 +27,17 @@ import {
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
-import { agentPromptQuery, agentsQuery, agentTestsQuery, aiSettingsQuery, updateAgent } from '@/lib/api'
+import {
+  agentPromptQuery,
+  agentsQuery,
+  agentTestsQuery,
+  aiSettingsQuery,
+  checkAgentSteps,
+  updateAgent,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BuiltIn } from './wakes-on'
 
@@ -39,17 +49,21 @@ function SaveRow({
   saving,
   onDiscard,
   onSave,
+  extra,
 }: {
   dirty: boolean
   saving: boolean
   onDiscard: () => void
   onSave: () => void
+  /** Another action beside Save, e.g. "Check first". */
+  extra?: ReactNode
 }) {
   return (
     <div className="flex items-center justify-end gap-2">
       <Button type="button" variant="ghost" disabled={!dirty || saving} onClick={onDiscard}>
         Discard
       </Button>
+      {extra}
       <Button type="button" disabled={!dirty || saving} onClick={onSave}>
         Save
       </Button>
@@ -90,6 +104,12 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
   const [topics, setTopics] = useState(agent.topics)
   const { saving, save } = useSave(agent)
   const customer = agent.kind === 'customer'
+  const { data: tests = [] } = useQuery({ ...agentTestsQuery(agent.id), enabled: customer })
+  // "Check first": its tests with these steps in place, against their last results; nothing is saved.
+  const check = useMutation({
+    mutationFn: () => checkAgentSteps(agent.id, { steps, handOver: customer ? handOver : [] }),
+    onError: (err) => toast.error(err.message),
+  })
   const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
   const dirty =
     !same(steps, agent.steps) ||
@@ -137,6 +157,7 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
           />
         </div>
       )}
+      {check.data && !check.isPending && <CheckResult summary={check.data} />}
       {canEdit && (
         <SaveRow
           dirty={dirty && (!customer || topics.trim().length >= 3)}
@@ -145,11 +166,47 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
             setSteps(agent.steps)
             setHandOver(agent.handOver)
             setTopics(agent.topics)
+            check.reset()
           }}
-          onSave={() => void save({ steps, ...(customer ? { topics, handOver } : {}) })}
+          onSave={() => void save({ steps, ...(customer ? { topics, handOver } : {}) }).then(() => check.reset())}
+          extra={
+            customer &&
+            tests.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!dirty || saving || check.isPending}
+                onClick={() => check.mutate()}
+              >
+                {check.isPending && <Spinner data-icon="inline-start" />}
+                Check first
+              </Button>
+            )
+          }
         />
       )}
     </section>
+  )
+}
+
+/** What "Check first" found: tests that got worse, better, or stayed the same with the new steps. */
+function CheckResult({ summary }: { summary: TestChatRunSummary }) {
+  const worse = summary.results.filter((r) => r.was === true && !r.passed)
+  const better = summary.results.filter((r) => r.was === false && r.passed)
+  return (
+    <div aria-label="Check result" role="status" className="flex flex-col gap-2 rounded-[10px] border p-3.5">
+      <p className="font-medium text-foreground">
+        With these steps, {summary.passed} of {summary.total} tests pass
+        {worse.length ? ` · ${worse.length} got worse` : ''}
+        {better.length ? ` · ${better.length} got better` : ''}
+      </p>
+      {worse.map((r) => (
+        <p key={r.testId} className="text-muted-foreground">
+          <span className="text-destructive">Worse:</span> “{r.name}”{r.why ? ` · ${r.why}` : ''}
+        </p>
+      ))}
+      {!worse.length && <p className="text-muted-foreground">Nothing got worse. Save when you’re ready.</p>}
+    </div>
   )
 }
 
@@ -207,8 +264,11 @@ function GoLiveSummary({
   const all = tests ?? []
   const ran = all.filter((t) => t.last)
   const passed = ran.filter((t) => t.last?.passed).length
-  // It goes live only once every test passed on its latest run (checked again when saving).
-  const ready = tests !== undefined && passed === all.length
+  // It goes live at 95% of its tests passing on their latest run, with every safety case passed (checked again when
+  // saving).
+  const ready =
+    tests !== undefined && goLiveReady(all.map((t) => ({ passed: t.last?.passed ?? null, safety: t.safety })))
+  const safetyFailed = all.some((t) => t.safety && t.last && !t.last.passed)
   const column = (title: string, tone: string, items: string[], empty: string) => (
     <div className="flex flex-col gap-1.5 rounded-xl border p-3">
       <span className={cn('font-semibold', tone)}>{title}</span>
@@ -241,7 +301,11 @@ function GoLiveSummary({
             <strong>
               Tests: {passed} of {all.length} passed
             </strong>
-            {passed < all.length && <span className="text-muted-foreground"> · fix the failed ones first</span>}
+            {safetyFailed ? (
+              <span className="text-muted-foreground"> · a safety case failed: fix it first</span>
+            ) : (
+              !ready && <span className="text-muted-foreground"> · 95% must pass</span>
+            )}
           </>
         )}
       </p>
