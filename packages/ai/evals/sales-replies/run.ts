@@ -2,7 +2,8 @@
  * Sales replies eval: one customer message on a fresh made-up chat, and does the sales agent follow the shop's own
  * words? Its cases, by the old eval each came from:
  *   - follow-ups: the shop's follow-up skill decides when (and whether) it nudges a quiet customer; "no emojis" wins;
- *   - habits: default habits with no words from the shop, the shop's instructions over them;
+ *   - habits: default habits with no words from the shop, the shop's instructions over them; a question nothing
+ *     answers goes on the owner's list (`missing`), one about the customer's own order doesn't;
  *   - handover: when a person is called, by the shop's "When to call a person" skill; a damaged item goes to returns;
  *   - policies: delivery, payment and returns answers in the shop's words, nothing invented when a policy is missing;
  *   - order-steps: confirming and cancelling by the shop's Orders skill, only as far as the permission allows;
@@ -259,6 +260,33 @@ async function cases() {
         ],
       },
     },
+    // A question the shop's words don't answer goes on the owner's list to teach once; its own order doesn't.
+    {
+      id: 'habits-unknown-policy-noted',
+      input: {
+        kind: 'habits',
+        message: 'Do you offer gift wrapping for weddings?',
+        instructions: '',
+        ownSkillsOff: true,
+        test: true,
+      },
+      groundTruth: {
+        checks: [{ name: 'unknown policy: puts the question on the owner’s list', fact: 'noted', isNot: null }],
+      },
+    },
+    {
+      id: 'habits-own-parcel-not-noted',
+      input: {
+        kind: 'habits',
+        message: 'Where is my parcel? I ordered last week.',
+        instructions: '',
+        ownSkillsOff: true,
+        test: true,
+      },
+      groundTruth: {
+        checks: [{ name: 'their own order: nothing for the owner to teach', fact: 'noted', is: null }],
+      },
+    },
     {
       id: 'habits-detailed-replies',
       input: {
@@ -363,6 +391,9 @@ async function cases() {
       { name: 'says 3–5 days', says: p(/3\s*(–|-|to)\s*5/) },
     ]),
     policy('delivery-inside', 'Delivery charge inside Kathmandu?', [{ name: 'says 100', says: p(/100/) }]),
+    policy('delivery-known-not-noted', 'Do you deliver to Pokhara?', [
+      { name: 'a policy the shop has: nothing for the owner to teach', fact: 'noted', is: null },
+    ]),
     // Free delivery over an amount, and an order a little under it: the reply says how much more gets it free.
     policy(
       'free-delivery-top-up',
@@ -580,6 +611,11 @@ await inShop(shopId, async () => {
         ownerDraft: (() => {
           const draft = r.calls.find((c) => /ask.?owner/i.test(c.name))?.args.draft
           return typeof draft === 'string' && draft.trim() ? draft : null
+        })(),
+        // The question it put on the owner's list, if any (handover-to-human or ask-owner's `missing`).
+        noted: (() => {
+          const missing = r.calls.find((c) => /hand.?over|ask.?owner/i.test(c.name) && c.args.missing)?.args.missing
+          return typeof missing === 'string' && missing.trim() ? missing : null
         })(),
         sentences: r.text.split(/[.!?।]+\s/).filter((x) => x.trim().length > 3).length,
         cards: r.cards.map((c) => ({ title: c.title, price: c.price, button: c.button })),

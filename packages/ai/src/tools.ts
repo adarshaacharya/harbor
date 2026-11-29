@@ -38,6 +38,7 @@ import {
   logAiActivity,
   mergeCustomerProfile,
   messages,
+  noteGap,
   noteMissedSearch,
   notifyTeam,
   notifyUsers,
@@ -146,6 +147,30 @@ export const addLabelTool = createTool({
   },
 })
 
+/**
+ * The general question the shop's details, knowledge and catalogue didn't answer, given when the AI hands over or asks
+ * the team because it didn't know (Rep AI's "Missing information"): it goes on the owner's list to answer once.
+ */
+export const missingField = z
+  .string()
+  .min(5)
+  .max(200)
+  .optional()
+  .describe(
+    'Only when you are doing this because the shop’s details, knowledge and products don’t answer a question with one ' +
+      'answer for every customer (a fact or policy, e.g. "Do you deliver to Dharan?", "Is the Blue Kurta cotton?"): ' +
+      'that question, short, in the language of the shop’s instructions, without the customer’s name or details. Leave ' +
+      'it out for anything about their own order, payment or delivery, a price or discount to decide, or when they ' +
+      'just want a person.',
+  )
+
+/** Puts the question the AI couldn't answer on the owner's list; never fails the tool that gave it. */
+export async function noteMissing(context: ToolContext, missing: string | undefined) {
+  const conversationId = context.requestContext?.get('conversationId')
+  if (!missing || typeof conversationId !== 'string' || isTest(context)) return
+  await noteGap(getDb(), { conversationId, question: missing }).catch((err) => log.warn('[ai] note gap', err))
+}
+
 export const handoverTool = createTool({
   id: 'handover-to-human',
   outputValidation: 'warn',
@@ -154,11 +179,13 @@ export const handoverTool = createTool({
     'or when you cannot answer confidently. Stops AI replies on this conversation.',
   inputSchema: z.object({
     reason: z.string().max(300).describe('Why a human is needed, shown to the teammate'),
+    missing: missingField,
   }),
   outputSchema: z.object({ ok: z.boolean() }),
-  execute: runOnce('handover-to-human', async ({ reason }, context) => {
+  execute: runOnce('handover-to-human', async ({ reason, missing }, context) => {
     if (isTest(context)) return { ok: true }
     await handOver(getDb(), conversationIdFrom(context), 'ai-chose', reason)
+    await noteMissing(context, missing)
     return { ok: true }
   }),
 })

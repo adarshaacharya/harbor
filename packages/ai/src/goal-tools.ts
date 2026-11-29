@@ -3,6 +3,7 @@ import { and, askOwner, eq, getDb, goals, searchProducts } from '@omni/db'
 import { z } from 'zod'
 import { endFollowUp } from './follow-ups/run.ts'
 import { restockRoutine, startRequestFollowUp, startRestockFollowUp } from './routines/follow-up.ts'
+import { missingField, noteMissing } from './tools.ts'
 
 type ToolContext = { requestContext?: { get(key: string): unknown; set(key: string, value: unknown): void } }
 
@@ -191,13 +192,15 @@ export const askOwnerTool = createTool({
       .describe(
         'Your reply to the customer, word for word, if the team agrees, e.g. "Good news, Sita: for 20 pieces we can do NPR 1,800 each."',
       ),
+    missing: missingField,
   }),
   outputSchema: z.object({ ok: z.boolean() }),
-  execute: async ({ question, draft }, context) => {
+  execute: async ({ question, draft, missing }, context) => {
     if (isTest(context)) return { ok: true }
     const conversationId = context.requestContext?.get('conversationId') as string | undefined
     if (!conversationId) return { ok: false }
     await askOwner(getDb(), conversationId, question, draft)
+    await noteMissing(context, missing)
     return { ok: true }
   },
 })
