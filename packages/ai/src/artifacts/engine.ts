@@ -322,7 +322,14 @@ async function settle(runId: string, result: { status: string; error?: unknown }
   if (result.status === 'success')
     await getDb().update(artifactRuns).set({ status: 'done', endedAt: new Date() }).where(eq(artifactRuns.id, runId))
   if (result.status === 'failed') {
-    const message = result.error instanceof Error ? result.error.message : String(result.error ?? '')
+    // A step's error comes back as an Error or, after storage, as a plain object with its message.
+    const e = result.error
+    const message =
+      e instanceof Error
+        ? e.message
+        : typeof e === 'object' && e && 'message' in e
+          ? String(e.message)
+          : String(e ?? '')
     throw new ArtifactProblem(message || 'The artifact stopped')
   }
   return artifactCard(runId)

@@ -311,9 +311,10 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
         .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
         .where(eq(conversations.id, conversationId))
       if (!chat) return c.json({ error: 'Chat not found' }, 404)
-      // Website chat draws the card; other channels get it as steps later.
-      if (chat.channel !== 'widget' || !row.definition.channels.includes('web'))
-        return c.json({ error: 'This chat can’t show the card yet' }, 400)
+      // Website chat draws the card; WhatsApp, Instagram, Messenger and email get its steps as messages.
+      const here = chat.channel === 'widget' ? 'web' : chat.channel
+      if (!row.definition.channels.some((ch) => ch === here))
+        return c.json({ error: 'This artifact isn’t made for this chat’s channel' }, 400)
       if (artifactNeedsOrder(row.definition) && !orderNumber) return c.json({ error: 'Pick their order' }, 400)
       try {
         await db

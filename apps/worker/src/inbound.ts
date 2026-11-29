@@ -1,5 +1,6 @@
 import {
   ASKS_FOR_PERSON_FROM,
+  answerFromChat,
   decideOnMessage,
   followUpsOnReply,
   joinRunningReply,
@@ -27,6 +28,7 @@ import {
   lte,
   messages,
   messageTemplates,
+  sendAiMessage,
   setBroadcastConsent,
   shopForAccount,
   sql,
@@ -140,6 +142,15 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
     await noteReceipts(db, stored, attachments).catch((err) =>
       log.warn('[receipts] note failed:', err instanceof Error ? err.message : err),
     )
+  }
+  // A tap on an artifact's choices, or a reply that answers the step it's waiting on: the next step runs with no AI
+  // and goes out as the next message (the website's card updates in place). Anything else, the AI answers.
+  if (stored && !consent && item.channel !== 'widget') {
+    const card = await answerFromChat({ conversationId: stored.conversationId, replyId: item.replyId, text: item.text })
+    if (card) {
+      await sendAiMessage(db, boss, { conversationId: stored.conversationId, text: '', artifactRunId: card.runId })
+      return
+    }
   }
   const hasContent = Boolean(item.text || attachments.length > 0)
   const aiAnswers = Boolean(stored?.aiEnabled) && aiOn(await getAiSettingsCached(db))

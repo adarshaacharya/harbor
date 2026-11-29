@@ -61,7 +61,7 @@ await inShop(shop.id, async () => {
   const { rows } = await db.execute<{ conversation_id: string; contact_id: string; number: number }>(sql`
     select c.id as conversation_id, c.contact_id, o.number from conversations c
     join inboxes i on i.id = c.inbox_id and i.channel = 'widget'
-    join orders o on o.contact_id = c.contact_id and o.status in ('shipped', 'fulfilled', 'delivered')
+    join orders o on o.contact_id = c.contact_id and o.status = 'fulfilled'
     order by o.created_at desc limit 1`)
   const chat = rows[0]
   if (!chat) throw new Error('The shop needs a website chat whose customer has a sent order')

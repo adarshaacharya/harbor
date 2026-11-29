@@ -9,13 +9,13 @@ import { ArtifactProblem, startArtifact } from './engine.ts'
 const artifactChannel = (channel: Channel | undefined): ArtifactChannel | null =>
   channel === 'widget' ? 'web' : (channel ?? null)
 
-/** Channels that can draw an artifact's card so far; the others get it as steps later. */
-const DRAWN: ArtifactChannel[] = ['web']
-
-/** The shop's artifacts this chat can open: on, approved, and made for its channel. */
+/**
+ * The shop's artifacts this chat can open: on, approved, and made for its channel. The website draws the card; the
+ * other channels get its steps as messages with buttons, a list or quick replies (chat.ts).
+ */
 export async function openableArtifacts(channel: Channel | undefined) {
   const here = artifactChannel(channel)
-  if (!here || !DRAWN.includes(here)) return []
+  if (!here) return []
   const rows = await getDb()
     .select({ id: artifacts.id, key: artifacts.key, definition: artifacts.definition })
     .from(artifacts)

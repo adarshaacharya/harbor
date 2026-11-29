@@ -1445,6 +1445,7 @@ export const agentNote = {
   decide: async (agentKey: string, id: string, keep: boolean) =>
     decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }
+export { answerFromChat, artifactStepMessage, choicesAsText } from './artifacts/chat.ts'
 export { type ArtifactDraft, draftArtifact } from './artifacts/draft.ts'
 export {
   ArtifactProblem,

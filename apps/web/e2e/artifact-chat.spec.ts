@@ -30,7 +30,7 @@ test('a teammate sends a card into a website chat, and only that customer can ta
         number: number
         status: string
       }[]
-      order = orders.find((o) => ['shipped', 'fulfilled', 'delivered'].includes(o.status))
+      order = orders.find((o) => o.status === 'fulfilled')
       if (order) {
         chat = c
         break

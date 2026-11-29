@@ -7,6 +7,7 @@ import {
   type InboundEvent,
   metaAccountBroken,
   type OutboundCards,
+  type OutboundChoices,
   type OutboundMedia,
   type OutboundTemplate,
   type OutboundText,
@@ -56,7 +57,12 @@ const waMessage = z.object({
     .optional(),
   /** A tap on one of our reply buttons (a product card's "Order this"). */
   interactive: z
-    .object({ type: z.string(), button_reply: z.object({ id: z.string(), title: z.string() }).optional() })
+    .object({
+      type: z.string(),
+      button_reply: z.object({ id: z.string(), title: z.string() }).optional(),
+      /** A row picked from one of our lists (an artifact step with more than three choices). */
+      list_reply: z.object({ id: z.string(), title: z.string() }).optional(),
+    })
     .optional(),
 })
 
@@ -252,7 +258,10 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
                 m.text?.body ??
                 file?.caption ??
                 (m.location ? locationText(m.location) : undefined) ??
-                (m.interactive?.button_reply ? tappedButton(m.interactive.button_reply) : ''),
+                (m.interactive?.button_reply
+                  ? tappedButton(m.interactive.button_reply)
+                  : (m.interactive?.list_reply?.title ?? '')),
+              replyId: m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id,
               media: file ? { id: file.id, mimeType: file.mime_type, name: file.filename } : undefined,
               ...(m.reaction && { reactionTo: m.reaction.message_id, emoji: cleanEmoji(m.reaction.emoji) }),
               ...(m.referral && {
@@ -319,6 +328,37 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
       if (!message.rest) return sent
       return sendMessage(accountId, { ...address(to), type: 'text', text: { preview_url: false, body: message.rest } })
     },
+
+    // Up to three choices are reply buttons (20 characters each); more are a list that opens a sheet (10 rows).
+    sendChoices: ({ accountId, to, text, choices }: OutboundChoices) =>
+      sendMessage(accountId, {
+        ...address(to),
+        type: 'interactive',
+        interactive:
+          choices.length <= 3
+            ? {
+                type: 'button',
+                body: { text: text.slice(0, BODY_MAX) },
+                action: {
+                  buttons: choices.map((c) => ({
+                    type: 'reply',
+                    reply: { id: c.id.slice(0, 256), title: c.label.slice(0, 20) },
+                  })),
+                },
+              }
+            : {
+                type: 'list',
+                body: { text: text.slice(0, BODY_MAX) },
+                action: {
+                  button: 'Choose',
+                  sections: [
+                    {
+                      rows: choices.slice(0, 10).map((c) => ({ id: c.id.slice(0, 200), title: c.label.slice(0, 24) })),
+                    },
+                  ],
+                },
+              },
+      }),
 
     sendTemplate: ({ accountId, to, name, language, params }: OutboundTemplate) =>
       sendMessage(accountId, {

@@ -248,7 +248,17 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       db,
       rows.map((r) => r.message.artifactRunId),
     )
-    const items: MessageItem[] = rows.map(({ message: m, senderName }) => ({
+    // On channels that can't draw a card, each step of an artifact goes out as its own message: the card shows
+    // once, on the message that opened it, as it stands now, and the empty step messages after it are left out.
+    const seen = new Set<string>()
+    const shown = rows.filter(({ message: m }) => {
+      if (!m.artifactRunId) return true
+      const first = !seen.has(m.artifactRunId)
+      seen.add(m.artifactRunId)
+      return first || Boolean(m.content) || m.attachments.length > 0
+    })
+    const opened = new Set<string>()
+    const items: MessageItem[] = shown.map(({ message: m, senderName }) => ({
       id: m.id,
       direction: m.direction,
       senderType: m.senderType,
@@ -260,7 +270,10 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       subject: m.email?.subject ?? null,
       explainable: Boolean(m.aiTraceId),
       translation: m.translation,
-      artifact: m.artifactRunId ? (cards.get(m.artifactRunId) ?? null) : null,
+      artifact:
+        m.artifactRunId && !opened.has(m.artifactRunId) && opened.add(m.artifactRunId)
+          ? (cards.get(m.artifactRunId) ?? null)
+          : null,
       status: m.status,
       isPrivate: m.isPrivate,
       forAi: m.forAi,

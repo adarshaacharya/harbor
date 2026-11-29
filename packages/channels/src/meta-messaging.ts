@@ -7,6 +7,7 @@ import {
   type InboundComment,
   type InboundEvent,
   metaAccountBroken,
+  type OutboundChoices,
   type OutboundMedia,
   type OutboundText,
 } from './types.ts'
@@ -35,6 +36,8 @@ const messagingEvent = z.object({
       mid: z.string(),
       text: z.string().optional(),
       is_echo: z.boolean().optional(),
+      /** A quick reply they tapped (an artifact step): its payload is our choice id. */
+      quick_reply: z.object({ payload: z.string() }).optional(),
       attachments: z.array(attachment).optional(),
       /** Instagram: a reply to the shop's story says which one. */
       reply_to: z
@@ -231,6 +234,7 @@ export function createMetaMessagingAdapter(
                       ? fileType[file.type as keyof typeof fileType]
                       : 'text',
               text: e.message.text ?? '',
+              ...(e.message.quick_reply && { replyId: e.message.quick_reply.payload }),
               ...(sticker && LIKE_STICKERS.has(sticker) && { emoji: '👍' }),
               // The CDN link expires, so the worker downloads it right away.
               media: (shared ?? file)?.payload?.url ? { id: (shared ?? file)?.payload?.url as string } : undefined,
@@ -334,6 +338,15 @@ export function createMetaMessagingAdapter(
     },
 
     sendText: ({ accountId, to, text }: OutboundText) => send(accountId, to, { text }),
+
+    // Quick replies under the message: up to 13, each 20 characters; the tap comes back with its payload.
+    sendChoices: ({ accountId, to, text, choices }: OutboundChoices) =>
+      send(accountId, to, {
+        text: text.slice(0, 1000),
+        quick_replies: choices
+          .slice(0, 13)
+          .map((c) => ({ content_type: 'text', title: c.label.slice(0, 20), payload: c.id.slice(0, 1000) })),
+      }),
 
     async sendMedia({ accountId, to, type, file, path, caption }: OutboundMedia) {
       const kind = type === 'document' ? 'file' : type

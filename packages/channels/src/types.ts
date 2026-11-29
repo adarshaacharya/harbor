@@ -57,6 +57,8 @@ export type InboundMessage = {
   emoji?: string
   /** A reaction (type 'reaction') to the message with this id on the channel. */
   reactionTo?: string
+  /** The id of the reply button, list row or quick reply they tapped (`text` holds its words). */
+  replyId?: string
 }
 
 export type StatusUpdate = {
@@ -127,6 +129,15 @@ export type OutboundCards = {
   cards: ProductCard[]
 }
 
+/** A question with choices to tap (an artifact step): reply buttons, a list or quick replies, as the channel has. */
+export type OutboundChoices = {
+  accountId: string
+  to: string
+  text: string
+  /** `id` comes back as the tap's `replyId`. */
+  choices: { id: string; label: string }[]
+}
+
 export type OutboundTemplate = {
   accountId: string
   to: string
@@ -161,6 +172,8 @@ export interface ChannelAdapter {
    * public photo link): the caller sends the photos and text instead.
    */
   sendCards?(message: OutboundCards): Promise<{ externalId: string } | null>
+  /** A question with choices to tap; channels without it get the choices written out to reply with. */
+  sendChoices?(message: OutboundChoices): Promise<{ externalId: string }>
   /** Pre-approved messages, the only kind allowed once the 24-hour window has closed. */
   sendTemplate?(message: OutboundTemplate): Promise<{ externalId: string }>
   /** The customer's display name, for channels whose webhooks do not include it. */

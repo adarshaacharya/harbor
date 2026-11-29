@@ -2,7 +2,9 @@ import {
   AI_NOTICE_NOTE,
   ASKS_FOR_PERSON_FROM,
   aiNoticeLine,
+  artifactStepMessage,
   chatHistory,
+  choicesAsText,
   decideOnMessage,
   generateReply,
   goingInCircles,
@@ -19,6 +21,7 @@ import {
   aiLimitCached,
   aiOn,
   and,
+  artifactCards,
   chatOverLimit,
   contactIdentities,
   conversations,
@@ -372,12 +375,23 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
   try {
     const target = { accountId: row.inbox.externalAccountId, to: identity.externalId }
     // The customer gets short links that count opens; the team keeps seeing the links as written.
-    const content = await trackLinks(db, {
+    let content = await trackLinks(db, {
       id: messageId,
       conversationId: row.conversation.id,
       contactId: row.conversation.contactId,
       text: row.message.content,
     })
+    // An artifact on a channel that can't draw its card: this message is its next step, the choices to tap as
+    // buttons, a list or quick replies, or written out to reply with (email).
+    let choices: { id: string; label: string }[] | null = null
+    const runId = row.message.artifactRunId
+    const card = runId && row.inbox.channel !== 'widget' ? (await artifactCards(db, [runId])).get(runId) : undefined
+    if (card) {
+      const step = artifactStepMessage(card, content)
+      content = step.text
+      choices = step.choices
+      if (choices && !adapter.sendChoices) content = `${content}\n\n${choicesAsText(choices)}`
+    }
     if (adapter.sendEmail) {
       const thread = await emailThread(db, row.conversation.id, messageId)
       const files = await Promise.all(
@@ -402,6 +416,12 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
       const send = adapter.sendTemplate
       if (!send) throw new Error(`${row.inbox.channel} does not support templates`)
       await part(() => send({ ...target, ...template }))
+      return finish()
+    }
+    const sendChoices = adapter.sendChoices
+    if (choices && sendChoices) {
+      const asked = choices
+      await part(() => sendChoices({ ...target, text: content, choices: asked }))
       return finish()
     }
     const { attachments } = row.message
