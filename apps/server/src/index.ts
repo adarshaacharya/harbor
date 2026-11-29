@@ -44,6 +44,7 @@ import { invoiceRoutes } from './routes/invoice.ts'
 import { knowledgeRoutes } from './routes/knowledge.ts'
 import { labelRoutes } from './routes/labels.ts'
 import { learningRoutes } from './routes/learning.ts'
+import { libraryRoutes } from './routes/library.ts'
 import { linkRoutes } from './routes/links.ts'
 import { apiTokenRoutes, mcpEndpoint } from './routes/mcp.ts'
 import { meRoutes } from './routes/me.ts'
@@ -246,6 +247,7 @@ app.route('/api/ai-day', aiDayRoutes({ db }))
 app.route('/api/today', todayRoutes({ db }))
 app.route('/api/bookings', bookingRoutes({ db }))
 app.route('/api/agents', agentRoutes({ db }))
+app.route('/api/library', libraryRoutes())
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))

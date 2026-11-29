@@ -113,6 +113,7 @@ export { explainTrace } from './inspect.ts'
 export { type JobQueue, setJobQueue } from './job-queue.ts'
 export { joinedReply, joinRunningReply, oneReplyAtATime, replyRunning, whileReplying } from './join-reply.ts'
 export { tryLearning } from './learning-trial.ts'
+export { addFromLibrary, agentTestsPass, listLibrary } from './library/index.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { generateReply, type ReplyInput } from './reply.ts'
 

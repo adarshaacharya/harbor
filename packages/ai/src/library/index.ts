@@ -1,0 +1,224 @@
+import { agents, createAgent, getDb, getWorkspace, isNotNull, playbooks, routines, sql, testChats } from '@omni/db'
+import {
+  CUSTOMER_TOOL_GROUPS,
+  countryPack,
+  LIBRARY_NEEDS,
+  type LibraryAdded,
+  type LibraryItem,
+  type LibraryNeed,
+  MAX_TEST_CHATS,
+  type PackSkill,
+} from '@omni/shared'
+import { addRoutineFromTemplate } from '../routines/run.ts'
+import { findTemplate } from '../routines/templates.ts'
+import { LIBRARY_AGENTS, LIBRARY_ROUTINES, type LibraryTest, PACK_SKILLS, type PackSkillShown } from './catalogue.ts'
+
+export { LIBRARY_AGENTS, LIBRARY_ROUTINES, PACK_SKILLS } from './catalogue.ts'
+
+type PackEntry = PackSkillShown & { skill: PackSkill; usualIn: string | null }
+
+/** The country pack skills usual where the shop is, as Library entries; "Everywhere" ones carry no place. */
+function packSkills(country: string | null): PackEntry[] {
+  const pack = countryPack(country)
+  const place = pack.places.at(-1)
+  return pack.skills.flatMap((skill) => {
+    const shown = PACK_SKILLS[skill.name]
+    if (!shown) return []
+    // Global skills are usual everywhere; the rest say where they come from.
+    const global = countryPack(null).skills.some((s) => s.name === skill.name)
+    return [{ ...shown, skill, usualIn: global ? null : (place ?? null) }]
+  })
+}
+
+/** "1. Ask…\n2. Check…" or plain sentences, as one step a line. */
+const stepsOf = (text: string) =>
+  text
+    .split(/\n+|(?<=[.!?])\s+(?=[A-Z])/)
+    .map((line) => line.replace(/^\s*(\d+[.)]|-)\s*/, '').trim())
+    .filter(Boolean)
+
+/** Which needs the shop meets now: a channel connected, a courier, a way to get paid, a service to book. */
+async function needsMet(): Promise<Record<LibraryNeed, boolean>> {
+  const { rows } = await getDb().execute<Record<LibraryNeed, boolean>>(sql`select
+    exists (select 1 from inboxes where channel = 'whatsapp' and config->>'disconnectedAt' is null) as whatsapp,
+    exists (select 1 from inboxes where channel = 'instagram' and config->>'disconnectedAt' is null) as instagram,
+    exists (select 1 from courier_accounts where enabled) as courier,
+    exists (select 1 from payment_methods where enabled)
+      or exists (select 1 from payment_providers where enabled) as payment,
+    exists (select 1 from products where duration_minutes is not null and active) as services`)
+  return rows[0] ?? { whatsapp: false, instagram: false, courier: false, payment: false, services: false }
+}
+
+const needsOf = (list: LibraryNeed[] | undefined, met: Record<LibraryNeed, boolean>) =>
+  (list ?? []).map((need) => ({ need, ...LIBRARY_NEEDS[need], met: met[need] }))
+
+/** What the shop already added from the Library, by kind and entry key: the agent's key, the skill's or routine's id. */
+async function addedIds() {
+  const db = getDb()
+  const [agentRows, skillRows, routineRows] = await Promise.all([
+    db.select({ key: agents.key, template: agents.templateKey }).from(agents).where(isNotNull(agents.templateKey)),
+    db
+      .select({ id: playbooks.id, template: playbooks.templateKey })
+      .from(playbooks)
+      .where(isNotNull(playbooks.templateKey)),
+    db
+      .select({ id: routines.id, template: routines.templateKey })
+      .from(routines)
+      .where(isNotNull(routines.templateKey)),
+  ])
+  const ids = new Map<string, string>()
+  for (const r of agentRows) if (r.template) ids.set(`agent:${r.template}`, r.key)
+  for (const r of skillRows) if (r.template) ids.set(`skill:${r.template}`, r.id)
+  for (const r of routineRows) if (r.template) ids.set(`routine:${r.template}`, r.id)
+  return ids
+}
+
+/** Every Library entry for the current shop: its agents, the skills usual where it is, and routines. */
+export async function listLibrary(): Promise<LibraryItem[]> {
+  const db = getDb()
+  const [{ country }, met, ids] = await Promise.all([getWorkspace(db), needsMet(), addedIds()])
+  const added = (entry: string) => {
+    const id = ids.get(entry)
+    return id ? { id } : null
+  }
+  const agentItems: LibraryItem[] = LIBRARY_AGENTS.map((a) => ({
+    key: a.key,
+    kind: 'agent',
+    section: a.section,
+    icon: a.icon,
+    name: a.name,
+    does: a.job,
+    example: a.example,
+    steps: stepsOf(a.instructions),
+    uses: CUSTOMER_TOOL_GROUPS.filter((g) => a.toolGroups.includes(g.id)).map((g) => ({
+      label: g.label,
+      changes: g.changes,
+    })),
+    needs: needsOf(a.needs, met),
+    tests: a.tests.length,
+    usualIn: null,
+    added: added(`agent:${a.key}`),
+  }))
+  const skillItems: LibraryItem[] = packSkills(country).map((s) => ({
+    key: s.key,
+    kind: 'skill',
+    section: s.section,
+    icon: s.icon,
+    name: s.skill.name,
+    does: s.skill.trigger,
+    example: s.example,
+    steps: stepsOf(s.skill.instructions),
+    uses: [],
+    needs: needsOf(s.needs, met),
+    tests: s.tests.length,
+    usualIn: s.usualIn,
+    added: added(`skill:${s.key}`),
+  }))
+  const routineItems: LibraryItem[] = LIBRARY_ROUTINES.flatMap((r) => {
+    const template = findTemplate(r.key)
+    if (!template) return []
+    return [
+      {
+        key: r.key,
+        kind: 'routine' as const,
+        section: r.section,
+        icon: r.icon,
+        name: template.name,
+        does: r.does,
+        example: r.example,
+        steps: stepsOf(template.instructions),
+        uses: [
+          template.followUp
+            ? { label: 'Messages customers', changes: true }
+            : { label: 'Reports to you', changes: false },
+        ],
+        needs: needsOf(r.needs, met),
+        tests: 0,
+        usualIn: null,
+        added: added(`routine:${r.key}`),
+      },
+    ]
+  })
+  return [...agentItems, ...skillItems, ...routineItems]
+}
+
+/** Saves an entry's test chats for the agent that answers them (null: the Sales agent), within the shop's cap. */
+async function addTests(tests: LibraryTest[], agentKey: string | null) {
+  const db = getDb()
+  const [{ n = 0 } = {}] = await db.select({ n: sql<number>`count(*)::int` }).from(testChats)
+  const kept = tests.slice(0, Math.max(0, MAX_TEST_CHATS - n))
+  if (kept.length)
+    await db.insert(testChats).values(
+      kept.map((t) => ({
+        name: t.customer.slice(0, 80),
+        chat: [{ role: 'user' as const, content: t.customer }],
+        expect: t.expect,
+        agentKey,
+        persona: t.persona ?? null,
+      })),
+    )
+  return kept.length
+}
+
+/**
+ * Adds a Library entry to the shop, once: an agent as a draft with its tests (it goes live only when they pass), a
+ * skill for the Sales agent with its tests, a routine as from the Routines page. Adding one already there returns it.
+ * Null when there is no such entry for this shop.
+ */
+export async function addFromLibrary(key: string, userId: string): Promise<LibraryAdded | null> {
+  const db = getDb()
+  const ids = await addedIds()
+
+  const agent = LIBRARY_AGENTS.find((a) => a.key === key)
+  if (agent) {
+    const id = ids.get(`agent:${key}`)
+    if (id) return { kind: 'agent', id, tests: 0 }
+    const row = await createAgent(db, {
+      name: agent.name,
+      icon: agent.icon,
+      templateKey: agent.key,
+      job: agent.job,
+      topics: agent.topics,
+      instructions: agent.instructions,
+      neverRules: agent.neverRules,
+      kind: 'customer',
+      toolGroups: agent.toolGroups,
+    })
+    return { kind: 'agent', id: row.key, tests: await addTests(agent.tests, row.key) }
+  }
+
+  const skill = packSkills((await getWorkspace(db)).country).find((s) => s.key === key)
+  if (skill) {
+    const id = ids.get(`skill:${key}`)
+    if (id) return { kind: 'skill', id, tests: 0 }
+    const [row] = await db
+      .insert(playbooks)
+      .values({ ...skill.skill, templateKey: skill.key, agents: ['sales'], enabled: true })
+      .returning({ id: playbooks.id })
+    if (!row) throw new Error('skill insert failed')
+    return { kind: 'skill', id: row.id, tests: await addTests(skill.tests, null) }
+  }
+
+  const routine = LIBRARY_ROUTINES.find((r) => r.key === key)
+  const template = routine && findTemplate(routine.key)
+  if (template) {
+    const id = ids.get(`routine:${key}`)
+    if (id) return { kind: 'routine', id, tests: 0 }
+    const row = await addRoutineFromTemplate(template, { createdByUserId: userId })
+    return { kind: 'routine', id: row.id, tests: 0 }
+  }
+  return null
+}
+
+/** Whether an agent's tests all passed on their latest run; true when it has none. Going live waits for this. */
+export async function agentTestsPass(agentKey: string) {
+  const { rows } = await getDb().execute<{ tests: number; passed: number }>(sql`
+    select count(*)::int as tests, count(*) filter (where latest.passed)::int as passed
+    from test_chats t
+    left join lateral (
+      select r.passed from test_chat_runs r where r.test_id = t.id order by r.created_at desc limit 1
+    ) latest on true
+    where t.agent_key = ${agentKey}`)
+  const r = rows[0] ?? { tests: 0, passed: 0 }
+  return r.passed === r.tests
+}

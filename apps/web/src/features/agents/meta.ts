@@ -20,9 +20,9 @@ export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; whe
 export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'memory'] as const
 export type AgentTab = (typeof AGENT_TABS)[number]
 
-/** The Agents page: the agents, and the library they share. */
-export const LIBRARY_TABS = ['agents', 'skills', 'knowledge'] as const
-export type LibraryTab = (typeof LIBRARY_TABS)[number]
+/** The Agents page: the agents, the Library to add more from, and the skills and knowledge they share. */
+export const AGENTS_PAGE_TABS = ['agents', 'library', 'skills', 'knowledge'] as const
+export type AgentsPageTab = (typeof AGENTS_PAGE_TABS)[number]
 
 /** The letter on an agent's avatar. */
 export const initialOf = (name: string) => name.trim().charAt(0).toUpperCase() || 'A'

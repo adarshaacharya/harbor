@@ -5597,85 +5597,60 @@ const customerToolGroup = z.enum(CUSTOMER_TOOL_GROUPS.map((g) => g.id) as [Custo
 /** A new customer agent starts able to look, not to change anything. */
 export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'order-lookup']
 
+// --- Library ---------------------------------------------------------------------------------------------------
+
 /**
- * Ready-made customer agents (Bik's and Manifest's agent library): each is added as an ordinary draft the owner can
- * change, so these words are only a starting point. Money still asks first whatever they say.
+ * The Library: ready-made agents, skills and routines a shop adds in one click (BIK's agent catalogue, self-serve).
+ * The entries themselves live in @omni/ai; this is how the app sees them.
  */
-export const AGENT_TEMPLATES = [
-  {
-    id: 'order-tracking',
-    icon: 'truck',
-    name: 'Order tracking',
-    job: 'Tells customers where their order is',
-    topics: 'Where an order is, when it arrives, tracking and couriers',
-    instructions:
-      'Find the order first. Give where it is now and when it should arrive, with the tracking link if there is one. If it is late, say sorry once and say what happens next; if it is very late or lost, hand over.',
-    toolGroups: ['order-lookup'],
-  },
-  {
-    id: 'returns',
-    icon: 'undo',
-    name: 'Returns',
-    job: 'Handles returns and exchanges',
-    topics: 'Returns, exchanges, a wrong size or colour, a damaged or wrong item',
-    instructions:
-      'Find the order and check it can still be returned. Offer an exchange or another size first. Ask for a photo when the item is damaged or wrong. Never promise a refund date.',
-    toolGroups: ['order-lookup', 'returns', 'products'],
-  },
-  {
-    id: 'size-guide',
-    icon: 'ruler',
-    name: 'Size guide',
-    job: 'Helps customers pick the right size',
-    topics: 'Which size to buy, measurements, fit and size charts',
-    instructions:
-      'Ask their usual size or measurements (chest, waist, height) if you don’t know them. Answer from the size chart in the knowledge and the product details; if unsure between two sizes, say which runs bigger. Remember their size.',
-    toolGroups: ['products'],
-  },
-  {
-    id: 'product-finder',
-    icon: 'compass',
-    name: 'Product finder',
-    job: 'Finds the right product for what a customer wants',
-    topics: 'Looking for a product by occasion, style, colour or budget, and comparing products',
-    instructions:
-      'Ask at most two questions (occasion, budget, colour) before suggesting. Show two or three options that are in stock with their photos, and say in one line why each fits.',
-    toolGroups: ['products'],
-  },
-  {
-    id: 'bookings',
-    icon: 'calendar',
-    name: 'Bookings',
-    job: 'Books, moves and cancels appointments',
-    topics: 'Booking a time, moving or cancelling an appointment, and what times are free',
-    instructions:
-      'Ask the booking questions the service has before booking. Offer two or three free times close to what they asked. Confirm the day, time and service back in one line.',
-    toolGroups: ['bookings', 'products'],
-  },
-  {
-    // Fcomation's phone-shop pack.
-    id: 'phone-advisor',
-    icon: 'smartphone',
-    name: 'Phone advisor',
-    job: 'Helps customers choose phones and gadgets',
-    topics: 'Phone and gadget models, specs, used or new condition, battery, warranty, comparing models, trade-ins',
-    instructions:
-      'Give specs, condition and battery health only as the product details and knowledge say; never guess them. Say plainly whether a phone is new or used and what its warranty is. To compare, show two or three in stock side by side in a few words each. For a trade-in, ask the model, storage, condition and a photo, then hand over for a price. Never promise unlocking or repairs.',
-    toolGroups: ['products'],
-  },
-] as const satisfies {
-  id: string
+export const LIBRARY_KINDS = ['agent', 'skill', 'routine'] as const
+export type LibraryKind = (typeof LIBRARY_KINDS)[number]
+
+export const LIBRARY_SECTIONS = [
+  { id: 'selling', label: 'Selling' },
+  { id: 'support', label: 'Support' },
+  { id: 'after-sale', label: 'After the sale' },
+  { id: 'marketing', label: 'Marketing' },
+  { id: 'back-office', label: 'Back office' },
+] as const
+export type LibrarySection = (typeof LIBRARY_SECTIONS)[number]['id']
+
+/** What an entry needs from the shop before it can do its job, checked against the shop's own setup. */
+export const LIBRARY_NEEDS = {
+  whatsapp: { label: 'WhatsApp connected', link: '/settings/channels' },
+  instagram: { label: 'Instagram connected', link: '/settings/channels' },
+  courier: { label: 'A courier connected', link: '/settings/connectors' },
+  payment: { label: 'A way to get paid', link: '/settings/payments' },
+  services: { label: 'Services to book', link: '/products' },
+} as const
+export type LibraryNeed = keyof typeof LIBRARY_NEEDS
+
+/** One Library entry as the app shows it, with whether the shop has it and what it still needs. */
+export type LibraryItem = {
+  key: string
+  kind: LibraryKind
+  section: LibrarySection
   icon: AgentIcon
   name: string
-  job: string
-  topics: string
-  instructions: string
-  toolGroups: readonly CustomerToolGroup[]
-}[]
-export type AgentTemplate = (typeof AGENT_TEMPLATES)[number]
-export const agentFromTemplateBody = z.object({
-  template: z.enum(AGENT_TEMPLATES.map((t) => t.id) as [AgentTemplate['id'], ...AgentTemplate['id'][]]),
-})
+  /** One line on what it does. */
+  does: string
+  /** A message or moment it handles, e.g. “Where is my parcel?”. */
+  example: string
+  /** Its instructions, one step a line. */
+  steps: string[]
+  /** What it can do: for an agent, its tool groups; for a routine, whether it messages customers. */
+  uses: { label: string; changes: boolean }[]
+  needs: { need: LibraryNeed; label: string; link: string; met: boolean }[]
+  /** Test chats it comes with. */
+  tests: number
+  /** Shown for skills that are usual where the shop is, e.g. "Nepal". */
+  usualIn: string | null
+  /** The shop's copy once added: the agent's key, the skill's or the routine's id. */
+  added: { id: string } | null
+}
+
+/** What adding an entry made: the agent's key, the skill's or the routine's id, and the tests it brought. */
+export type LibraryAdded = { kind: LibraryKind; id: string; tests: number }
 
 /** Who the shop buys from, as the owner fills it in: only the name is needed. */
 export const supplierBody = z.object({

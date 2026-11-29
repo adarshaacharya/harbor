@@ -978,6 +978,8 @@ export const agents = pgTable(
     name: text('name').notNull(),
     /** Its line icon (AGENT_ICONS), so agents are told apart by what they do. */
     icon: text('icon').$type<AgentIcon>().notNull().default('bot'),
+    /** The Library entry it was added from, so the Library knows it is in the shop. */
+    templateKey: text('template_key'),
     /** One line on what it does, shown under its name. */
     job: text('job').notNull().default(''),
     /** customer: talks to customers, only safe tools. owner: works for the shop's team. */
@@ -1382,6 +1384,8 @@ export const playbooks = pgTable('playbooks', {
   checks: jsonb('checks').$type<SkillCheck[]>().notNull().default([]),
   /** When it stops applying (the start of the day after the owner's "until" day, in the shop's timezone); null for always. */
   endsAt: timestamp('ends_at', { withTimezone: true }),
+  /** The Library entry it was added from, so the Library knows it is in the shop. */
+  templateKey: text('template_key'),
   ...timestamps,
 })
 

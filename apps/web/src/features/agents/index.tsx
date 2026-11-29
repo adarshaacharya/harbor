@@ -9,11 +9,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsKnowledge } from '@/features/settings/knowledge'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useAbility } from '@/hooks/use-ability'
-import { agentsOverviewQuery, agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
+import { agentsOverviewQuery, agentsQuery, knowledgeQuery, libraryQuery, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
-import { LibraryButton } from './library'
-import type { LibraryTab } from './meta'
+import { LibraryTab } from './library'
+import type { AgentsPageTab } from './meta'
 import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
 import { BuiltIn } from './wakes-on'
@@ -27,9 +27,11 @@ export function AgentsPage() {
   const { data: agents = [] } = useQuery(agentsQuery)
   const { data: playbooks = [] } = useQuery(playbooksQuery)
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
+  const { data: library = [] } = useQuery(libraryQuery)
   const canEdit = useAbility().can('update', 'Workspace')
-  const tabs: { id: LibraryTab; label: string; count?: number }[] = [
+  const tabs: { id: AgentsPageTab; label: string; count?: number }[] = [
     { id: 'agents', label: 'Agents', count: agents.length },
+    { id: 'library', label: 'Library', count: library.length },
     { id: 'skills', label: 'Skills', count: playbooks.length },
     { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
   ]
@@ -42,7 +44,6 @@ export function AgentsPage() {
           canEdit && (
             <>
               <SuggestSetupButton />
-              <LibraryButton />
               <NewAgentButton />
             </>
           )
@@ -73,6 +74,7 @@ export function AgentsPage() {
           <AgentList />
         </>
       )}
+      {tab === 'library' && <LibraryTab />}
       {tab === 'skills' && (
         <div className="max-w-5xl px-4 pt-5 pb-12 md:px-6">
           <SettingsPlaybooks openSkill={skill} />

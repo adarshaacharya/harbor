@@ -3,6 +3,7 @@ import {
   addRoutineFromTemplate,
   agentNote,
   agentPrompt,
+  agentTestsPass,
   findTemplate,
   listAppChats,
   proposeSetup,
@@ -29,7 +30,6 @@ import {
   sql,
 } from '@omni/db'
 import {
-  AGENT_TEMPLATES,
   type AgentActivityItem,
   type AgentActivityPage,
   type AgentId,
@@ -37,7 +37,6 @@ import {
   type AgentsOverview,
   type AiActivityKind,
   agentActivityParams,
-  agentFromTemplateBody,
   agentMemoryBody,
   applySetupBody,
   CHANNELS,
@@ -482,15 +481,6 @@ export function agentRoutes({ db }: { db: Db }) {
     return c.json({ id: row.key }, 201)
   })
 
-  // A ready-made customer agent from the library, added as a draft the owner can change.
-  app.post('/library', can('update', 'Workspace'), zValidator('json', agentFromTemplateBody), async (c) => {
-    const template = AGENT_TEMPLATES.find((t) => t.id === c.req.valid('json').template)
-    if (!template) return c.notFound()
-    const { id: _, toolGroups, ...words } = template
-    const row = await createAgent(db, { ...words, kind: 'customer', toolGroups: [...toolGroups] })
-    return c.json({ id: row.key }, 201)
-  })
-
   // Removes an agent the owner made; its jobs go back to the operations agent.
   app.delete('/:id', can('update', 'Workspace'), async (c) => {
     const id = c.req.param('id')
@@ -510,6 +500,9 @@ export function agentRoutes({ db }: { db: Db }) {
       c.req.valid('json')
     // Topics, going live and tool groups belong to the customer agents the owner made.
     const customer = row.kind === 'customer' && !row.builtIn
+    // A draft goes live only once each of its tests passed on its latest run.
+    if (customer && status === 'live' && row.status !== 'live' && !(await agentTestsPass(id)))
+      return c.json({ error: 'Its tests must pass before it goes live' }, 409)
     await saveAgent(db, id, {
       // Built-in agents keep their names.
       ...(row.builtIn ? {} : { ...(name ? { name } : {}), ...(job !== undefined ? { job } : {}) }),

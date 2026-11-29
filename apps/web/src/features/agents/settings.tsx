@@ -192,8 +192,11 @@ function GoLiveSummary({
   const groups = CUSTOMER_TOOL_GROUPS.filter((g) => agent.toolGroups.includes(g.id))
   const looks = groups.filter((g) => !g.changes).map((g) => g.label)
   const acts = groups.filter((g) => g.changes).map((g) => g.label)
-  const ran = (tests ?? []).filter((t) => t.last)
+  const all = tests ?? []
+  const ran = all.filter((t) => t.last)
   const passed = ran.filter((t) => t.last?.passed).length
+  // It goes live only once every test passed on its latest run (checked again when saving).
+  const ready = tests !== undefined && passed === all.length
   const column = (title: string, tone: string, items: string[], empty: string) => (
     <div className="flex flex-col gap-1.5 rounded-xl border p-3">
       <span className={cn('font-semibold', tone)}>{title}</span>
@@ -217,22 +220,24 @@ function GoLiveSummary({
       </div>
       {acts.length > 0 && <p className="text-xs text-muted-foreground">Anything with money still asks you first.</p>}
       <p className="rounded-lg border px-3 py-2">
-        {ran.length ? (
+        {!all.length ? (
+          <span className="text-muted-foreground">No tests yet.</span>
+        ) : ran.length < all.length ? (
+          <span className="text-muted-foreground">Run its tests first. It goes live once they pass.</span>
+        ) : (
           <>
             <strong>
-              Tests: {passed} of {ran.length} passed
+              Tests: {passed} of {all.length} passed
             </strong>
-            {passed < ran.length && <span className="text-muted-foreground"> · check the failed ones first</span>}
+            {passed < all.length && <span className="text-muted-foreground"> · fix the failed ones first</span>}
           </>
-        ) : (
-          <span className="text-muted-foreground">Its tests haven’t been run. Run them from the builder first.</span>
         )}
       </p>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Keep as draft
         </Button>
-        <Button disabled={saving} onClick={onGoLive}>
+        <Button disabled={saving || !ready} onClick={onGoLive}>
           Go live
         </Button>
       </DialogFooter>

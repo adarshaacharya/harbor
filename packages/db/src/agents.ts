@@ -108,10 +108,13 @@ export async function createAgent(
     name: string
     /** What the Library added it as; one the owner made gets the robot. */
     icon?: AgentIcon
+    /** The Library entry it comes from. */
+    templateKey?: string
     job: string
     instructions: string
     kind: 'customer' | 'owner'
     topics: string
+    neverRules?: string[]
     /** A customer agent's tool groups; a new one starts able to look things up. */
     toolGroups?: CustomerToolGroup[]
   },

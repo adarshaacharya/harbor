@@ -5,7 +5,6 @@ import type {
   AgentId,
   AgentSummary,
   AgentsOverview,
-  AgentTemplate,
   AiChecksBody,
   AiDay,
   AiDayRun,
@@ -107,6 +106,8 @@ import type {
   Learning,
   LearningTrial,
   LedgerItem,
+  LibraryAdded,
+  LibraryItem,
   MarketBrief,
   MarketDismissReason,
   MarketIdea,
@@ -1966,9 +1967,14 @@ export const correctReply = (messageId: string, text: string) =>
     body: JSON.stringify({ text }),
   })
 
-/** Adds a ready-made customer agent from the library, as a draft. */
-export const addAgentFromLibrary = (template: AgentTemplate['id']) =>
-  request<{ id: string }>('/agents/library', { method: 'POST', body: JSON.stringify({ template }) })
+/** The Library: ready-made agents, skills and routines, with what the shop has added and still needs. */
+export const libraryQuery = queryOptions({
+  queryKey: ['library'],
+  queryFn: () => request<LibraryItem[]>('/library'),
+})
+/** Adds a Library entry: an agent as a draft with its tests, a skill or a routine. */
+export const addFromLibrary = (key: string) =>
+  request<LibraryAdded>(`/library/${encodeURIComponent(key)}`, { method: 'POST' })
 
 /** Who the shop buys from. */
 export const suppliersQuery = queryOptions({

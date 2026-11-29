@@ -29,6 +29,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { agentsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -67,7 +68,39 @@ export function AgentIcon({ name, className }: { name: AgentIconName; className?
   return <Icon aria-hidden className={className} />
 }
 
-const SIZES = { sm: 'size-5 rounded-[5px]', md: 'size-6 rounded-[6px]', lg: 'size-8 rounded-[8px]' }
+const SIZES = {
+  sm: 'size-5 rounded-[5px]',
+  md: 'size-6 rounded-[6px]',
+  lg: 'size-8 rounded-[8px]',
+  xl: 'size-10 rounded-[10px]',
+}
+
+/** A line icon in a quiet square: an agent's mark, or a Library entry's. */
+export function IconTile({
+  icon,
+  size = 'md',
+  className,
+  children,
+}: {
+  icon: AgentIconName
+  size?: keyof typeof SIZES
+  className?: string
+  children?: ReactNode
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'relative flex shrink-0 items-center justify-center bg-muted text-foreground ring-1 ring-border ring-inset [&>svg]:size-[58%]',
+        SIZES[size],
+        className,
+      )}
+    >
+      <AgentIcon name={icon} />
+      {children}
+    </span>
+  )
+}
 
 /**
  * An agent's mark: its line icon in a quiet square, the same in chat, on Tasks and on its own page. `working` adds a
@@ -88,23 +121,14 @@ export function AgentAvatar({
   className?: string
 }) {
   const { data: agents } = useQuery({ ...agentsQuery, enabled: !icon })
-  const name = icon ?? agents?.find((a) => a.id === agentKey)?.icon ?? 'bot'
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'relative flex shrink-0 items-center justify-center bg-muted text-foreground ring-1 ring-border ring-inset [&>svg]:size-[58%]',
-        SIZES[size],
-        className,
-      )}
-    >
-      <AgentIcon name={name} />
+    <IconTile icon={icon ?? agents?.find((a) => a.id === agentKey)?.icon ?? 'bot'} size={size} className={className}>
       {working && (
         <span className="absolute -end-0.5 -top-0.5 flex size-2">
           <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
           <span className="relative size-2 rounded-full bg-success ring-2 ring-background" />
         </span>
       )}
-    </span>
+    </IconTile>
   )
 }
