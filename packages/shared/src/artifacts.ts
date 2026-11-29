@@ -208,3 +208,46 @@ export type ArtifactCard = {
   /** Its last line once done. */
   done: string | null
 }
+
+/** About a draft: the words it came from, which lines each step came from, and the AI's one question on a gap. */
+export type ArtifactDraftNotes = {
+  lines: string[]
+  /** The owner's answers to the AI's questions so far, used again on a redraft. */
+  answers: string[]
+  sources: { step: string; lines: number[] }[]
+  question: { text: string; choices: string[] } | null
+}
+
+/** An artifact as the owner's screens show it. */
+export type ArtifactItem = {
+  id: string
+  key: string
+  name: string
+  /** The skill it was made from, if any. */
+  skill: { id: string; name: string; version: number | null } | null
+  definition: ArtifactDefinition | null
+  draft: ArtifactDefinition | null
+  draftNotes: ArtifactDraftNotes | null
+  version: number
+  enabled: boolean
+  approvedBy: string | null
+  approvedAt: string | null
+  /** The last 7 days: chats it opened in, how many finished, and taps on the finished ones. */
+  stats: { opened: number; finished: number; taps: number | null }
+}
+
+/** Saving a hand edit: the JSON as the owner wrote it. */
+export const saveArtifactDraftBody = z.object({ definition: artifactDefinition })
+
+/** A new artifact: from a Library template, a skill, or one line saying what it should do. */
+export const createArtifactBody = z.union([
+  z.object({ template: z.string().min(1).max(60) }),
+  z.object({ playbookId: z.uuid() }),
+  z.object({ words: z.string().trim().min(10).max(1000) }),
+])
+
+/** Drafting again: with a change the owner asked for, or the answer to the AI's question. */
+export const redraftArtifactBody = z.object({
+  change: z.string().trim().min(3).max(300).optional(),
+  answer: z.string().trim().min(1).max(200).optional(),
+})

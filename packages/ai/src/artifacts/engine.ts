@@ -141,7 +141,7 @@ async function runStep(runId: string, stepId: string, answer?: string): Promise<
     const ago =
       days === null ? 'Not sent yet' : days === 0 ? 'Sent today' : `Sent ${days} ${days === 1 ? 'day' : 'days'} ago`
     const text =
-      'sent_within_days' in rule
+      'sent_within_days' in rule && days !== null
         ? `${ago} · ${pass ? 'inside' : 'outside'} the ${rule.sent_within_days}-day window`
         : ago
     await setCardStep(
@@ -191,7 +191,14 @@ async function act(run: Run, step: Extract<ArtifactStep, { do: string }>): Promi
   const fitsRules = step.window ? run.answers[step.window] === 'pass' : true
   const verb =
     wantChoice.wants === 'exchange' ? 'Exchange' : wantChoice.wants === 'replace' ? 'Replacement' : 'Money back'
-  if (run.test) return { text: `${verb} would be booked (a preview: nothing is booked)`, ok: true }
+  if (run.test) {
+    // A preview books nothing, but says what a real run would: the same checks a booking makes first.
+    const order = await orderOf(run)
+    if (order.daysSinceShipped === null) return { text: 'Can’t book: this order hasn’t been sent yet', ok: false }
+    if (!order.lines.some((l) => l.key === item && l.returnable > 0))
+      return { text: 'Can’t book: that item can’t be returned any more', ok: false }
+    return { text: `${verb} would be booked (a preview: nothing is booked)`, ok: true }
+  }
   if (!run.conversationId || !run.contactId || !run.orderNumber)
     throw new ArtifactProblem('It needs a chat and an order')
   let started: Awaited<ReturnType<typeof startReturn>>

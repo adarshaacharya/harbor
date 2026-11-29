@@ -22,6 +22,7 @@ import type {
   ApprovalStatus,
   ArtifactCardStep,
   ArtifactDefinition,
+  ArtifactDraftNotes,
   AskRisk,
   AskSource,
   AskUndo,
@@ -3071,6 +3072,9 @@ export const artifacts = pgTable(
     definition: jsonb('definition').$type<ArtifactDefinition>(),
     /** A new version waiting for the owner's approval (drafted by the AI or edited by hand). */
     draft: jsonb('draft').$type<ArtifactDefinition>(),
+    /** About the draft: the words it was made from (numbered lines), which lines each step came from, and the one
+     * question the AI asked when the words left a gap. */
+    draftNotes: jsonb('draft_notes').$type<ArtifactDraftNotes>(),
     /** How many times a version was approved; the one in use is this number. */
     version: integer('version').notNull().default(0),
     /** On: the AI may open it in chats. */

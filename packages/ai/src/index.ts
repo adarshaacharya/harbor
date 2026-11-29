@@ -1445,6 +1445,7 @@ export const agentNote = {
   decide: async (agentKey: string, id: string, keep: boolean) =>
     decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }
+export { type ArtifactDraft, draftArtifact } from './artifacts/draft.ts'
 export {
   ArtifactProblem,
   answerArtifact,
@@ -1453,6 +1454,7 @@ export {
   leaveArtifact,
   startArtifact,
 } from './artifacts/engine.ts'
+export { ARTIFACT_TEMPLATES } from './artifacts/templates.ts'
 export { setTrendsModel } from './trends/agents.ts'
 export { pageText, type SearchBackend, setSearchBackend } from './trends/search.ts'
 export { answerMarketPlan, startMarketReport } from './trends/start.ts'

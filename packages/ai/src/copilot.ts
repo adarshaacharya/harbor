@@ -87,6 +87,7 @@ type HelperTask =
   | 'template'
   | 'post'
   | 'rules'
+  | 'artifact'
   | 'skill-checks'
   | 'skill-rule'
   | 'test-chat'

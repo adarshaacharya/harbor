@@ -26,6 +26,7 @@ import { aiDayRoutes } from './routes/ai-day.ts'
 import { aiToolRoutes } from './routes/ai-tools.ts'
 import { apiRoutes } from './routes/api.ts'
 import { approvalRoutes } from './routes/approvals.ts'
+import { artifactRoutes } from './routes/artifacts.ts'
 import { bookingRoutes } from './routes/bookings.ts'
 import { broadcastRoutes } from './routes/broadcasts.ts'
 import { cannedRoutes } from './routes/canned.ts'
@@ -250,6 +251,7 @@ app.route('/api/bookings', bookingRoutes({ db }))
 app.route('/api/agents', agentRoutes({ db }))
 app.route('/api/library', libraryRoutes())
 app.route('/api/discovery', discoveryRoutes({ db }))
+app.route('/api/artifacts', artifactRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))

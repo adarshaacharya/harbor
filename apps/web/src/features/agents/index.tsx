@@ -19,6 +19,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
+import { ArtifactsTab } from './artifacts/tab'
 import { DiscoveryTab } from './discovery-tab'
 import { LibraryTab } from './library'
 import type { AgentsPageTab } from './meta'
@@ -46,6 +47,7 @@ export function AgentsPage() {
     { id: 'test', label: 'Test', count: failing },
     { id: 'discovery', label: 'Discovery' },
     { id: 'skills', label: 'Skills', count: playbooks.length },
+    { id: 'artifacts', label: 'Artifacts' },
     { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
   ]
   return (
@@ -95,6 +97,7 @@ export function AgentsPage() {
           <SettingsPlaybooks openSkill={skill} />
         </div>
       )}
+      {tab === 'artifacts' && <ArtifactsTab />}
       {tab === 'knowledge' && (
         <div className="flex max-w-5xl flex-col gap-6 px-4 pt-5 pb-12 md:px-6">
           <ShopBasics />

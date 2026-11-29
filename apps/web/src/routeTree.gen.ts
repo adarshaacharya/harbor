@@ -89,6 +89,7 @@ import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedTodayIndexRouteImport } from './routes/_authenticated/today/index'
 import { Route as AuthenticatedTrainIndexRouteImport } from './routes/_authenticated/train/index'
 import { Route as AuthenticatedAgentsAgentIdBuildRouteImport } from './routes/_authenticated/agents/$agentId_.build'
+import { Route as AuthenticatedAgentsArtifactsArtifactIdRouteImport } from './routes/_authenticated/agents/artifacts.$artifactId'
 import { Route as AuthenticatedAgentsNewRulesRouteImport } from './routes/_authenticated/agents/new_.rules'
 import { Route as AuthenticatedAgentsSkillsSkillIdRouteImport } from './routes/_authenticated/agents/skills.$skillId'
 import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './routes/_authenticated/settings/connectors/index'
@@ -556,6 +557,12 @@ const AuthenticatedAgentsAgentIdBuildRoute =
     path: '/agents/$agentId/build',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAgentsArtifactsArtifactIdRoute =
+  AuthenticatedAgentsArtifactsArtifactIdRouteImport.update({
+    id: '/agents/artifacts/$artifactId',
+    path: '/agents/artifacts/$artifactId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAgentsNewRulesRoute =
   AuthenticatedAgentsNewRulesRouteImport.update({
     id: '/agents/new_/rules',
@@ -709,6 +716,7 @@ export interface FileRoutesByFullPath {
   '/today/': typeof AuthenticatedTodayIndexRoute
   '/train/': typeof AuthenticatedTrainIndexRoute
   '/agents/$agentId/build': typeof AuthenticatedAgentsAgentIdBuildRoute
+  '/agents/artifacts/$artifactId': typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   '/agents/new/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/agents/skills/$skillId': typeof AuthenticatedAgentsSkillsSkillIdRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
@@ -800,6 +808,7 @@ export interface FileRoutesByTo {
   '/today': typeof AuthenticatedTodayIndexRoute
   '/train': typeof AuthenticatedTrainIndexRoute
   '/agents/$agentId/build': typeof AuthenticatedAgentsAgentIdBuildRoute
+  '/agents/artifacts/$artifactId': typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   '/agents/new/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/agents/skills/$skillId': typeof AuthenticatedAgentsSkillsSkillIdRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
@@ -895,6 +904,7 @@ export interface FileRoutesById {
   '/_authenticated/today/': typeof AuthenticatedTodayIndexRoute
   '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
   '/_authenticated/agents/$agentId_/build': typeof AuthenticatedAgentsAgentIdBuildRoute
+  '/_authenticated/agents/artifacts/$artifactId': typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   '/_authenticated/agents/new_/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/_authenticated/agents/skills/$skillId': typeof AuthenticatedAgentsSkillsSkillIdRoute
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
@@ -990,6 +1000,7 @@ export interface FileRouteTypes {
     | '/today/'
     | '/train/'
     | '/agents/$agentId/build'
+    | '/agents/artifacts/$artifactId'
     | '/agents/new/rules'
     | '/agents/skills/$skillId'
     | '/settings/connectors/$connectorId'
@@ -1081,6 +1092,7 @@ export interface FileRouteTypes {
     | '/today'
     | '/train'
     | '/agents/$agentId/build'
+    | '/agents/artifacts/$artifactId'
     | '/agents/new/rules'
     | '/agents/skills/$skillId'
     | '/settings/connectors/$connectorId'
@@ -1175,6 +1187,7 @@ export interface FileRouteTypes {
     | '/_authenticated/today/'
     | '/_authenticated/train/'
     | '/_authenticated/agents/$agentId_/build'
+    | '/_authenticated/agents/artifacts/$artifactId'
     | '/_authenticated/agents/new_/rules'
     | '/_authenticated/agents/skills/$skillId'
     | '/_authenticated/settings/connectors/$connectorId'
@@ -1768,6 +1781,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentsAgentIdBuildRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/agents/artifacts/$artifactId': {
+      id: '/_authenticated/agents/artifacts/$artifactId'
+      path: '/agents/artifacts/$artifactId'
+      fullPath: '/agents/artifacts/$artifactId'
+      preLoaderRoute: typeof AuthenticatedAgentsArtifactsArtifactIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/agents/new_/rules': {
       id: '/_authenticated/agents/new_/rules'
       path: '/agents/new/rules'
@@ -2006,6 +2026,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTodayIndexRoute: typeof AuthenticatedTodayIndexRoute
   AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
   AuthenticatedAgentsAgentIdBuildRoute: typeof AuthenticatedAgentsAgentIdBuildRoute
+  AuthenticatedAgentsArtifactsArtifactIdRoute: typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   AuthenticatedAgentsNewRulesRoute: typeof AuthenticatedAgentsNewRulesRoute
   AuthenticatedAgentsSkillsSkillIdRoute: typeof AuthenticatedAgentsSkillsSkillIdRoute
   AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
@@ -2048,6 +2069,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTodayIndexRoute: AuthenticatedTodayIndexRoute,
   AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
   AuthenticatedAgentsAgentIdBuildRoute: AuthenticatedAgentsAgentIdBuildRoute,
+  AuthenticatedAgentsArtifactsArtifactIdRoute:
+    AuthenticatedAgentsArtifactsArtifactIdRoute,
   AuthenticatedAgentsNewRulesRoute: AuthenticatedAgentsNewRulesRoute,
   AuthenticatedAgentsSkillsSkillIdRoute: AuthenticatedAgentsSkillsSkillIdRoute,
   AuthenticatedAgentsAgentIdEventsNewRoute:

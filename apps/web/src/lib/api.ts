@@ -34,6 +34,9 @@ import type {
   ApprovalDetail,
   ApprovalItem,
   ApproveLearningBody,
+  ArtifactCard,
+  ArtifactDefinition,
+  ArtifactItem,
   AssistantJob,
   applySetupBody,
   BookingItem,
@@ -1519,6 +1522,36 @@ export const checkAgentSteps = (agent: string, body: { steps: string[]; handOver
     method: 'POST',
     body: JSON.stringify(body),
   })
+
+/** Artifacts: the shop's own, and the Library's ready ones not added yet. */
+export const artifactsQuery = queryOptions({
+  queryKey: ['artifacts'],
+  queryFn: () =>
+    request<{ artifacts: ArtifactItem[]; templates: { key: string; name: string; opensOn: string }[] }>('/artifacts'),
+})
+export const artifactQuery = (id: string) =>
+  queryOptions({ queryKey: ['artifacts', id], queryFn: () => request<ArtifactItem>(`/artifacts/${id}`) })
+/** Recent orders with a chat, to try an artifact on. */
+export const artifactOrdersQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['artifacts', id, 'orders'],
+    queryFn: () => request<{ number: number; status: string; customer: string | null }[]>(`/artifacts/${id}/orders`),
+  })
+export const createArtifact = (body: { template: string } | { playbookId: string } | { words: string }) =>
+  request<ArtifactItem>('/artifacts', { method: 'POST', body: JSON.stringify(body) })
+export const saveArtifactDraft = (id: string, definition: ArtifactDefinition) =>
+  request<ArtifactItem>(`/artifacts/${id}/draft`, { method: 'PUT', body: JSON.stringify({ definition }) })
+export const redraftArtifact = (id: string, body: { change?: string; answer?: string }) =>
+  request<ArtifactItem>(`/artifacts/${id}/redraft`, { method: 'POST', body: JSON.stringify(body) })
+export const approveArtifact = (id: string) => request<ArtifactItem>(`/artifacts/${id}/approve`, { method: 'POST' })
+export const setArtifactOn = (id: string, on: boolean) =>
+  request<ArtifactItem>(`/artifacts/${id}/enabled`, { method: 'POST', body: JSON.stringify({ on }) })
+export const deleteArtifact = (id: string) => request<void>(`/artifacts/${id}`, { method: 'DELETE' })
+/** Tries it as a customer would, on a real order: nothing is booked. */
+export const tryArtifact = (id: string, orderNumber?: number) =>
+  request<ArtifactCard>(`/artifacts/${id}/try`, { method: 'POST', body: JSON.stringify({ orderNumber }) })
+export const answerArtifactTry = (runId: string, answer: string) =>
+  request<ArtifactCard>(`/artifacts/runs/${runId}/answer`, { method: 'POST', body: JSON.stringify({ answer }) })
 
 /** An agent's running trial of new words on some chats, the ones before it, and its chats a day. */
 export const agentTrialsQuery = (agent: string) =>

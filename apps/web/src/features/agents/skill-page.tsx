@@ -1,18 +1,21 @@
 import { type AgentId, chatIssueLabel, type Playbook, pct, type TestChat } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { PlaybookForm } from '@/features/settings/playbooks'
 import { SkillHistory } from '@/features/settings/playbooks/history'
 import { useAbility } from '@/hooks/use-ability'
 import {
   agentsQuery,
+  artifactsQuery,
+  createArtifact,
   inspectorQuery,
   playbooksQuery,
   playbookVersionsQuery,
@@ -98,6 +101,7 @@ function SkillScreen({ skill }: { skill: Playbook }) {
             ) : (
               <ReadOnly skill={skill} />
             )}
+            <SkillArtifact skill={skill} canEdit={canEdit} />
             <SkillFlags skill={skill} />
             <SkillTests skill={skill} />
           </div>
@@ -284,4 +288,47 @@ function OneVersion({ skillId }: { skillId: string }) {
   const { data: versions } = useQuery(playbookVersionsQuery(skillId))
   if (!versions || versions.length > 1) return null
   return <p className="text-muted-foreground">One version so far. Each save adds one.</p>
+}
+
+/** The artifact made from this skill (customers tap through it), or making one from its words. */
+function SkillArtifact({ skill, canEdit }: { skill: Playbook; canEdit: boolean }) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const { data } = useQuery(artifactsQuery)
+  const made = data?.artifacts.find((a) => a.skill?.id === skill.id)
+  const make = useMutation({
+    mutationFn: () => createArtifact({ playbookId: skill.id }),
+    onSuccess: (a) => {
+      void queryClient.invalidateQueries({ queryKey: artifactsQuery.queryKey })
+      void navigate({ to: '/agents/artifacts/$artifactId', params: { artifactId: a.id } })
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return null
+  return (
+    <section aria-label="Artifact" className="flex items-center gap-3 rounded-[10px] border px-3.5 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium text-foreground">Artifact</span>
+        <span className="text-xs text-muted-foreground">
+          {made
+            ? `${made.name} · ${made.enabled ? `on · v${made.version}` : made.version ? 'off' : 'draft'}`
+            : 'Customers tap through this job instead of typing'}
+        </span>
+      </div>
+      {made ? (
+        <Button asChild size="sm" variant="outline">
+          <Link to="/agents/artifacts/$artifactId" params={{ artifactId: made.id }}>
+            Open
+          </Link>
+        </Button>
+      ) : (
+        canEdit && (
+          <Button size="sm" variant="outline" disabled={make.isPending} onClick={() => make.mutate()}>
+            {make.isPending && <Spinner data-icon="inline-start" />}
+            {make.isPending ? 'Drafting' : 'Make one'}
+          </Button>
+        )
+      )}
+    </section>
+  )
 }
