@@ -129,7 +129,7 @@ const conversationIdFrom = (context: ToolContext) => fromContext(context, 'conve
 /** Playground runs: tools that would change data report success without touching anything. */
 const isTest = (context: ToolContext) => context.requestContext?.get('test') === true
 
-async function addLabel(conversationId: string, label: string) {
+export async function addLabel(conversationId: string, label: string) {
   // New labels the AI invents show up in label settings, where the team can recolour or merge them.
   await getDb().insert(labels).values({ name: label, createdBy: 'ai' }).onConflictDoNothing()
   await addChatLabels(getDb(), conversationId, [label])

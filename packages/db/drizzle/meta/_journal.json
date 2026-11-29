@@ -1737,6 +1737,13 @@
       "when": 1795991578415,
       "tag": "0247_amused_bulldozer",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1795993764304,
+      "tag": "0248_abnormal_chameleon",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,210 @@
+import { z } from 'zod'
+
+/**
+ * Artifacts: a job a customer finishes by tapping inside the chat (Manifest AI's Artifacts, Claude's "small
+ * interactive tool"), made once from the shop's words and run the same way every time, with no AI between taps.
+ * An artifact is a JSON file of our building blocks; the AI or the owner combines them, code runs them.
+ */
+
+/** Where an artifact can open. */
+export const ARTIFACT_CHANNELS = ['web', 'whatsapp', 'instagram', 'messenger', 'email'] as const
+
+/** The most steps one artifact has, and the most choices one step shows (a WhatsApp list holds 10). */
+export const MAX_ARTIFACT_STEPS = 12
+export const MAX_ARTIFACT_CHOICES = 10
+
+/** What each kind of input accepts. */
+export const ARTIFACT_INPUTS = ['text', 'number', 'phone', 'email', 'date'] as const
+
+/**
+ * The actions a `do` step can take, each through the app's own code with its checks. Money never moves without the
+ * owner: a return that wants money back always goes to them.
+ */
+export const ARTIFACT_ACTIONS = {
+  start_return: 'Book a return or exchange',
+  handover: 'Hand the chat to the team',
+  add_label: 'Add a label to the chat',
+} as const
+export type ArtifactAction = keyof typeof ARTIFACT_ACTIONS
+
+/** What a return can ask for (RETURN_WANTS). */
+const wants = z.enum(['refund', 'exchange', 'replace'])
+
+const stepId = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/, 'Step ids are short lowercase words, like "reason"')
+/**
+ * Shown only when earlier answers match: `{ "reason": "damaged" }`, or several allowed values
+ * `{ "reason": ["damaged", "wrong_item"] }`. A check's answer is "pass" or "fail".
+ */
+const when = z.record(stepId, z.union([z.string(), z.array(z.string()).min(1)]))
+
+const choice = z.object({
+  id: stepId,
+  /** As the customer reads it; a WhatsApp list row holds 24 characters. */
+  label: z.string().trim().min(1).max(24),
+  /** For a return: what picking it asks for. */
+  wants: wants.optional(),
+  when: when.optional(),
+})
+
+const base = { id: stepId, when: when.optional() }
+
+export const artifactStep = z.union([
+  z.object({
+    ...base,
+    ask: z.string().trim().min(2).max(120),
+    /** Fixed choices, or the items of the order the artifact opened for. */
+    choices: z.union([z.literal('order_items'), z.array(choice).min(1).max(MAX_ARTIFACT_CHOICES)]),
+  }),
+  z.object({
+    ...base,
+    input: z.string().trim().min(2).max(120),
+    kind: z.enum(ARTIFACT_INPUTS),
+  }),
+  z.object({
+    ...base,
+    /** Worked out by code from the order: "pass" or "fail". */
+    policy_check: z.union([
+      z.object({ sent_within_days: z.number().int().min(1).max(365) }),
+      z.object({ not_shipped: z.literal(true) }),
+    ]),
+  }),
+  z.object({
+    ...base,
+    show: z.string().trim().min(2).max(400),
+  }),
+  z.object({
+    ...base,
+    do: z.enum(Object.keys(ARTIFACT_ACTIONS) as [ArtifactAction, ...ArtifactAction[]]),
+    /** start_return: the steps that hold the item, the reason, what they want and the window check. */
+    items: stepId.optional(),
+    reason: stepId.optional(),
+    wants: stepId.optional(),
+    window: stepId.optional(),
+    /** add_label: the label; handover: the note for the team. */
+    label: z.string().trim().min(1).max(40).optional(),
+    note: z.string().trim().min(1).max(200).optional(),
+  }),
+])
+export type ArtifactStep = z.infer<typeof artifactStep>
+
+export const artifactDefinition = z.object({
+  artifact: stepId,
+  /** The card's title, e.g. "Return or exchange". */
+  title: z.string().trim().min(2).max(40),
+  /** When the AI opens it, in plain words. */
+  opens_on: z.string().trim().min(3).max(200),
+  /** When it must not open, even if it looks close. */
+  not_for: z.string().trim().max(200).optional(),
+  /** Its last line once done, e.g. "Booked in {taps} taps". */
+  done: z.string().trim().max(80).optional(),
+  channels: z.array(z.enum(ARTIFACT_CHANNELS)).min(1),
+  steps: z.array(artifactStep).min(1).max(MAX_ARTIFACT_STEPS),
+})
+export type ArtifactDefinition = z.infer<typeof artifactDefinition>
+
+export const stepKind = (s: ArtifactStep) =>
+  'ask' in s ? 'ask' : 'input' in s ? 'input' : 'policy_check' in s ? 'check' : 'show' in s ? 'show' : 'do'
+
+/**
+ * What's wrong with an artifact beyond its shape, in plain words, each with the step it's about; empty when it can
+ * run. The same checks run on the AI's draft, the owner's JSON edits, and before a run starts.
+ */
+export function artifactProblems(def: ArtifactDefinition): { step: string | null; problem: string }[] {
+  const problems: { step: string | null; problem: string }[] = []
+  const seen = new Map<string, ArtifactStep>()
+  // The values an earlier step can answer with, to check `when`.
+  const answers = (s: ArtifactStep): string[] | null =>
+    'policy_check' in s
+      ? ['pass', 'fail']
+      : 'choices' in s && Array.isArray(s.choices)
+        ? s.choices.map((c) => c.id)
+        : null
+  const checkWhen = (owner: string, w: Record<string, string | string[]> | undefined) => {
+    for (const [ref, value] of Object.entries(w ?? {})) {
+      const earlier = seen.get(ref)
+      if (!earlier) {
+        problems.push({ step: owner, problem: `“${ref}” must be a step before this one` })
+        continue
+      }
+      const allowed = answers(earlier)
+      for (const v of [value].flat())
+        if (allowed && !allowed.includes(v))
+          problems.push({ step: owner, problem: `“${ref}” never answers “${v}” (it can be ${allowed.join(', ')})` })
+    }
+  }
+  for (const s of def.steps) {
+    if (seen.has(s.id)) problems.push({ step: s.id, problem: 'Two steps share this id' })
+    checkWhen(s.id, s.when)
+    if ('choices' in s && Array.isArray(s.choices)) {
+      const ids = s.choices.map((c) => c.id)
+      if (new Set(ids).size !== ids.length) problems.push({ step: s.id, problem: 'Two choices share an id' })
+      for (const c of s.choices) checkWhen(s.id, c.when)
+    }
+    if ('do' in s && s.do === 'start_return') {
+      const ref = (key: 'items' | 'reason' | 'wants' | 'window', want: string) => {
+        const id = s[key]
+        if (!id) return problems.push({ step: s.id, problem: `Say which step holds the ${want} (“${key}”)` })
+        const target = seen.get(id)
+        if (!target) return problems.push({ step: s.id, problem: `“${id}” must be a step before this one` })
+        if (key === 'items' && !('choices' in target && target.choices === 'order_items'))
+          problems.push({ step: s.id, problem: `“${id}” must ask for items from the order` })
+        if (
+          key === 'wants' &&
+          !('choices' in target && Array.isArray(target.choices) && target.choices.every((c) => c.wants))
+        )
+          problems.push({
+            step: s.id,
+            problem: `Every choice in “${id}” must say what it wants (exchange, replace or refund)`,
+          })
+        if (key === 'window' && !('policy_check' in target))
+          problems.push({ step: s.id, problem: `“${id}” must be a policy check` })
+        return null
+      }
+      ref('items', 'items')
+      ref('reason', 'reason')
+      ref('wants', 'choice of what they want')
+      if (s.window) ref('window', 'window check')
+    }
+    if ('do' in s && s.do === 'add_label' && !s.label) problems.push({ step: s.id, problem: 'Say the label to add' })
+    seen.set(s.id, s)
+  }
+  if (!def.steps.some((s) => 'ask' in s || 'input' in s))
+    problems.push({ step: null, problem: 'It needs at least one step the customer answers' })
+  return problems
+}
+
+/** Whether an artifact works on an order (its items, its sent date, a return): it then opens for one order. */
+export const artifactNeedsOrder = (def: ArtifactDefinition) =>
+  def.steps.some(
+    (s) =>
+      ('choices' in s && s.choices === 'order_items') || 'policy_check' in s || ('do' in s && s.do === 'start_return'),
+  )
+
+/** One step of a run as the customer sees it: the card shows every step so far, then the one waiting. */
+export type ArtifactCardStep = {
+  id: string
+  kind: 'ask' | 'input' | 'check' | 'show' | 'do'
+  /** The question, the message or the outcome line. */
+  text: string
+  /** For a step waiting on the customer: what they can pick, or what they type. */
+  choices?: { id: string; label: string; detail?: string }[]
+  input?: (typeof ARTIFACT_INPUTS)[number]
+  /** Their answer once given (a choice's label, what they typed), or a check's result line. */
+  answer?: string
+  /** A check or action that didn't go their way, shown in a quieter colour. */
+  ok?: boolean
+  done: boolean
+}
+
+/** A run of an artifact, as a chat shows it: one card filled in step by step. */
+export type ArtifactCard = {
+  runId: string
+  artifact: string
+  title: string
+  /** The order it's for, e.g. 1042. */
+  orderNumber: number | null
+  status: 'open' | 'done' | 'left'
+  steps: ArtifactCardStep[]
+  /** Its last line once done. */
+  done: string | null
+}

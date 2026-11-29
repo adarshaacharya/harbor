@@ -45,6 +45,7 @@ import { salesAgent, salesDraftAgent } from './agents/sales-agent.ts'
 import { type AssistantContext, approvalCard, shopAssistant } from './agents/shop-assistant.ts'
 import { specialistToolKey } from './agents/specialists.ts'
 import { ApprovalError, decideApproval } from './approvals.ts'
+import { ARTIFACT_STEP_TOOL, artifactStepTool } from './artifacts/engine.ts'
 import { copilotAgent, decisionsAgent } from './copilot.ts'
 import { dailyUpkeepWorkflow, frequentChecksWorkflow } from './daily-upkeep.ts'
 import { documentReaderAgent } from './documents.ts'
@@ -336,6 +337,8 @@ export function getMastra(): Mastra {
         photoSorter: photoSorterAgent,
         postPhotoReader: postPhotoReaderAgent,
       },
+      // Tools dynamic workflows call by id: every artifact step (artifacts/engine.ts).
+      tools: { [ARTIFACT_STEP_TOOL]: artifactStepTool },
       workflows: {
         runRoutine: runRoutineWorkflow,
         dailyUpkeep: dailyUpkeepWorkflow,
@@ -1442,6 +1445,14 @@ export const agentNote = {
   decide: async (agentKey: string, id: string, keep: boolean) =>
     decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }
+export {
+  ArtifactProblem,
+  answerArtifact,
+  artifactCard,
+  compileArtifact,
+  leaveArtifact,
+  startArtifact,
+} from './artifacts/engine.ts'
 export { setTrendsModel } from './trends/agents.ts'
 export { pageText, type SearchBackend, setSearchBackend } from './trends/search.ts'
 export { answerMarketPlan, startMarketReport } from './trends/start.ts'

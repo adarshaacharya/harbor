@@ -20,6 +20,8 @@ import type {
   ApprovalCard,
   ApprovalKind,
   ApprovalStatus,
+  ArtifactCardStep,
+  ArtifactDefinition,
   AskRisk,
   AskSource,
   AskUndo,
@@ -3049,4 +3051,66 @@ export const missedSearches = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('missed_searches_created_idx').on(t.shopId, t.createdAt)],
+)
+
+/**
+ * Artifacts: jobs a customer finishes by tapping in the chat (a return, a booking), made from the shop's words as a
+ * JSON file of building blocks (`@omni/shared` artifacts.ts) and run by code, with no AI between taps.
+ */
+export const artifacts = pgTable(
+  'artifacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Short name used in its JSON ("returns_and_exchanges"); one per shop. */
+    key: text('key').notNull(),
+    /** The skill it was made from, if any, and that skill's version then. */
+    playbookId: uuid('playbook_id').references(() => playbooks.id, { onDelete: 'set null' }),
+    skillVersion: integer('skill_version'),
+    /** The version customers get, once approved; null before the first approval. */
+    definition: jsonb('definition').$type<ArtifactDefinition>(),
+    /** A new version waiting for the owner's approval (drafted by the AI or edited by hand). */
+    draft: jsonb('draft').$type<ArtifactDefinition>(),
+    /** How many times a version was approved; the one in use is this number. */
+    version: integer('version').notNull().default(0),
+    /** On: the AI may open it in chats. */
+    enabled: boolean('enabled').notNull().default(false),
+    approvedBy: text('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('artifacts_shop_key_uq').on(t.shopId, t.key)],
+)
+
+/** One customer going through an artifact: the version they got, their answers, and the card as they see it. */
+export const artifactRuns = pgTable(
+  'artifact_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    artifactId: uuid('artifact_id')
+      .notNull()
+      .references(() => artifacts.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    /** The definition it runs, kept as it was when it started, so a new version never changes a run midway. */
+    definition: jsonb('definition').$type<ArtifactDefinition>().notNull(),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
+    /** The order it opened for, when it works on one. */
+    orderNumber: integer('order_number'),
+    /** Mastra's workflow run, paused at each step that waits for the customer. */
+    workflowRunId: text('workflow_run_id'),
+    status: text('status').$type<'open' | 'done' | 'left'>().notNull().default('open'),
+    /** The customer's answers by step id (a choice's id, what they typed), and checks' "pass" or "fail". */
+    answers: jsonb('answers').$type<Record<string, string>>().notNull().default({}),
+    /** The card: every step so far, then the one waiting. */
+    steps: jsonb('steps').$type<ArtifactCardStep[]>().notNull().default([]),
+    /** The return it booked, if it did. */
+    returnId: uuid('return_id').references(() => returns.id, { onDelete: 'set null' }),
+    /** Tried by the owner (preview, tests): nothing is booked. */
+    test: boolean('test').notNull().default(false),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (t) => [index('artifact_runs_conversation_idx').on(t.conversationId, t.startedAt.desc())],
 )
