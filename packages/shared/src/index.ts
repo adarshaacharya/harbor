@@ -5323,7 +5323,7 @@ export type ChatReviewSignals = {
   /** The customer's last message got no reply and nobody took over. */
   unanswered?: boolean
   /** The quick checks' chances, when the Decisions model ran them. */
-  quick?: Partial<Record<'unhappy' | 'unanswered' | 'missedSale' | 'wrongInfo', number>>
+  quick?: Partial<Record<'unhappy' | 'unanswered' | 'missedSale' | 'wrongInfo' | 'brokeRule' | 'tone', number>>
 }
 
 /** A chat's latest check that still needs a look, as the inbox shows it. */
@@ -5348,6 +5348,36 @@ export type QualitySummary = {
   flagged: number
   open: number
   topIssues: { kind: ChatIssueKind; count: number }[]
+}
+
+/** A flagged chat on the Inspector page: what went wrong, with the reply it happened in. */
+export type InspectorFlag = {
+  id: string
+  conversationId: string
+  customer: string | null
+  channel: string | null
+  at: string
+  score: number | null
+  summary: string
+  issues: (ChatReviewIssue & { messageId: string | null; replyText: string | null })[]
+  verdict: 'done' | 'wrong' | null
+}
+
+/**
+ * The Inspector (Manifest's Auditor): how the AI did over the last days. Chats checked and how many were right, by
+ * agent and by skill; what customers asked about; and the flagged chats, waiting ones first.
+ */
+export type InspectorReport = {
+  days: number
+  checked: number
+  right: number
+  flagged: number
+  open: number
+  fixed: number
+  byAgent: { key: string; name: string; checked: number; right: number }[]
+  bySkill: { id: string; name: string; chats: number; right: number }[]
+  themes: { title: string; chats: number }[]
+  flags: InspectorFlag[]
 }
 
 /** Everything the AI's day page records about the AI's work. */

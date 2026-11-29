@@ -41,6 +41,7 @@ import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedInboxIndexRouteImport } from './routes/_authenticated/inbox/index'
 import { Route as AuthenticatedInboxConversationIdRouteImport } from './routes/_authenticated/inbox/$conversationId'
+import { Route as AuthenticatedInspectorIndexRouteImport } from './routes/_authenticated/inspector/index'
 import { Route as AuthenticatedMoneyIndexRouteImport } from './routes/_authenticated/money/index'
 import { Route as AuthenticatedOrdersIndexRouteImport } from './routes/_authenticated/orders/index'
 import { Route as AuthenticatedPostsIndexRouteImport } from './routes/_authenticated/posts/index'
@@ -271,6 +272,12 @@ const AuthenticatedInboxConversationIdRoute =
     id: '/$conversationId',
     path: '/$conversationId',
     getParentRoute: () => AuthenticatedInboxRouteRoute,
+  } as any)
+const AuthenticatedInspectorIndexRoute =
+  AuthenticatedInspectorIndexRouteImport.update({
+    id: '/inspector/',
+    path: '/inspector/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMoneyIndexRoute = AuthenticatedMoneyIndexRouteImport.update({
   id: '/money/',
@@ -681,6 +688,7 @@ export interface FileRoutesByFullPath {
   '/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/customers/': typeof AuthenticatedCustomersIndexRoute
   '/inbox/': typeof AuthenticatedInboxIndexRoute
+  '/inspector/': typeof AuthenticatedInspectorIndexRoute
   '/money/': typeof AuthenticatedMoneyIndexRoute
   '/orders/': typeof AuthenticatedOrdersIndexRoute
   '/posts/': typeof AuthenticatedPostsIndexRoute
@@ -770,6 +778,7 @@ export interface FileRoutesByTo {
   '/broadcasts': typeof AuthenticatedBroadcastsIndexRoute
   '/customers': typeof AuthenticatedCustomersIndexRoute
   '/inbox': typeof AuthenticatedInboxIndexRoute
+  '/inspector': typeof AuthenticatedInspectorIndexRoute
   '/money': typeof AuthenticatedMoneyIndexRoute
   '/orders': typeof AuthenticatedOrdersIndexRoute
   '/posts': typeof AuthenticatedPostsIndexRoute
@@ -863,6 +872,7 @@ export interface FileRoutesById {
   '/_authenticated/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
   '/_authenticated/inbox/': typeof AuthenticatedInboxIndexRoute
+  '/_authenticated/inspector/': typeof AuthenticatedInspectorIndexRoute
   '/_authenticated/money/': typeof AuthenticatedMoneyIndexRoute
   '/_authenticated/orders/': typeof AuthenticatedOrdersIndexRoute
   '/_authenticated/posts/': typeof AuthenticatedPostsIndexRoute
@@ -956,6 +966,7 @@ export interface FileRouteTypes {
     | '/broadcasts/'
     | '/customers/'
     | '/inbox/'
+    | '/inspector/'
     | '/money/'
     | '/orders/'
     | '/posts/'
@@ -1045,6 +1056,7 @@ export interface FileRouteTypes {
     | '/broadcasts'
     | '/customers'
     | '/inbox'
+    | '/inspector'
     | '/money'
     | '/orders'
     | '/posts'
@@ -1137,6 +1149,7 @@ export interface FileRouteTypes {
     | '/_authenticated/broadcasts/'
     | '/_authenticated/customers/'
     | '/_authenticated/inbox/'
+    | '/_authenticated/inspector/'
     | '/_authenticated/money/'
     | '/_authenticated/orders/'
     | '/_authenticated/posts/'
@@ -1405,6 +1418,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/inbox/$conversationId'
       preLoaderRoute: typeof AuthenticatedInboxConversationIdRouteImport
       parentRoute: typeof AuthenticatedInboxRouteRoute
+    }
+    '/_authenticated/inspector/': {
+      id: '/_authenticated/inspector/'
+      path: '/inspector'
+      fullPath: '/inspector/'
+      preLoaderRoute: typeof AuthenticatedInspectorIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/money/': {
       id: '/_authenticated/money/'
@@ -1953,6 +1973,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBookingsIndexRoute: typeof AuthenticatedBookingsIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
+  AuthenticatedInspectorIndexRoute: typeof AuthenticatedInspectorIndexRoute
   AuthenticatedMoneyIndexRoute: typeof AuthenticatedMoneyIndexRoute
   AuthenticatedOrdersIndexRoute: typeof AuthenticatedOrdersIndexRoute
   AuthenticatedPostsIndexRoute: typeof AuthenticatedPostsIndexRoute
@@ -1993,6 +2014,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBookingsIndexRoute: AuthenticatedBookingsIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
+  AuthenticatedInspectorIndexRoute: AuthenticatedInspectorIndexRoute,
   AuthenticatedMoneyIndexRoute: AuthenticatedMoneyIndexRoute,
   AuthenticatedOrdersIndexRoute: AuthenticatedOrdersIndexRoute,
   AuthenticatedPostsIndexRoute: AuthenticatedPostsIndexRoute,

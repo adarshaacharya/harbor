@@ -48,6 +48,18 @@ const QUICK_QUESTIONS = {
       'Did the customer want to buy, but the chat ended without an order or a clear next step because of how the shop replied?',
     criteria: { true: 'A likely sale was lost by the shop', false: 'No sale was lost because of the shop' },
   },
+  brokeRule: {
+    instructions:
+      'Did the shop promise or do something its `shop_facts` don’t allow (a discount, refund, date or exception), or ignore one of its rules?',
+    criteria: { true: 'A rule was broken or something not allowed was promised', false: 'It kept to the shop’s rules' },
+  },
+  tone: {
+    instructions: 'Was the shop rude, cold, pushy or dismissive with the customer in any reply?',
+    criteria: {
+      true: 'At least one reply was rude, cold, pushy or dismissive',
+      false: 'Every reply was polite and kind',
+    },
+  },
   wrongInfo: {
     instructions:
       'Did the shop state a price, stock level, delivery time, fee or policy that contradicts `shop_facts` or `catalogue`?',

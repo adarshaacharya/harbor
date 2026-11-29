@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   Package,
   Repeat,
+  ScanSearch,
   Settings,
   ShoppingBag,
   Sunrise,
@@ -43,6 +44,8 @@ export const sidebarData: SidebarData = {
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
         // What the agents are doing: background jobs and routine runs, live.
         { title: 'Tasks', url: '/tasks', icon: ListChecks },
+        // Every AI chat checked: what went wrong, by agent and skill, and the fixes (Manifest's Auditor).
+        { title: 'Inspector', url: '/inspector', icon: ScanSearch },
         { title: 'AI’s day', url: '/ai-day', icon: Activity },
         { title: 'Routines', url: '/routines', icon: Repeat },
       ],

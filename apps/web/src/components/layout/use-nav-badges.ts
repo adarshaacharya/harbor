@@ -9,6 +9,7 @@ import {
   conversationCountsQuery,
   inboxesQuery,
   orderCountsQuery,
+  qualitySummaryQuery,
   tasksQuery,
 } from '@/lib/api'
 
@@ -24,8 +25,11 @@ export function useNavBadges(): Record<string, number> {
   const { data: orderCounts } = useQuery(orderCountsQuery)
   const { data: conversationCounts } = useQuery(conversationCountsQuery('active'))
   const { data: tasks = [] } = useQuery(tasksQuery)
+  const { data: quality } = useQuery(qualitySummaryQuery)
   return {
     '/tasks': tasks.filter((t) => t.status === 'needs' || t.unread).length,
+    // Flagged chats nobody has looked at yet.
+    '/inspector': quality?.open ?? 0,
     '/inbox': conversationCounts?.unread ?? 0,
     '/orders': orderCounts?.pending ?? 0,
   }

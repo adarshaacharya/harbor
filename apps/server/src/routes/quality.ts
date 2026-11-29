@@ -1,8 +1,16 @@
 import { zValidator } from '@hono/zod-validator'
 import { recordFeedback } from '@omni/ai'
-import { and, chatReviews, type Db, desc, eq, gt, isNotNull, lte, messages, sql } from '@omni/db'
-import { type ChatIssueKind, type ChatReview, type QualitySummary, reviewVerdictBody } from '@omni/shared'
+import { and, chatReviews, type Db, desc, eq, getAgents, gt, isNotNull, lte, messages, sql } from '@omni/db'
+import {
+  type ChatIssueKind,
+  type ChatReview,
+  type ChatReviewIssue,
+  type InspectorReport,
+  type QualitySummary,
+  reviewVerdictBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 
 const WEEK_MS = 7 * 24 * 60 * 60_000
@@ -34,6 +42,122 @@ export function qualityRoutes({ db }: { db: Db }) {
       topIssues: kinds.rows,
     } satisfies QualitySummary)
   })
+
+  // The Inspector page: how the AI did over the last 7 or 30 days, and the flagged chats, waiting ones first.
+  app.get(
+    '/inspector',
+    zValidator(
+      'query',
+      z.object({
+        days: z.coerce
+          .number()
+          .int()
+          .refine((d) => d === 7 || d === 30)
+          .default(7),
+      }),
+    ),
+    async (c) => {
+      const { days } = c.req.valid('query')
+      const since = new Date(Date.now() - days * 24 * 60 * 60_000)
+      // A chat counts as right unless it was flagged and a teammate didn't call it "not a problem".
+      const checkedChats = sql`(select * from chat_reviews where created_at > ${since} and signals <> '{}'::jsonb)`
+      const bad = sql`(r.flagged and coalesce(r.verdict, '') <> 'wrong')`
+      const [totals, agentsRows, skillRows, themeRows, flagRows, agents] = await Promise.all([
+        db.execute<{ checked: number; bad: number; open: number; fixed: number }>(sql`
+        select count(*)::int as checked, (count(*) filter (where ${bad}))::int as bad,
+          (count(*) filter (where r.flagged and r.verdict is null))::int as open,
+          (count(*) filter (where r.flagged and r.verdict = 'done'))::int as fixed
+        from ${checkedChats} r`),
+        db.execute<{ key: string; checked: number; bad: number }>(sql`
+        select coalesce((select m.agent_key from messages m where m.conversation_id = r.conversation_id
+            and m.sender_type = 'ai' and m.created_at <= r.covers_until order by m.created_at desc limit 1), 'sales') as key,
+          count(*)::int as checked, (count(*) filter (where ${bad}))::int as bad
+        from ${checkedChats} r group by 1 order by 2 desc`),
+        db.execute<{ id: string; name: string; chats: number; bad: number }>(sql`
+        select p.id, p.name, count(distinct r.id)::int as chats, (count(distinct r.id) filter (where ${bad}))::int as bad
+        from ${checkedChats} r
+        join playbook_runs pr on pr.conversation_id = r.conversation_id and pr.created_at <= r.covers_until
+        join playbooks p on p.id = pr.playbook_id
+        group by p.id, p.name order by chats desc limit 12`),
+        db.execute<{ title: string; chats: number }>(sql`
+        select title, sum(chats)::int as chats from customer_themes where day > (${since})::date
+        group by title order by chats desc limit 8`),
+        db.execute<{
+          id: string
+          conversation_id: string
+          covers_until: string
+          created_at: string
+          score: number | null
+          summary: string
+          issues: ChatReviewIssue[]
+          verdict: 'done' | 'wrong' | null
+          customer: string | null
+          channel: string | null
+        }>(sql`
+        select r.id, r.conversation_id, r.covers_until, r.created_at, r.score, r.summary, r.issues, r.verdict,
+          ct.name as customer, i.channel
+        from ${checkedChats} r
+        join conversations cv on cv.id = r.conversation_id
+        left join contacts ct on ct.id = cv.contact_id
+        left join inboxes i on i.id = cv.inbox_id
+        where r.flagged
+        order by (r.verdict is null) desc, r.created_at desc
+        limit 40`),
+        getAgents(db),
+      ])
+      // The AI reply each issue happened in: its number among the AI's replies in what the check read.
+      const flags = await Promise.all(
+        flagRows.rows.map(async (r) => {
+          const read = await db
+            .select({ id: messages.id, content: messages.content, senderType: messages.senderType })
+            .from(messages)
+            .where(
+              and(
+                eq(messages.conversationId, r.conversation_id),
+                eq(messages.isPrivate, false),
+                lte(messages.createdAt, new Date(r.covers_until)),
+              ),
+            )
+            .orderBy(desc(messages.createdAt))
+            .limit(40)
+          const replies = read.reverse().filter((m) => m.senderType === 'ai')
+          return {
+            id: r.id,
+            conversationId: r.conversation_id,
+            customer: r.customer,
+            channel: r.channel,
+            at: new Date(r.created_at).toISOString(),
+            score: r.score,
+            summary: r.summary,
+            issues: r.issues.map((issue) => {
+              const reply = replies[issue.reply - 1]
+              return { ...issue, messageId: reply?.id ?? null, replyText: reply?.content ?? null }
+            }),
+            verdict: r.verdict,
+          }
+        }),
+      )
+      const t = totals.rows[0] ?? { checked: 0, bad: 0, open: 0, fixed: 0 }
+      const nameOf = (key: string) => agents.find((a) => a.key === key)?.name ?? key
+      return c.json({
+        days,
+        checked: t.checked,
+        right: t.checked - t.bad,
+        flagged: t.bad,
+        open: t.open,
+        fixed: t.fixed,
+        byAgent: agentsRows.rows.map((a) => ({
+          key: a.key,
+          name: nameOf(a.key),
+          checked: a.checked,
+          right: a.checked - a.bad,
+        })),
+        bySkill: skillRows.rows.map((k) => ({ id: k.id, name: k.name, chats: k.chats, right: k.chats - k.bad })),
+        themes: themeRows.rows,
+        flags,
+      } satisfies InspectorReport)
+    },
+  )
 
   app.get('/conversations/:id', async (c) => {
     const [row] = await db

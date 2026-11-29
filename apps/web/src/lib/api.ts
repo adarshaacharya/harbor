@@ -100,6 +100,7 @@ import type {
   ImportProductsBody,
   InboxItem,
   InsightsRange,
+  InspectorReport,
   JobDraftItem,
   KnowledgeSource,
   KnowledgeSourceDetail,
@@ -311,6 +312,13 @@ export const chatReviewQuery = (conversationId: string) =>
   queryOptions({
     queryKey: ['chat-review', conversationId],
     queryFn: () => request<ChatReview | null>(`/quality/conversations/${conversationId}`),
+  })
+
+/** The Inspector page: how the AI did over the last 7 or 30 days, and the flagged chats. */
+export const inspectorQuery = (days: 7 | 30) =>
+  queryOptions({
+    queryKey: ['inspector', days],
+    queryFn: () => request<InspectorReport>(`/quality/inspector${toQuery({ days })}`),
   })
 
 export const qualitySummaryQuery = queryOptions({
