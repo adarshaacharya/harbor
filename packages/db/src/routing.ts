@@ -20,6 +20,7 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
     .where(sql`${organizations.id} = current_setting('app.shop_id', true)`)
   const {
     name,
+    brandColor,
     currency,
     country,
     deliveryFee,
@@ -37,6 +38,7 @@ export async function getWorkspace(db: Db): Promise<WorkspaceSettings> {
   return {
     name,
     logo: shop?.logo ?? null,
+    brandColor,
     currency,
     country,
     deliveryFee,

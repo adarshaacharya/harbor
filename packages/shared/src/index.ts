@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { agentHandOver, agentSteps, MAX_AGENT_STEPS, MAX_HAND_OVERS } from './agent-words.ts'
 import { type AllowOptions, allowChoice } from './asks.ts'
+import { tooRed } from './brand-color.ts'
 import type { CourierStage } from './couriers.ts'
 import { POST_VIDEO_PATH } from './posts.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
@@ -8,6 +9,7 @@ import type { SheetColumn, SheetProduct } from './sheet.ts'
 export * from './action-templates.ts'
 export * from './agent-words.ts'
 export * from './asks.ts'
+export * from './brand-color.ts'
 export * from './clock.ts'
 export * from './country-packs.ts'
 export * from './couriers.ts'
@@ -1641,6 +1643,8 @@ export type WorkspaceSettings = {
   name: string
   /** The shop's logo, an /uploads path. */
   logo: string | null
+  /** The shop's own colour for the app's accent (#rrggbb); null keeps ink. */
+  brandColor: string | null
   currency: string
   /** ISO 3166 code of the country the shop sells in, e.g. "NP"; picks which local payment apps are offered. */
   country: string | null
@@ -1760,6 +1764,12 @@ export const workspaceSettingsBody = z
     logo: z
       .string()
       .regex(/^\/uploads\/[\w.-]+$/, 'Upload the logo first')
+      .nullable(),
+    /** The shop's own colour for the app's accent; null keeps ink. */
+    brandColor: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i, 'Pick a colour')
+      .refine((c) => !tooRed(c), 'Too close to the red we use for problems. Pick another.')
       .nullable(),
     currency: z
       .string()

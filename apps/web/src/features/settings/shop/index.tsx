@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { shopsQuery, updateWorkspace, workspaceQuery } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
+import { BrandColorPick } from './brand-color-pick'
 import { CountryPicker } from './country-picker'
 import { CurrencyPicker } from './currency-picker'
 import { SalePagesCard } from './sale-pages'
@@ -23,6 +24,7 @@ const rules = workspaceSettingsBody.shape
 // The delivery charge is typed as text so "12." survives while typing, then checked as a number.
 const shopForm = z.object({
   logo: rules.logo.unwrap(),
+  brandColor: rules.brandColor.unwrap(),
   name: rules.name.unwrap(),
   currency: rules.currency.unwrap(),
   country: rules.country.unwrap(),
@@ -72,6 +74,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
   const form = useAppForm({
     defaultValues: {
       logo: settings.logo,
+      brandColor: settings.brandColor,
       name: settings.name,
       currency: settings.currency,
       country: settings.country,
@@ -85,6 +88,7 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
     onSubmit: async ({ value }) => {
       await save.mutateAsync({
         logo: value.logo,
+        brandColor: value.brandColor,
         name: value.name.trim(),
         currency: value.currency,
         country: value.country,
@@ -117,6 +121,17 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
               </Field>
             )}
           </form.AppField>
+          <form.Field name="brandColor">
+            {(field) => (
+              <Field>
+                <FieldLabel>Colour</FieldLabel>
+                <BrandColorPick value={field.state.value} onChange={field.handleChange} disabled={!canEdit} />
+                {field.state.meta.errors[0] && (
+                  <p className="text-xs text-destructive">{String(field.state.meta.errors[0]?.message ?? '')}</p>
+                )}
+              </Field>
+            )}
+          </form.Field>
           <form.AppField name="name">
             {(field) => (
               <field.TextField

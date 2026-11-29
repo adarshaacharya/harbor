@@ -1702,6 +1702,13 @@
       "when": 1795975468351,
       "tag": "0242_shiny_karnak",
       "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1795977118835,
+      "tag": "0243_nice_pestilence",
+      "breakpoints": true
     }
   ]
 }

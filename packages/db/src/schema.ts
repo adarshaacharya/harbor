@@ -896,6 +896,8 @@ export const customerInsights = pgTable(
 export const workspaceSettings = pgTable('workspace_settings', {
   shopId: shopId().primaryKey(),
   name: text('name').notNull().default('My shop'),
+  /** The shop's own colour for the app's accent (#rrggbb); empty keeps ink. */
+  brandColor: text('brand_color'),
   /** ISO 4217 code new products start with. */
   currency: text('currency').notNull().default('USD'),
   /** ISO 3166 country code; picks which local payment apps Settings → Payments offers. */

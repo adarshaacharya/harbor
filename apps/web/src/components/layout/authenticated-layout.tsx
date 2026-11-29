@@ -8,6 +8,7 @@ import { LiveAlerts } from '@/features/notifications/live-alerts'
 import { useShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
 import { AppRail, TabBar } from './app-rail'
+import { ShopColor } from './shop-color'
 import { TopBar } from './top-bar'
 
 type AuthenticatedLayoutProps = {
@@ -24,6 +25,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
       <SearchProvider>
         <ConfirmPasswordProvider>
           <SkipToMain />
+          <ShopColor />
           <LiveAlerts />
           <KeepRuleDialog />
           {/* On desktop the work area is one framed panel on the grey app background, like Twenty. */}
