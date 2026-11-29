@@ -412,7 +412,11 @@ function AgentTabs({ id }: { id: AgentId }) {
         {current === 'activity' && <Overview id={id} />}
         {current === 'instructions' && agent && (
           <div className="flex flex-col gap-8">
-            {id === 'sales' ? <Personality /> : <AgentInstructions key={agent.instructions} agent={agent} />}
+            {id === 'sales' ? (
+              <Personality />
+            ) : (
+              <AgentInstructions key={[...agent.steps, ...agent.handOver, agent.topics].join('\n')} agent={agent} />
+            )}
             {agent.kind === 'customer' && !agent.builtIn && (
               <NeverRules key={agent.neverRules.join('|')} agent={agent} />
             )}

@@ -560,7 +560,9 @@ function BuilderProfile({ agent }: { agent: AgentSummary }) {
           <IdentityEditor key={`${agent.name}|${agent.job}`} agent={agent} close={() => undefined} />
         </div>
       )}
-      {tab === 'instructions' && <AgentInstructions key={`${agent.instructions}|${agent.topics}`} agent={agent} />}
+      {tab === 'instructions' && (
+        <AgentInstructions key={[...agent.steps, ...agent.handOver, agent.topics].join('\n')} agent={agent} />
+      )}
       {tab === 'never' && <NeverRules key={agent.neverRules.join('|')} agent={agent} />}
       {tab === 'tests' && <AgentTests agentKey={agent.id} />}
       {tab === 'tools' && (agent.kind === 'customer' ? <CustomerTools agent={agent} /> : <TeamTools agent={agent} />)}

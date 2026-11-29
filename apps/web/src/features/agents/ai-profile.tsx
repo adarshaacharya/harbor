@@ -18,6 +18,7 @@ import { ChevronDown, Store } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { StepsEditor } from '@/components/agents/steps-editor'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -97,7 +98,7 @@ const personalityForm = z.object({
   sellingStyle: rules.sellingStyle.unwrap(),
   saysItsAi: rules.saysItsAi.unwrap(),
   language: rules.language.unwrap(),
-  instructions: rules.instructions.unwrap(),
+  steps: rules.steps.unwrap(),
   avoid: rules.avoid.unwrap(),
 })
 type PersonalityDraft = z.infer<typeof personalityForm>
@@ -108,7 +109,7 @@ const personalityOf = (s: AiSettings): PersonalityDraft => ({
   sellingStyle: s.sellingStyle,
   saysItsAi: s.saysItsAi,
   language: s.language,
-  instructions: s.instructions,
+  steps: s.steps,
   avoid: s.avoid,
 })
 
@@ -247,19 +248,20 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
           </form.Field>
         </Section>
 
-        <Section title="Rules" desc="Plain sentences. The AI follows these on every reply.">
-          <form.AppField name="instructions">
+        <Section title="How it works" desc="One line each. The AI follows these on every reply.">
+          <form.Field name="steps">
             {(field) => (
-              <field.MarkdownField
-                label="Always"
-                minRows={4}
-                placeholder={
-                  'Suggest a matching belt when someone orders trousers.\nAsk for their size before quoting stock.'
-                }
+              <StepsEditor
+                label="Rule"
+                numbered={false}
+                addLabel="Add a rule"
+                value={field.state.value}
+                onChange={field.handleChange}
+                placeholder="Suggest a matching belt when someone orders trousers."
                 disabled={!canEdit}
               />
             )}
-          </form.AppField>
+          </form.Field>
           <form.AppField name="avoid">
             {(field) => (
               <field.MarkdownField

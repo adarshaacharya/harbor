@@ -23,7 +23,7 @@ import {
   users,
 } from '@omni/db'
 import { env } from '@omni/env'
-import { type AssistantJob, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
+import { type AssistantJob, agentWordsText, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
 import {
   type agentMemory,
   agentResource,
@@ -429,7 +429,7 @@ export async function agentPrompt(key: string) {
   const text = (Array.isArray(instructions) ? instructions : [instructions])
     .map((m) => (typeof m === 'string' ? m : typeof m.content === 'string' ? m.content : ''))
     .join('\n')
-  const own = (await getAgentCached(db, key)).instructions.trim()
+  const own = agentWordsText(await getAgentCached(db, key))
   const ownerSections = [await ownerWords(db, key), own ? `Instructions from the shop owner:\n${own}` : ''].filter(
     Boolean,
   )

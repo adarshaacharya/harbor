@@ -37,7 +37,7 @@ import {
   stampCard,
   workspaceSettings,
 } from '@omni/db'
-import { type AiSellingStyle, type AiTone, shopStatus } from '@omni/shared'
+import { type AiSellingStyle, type AiTone, agentWordsText, shopStatus } from '@omni/shared'
 import { BOOKING_TOOL_IDS, bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
@@ -228,11 +228,11 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
       `Product prices are in ${mismatch.catalogue}, but the shop's other amounts (delivery charges, totals it sets) are in ${mismatch.shop}. Never add amounts in different currencies together: give each with its own currency, and say a teammate will confirm the total.`,
     )
   }
-  const { instructions } = await getAgentCached(db, 'sales')
+  const ownWords = agentWordsText(await getAgentCached(db, 'sales'))
   // The owner's own words win over the tone preset above ("no emojis" beats "an emoji now and then").
-  if (instructions.trim()) {
+  if (ownWords) {
     parts.push(
-      `Instructions from the shop owner (where they describe tone or style, follow them over the tone above):\n${instructions.trim()}`,
+      `Instructions from the shop owner (where they describe tone or style, follow them over the tone above):\n${ownWords}`,
     )
   }
   // One of the shop's customer agents has this chat: its job and the owner's words for it come last, so they win.
@@ -242,8 +242,8 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
       [
         `In this chat you are the shop's ${agent.name}${agent.job ? `: ${agent.job}` : ''}. You step in for: ${agent.topics}`,
         'If the customer asks about something else, still help as well as you can.',
-        agent.instructions.trim() &&
-          `Instructions from the shop owner for this job (follow them over the ones above):\n${agent.instructions.trim()}`,
+        agentWordsText(agent) &&
+          `The shop owner's steps for this job, in order (follow them over the ones above):\n${agentWordsText(agent)}`,
         agent.neverRules.length > 0 &&
           `Never, in this job (every reply is checked for these before it is sent):\n${agent.neverRules.map((r) => `- ${r}`).join('\n')}`,
       ]

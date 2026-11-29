@@ -99,7 +99,8 @@ export async function listLibrary(): Promise<LibraryItem[]> {
     name: a.name,
     does: a.job,
     example: a.example,
-    steps: stepsOf(a.instructions),
+    steps: a.steps,
+    handOver: a.handOver ?? [],
     uses: CUSTOMER_TOOL_GROUPS.filter((g) => a.toolGroups.includes(g.id)).map((g) => ({
       label: g.label,
       changes: g.changes,
@@ -118,6 +119,7 @@ export async function listLibrary(): Promise<LibraryItem[]> {
     does: s.trigger,
     example: s.example,
     steps: stepsOf(s.instructions),
+    handOver: [],
     uses: [],
     needs: needsOf(s.needs, met),
     tests: s.tests.length,
@@ -137,6 +139,7 @@ export async function listLibrary(): Promise<LibraryItem[]> {
         does: r.does,
         example: r.example,
         steps: stepsOf(template.instructions),
+        handOver: [],
         uses: [
           template.followUp
             ? { label: 'Messages customers', changes: true }
@@ -189,7 +192,8 @@ export async function addFromLibrary(key: string, userId: string): Promise<Libra
       templateKey: agent.key,
       job: agent.job,
       topics: agent.topics,
-      instructions: agent.instructions,
+      steps: agent.steps,
+      handOver: agent.handOver,
       neverRules: agent.neverRules,
       kind: 'customer',
       toolGroups: agent.toolGroups,

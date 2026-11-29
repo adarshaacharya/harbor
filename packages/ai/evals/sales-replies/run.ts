@@ -529,19 +529,25 @@ await inShop(shopId, async () => {
   const saved = {
     business: settings.business,
     permissions: settings.permissions,
-    instructions: (await getAgent(db, 'sales')).instructions,
+    steps: (await getAgent(db, 'sales')).steps,
   }
   const ownSkills = (await db.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.enabled, true))).map(
     (s) => s.id,
   )
-  let instructions = saved.instructions
+  let steps = saved.steps
+  // A case's owner instructions are lines of text; each becomes one of the Sales agent's steps.
+  const linesOf = (text: string) =>
+    text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
 
   /** The shop as this case needs it: its instructions, own skills, policies and permission. */
   const shopFor = async (input: Input) => {
-    const wanted = input.instructions ?? saved.instructions
-    if (wanted !== instructions) {
-      await saveAgent(db, 'sales', { instructions: wanted })
-      instructions = wanted
+    const wanted = input.instructions === undefined ? saved.steps : linesOf(input.instructions)
+    if (JSON.stringify(wanted) !== JSON.stringify(steps)) {
+      await saveAgent(db, 'sales', { steps: wanted })
+      steps = wanted
     }
     if (ownSkills.length)
       await db.update(playbooks).set({ enabled: !input.ownSkillsOff }).where(inArray(playbooks.id, ownSkills))
@@ -676,7 +682,7 @@ await inShop(shopId, async () => {
       describe: describeRun,
     })
   } finally {
-    if (instructions !== saved.instructions) await saveAgent(db, 'sales', { instructions: saved.instructions })
+    if (steps !== saved.steps) await saveAgent(db, 'sales', { steps: saved.steps })
     if (ownSkills.length) await db.update(playbooks).set({ enabled: true }).where(inArray(playbooks.id, ownSkills))
     await db.update(aiSettings).set({ business: saved.business, permissions: saved.permissions })
     clearAiSettingsCache()

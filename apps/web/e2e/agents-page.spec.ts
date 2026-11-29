@@ -9,7 +9,7 @@ test('the agents page shows how the AI is doing and each agent with its icon', a
   await page.goto('/agents')
 
   for (const label of ['Working now', 'Handled alone, 7 days', 'Tests passing', 'Spent this month']) {
-    await expect(page.getByText(label, { exact: true })).toBeVisible()
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
   }
   await expect(page.getByRole('heading', { name: 'Talks to customers' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Works for you' })).toBeVisible()
@@ -26,7 +26,7 @@ test('the agents page shows how the AI is doing and each agent with its icon', a
 
   // Phones: the strip scrolls sideways and each row keeps its status and cost under the name.
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByText('Working now', { exact: true })).toBeVisible()
+  await expect(page.getByText('Working now', { exact: true }).first()).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('agents-phone.png'), fullPage: true })
 
   await page.setViewportSize({ width: 1440, height: 900 })

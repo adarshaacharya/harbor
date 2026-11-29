@@ -1,10 +1,18 @@
-import { type AgentSummary, AI_PROVIDERS, CUSTOMER_TOOL_GROUPS, formatUsd, updateAgentBody } from '@omni/shared'
+import {
+  type AgentSummary,
+  AI_PROVIDERS,
+  CUSTOMER_TOOL_GROUPS,
+  formatUsd,
+  MAX_AGENT_STEPS,
+  MAX_HAND_OVERS,
+  updateAgentBody,
+} from '@omni/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronDown, Pencil } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
-import { MarkdownEditor } from '@/components/markdown-editor'
+import { StepsEditor } from '@/components/agents/steps-editor'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -24,7 +32,6 @@ import { cn } from '@/lib/utils'
 import { BuiltIn } from './wakes-on'
 
 const SHOP_MODEL = 'shop'
-const MAX_WORDS = updateAgentBody.shape.instructions.unwrap().maxLength ?? 8000
 
 /** Save and Discard, always shown; enabled once something changed. */
 function SaveRow({
@@ -73,30 +80,27 @@ function useSave(agent: AgentSummary) {
 }
 
 /**
- * The owner's own words for an agent that has no settings form of its own. A customer agent also says when it
- * steps in: routing goes by those words.
+ * What an agent does, in the owner's words: when it steps in (customer agents; routing goes by those words), its
+ * steps in order, and when it hands the chat to the team. Each step is its own line.
  */
 export function AgentInstructions({ agent }: { agent: AgentSummary }) {
   const canEdit = useAbility().can('update', 'Workspace')
-  const [text, setText] = useState(agent.instructions)
+  const [steps, setSteps] = useState(agent.steps)
+  const [handOver, setHandOver] = useState(agent.handOver)
   const [topics, setTopics] = useState(agent.topics)
-  // Bumped on Discard so the editor reloads the saved text.
-  const [resets, setResets] = useState(0)
   const { saving, save } = useSave(agent)
   const customer = agent.kind === 'customer'
-  const dirty = text.trim() !== agent.instructions.trim() || (customer && topics.trim() !== agent.topics.trim())
+  const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
+  const dirty =
+    !same(steps, agent.steps) ||
+    (customer && (!same(handOver, agent.handOver) || topics.trim() !== agent.topics.trim()))
   return (
-    <section className="flex max-w-3xl flex-col gap-5">
+    <section className="flex max-w-3xl flex-col gap-6">
       {customer && (
         <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-0.5">
-            <label htmlFor="agent-topics" className="font-semibold text-foreground">
-              When it steps in
-            </label>
-            <p className="text-muted-foreground">
-              Chats about these go to it; everything else stays with the sales agent.
-            </p>
-          </div>
+          <label htmlFor="agent-topics" className="font-semibold text-foreground">
+            When it steps in
+          </label>
           <Textarea
             id="agent-topics"
             value={topics}
@@ -108,33 +112,41 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="font-semibold text-foreground">Your instructions</h3>
-          <p className="text-muted-foreground">Plain sentences. It follows these every time.</p>
-        </div>
-        <MarkdownEditor
-          key={resets}
-          value={text}
-          onChange={(v) => setText(v.slice(0, MAX_WORDS))}
-          minRows={6}
+        <h3 className="font-semibold text-foreground">Steps</h3>
+        <StepsEditor
+          label="Step"
+          value={steps}
+          onChange={setSteps}
           disabled={!canEdit}
-          placeholder={
-            customer
-              ? 'Offer an exchange first. Ask for the order number before starting a return.'
-              : 'Keep reports short, in bullet points. Reply in the language I write in.'
-          }
+          max={MAX_AGENT_STEPS}
+          placeholder={customer ? 'Offer an exchange first.' : 'Keep reports short, in bullet points.'}
         />
       </div>
+      {customer && (
+        <div className="flex flex-col gap-2">
+          <h3 className="font-semibold text-foreground">Hands to you when</h3>
+          <StepsEditor
+            label="Reason"
+            numbered={false}
+            addLabel="Add a reason"
+            value={handOver}
+            onChange={setHandOver}
+            disabled={!canEdit}
+            max={MAX_HAND_OVERS}
+            placeholder="They want their money back."
+          />
+        </div>
+      )}
       {canEdit && (
         <SaveRow
           dirty={dirty && (!customer || topics.trim().length >= 3)}
           saving={saving}
           onDiscard={() => {
-            setText(agent.instructions)
+            setSteps(agent.steps)
+            setHandOver(agent.handOver)
             setTopics(agent.topics)
-            setResets((n) => n + 1)
           }}
-          onSave={() => void save({ instructions: text, ...(customer ? { topics } : {}) })}
+          onSave={() => void save({ steps, ...(customer ? { topics, handOver } : {}) })}
         />
       )}
     </section>

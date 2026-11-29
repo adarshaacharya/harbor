@@ -986,8 +986,10 @@ export const agents = pgTable(
     kind: text('kind').$type<'customer' | 'owner'>().notNull(),
     /** Made by the app (sales, the operations agent), not by the owner: can't be renamed or removed. */
     builtIn: boolean('built_in').notNull().default(false),
-    /** The owner's own words, added to the agent's built-in prompt. */
-    instructions: text('instructions').notNull().default(''),
+    /** The steps it follows, in order, in the owner's words: one line each, added to its built-in prompt. */
+    steps: text('steps').array().notNull().default(sql`'{}'::text[]`),
+    /** Customer agents: when it hands the chat to the team, in the owner's words. */
+    handOver: text('hand_over').array().notNull().default(sql`'{}'::text[]`),
     /**
      * Customer agents: when it steps in, in the owner's words ("Where an order is, delivery and tracking"). The
      * Decisions model routes a chat to the live agent whose words fit the customer's message.

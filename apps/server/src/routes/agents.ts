@@ -41,6 +41,7 @@ import {
   applySetupBody,
   CHANNELS,
   createAgentBody,
+  MAX_AGENT_STEPS,
   pauseAgentBody,
   setupAnswersBody,
   updateAgentBody,
@@ -255,7 +256,8 @@ export function agentRoutes({ db }: { db: Db }) {
         job: r.job,
         kind: r.kind,
         builtIn: r.builtIn,
-        instructions: r.instructions,
+        steps: r.steps,
+        handOver: r.handOver,
         topics: r.topics,
         neverRules: r.neverRules,
         status: r.status,
@@ -441,7 +443,7 @@ export function agentRoutes({ db }: { db: Db }) {
     c.json(await proposeSetup(c.req.valid('json'))),
   )
 
-  // Adds what the owner kept from the suggestions: instructions are added to theirs, skills go to the Sales agent,
+  // Adds what the owner kept from the suggestions: suggested lines become the Sales agent's steps after theirs, skills go to the Sales agent,
   // jobs are added from their templates (each once).
   app.post('/setup/apply', can('update', 'Workspace'), zValidator('json', applySetupBody), async (c) => {
     const body = c.req.valid('json')
@@ -451,8 +453,19 @@ export function agentRoutes({ db }: { db: Db }) {
       return [current.trim(), fresh.join('\n')].filter(Boolean).join('\n')
     }
     if (body.instructions) {
-      const sales = await getAgent(db, 'sales')
-      await saveAgent(db, 'sales', { instructions: addLines(sales.instructions, body.instructions).slice(0, 4000) })
+      // Each suggested line becomes one of the Sales agent's steps, after the owner's own.
+      const { steps } = await getAgent(db, 'sales')
+      const have = new Set(steps.map((l) => l.toLowerCase()))
+      const fresh = body.instructions
+        .split('\n')
+        .map((l) =>
+          l
+            .replace(/^\s*(\d+[.)]|[-•*])\s*/, '')
+            .trim()
+            .slice(0, 500),
+        )
+        .filter((l) => l.length >= 2 && !have.has(l.toLowerCase()))
+      await saveAgent(db, 'sales', { steps: [...steps, ...fresh].slice(0, MAX_AGENT_STEPS) })
     }
     const ai = await getAiSettings(db)
     const avoid = body.avoid ? addLines(ai.avoid, body.avoid).slice(0, 2000) : ai.avoid
@@ -496,8 +509,20 @@ export function agentRoutes({ db }: { db: Db }) {
     const id = c.req.param('id') as AgentId
     const row = (await getAgents(db)).find((a) => a.key === id)
     if (!row) return c.notFound()
-    const { monthlyLimitUsd, model, cheapModel, name, job, topics, neverRules, status, toolGroups, testers, ...rest } =
-      c.req.valid('json')
+    const {
+      monthlyLimitUsd,
+      model,
+      cheapModel,
+      name,
+      job,
+      topics,
+      neverRules,
+      status,
+      toolGroups,
+      testers,
+      handOver,
+      ...rest
+    } = c.req.valid('json')
     // Topics, going live and tool groups belong to the customer agents the owner made.
     const customer = row.kind === 'customer' && !row.builtIn
     // A draft goes live only once each of its tests passed on its latest run.
@@ -509,6 +534,7 @@ export function agentRoutes({ db }: { db: Db }) {
       ...(customer
         ? {
             ...(topics !== undefined ? { topics } : {}),
+            ...(handOver ? { handOver } : {}),
             ...(neverRules ? { neverRules: [...new Set(neverRules)] } : {}),
             ...(status ? { status } : {}),
             ...(toolGroups ? { toolGroups: [...new Set(toolGroups)] } : {}),

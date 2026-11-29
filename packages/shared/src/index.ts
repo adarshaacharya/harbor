@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import { agentHandOver, agentSteps } from './agent-words.ts'
 import { type AllowOptions, allowChoice } from './asks.ts'
 import type { CourierStage } from './couriers.ts'
 import { POST_VIDEO_PATH } from './posts.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
+export * from './agent-words.ts'
 export * from './asks.ts'
 export * from './clock.ts'
 export * from './country-packs.ts'
@@ -2517,7 +2519,8 @@ export type AiSettings = {
   saysItsAi: boolean
   /** "auto" answers in the customer's language; otherwise a language name such as "English". */
   language: string
-  instructions: string
+  /** The owner's own steps for the Sales agent, one line each. */
+  steps: string[]
   /** Topics to avoid and cases that always go to a person. */
   avoid: string
   business: BusinessProfile
@@ -2744,7 +2747,7 @@ export const updateAiSettingsBody = z.object({
   sellingStyle: z.enum(AI_SELLING_STYLES).optional(),
   saysItsAi: z.boolean().optional(),
   language: z.string().trim().min(1).max(40).optional(),
-  instructions: z.string().max(4000).optional(),
+  steps: agentSteps.optional(),
   avoid: z.string().max(2000).optional(),
   business: businessProfileBody.optional(),
 })
@@ -5638,6 +5641,8 @@ export type LibraryItem = {
   example: string
   /** Its instructions, one step a line. */
   steps: string[]
+  /** Agents: when it hands the chat to the team. */
+  handOver: string[]
   /** What it can do: for an agent, its tool groups; for a routine, whether it messages customers. */
   uses: { label: string; changes: boolean }[]
   needs: { need: LibraryNeed; label: string; link: string; met: boolean }[]
@@ -5751,7 +5756,7 @@ const agentTopics = z.string().trim().max(500)
 const newAgentFields = z.object({
   name: z.string().trim().min(2, 'Give it a name').max(40),
   job: z.string().trim().max(160).default(''),
-  instructions: z.string().max(8000).default(''),
+  steps: agentSteps.default([]),
   /** customer: talks to customers with the sales agent's safe tools; owner: works for the team. */
   kind: z.enum(['customer', 'owner']).default('owner'),
   topics: agentTopics.default(''),
@@ -5778,8 +5783,10 @@ export type AgentSummary = {
   kind: 'customer' | 'owner'
   /** Made by the app, not the owner: can't be renamed or removed. */
   builtIn: boolean
-  /** The owner's own words for it. */
-  instructions: string
+  /** The steps it follows, in order, in the owner's words. */
+  steps: string[]
+  /** Customer agents: when it hands the chat to the team. */
+  handOver: string[]
   /** Customer agents: when it steps in, in the owner's words. */
   topics: string
   /** Customer agents: what it must never say or do; checked in every reply before it is sent. */
@@ -5836,7 +5843,8 @@ export const updateAgentBody = z
     /** Only for agents the owner made. */
     name: z.string().trim().min(2).max(40),
     job: z.string().trim().max(160),
-    instructions: z.string().max(8000),
+    steps: agentSteps,
+    handOver: agentHandOver,
     topics: agentTopics,
     neverRules: z.array(z.string().trim().min(3).max(200)).max(20, 'Up to 20 rules'),
     status: z.enum(['draft', 'live']),

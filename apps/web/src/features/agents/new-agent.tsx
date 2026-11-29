@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { StepsEditor } from '@/components/agents/steps-editor'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import {
@@ -40,13 +41,13 @@ const COPY: Record<Kind, { name: string; job: string; how: string; description: 
   customer: {
     name: 'e.g. Returns',
     job: 'e.g. Handles returns and exchanges',
-    how: 'e.g. Offer an exchange first. Ask for the order number and a photo before starting a return.',
+    how: 'e.g. Offer an exchange first.',
     description: 'It starts as a draft. Put it live when it’s ready.',
   },
   owner: {
     name: 'e.g. Stock checker',
     job: 'e.g. Watches stock and drafts supplier orders',
-    how: 'e.g. Flag anything under 5 pieces, group by supplier, show money in NPR',
+    how: 'e.g. Flag anything under 5 pieces.',
     description: 'Give it routines or chat with it.',
   },
 }
@@ -63,7 +64,7 @@ export function NewAgentForm({ onDone }: { onDone: () => void }) {
     },
   })
   const form = useAppForm({
-    defaultValues: { kind: 'customer' as Kind, name: '', job: '', topics: '', instructions: '' },
+    defaultValues: { kind: 'customer' as Kind, name: '', job: '', topics: '', steps: [] as string[] },
     validators: { onChange: newAgentForm },
     onSubmit: ({ value }) => create.mutateAsync(value),
   })
@@ -115,9 +116,19 @@ export function NewAgentForm({ onDone }: { onDone: () => void }) {
                   )}
                 </form.AppField>
               )}
-              <form.AppField name="instructions">
-                {(field) => <field.MarkdownField label="How it should work" minRows={8} placeholder={COPY[kind].how} />}
-              </form.AppField>
+              <form.Field name="steps">
+                {(field) => (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[13px] font-medium">Steps</span>
+                    <StepsEditor
+                      label="Step"
+                      value={field.state.value}
+                      onChange={field.handleChange}
+                      placeholder={COPY[kind].how}
+                    />
+                  </div>
+                )}
+              </form.Field>
             </>
           )}
         </form.Subscribe>

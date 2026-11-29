@@ -2,7 +2,7 @@ import { Agent } from '@mastra/core/agent'
 import type { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
 import { type AgentRow, getAgents, getAiSettingsCached, getDb, getWorkspace, playbooks, saveAgent, sql } from '@omni/db'
-import { CUSTOMER_TOOL_GROUPS, type CustomerToolGroup } from '@omni/shared'
+import { agentHandOver, agentSteps, CUSTOMER_TOOL_GROUPS, type CustomerToolGroup } from '@omni/shared'
 import { z } from 'zod'
 import { resolveModel } from '../model.ts'
 
@@ -71,23 +71,24 @@ const setDetails = createTool({
   },
 })
 
-const writeInstructions = createTool({
-  id: 'write-instructions',
+const writeSteps = createTool({
+  id: 'write-steps',
   description:
-    'Write the agent’s instructions in full (they replace what is there): short numbered steps in plain words the ' +
-    'owner can read, in the order it should do things, naming the shop’s skills or tools where they apply. Keep what ' +
-    'the owner wrote by hand unless they asked to change it.',
-  inputSchema: z.object({ instructions: z.string().trim().min(10).max(4000) }),
-  execute: async ({ instructions }, context): Promise<Change> => {
+    'Write the agent’s steps in full (they replace what is there): one short step a line, in plain words the owner ' +
+    'can read, in the order it should do things, naming the shop’s skills or tools where they apply. For an agent ' +
+    'that talks to customers, also when it hands the chat to the team, one reason a line. Keep what the owner wrote ' +
+    'by hand unless they asked to change it.',
+  inputSchema: z.object({
+    steps: agentSteps.min(1),
+    handOver: agentHandOver.optional().describe('Customer agents: when it hands the chat to the team'),
+  }),
+  execute: async ({ steps, handOver }, context): Promise<Change> => {
     const row = await draft(context.requestContext)
     if (!row) return NOT_BUILDING
-    await saveAgent(getDb(), row.key, { instructions })
-    const steps = instructions.split('\n').filter((l) => /^\s*\d+[.)]/.test(l)).length
-    return {
-      ok: true,
-      did: 'Wrote instructions',
-      value: steps ? `${steps} steps` : `${instructions.length} characters`,
-    }
+    const customer = row.kind === 'customer'
+    await saveAgent(getDb(), row.key, { steps, ...(customer && handOver ? { handOver } : {}) })
+    const reasons = customer && handOver?.length ? ` · hands over in ${handOver.length} cases` : ''
+    return { ok: true, did: 'Wrote steps', value: `${steps.length} steps${reasons}` }
   },
 })
 
@@ -242,7 +243,7 @@ const writeTests = createTool({
 export const architectTools = {
   writeTests,
   setDetails,
-  writeInstructions,
+  writeSteps,
   setTools,
   setNeverRules,
   attachSkill,
@@ -262,7 +263,8 @@ export async function draftSnapshot(row: AgentRow) {
     `Name: ${row.name || '(not set)'}`,
     `Job: ${row.job || '(not set)'}`,
     ...(customer ? [`Steps in when: ${row.topics || '(not set)'}`] : []),
-    `Instructions: ${row.instructions ? `\n${row.instructions}` : '(not set)'}`,
+    `Steps: ${row.steps.length ? `\n${row.steps.map((step, i) => `${i + 1}. ${step}`).join('\n')}` : '(not set)'}`,
+    ...(customer ? [`Hands to the team when: ${row.handOver.join('; ') || 'not set'}`] : []),
     ...(customer
       ? [
           `Never rules: ${row.neverRules.join('; ') || 'none'}`,
@@ -281,7 +283,7 @@ export async function draftSnapshot(row: AgentRow) {
 
 const RULES = [
   'You are the Agent Architect: you build one AI agent for a small shop from what the owner describes, by calling your tools. The owner is not technical: plain words, short.',
-  'Build the whole agent in one go: details, then instructions, then tools (customer agents), then skills. Don’t ask questions first; ask one short question only when something you must know is missing and can’t be sensibly assumed.',
+  'Build the whole agent in one go: details, then steps (and when it hands over, for customer agents), then tools (customer agents), then skills. Don’t ask questions first; ask one short question only when something you must know is missing and can’t be sensibly assumed.',
   'Set only what is missing or what the owner asked to change: the draft below is the current state, including the owner’s own edits.',
   'Reuse the shop’s skills where one fits (attach-skill); write a new one only for a procedure none covers. Skills that might help but you aren’t sure of: suggest-skills, so the owner chooses.',
   'For an agent that talks to customers, set its Never rules: what the owner said it must never do, plus the obvious risks of its job.',

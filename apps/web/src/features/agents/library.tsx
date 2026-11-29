@@ -241,6 +241,19 @@ function LibrarySheet({ item, onClose }: { item: LibraryItem; onClose: () => voi
           </ol>
         </Part>
 
+        {item.handOver.length > 0 && (
+          <Part title="Hands to you when">
+            <ul className="flex flex-col gap-2">
+              {item.handOver.map((reason) => (
+                <li key={reason} className="flex gap-3">
+                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-warning" />
+                  <span className="text-foreground">{reason}</span>
+                </li>
+              ))}
+            </ul>
+          </Part>
+        )}
+
         {(item.uses.length > 0 || item.needs.length > 0) && (
           <Part title="It will use">
             <ul className="divide-y rounded-[10px] border">

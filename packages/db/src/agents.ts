@@ -111,7 +111,9 @@ export async function createAgent(
     /** The Library entry it comes from. */
     templateKey?: string
     job: string
-    instructions: string
+    steps?: string[]
+    /** Customer agents: when it hands the chat to the team. */
+    handOver?: string[]
     kind: 'customer' | 'owner'
     topics: string
     neverRules?: string[]
@@ -130,6 +132,7 @@ export async function createAgent(
       ...values,
       key,
       topics: customer ? values.topics : '',
+      handOver: customer ? (values.handOver ?? []) : [],
       status: customer ? 'draft' : 'live',
       toolGroups: customer ? (values.toolGroups ?? DEFAULT_CUSTOMER_TOOL_GROUPS) : [],
     })
@@ -143,30 +146,39 @@ export async function createAgent(
  * Specialists a new shop starts with: owner agents the operations agent hands work to (see agents/specialists.ts in
  * @omni/ai). Plain rows the owner can edit or remove, so their words here are only a starting point.
  */
-const STARTERS: Pick<AgentRow, 'key' | 'name' | 'icon' | 'job' | 'instructions'>[] = [
+const STARTERS: Pick<AgentRow, 'key' | 'name' | 'icon' | 'job' | 'steps'>[] = [
   {
     key: 'marketing',
     icon: 'megaphone',
     name: 'Marketing agent',
     job: 'Plans and drafts posts, broadcasts and offers in the shop’s voice.',
-    instructions:
-      'Write like the shop talks to its customers: warm, short, in the language they use. Build posts and offers around what is in stock and selling. Draft first: posts, broadcasts and offers go out only after the owner approves them.',
+    steps: [
+      'Write like the shop talks to its customers: warm, short, in the language they use.',
+      'Build posts and offers around what is in stock and selling.',
+      'Draft first: posts, broadcasts and offers go out only after the owner approves them.',
+    ],
   },
   {
     key: 'stock',
     icon: 'package',
     name: 'Stock agent',
     job: 'Keeps products, sizes and stock right, and spots what needs restocking.',
-    instructions:
-      'Look for low or missing sizes, products with no stock, and listings that need fixing. When you suggest a restock, say how much sold lately so the owner can judge. Many stock or price changes go through one checked list for the owner to approve.',
+    steps: [
+      'Look for low or missing sizes, products with no stock, and listings that need fixing.',
+      'When you suggest a restock, say how much sold lately so the owner can judge.',
+      'Many stock or price changes go through one checked list for the owner to approve.',
+    ],
   },
   {
     key: 'money',
     icon: 'coins',
     name: 'Money agent',
     job: 'Follows payments, cash on delivery and courier payouts, and makes money reports.',
-    instructions:
-      'Count money from orders and payments, never guess. Say which orders a number covers (for example "not cancelled, 1–31 Oct"). Money never moves without the owner: refunds and payouts are always theirs to approve.',
+    steps: [
+      'Count money from orders and payments, never guess.',
+      'Say which orders a number covers (for example "not cancelled, 1–31 Oct").',
+      'Money never moves without the owner: refunds and payouts are always theirs to approve.',
+    ],
   },
 ]
 
@@ -220,7 +232,8 @@ export async function saveAgent(
       AgentRow,
       | 'name'
       | 'job'
-      | 'instructions'
+      | 'steps'
+      | 'handOver'
       | 'model'
       | 'cheapModel'
       | 'monthlyLimit'

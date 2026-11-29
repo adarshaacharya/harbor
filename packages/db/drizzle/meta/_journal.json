@@ -1674,6 +1674,20 @@
       "when": 1795961330215,
       "tag": "0238_damp_madripoor",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1795968288008,
+      "tag": "0239_spooky_madrox",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1795968323624,
+      "tag": "0240_unknown_random",
+      "breakpoints": true
     }
   ]
 }

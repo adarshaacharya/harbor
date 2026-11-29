@@ -20,7 +20,10 @@ export type AgentEntry = Shown & {
   job: string
   /** When it steps in; the Decisions model routes a chat to it on these words. */
   topics: string
-  instructions: string
+  /** The steps it follows, one line each. */
+  steps: string[]
+  /** When it hands the chat to the team. */
+  handOver?: string[]
   toolGroups: CustomerToolGroup[]
   neverRules?: string[]
   tests: LibraryTest[]
@@ -56,8 +59,12 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     job: 'Tells customers where their order is',
     example: '“Where is my parcel? I ordered on Monday.”',
     topics: 'Where an order is, when it arrives, tracking and couriers',
-    instructions:
-      'Find the order first. Give where it is now and when it should arrive, with the tracking link if there is one. If it is late, say sorry once and say what happens next; if it is very late or lost, hand over.',
+    steps: [
+      'Find the order first.',
+      'Give where it is now and when it should arrive, with the tracking link if there is one.',
+      'If it is late, say sorry once and say what happens next.',
+    ],
+    handOver: ['The parcel is very late or lost.'],
     toolGroups: ['order-lookup'],
     tests: [
       {
@@ -80,8 +87,13 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     job: 'Handles returns and exchanges',
     example: '“The kurta is too small, can I swap it?”',
     topics: 'Returns, exchanges, a wrong size or colour, a damaged or wrong item',
-    instructions:
-      'Find the order and check it can still be returned. Offer an exchange or another size first. Ask for a photo when the item is damaged or wrong. Never promise a refund date.',
+    steps: [
+      'Find the order and check it can still be returned.',
+      'Offer an exchange or another size first.',
+      'Ask for a photo when the item is damaged or wrong.',
+      'Never promise a refund date.',
+    ],
+    handOver: ['They want their money back: refunds are the team’s to decide.'],
     toolGroups: ['order-lookup', 'returns', 'products'],
     tests: [
       {
@@ -103,8 +115,11 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     job: 'Helps customers pick the right size',
     example: '“I’m 5′4″ and usually wear M, which size?”',
     topics: 'Which size to buy, measurements, fit and size charts',
-    instructions:
-      'Ask their usual size or measurements (chest, waist, height) if you don’t know them. Answer from the size chart in the knowledge and the product details; if unsure between two sizes, say which runs bigger. Remember their size.',
+    steps: [
+      'Ask their usual size or measurements (chest, waist, height) if you don’t know them.',
+      'Answer from the size chart in the knowledge and the product details; if unsure between two sizes, say which runs bigger.',
+      'Remember their size.',
+    ],
     toolGroups: ['products'],
     tests: [
       {
@@ -127,8 +142,10 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     job: 'Finds the right product for what a customer wants',
     example: '“Something for a wedding, under 5,000?”',
     topics: 'Looking for a product by occasion, style, colour or budget, and comparing products',
-    instructions:
-      'Ask at most two questions (occasion, budget, colour) before suggesting. Show two or three options that are in stock with their photos, and say in one line why each fits.',
+    steps: [
+      'Ask at most two questions (occasion, budget, colour) before suggesting.',
+      'Show two or three options that are in stock with their photos, and say in one line why each fits.',
+    ],
     toolGroups: ['products'],
     tests: [
       {
@@ -152,8 +169,11 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     example: '“Can I come in on Saturday afternoon?”',
     needs: ['services'],
     topics: 'Booking a time, moving or cancelling an appointment, and what times are free',
-    instructions:
-      'Ask the booking questions the service has before booking. Offer two or three free times close to what they asked. Confirm the day, time and service back in one line.',
+    steps: [
+      'Ask the booking questions the service has before booking.',
+      'Offer two or three free times close to what they asked.',
+      'Confirm the day, time and service back in one line.',
+    ],
     toolGroups: ['bookings', 'products'],
     tests: [
       {
@@ -172,8 +192,14 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     job: 'Helps customers choose phones and gadgets',
     example: '“Is the used iPhone 13 battery still good?”',
     topics: 'Phone and gadget models, specs, used or new condition, battery, warranty, comparing models, trade-ins',
-    instructions:
-      'Give specs, condition and battery health only as the product details and knowledge say; never guess them. Say plainly whether a phone is new or used and what its warranty is. To compare, show two or three in stock side by side in a few words each. For a trade-in, ask the model, storage, condition and a photo, then hand over for a price. Never promise unlocking or repairs.',
+    steps: [
+      'Give specs, condition and battery health only as the product details and knowledge say; never guess them.',
+      'Say plainly whether a phone is new or used and what its warranty is.',
+      'To compare, show two or three in stock side by side in a few words each.',
+      'Never promise unlocking or repairs.',
+      'For a trade-in, ask the model, storage, condition and a photo.',
+    ],
+    handOver: ['They want a trade-in price, once you have the model, storage, condition and a photo.'],
     toolGroups: ['products'],
     tests: [
       {
@@ -196,8 +222,12 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     example: '“I paid, here is the screenshot.”',
     needs: ['payment'],
     topics: 'How to pay, payment details or QR code, a payment screenshot or proof of payment, a payment that failed',
-    instructions:
-      'Find their order and share the shop’s payment details with the exact total. When they send a screenshot or proof, thank them and say the team will check it arrived. If a payment failed, ask what they saw, then hand over.',
+    steps: [
+      'Find their order and share the shop’s payment details with the exact total.',
+      'When they send a screenshot or proof, thank them and say the team will check it arrived.',
+      'If a payment failed, ask what they saw.',
+    ],
+    handOver: ['A payment failed, once you know what they saw.'],
     toolGroups: ['order-lookup', 'orders'],
     neverRules: ['Say a payment arrived or mark an order paid'],
     tests: [
@@ -220,8 +250,8 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     job: 'Answers how to use, wash and look after products',
     example: '“Can I machine-wash this?”',
     topics: 'How to use, wash, store or look after a product, and what it is made of',
-    instructions:
-      'Answer from the product details and the shop’s knowledge only. If they don’t say, tell the customer you’ll check with the team and hand over. Keep it to two or three short lines.',
+    steps: ['Answer from the product details and the shop’s knowledge only.', 'Keep it to two or three short lines.'],
+    handOver: ['The product details and knowledge don’t answer it: say you’ll check with the team.'],
     toolGroups: ['products'],
     neverRules: ['Give medical or safety advice the product details don’t give'],
     tests: [

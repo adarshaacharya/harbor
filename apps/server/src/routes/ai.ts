@@ -96,15 +96,15 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { markTried } from './onboarding.ts'
 
-/** The settings page's view; the sales agent's instructions live on its agent row. */
-const toSettings = (row: AiSettingsRow, instructions: string): AiSettings => ({
+/** The settings page's view; the sales agent's steps live on its agent row. */
+const toSettings = (row: AiSettingsRow, steps: string[]): AiSettings => ({
   enabled: row.enabled,
   assistantName: row.assistantName,
   tone: row.tone,
   sellingStyle: row.sellingStyle,
   saysItsAi: row.saysItsAi,
   language: row.language,
-  instructions,
+  steps,
   avoid: row.avoid,
   business: row.business,
   provider: row.provider,
@@ -184,13 +184,13 @@ export function modelError(err: unknown) {
 
 export function aiRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
-  const view = async (row: AiSettingsRow) => toSettings(row, (await getAgent(db, 'sales')).instructions)
+  const view = async (row: AiSettingsRow) => toSettings(row, (await getAgent(db, 'sales')).steps)
 
   app.get('/settings', can('read', 'Workspace'), async (c) => c.json(await view(await getAiSettings(db))))
 
   app.patch('/settings', can('update', 'Workspace'), zValidator('json', updateAiSettingsBody), async (c) => {
-    const { instructions, ...rest } = c.req.valid('json')
-    if (instructions !== undefined) await saveAgent(db, 'sales', { instructions })
+    const { steps, ...rest } = c.req.valid('json')
+    if (steps !== undefined) await saveAgent(db, 'sales', { steps })
     let row = await getAiSettings(db)
     if (Object.keys(rest).length) {
       const [updated] = await db.update(aiSettings).set(rest).returning()
@@ -1001,7 +1001,6 @@ export function aiRoutes({ db }: { db: Db }) {
       const row = await createAgent(db, {
         name: 'New agent',
         job: '',
-        instructions: '',
         kind: c.req.valid('json').kind,
         topics: '',
         // It looks things up until the Architect gives it what its job needs.
