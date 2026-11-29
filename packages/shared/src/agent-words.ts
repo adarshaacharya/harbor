@@ -23,3 +23,9 @@ export function agentWordsText({ steps, handOver }: AgentWords) {
     .filter(Boolean)
     .join('\n')
 }
+
+/**
+ * Which of an agent's steps a Try it reply followed, and the hand-over reason it went by, both 1-based as the page
+ * numbers them. Sent with the reply as a `data-followed` part.
+ */
+export type Followed = { steps: number[]; handOver: number | null }

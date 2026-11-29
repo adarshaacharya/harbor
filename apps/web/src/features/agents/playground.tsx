@@ -1,4 +1,6 @@
 import { useChat } from '@ai-sdk/react'
+import type { Followed } from '@omni/shared'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowUp, LoaderCircle, MessagesSquare, RotateCcw, Square } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
@@ -16,6 +18,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { AgentSteps, agentTransport, messageText } from '@/features/assistant/chat-parts'
+import { agentsQuery, aiSettingsQuery } from '@/lib/api'
 
 const STARTERS = ['Do you have this in XL?', 'How much is delivery to Pokhara?', 'What is your return policy?']
 
@@ -159,6 +162,7 @@ export function PlaygroundChat({ onReply, agentKey }: { onReply?: () => void; ag
                               <BubbleContent className="whitespace-pre-wrap">{reply}</BubbleContent>
                             </Bubble>
                           )}
+                          {!user && <FollowedLine message={message} agentKey={agentKey ?? 'sales'} />}
                         </MessageContent>
                       </Message>
                     </MessageScrollerItem>
@@ -245,6 +249,51 @@ export function PlaygroundChat({ onReply, agentKey }: { onReply?: () => void; ag
           </InputGroup>
         </form>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Under a reply: which of the agent's own steps it followed, and the reason it handed over, each with its words on
+ * hover. The Sales agent's steps are its rules, and its reasons its "never do or discuss" lines.
+ */
+function FollowedLine({ message, agentKey }: { message: { parts: { type: string }[] }; agentKey: string }) {
+  const followed = message.parts.find((p) => p.type === 'data-followed') as { data?: Followed } | undefined
+  const { data: agents } = useQuery(agentsQuery)
+  const { data: settings } = useQuery({ ...aiSettingsQuery, enabled: agentKey === 'sales' })
+  const data = followed?.data
+  if (!data) return null
+  const agent = agents?.find((a) => a.id === agentKey)
+  const sales = agentKey === 'sales'
+  const reasons = sales
+    ? (settings?.avoid ?? '')
+        .split('\n')
+        .map((l) => l.replace(/^\s*[-•*]\s*/, '').trim())
+        .filter(Boolean)
+    : (agent?.handOver ?? [])
+  const reason = data.handOver ? reasons[data.handOver - 1] : undefined
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {data.steps.length > 0 && (
+        <>
+          <span>Followed</span>
+          {data.steps.map((n) => (
+            <span
+              key={n}
+              title={agent?.steps[n - 1]}
+              className="rounded-[5px] px-1.5 font-mono text-[10.5px] text-foreground ring-1 ring-border ring-inset"
+            >
+              {sales ? 'rule' : 'step'} {n}
+            </span>
+          ))}
+        </>
+      )}
+      {reason && (
+        <>
+          <span>Handed over</span>
+          <span className="rounded-[5px] bg-warning/12 px-1.5 text-[11px] text-warning-foreground">{reason}</span>
+        </>
+      )}
     </div>
   )
 }

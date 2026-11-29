@@ -9,6 +9,7 @@ import {
   decideWithJev,
   embedderFor,
   findAppChat,
+  followedSteps,
   forgetAssistantChat,
   jobStep,
   listAppChats,
@@ -1031,11 +1032,25 @@ export function aiRoutes({ db }: { db: Db }) {
     const asked = c.req.query('agent')
     const agent = asked ? (await getAgents(db)).find((a) => a.key === asked && a.kind === 'customer') : undefined
     if (asked && !agent) return c.json({ error: 'No such agent to try' }, 404)
-    const { stream, photos } = await streamTestReply(turnsFrom(messages), agent?.key)
-    return uiStream(messages, stream, (writer) => {
+    const turns = turnsFrom(messages)
+    const { stream, photos } = await streamTestReply(turns, agent?.key)
+    return uiStream(messages, stream, async (writer) => {
       if (photos.length) writer.write({ type: 'data-photos', data: photos })
       // A finished test reply ticks off "Try it" in setup.
       void markTried(db).catch((err) => log.warn('[onboarding] try not saved:', err))
+      // Which of the agent's steps the reply followed, shown under it; a reply without it is still a reply.
+      try {
+        const calls = (await stream.toolCalls).map((c) => c.payload.toolName)
+        const followed = await followedSteps({
+          agentKey: agent?.key ?? 'sales',
+          customer: turns.findLast((t) => t.role === 'user')?.content ?? '',
+          reply: await stream.text,
+          handedOver: calls.some((name) => name === 'handoverTool' || name === 'handover-to-human'),
+        })
+        if (followed.steps.length || followed.handOver) writer.write({ type: 'data-followed', data: followed })
+      } catch (err) {
+        log.warn('[playground] followed steps not worked out:', err)
+      }
     })
   })
 
@@ -1114,7 +1129,7 @@ type Writer = Parameters<NonNullable<Parameters<typeof createUIMessageStream>[0]
 function uiStream(
   messages: UIMessage[],
   stream: Parameters<typeof toAISdkStream>[0],
-  after?: (writer: Writer) => void,
+  after?: (writer: Writer) => void | Promise<void>,
   /** With the whole chat once the reply has finished, e.g. to save it. */
   onEnd?: (messages: UIMessage[]) => Promise<void>,
 ) {
@@ -1125,7 +1140,7 @@ function uiStream(
         for await (const part of toAISdkStream(stream, { from: 'agent', version: 'v7', sendReasoning: true })) {
           writer.write(part as Parameters<Writer['write']>[0])
         }
-        after?.(writer)
+        await after?.(writer)
       },
       onError: (err) => modelError(err),
       onEnd: onEnd ? ({ messages: all }) => onEnd(all) : undefined,
