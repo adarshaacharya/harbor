@@ -26,7 +26,9 @@ export function useCheckedSkillSave({
     },
   })
   const check = useMutation({ mutationFn: checkSkill })
-  const testsFor = (agents: string[]) => testsForSkill(allTests, agents)
+  // A skill's own tests when it has some (they belong to it); otherwise the tests of the agents using it.
+  const own = id ? allTests.filter((t) => t.playbookId === id) : []
+  const testsFor = (agents: string[]) => (own.length ? own : testsForSkill(allTests, agents))
 
   /** Saves `body`; with `checked`, runs the tests first when the skill is on and some can show the change. */
   const submit = async (body: PlaybookBody, { checked }: { checked: boolean }) => {

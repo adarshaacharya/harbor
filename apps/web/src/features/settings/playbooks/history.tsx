@@ -61,10 +61,11 @@ export function SkillHistory({
                     className={cn('size-3.5 shrink-0 transition-transform', open === v.id && 'rotate-180')}
                   />
                   <span className="truncate">
-                    {v.current ? 'Now' : formatDistanceToNowStrict(new Date(v.createdAt), { addSuffix: true })}
+                    <span className="me-1.5 font-mono text-[11px] text-foreground">v{v.version}</span>
+                    {v.current ? 'In use' : formatDistanceToNowStrict(new Date(v.createdAt), { addSuffix: true })}
                     <span className="text-muted-foreground">
-                      {' · '}
-                      {v.source === 'ai' ? 'learned by the AI' : 'by you'}
+                      {v.by ? ` · ${v.by}` : v.source === 'ai' ? ' · learned by the AI' : ''}
+                      {v.reason ? ` · ${v.reason}` : ''}
                       {changed.length ? ` · changed ${changed.join(', ')}` : before ? '' : ' · first version'}
                     </span>
                   </span>
@@ -72,6 +73,7 @@ export function SkillHistory({
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {v.runs
                     ? [
+                        v.checked ? `${Math.round((v.right / v.checked) * 100)}% right` : '',
                         `followed ${v.runs}×`,
                         v.bought ? `${v.bought} bought` : '',
                         v.handedOver ? `${v.handedOver} to a person` : '',

@@ -10,6 +10,8 @@ test('a skill’s history shows how each version did', async ({ page }) => {
     .getByRole('button', { name: /Matching dupatta/ })
     .first()
     .click()
-  await expect(page.getByText('followed 1× · 1 bought')).toBeVisible()
+  // Versions are on the skill's page, beside it.
+  await page.getByRole('button', { name: 'Versions' }).click()
+  await expect(page.getByRole('dialog', { name: 'Versions' }).getByText('followed 1× · 1 bought')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('skill-numbers.png') })
 })

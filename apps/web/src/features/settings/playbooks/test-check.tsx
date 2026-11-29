@@ -12,23 +12,31 @@ export function BrokenTests({
   saving,
   onSave,
   onBack,
+  page,
 }: {
   run: TestChatRunSummary
   saving: boolean
   onSave: () => void
   onBack: () => void
+  /** On the skill's page rather than in its dialog. */
+  page?: boolean
 }) {
   const broke = brokenBy(run)
+  const title = `${broke.length} ${broke.length === 1 ? 'test' : 'tests'} broke`
+  const note = `${broke.length === 1 ? 'It passed' : 'They passed'} before this change. Not saved yet.`
   return (
     <div className="flex flex-col gap-5">
-      <DialogHeader>
-        <DialogTitle>
-          {broke.length} {broke.length === 1 ? 'test' : 'tests'} broke
-        </DialogTitle>
-        <DialogDescription>
-          {broke.length === 1 ? 'It passed' : 'They passed'} before this change. Not saved yet.
-        </DialogDescription>
-      </DialogHeader>
+      {page ? (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
+          <p className="text-muted-foreground">{note}</p>
+        </div>
+      ) : (
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{note}</DialogDescription>
+        </DialogHeader>
+      )}
       <ul className="flex max-h-80 flex-col divide-y overflow-y-auto rounded-xl border">
         {broke.map((r) => (
           <li key={r.testId} className="flex gap-2.5 px-3.5 py-2.5 text-sm">
@@ -45,7 +53,7 @@ export function BrokenTests({
           </li>
         ))}
       </ul>
-      <DialogFooter>
+      <DialogFooter className={page ? 'sm:justify-start' : undefined}>
         <Button type="button" variant="ghost" onClick={onBack} disabled={saving}>
           Keep editing
         </Button>

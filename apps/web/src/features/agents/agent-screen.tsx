@@ -164,8 +164,8 @@ export function AgentSkills({ agent }: { agent: AgentSummary }) {
           {shown.map((p) => (
             <li key={p.id}>
               <Link
-                to="/agents"
-                search={{ tab: 'skills', skill: p.id }}
+                to="/agents/skills/$skillId"
+                params={{ skillId: p.id }}
                 className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50"
               >
                 <span

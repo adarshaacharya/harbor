@@ -13,6 +13,7 @@ const testChat = (i: number, name: string): TestChat => ({
   name,
   expect: 'Answers it.',
   agentKey: null,
+  playbookId: null,
   persona: null,
   conversationId: null,
   createdAt: new Date().toISOString(),
@@ -39,7 +40,7 @@ const run = (broke: boolean): TestChatRunSummary => ({
   ],
 })
 
-/** Opens a sample skill's editor with the tests, the check and the save answered here. */
+/** Opens a sample skill's page with the tests, the check and the save answered here. */
 async function openSkill(page: Page, broke: boolean) {
   const calls = { checked: 0, saved: 0 }
   await page.route('**/api/learning/tests', (route) => route.fulfill({ json: tests }))
@@ -55,9 +56,10 @@ async function openSkill(page: Page, broke: boolean) {
     calls.saved++
     return route.fulfill({ json: { ...skill, ...route.request().postDataJSON() } })
   })
-  await page.goto(`/agents?tab=skills&skill=${skill.id}`)
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'Edit skill' })).toBeVisible()
+  await page.goto(`/agents/skills/${skill.id}`)
+  // The skill's own page: the editor sits in the page, not a dialog.
+  const dialog = page.locator('#content')
+  await expect(dialog.getByRole('region', { name: 'How it’s doing' })).toBeVisible()
   const when = dialog.getByLabel('When')
   await when.fill(`${await when.inputValue()} Also for shawls.`)
   return { dialog, calls }
@@ -68,7 +70,7 @@ test('a skill edit that breaks a test waits for the owner; Keep editing saves no
   await expect(dialog.getByText('Checked with 2 tests before saving')).toBeVisible()
   await dialog.getByRole('button', { name: 'Save without checking' }).scrollIntoViewIfNeeded()
   await dialog.screenshot({ path: test.info().outputPath('skill-check-form.png') })
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: /^Save as v\d+$/ }).click()
 
   await expect(dialog.getByRole('heading', { name: '1 test broke' })).toBeVisible()
   await expect(dialog.getByText('We only deliver inside Kathmandu.')).toBeVisible()
@@ -80,7 +82,7 @@ test('a skill edit that breaks a test waits for the owner; Keep editing saves no
   await expect(dialog.getByLabel('When')).toHaveValue(/Also for shawls\.$/)
   expect(calls.saved).toBe(0)
 
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: /^Save as v\d+$/ }).click()
   await dialog.getByRole('button', { name: 'Save anyway' }).click()
   await expect(page.getByText('Skill saved')).toBeVisible()
   expect(calls).toEqual({ checked: 2, saved: 1 })
@@ -88,9 +90,8 @@ test('a skill edit that breaks a test waits for the owner; Keep editing saves no
 
 test('a skill edit that breaks nothing saves straight away', async ({ page }) => {
   const { dialog, calls } = await openSkill(page, false)
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: /^Save as v\d+$/ }).click()
   await expect(page.getByText('Saved. 2 of 2 tests pass.')).toBeVisible()
-  await expect(dialog).toBeHidden()
   await page.screenshot({ path: test.info().outputPath('skill-check-passed.png') })
   expect(calls).toEqual({ checked: 1, saved: 1 })
 })

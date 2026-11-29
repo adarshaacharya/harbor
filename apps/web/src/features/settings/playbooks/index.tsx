@@ -32,6 +32,7 @@ import { endsText, today } from '../components/ends'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 import { useCheckedSkillSave } from './checked-save'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
+import { SkillExtras, type SkillExtrasValue } from './extras'
 import { SkillHistory } from './history'
 import { BrokenTests } from './test-check'
 
@@ -115,16 +116,15 @@ export function SettingsPlaybooks({ agent, openSkill }: { agent?: AgentId; openS
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<Editing>(null)
   const [attaching, setAttaching] = useState(false)
-  // On an agent's page a skill opens read-only; "Edit in library" opens it here (?skill=).
+  // On an agent's page a skill opens read-only; a skill is edited on its own page.
   const [viewing, setViewing] = useState<Playbook | null>(null)
+  const open = (p: Playbook) => void navigate({ to: '/agents/skills/$skillId', params: { skillId: p.id } })
+  // Old links (?skill=) open the skill's page.
   const linked = openSkill ? all.find((p) => p.id === openSkill) : undefined
   useEffect(() => {
-    if (linked) setEditing(linked)
-  }, [linked])
-  const closeEditor = () => {
-    setEditing(null)
-    if (openSkill) void navigate({ to: '/agents', search: { tab: 'skills' }, replace: true })
-  }
+    if (linked) void navigate({ to: '/agents/skills/$skillId', params: { skillId: linked.id }, replace: true })
+  }, [linked, navigate])
+  const closeEditor = () => setEditing(null)
   const unused = EXAMPLES.filter((e) => !all.some((p) => p.name.toLowerCase() === e.name.toLowerCase()))
   const others = agent ? all.filter((p) => !p.agents.includes(agent)) : []
 
@@ -159,7 +159,7 @@ export function SettingsPlaybooks({ agent, openSkill }: { agent?: AgentId; openS
               key={p.id}
               playbook={p}
               canEdit={canEdit}
-              onEdit={() => (agent ? setViewing(p) : setEditing(p))}
+              onEdit={() => (agent ? setViewing(p) : open(p))}
               learned={learned.get(p.id)}
               agent={agent}
             />
@@ -407,9 +407,9 @@ function SkillSheet({
             {canEdit && (
               <SheetFooter className="flex-row border-t">
                 <Button asChild>
-                  <Link to="/agents" search={{ tab: 'skills', skill: playbook.id }}>
+                  <Link to="/agents/skills/$skillId" params={{ skillId: playbook.id }}>
                     <Pencil data-icon="inline-start" />
-                    Edit in library
+                    Open
                   </Link>
                 </Button>
                 <Button variant="ghost" disabled={detach.isPending} onClick={() => detach.mutate(playbook)}>
@@ -461,14 +461,17 @@ function costOf(tests: number, all: number, allCost: number | null | undefined) 
 // The server's rules; enabled is kept as it is.
 const playbookForm = playbookBody.pick({ name: true, trigger: true, instructions: true }).extend({ endsOn: z.string() })
 
-function PlaybookForm({
+export function PlaybookForm({
   value,
   agent,
   onDone,
+  page,
 }: {
   value: Exclude<Editing, null>
   agent?: AgentId
   onDone: () => void
+  /** On the skill's own page: no dialog header, history lives in Versions, and Save names the next version. */
+  page?: boolean
 }) {
   const { agents: allAgents, nameOf } = useAgents()
   const { data: testRuns } = useQuery(testsAfterEditsQuery)
@@ -477,6 +480,12 @@ function PlaybookForm({
     existing?.agents ?? (typeof value === 'object' ? value.agents : undefined) ?? [agent ?? 'sales'],
   )
   const [checks, setChecks] = useState<DraftCheck[]>(toDraft(existing?.checks ?? []))
+  const savedExtras: SkillExtrasValue = {
+    uses: existing?.uses ?? [],
+    handOver: existing?.handOver ?? [],
+    tone: existing?.tone ?? '',
+  }
+  const [extras, setExtras] = useState<SkillExtrasValue>(savedExtras)
   const skipCheck = useRef(false)
   // Opened from one agent's page: the other agents this skill reaches.
   const shared = agent && existing ? existing.agents.filter((a) => a !== agent) : []
@@ -496,9 +505,11 @@ function PlaybookForm({
   })
   const enabled = existing?.enabled ?? true
   const tests = testsFor(agents)
-  /** New words (name, when, steps), or a new skill: what the AI follows changes. */
+  const extrasChanged = JSON.stringify(extras) !== JSON.stringify(savedExtras)
+  /** New words (name, when, steps, its extra lines), or a new skill: what the AI follows changes. */
   const reworded = (w: { name: string; trigger: string; instructions: string }) =>
     !existing ||
+    extrasChanged ||
     w.name.trim() !== existing.name ||
     w.trigger.trim() !== existing.trigger ||
     w.instructions.trim() !== existing.instructions
@@ -519,6 +530,9 @@ function PlaybookForm({
         agents,
         checks: fromDraft(checks),
         endsOn: value.endsOn || null,
+        uses: extras.uses,
+        handOver: extras.handOver.filter((l) => l.trim().length >= 3),
+        tone: extras.tone.trim(),
       }
       const skip = skipCheck.current
       skipCheck.current = false
@@ -527,21 +541,31 @@ function PlaybookForm({
     },
   })
   const words = useStore(form.store, (s) => s.values)
+  const formDirty = useStore(form.store, (s) => s.isDirty)
+  const dirty =
+    !existing ||
+    formDirty ||
+    extrasChanged ||
+    agents.join() !== existing.agents.join() ||
+    JSON.stringify(fromDraft(checks)) !== JSON.stringify(existing.checks)
   const checking = enabled && tests.length > 0
   const cost = costOf(tests.length, allTests.length, testRuns?.costUsd)
 
-  if (broke) return <BrokenTests run={broke.run} saving={save.isPending} onSave={saveAnyway} onBack={back} />
+  if (broke)
+    return <BrokenTests run={broke.run} saving={save.isPending} onSave={saveAnyway} onBack={back} page={page} />
   return (
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
-        <DialogHeader>
-          <DialogTitle>{existing ? 'Edit skill' : 'New skill'}</DialogTitle>
-          <DialogDescription>
-            {shared.length
-              ? `Also used by ${shared.map(nameOf).join(' and ')}. Changes apply there too.`
-              : 'Write it like you would brief a new shop assistant.'}
-          </DialogDescription>
-        </DialogHeader>
+        {!page && (
+          <DialogHeader>
+            <DialogTitle>{existing ? 'Edit skill' : 'New skill'}</DialogTitle>
+            <DialogDescription>
+              {shared.length
+                ? `Also used by ${shared.map(nameOf).join(' and ')}. Changes apply there too.`
+                : 'Write it like you would brief a new shop assistant.'}
+            </DialogDescription>
+          </DialogHeader>
+        )}
         <form.AppField name="name">
           {(field) => <field.TextField label="Name" maxLength={80} placeholder="e.g. Wholesale enquiry" />}
         </form.AppField>
@@ -591,7 +615,8 @@ function PlaybookForm({
         </fieldset>
         {/* Checked before the sales agent's actions, so only offered when it uses the skill. */}
         {agents.includes('sales') && <SkillChecks value={checks} onChange={setChecks} skill={words} />}
-        {existing && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
+        <SkillExtras value={extras} onChange={setExtras} />
+        {existing && !page && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
         <form.FormError error={save.error ?? check.error} />
         {checking && reworded(words) && (
           <p className="text-xs text-muted-foreground">
@@ -600,9 +625,20 @@ function PlaybookForm({
               : `Checked with ${tests.length} ${tests.length === 1 ? 'test' : 'tests'} before saving${cost ? ` (${cost})` : ''}.`}
           </p>
         )}
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onDone}>
-            Cancel
+        <div className={cn('flex flex-wrap justify-end gap-2', !page && 'max-sm:flex-col-reverse')}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={page && !dirty}
+            onClick={() => {
+              if (!page) return onDone()
+              form.reset()
+              setExtras(savedExtras)
+              setAgents(existing?.agents ?? agents)
+              setChecks(toDraft(existing?.checks ?? []))
+            }}
+          >
+            {page ? 'Discard' : 'Cancel'}
           </Button>
           {checking && (
             <Button
@@ -617,8 +653,10 @@ function PlaybookForm({
               Save without checking
             </Button>
           )}
-          <form.SubmitButton>{existing ? 'Save' : 'Add skill'}</form.SubmitButton>
-        </DialogFooter>
+          <form.SubmitButton disabled={page && !dirty}>
+            {!existing ? 'Add skill' : page && reworded(words) ? `Save as v${existing.version + 1}` : 'Save'}
+          </form.SubmitButton>
+        </div>
       </form>
     </form.AppForm>
   )

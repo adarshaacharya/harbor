@@ -110,12 +110,13 @@ test('an ended skill shows as Ended and comes back when extended; turning it off
     await row.scrollIntoViewIfNeeded()
     await page.screenshot({ path: test.info().outputPath('skill-ended.png') })
 
+    // The skill opens on its own page; a new last day is saved there.
     await row.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByLabel('Until')).toHaveValue(yesterday)
-    await dialog.getByLabel('Until').fill(tomorrow)
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByLabel('Until')).toHaveValue(yesterday)
+    await page.getByLabel('Until').fill(tomorrow)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Skill saved')).toBeVisible()
+    await page.goto('/agents?tab=skills')
     await expect(row.getByText('Ended', { exact: true })).toBeHidden()
     await expect(row.getByText(`until ${shown(tomorrow)}`)).toBeVisible()
     expect(await get()).toMatchObject({ endsOn: tomorrow, ended: false })
