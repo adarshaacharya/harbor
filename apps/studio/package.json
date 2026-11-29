@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",
-    "@mastra/hono": "1.7.27",
+    "@mastra/hono": "1.7.28",
     "@omni/ai": "workspace:*",
     "@omni/db": "workspace:*",
     "@omni/env": "workspace:*",
@@ -17,7 +17,7 @@
     "hono": "^4.13.13"
   },
   "devDependencies": {
-    "mastra": "1.40.1",
+    "mastra": "1.40.2",
     "tsx": "^4.23.15"
   }
 }
