@@ -1550,6 +1550,9 @@ export const deleteArtifact = (id: string) => request<void>(`/artifacts/${id}`, 
 /** Tries it as a customer would, on a real order: nothing is booked. */
 export const tryArtifact = (id: string, orderNumber?: number) =>
   request<ArtifactCard>(`/artifacts/${id}/try`, { method: 'POST', body: JSON.stringify({ orderNumber }) })
+/** A teammate sends an artifact's card into a chat. */
+export const sendArtifact = (id: string, body: { conversationId: string; orderNumber?: number }) =>
+  request<ArtifactCard>(`/artifacts/${id}/send`, { method: 'POST', body: JSON.stringify(body) })
 export const answerArtifactTry = (runId: string, answer: string) =>
   request<ArtifactCard>(`/artifacts/runs/${runId}/answer`, { method: 'POST', body: JSON.stringify({ answer }) })
 

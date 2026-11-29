@@ -1,4 +1,4 @@
-import type { WidgetConfig, WidgetMessage } from '@omni/shared'
+import type { ArtifactCard, WidgetConfig, WidgetMessage } from '@omni/shared'
 import { RTL, widgetWords } from './i18n.ts'
 import { styles } from './styles.ts'
 
@@ -132,7 +132,9 @@ class OmnichannelWidget extends HTMLElement {
   private receive(next: WidgetMessage[]) {
     const businessCount = (list: WidgetMessage[]) => list.filter((m) => m.from === 'business').length
     const newBusiness = businessCount(next) - businessCount(this.messages)
-    const changed = next.length !== this.messages.length
+    // A card that moved on (answered here or in another tab) is drawn again too.
+    const cardsOf = (list: WidgetMessage[]) => JSON.stringify(list.map((m) => m.artifact?.steps.length ?? 0))
+    const changed = next.length !== this.messages.length || cardsOf(next) !== cardsOf(this.messages)
     this.messages = next
     // Drop optimistic copies once the server has stored them.
     const key = (content: string, files: number) => `${files}:${content}`
@@ -371,6 +373,104 @@ class OmnichannelWidget extends HTMLElement {
       .map((a) => `${this.api}${a.url}`)
   }
 
+  /** An answer to an artifact card that didn't go through, shown on the card until the next tap. */
+  private artifactError: { runId: string; message: string } | null = null
+
+  /**
+   * An artifact the shop sent: one card the visitor taps through, filled in step by step. The step waiting for them
+   * shows its choices (or a box to type in); each tap goes to the server, which runs the next steps with no AI.
+   */
+  private artifact(card: ArtifactCard) {
+    const el = document.createElement('section')
+    el.className = 'artifact'
+    el.setAttribute('aria-label', card.title)
+    const head = Object.assign(document.createElement('header'), { className: 'artifact-head' })
+    head.append(Object.assign(document.createElement('b'), { textContent: card.title }))
+    if (card.orderNumber)
+      head.append(
+        Object.assign(document.createElement('span'), {
+          className: 'artifact-order',
+          textContent: `#${card.orderNumber}`,
+        }),
+      )
+    el.append(head)
+    const list = document.createElement('ol')
+    for (const step of card.steps) {
+      const row = document.createElement('li')
+      row.className = `artifact-step ${step.kind}${step.done ? ' done' : ''}${step.ok === false ? ' no' : ''}`
+      if (step.kind === 'ask' || step.kind === 'input')
+        row.append(Object.assign(document.createElement('span'), { className: 'artifact-q', textContent: step.text }))
+      if (step.kind === 'ask') {
+        const chips = Object.assign(document.createElement('div'), { className: 'artifact-chips' })
+        for (const choice of step.choices ?? []) {
+          const chip = Object.assign(document.createElement('button'), { type: 'button', textContent: choice.label })
+          chip.className = `artifact-chip${step.done && choice.label === step.answer ? ' picked' : ''}`
+          chip.disabled = step.done || card.status !== 'open'
+          chip.addEventListener('click', () => void this.answerArtifact(card.runId, choice.id))
+          chips.append(chip)
+        }
+        row.append(chips)
+      } else if (step.kind === 'input') {
+        if (step.done) row.append(Object.assign(document.createElement('b'), { textContent: step.answer ?? '' }))
+        else {
+          const form = Object.assign(document.createElement('form'), { className: 'artifact-input' })
+          const input = Object.assign(document.createElement('input'), {
+            type: step.input === 'email' ? 'email' : step.input === 'date' ? 'date' : 'text',
+            required: true,
+          })
+          input.setAttribute('aria-label', step.text)
+          const go = Object.assign(document.createElement('button'), { type: 'submit', textContent: '→' })
+          go.setAttribute('aria-label', t.send)
+          form.append(input, go)
+          form.addEventListener('submit', (e) => {
+            e.preventDefault()
+            if (input.value.trim()) void this.answerArtifact(card.runId, input.value.trim())
+          })
+          row.append(form)
+        }
+      } else {
+        row.append(
+          Object.assign(document.createElement('span'), {
+            className: 'artifact-line',
+            textContent: `${step.text}${step.kind !== 'show' && step.ok !== false ? ' ✓' : ''}`,
+          }),
+        )
+      }
+      list.append(row)
+    }
+    el.append(list)
+    if (this.artifactError?.runId === card.runId)
+      el.append(
+        Object.assign(document.createElement('p'), {
+          className: 'artifact-error',
+          textContent: this.artifactError.message,
+        }),
+      )
+    if (card.status === 'done')
+      el.append(
+        Object.assign(document.createElement('p'), {
+          className: 'artifact-done',
+          textContent: `${card.done ?? '✓'} ✓`,
+        }),
+      )
+    return el
+  }
+
+  private async answerArtifact(runId: string, answer: string) {
+    const res = await fetch(`${this.api}/api/widget/${this.key}/artifacts/${runId}/answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
+      body: JSON.stringify({ answer }),
+    }).catch(() => null)
+    const body = res
+      ? ((await res.json().catch(() => null)) as (ArtifactCard & { error?: string; card?: ArtifactCard }) | null)
+      : null
+    const card = res?.ok ? body : body?.card
+    this.artifactError = res?.ok ? null : { runId, message: body?.error ?? t.messageFailed }
+    if (card) this.messages = this.messages.map((m) => (m.artifact?.runId === runId ? { ...m, artifact: card } : m))
+    this.renderMessages()
+  }
+
   /**
    * Product cards the shop sent: photo, name, price, what's in stock, why it was picked, and a button that opens the
    * product's page or says they want to order it.
@@ -447,6 +547,14 @@ class OmnichannelWidget extends HTMLElement {
     list.replaceChildren(
       this.bubble('business', this.config.greeting),
       ...this.messages.flatMap((m) => {
+        // A card whose artifact was deleted leaves nothing to show.
+        if (!m.content && !m.attachments.length && !m.artifact) return []
+        if (m.artifact) {
+          const li = document.createElement('li')
+          li.className = 'msg business has-cards'
+          li.append(this.artifact(m.artifact))
+          return m.content ? [this.bubble(m.from, m.content), li] : [li]
+        }
         const cards = this.cards(m)
         const bubble = this.bubble(m.from, m.content, '', this.fileUrls(m), this.sentFiles(m))
         if (!cards) return [bubble]

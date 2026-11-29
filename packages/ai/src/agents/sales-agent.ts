@@ -37,7 +37,8 @@ import {
   stampCard,
   workspaceSettings,
 } from '@omni/db'
-import { type AiSellingStyle, type AiTone, agentWordsText, shopStatus } from '@omni/shared'
+import { type AiSellingStyle, type AiTone, agentWordsText, type Channel, shopStatus } from '@omni/shared'
+import { artifactsPrompt, openArtifactTool, openableArtifacts } from '../artifacts/tool.ts'
 import { BOOKING_TOOL_IDS, bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'
 import { customTools } from '../custom-tools.ts'
@@ -543,6 +544,7 @@ const salesConfig = {
       ),
       BASE_INSTRUCTIONS,
       email,
+      await artifactsPrompt(requestContext.get('channel') as Channel | undefined),
       limits,
       `Team labels: ${labelNames.join(', ') || 'none yet'}`,
       ...(withMemory
@@ -630,6 +632,10 @@ const salesConfig = {
       deliveryConfirmedTool,
       payByTool,
       statementLinkTool,
+      // The shop's artifacts this chat can open (tap-through cards), when there are any.
+      ...((await openableArtifacts(requestContext.get('channel') as Channel | undefined)).length
+        ? { openArtifactTool }
+        : {}),
     })
   },
 } satisfies Omit<ConstructorParameters<typeof Agent>[0], 'id' | 'name'>

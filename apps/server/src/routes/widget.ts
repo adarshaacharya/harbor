@@ -1,9 +1,12 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { zValidator } from '@hono/zod-validator'
+import { ArtifactProblem, answerArtifact, artifactCard } from '@omni/ai'
 import {
   aiOn,
   and,
+  artifactCards,
+  artifactRuns,
   asc,
   contactIdentities,
   contacts,
@@ -181,6 +184,10 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .orderBy(messages.createdAt)
       .limit(300)
 
+    const cards = await artifactCards(
+      db,
+      rows.map((m) => m.artifactRunId),
+    )
     return c.json(
       rows
         // Visitors never see activity lines or teammates' private notes.
@@ -193,6 +200,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
             content: m.content,
             // Only stored files; a teammate's view of a failed download means nothing to the visitor.
             attachments: m.attachments.filter((a) => a.url),
+            artifact: m.artifactRunId ? (cards.get(m.artifactRunId) ?? null) : null,
             createdAt: m.createdAt.toISOString(),
           }),
         ),
@@ -227,6 +235,42 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     if (!(await findInbox(key))) return c.json({ error: 'Unknown widget' }, 404)
     return storeImage(c)
   })
+
+  // A tap (or what they typed) on an artifact card: only on a card in the visitor's own chat. Runs the next steps
+  // with no AI and returns the card as it is now.
+  app.post(
+    '/:key/artifacts/:runId/answer',
+    zValidator('json', z.object({ answer: z.string().trim().min(1).max(500) })),
+    async (c) => {
+      const key = c.req.param('key')
+      const visitorId = visitorFrom(key, c.req.header('authorization'))
+      if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+      if (!messageLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many taps' }, 429)
+      const inbox = await findInbox(key)
+      if (!inbox) return c.json({ error: 'Unknown widget' }, 404)
+      const runId = c.req.param('runId')
+      const [mine] = await db
+        .select({ id: artifactRuns.id })
+        .from(artifactRuns)
+        .innerJoin(conversations, eq(conversations.id, artifactRuns.conversationId))
+        .innerJoin(
+          contactIdentities,
+          and(
+            eq(contactIdentities.contactId, conversations.contactId),
+            eq(contactIdentities.channel, 'widget'),
+            eq(contactIdentities.externalId, visitorId),
+          ),
+        )
+        .where(and(eq(artifactRuns.id, runId), eq(conversations.inboxId, inbox.id), eq(artifactRuns.test, false)))
+      if (!mine) return c.json({ error: 'Card not found' }, 404)
+      try {
+        return c.json(await answerArtifact(runId, c.req.valid('json').answer))
+      } catch (err) {
+        if (err instanceof ArtifactProblem) return c.json({ error: err.message, card: await artifactCard(runId) }, 400)
+        throw err
+      }
+    },
+  )
 
   // Stored as a raw event and processed by the worker, exactly like a WhatsApp webhook.
   app.post('/:key/messages', zValidator('json', widgetMessageBody), async (c) => {

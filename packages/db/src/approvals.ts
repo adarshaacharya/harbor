@@ -78,6 +78,8 @@ export async function sendAiMessage(
     id?: string
     /** Which customer agent wrote it (agents.key); the sales agent when not given. */
     agentKey?: string
+    /** The artifact it opens: its card is drawn with the message. */
+    artifactRunId?: string
   },
 ) {
   const [sent] = await db
@@ -91,6 +93,7 @@ export async function sendAiMessage(
       agentKey: input.senderUserId ? null : (input.agentKey ?? 'sales'),
       content: input.text,
       aiTraceId: input.traceId ?? null,
+      artifactRunId: input.artifactRunId ?? null,
       attachments: (input.photos ?? []).map((url) => ({
         type: 'image',
         url,
@@ -206,6 +209,8 @@ export async function deliverAiMessage(
     memoryMessageId?: string
     /** The customer agent that wrote it; kept on a held draft too. */
     agentKey?: string
+    /** The artifact it opens; kept on a held draft too. */
+    artifactRunId?: string
   },
 ) {
   // Replies wait as drafts on channels set to "Drafts"; follow-ups follow the shop's permission for them.
@@ -223,6 +228,7 @@ export async function deliverAiMessage(
       payload: {
         ...(input.memoryMessageId ? { memoryMessageId: input.memoryMessageId } : {}),
         ...(input.agentKey ? { agentKey: input.agentKey } : {}),
+        ...(input.artifactRunId ? { artifactRunId: input.artifactRunId } : {}),
         ...(input.cards && Object.keys(input.cards).length ? { cards: input.cards } : {}),
       },
     })

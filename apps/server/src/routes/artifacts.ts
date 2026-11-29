@@ -12,14 +12,18 @@ import {
   artifactRuns,
   artifacts,
   contacts,
+  conversations,
   type Db,
   desc,
   eq,
   gt,
+  inboxes,
   isNotNull,
   ne,
   orders,
   playbooks,
+  type Queue,
+  sendAiMessage,
   skillVersions,
   sql,
   users,
@@ -55,7 +59,7 @@ const skillWords = (p: typeof playbooks.$inferSelect) =>
  * Artifacts on the owner's side: the list with how each is doing, drafting one (from a Library template, a skill or
  * a line of words), editing its JSON, approving it, and trying it on a real order (nothing is booked).
  */
-export function artifactRoutes({ db }: { db: Db }) {
+export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
   const app = new Hono<AuthEnv>()
 
   const toItem = async (row: Row): Promise<ArtifactItem> => {
@@ -286,6 +290,44 @@ export function artifactRoutes({ db }: { db: Db }) {
             test: true,
           }),
         )
+      } catch (err) {
+        return c.json({ error: problem(err) }, 400)
+      }
+    },
+  )
+
+  // A teammate sends the card into a chat themselves (helping with a return, say): the customer taps through it.
+  app.post(
+    '/:id/send',
+    can('update', 'Conversation'),
+    zValidator('json', z.object({ conversationId: z.uuid(), orderNumber: z.number().int().positive().optional() })),
+    async (c) => {
+      const row = await byId(c.req.param('id'))
+      if (!row?.definition || !row.enabled) return c.json({ error: 'Turn it on first' }, 400)
+      const { conversationId, orderNumber } = c.req.valid('json')
+      const [chat] = await db
+        .select({ contactId: conversations.contactId, channel: inboxes.channel })
+        .from(conversations)
+        .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+        .where(eq(conversations.id, conversationId))
+      if (!chat) return c.json({ error: 'Chat not found' }, 404)
+      // Website chat draws the card; other channels get it as steps later.
+      if (chat.channel !== 'widget' || !row.definition.channels.includes('web'))
+        return c.json({ error: 'This chat can’t show the card yet' }, 400)
+      if (artifactNeedsOrder(row.definition) && !orderNumber) return c.json({ error: 'Pick their order' }, 400)
+      try {
+        await db
+          .update(artifactRuns)
+          .set({ status: 'left', endedAt: new Date() })
+          .where(and(eq(artifactRuns.conversationId, conversationId), eq(artifactRuns.status, 'open')))
+        const card = await startArtifact({ artifactId: row.id, conversationId, contactId: chat.contactId, orderNumber })
+        await sendAiMessage(db, boss, {
+          conversationId,
+          text: '',
+          senderUserId: c.get('user').id,
+          artifactRunId: card.runId,
+        })
+        return c.json(card, 201)
       } catch (err) {
         return c.json({ error: problem(err) }, 400)
       }

@@ -3,6 +3,7 @@ import { DRAFT_ASKS, explainTrace, recordFeedback, suggestReply, summarizeChat, 
 import {
   agentStatus,
   and,
+  artifactCards,
   CorrectionError,
   contacts,
   conversationReads,
@@ -243,6 +244,10 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .orderBy(messages.createdAt)
       .limit(500)
 
+    const cards = await artifactCards(
+      db,
+      rows.map((r) => r.message.artifactRunId),
+    )
     const items: MessageItem[] = rows.map(({ message: m, senderName }) => ({
       id: m.id,
       direction: m.direction,
@@ -255,6 +260,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       subject: m.email?.subject ?? null,
       explainable: Boolean(m.aiTraceId),
       translation: m.translation,
+      artifact: m.artifactRunId ? (cards.get(m.artifactRunId) ?? null) : null,
       status: m.status,
       isPrivate: m.isPrivate,
       forAi: m.forAi,

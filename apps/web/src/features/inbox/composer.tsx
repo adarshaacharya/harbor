@@ -8,7 +8,19 @@ import {
   UPLOAD_TYPES,
 } from '@omni/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowUp, Bot, Clock, FileText, Lock, MessageSquare, Paperclip, PenLine, X, Zap } from 'lucide-react'
+import {
+  ArrowUp,
+  Bot,
+  Clock,
+  FileText,
+  Lock,
+  MessageSquare,
+  Paperclip,
+  PenLine,
+  SquareMousePointer,
+  X,
+  Zap,
+} from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -121,6 +133,7 @@ export function Composer({
   error,
   onSend,
   onTemplate,
+  onArtifact,
   windowClosed = false,
   channelLabel = 'WhatsApp',
   conversationId,
@@ -131,6 +144,8 @@ export function Composer({
   error?: string
   /** WhatsApp chats: opens the template picker. */
   onTemplate?: () => void
+  /** Chats that can show artifact cards: opens "Send a card". */
+  onArtifact?: () => void
   /** Past the 24-hour window, only templates (and notes) can be sent. */
   windowClosed?: boolean
   /** Names the channel in the closed-window notice. */
@@ -495,6 +510,23 @@ export function Composer({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Send a WhatsApp template</TooltipContent>
+            </Tooltip>
+          )}
+          {onArtifact && !note && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Send a card"
+                  onClick={onArtifact}
+                  className="shrink-0 text-muted-foreground"
+                >
+                  <SquareMousePointer />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Send a card the customer taps through</TooltipContent>
             </Tooltip>
           )}
           <span className="min-w-0 ps-1 text-xs text-faint-foreground max-md:line-clamp-2 md:truncate">

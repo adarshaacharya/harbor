@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
-import { artifactRuns, artifacts, currentShopId, eq, getDb, getPermissions, inShop } from '@omni/db'
+import { artifactRuns, artifacts, currentShopId, eq, getDb, getPermissions, inShop, toArtifactCard } from '@omni/db'
 import {
   type ARTIFACT_INPUTS,
   type ArtifactCard,
@@ -314,16 +314,7 @@ const contextFor = () => {
 
 /** The run's card as the chat shows it. */
 export async function artifactCard(runId: string): Promise<ArtifactCard> {
-  const run = await loadRun(runId)
-  return {
-    runId: run.id,
-    artifact: run.definition.artifact,
-    title: run.definition.title,
-    orderNumber: run.orderNumber,
-    status: run.status,
-    steps: run.steps,
-    done: run.status === 'done' ? (run.definition.done ?? null) : null,
-  }
+  return toArtifactCard(await loadRun(runId))
 }
 
 /** After the workflow ran or paused: a finished run is marked done. */

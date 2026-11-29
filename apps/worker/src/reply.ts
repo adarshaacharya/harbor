@@ -207,7 +207,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
       'The AI couldn’t reply just now (its model didn’t answer), so a person needs to reply.',
     )
   }
-  const { photos, cards, traceId, memoryMessageId, blocked, stuck, agentKey } = reply
+  const { photos, cards, traceId, memoryMessageId, blocked, stuck, agentKey, artifactRunId } = reply
   let { text } = reply
 
   if (stuck) return handOver(db, conversationId, 'stuck', blocked ?? 'The AI got stuck.')
@@ -250,6 +250,7 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
     traceId,
     memoryMessageId,
     agentKey,
+    artifactRunId,
   })
 }
 

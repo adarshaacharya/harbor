@@ -160,6 +160,24 @@ header {
 .card-body b { font-weight: 600; line-height: 1.3; }
 .card-price { font-size: 12px; opacity: 0.7; }
 .card-why { font-size: 12px; padding: 4px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.05); }
+.artifact { width: 100%; border-radius: 14px; overflow: hidden; background: var(--omni-bg); box-shadow: inset 0 0 0 1px var(--omni-border); font-size: 13px; }
+.artifact-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--omni-accent); color: #fff; }
+.artifact-order { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.18); }
+.artifact ol { list-style: none; margin: 0; padding: 0; }
+.artifact-step { display: flex; flex-direction: column; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--omni-border); }
+.artifact-step:first-child { border-top: 0; }
+.artifact-q { color: var(--omni-text); }
+.artifact-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.artifact-chip { padding: 5px 11px; border-radius: 999px; border: 0; background: var(--omni-bg); box-shadow: inset 0 0 0 1px var(--omni-border); color: var(--omni-text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.artifact-chip:disabled { cursor: default; opacity: 0.55; }
+.artifact-chip.picked { background: var(--omni-accent); color: #fff; box-shadow: none; opacity: 1; }
+.artifact-line { font-weight: 500; color: #17804a; }
+.artifact-step.no .artifact-line, .artifact-step.show .artifact-line { color: var(--omni-muted); font-weight: 400; }
+.artifact-input { display: flex; gap: 6px; }
+.artifact-input input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--omni-border); font: inherit; }
+.artifact-input button { padding: 0 12px; border-radius: 9px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; cursor: pointer; }
+.artifact-error { margin: 0; padding: 8px 12px; border-top: 1px solid var(--omni-border); color: #c23a22; }
+.artifact-done { margin: 4px 12px 12px; padding: 8px 10px; border-radius: 9px; background: #eaf5ee; color: #17804a; font-weight: 500; }
 .card-button { margin-top: 4px; padding: 7px; border-radius: 9px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
 .suggestions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .suggestions button {

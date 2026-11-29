@@ -2,6 +2,7 @@ import type { TracingContext } from '@mastra/core/observability'
 import { RequestContext } from '@mastra/core/request-context'
 import { conversations, customerAgentsFor, eq, getDb, trialChangesFor } from '@omni/db'
 import type { Channel } from '@omni/shared'
+import { artifactNote } from './artifacts/tool.ts'
 import { latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { getMastra } from './index.ts'
@@ -71,6 +72,8 @@ export async function generateReply({
       runKey?: string
       agentKey: string
       trial?: TrialChange
+      /** Set by open-artifact: the card that goes out with this reply. */
+      artifactRun?: string
     }
   >()
   requestContext.set('agentKey', agentKey)
@@ -91,11 +94,13 @@ export async function generateReply({
 
   // The newest message as input: it is already in the thread under the same id, so it is not stored twice.
   const latest = await latestMessage(db, conversationId)
+  // A card open or just finished in this chat (artifacts): what the AI must know before it answers.
+  const context = [note, await artifactNote(conversationId)].filter(Boolean).join('\n')
   const write = () =>
     agent.generate(latest ? [latest] : [], {
       requestContext,
       memory: { thread: conversationId, resource: contactId },
-      ...(note ? { context: [{ role: 'user' as const, content: note }] } : {}),
+      ...(context ? { context: [{ role: 'user' as const, content: context }] } : {}),
       tracingContext,
     })
   const { result, joined } = joinable
@@ -134,6 +139,7 @@ export async function generateReply({
     goalDecision: requestContext.get('goalDecision'),
     memoryMessageId: result.response?.uiMessages?.findLast((m) => m.role === 'assistant')?.id,
     agentKey,
+    artifactRunId: requestContext.get('artifactRun'),
     joined,
   }
 }

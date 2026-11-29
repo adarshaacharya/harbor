@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentHandOver, agentSteps, MAX_AGENT_STEPS, MAX_HAND_OVERS } from './agent-words.ts'
+import type { ArtifactCard } from './artifacts.ts'
 import { type AllowOptions, allowChoice } from './asks.ts'
 import { tooRed } from './brand-color.ts'
 import type { CourierStage } from './couriers.ts'
@@ -390,6 +391,8 @@ export type MessageItem = {
   explainable: boolean
   /** A customer's message in English, once a teammate asked for it. */
   translation: string | null
+  /** The artifact card it opened, as the customer sees it now. */
+  artifact: ArtifactCard | null
   status: string
   isPrivate: boolean
   /** A note the AI follows too. */
@@ -1528,6 +1531,8 @@ export type WidgetMessage = {
   content: string
   /** Paths are relative to the inbox server, e.g. "/uploads/….jpg". */
   attachments: Attachment[]
+  /** An artifact card the shop sent: the visitor taps through it. */
+  artifact: ArtifactCard | null
   createdAt: string
 }
 

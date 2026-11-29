@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 /** Where an artifact can open. */
 export const ARTIFACT_CHANNELS = ['web', 'whatsapp', 'instagram', 'messenger', 'email'] as const
+export type ArtifactChannel = (typeof ARTIFACT_CHANNELS)[number]
 
 /** The most steps one artifact has, and the most choices one step shows (a WhatsApp list holds 10). */
 export const MAX_ARTIFACT_STEPS = 12

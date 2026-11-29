@@ -351,6 +351,8 @@ export const messages = pgTable(
     checks: jsonb('checks').$type<MessageChecks>(),
     /** AI replies: the Mastra trace behind it, for the "Why?" inspector. */
     aiTraceId: text('ai_trace_id'),
+    /** An artifact the message opened (a card the customer taps through), drawn with it wherever the chat shows. */
+    artifactRunId: uuid('artifact_run_id').references((): AnyPgColumn => artifactRuns.id, { onDelete: 'set null' }),
     /** Channel-side message id (wamid...). Unique when present, for idempotent webhook handling. */
     externalId: text('external_id'),
     /**

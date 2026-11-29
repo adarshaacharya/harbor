@@ -46,6 +46,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAgents } from '@/features/agents/use-agents'
+import { ArtifactCardView } from '@/features/artifacts/card'
+import { SendArtifactDialog } from '@/features/artifacts/send-dialog'
 import { useAbility } from '@/hooks/use-ability'
 import {
   conversationQuery,
@@ -185,6 +187,7 @@ export function ConversationView() {
   const canTrain = ability.can('update', 'Workspace')
   const canNote = ability.can('create', 'Message')
   const whatsapp = conversation?.channel === 'whatsapp'
+  const [sendingCard, setSendingCard] = useState(false)
   const windowClosed = Boolean(conversation?.windowExpiresAt && new Date(conversation.windowExpiresAt) < new Date())
 
   return (
@@ -394,6 +397,15 @@ export function ConversationView() {
             windowClosed={windowClosed}
             channelLabel={conversation ? channelMeta[conversation.channel].label : undefined}
             onTemplate={whatsapp ? () => setPickingTemplate(true) : undefined}
+            onArtifact={conversation?.channel === 'widget' ? () => setSendingCard(true) : undefined}
+          />
+        )}
+        {conversation?.channel === 'widget' && (
+          <SendArtifactDialog
+            open={sendingCard}
+            onOpenChange={setSendingCard}
+            conversationId={conversationId}
+            contactId={conversation.contact.id}
           />
         )}
         {whatsapp && (
@@ -837,6 +849,12 @@ function MessageRow({
             )}
           >
             {m.content}
+          </div>
+        )}
+        {/* An artifact card the customer taps through, as they see it now (the team only watches it). */}
+        {m.artifact && (
+          <div className="w-full max-w-[340px]">
+            <ArtifactCardView card={m.artifact} />
           </div>
         )}
       </div>
