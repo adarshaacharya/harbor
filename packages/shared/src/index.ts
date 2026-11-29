@@ -158,6 +158,29 @@ export type Attachment = {
   card?: ProductCard
   /** A post or reel the customer shared or linked to (type 'post' or 'reel'). */
   post?: SharedPost
+  /** Stickers and reactions: the emoji, when the channel gives one. Only emoji (see cleanEmoji), never words. */
+  emoji?: string
+  /** A reaction (type 'reaction'): the message it is on. */
+  reaction?: Reaction
+}
+
+export type Reaction = {
+  /** The reacted-to message's id on the channel (messages.externalId). */
+  to: string
+  /** Its words, cut short, so what was reacted to stays known past the chat's recent messages. */
+  text?: string
+  /** They took it back, or changed it for another. */
+  removed?: boolean
+}
+
+const EMOJI_ONLY =
+  /^(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}#*0-9]|\u200d|\ufe0f|\u20e3)+$/u
+const PICTURE = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u
+
+/** An emoji a channel sent with a reaction or sticker, or undefined when it is anything else. */
+export function cleanEmoji(raw: string | null | undefined) {
+  const emoji = raw?.trim()
+  return emoji && emoji.length <= 16 && EMOJI_ONLY.test(emoji) && PICTURE.test(emoji) ? emoji : undefined
 }
 
 /**
@@ -222,6 +245,7 @@ export type DocumentReading = {
 const attachmentNames: Record<string, string> = {
   image: 'Photo',
   sticker: 'Sticker',
+  reaction: 'Reaction',
   audio: 'Voice message',
   video: 'Video',
   document: 'File',

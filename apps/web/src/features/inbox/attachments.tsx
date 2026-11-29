@@ -12,7 +12,8 @@ export function MessageAttachments({ attachments, align }: { attachments: Attach
   const images = attachments.filter(isVisual)
   const cards = attachments.filter((a) => a.card && a.url)
   const shared = attachments.filter((a) => a.post)
-  const others = attachments.filter((a) => !isVisual(a) && !(a.card && a.url) && !a.post)
+  const reactions = attachments.filter((a) => a.reaction)
+  const others = attachments.filter((a) => !isVisual(a) && !(a.card && a.url) && !a.post && !a.reaction)
   if (attachments.length === 0) return null
 
   return (
@@ -54,6 +55,9 @@ export function MessageAttachments({ attachments, align }: { attachments: Attach
       {cards.length > 0 && <ProductCards cards={cards} />}
       {shared.map((a, i) => (
         <SharedPostCard key={a.url ?? a.post?.link ?? i} attachment={a} />
+      ))}
+      {reactions.map((a) => (
+        <ReactionLine key={a.reaction?.to} attachment={a} />
       ))}
       {others.map((a, i) => (
         <OtherFile key={a.url ?? a.mediaId ?? i} attachment={a} />
@@ -138,8 +142,21 @@ function SharedPostCard({ attachment: a }: { attachment: Attachment }) {
   )
 }
 
+/** A customer's reaction: the emoji, and the message it is on. */
+function ReactionLine({ attachment: a }: { attachment: Attachment }) {
+  const removed = a.reaction?.removed
+  return (
+    <span className="flex max-w-full items-center gap-2 text-xs text-muted-foreground">
+      <span className={cn('text-2xl leading-none', removed && 'opacity-40')}>{a.emoji}</span>
+      {a.reaction?.text && <span className="min-w-0 truncate">on “{a.reaction.text}”</span>}
+      {removed && <span className="shrink-0">· Taken back</span>}
+    </span>
+  )
+}
+
 function OtherFile({ attachment: a }: { attachment: Attachment }) {
   const label = attachmentLabel(a.type)
+  if (!a.url && a.emoji) return <span className="text-5xl leading-none">{a.emoji}</span>
   if (!a.url) {
     return (
       <span className="flex items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs text-muted-foreground">

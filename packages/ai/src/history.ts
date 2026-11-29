@@ -60,22 +60,38 @@ function describePost(a: Attachment) {
 }
 
 /**
+ * A reaction as one line: the emoji and the message it is on, quoted (the shop's words, or the customer's own when
+ * they reacted to theirs). Emoji only reach here cleaned (cleanEmoji), so nothing in it is instructions.
+ */
+export function describeReaction(a: Attachment) {
+  const on = a.reaction?.text ? ` to: “${a.reaction.text.replace(/[“”"]/g, "'")}”` : ''
+  return `[Customer reacted ${a.emoji ?? ''}${on}${a.reaction?.removed ? ', then took it back' : ''}]`
+}
+
+/**
  * "[Customer sent a photo]" / "[Sent 2 photos]" when the model only knows a file was there. Voice notes with a
- * transcript are given as what was said, and photos the photo model read as what they show.
+ * transcript are given as what was said, photos the photo model read as what they show, reactions as the emoji
+ * and what they were on, and stickers as their emoji when the channel gave one.
  */
 export function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
   if (attachments.length === 0) return ''
-  const read = attachments.filter((a) => a.transcript?.trim() || a.photo || a.document || a.card || a.post)
+  const read = attachments.filter(
+    (a) => a.transcript?.trim() || a.photo || a.document || a.card || a.post || a.reaction || a.emoji,
+  )
   const lines = read.map((a) =>
-    a.post
-      ? describePost(a)
-      : a.card
-        ? `[Sent a card: ${a.card.title}, ${a.card.price}, button "${a.card.button}"]`
-        : a.photo
-          ? describePhoto(a.photo, fromCustomer)
-          : a.document
-            ? describeDocument(a.document, a.name, fromCustomer)
-            : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
+    a.reaction
+      ? describeReaction(a)
+      : a.emoji
+        ? `[${fromCustomer ? 'Customer sent' : 'Sent'} a sticker: ${a.emoji}]`
+        : a.post
+          ? describePost(a)
+          : a.card
+            ? `[Sent a card: ${a.card.title}, ${a.card.price}, button "${a.card.button}"]`
+            : a.photo
+              ? describePhoto(a.photo, fromCustomer)
+              : a.document
+                ? describeDocument(a.document, a.name, fromCustomer)
+                : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
   )
   const rest = attachments.filter((a) => !read.includes(a))
   if (rest.length) {

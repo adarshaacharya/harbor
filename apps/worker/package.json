@@ -11,7 +11,8 @@
     "check:send": "tsx --env-file-if-exists=../../.env checks/send-once.ts",
     "check:broadcast-limit": "tsx --env-file-if-exists=../../.env checks/broadcast-limit.ts",
     "check:visitor-details": "tsx --env-file-if-exists=../../.env checks/visitor-details.ts",
-    "check:shared-posts": "tsx --env-file-if-exists=../../.env checks/shared-posts.ts"
+    "check:shared-posts": "tsx --env-file-if-exists=../../.env checks/shared-posts.ts",
+    "check:reactions": "tsx --env-file-if-exists=../../.env checks/reactions.ts"
   },
   "dependencies": {
     "@omni/ai": "workspace:*",

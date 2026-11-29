@@ -95,6 +95,8 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   if (!conversation?.aiEnabled || !inbound) return
   // The customer sent this while the AI was writing, and that reply took it in (join-reply.ts).
   if (joinedReply(inbound.id)) return
+  // A reaction they took back before the AI got to it asks nothing.
+  if (inbound.attachments.some((a) => a.reaction?.removed)) return
   // A teammate just replied here: the AI stays quiet a while so it doesn't talk over them.
   if (conversation.aiPausedUntil && conversation.aiPausedUntil > new Date()) return
   // The master switch in Settings → AI assistant turns the AI off on every channel, as does having no model.

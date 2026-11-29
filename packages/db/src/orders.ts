@@ -133,12 +133,13 @@ async function addEvent(tx: Tx, event: typeof orderEvents.$inferInsert) {
 /** The customer's latest message, kept with an AI order as their confirmation in their own words. */
 /**
  * The customer's latest message in a chat and the shop's message just before it, which it answers (usually the order
- * recap): kept together on the order as proof of what they agreed to. Read here, never written by the AI.
+ * recap): kept together on the order as proof of what they agreed to. Read here, never written by the AI. A reaction
+ * answers the message it is on ("Reacted 👍" to that recap); one they took back is no answer.
  */
 export async function customerSaid(db: Db | Tx, conversationId: string | null) {
   if (!conversationId) return null
   const [said] = await db
-    .select({ content: messages.content, at: messages.createdAt })
+    .select({ content: messages.content, attachments: messages.attachments, at: messages.createdAt })
     .from(messages)
     .where(
       and(
@@ -150,6 +151,10 @@ export async function customerSaid(db: Db | Tx, conversationId: string | null) {
     .orderBy(desc(messages.createdAt))
     .limit(1)
   if (!said) return null
+  const reaction = said.attachments.find((a) => a.reaction)
+  if (reaction?.reaction?.removed) return null
+  const sticker = said.attachments.find((a) => a.type === 'sticker' && a.emoji)
+  const quote = said.content || (reaction ? `Reacted ${reaction.emoji}` : sticker ? `Sticker ${sticker.emoji}` : '')
   const [asked] = await db
     .select({ content: messages.content })
     .from(messages)
@@ -158,12 +163,12 @@ export async function customerSaid(db: Db | Tx, conversationId: string | null) {
         eq(messages.conversationId, conversationId),
         eq(messages.direction, 'outbound'),
         eq(messages.isPrivate, false),
-        lt(messages.createdAt, said.at),
+        reaction?.reaction ? eq(messages.externalId, reaction.reaction.to) : lt(messages.createdAt, said.at),
       ),
     )
     .orderBy(desc(messages.createdAt))
     .limit(1)
-  return { quote: said.content.slice(0, 500), asked: asked?.content.slice(0, 1000) || null, at: said.at }
+  return { quote: quote.slice(0, 500), asked: asked?.content.slice(0, 1000) || null, at: said.at }
 }
 
 /** The customer's words and what they answered, for an order event; nothing when they have said nothing. */

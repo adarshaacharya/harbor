@@ -53,6 +53,10 @@ export type InboundMessage = {
   referral?: AdReferral
   /** Instagram: a post or reel they shared from the app (type 'post' or 'reel'); its picture or video is `media`. */
   shared?: { caption?: string; mediaId?: string }
+  /** Stickers and reactions: the emoji, when the channel gives one (cleanEmoji). A reaction without one was taken back. */
+  emoji?: string
+  /** A reaction (type 'reaction') to the message with this id on the channel. */
+  reactionTo?: string
 }
 
 export type StatusUpdate = {

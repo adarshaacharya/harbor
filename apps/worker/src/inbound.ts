@@ -40,6 +40,7 @@ import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import { processComment } from './comments.ts'
+import { reactionAttachment, takeBackReactions } from './reactions.ts'
 import { noteReceipts } from './receipts.ts'
 import { routeInbound } from './routing.ts'
 import { withSharedPosts } from './shared-posts.ts'
@@ -108,10 +109,18 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
 /** One customer message, inside its shop. */
 async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, item: InboundMessage) {
   if (await alreadyStored(db, item.externalId)) return
+  // A new reaction replaces their earlier one on that message. One taken back says nothing new: no message, no AI.
+  if (item.reactionTo) {
+    await takeBackReactions(db, item.reactionTo)
+    if (!item.emoji) return
+  }
   if (!item.contactName && adapter.lookupName && !(await knownSender(db, item))) {
     item.contactName = await adapter.lookupName(item.from)
   }
-  const attachments = await withReadings(db, await withSharedPosts(db, item, await collectAttachments(adapter, item)))
+  const attachments =
+    item.reactionTo && item.emoji
+      ? [await reactionAttachment(db, item.reactionTo, item.emoji)]
+      : await withReadings(db, await withSharedPosts(db, item, await collectAttachments(adapter, item)))
   const stored = await storeInboundMessage(db, item, attachments)
   // Blocked: kept for the record only. No AI, no alerts, no assignment (and no AI cost).
   if (stored?.blocked) return
@@ -265,7 +274,13 @@ async function collectAttachments(adapter: ChannelAdapter, m: InboundMessage): P
     ...(m.files ?? []),
   ]
   if (!m.media) return images
-  const file: Attachment = { type: m.type, mediaId: m.media.id, mimeType: m.media.mimeType, name: m.media.name }
+  const file: Attachment = {
+    type: m.type,
+    mediaId: m.media.id,
+    mimeType: m.media.mimeType,
+    name: m.media.name,
+    ...(m.emoji && { emoji: m.emoji }),
+  }
   try {
     if (!adapter.downloadMedia) throw new Error(`${adapter.channel} cannot download media`)
     const { bytes, mimeType } = await adapter.downloadMedia(m.media.id, MAX_MEDIA_BYTES)

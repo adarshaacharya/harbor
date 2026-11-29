@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { cleanEmoji } from '@omni/shared'
 import { z } from 'zod'
 import {
   type ChannelAdapter,
@@ -19,6 +20,8 @@ const attachment = z.object({
       title: z.string().optional(),
       ig_post_media_id: z.string().optional(),
       reel_video_id: z.string().optional(),
+      /** Messenger stickers (type `sticker`; `image` before September 2026). */
+      sticker_id: z.union([z.number(), z.string()]).optional(),
     })
     .nullish(),
 })
@@ -39,6 +42,8 @@ const messagingEvent = z.object({
         .optional(),
     })
     .optional(),
+  /** A reaction to one of the chat's messages (`mid`); "unreact" comes without the emoji. */
+  reaction: z.object({ mid: z.string(), action: z.string().optional(), emoji: z.string().optional() }).optional(),
   delivery: z.object({ mids: z.array(z.string()).optional() }).optional(),
   read: z.object({ watermark: z.number() }).optional(),
 })
@@ -84,7 +89,9 @@ export type MetaMessagingConfig = {
   publicUrl?: string
 }
 
-const fileType = { image: 'image', video: 'video', audio: 'audio', file: 'document' } as const
+const fileType = { image: 'image', sticker: 'sticker', video: 'video', audio: 'audio', file: 'document' } as const
+/** Messenger's Like thumb in its three sizes: the one sticker whose meaning is known. */
+const LIKE_STICKERS = new Set(['369239263222822', '369239343222814', '369239383222810'])
 
 type Entry = z.infer<typeof webhook>['entry'][number]
 
@@ -205,6 +212,7 @@ export function createMetaMessagingAdapter(
               : mention
                 ? { sourceType: 'story_mention', sourceUrl: mention.payload?.url }
                 : undefined
+            const sticker = file?.payload?.sticker_id === undefined ? undefined : String(file.payload.sticker_id)
             events.push({
               kind: 'message',
               channel,
@@ -213,8 +221,17 @@ export function createMetaMessagingAdapter(
               from: e.sender.id,
               externalId: e.message.mid,
               timestamp: new Date(e.timestamp),
-              type: post ? 'post' : reel ? 'reel' : file ? fileType[file.type as keyof typeof fileType] : 'text',
+              type: post
+                ? 'post'
+                : reel
+                  ? 'reel'
+                  : sticker
+                    ? 'sticker'
+                    : file
+                      ? fileType[file.type as keyof typeof fileType]
+                      : 'text',
               text: e.message.text ?? '',
+              ...(sticker && LIKE_STICKERS.has(sticker) && { emoji: '👍' }),
               // The CDN link expires, so the worker downloads it right away.
               media: (shared ?? file)?.payload?.url ? { id: (shared ?? file)?.payload?.url as string } : undefined,
               ...(shared && {
@@ -224,6 +241,23 @@ export function createMetaMessagingAdapter(
                 },
               }),
               ...(referral && { referral }),
+            })
+          }
+          // A reaction has no id of its own: who reacted to which message, and when, makes one. The account's own
+          // reactions stay out.
+          if (e.reaction && e.sender.id !== entry.id) {
+            events.push({
+              kind: 'message',
+              channel,
+              accountId: e.recipient.id,
+              accountLabel: channel === 'messenger' ? 'Messenger' : 'Instagram',
+              from: e.sender.id,
+              externalId: `reaction:${e.reaction.mid}:${e.sender.id}:${e.timestamp}`,
+              timestamp: new Date(e.timestamp),
+              type: 'reaction',
+              text: '',
+              reactionTo: e.reaction.mid,
+              ...(e.reaction.action !== 'unreact' && { emoji: cleanEmoji(e.reaction.emoji) }),
             })
           }
           for (const mid of e.delivery?.mids ?? []) {

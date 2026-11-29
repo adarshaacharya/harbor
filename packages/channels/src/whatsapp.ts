@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { ProductCard, TemplateComponent } from '@omni/shared'
+import { cleanEmoji, type ProductCard, type TemplateComponent } from '@omni/shared'
 import { z } from 'zod'
 import {
   type ChannelAdapter,
@@ -33,6 +33,8 @@ const waMessage = z.object({
   video: media.optional(),
   document: media.optional(),
   sticker: media.optional(),
+  /** A reaction to one of the chat's messages; `emoji` is left out when they take it back. */
+  reaction: z.object({ message_id: z.string(), emoji: z.string().optional() }).optional(),
   /** A shared location pin: kept as a map link, which settles a delivery address better than words. */
   location: z
     .object({
@@ -248,6 +250,7 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
                 (m.location ? locationText(m.location) : undefined) ??
                 (m.interactive?.button_reply ? tappedButton(m.interactive.button_reply) : ''),
               media: file ? { id: file.id, mimeType: file.mime_type, name: file.filename } : undefined,
+              ...(m.reaction && { reactionTo: m.reaction.message_id, emoji: cleanEmoji(m.reaction.emoji) }),
               ...(m.referral && {
                 referral: {
                   headline: m.referral.headline,
