@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { AiTag } from '@/components/ai-tag'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -877,9 +878,7 @@ function MessageRow({
           {m.senderType === 'ai' && m.agentKey && (
             <AgentAvatar name={nameOf(m.agentKey)} className="size-4 text-[9px]" />
           )}
-          {m.senderType === 'ai' && !m.agentKey && (
-            <span className="rounded-sm bg-muted px-1 text-[10px] font-medium text-muted-foreground">AI</span>
-          )}
+          {m.senderType === 'ai' && !m.agentKey && <AiTag />}
           {who} · {format(new Date(m.createdAt), 'h:mm a')}
           {m.template && <span>· Template</span>}
           {!inbound && m.status !== 'sent' && m.status !== 'received' && (

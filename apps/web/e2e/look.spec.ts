@@ -38,6 +38,13 @@ test('the app uses the quiet look in light and dark', async ({ page }) => {
     await page.screenshot({ path: test.info().outputPath(`light${path.replaceAll('/', '-')}.png`) })
   }
 
+  // Order numbers in the mono font, and what the AI placed carries the one AI tag.
+  await page.goto('/orders?status=all')
+  const number = page.getByText(/^#\d+$/).first()
+  await expect(number).toHaveCSS('font-family', /Geist Mono/)
+  const aiTag = page.locator('[data-slot="badge"]', { hasText: /^AI$/ }).first()
+  if (await aiTag.count()) await expect(aiTag).toHaveCSS('font-family', /Geist Mono/)
+
   await page.goto('/settings/appearance')
   await page.getByRole('radio', { name: 'Dark', exact: true }).check({ force: true })
   await expect(page.locator('html')).toHaveClass(/dark/)

@@ -6,6 +6,7 @@ import { format, formatDistanceToNowStrict, isToday } from 'date-fns'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { StatStrip } from '@/components/data/stat-strip'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -235,15 +236,10 @@ function Numbers({ data }: { data: TodayData }) {
       <h2 id="since-yesterday" className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
         Since yesterday
       </h2>
-      <div className="flex flex-wrap gap-2">
-        {data.numbers.map((n) => (
-          <div key={n.key} className="flex-[1_1_8rem] rounded-lg border px-3 py-2.5">
-            <div className="text-[11.5px] text-muted-foreground">{n.label}</div>
-            <div className="mt-0.5 text-[17px] font-semibold text-foreground tabular-nums">{n.value}</div>
-            {n.note && <div className="text-[11.5px] text-muted-foreground">{n.note}</div>}
-          </div>
-        ))}
-      </div>
+      <StatStrip
+        className="mx-0 mt-0 md:mx-0"
+        stats={data.numbers.map((n) => ({ label: n.label, value: n.value, hint: n.note, phoneHint: n.note }))}
+      />
       {data.hidden.length > 0 && (
         <p className="text-[11.5px] text-muted-foreground">
           {data.hidden.join(', ')} {data.hidden.length === 1 ? 'was' : 'were'} zero, so{' '}

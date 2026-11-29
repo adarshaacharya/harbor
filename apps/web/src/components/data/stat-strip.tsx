@@ -21,13 +21,13 @@ const dot = { attention: 'bg-primary', warning: 'bg-warning', danger: 'bg-destru
 
 /**
  * Headline numbers in one bordered card, split by hairlines: one row that scrolls sideways on phones (a 2×2 grid took a
- * third of the screen), two by two on tablets, one row on desktop.
+ * third of the screen), two by two on tablets, one row of any length on desktop.
  */
 export function StatStrip({ stats, className }: { stats: Stat[]; className?: string }) {
   return (
     <ScrollRow
       className={cn(
-        'mx-4 mt-3 flex shrink-0 rounded-[10px] border md:mx-7 md:mt-0 md:grid md:grid-cols-2 md:overflow-hidden lg:grid-cols-4',
+        'mx-4 mt-3 flex shrink-0 rounded-[10px] border md:mx-7 md:mt-0 md:grid md:grid-cols-2 md:overflow-hidden lg:grid-flow-col lg:grid-cols-none lg:auto-cols-fr',
         className,
       )}
     >
@@ -39,7 +39,7 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
             type={stat.onClick ? 'button' : undefined}
             onClick={stat.onClick}
             className={cn(
-              'flex min-w-[42%] flex-1 shrink-0 items-end gap-3 px-3.5 py-2.5 text-start md:min-w-0 md:px-4.5 md:py-3.5',
+              'flex min-w-[42%] flex-1 shrink-0 items-start gap-3 px-3.5 py-2.5 text-start md:min-w-0 md:px-4.5 md:py-3.5',
               // Phones: a line before each tile. Tablets: two by two. Desktop: one row.
               i > 0 && 'border-s',
               i === 2 && 'md:border-s-0 lg:border-s',
@@ -55,11 +55,11 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
                 {stat.label}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-xl leading-tight font-semibold tracking-[-0.02em] whitespace-nowrap text-foreground tabular-nums md:text-2xl">
+                <span className="text-xl leading-tight font-medium tracking-[-0.02em] whitespace-nowrap text-foreground tabular-nums md:text-2xl">
                   {stat.value}
                 </span>
                 {stat.aside && (
-                  <span className="text-xs text-foreground tabular-nums md:text-[13px]">{stat.aside}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums md:text-[13px]">{stat.aside}</span>
                 )}
               </span>
               {stat.hint && <span className="truncate text-xs text-muted-foreground max-md:hidden">{stat.hint}</span>}
@@ -67,7 +67,7 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
                 <span className="truncate text-xs text-muted-foreground md:hidden">{stat.phoneHint}</span>
               )}
             </span>
-            {stat.chart && <span className="hidden shrink-0 md:block">{stat.chart}</span>}
+            {stat.chart && <span className="hidden shrink-0 self-end md:block">{stat.chart}</span>}
           </Cell>
         )
       })}

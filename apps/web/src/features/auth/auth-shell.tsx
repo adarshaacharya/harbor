@@ -1,6 +1,7 @@
 import { Check, Globe, MessageCircle, PackageCheck, Truck } from 'lucide-react'
 import { InstagramIcon, MessengerIcon, WhatsAppIcon } from '@/assets/brand-icons'
 import { Logo } from '@/assets/logo'
+import { AiTag } from '@/components/ai-tag'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { cn } from '@/lib/utils'
 
@@ -80,7 +81,7 @@ function Scene() {
             <p className="rounded-2xl rounded-br-md bg-muted px-3 py-2">
               Yes! XL is $48 and 3 are left. Shall I keep one for you?
             </p>
-            <span className="text-[11px] font-medium text-muted-foreground">AI</span>
+            <AiTag />
           </div>
           <p className="max-w-[78%] self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2">Yes please 🙏</p>
         </div>

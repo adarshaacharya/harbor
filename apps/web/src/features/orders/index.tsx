@@ -7,6 +7,7 @@ import { Check, Printer, ShieldAlert, ShoppingBag, Truck, X } from 'lucide-react
 import { useQueryState } from 'nuqs'
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { AiTag } from '@/components/ai-tag'
 import { SearchInput } from '@/components/data/search-input'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
@@ -591,8 +592,8 @@ function orderColumns({ canUpdate, act, tags }: OrderColumnsOptions): ColumnDef<
       enableColumnFilter: true,
       cell: ({ row }) => (
         <span className="flex items-baseline gap-1.5">
-          <span className="font-medium text-foreground tabular-nums">#{row.original.number}</span>
-          {row.original.createdBy === 'ai' && <span className="text-[11px] text-muted-foreground">AI</span>}
+          <span className="font-mono text-[12.5px] font-medium text-foreground">#{row.original.number}</span>
+          {row.original.createdBy === 'ai' && <AiTag />}
         </span>
       ),
     },
@@ -616,7 +617,7 @@ function orderColumns({ canUpdate, act, tags }: OrderColumnsOptions): ColumnDef<
             />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate font-medium text-foreground">{name}</span>
-              <span className="truncate text-xs text-muted-foreground">{o.phone ?? o.contact.phone}</span>
+              <span className="truncate font-mono text-[11.5px] text-muted-foreground">{o.phone ?? o.contact.phone}</span>
             </span>
           </span>
         )
@@ -771,7 +772,7 @@ function orderColumns({ canUpdate, act, tags }: OrderColumnsOptions): ColumnDef<
 }
 
 function PlacedBy({ order }: { order: OrderView }) {
-  if (order.createdBy === 'ai') return <span className="text-xs font-medium text-muted-foreground">AI</span>
+  if (order.createdBy === 'ai') return <AiTag />
   return <span className="text-xs text-muted-foreground">{order.createdBy === 'user' ? 'Staff' : 'Customer'}</span>
 }
 
@@ -842,7 +843,7 @@ function OrderCardMobile({
           />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-medium text-foreground">{name}</span>
-            <span className="text-xs text-muted-foreground">{order.phone ?? order.contact.phone}</span>
+            <span className="font-mono text-[11.5px] text-muted-foreground">{order.phone ?? order.contact.phone}</span>
           </span>
           <span className="flex flex-col items-end">
             <span

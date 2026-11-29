@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { InstagramIcon, MessengerIcon, WhatsAppIcon } from '@/assets/brand-icons'
 import { Logo } from '@/assets/logo'
+import { AiTag } from '@/components/ai-tag'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { cn } from '@/lib/utils'
@@ -81,9 +82,7 @@ function Thread({ lines }: { lines: Line[] }) {
             >
               {line.text || line.empty}
             </p>
-            {line.from === 'ai' && line.text && (
-              <span className="text-[11px] font-medium text-muted-foreground">AI</span>
-            )}
+            {line.from === 'ai' && line.text && <AiTag />}
           </motion.div>
         ))}
       </AnimatePresence>
