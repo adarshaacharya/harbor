@@ -1,97 +1,99 @@
 /*
- * Neutral greys after Twenty's design tokens (MIT), one coral accent for primary actions,
- * violet reserved for AI. Inter; 2/4/8/12px radii (4px controls, 8px cards, as in Twenty).
- * Contrast: foreground 12.6:1, muted-foreground 5.7:1 on white; white on primary 4.5:1.
+ * A quiet product look (Linear, Stripe): warm neutral greys, dark ink for the one main action, red only for danger,
+ * money and things due, indigo only for AI. Geist, with Geist Mono for order numbers, phones and codes.
+ * Contrast on white: foreground 16:1, muted-foreground 5.3:1 (4.8:1 on muted), white on primary 18:1.
  */
 :root {
   --radius: 0.5rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.321 0 0);
+  --foreground: oklch(0.25 0.006 286);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.321 0 0);
+  --card-foreground: oklch(0.25 0.006 286);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.321 0 0);
-  --primary: oklch(0.588 0.187 34.9);
+  --popover-foreground: oklch(0.25 0.006 286);
+  --primary: oklch(0.206 0.006 286);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.958 0 0);
-  --secondary-foreground: oklch(0.321 0 0);
-  --muted: oklch(0.965 0 0);
-  --muted-foreground: oklch(0.51 0 0);
-  --faint-foreground: oklch(0.6 0 0);
-  --accent: oklch(0.958 0 0);
-  --accent-foreground: oklch(0.25 0 0);
-  --destructive: oklch(0.577 0.215 27.3);
-  --border: oklch(0.935 0 0);
-  --input: oklch(0.9 0 0);
-  --ring: oklch(0.588 0.187 34.9 / 45%);
+  --secondary: oklch(0.967 0.004 91);
+  --secondary-foreground: oklch(0.25 0.006 286);
+  --muted: oklch(0.967 0.004 91);
+  --muted-foreground: oklch(0.53 0.009 300);
+  --faint-foreground: oklch(0.7 0.009 300);
+  --accent: oklch(0.967 0.004 91);
+  --accent-foreground: oklch(0.206 0.006 286);
+  --destructive: oklch(0.547 0.177 32.4);
+  --border: oklch(0.928 0.007 89);
+  --input: oklch(0.886 0.01 88);
+  --ring: oklch(0.206 0.006 286 / 30%);
 
   --success: oklch(0.6 0.13 155);
-  --success-foreground: oklch(0.48 0.12 155);
+  --success-foreground: oklch(0.53 0.124 155);
   --warning: oklch(0.7 0.15 65);
-  --warning-foreground: oklch(0.52 0.13 65);
-  --ai: oklch(0.55 0.2 292);
-  --ai-soft: oklch(0.97 0.02 292);
-  --ai-border: oklch(0.9 0.05 292);
+  --warning-foreground: oklch(0.555 0.121 66);
+  --ai: oklch(0.53 0.192 280);
+  --ai-soft: oklch(0.957 0.017 290);
+  --ai-border: oklch(0.89 0.05 285);
 
-  --chart-1: oklch(0.588 0.187 34.9);
-  --chart-2: oklch(0.55 0.2 292);
+  --chart-1: oklch(0.3 0.006 286);
+  --chart-2: oklch(0.53 0.192 280);
   --chart-3: oklch(0.6 0.13 155);
   --chart-4: oklch(0.7 0.15 65);
-  --chart-5: oklch(0.6 0 0);
+  --chart-5: oklch(0.8 0.008 90);
 
-  --sidebar: oklch(0.975 0 0);
-  --sidebar-foreground: oklch(0.38 0 0);
+  --sidebar: oklch(0.967 0.004 91);
+  --sidebar-foreground: oklch(0.36 0.007 298);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.935 0 0);
-  --sidebar-accent-foreground: oklch(0.25 0 0);
+  --sidebar-accent: oklch(0.935 0.006 89);
+  --sidebar-accent-foreground: oklch(0.206 0.006 286);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 }
 
 .dark {
-  --background: oklch(0.204 0 0);
-  --foreground: oklch(0.94 0 0);
-  --card: oklch(0.204 0 0);
-  --card-foreground: oklch(0.94 0 0);
-  --popover: oklch(0.232 0 0);
-  --popover-foreground: oklch(0.94 0 0);
-  --primary: oklch(0.699 0.165 36.7);
-  --primary-foreground: oklch(0.2 0 0);
-  --secondary: oklch(0.26 0 0);
-  --secondary-foreground: oklch(0.94 0 0);
-  --muted: oklch(0.245 0 0);
-  --muted-foreground: oklch(0.767 0 0);
-  --faint-foreground: oklch(0.603 0 0);
-  --accent: oklch(0.26 0 0);
-  --accent-foreground: oklch(0.97 0 0);
-  --destructive: oklch(0.69 0.17 22.2);
-  --border: oklch(0.275 0 0);
-  --input: oklch(0.31 0 0);
-  --ring: oklch(0.699 0.165 36.7 / 50%);
+  --background: oklch(0.21 0.006 286);
+  --foreground: oklch(0.93 0.004 91);
+  --card: oklch(0.21 0.006 286);
+  --card-foreground: oklch(0.93 0.004 91);
+  --popover: oklch(0.235 0.008 286);
+  --popover-foreground: oklch(0.93 0.004 91);
+  --primary: oklch(0.958 0.004 91);
+  --primary-foreground: oklch(0.179 0.004 286);
+  --secondary: oklch(0.245 0.008 286);
+  --secondary-foreground: oklch(0.93 0.004 91);
+  --muted: oklch(0.245 0.008 286);
+  --muted-foreground: oklch(0.69 0.011 299);
+  --faint-foreground: oklch(0.53 0.011 299);
+  --accent: oklch(0.255 0.008 286);
+  --accent-foreground: oklch(0.958 0.004 91);
+  --destructive: oklch(0.71 0.15 33);
+  --border: oklch(0.287 0.009 286);
+  --input: oklch(0.335 0.01 286);
+  --ring: oklch(0.958 0.004 91 / 30%);
 
-  --success: oklch(0.7 0.13 155);
-  --success-foreground: oklch(0.76 0.13 155);
-  --warning: oklch(0.78 0.14 70);
-  --warning-foreground: oklch(0.8 0.13 70);
-  --ai: oklch(0.72 0.15 292);
-  --ai-soft: oklch(0.26 0.04 292);
-  --ai-border: oklch(0.35 0.07 292);
+  --success: oklch(0.733 0.143 156);
+  --success-foreground: oklch(0.76 0.13 156);
+  --warning: oklch(0.759 0.13 75);
+  --warning-foreground: oklch(0.8 0.12 75);
+  --ai: oklch(0.727 0.147 284);
+  --ai-soft: oklch(0.265 0.044 285);
+  --ai-border: oklch(0.36 0.07 284);
 
-  --chart-1: oklch(0.699 0.165 36.7);
-  --chart-2: oklch(0.72 0.15 292);
-  --chart-3: oklch(0.7 0.13 155);
-  --chart-4: oklch(0.78 0.14 70);
-  --chart-5: oklch(0.6 0 0);
+  --chart-1: oklch(0.9 0.004 91);
+  --chart-2: oklch(0.727 0.147 284);
+  --chart-3: oklch(0.733 0.143 156);
+  --chart-4: oklch(0.759 0.13 75);
+  --chart-5: oklch(0.45 0.01 286);
 
-  --sidebar: oklch(0.175 0 0);
-  --sidebar-foreground: oklch(0.8 0 0);
-  --sidebar-accent: oklch(0.255 0 0);
-  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar: oklch(0.179 0.004 286);
+  --sidebar-foreground: oklch(0.82 0.007 300);
+  --sidebar-accent: oklch(0.245 0.008 286);
+  --sidebar-accent-foreground: oklch(0.958 0.004 91);
 }
 
 @theme inline {
-  --font-inter: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-geist: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
   --font-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --radius-sm: calc(var(--radius) - 6px);

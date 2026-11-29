@@ -1,6 +1,6 @@
 /**
  * List of available font names (visit the url `/settings/appearance`).
- * This array is used to generate dynamic font classes (e.g., `font-inter`, `font-system`).
+ * This array is used to generate dynamic font classes (e.g., `font-geist`, `font-system`).
  *
  * 📝 How to Add a New Font (Tailwind v4+):
  * 1. Add the font name here.
@@ -17,4 +17,4 @@
  *   }
  */
 // The first entry is the default font.
-export const fonts = ['inter', 'system'] as const
+export const fonts = ['geist', 'system'] as const

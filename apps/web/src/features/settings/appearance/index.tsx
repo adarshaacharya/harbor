@@ -11,12 +11,12 @@ const themes = [
   { value: 'system', label: 'System', icon: Monitor },
 ] as const
 
-const fontLabel: Record<(typeof fonts)[number], string> = { inter: 'Inter', system: 'System font' }
+const fontLabel: Record<(typeof fonts)[number], string> = { geist: 'Geist', system: 'System font' }
 
 /** A miniature of the app in one theme: sidebar, list rows and a panel. */
 function ThemePreview({ dark }: { dark: boolean }) {
   return (
-    <div className={cn('flex h-21 gap-1.5 rounded-lg p-1.5', dark ? 'bg-[#161616]' : 'bg-[#f5f5f5]')}>
+    <div className={cn('flex h-21 gap-1.5 rounded-lg p-1.5', dark ? 'bg-[#111113]' : 'bg-[#f5f4f1]')}>
       <div className="flex w-4 flex-col items-center gap-1.5 pt-0.5">
         <div className="size-2.5 rounded-[3px] bg-[#E0552D]" />
         {[0, 1].map((i) => (
@@ -26,12 +26,12 @@ function ThemePreview({ dark }: { dark: boolean }) {
       <div
         className={cn(
           'flex flex-1 flex-col gap-1.5 rounded-[5px] border p-1.75',
-          dark ? 'border-white/7 bg-[#202020]' : 'border-black/7 bg-white',
+          dark ? 'border-white/7 bg-[#18181b]' : 'border-black/7 bg-white',
         )}
       >
         <div className={cn('h-1.5 w-1/2 rounded-full', dark ? 'bg-white/25' : 'bg-black/20')} />
         <div className={cn('h-1.5 w-3/4 rounded-full', dark ? 'bg-white/10' : 'bg-black/8')} />
-        <div className="ms-auto mt-auto h-3 w-1/3 rounded-full bg-[#D4441F]" />
+        <div className={cn('ms-auto mt-auto h-3 w-1/3 rounded-[3px]', dark ? 'bg-[#f2f1ee]' : 'bg-[#17171a]')} />
       </div>
     </div>
   )
