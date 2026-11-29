@@ -5644,6 +5644,28 @@ export const CUSTOMER_TOOL_GROUPS = [
 ] as const
 export type CustomerToolGroup = (typeof CUSTOMER_TOOL_GROUPS)[number]['id']
 const customerToolGroup = z.enum(CUSTOMER_TOOL_GROUPS.map((g) => g.id) as [CustomerToolGroup, ...CustomerToolGroup[]])
+// --- Discovery: finding the right product -----------------------------------------------------------------------
+
+/**
+ * What a product search must respect, never broken (Manifest's hard constraints): price, the options of the variant
+ * (Size, Colour), being in stock or orderable, a kind of product. Preferences ("flowy", "festive") stay in the query
+ * and only change the order.
+ */
+export const productMustHaves = z.object({
+  maxPrice: z.number().positive().optional().describe('Highest price the customer said, in the shop currency'),
+  minPrice: z.number().min(0).optional().describe('Lowest price, when they asked for something above a price'),
+  options: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe('Options the variant must have, by the product’s option names, e.g. { "Size": "M", "Colour": "Red" }'),
+  category: z.string().max(80).optional().describe('A kind of product they asked for, e.g. "Kurta"'),
+  inStock: z.boolean().optional().describe('False only when they are happy to pre-order or wait; default true'),
+})
+export type ProductMustHaves = z.infer<typeof productMustHaves>
+
+/** How many products were left at each step of a search: all active, matching the words or meaning, fitting. */
+export type ProductFunnel = { active: number; matched: number; fit: number; shown: number }
+
 // --- From your rules: a policy document becomes an agent -------------------------------------------------------
 
 /** The most of a document the reader takes, so one read stays one call. */

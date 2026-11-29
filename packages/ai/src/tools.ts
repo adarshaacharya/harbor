@@ -21,6 +21,7 @@ import {
   conversations,
   type Db,
   eq,
+  findProducts,
   getAiSettings,
   getDb,
   getPermissions,
@@ -50,16 +51,17 @@ import {
   orderChecks,
   orders,
   ordersForChat,
+  PRODUCT_SORTS,
   placeOrder,
   priceOffers,
   products,
   productVariants,
   quotableReviews,
+  recordProductSearch,
   referralCodeFor,
   requestApproval,
   returns,
   searchKnowledge,
-  searchProducts,
   sql,
   stampsFor,
   users,
@@ -77,6 +79,7 @@ import {
   ORDER_FIELDS,
   type ProductCard,
   phoneProblem,
+  productMustHaves,
   variantOptions,
 } from '@omni/shared'
 import { publicLink } from '@omni/storage'
@@ -225,12 +228,33 @@ export async function handOver(db: Db, conversationId: string, kind: HandoverKin
 export const searchProductsTool = createTool({
   id: 'search-products',
   description:
-    'Search the product catalogue by name, type, colour or size. Returns matching products with each ' +
-    "variant's price, currency and stock. Always call this before mentioning any price or availability.",
-  inputSchema: z.object({
-    query: z.string().min(1).max(200).describe('What the customer is looking for, e.g. "red kurta XL"'),
+    'Search the product catalogue, by words and by meaning. Put what the customer must have in the fields (their ' +
+    'budget as maxPrice, size or colour as options, a kind of product as category): only products meeting all of ' +
+    'them come back, with only the variants that do. Put the rest (occasion, style, feel) in the query; it ranks. ' +
+    "Returns each product with its variants' price and stock, how many were left at each step, and, when nothing " +
+    'fits, which must-have emptied it and the nearest. Always call this before mentioning any price or availability.',
+  inputSchema: productMustHaves.extend({
+    query: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe('What the customer wants beyond the must-haves, e.g. "festive kurta for a wedding, maroon or gold"'),
+    sort: z
+      .enum(PRODUCT_SORTS)
+      .optional()
+      .describe('best match (default), newest, best-selling, price-low or price-high: as the shop’s picking rules say'),
+    exclude: z.array(z.string()).max(20).optional().describe('productIds already shown, for "show me more"'),
   }),
   outputSchema: z.object({
+    funnel: z
+      .object({ active: z.number(), matched: z.number(), fit: z.number(), shown: z.number() })
+      .describe('Products left at each step: all active, matching, meeting every must-have, shown'),
+    missed: z
+      .string()
+      .nullable()
+      .describe(
+        'When nothing fits, which must-have emptied it and the nearest; when the closest match was left out, why. Say it plainly, never stretch a must-have',
+      ),
     results: z.array(
       z.object({
         productId: z.string(),
@@ -271,11 +295,17 @@ export const searchProductsTool = createTool({
       }),
     ),
   }),
-  execute: async ({ query }, context) => {
-    const found = await searchProducts(getDb(), query)
-    // Nothing found is demand the catalogue doesn't meet yet: kept for Today (not from tests and practice chats).
-    if (!found.length && !isTest(context)) {
-      await noteMissedSearch(getDb(), query, context?.requestContext?.get('conversationId') as string | undefined)
+  execute: async ({ query, sort, exclude, ...must }, context) => {
+    const db = getDb()
+    const search = await findProducts(db, { query, must, sort, exclude, near: await embedQuery(db, query) })
+    const found = search.products
+    const conversationId = context?.requestContext?.get('conversationId') as string | undefined
+    // Kept for the Product finder's page (not from tests and practice chats); nothing found is also demand the
+    // catalogue doesn't meet yet, for Today.
+    if (!isTest(context)) {
+      const agentKey = (context?.requestContext?.get('agentKey') as string | undefined) ?? 'sales'
+      await recordProductSearch(db, { conversationId, agentKey, query, must, found: search })
+      if (!found.length) await noteMissedSearch(db, query, conversationId)
     }
     const quotes = await Promise.all(found.map((p) => quotableReviews(getDb(), p.id)))
     const pairs = await goesWith(
@@ -283,6 +313,8 @@ export const searchProductsTool = createTool({
       found.map((p) => p.id),
     )
     return {
+      funnel: search.funnel,
+      missed: search.missed,
       results: found.map((p, i) => ({
         productId: p.id,
         name: p.name,

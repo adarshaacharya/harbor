@@ -14,6 +14,8 @@ import {
   ne,
   or,
   organizations,
+  productSearchText,
+  products,
   sql,
 } from '@omni/db'
 import { log } from '@omni/log'
@@ -25,10 +27,12 @@ const BATCH = 100
 const LOOKBACK_MS = 180 * 24 * 60 * 60_000
 
 /** Rows whose embedding is missing or was made by another model than the shop's current one. */
-const stale = (column: typeof messages.embeddingModel | typeof knowledgeChunks.embeddingModel, model: string) =>
-  or(isNull(column), ne(column, model))
+const stale = (
+  column: typeof messages.embeddingModel | typeof knowledgeChunks.embeddingModel | typeof products.embeddingModel,
+  model: string,
+) => or(isNull(column), ne(column, model))
 
-/** Embeds a shop's new or changed messages and knowledge passages with its embedding model. */
+/** Embeds a shop's new or changed messages, knowledge passages and products with its embedding model. */
 async function embedShop(db: Db) {
   const embedder = embedderFor(await getAiSettingsCached(db))
   // At a pausing monthly limit, new rows wait; search falls back to words for them meanwhile.
@@ -52,6 +56,37 @@ async function embedShop(db: Db) {
     .from(knowledgeChunks)
     .where(stale(knowledgeChunks.embeddingModel, embedder.id))
     .limit(BATCH)
+  // Products whose name, kind, description or options changed since they were embedded, or never were.
+  const changed = await db
+    .select({ id: products.id, text: productSearchText })
+    .from(products)
+    .where(
+      and(
+        eq(products.active, true),
+        or(
+          stale(products.embeddingModel, embedder.id),
+          sql`${products.embeddedText} is distinct from ${productSearchText}`,
+        ),
+      ),
+    )
+    .limit(BATCH)
+  if (changed.length) {
+    const vectors = await embedWith(
+      embedder,
+      changed.map((r) => r.text),
+      'search-indexing',
+    )
+    await db.transaction(async (tx) => {
+      for (const [i, row] of changed.entries()) {
+        const embedding = vectors[i]
+        if (embedding)
+          await tx
+            .update(products)
+            .set({ embedding, embeddingModel: embedder.id, embeddedText: row.text })
+            .where(eq(products.id, row.id))
+      }
+    })
+  }
   for (const [table, rows] of [
     [messages, pending],
     [knowledgeChunks, chunks],

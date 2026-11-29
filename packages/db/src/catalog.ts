@@ -112,6 +112,12 @@ export async function createProduct(db: Db, body: NewProduct) {
   return getProduct(db, id)
 }
 
+/** These products with their variants, in no particular order. */
+export async function productsWithVariants(db: Db, ids: string[]) {
+  if (!ids.length) return []
+  return withVariants(db, await db.select().from(products).where(inArray(products.id, ids)))
+}
+
 export async function listProducts(db: Db, limit = 2000) {
   const rows = await db.select().from(products).orderBy(desc(products.createdAt)).limit(limit)
   return withVariants(db, rows)

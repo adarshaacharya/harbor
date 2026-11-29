@@ -25,7 +25,14 @@ const STARTERS = ['Do you have this in XL?', 'How much is delivery to Pokhara?',
 /** What each tool did, in the shop's words (tools only pretend in the playground). */
 const describeStep = (name: string, a: Record<string, unknown>): string | undefined =>
   ({
-    searchProductsTool: `Searched products for “${a.query ?? ''}”`,
+    searchProductsTool: [
+      `Searched products for “${a.query ?? ''}”`,
+      a.maxPrice ? `up to ${Number(a.maxPrice).toLocaleString('en')}` : '',
+      a.options && typeof a.options === 'object' ? Object.values(a.options as Record<string, string>).join(', ') : '',
+      a.category ? String(a.category) : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
     searchKnowledgeTool: `Looked up “${a.query ?? ''}” in the knowledge base`,
     sendProductPhotosTool: 'Attached product photos',
     updateCustomerProfileTool: 'Would save to the customer profile',

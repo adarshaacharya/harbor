@@ -63,6 +63,8 @@ import type {
   PostPhotoNote,
   PostResult,
   PostStatus,
+  ProductFunnel,
+  ProductMustHaves,
   QuietHours,
   ReferralOffer,
   ReturnItem,
@@ -479,6 +481,12 @@ export const products = pgTable(
     supplierId: uuid('supplier_id').references((): AnyPgColumn => suppliers.id, { onDelete: 'set null' }),
     /** Products the owner says go well with it (a belt with jeans, gift wrap with anything): the AI suggests them. */
     pairsWith: uuid('pairs_with').array().notNull().default(sql`'{}'::uuid[]`),
+    /** Meaning of its name, kind, description and options, for search by meaning; filled in by the worker. */
+    embedding: vector('embedding'),
+    /** "provider/model" that made the embedding. */
+    embeddingModel: text('embedding_model'),
+    /** The text it was made from, so only a changed product is embedded again. */
+    embeddedText: text('embedded_text'),
     ...timestamps,
   },
   (t) => [
@@ -2939,6 +2947,30 @@ export const expenses = pgTable(
     index('expenses_spent_idx').on(t.shopId, t.spentOn),
     index('expenses_purchase_order_idx').on(t.purchaseOrderId),
   ],
+)
+
+/**
+ * One product search by the AI (Manifest's Discovery session): what the customer wanted, the must-haves it searched
+ * with, how many products were left at each step (the funnel), what it showed, and what emptied the search when
+ * nothing fit. The Product finder's page shows them, with whether an order followed.
+ */
+export const productSearches = pgTable(
+  'product_searches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    /** The agent that searched (agents.key). */
+    agentKey: text('agent_key').notNull().default('sales'),
+    query: text('query').notNull(),
+    mustHaves: jsonb('must_haves').$type<ProductMustHaves>().notNull().default({}),
+    funnel: jsonb('funnel').$type<ProductFunnel>().notNull(),
+    shownIds: uuid('shown_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    /** When nothing fit: the must-have that emptied it, in plain words. */
+    missed: text('missed'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('product_searches_created_idx').on(t.shopId, t.createdAt)],
 )
 
 /**
