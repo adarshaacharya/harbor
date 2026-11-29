@@ -258,9 +258,9 @@ export function SuggestSetupButton() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)} aria-label="Suggest setup">
         <Lightbulb data-icon="inline-start" />
-        Suggest setup
+        <span className="max-md:hidden">Suggest setup</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">

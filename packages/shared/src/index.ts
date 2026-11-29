@@ -5528,13 +5528,46 @@ export type SignIn = {
 
 // --- Agents ----------------------------------------------------------------------------------------------------
 
-/** The AI that works in the shop, as the owner sees it: one row per agent on the Agents page. */
 /** The agents every shop has; owners add their own, keyed by a slug of the name. */
 export const AGENT_IDS = ['sales', 'assistant'] as const
 export type BuiltInAgentId = (typeof AGENT_IDS)[number]
 /** An agent's key: a built-in one, or one the owner made. */
 export type AgentId = string
 export const isBuiltInAgent = (key: string): key is BuiltInAgentId => (AGENT_IDS as readonly string[]).includes(key)
+
+/**
+ * The line icons an agent can wear, so agents are told apart by what they do rather than by a coloured letter. The
+ * app draws each one; the Library picks one for what it adds, and agents the owner makes get `bot`.
+ */
+export const AGENT_ICONS = [
+  'bot',
+  'message-circle',
+  'layout-grid',
+  'compass',
+  'ruler',
+  'truck',
+  'wallet',
+  'undo',
+  'calendar',
+  'smartphone',
+  'package',
+  'coins',
+  'megaphone',
+  'tag',
+  'gift',
+  'image',
+  'layers',
+  'scale',
+  'thumbs-up',
+  'heart',
+  'shield',
+  'clock',
+  'receipt',
+  'users',
+  'book',
+  'globe',
+] as const
+export type AgentIcon = (typeof AGENT_ICONS)[number]
 /** A new agent: works for the team (never talks to customers). */
 /**
  * What a customer agent may do, in groups the owner switches on or off. Anything that moves money still asks the
@@ -5571,6 +5604,7 @@ export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'o
 export const AGENT_TEMPLATES = [
   {
     id: 'order-tracking',
+    icon: 'truck',
     name: 'Order tracking',
     job: 'Tells customers where their order is',
     topics: 'Where an order is, when it arrives, tracking and couriers',
@@ -5580,6 +5614,7 @@ export const AGENT_TEMPLATES = [
   },
   {
     id: 'returns',
+    icon: 'undo',
     name: 'Returns',
     job: 'Handles returns and exchanges',
     topics: 'Returns, exchanges, a wrong size or colour, a damaged or wrong item',
@@ -5589,6 +5624,7 @@ export const AGENT_TEMPLATES = [
   },
   {
     id: 'size-guide',
+    icon: 'ruler',
     name: 'Size guide',
     job: 'Helps customers pick the right size',
     topics: 'Which size to buy, measurements, fit and size charts',
@@ -5598,6 +5634,7 @@ export const AGENT_TEMPLATES = [
   },
   {
     id: 'product-finder',
+    icon: 'compass',
     name: 'Product finder',
     job: 'Finds the right product for what a customer wants',
     topics: 'Looking for a product by occasion, style, colour or budget, and comparing products',
@@ -5607,6 +5644,7 @@ export const AGENT_TEMPLATES = [
   },
   {
     id: 'bookings',
+    icon: 'calendar',
     name: 'Bookings',
     job: 'Books, moves and cancels appointments',
     topics: 'Booking a time, moving or cancelling an appointment, and what times are free',
@@ -5617,6 +5655,7 @@ export const AGENT_TEMPLATES = [
   {
     // Fcomation's phone-shop pack.
     id: 'phone-advisor',
+    icon: 'smartphone',
     name: 'Phone advisor',
     job: 'Helps customers choose phones and gadgets',
     topics: 'Phone and gadget models, specs, used or new condition, battery, warranty, comparing models, trade-ins',
@@ -5626,6 +5665,7 @@ export const AGENT_TEMPLATES = [
   },
 ] as const satisfies {
   id: string
+  icon: AgentIcon
   name: string
   job: string
   topics: string
@@ -5752,9 +5792,11 @@ export const createAgentBody = withTopics(newAgentFields)
 export const newAgentForm = withTopics(newAgentFields.required())
 export type CreateAgentBody = z.input<typeof createAgentBody>
 
+/** The AI that works in the shop, as the owner sees it: one row per agent on the Agents page. */
 export type AgentSummary = {
   id: AgentId
   name: string
+  icon: AgentIcon
   /** One line on what it does. */
   job: string
   /** customer: talks to customers; owner: works for the shop's team. */
@@ -5780,7 +5822,7 @@ export type AgentSummary = {
   monthlyLimitUsd: number | null
   /** Doing its job now: AI replies on in at least one channel, or a routine switched on. */
   on: boolean
-  /** Where it works, in words: channel names, "In the app and Telegram", "3 jobs". */
+  /** Where it works, in words: channel names, "In the app and Telegram", "3 jobs"; empty for a draft nobody tries. */
   where: string
   /** The last 7 days in one line, e.g. "312 replies · 28 orders". */
   week: string
@@ -5798,6 +5840,18 @@ export type AgentSummary = {
   working: boolean
   /** The last 14 days, oldest first, in the shop's time zone. Sales: replied, handed; others: done, failed, chats. */
   days: { date: string; values: Record<string, number> }[]
+}
+
+/** The Agents page's top strip: how the shop's AI is doing, at a glance. */
+export type AgentsOverview = {
+  /** Customer chats the AI answered in the last 7 days, and how many of those it handed to the team. */
+  chats: number
+  handed: number
+  /** Each test chat's latest run: how many passed, of the tests that have run. */
+  tests: { passed: number; ran: number }
+  /** AI spent this month, in US dollars, and the shop's limit (null when none). */
+  spentUsd: number
+  limitUsd: number | null
 }
 
 export const pauseAgentBody = z.object({ paused: z.boolean() })

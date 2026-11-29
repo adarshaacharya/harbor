@@ -221,7 +221,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
                 'The app, so it costs no AI'
               ) : (
                 <span className="flex items-center gap-2">
-                  <AgentAvatar agentKey={agentKey} name={nameOf(agentKey)} size="sm" />
+                  <AgentAvatar agentKey={agentKey} size="sm" />
                   {nameOf(agentKey)}
                 </span>
               )}

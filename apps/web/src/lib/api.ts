@@ -4,6 +4,7 @@ import type {
   AgentActivityPage,
   AgentId,
   AgentSummary,
+  AgentsOverview,
   AgentTemplate,
   AiChecksBody,
   AiDay,
@@ -1651,6 +1652,11 @@ export const builderChatQuery = (key: string) =>
 export const agentsQuery = queryOptions({
   queryKey: ['agents'],
   queryFn: () => request<AgentSummary[]>('/agents'),
+})
+/** The Agents page's top strip. */
+export const agentsOverviewQuery = queryOptions({
+  queryKey: ['agents', 'overview'],
+  queryFn: () => request<AgentsOverview>('/agents/overview'),
 })
 /** What one agent did lately. */
 export const agentActivityQuery = (id: AgentId) =>

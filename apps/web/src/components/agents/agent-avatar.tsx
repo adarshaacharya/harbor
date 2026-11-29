@@ -1,55 +1,110 @@
+import type { AgentIcon as AgentIconName } from '@omni/shared'
+import { useQuery } from '@tanstack/react-query'
+import {
+  BookOpen,
+  Bot,
+  CalendarDays,
+  Clock,
+  Coins,
+  Compass,
+  Gift,
+  Globe,
+  Heart,
+  Image,
+  Layers,
+  LayoutGrid,
+  type LucideIcon,
+  Megaphone,
+  MessageCircle,
+  Package,
+  Receipt,
+  Ruler,
+  Scale,
+  Shield,
+  Smartphone,
+  Tag,
+  ThumbsUp,
+  Truck,
+  Undo2,
+  Users,
+  Wallet,
+} from 'lucide-react'
+import { agentsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-/**
- * Each agent's colour, so it reads the same in the chat, on Tasks and on its own page. The starter specialists have
- * their own; agents the owner makes get one from their key.
- */
-const COLORS: Record<string, string> = {
-  assistant: 'bg-primary',
-  sales: 'bg-[oklch(0.62_0.13_250)] dark:bg-[oklch(0.72_0.11_250)]',
-  marketing: 'bg-[oklch(0.62_0.15_300)] dark:bg-[oklch(0.72_0.13_300)]',
-  stock: 'bg-[oklch(0.6_0.12_200)] dark:bg-[oklch(0.72_0.11_200)]',
-  money: 'bg-[oklch(0.6_0.13_155)] dark:bg-[oklch(0.72_0.12_155)]',
+const ICONS: Record<AgentIconName, LucideIcon> = {
+  bot: Bot,
+  'message-circle': MessageCircle,
+  'layout-grid': LayoutGrid,
+  compass: Compass,
+  ruler: Ruler,
+  truck: Truck,
+  wallet: Wallet,
+  undo: Undo2,
+  calendar: CalendarDays,
+  smartphone: Smartphone,
+  package: Package,
+  coins: Coins,
+  megaphone: Megaphone,
+  tag: Tag,
+  gift: Gift,
+  image: Image,
+  layers: Layers,
+  scale: Scale,
+  'thumbs-up': ThumbsUp,
+  heart: Heart,
+  shield: Shield,
+  clock: Clock,
+  receipt: Receipt,
+  users: Users,
+  book: BookOpen,
+  globe: Globe,
 }
-const OTHERS = [
-  'bg-[oklch(0.62_0.14_350)] dark:bg-[oklch(0.72_0.12_350)]',
-  'bg-[oklch(0.64_0.13_80)] dark:bg-[oklch(0.74_0.12_80)]',
-  'bg-[oklch(0.6_0.12_225)] dark:bg-[oklch(0.72_0.1_225)]',
-  'bg-[oklch(0.6_0.1_120)] dark:bg-[oklch(0.72_0.1_120)]',
-]
-const colorOf = (key: string) =>
-  COLORS[key] ?? OTHERS[[...key].reduce((sum, c) => sum + c.charCodeAt(0), 0) % OTHERS.length]
 
-const SIZES = { sm: 'size-5 text-[10px]', md: 'size-6 text-[11px]', lg: 'size-8 text-[13px]' }
+/** One of the agent icons as a plain line icon, e.g. on a Library card. */
+export function AgentIcon({ name, className }: { name: AgentIconName; className?: string }) {
+  const Icon = ICONS[name] ?? Bot
+  return <Icon aria-hidden className={className} />
+}
 
-/** An agent's round initial in its colour; `working` adds a turning ring while it runs. */
+const SIZES = { sm: 'size-5 rounded-[5px]', md: 'size-6 rounded-[6px]', lg: 'size-8 rounded-[8px]' }
+
+/**
+ * An agent's mark: its line icon in a quiet square, the same in chat, on Tasks and on its own page. `working` adds a
+ * live dot while it runs. The icon comes from the agent's row, so callers only name the agent.
+ */
 export function AgentAvatar({
   agentKey,
-  name,
+  icon,
   size = 'md',
   working = false,
   className,
 }: {
   agentKey: string
-  name: string
+  /** When the caller already has it; otherwise it is looked up from the shop's agents. */
+  icon?: AgentIconName
   size?: keyof typeof SIZES
   working?: boolean
   className?: string
 }) {
+  const { data: agents } = useQuery({ ...agentsQuery, enabled: !icon })
+  const name = icon ?? agents?.find((a) => a.id === agentKey)?.icon ?? 'bot'
   return (
     <span
       aria-hidden
       className={cn(
-        'relative flex shrink-0 items-center justify-center rounded-full font-semibold text-white',
+        'relative flex shrink-0 items-center justify-center bg-muted text-foreground ring-1 ring-border ring-inset [&>svg]:size-[58%]',
         SIZES[size],
-        colorOf(agentKey),
         className,
       )}
     >
+      <AgentIcon name={name} />
       {working && (
-        <span className="absolute -inset-[3px] animate-spin rounded-full border-2 border-primary border-r-transparent motion-reduce:animate-none" />
+        <span className="absolute -end-0.5 -top-0.5 flex size-2">
+          <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
+          <span className="relative size-2 rounded-full bg-success ring-2 ring-background" />
+        </span>
       )}
-      {name.trim().charAt(0).toUpperCase() || 'A'}
     </span>
   )
 }

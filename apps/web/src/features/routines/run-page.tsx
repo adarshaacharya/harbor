@@ -154,7 +154,7 @@ export function RunPage({ runId }: { runId: string }) {
 
           {/* The agent: its steps, folded, then its report. */}
           <li className="flex gap-3">
-            <AgentAvatar agentKey={agentKey} name={agent} className="size-7 text-xs" working={running} />
+            <AgentAvatar agentKey={agentKey} className="size-7 rounded-[7px]" working={running} />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <span className="text-xs font-medium text-foreground">{agent}</span>
               {running ? (

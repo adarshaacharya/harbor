@@ -106,8 +106,7 @@ function SidePanel({ id }: { id: AgentId }) {
         <div className="flex items-start justify-between gap-2">
           <AgentAvatar
             agentKey={id}
-            name={name}
-            className="size-10 text-base"
+            className="size-10 rounded-[10px]"
             working={Boolean(agent?.working && !agent.paused)}
           />
           {custom && canEdit && agent && <AgentMenu id={id} name={agent.name} />}

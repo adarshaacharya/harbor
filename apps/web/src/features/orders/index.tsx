@@ -617,7 +617,9 @@ function orderColumns({ canUpdate, act, tags }: OrderColumnsOptions): ColumnDef<
             />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate font-medium text-foreground">{name}</span>
-              <span className="truncate font-mono text-[11.5px] text-muted-foreground">{o.phone ?? o.contact.phone}</span>
+              <span className="truncate font-mono text-[11.5px] text-muted-foreground">
+                {o.phone ?? o.contact.phone}
+              </span>
             </span>
           </span>
         )

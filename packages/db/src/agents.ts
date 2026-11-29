@@ -1,5 +1,6 @@
 import {
   AGENT_IDS,
+  type AgentIcon,
   type AgentId,
   type BuiltInAgentId,
   type CustomerToolGroup,
@@ -15,10 +16,16 @@ import { aiSpendThisMonth } from './usage.ts'
 export type AgentRow = typeof agents.$inferSelect
 
 /** The built-in agents, made for a shop the first time its agents are read. */
-const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'job' | 'kind'>> = {
-  sales: { name: 'Sales agent', job: 'Talks to your customers, answers, bargains and takes orders.', kind: 'customer' },
+const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'icon' | 'job' | 'kind'>> = {
+  sales: {
+    name: 'Sales agent',
+    icon: 'message-circle',
+    job: 'Talks to your customers, answers, bargains and takes orders.',
+    kind: 'customer',
+  },
   assistant: {
     name: 'Operations agent',
+    icon: 'layout-grid',
     job: 'Works for you (shop owner and admins): answers questions about your shop, makes changes you approve, and runs your routines.',
     kind: 'owner',
   },
@@ -99,6 +106,8 @@ export async function createAgent(
   db: Db,
   values: {
     name: string
+    /** What the Library added it as; one the owner made gets the robot. */
+    icon?: AgentIcon
     job: string
     instructions: string
     kind: 'customer' | 'owner'
@@ -131,9 +140,10 @@ export async function createAgent(
  * Specialists a new shop starts with: owner agents the operations agent hands work to (see agents/specialists.ts in
  * @omni/ai). Plain rows the owner can edit or remove, so their words here are only a starting point.
  */
-const STARTERS: Pick<AgentRow, 'key' | 'name' | 'job' | 'instructions'>[] = [
+const STARTERS: Pick<AgentRow, 'key' | 'name' | 'icon' | 'job' | 'instructions'>[] = [
   {
     key: 'marketing',
+    icon: 'megaphone',
     name: 'Marketing agent',
     job: 'Plans and drafts posts, broadcasts and offers in the shop’s voice.',
     instructions:
@@ -141,6 +151,7 @@ const STARTERS: Pick<AgentRow, 'key' | 'name' | 'job' | 'instructions'>[] = [
   },
   {
     key: 'stock',
+    icon: 'package',
     name: 'Stock agent',
     job: 'Keeps products, sizes and stock right, and spots what needs restocking.',
     instructions:
@@ -148,6 +159,7 @@ const STARTERS: Pick<AgentRow, 'key' | 'name' | 'job' | 'instructions'>[] = [
   },
   {
     key: 'money',
+    icon: 'coins',
     name: 'Money agent',
     job: 'Follows payments, cash on delivery and courier payouts, and makes money reports.',
     instructions:

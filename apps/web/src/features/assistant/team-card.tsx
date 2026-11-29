@@ -55,7 +55,7 @@ export function TeamCard({ part, name }: { part: ToolPart; name: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-[13px]">
       <div className="flex items-center gap-2">
-        <AgentAvatar agentKey={agent?.id ?? key} name={agentName} size="sm" working={status === 'running'} />
+        <AgentAvatar agentKey={agent?.id ?? key} size="sm" working={status === 'running'} />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">{agentName}</span>
         <StatusPill status={status} />
       </div>

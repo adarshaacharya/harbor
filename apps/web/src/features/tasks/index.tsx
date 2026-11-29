@@ -105,7 +105,7 @@ export function TasksPage() {
                 on={agentFilter === a.id}
                 onClick={() => void navigate({ search: (s) => ({ ...s, agent: a.id }) })}
               >
-                <AgentAvatar agentKey={a.id} name={a.name} className="size-3.5 text-[8px]" />
+                <AgentAvatar agentKey={a.id} icon={a.icon} className="size-4 rounded-[4px]" />
                 {a.name.replace(/ agent$/i, '')}
               </FilterChip>
             ))}
@@ -209,7 +209,7 @@ function TaskRow({
         selected && 'bg-accent hover:bg-accent',
       )}
     >
-      <AgentAvatar agentKey={task.agentKey} name={agentName} working={running} className="mt-0.5" />
+      <AgentAvatar agentKey={task.agentKey} working={running} className="mt-0.5" />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">{task.title}</span>
@@ -328,7 +328,7 @@ function TaskDetail({
         <Button size="icon-sm" variant="ghost" className="-ms-1 md:hidden" onClick={onBack} aria-label="Back to tasks">
           <ArrowLeft className="rtl:rotate-180" />
         </Button>
-        <AgentAvatar agentKey={task.agentKey} name={agentName} size="lg" working={running} />
+        <AgentAvatar agentKey={task.agentKey} size="lg" working={running} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-[14.5px] font-semibold text-foreground">{task.title}</h2>
           <p className="truncate text-xs text-muted-foreground">

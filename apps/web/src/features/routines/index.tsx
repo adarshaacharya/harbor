@@ -148,7 +148,7 @@ export function RoutineList({
                           </span>
                         </span>
                         <span className="ms-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
-                          <AgentAvatar agentKey={agentOf(r)} name={nameOf(agentOf(r))} size="sm" />
+                          <AgentAvatar agentKey={agentOf(r)} size="sm" />
                           {nameOf(agentOf(r))}
                         </span>
                       </button>

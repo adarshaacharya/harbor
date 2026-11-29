@@ -1,6 +1,7 @@
 import type {
   AdReferral,
   AdvanceRule,
+  AgentIcon,
   AgentId,
   AiActivityData,
   AiActivityKind,
@@ -975,6 +976,8 @@ export const agents = pgTable(
     /** sales, assistant, or a slug for one the owner made. */
     key: text('key').notNull(),
     name: text('name').notNull(),
+    /** Its line icon (AGENT_ICONS), so agents are told apart by what they do. */
+    icon: text('icon').$type<AgentIcon>().notNull().default('bot'),
     /** One line on what it does, shown under its name. */
     job: text('job').notNull().default(''),
     /** customer: talks to customers, only safe tools. owner: works for the shop's team. */

@@ -16,9 +16,9 @@ export function LibraryButton() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)} aria-label="Library">
         <LibraryBig data-icon="inline-start" />
-        Library
+        <span className="max-md:hidden">Library</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">

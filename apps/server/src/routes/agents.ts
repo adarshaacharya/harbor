@@ -11,6 +11,7 @@ import {
 import {
   type AgentRow,
   agentSpend,
+  aiMonthStatus,
   aiSettings,
   clearAiSettingsCache,
   contacts,
@@ -33,6 +34,7 @@ import {
   type AgentActivityPage,
   type AgentId,
   type AgentSummary,
+  type AgentsOverview,
   type AiActivityKind,
   agentActivityParams,
   agentFromTemplateBody,
@@ -250,6 +252,7 @@ export function agentRoutes({ db }: { db: Db }) {
       return {
         id: r.key,
         name: r.name,
+        icon: r.icon,
         job: r.job,
         kind: r.kind,
         builtIn: r.builtIn,
@@ -392,7 +395,7 @@ export function agentRoutes({ db }: { db: Db }) {
               ? names.join(', ') || 'No channel yet'
               : r.testers.length
                 ? `Trying with ${plural(r.testers.length, 'customer')}`
-                : 'Draft',
+                : '',
             week:
               live || r.testers.length
                 ? [
@@ -410,7 +413,30 @@ export function agentRoutes({ db }: { db: Db }) {
     }
   })
 
-  // A new agent that works for the team.
+  // The top strip of the Agents page: customer chats this week and how many the AI kept, the tests' latest runs, and
+  // the month's spend against the limit.
+  app.get('/overview', can('read', 'Workspace'), async (c) => {
+    const [chats, tests, month] = await Promise.all([
+      db.execute<{ chats: number; handed: number }>(sql`select
+        count(distinct conversation_id) filter (where kind in ('replied', 'nudged'))::int as chats,
+        count(distinct conversation_id) filter (where kind = 'handed_over')::int as handed
+        from ai_activity where created_at > now() - interval '7 days'`),
+      db.execute<{ passed: number; ran: number }>(sql`
+        select count(*) filter (where passed)::int as passed, count(*)::int as ran
+        from (select distinct on (test_id) passed from test_chat_runs order by test_id, created_at desc) latest`),
+      aiMonthStatus(db),
+    ])
+    const week = chats.rows[0] ?? { chats: 0, handed: 0 }
+    const overview: AgentsOverview = {
+      chats: week.chats,
+      handed: Math.min(week.handed, week.chats),
+      tests: tests.rows[0] ?? { passed: 0, ran: 0 },
+      spentUsd: month.spent,
+      limitUsd: month.limit,
+    }
+    return c.json(overview)
+  })
+
   // The setup agent: suggestions from three answers. Nothing is saved here.
   app.post('/setup/propose', can('update', 'Workspace'), zValidator('json', setupAnswersBody), async (c) =>
     c.json(await proposeSetup(c.req.valid('json'))),
@@ -450,6 +476,7 @@ export function agentRoutes({ db }: { db: Db }) {
     return c.json({ ok: true })
   })
 
+  // A new agent that works for the team.
   app.post('/', can('update', 'Workspace'), zValidator('json', createAgentBody), async (c) => {
     const row = await createAgent(db, c.req.valid('json'))
     return c.json({ id: row.key }, 201)
