@@ -16,9 +16,16 @@ export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; whe
   },
 }
 
-/** An agent page's tabs; each agent shows the ones it has. */
-export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'memory'] as const
+/**
+ * What `?tab=` on an agent's page opens. The page is one screen now; links from before (and from the AI) still name
+ * the old tabs, so memory and activity open their panels and the rest land on the page.
+ */
+export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'memory', 'learned'] as const
 export type AgentTab = (typeof AGENT_TABS)[number]
+/** Opened beside an agent's page rather than as tabs. */
+export type AgentPanel = 'memory' | 'activity' | 'practice'
+export const panelOf = (tab: AgentTab | undefined): AgentPanel | undefined =>
+  tab === 'memory' || tab === 'learned' ? 'memory' : tab === 'activity' ? 'activity' : undefined
 
 /** The Agents page: the agents, the Library to add more from, and the skills and knowledge they share. */
 export const AGENTS_PAGE_TABS = ['agents', 'library', 'skills', 'knowledge'] as const

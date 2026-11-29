@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test'
 
 /** EU AI Act, Article 50: on by default, the owner can turn it off, and it's kept. Set back after. */
 test('the AI says it is an AI unless the owner turns that off', async ({ page }) => {
-  await page.goto('/agents/sales?tab=instructions')
+  // One screen: how it talks comes first, so its Save is the first one (permissions further down have their own).
+  await page.goto('/agents/sales')
   const says = page.getByRole('switch', { name: 'Says it’s an AI' })
   await expect(says).toBeChecked()
   await says.click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save' }).first().click()
   await expect(page.getByText('Saved. The AI uses it from the next reply.')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('switch', { name: 'Says it’s an AI' })).not.toBeChecked()
