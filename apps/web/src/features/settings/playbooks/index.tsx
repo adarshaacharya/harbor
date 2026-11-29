@@ -1,13 +1,4 @@
-import {
-  type AgentId,
-  brokenBy,
-  type Playbook,
-  type PlaybookBody,
-  playbookBody,
-  SKILL_CHECK_ACTIONS,
-  type TestChatRunSummary,
-  testsForSkill,
-} from '@omni/shared'
+import { type AgentId, type Playbook, type PlaybookBody, playbookBody, SKILL_CHECK_ACTIONS } from '@omni/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -32,17 +23,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAgents } from '@/features/agents/use-agents'
 import { useAbility } from '@/hooks/use-ability'
-import {
-  checkSkill,
-  deletePlaybook,
-  playbooksQuery,
-  savePlaybook,
-  testChatsQuery,
-  testsAfterEditsQuery,
-} from '@/lib/api'
+import { deletePlaybook, playbooksQuery, savePlaybook, testsAfterEditsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
 import { LearnedTag, useLearned } from '../components/learned-tag'
+import { useCheckedSkillSave } from './checked-save'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
 import { SkillHistory } from './history'
 import { BrokenTests } from './test-check'
@@ -474,32 +459,32 @@ function PlaybookForm({
   agent?: AgentId
   onDone: () => void
 }) {
-  const queryClient = useQueryClient()
   const { agents: allAgents, nameOf } = useAgents()
-  const { data: allTests = [] } = useQuery(testChatsQuery)
   const { data: testRuns } = useQuery(testsAfterEditsQuery)
   const existing = typeof value === 'object' && 'id' in value ? value : undefined
   const [agents, setAgents] = useState<AgentId[]>(
     existing?.agents ?? (typeof value === 'object' ? value.agents : undefined) ?? [agent ?? 'sales'],
   )
   const [checks, setChecks] = useState<DraftCheck[]>(toDraft(existing?.checks ?? []))
-  // New words that broke tests: shown before anything is saved.
-  const [broke, setBroke] = useState<{ body: PlaybookBody; run: TestChatRunSummary } | null>(null)
   const skipCheck = useRef(false)
   // Opened from one agent's page: the other agents this skill reaches.
   const shared = agent && existing ? existing.agents.filter((a) => a !== agent) : []
   const start = typeof value === 'object' ? value : { name: '', trigger: '', instructions: '' }
-  const save = useMutation({
-    mutationFn: ({ body }: { body: PlaybookBody; note?: string }) => savePlaybook(body, existing?.id),
-    onSuccess: (_saved, { note }) => {
-      toast.success(note ?? (existing ? 'Skill saved' : 'Skill added. The AI uses it from the next message.'))
-      void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
+  const { submit, broke, back, saveAnyway, save, check, allTests, testsFor } = useCheckedSkillSave({
+    id: existing?.id,
+    onSaved: (run) => {
+      toast.success(
+        run
+          ? `${existing ? 'Saved' : 'Added'}. ${run.passed} of ${run.total} tests pass.`
+          : existing
+            ? 'Skill saved'
+            : 'Skill added. The AI uses it from the next message.',
+      )
       onDone()
     },
   })
-  const check = useMutation({ mutationFn: checkSkill })
   const enabled = existing?.enabled ?? true
-  const tests = testsForSkill(allTests, agents)
+  const tests = testsFor(agents)
   /** New words (name, when, steps), or a new skill: what the AI follows changes. */
   const reworded = (w: { name: string; trigger: string; instructions: string }) =>
     !existing ||
@@ -520,29 +505,15 @@ function PlaybookForm({
       }
       const skip = skipCheck.current
       skipCheck.current = false
-      // Checked before it goes live, when what the AI follows changes and tests can show it.
-      if (skip || !reworded(body) || !enabled || !tests.length) return save.mutateAsync({ body })
-      const run = await check.mutateAsync({ id: existing?.id, ...body })
-      if (brokenBy(run).length) return setBroke({ body, run })
-      return save.mutateAsync({
-        body,
-        note: `${existing ? 'Saved' : 'Added'}. ${run.passed} of ${run.total} tests pass.`,
-      })
+      // Checked before it goes live, when what the AI follows changes.
+      await submit(body, { checked: !skip && reworded(body) })
     },
   })
   const words = useStore(form.store, (s) => s.values)
   const checking = enabled && tests.length > 0
   const cost = costOf(tests.length, allTests.length, testRuns?.costUsd)
 
-  if (broke)
-    return (
-      <BrokenTests
-        run={broke.run}
-        saving={save.isPending}
-        onSave={() => save.mutate({ body: broke.body })}
-        onBack={() => setBroke(null)}
-      />
-    )
+  if (broke) return <BrokenTests run={broke.run} saving={save.isPending} onSave={saveAnyway} onBack={back} />
   return (
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">

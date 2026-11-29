@@ -7,6 +7,8 @@ import { expect, test } from '@playwright/test'
  */
 test('a corrected reply goes into the knowledge', async ({ page }) => {
   const answer = 'We take eSewa, Khalti and cash on delivery inside the valley.'
+  // Whether it's also a rule is asked of the shop's AI: answered here (keep-as-rule.spec.ts covers it).
+  await page.route('**/api/playbooks/rule-draft', (route) => route.fulfill({ json: { draft: null } }))
   await page.goto('/inbox')
   await page
     .getByRole('link', { name: /Mina Lama/ })

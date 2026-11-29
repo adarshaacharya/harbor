@@ -168,6 +168,8 @@ import type {
   RoutineRunItem,
   RoutinesState,
   RoutineTemplate,
+  RuleDraft,
+  RuleDraftBody,
   SalePageItem,
   SecurityEvent,
   SegmentRules,
@@ -1157,6 +1159,10 @@ export const playbookVersionsQuery = (id: string) =>
 /** A skill's new words run against the shop's tests, before they're saved. */
 export const checkSkill = (body: SkillCheckBody) =>
   request<TestChatRunSummary>('/playbooks/check', { method: 'POST', body: JSON.stringify(body) })
+
+/** A rule drafted from a teammate's correction, or null when it's a fact. Saves nothing. */
+export const draftRule = (body: RuleDraftBody) =>
+  request<{ draft: RuleDraft | null }>('/playbooks/rule-draft', { method: 'POST', body: JSON.stringify(body) })
 
 export const restorePlaybook = (id: string, versionId: string) =>
   request<Playbook>(`/playbooks/${id}/restore/${versionId}`, { method: 'POST' })

@@ -212,6 +212,7 @@ const HELPER_LABELS: Record<string, string> = {
   'routine-check.jev': 'Safety checks',
   'skill-check.jev': 'Safety checks',
   'copilot.skill-checks': 'Skill suggestions',
+  'copilot.skill-rule': 'Skill suggestions',
   observer: 'Chat memory',
 }
 

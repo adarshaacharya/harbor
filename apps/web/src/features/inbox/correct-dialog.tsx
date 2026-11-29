@@ -12,10 +12,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { correctReply } from '@/lib/api'
+import { ruleFrom, useRuleOffer } from './keep-rule'
 
 /**
  * "Correct this" on an AI reply: what it should have said goes into the shop's knowledge (under the customer's
- * question), so the AI answers that way next time; the chat gets a private note.
+ * question), so the AI answers that way next time; the chat gets a private note. A correction about how the AI
+ * should behave is then offered as a rule (see keep-rule.tsx).
  */
 export function CorrectDialog({
   conversationId,
@@ -48,12 +50,17 @@ function CorrectForm({
 }) {
   const queryClient = useQueryClient()
   const save = useMutation({
-    mutationFn: (text: string) => correctReply(messageId, text),
-    onSuccess: () => {
+    // Saved first; then, when the correction is about how the AI should behave, a rule to keep.
+    mutationFn: async (text: string) => {
+      await correctReply(messageId, text)
+      return ruleFrom({ messageId, text })
+    },
+    onSuccess: (rule) => {
       toast.success('Saved to your knowledge')
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
       onDone()
+      if (rule) useRuleOffer.getState().put(rule)
     },
   })
   const form = useAppForm({

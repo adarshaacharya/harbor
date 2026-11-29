@@ -5679,6 +5679,18 @@ export const correctionBody = z.object({
   text: z.string().trim().min(3, 'Write what it should have said').max(1000),
 })
 
+/** A teammate's correction (on an AI reply, or an AI draft they changed before sending), to draft a rule from. */
+export const ruleDraftBody = correctionBody
+  .extend({ messageId: z.uuid().optional(), approvalId: z.uuid().optional() })
+  .refine((b) => Boolean(b.messageId) !== Boolean(b.approvalId), 'Say which reply was corrected')
+export type RuleDraftBody = z.infer<typeof ruleDraftBody>
+
+/**
+ * The rule a correction drafted, for the owner to keep or not: one line, added to the skill it belongs in, or a new
+ * skill (`playbookId` null, with its name and when).
+ */
+export type RuleDraft = { rule: string; playbookId: string | null; name: string; trigger: string }
+
 /** When a customer agent steps in, in the owner's words: what the Decisions model routes by. */
 const agentTopics = z.string().trim().max(500)
 

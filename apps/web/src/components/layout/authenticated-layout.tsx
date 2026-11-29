@@ -3,6 +3,7 @@ import { ConfirmPasswordProvider } from '@/components/secret-value'
 import { SkipToMain } from '@/components/skip-to-main'
 import { RealtimeProvider } from '@/context/realtime-provider'
 import { SearchProvider } from '@/context/search-provider'
+import { KeepRuleDialog } from '@/features/inbox/keep-rule'
 import { LiveAlerts } from '@/features/notifications/live-alerts'
 import { useShopId } from '@/lib/shop'
 import { cn } from '@/lib/utils'
@@ -24,6 +25,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
         <ConfirmPasswordProvider>
           <SkipToMain />
           <LiveAlerts />
+          <KeepRuleDialog />
           {/* On desktop the work area is one framed panel on the grey app background, like Twenty. */}
           <div className="flex h-svh overflow-hidden bg-background md:bg-sidebar">
             <AppRail />

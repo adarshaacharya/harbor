@@ -1,7 +1,19 @@
 import { zValidator } from '@hono/zod-validator'
-import { checkSkillEdit, suggestSkillChecks } from '@omni/ai'
-import { asc, type Db, eq, playbookHistory, playbooks, restorePlaybookVersion, sql } from '@omni/db'
-import { type Playbook, playbookBody, skillCheckBody, suggestChecksBody } from '@omni/shared'
+import { checkSkillEdit, draftSkillRule, suggestSkillChecks } from '@omni/ai'
+import {
+  and,
+  approvals,
+  asc,
+  type Db,
+  eq,
+  inArray,
+  messages,
+  playbookHistory,
+  playbooks,
+  restorePlaybookVersion,
+  sql,
+} from '@omni/db'
+import { type Playbook, playbookBody, ruleDraftBody, skillCheckBody, suggestChecksBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
@@ -61,6 +73,28 @@ export function playbookRoutes({ db }: { db: Db }) {
   app.post('/suggest-checks', can('update', 'Workspace'), zValidator('json', suggestChecksBody), async (c) =>
     c.json({ checks: await suggestSkillChecks(c.req.valid('json')) }),
   )
+
+  // "Keep this as a rule?" after a teammate corrects an AI reply, or changes an AI draft before sending: a rule
+  // drafted from their words, or null when it's a fact. Nothing is saved; keeping it goes through the skill editor.
+  app.post('/rule-draft', can('update', 'Workspace'), zValidator('json', ruleDraftBody), async (c) => {
+    const { text, messageId, approvalId } = c.req.valid('json')
+    const [corrected] = messageId
+      ? await db
+          .select({ conversationId: messages.conversationId, at: messages.createdAt, aiReply: messages.content })
+          .from(messages)
+          .where(and(eq(messages.id, messageId), eq(messages.senderType, 'ai'), eq(messages.direction, 'outbound')))
+      : approvalId
+        ? await db
+            .select({ conversationId: approvals.conversationId, at: approvals.createdAt, aiReply: approvals.text })
+            .from(approvals)
+            .where(and(eq(approvals.id, approvalId), inArray(approvals.kind, ['reply', 'nudge'])))
+        : []
+    if (!corrected?.conversationId || !corrected.aiReply)
+      return c.json({ error: 'Only the AI’s replies can be corrected' }, 400)
+    const { conversationId, at, aiReply } = corrected
+    if (aiReply.trim() === text) return c.json({ draft: null })
+    return c.json({ draft: await draftSkillRule(db, { conversationId, at, aiReply, correction: text }) })
+  })
 
   app.get('/:id/versions', can('read', 'Workspace'), async (c) => c.json(await playbookHistory(db, c.req.param('id'))))
 

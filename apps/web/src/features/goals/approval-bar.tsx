@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { ApproveMenu, AskCard, CardBody, DeclineButton, toastAllowed } from '@/components/ask-card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { offerRuleQuietly } from '@/features/inbox/keep-rule'
 import { useAbility } from '@/hooks/use-ability'
 import { approvalsQuery, decideApproval } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -53,7 +54,10 @@ export function ApprovalBar({ conversationId }: { conversationId: string }) {
 /** One ask on the shared card: a draft to edit and send, or an action with its rows; Approve can widen the yes. */
 export function ChatAskCard({ item }: { item: ApprovalItem }) {
   const queryClient = useQueryClient()
-  const canDecide = useAbility().can('update', 'Conversation')
+  const ability = useAbility()
+  const canDecide = ability.can('update', 'Conversation')
+  // Rules change the shop's skills: owners and admins.
+  const canTeach = ability.can('update', 'Workspace')
   const draft = item.kind === 'reply' || item.kind === 'nudge' || item.kind === 'comment_reply'
   const verbs = VERBS[item.kind] ?? { approve: 'Approve', decline: 'Decline' }
   const [text, setText] = useState(item.text ?? '')
@@ -69,6 +73,9 @@ export function ChatAskCard({ item }: { item: ApprovalItem }) {
       if (d.allow && ruleId) toastAllowed(queryClient, done, d.allow, ruleId)
       else toast.success(done)
       refresh()
+      // A reply draft the owner changed before sending: their change may be a rule to keep.
+      if (d.approve && edited && canTeach && item.kind !== 'comment_reply')
+        void offerRuleQuietly({ approvalId: item.id, text: edited.trim() })
     },
     onError: (err) => {
       toast.error(err.message)
