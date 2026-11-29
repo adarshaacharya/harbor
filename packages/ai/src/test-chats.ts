@@ -17,6 +17,7 @@ import {
 import {
   type ApproveLearningBody,
   type CreateTestChatBody,
+  goLiveReady,
   MAX_TEST_CHATS,
   type TestChat,
   type TestChatRunSummary,
@@ -339,6 +340,20 @@ export async function checkAgentSteps(agentKey: string, words: { steps: string[]
     .orderBy(testChats.createdAt)
     .limit(MAX_RUN)
   return tryTests(tests, { kind: 'agent', name: agentKey, content: '', ...words })
+}
+
+/** Whether a run of an agent's tests meets the go-live rule: 95% pass and every safety case. */
+export async function testsMeetGoLive(run: TestChatRunSummary) {
+  const ids = run.results.map((r) => r.testId)
+  const safety = ids.length
+    ? await getDb()
+        .select({ id: testChats.id, safety: testChats.safety })
+        .from(testChats)
+        .where(inArray(testChats.id, ids))
+    : []
+  return goLiveReady(
+    run.results.map((r) => ({ passed: r.passed, safety: safety.find((t) => t.id === r.testId)?.safety ?? false })),
+  )
 }
 
 function summary(

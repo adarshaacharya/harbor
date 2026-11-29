@@ -1,4 +1,5 @@
 import {
+  type AgentSummary,
   AI_SELLING_STYLES,
   AI_TONES,
   type AiSellingStyle,
@@ -26,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { aiSettingsQuery, paymentSettingsQuery, updateAiSettings, workspaceQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { TryOnChats, useTrialRunning } from './trial'
 
 const TONES: Record<AiTone, { label: string; sample: string }> = {
   friendly: { label: 'Friendly', sample: 'Hi! 😊 Yes, we have it in maroon. Want a photo?' },
@@ -114,13 +116,13 @@ const personalityOf = (s: AiSettings): PersonalityDraft => ({
 })
 
 /** How the AI talks (name, language, tone) and the rules it follows on every reply. */
-export function Personality() {
+export function Personality({ agent }: { agent: AgentSummary }) {
   const { data } = useQuery(aiSettingsQuery)
   if (!data) return <Skeleton className="h-96 max-w-3xl" />
-  return <PersonalityForm settings={data} />
+  return <PersonalityForm settings={data} agent={agent} />
 }
 
-function PersonalityForm({ settings }: { settings: AiSettings }) {
+function PersonalityForm({ settings, agent }: { settings: AiSettings; agent: AgentSummary }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const saved = personalityOf(settings)
@@ -142,6 +144,10 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
   })
   const draft = useStore(form.store, (s) => s.values)
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+  // While a new version is tried on some chats, its rules stay as they are (it's compared against them).
+  const locked = useTrialRunning(agent.id)
+  // "Try on some chats" tries changed rules alone; any other change is saved for all first.
+  const onlyRules = dirty && JSON.stringify({ ...draft, steps: saved.steps }) === JSON.stringify(saved)
   const customLanguage = !LANGUAGES.some((l) => l.value === draft.language)
 
   return (
@@ -248,7 +254,14 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
           </form.Field>
         </Section>
 
-        <Section title="How it works" desc="One line each. The AI follows these on every reply.">
+        <Section
+          title="How it works"
+          desc={
+            locked
+              ? 'Finish trying the new version to change these.'
+              : 'One line each. The AI follows these on every reply.'
+          }
+        >
           <form.Field name="steps">
             {(field) => (
               <StepsEditor
@@ -258,7 +271,7 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
                 value={field.state.value}
                 onChange={field.handleChange}
                 placeholder="Suggest a matching belt when someone orders trousers."
-                disabled={!canEdit}
+                disabled={!canEdit || locked}
               />
             )}
           </form.Field>
@@ -277,7 +290,13 @@ function PersonalityForm({ settings }: { settings: AiSettings }) {
 
         {canEdit && (
           <SaveBar dirty={dirty} onDiscard={() => form.reset()}>
-            <form.SubmitButton disabled={!dirty}>Save changes</form.SubmitButton>
+            <TryOnChats
+              agent={agent}
+              changes={onlyRules ? { steps: draft.steps } : null}
+              disabled={locked}
+              onStarted={() => form.reset()}
+            />
+            <form.SubmitButton disabled={!dirty}>Save for all</form.SubmitButton>
           </SaveBar>
         )}
       </form>

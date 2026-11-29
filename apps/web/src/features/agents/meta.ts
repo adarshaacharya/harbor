@@ -23,7 +23,7 @@ export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; whe
 export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'memory', 'learned'] as const
 export type AgentTab = (typeof AGENT_TABS)[number]
 /** Opened beside an agent's page rather than as tabs. */
-export type AgentPanel = 'memory' | 'activity' | 'practice'
+export type AgentPanel = 'memory' | 'activity' | 'practice' | 'versions'
 export const panelOf = (tab: AgentTab | undefined): AgentPanel | undefined =>
   tab === 'memory' || tab === 'learned' ? 'memory' : tab === 'activity' ? 'activity' : undefined
 

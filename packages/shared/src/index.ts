@@ -7,6 +7,7 @@ import { POST_VIDEO_PATH } from './posts.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
 export * from './action-templates.ts'
+export * from './agent-trials.ts'
 export * from './agent-words.ts'
 export * from './asks.ts'
 export * from './brand-color.ts'

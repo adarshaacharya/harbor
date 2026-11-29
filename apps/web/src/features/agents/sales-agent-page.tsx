@@ -6,7 +6,7 @@ import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
 import { useAbility } from '@/hooks/use-ability'
 import { learningsQuery } from '@/lib/api'
 import { Status } from '.'
-import { InstructionsHistory, Overview, PauseButton } from './agent-parts'
+import { Overview, PauseButton } from './agent-parts'
 import { AgentScreen, AgentSkills, Details, FixedIdentity, SidePanel } from './agent-screen'
 import { Personality } from './ai-profile'
 import type { AgentPanel } from './meta'
@@ -15,6 +15,7 @@ import { Practice } from './practice'
 import { SalesMemory } from './sales-memory'
 import { BuiltInInstructions } from './settings'
 import { SalesTools } from './tools'
+import { TrialCard, Versions } from './trial'
 import { BuiltIn, WakesOn } from './wakes-on'
 
 /**
@@ -48,23 +49,31 @@ export function SalesAgentScreen({ agent, panel: initial }: { agent: AgentSummar
               Practice chats
             </Button>
           )}
+          {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => setPanel('versions')}>
+              Versions
+            </Button>
+          )}
         </>
       }
       aside={{ label: 'Try it', content: <PlaygroundChat /> }}
     >
-      <Personality />
+      <TrialCard agent={agent} />
+      <Personality agent={agent} />
       <SalesTools />
       <SettingsAiPermissions />
       <WakesOn agent={agent} />
       <AgentSkills agent={agent} />
       <Details agent={agent} />
       <BuiltInInstructions agent={agent} />
-      <InstructionsHistory id={agent.id} />
       <SidePanel open={panel === 'memory'} onOpenChange={open('memory')} title="Memory">
         <SalesMemory />
       </SidePanel>
       <SidePanel open={panel === 'activity'} onOpenChange={open('activity')} title="Activity">
         <Overview id={agent.id} />
+      </SidePanel>
+      <SidePanel open={panel === 'versions'} onOpenChange={open('versions')} title="Versions">
+        <Versions id={agent.id} />
       </SidePanel>
       {canEdit && <Practice open={panel === 'practice'} onOpenChange={open('practice')} />}
     </AgentScreen>

@@ -39,6 +39,7 @@ import {
   updateAgent,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { TryOnChats, useTrialRunning } from './trial'
 import { BuiltIn } from './wakes-on'
 
 const SHOP_MODEL = 'shop'
@@ -50,6 +51,7 @@ function SaveRow({
   onDiscard,
   onSave,
   extra,
+  saveLabel = 'Save',
 }: {
   dirty: boolean
   saving: boolean
@@ -57,6 +59,7 @@ function SaveRow({
   onSave: () => void
   /** Another action beside Save, e.g. "Check first". */
   extra?: ReactNode
+  saveLabel?: string
 }) {
   return (
     <div className="flex items-center justify-end gap-2">
@@ -65,7 +68,7 @@ function SaveRow({
       </Button>
       {extra}
       <Button type="button" disabled={!dirty || saving} onClick={onSave}>
-        Save
+        {saveLabel}
       </Button>
     </div>
   )
@@ -105,6 +108,8 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
   const { saving, save } = useSave(agent)
   const customer = agent.kind === 'customer'
   const { data: tests = [] } = useQuery({ ...agentTestsQuery(agent.id), enabled: customer })
+  // While a new version is tried on some chats, these words stay as they are (it's compared against them).
+  const locked = useTrialRunning(agent.id)
   // "Check first": its tests with these steps in place, against their last results; nothing is saved.
   const check = useMutation({
     mutationFn: () => checkAgentSteps(agent.id, { steps, handOver: customer ? handOver : [] }),
@@ -114,6 +119,20 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
   const dirty =
     !same(steps, agent.steps) ||
     (customer && (!same(handOver, agent.handOver) || topics.trim() !== agent.topics.trim()))
+  // What "Try on some chats" tries: the changed steps and hand-over; a change to when it steps in is saved for all.
+  const trialChanges =
+    dirty && topics.trim() === agent.topics.trim()
+      ? {
+          ...(same(steps, agent.steps) ? {} : { steps }),
+          ...(same(handOver, agent.handOver) ? {} : { handOver }),
+        }
+      : null
+  const discard = () => {
+    setSteps(agent.steps)
+    setHandOver(agent.handOver)
+    setTopics(agent.topics)
+    check.reset()
+  }
   return (
     <section className="flex max-w-3xl flex-col gap-6">
       {customer && (
@@ -126,7 +145,7 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
             value={topics}
             onChange={(e) => setTopics(e.target.value.slice(0, 500))}
             rows={2}
-            disabled={!canEdit}
+            disabled={!canEdit || locked}
             placeholder="Returns, exchanges, wrong size or a damaged item"
           />
         </div>
@@ -137,7 +156,7 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
           label="Step"
           value={steps}
           onChange={setSteps}
-          disabled={!canEdit}
+          disabled={!canEdit || locked}
           max={MAX_AGENT_STEPS}
           placeholder={customer ? 'Offer an exchange first.' : 'Keep reports short, in bullet points.'}
         />
@@ -151,36 +170,37 @@ export function AgentInstructions({ agent }: { agent: AgentSummary }) {
             addLabel="Add a reason"
             value={handOver}
             onChange={setHandOver}
-            disabled={!canEdit}
+            disabled={!canEdit || locked}
             max={MAX_HAND_OVERS}
             placeholder="They want their money back."
           />
         </div>
       )}
       {check.data && !check.isPending && <CheckResult summary={check.data} />}
+      {canEdit && locked && <p className="text-muted-foreground">Finish trying the new version to change these.</p>}
       {canEdit && (
         <SaveRow
-          dirty={dirty && (!customer || topics.trim().length >= 3)}
+          dirty={!locked && dirty && (!customer || topics.trim().length >= 3)}
           saving={saving}
-          onDiscard={() => {
-            setSteps(agent.steps)
-            setHandOver(agent.handOver)
-            setTopics(agent.topics)
-            check.reset()
-          }}
+          onDiscard={discard}
           onSave={() => void save({ steps, ...(customer ? { topics, handOver } : {}) }).then(() => check.reset())}
+          saveLabel={customer && agent.status === 'live' ? 'Save for all' : 'Save'}
           extra={
-            customer &&
-            tests.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!dirty || saving || check.isPending}
-                onClick={() => check.mutate()}
-              >
-                {check.isPending && <Spinner data-icon="inline-start" />}
-                Check first
-              </Button>
+            customer && (
+              <>
+                {tests.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={locked || !dirty || saving || check.isPending}
+                    onClick={() => check.mutate()}
+                  >
+                    {check.isPending && <Spinner data-icon="inline-start" />}
+                    Check first
+                  </Button>
+                )}
+                <TryOnChats agent={agent} changes={trialChanges} disabled={locked || saving} onStarted={discard} />
+              </>
             )
           }
         />

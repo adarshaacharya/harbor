@@ -81,6 +81,7 @@ export * from './targets.ts'
 export * from './telegram-channels.ts'
 export { asActor, currentActor, currentShopId, inShop, requireShopId } from './tenant.ts'
 export * from './today.ts'
+export * from './trials.ts'
 export * from './usage.ts'
 export { schema }
 

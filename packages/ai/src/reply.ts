@@ -1,12 +1,12 @@
 import type { TracingContext } from '@mastra/core/observability'
 import { RequestContext } from '@mastra/core/request-context'
-import { conversations, customerAgentsFor, eq, getDb } from '@omni/db'
+import { conversations, customerAgentsFor, eq, getDb, trialChangesFor } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { latestMessage, syncChat } from './chat-memory.ts'
 import type { GoalDecision, GoalStep } from './goal-tools.ts'
 import { getMastra } from './index.ts'
 import { whileReplying } from './join-reply.ts'
-import { recordPlaybookRuns } from './playbooks.ts'
+import { recordPlaybookRuns, type TrialChange } from './playbooks.ts'
 import type { AgentContext, ReplyCards, ReplyPhotos } from './tools.ts'
 
 export type ReplyInput = AgentContext & {
@@ -70,9 +70,13 @@ export async function generateReply({
       withMemory: boolean
       runKey?: string
       agentKey: string
+      trial?: TrialChange
     }
   >()
   requestContext.set('agentKey', agentKey)
+  // The agent is trying new words on some chats (agent_trials): this chat gets them if it is on the new version.
+  const tried = await trialChangesFor(db, agentKey, conversationId, contactId)
+  if (tried) requestContext.set('trial', { kind: 'agent', name: agentKey, content: '', ...tried.changes })
   requestContext.set('conversationId', conversationId)
   requestContext.set('contactId', contactId)
   requestContext.set('withMemory', true)

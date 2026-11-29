@@ -228,11 +228,12 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
       `Product prices are in ${mismatch.catalogue}, but the shop's other amounts (delivery charges, totals it sets) are in ${mismatch.shop}. Never add amounts in different currencies together: give each with its own currency, and say a teammate will confirm the total.`,
     )
   }
-  // An agent's words, or the new ones being checked before they're saved ("Check first" on its page).
+  // An agent's words, or the new ones in place: checked before they're saved ("Check first"), or tried on this
+  // chat (a trial on some chats). Only the fields the trial changes are replaced.
   const wordsOf = (a: { key: string; steps: string[]; handOver: string[] }) =>
     agentWordsText(
       trial?.kind === 'agent' && trial.name === a.key
-        ? { steps: trial.steps ?? [], handOver: trial.handOver ?? [] }
+        ? { steps: trial.steps ?? a.steps, handOver: trial.handOver ?? a.handOver }
         : a,
     )
   const ownWords = wordsOf(await getAgentCached(db, 'sales'))

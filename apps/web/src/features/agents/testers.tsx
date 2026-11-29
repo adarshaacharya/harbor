@@ -56,7 +56,16 @@ export function Testers({ agent, canEdit }: { agent: AgentSummary; canEdit: bool
   )
 }
 
-function AddTester({ taken, onPick, disabled }: { taken: string[]; onPick: (id: string) => void; disabled: boolean }) {
+/** Search and pick one customer (not one already taken). */
+export function AddTester({
+  taken,
+  onPick,
+  disabled,
+}: {
+  taken: string[]
+  onPick: (id: string, name: string) => void
+  disabled: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const { data, isFetching } = useQuery({
@@ -82,7 +91,7 @@ function AddTester({ taken, onPick, disabled }: { taken: string[]; onPick: (id: 
                 key={c.id}
                 value={c.id}
                 onSelect={() => {
-                  onPick(c.id)
+                  onPick(c.id, c.name ?? c.phone ?? c.email ?? 'No name')
                   setOpen(false)
                   setSearch('')
                 }}

@@ -1,6 +1,7 @@
 import {
   and,
   chatReviews,
+  checkTrialAfterReview,
   conversations,
   type Db,
   desc,
@@ -163,6 +164,8 @@ export async function reviewChat(db: Db, conversationId: string) {
       signals,
     })
     .returning()
+  // A new version being tried on this chat that keeps getting things wrong stops by itself.
+  if (saved) await checkTrialAfterReview(db, conversationId)
   return saved ?? null
 }
 

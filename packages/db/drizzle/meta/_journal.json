@@ -1723,6 +1723,13 @@
       "when": 1795978151585,
       "tag": "0245_powerful_captain_marvel",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1795988189835,
+      "tag": "0246_stiff_jack_murdock",
+      "breakpoints": true
     }
   ]
 }

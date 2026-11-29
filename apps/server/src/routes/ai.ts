@@ -60,6 +60,7 @@ import {
   messages,
   onOneKey,
   photoKeyOf,
+  runningAgentTrial,
   saveAgent,
   saveAiLimit,
   savedKeyOf,
@@ -191,7 +192,11 @@ export function aiRoutes({ db }: { db: Db }) {
 
   app.patch('/settings', can('update', 'Workspace'), zValidator('json', updateAiSettingsBody), async (c) => {
     const { steps, ...rest } = c.req.valid('json')
-    if (steps !== undefined) await saveAgent(db, 'sales', { steps })
+    if (steps !== undefined && steps.join('\n') !== (await getAgent(db, 'sales')).steps.join('\n')) {
+      // While a new version is being tried, its steps stay as they are (the trial is compared against them).
+      if (await runningAgentTrial(db, 'sales')) return c.json({ error: 'Finish trying the new version first' }, 409)
+      await saveAgent(db, 'sales', { steps })
+    }
     let row = await getAiSettings(db)
     if (Object.keys(rest).length) {
       const [updated] = await db.update(aiSettings).set(rest).returning()

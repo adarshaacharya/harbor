@@ -3,6 +3,7 @@ import type {
   AdvanceRule,
   AgentIcon,
   AgentId,
+  AgentTrialChanges,
   AiActivityData,
   AiActivityKind,
   AiLimitAction,
@@ -96,6 +97,8 @@ import type {
   TemplateComponent,
   TestChatTurn,
   TestToolMock,
+  TrialAudience,
+  TrialStatus,
   VoiceProviderId,
 } from '@omni/shared'
 import { sql } from 'drizzle-orm'
@@ -1029,6 +1032,54 @@ export const agents = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('agents_shop_key_uq').on(t.shopId, t.key)],
+)
+
+/**
+ * An agent's changed words tried on some real chats before they're used for all (Intercom Fin's gradual rollout).
+ * Each chat keeps the version it got first (agent_trial_chats), so both sides are the same days' chats.
+ */
+export const agentTrials = pgTable(
+  'agent_trials',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** The agent tried (agents.key). */
+    agentKey: text('agent_key').notNull(),
+    /** Only the changed fields, in place of the saved ones while it runs. */
+    changes: jsonb('changes').$type<AgentTrialChanges>().notNull(),
+    /** The saved steps and hand-over it was made from, to show what changed. */
+    before: jsonb('before').$type<{ steps: string[]; handOver: string[] }>().notNull(),
+    /** A share of chats, or the customers the owner picked. */
+    audience: jsonb('audience').$type<TrialAudience>().notNull(),
+    status: text('status').$type<TrialStatus>().notNull().default('running'),
+    /** Why it stopped by itself, in plain words. */
+    stopReason: text('stop_reason'),
+    startedBy: text('started_by').references(() => users.id, { onDelete: 'set null' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('agent_trials_agent_idx').on(t.shopId, t.agentKey, t.startedAt.desc()),
+    uniqueIndex('agent_trials_running_uq').on(t.shopId, t.agentKey).where(sql`${t.status} = 'running'`),
+  ],
+)
+
+/** Which version each chat got during a trial: decided at its first AI reply, then kept. */
+export const agentTrialChats = pgTable(
+  'agent_trial_chats',
+  {
+    trialId: uuid('trial_id')
+      .notNull()
+      .references(() => agentTrials.id, { onDelete: 'cascade' }),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    /** true: the new version answers this chat; false: the current one. */
+    tried: boolean('tried').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.trialId, t.conversationId] })],
 )
 
 /** How the AI assistant talks, what it knows about the shop and which model it runs on. One row per shop. */

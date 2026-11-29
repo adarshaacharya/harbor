@@ -12,6 +12,7 @@ import {
   proposeSetup,
   questionsAsked,
   readRules,
+  testsMeetGoLive,
 } from '@omni/ai'
 import {
   type AgentRow,
@@ -25,14 +26,22 @@ import {
   deleteAgent,
   getAgent,
   getAgents,
+  getAgentTrials,
   getAiSettings,
   getWorkspace,
   inArray,
   knowledgeSources,
   playbooks,
+  raiseTrialShare,
+  requireShopId,
   routines,
+  runningAgentTrial,
   saveAgent,
   sql,
+  startAgentTrial,
+  stopAgentTrial,
+  TrialError,
+  useAgentTrial,
 } from '@omni/db'
 import { log } from '@omni/log'
 import {
@@ -57,9 +66,11 @@ import {
   type RulesReading,
   readRulesBody,
   setupAnswersBody,
+  startTrialBody,
   updateAgentBody,
+  updateTrialBody,
 } from '@omni/shared'
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -76,6 +87,8 @@ const CHANNEL_NAMES: Record<(typeof CHANNELS)[number], string> = {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/** How long a "Check first" run is reused, e.g. by starting a trial with the same words. */
+const CHECK_KEEP_MS = 30 * 60 * 1000
 
 /** Each AI activity as a few words before its summary. */
 const DID: Record<AiActivityKind, string> = {
@@ -600,6 +613,16 @@ export function agentRoutes({ db }: { db: Db }) {
   })
 
   // "Check first": the agent's tests with new steps in place, against their last results. Nothing is saved.
+  // Kept for a while, so starting a trial with the same words right after doesn't run (and pay for) them again.
+  const checks = new Map<string, { at: number; run: Awaited<ReturnType<typeof checkAgentSteps>> }>()
+  const checkWords = async (id: string, words: { steps: string[]; handOver: string[] }) => {
+    const key = `${requireShopId()}:${id}:${JSON.stringify(words)}`
+    const hit = checks.get(key)
+    if (hit && Date.now() - hit.at < CHECK_KEEP_MS) return hit.run
+    const run = await checkAgentSteps(id, words)
+    checks.set(key, { at: Date.now(), run })
+    return run
+  }
   app.post(
     '/:id/check',
     can('update', 'Workspace'),
@@ -607,8 +630,43 @@ export function agentRoutes({ db }: { db: Db }) {
     async (c) => {
       const id = c.req.param('id')
       if (!(await getAgents(db)).some((a) => a.key === id)) return c.notFound()
-      return c.json(await checkAgentSteps(id, c.req.valid('json')))
+      return c.json(await checkWords(id, c.req.valid('json')))
     },
+  )
+
+  // Trying changed words on some chats before they're used for all (agent_trials).
+  const trialAction = async (c: Context<AuthEnv>, act: () => Promise<unknown>) => {
+    try {
+      await act()
+      return c.json(await getAgentTrials(db, c.req.param('id') ?? ''))
+    } catch (err) {
+      if (err instanceof TrialError) return c.json({ error: err.message }, 400)
+      throw err
+    }
+  }
+  app.get('/:id/trials', can('read', 'Workspace'), async (c) => c.json(await getAgentTrials(db, c.req.param('id'))))
+  // Starts only when its tests, with the new words in place, meet the go-live rule (95% and every safety case).
+  app.post('/:id/trials', can('update', 'Workspace'), zValidator('json', startTrialBody), async (c) => {
+    const id = c.req.param('id')
+    const agent = (await getAgents(db)).find((a) => a.key === id)
+    if (!agent) return c.notFound()
+    const body = c.req.valid('json')
+    const run = await checkWords(id, {
+      steps: body.changes.steps ?? agent.steps,
+      handOver: body.changes.handOver ?? agent.handOver,
+    })
+    if (!(await testsMeetGoLive(run)))
+      return c.json({ error: `Only ${run.passed} of ${run.total} tests pass with these changes`, run }, 409)
+    return trialAction(c, () => startAgentTrial(db, id, body, c.get('user').id))
+  })
+  app.post('/:id/trials/:trialId/share', can('update', 'Workspace'), zValidator('json', updateTrialBody), async (c) =>
+    trialAction(c, () => raiseTrialShare(db, c.req.param('trialId'), c.req.valid('json').share)),
+  )
+  app.post('/:id/trials/:trialId/stop', can('update', 'Workspace'), async (c) =>
+    trialAction(c, () => stopAgentTrial(db, c.req.param('trialId'))),
+  )
+  app.post('/:id/trials/:trialId/use', can('update', 'Workspace'), async (c) =>
+    trialAction(c, () => useAgentTrial(db, c.req.param('trialId'), c.get('user').id)),
   )
 
   // Removes an agent the owner made; its jobs go back to the operations agent.
@@ -642,6 +700,10 @@ export function agentRoutes({ db }: { db: Db }) {
     } = c.req.valid('json')
     // Topics, going live and tool groups belong to the customer agents the owner made.
     const customer = row.kind === 'customer' && !row.builtIn
+    // While a new version is being tried, its words stay as they are (the trial is compared against them).
+    const changed = (a: string[] | undefined, b: string[]) => a !== undefined && a.join('\n') !== b.join('\n')
+    if ((changed(rest.steps, row.steps) || changed(handOver, row.handOver)) && (await runningAgentTrial(db, id)))
+      return c.json({ error: 'Finish trying the new version first' }, 409)
     // A draft goes live only once each of its tests passed on its latest run.
     if (customer && status === 'live' && row.status !== 'live' && !(await agentTestsPass(id)))
       return c.json({ error: 'Its tests must pass before it goes live' }, 409)

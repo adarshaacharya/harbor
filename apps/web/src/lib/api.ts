@@ -5,6 +5,7 @@ import type {
   AgentId,
   AgentSummary,
   AgentsOverview,
+  AgentTrials,
   AiChecksBody,
   AiDay,
   AiDayRun,
@@ -197,6 +198,7 @@ import type {
   SocialCommentItem,
   SocialPost,
   StampCard,
+  StartTrialBody,
   StocktakeBody,
   SuggestChecksBody,
   SupplierBody,
@@ -215,6 +217,7 @@ import type {
   ToCollectOrder,
   TodayData,
   TrackingBody,
+  TrialShare,
   UndoResult,
   UpdateAiSettingsBody,
   UpdateBookingBody,
@@ -1515,6 +1518,24 @@ export const checkAgentSteps = (agent: string, body: { steps: string[]; handOver
     method: 'POST',
     body: JSON.stringify(body),
   })
+
+/** An agent's running trial of new words on some chats, the ones before it, and its chats a day. */
+export const agentTrialsQuery = (agent: string) =>
+  queryOptions({
+    queryKey: ['agents', agent, 'trials'],
+    queryFn: () => request<AgentTrials>(`/agents/${encodeURIComponent(agent)}/trials`),
+    refetchInterval: LIVE_INTERVAL_MS,
+  })
+const trialPath = (agent: string, trial?: string) =>
+  `/agents/${encodeURIComponent(agent)}/trials${trial ? `/${encodeURIComponent(trial)}` : ''}`
+export const startAgentTrial = (agent: string, body: StartTrialBody) =>
+  request<AgentTrials>(trialPath(agent), { method: 'POST', body: JSON.stringify(body) })
+export const raiseTrialShare = (agent: string, trial: string, share: TrialShare) =>
+  request<AgentTrials>(`${trialPath(agent, trial)}/share`, { method: 'POST', body: JSON.stringify({ share }) })
+export const stopAgentTrial = (agent: string, trial: string) =>
+  request<AgentTrials>(`${trialPath(agent, trial)}/stop`, { method: 'POST' })
+export const applyAgentTrial = (agent: string, trial: string) =>
+  request<AgentTrials>(`${trialPath(agent, trial)}/use`, { method: 'POST' })
 
 /** Whether tests rerun after edits, and what the last run of all of them cost (null before any run). */
 export const testsAfterEditsQuery = queryOptions({

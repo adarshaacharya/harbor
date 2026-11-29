@@ -11,6 +11,7 @@ import { PlaygroundChat } from './playground'
 import { AgentInstructions, GoLiveButton, NeverRules } from './settings'
 import { Testers } from './testers'
 import { CustomerTools } from './tools'
+import { TrialCard, Versions } from './trial'
 
 /**
  * A customer agent the owner made: when it answers, its steps, when it hands over, what it never does, its tools and
@@ -40,6 +41,11 @@ export function CustomerAgentScreen({
             Activity
           </Button>
           {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => setPanel('versions')}>
+              Versions
+            </Button>
+          )}
+          {canEdit && (
             <Button size="sm" variant="ghost" asChild className="max-md:hidden">
               <Link to="/agents/$agentId/build" params={{ agentId: agent.id }}>
                 Change it by chatting
@@ -52,6 +58,7 @@ export function CustomerAgentScreen({
       }
       aside={{ label: 'Try it', content: <PlaygroundChat agentKey={agent.id} /> }}
     >
+      <TrialCard agent={agent} />
       <AgentInstructions key={[...agent.steps, '|', ...agent.handOver, '|', agent.topics].join('\n')} agent={agent} />
       <NeverRules key={agent.neverRules.join('|')} agent={agent} />
       <CustomerTools agent={agent} />
@@ -64,6 +71,13 @@ export function CustomerAgentScreen({
         title="Activity"
       >
         <Overview id={agent.id} />
+      </SidePanel>
+      <SidePanel
+        open={panel === 'versions'}
+        onOpenChange={(o) => setPanel(o ? 'versions' : undefined)}
+        title="Versions"
+      >
+        <Versions id={agent.id} />
       </SidePanel>
     </AgentScreen>
   )
