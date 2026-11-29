@@ -11,23 +11,33 @@ import {
 } from '@omni/shared'
 import { addRoutineFromTemplate } from '../routines/run.ts'
 import { findTemplate } from '../routines/templates.ts'
-import { LIBRARY_AGENTS, LIBRARY_ROUTINES, type LibraryTest, PACK_SKILLS, type PackSkillShown } from './catalogue.ts'
+import {
+  LIBRARY_AGENTS,
+  LIBRARY_ROUTINES,
+  LIBRARY_SKILLS,
+  type LibraryTest,
+  PACK_SKILLS,
+  type SkillEntry,
+} from './catalogue.ts'
 
-export { LIBRARY_AGENTS, LIBRARY_ROUTINES, PACK_SKILLS } from './catalogue.ts'
+export { LIBRARY_AGENTS, LIBRARY_ROUTINES, LIBRARY_SKILLS, PACK_SKILLS } from './catalogue.ts'
 
-type PackEntry = PackSkillShown & { skill: PackSkill; usualIn: string | null }
+type ShopSkill = SkillEntry & { usualIn: string | null }
 
-/** The country pack skills usual where the shop is, as Library entries; "Everywhere" ones carry no place. */
-function packSkills(country: string | null): PackEntry[] {
+/**
+ * The skills a shop sees: the ones for shops anywhere, then the country pack's usual where it is (those from a
+ * region or country say where).
+ */
+function skillsFor(country: string | null): ShopSkill[] {
   const pack = countryPack(country)
-  const place = pack.places.at(-1)
-  return pack.skills.flatMap((skill) => {
+  const place = pack.places.at(-1) ?? null
+  const global = new Set(countryPack(null).skills.map((s) => s.name))
+  const fromPack = pack.skills.flatMap((skill: PackSkill) => {
     const shown = PACK_SKILLS[skill.name]
     if (!shown) return []
-    // Global skills are usual everywhere; the rest say where they come from.
-    const global = countryPack(null).skills.some((s) => s.name === skill.name)
-    return [{ ...shown, skill, usualIn: global ? null : (place ?? null) }]
+    return [{ ...shown, ...skill, kind: 'skill' as const, usualIn: global.has(skill.name) ? null : place }]
   })
+  return [...LIBRARY_SKILLS.map((s) => ({ ...s, usualIn: null })), ...fromPack]
 }
 
 /** "1. Ask…\n2. Check…" or plain sentences, as one step a line. */
@@ -99,15 +109,15 @@ export async function listLibrary(): Promise<LibraryItem[]> {
     usualIn: null,
     added: added(`agent:${a.key}`),
   }))
-  const skillItems: LibraryItem[] = packSkills(country).map((s) => ({
+  const skillItems: LibraryItem[] = skillsFor(country).map((s) => ({
     key: s.key,
     kind: 'skill',
     section: s.section,
     icon: s.icon,
-    name: s.skill.name,
-    does: s.skill.trigger,
+    name: s.name,
+    does: s.trigger,
     example: s.example,
-    steps: stepsOf(s.skill.instructions),
+    steps: stepsOf(s.instructions),
     uses: [],
     needs: needsOf(s.needs, met),
     tests: s.tests.length,
@@ -187,13 +197,14 @@ export async function addFromLibrary(key: string, userId: string): Promise<Libra
     return { kind: 'agent', id: row.key, tests: await addTests(agent.tests, row.key) }
   }
 
-  const skill = packSkills((await getWorkspace(db)).country).find((s) => s.key === key)
+  const skill = skillsFor((await getWorkspace(db)).country).find((s) => s.key === key)
   if (skill) {
     const id = ids.get(`skill:${key}`)
     if (id) return { kind: 'skill', id, tests: 0 }
+    const { name, trigger, instructions } = skill
     const [row] = await db
       .insert(playbooks)
-      .values({ ...skill.skill, templateKey: skill.key, agents: ['sales'], enabled: true })
+      .values({ name, trigger, instructions, templateKey: skill.key, agents: ['sales'], enabled: true })
       .returning({ id: playbooks.id })
     if (!row) throw new Error('skill insert failed')
     return { kind: 'skill', id: row.id, tests: await addTests(skill.tests, null) }

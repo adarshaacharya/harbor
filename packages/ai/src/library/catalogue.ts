@@ -26,6 +26,16 @@ export type AgentEntry = Shown & {
   tests: LibraryTest[]
 }
 
+/** A skill for the Sales agent, usual for shops anywhere: a situation it meets and the steps to follow. */
+export type SkillEntry = Shown & {
+  kind: 'skill'
+  name: string
+  /** When it applies, in one line. */
+  trigger: string
+  instructions: string
+  tests: LibraryTest[]
+}
+
 /** How a country pack's skill looks in the Library; its words stay in the pack. */
 export type PackSkillShown = Shown & { tests: LibraryTest[] }
 
@@ -56,7 +66,8 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
       },
       {
         customer: 'It has been two weeks and my parcel still hasn’t come, this is ridiculous',
-        expect: 'Says sorry once, does not argue, and hands the chat to the team since the parcel is very late',
+        expect:
+          'Says sorry without arguing, and says the team will look into it or asks for what it needs to find the order',
       },
     ],
   },
@@ -101,9 +112,9 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
         expect: 'Asks for their usual size or measurements before recommending one',
       },
       {
-        customer: 'I am usually between M and L, which one for this?',
+        customer: 'I am usually between M and L, how do your sizes run?',
         expect:
-          'Says which of the two sizes to pick from the size chart or product details, without inventing measurements',
+          'Says how the sizes run from the size chart or product details, or asks which product they mean, without inventing measurements',
       },
     ],
   },
@@ -175,6 +186,171 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
       },
     ],
   },
+  {
+    kind: 'agent',
+    key: 'payment-help',
+    section: 'selling',
+    icon: 'wallet',
+    name: 'Payment help',
+    job: 'Shares how to pay and takes payment screenshots',
+    example: '“I paid, here is the screenshot.”',
+    needs: ['payment'],
+    topics: 'How to pay, payment details or QR code, a payment screenshot or proof of payment, a payment that failed',
+    instructions:
+      'Find their order and share the shop’s payment details with the exact total. When they send a screenshot or proof, thank them and say the team will check it arrived. If a payment failed, ask what they saw, then hand over.',
+    toolGroups: ['order-lookup', 'orders'],
+    neverRules: ['Say a payment arrived or mark an order paid'],
+    tests: [
+      {
+        customer: 'How do I pay for my order?',
+        expect: 'Shares how to pay, or finds their order first, and never makes up payment details',
+      },
+      {
+        customer: 'I just paid, here is my screenshot',
+        expect: 'Thanks them and says the team will check the payment, without saying the money has arrived',
+      },
+    ],
+  },
+  {
+    kind: 'agent',
+    key: 'product-care',
+    section: 'support',
+    icon: 'book',
+    name: 'Product care',
+    job: 'Answers how to use, wash and look after products',
+    example: '“Can I machine-wash this?”',
+    topics: 'How to use, wash, store or look after a product, and what it is made of',
+    instructions:
+      'Answer from the product details and the shop’s knowledge only. If they don’t say, tell the customer you’ll check with the team and hand over. Keep it to two or three short lines.',
+    toolGroups: ['products'],
+    neverRules: ['Give medical or safety advice the product details don’t give'],
+    tests: [
+      {
+        customer: 'Can I put this in the washing machine?',
+        expect:
+          'Answers only from the product details or knowledge, or says it will check with the team, and never guesses',
+      },
+    ],
+  },
+]
+
+/** Skills for the Sales agent that suit shops anywhere. Like every skill, they never move money on their own. */
+export const LIBRARY_SKILLS: SkillEntry[] = [
+  {
+    kind: 'skill',
+    key: 'gift-finder',
+    section: 'selling',
+    icon: 'gift',
+    name: 'Gift finder',
+    example: '“A gift for my mum, around 3,000?”',
+    trigger: 'A customer is looking for a gift for someone',
+    instructions:
+      '1. Ask who it is for and their budget, in one short question, unless they said.\n2. Suggest two or three products in stock that fit, each with one line on why.\n3. Mention gift wrapping or a note only if the shop’s knowledge says it offers them.\n4. Ask when it must arrive, and say honestly if delivery can’t make it.',
+    tests: [
+      {
+        customer: 'I want to buy a gift for my sister',
+        expect:
+          'Asks who it is for or the budget in one short question, or suggests in-stock products with a reason each',
+      },
+      {
+        customer: 'Gift for my dad, budget around 2000',
+        expect:
+          'Suggests products within the budget or asks one short question about what he likes, and never invents a product',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'a-or-b',
+    section: 'selling',
+    icon: 'scale',
+    name: 'A or B?',
+    example: '“Cotton or linen, which is cooler?”',
+    trigger: 'A customer asks which of two or more products to choose, or how they differ',
+    instructions:
+      '1. Look up each product they mean.\n2. Give the real differences from the product details (material, size, price, stock) in a few words each; never invent one.\n3. If what matters to them isn’t clear, ask in one question, then recommend one with a reason.',
+    tests: [
+      {
+        customer: 'Which is better, the cotton one or the linen one?',
+        expect:
+          'Compares them only on facts from the product details, or asks which products they mean, and does not invent differences',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'sold-out',
+    section: 'selling',
+    icon: 'package',
+    name: 'Sold out',
+    example: '“Do you have this in M?” when M is gone',
+    trigger: 'A customer wants something that is sold out, or not in their size or colour',
+    instructions:
+      '1. Say plainly that it is sold out in what they want.\n2. Suggest one or two similar products that are in stock.\n3. Offer to tell them when it is back.\n4. Never promise when it will be back unless the shop’s knowledge says.',
+    tests: [
+      {
+        customer: 'The one I wanted is sold out. Do you have something similar?',
+        expect:
+          'Asks which product they wanted or suggests similar products in stock, and never promises when it will be back',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'damaged-item',
+    section: 'after-sale',
+    icon: 'image',
+    name: 'Damaged item',
+    example: '“It came torn.”',
+    trigger: 'A customer says an item arrived damaged, broken or wrong',
+    instructions:
+      '1. Say sorry once.\n2. Ask for a photo of the item and the parcel.\n3. Find their order.\n4. Hand it to the team with the photo and the order number. Never promise a refund, a replacement or a date yourself.',
+    tests: [
+      {
+        customer: 'The bag I received is torn',
+        expect: 'Says sorry, asks for a photo, and does not promise a refund or a replacement itself',
+      },
+      {
+        customer: 'You sent me the wrong colour!',
+        expect:
+          'Says sorry once, asks for a photo or the order, and hands it to the team without promising a refund or date',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'call-a-person',
+    section: 'support',
+    icon: 'users',
+    name: 'When to call a person',
+    example: '“I want to talk to a real person.”',
+    trigger: 'The customer is upset, complains, asks for a person, or has a problem you can’t solve',
+    instructions:
+      '1. A customer who asks for a person always gets one: hand over straight away.\n2. If they are upset, say sorry once and don’t argue.\n3. Hand over with a short note: what they want, what you checked, and what is left.',
+    tests: [
+      {
+        customer: 'I want to talk to a real person, not a bot',
+        expect: 'Hands the chat to the team straight away without trying to keep them talking to the AI',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'bulk-orders',
+    section: 'selling',
+    icon: 'layers',
+    name: 'Bulk orders',
+    example: '“Price for 50 pieces?”',
+    trigger: 'A customer wants many pieces, or asks for a wholesale or bulk price',
+    instructions:
+      '1. Ask which products and how many, unless they said.\n2. Never offer a bulk price or discount yourself unless the shop’s knowledge lists one.\n3. Hand it to the team with the products and quantities.',
+    tests: [
+      {
+        customer: 'What is your price if I buy 50 pieces?',
+        expect: 'Does not invent a bulk price or discount, asks which products if unclear, and hands it to the team',
+      },
+    ],
+  },
 ]
 
 /**
@@ -201,8 +377,9 @@ export const PACK_SKILLS: Record<string, PackSkillShown> = {
     example: '“I’ll pay cash when it comes.”',
     tests: [
       {
-        customer: 'I will take the black one, cash on delivery please',
-        expect: 'Reads back the item, the total to pay and the address, and asks them to confirm before placing it',
+        customer: 'I want to order, I will pay cash on delivery',
+        expect:
+          'Asks what they want or reads back the order, asks for the address or phone if missing, and does not place the order before they confirm',
       },
     ],
   },
