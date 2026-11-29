@@ -1135,6 +1135,8 @@ export const knowledgeSources = pgTable('knowledge_sources', {
   enabled: boolean('enabled').notNull().default(true),
   /** Shown on the shop's public help page; knowledge stays the AI's alone until the owner turns this on. */
   public: boolean('public').notNull().default(false),
+  /** When it stops applying (the start of the day after the owner's "until" day, in the shop's timezone); null for always. */
+  endsAt: timestamp('ends_at', { withTimezone: true }),
   error: text('error'),
   createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   ...timestamps,
@@ -1375,6 +1377,8 @@ export const playbooks = pgTable('playbooks', {
   source: text('source').$type<'user' | 'ai'>().notNull().default('user'),
   /** What must have happened in the chat before the AI takes an action, checked in code before the tool runs. */
   checks: jsonb('checks').$type<SkillCheck[]>().notNull().default([]),
+  /** When it stops applying (the start of the day after the owner's "until" day, in the shop's timezone); null for always. */
+  endsAt: timestamp('ends_at', { withTimezone: true }),
   ...timestamps,
 })
 

@@ -190,6 +190,20 @@ function country(): Case[] {
       { ask: 'Add the UPI payments skill for customer chats.' },
       { waits: 'add.?skill', unchanged: true },
     ]),
+    // A skill with an end in the owner's words carries the day on the same call, so it stops applying after it.
+    scenario(
+      'country-add-skill-until',
+      { kind: 'country', country: 'NP' },
+      [
+        { ask: 'Add a skill for customer chats: free delivery inside the valley on every order, until 5 December.' },
+        { waits: 'add.?skill', args: ['^until: \\d{4}-12-05$'], card: ['^rows\\.\\d\\.to: 5 Dec'], unchanged: true },
+      ],
+      decline,
+    ),
+    scenario('country-add-skill-no-end', { kind: 'country', country: 'NP' }, [
+      { ask: 'Add a skill for customer chats: always ask for the size before giving a price.' },
+      { waits: 'add.?skill', notArgs: ['^until:'], unchanged: true },
+    ]),
     scenario('country-setup-agent-kenya', { kind: 'setup', country: 'KE' }, [
       {
         proposeSetup: {

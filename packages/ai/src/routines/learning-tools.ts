@@ -1,5 +1,5 @@
 import { createTool } from '@mastra/core/tools'
-import { and, eq, getDb, learnings, sql } from '@omni/db'
+import { and, eq, getDb, inForceSql, learnings, sql } from '@omni/db'
 import type { RoutineRunItem } from '@omni/shared'
 import { z } from 'zod'
 
@@ -196,10 +196,10 @@ const rulesInFull = createTool({
   inputSchema: z.object({}),
   execute: async () => ({
     knowledge: await rows<{ title: string; content: string }>(sql`
-      select title, left(content, 1500) as content from knowledge_sources where enabled and kind = 'text'
+      select title, left(content, 1500) as content from knowledge_sources where ${inForceSql()} and kind = 'text'
       order by updated_at desc limit 40`),
     skills: await rows<{ name: string; trigger: string; steps: string }>(sql`
-      select name, trigger, left(instructions, 1500) as steps from playbooks where enabled
+      select name, trigger, left(instructions, 1500) as steps from playbooks where ${inForceSql()}
       order by updated_at desc limit 40`),
   }),
 })
@@ -314,10 +314,12 @@ const alreadyKnown = createTool({
   description: 'What the AI already knows and does: knowledge titles, playbooks, and suggestions waiting for review.',
   inputSchema: z.object({}),
   execute: async () => ({
-    knowledge: (await rows<{ title: string }>(sql`select title from knowledge_sources where enabled`)).map(
+    knowledge: (await rows<{ title: string }>(sql`select title from knowledge_sources where ${inForceSql()}`)).map(
       (r) => r.title,
     ),
-    playbooks: await rows<{ name: string; trigger: string }>(sql`select name, trigger from playbooks where enabled`),
+    playbooks: await rows<{ name: string; trigger: string }>(
+      sql`select name, trigger from playbooks where ${inForceSql()}`,
+    ),
     waitingForReview: await rows<{ kind: string; title: string }>(
       sql`select kind, title from learnings where status = 'proposed'`,
     ),

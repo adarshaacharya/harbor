@@ -1,7 +1,19 @@
 import { zValidator } from '@hono/zod-validator'
 import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
-import { type Db, desc, eq, knowledgeHistory, knowledgeSources, rebuildChunks, restoreKnowledgeVersion } from '@omni/db'
 import {
+  type Db,
+  desc,
+  endsAtFor,
+  endsOnOf,
+  eq,
+  getWorkspace,
+  knowledgeHistory,
+  knowledgeSources,
+  rebuildChunks,
+  restoreKnowledgeVersion,
+} from '@omni/db'
+import {
+  endsOnField,
   KNOWLEDGE_FILE_TYPES,
   type KnowledgeSource,
   type KnowledgeSourceDetail,
@@ -22,7 +34,7 @@ const FETCH_TIMEOUT_MS = 12_000
 
 type Row = typeof knowledgeSources.$inferSelect
 
-const toItem = (row: Row): KnowledgeSource => ({
+const toItem = (row: Row, timezone: string): KnowledgeSource => ({
   id: row.id,
   kind: row.kind,
   title: row.title,
@@ -33,6 +45,7 @@ const toItem = (row: Row): KnowledgeSource => ({
   chars: row.content.length,
   preview: row.content.slice(0, 240),
   error: row.error,
+  ...endsOnOf(row.endsAt, timezone),
   updatedAt: row.updatedAt.toISOString(),
 })
 
@@ -113,6 +126,8 @@ async function fileText(file: File) {
 
 export function knowledgeRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
+  // Each entry as the owner's screens show it: its end as a day in the shop's timezone.
+  const item = async (row: Row) => toItem(row, (await getWorkspace(db)).timezone)
 
   async function save(values: typeof knowledgeSources.$inferInsert) {
     const content = (values.content ?? '').slice(0, MAX_CONTENT_CHARS)
@@ -127,7 +142,8 @@ export function knowledgeRoutes({ db }: { db: Db }) {
 
   app.get('/', can('read', 'Workspace'), async (c) => {
     const rows = await db.select().from(knowledgeSources).orderBy(desc(knowledgeSources.createdAt))
-    return c.json(rows.map(toItem))
+    const { timezone } = await getWorkspace(db)
+    return c.json(rows.map((r) => toItem(r, timezone)))
   })
 
   app.get('/:id', can('read', 'Workspace'), async (c) => {
@@ -136,22 +152,35 @@ export function knowledgeRoutes({ db }: { db: Db }) {
       .from(knowledgeSources)
       .where(eq(knowledgeSources.id, c.req.param('id')))
     if (!row) return c.json({ error: 'Not found' }, 404)
-    return c.json({ ...toItem(row), content: row.content } satisfies KnowledgeSourceDetail)
+    return c.json({ ...(await item(row)), content: row.content } satisfies KnowledgeSourceDetail)
   })
 
   app.post('/', can('update', 'Workspace'), zValidator('json', knowledgeTextBody), async (c) => {
-    const row = await save({ kind: 'text', ...c.req.valid('json'), createdByUserId: c.get('user').id })
-    return c.json(toItem(row), 201)
+    const { endsOn, ...body } = c.req.valid('json')
+    const row = await save({
+      kind: 'text',
+      ...body,
+      endsAt: await endsAtFor(db, endsOn ?? null),
+      createdByUserId: c.get('user').id,
+    })
+    return c.json(await item(row), 201)
   })
 
   app.post('/url', can('update', 'Workspace'), zValidator('json', knowledgeUrlBody), async (c) => {
-    const { url } = c.req.valid('json')
+    const { url, endsOn } = c.req.valid('json')
     try {
       const page = await fetchPage(url)
       if (page.text.length < 40) throw new SourceError('Could not find readable text on that page')
       const title = (page.title || new URL(url).hostname).slice(0, 120)
-      const row = await save({ kind: 'url', title, url, content: page.text, createdByUserId: c.get('user').id })
-      return c.json(toItem(row), 201)
+      const row = await save({
+        kind: 'url',
+        title,
+        url,
+        content: page.text,
+        endsAt: await endsAtFor(db, endsOn ?? null),
+        createdByUserId: c.get('user').id,
+      })
+      return c.json(await item(row), 201)
     } catch (err) {
       if (err instanceof SourceError) return c.json({ error: err.message }, 422)
       throw err
@@ -172,6 +201,8 @@ export function knowledgeRoutes({ db }: { db: Db }) {
       const known =
         (KNOWLEDGE_FILE_TYPES as readonly string[]).includes(file.type) || /\.(pdf|txt|md|csv)$/i.test(file.name)
       if (!known) return c.json({ error: 'Use a PDF, text, Markdown or CSV file' }, 415)
+      const endsOn = endsOnField.safeParse(form.get('endsOn') || null)
+      if (!endsOn.success) return c.json({ error: 'Pick a day' }, 400)
       try {
         const text = await fileText(file)
         const title = file.name.replace(/\.[^.]+$/, '').slice(0, 120) || 'Document'
@@ -180,9 +211,10 @@ export function knowledgeRoutes({ db }: { db: Db }) {
           title,
           fileName: file.name,
           content: text,
+          endsAt: await endsAtFor(db, endsOn.data),
           createdByUserId: c.get('user').id,
         })
-        return c.json(toItem(row), 201)
+        return c.json(await item(row), 201)
       } catch (err) {
         if (err instanceof SourceError) return c.json({ error: err.message }, 422)
         throw err
@@ -191,15 +223,19 @@ export function knowledgeRoutes({ db }: { db: Db }) {
   )
 
   app.patch('/:id', can('update', 'Workspace'), zValidator('json', updateKnowledgeBody), async (c) => {
-    const body = c.req.valid('json')
+    const { endsOn, ...body } = c.req.valid('json')
     const [row] = await db
       .update(knowledgeSources)
-      .set({ ...body, ...(body.content !== undefined && { error: null }) })
+      .set({
+        ...body,
+        ...(body.content !== undefined && { error: null }),
+        ...(endsOn !== undefined && { endsAt: await endsAtFor(db, endsOn) }),
+      })
       .where(eq(knowledgeSources.id, c.req.param('id')))
       .returning()
     if (!row) return c.json({ error: 'Not found' }, 404)
     if (body.content !== undefined || body.title !== undefined) await rebuildChunks(db, row.id, row.content, row.title)
-    return c.json(toItem(row))
+    return c.json(await item(row))
   })
 
   app.get('/:id/versions', can('read', 'Workspace'), async (c) => c.json(await knowledgeHistory(db, c.req.param('id'))))
@@ -207,7 +243,7 @@ export function knowledgeRoutes({ db }: { db: Db }) {
   app.post('/:id/restore/:versionId', can('update', 'Workspace'), async (c) => {
     const row = await restoreKnowledgeVersion(db, c.req.param('id'), c.req.param('versionId'))
     if (!row) return c.json({ error: 'Version not found' }, 404)
-    return c.json(toItem(row))
+    return c.json(await item(row))
   })
 
   // Fetches a web page again, for when the shop updated its site.
@@ -226,7 +262,7 @@ export function knowledgeRoutes({ db }: { db: Db }) {
         .returning()
       if (!updated) return c.json({ error: 'Not found' }, 404)
       await rebuildChunks(db, updated.id, updated.content, updated.title)
-      return c.json(toItem(updated))
+      return c.json(await item(updated))
     } catch (err) {
       if (!(err instanceof SourceError)) throw err
       await db.update(knowledgeSources).set({ error: err.message }).where(eq(knowledgeSources.id, row.id))

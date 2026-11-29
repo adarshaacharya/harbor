@@ -1,5 +1,5 @@
 import { createSkill } from '@mastra/core/skills'
-import { asc, type Db, eq, getDb, playbookRuns, playbooks } from '@omni/db'
+import { asc, type Db, getDb, playbookRuns, playbooks, skillInForce } from '@omni/db'
 import type { AgentId } from '@omni/shared'
 import { systemNote } from './tools.ts'
 
@@ -15,7 +15,7 @@ function slug(name: string) {
   )
 }
 
-/** The shop's enabled playbooks with the skill name each one gets (suffixed when two names collide). */
+/** The shop's playbooks in force (on, not ended) with the skill name each one gets (suffixed when two names collide). */
 export async function playbookList(db: Db) {
   const rows = await db
     .select({
@@ -27,7 +27,7 @@ export async function playbookList(db: Db) {
       checks: playbooks.checks,
     })
     .from(playbooks)
-    .where(eq(playbooks.enabled, true))
+    .where(skillInForce)
     .orderBy(asc(playbooks.createdAt))
     .limit(50)
   const used = new Set<string>()

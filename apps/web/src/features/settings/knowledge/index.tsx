@@ -37,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
@@ -64,6 +65,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection } from '../components/content-section'
+import { endsText, today } from '../components/ends'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 import { KnowledgeHistory } from './history'
 
@@ -83,6 +85,9 @@ const STARTERS = [
   },
 ]
 
+/** Under the optional last day the AI uses an entry (a sale or a notice that ends). */
+const UNTIL_HINT = 'Optional. The AI stops using it after this day.'
+
 const kindIcon = { text: FileText, url: Globe, file: FileUp } as const
 
 type AddMode = 'text' | 'url' | 'file'
@@ -93,7 +98,7 @@ export function SettingsKnowledge() {
   const canEdit = useAbility().can('update', 'Workspace')
   const [adding, setAdding] = useState<{ mode: AddMode; title?: string; hint?: string } | null>(null)
   const [editing, setEditing] = useState<KnowledgeSource | null>(null)
-  const total = sources.filter((s) => s.enabled).reduce((n, s) => n + s.chars, 0)
+  const total = sources.filter((s) => s.enabled && !s.ended).reduce((n, s) => n + s.chars, 0)
 
   return (
     <ContentSection
@@ -176,7 +181,8 @@ function describe(source: KnowledgeSource) {
       : source.kind === 'file'
         ? (source.fileName ?? 'File')
         : 'Written'
-  return `${where}${source.public ? ' · On help page' : ''} · ${source.chars.toLocaleString()} characters · updated ${formatDistanceToNow(new Date(source.updatedAt), { addSuffix: true })}`
+  const ends = endsText(source)
+  return `${where}${source.public ? ' · On help page' : ''}${ends ? ` · ${ends}` : ''} · ${source.chars.toLocaleString()} characters · updated ${formatDistanceToNow(new Date(source.updatedAt), { addSuffix: true })}`
 }
 
 function SourceRow({
@@ -226,15 +232,22 @@ function SourceRow({
     },
   })
   const enabled = toggle.isPending ? Boolean(toggle.variables) : source.enabled
+  const inUse = enabled && !source.ended
 
   return (
-    <li className={cn('flex items-center gap-3 px-4 py-3', !enabled && 'bg-muted/40')}>
+    <li className={cn('flex items-center gap-3 px-4 py-3', !inUse && 'bg-muted/40')}>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
         <Icon className="size-4" />
       </span>
       <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col text-start" disabled={!canEdit}>
-        <span className={cn('truncate font-medium', enabled ? 'text-foreground' : 'text-muted-foreground')}>
-          {source.title}
+        <span
+          className={cn(
+            'flex items-center gap-2 truncate font-medium',
+            inUse ? 'text-foreground' : 'text-muted-foreground',
+          )}
+        >
+          <span className="truncate">{source.title}</span>
+          {source.ended && <Badge variant="outline">Ended</Badge>}
         </span>
         <span className="truncate text-xs text-muted-foreground">{describe(source)}</span>
         {source.error && <span className="truncate text-xs text-destructive">{source.error}</span>}
@@ -311,6 +324,7 @@ const addForm = z
     content: z.string(),
     url: z.string(),
     file: z.instanceof(File).nullable(),
+    endsOn: z.string(),
   })
   .superRefine((v, ctx) => {
     if (v.mode === 'file') {
@@ -334,9 +348,10 @@ function AddForm({
 
   const add = useMutation({
     mutationFn: (value: z.input<typeof addForm>) => {
-      if (value.mode === 'url') return addKnowledgeUrl(value.url.trim())
-      if (value.mode === 'file' && value.file) return addKnowledgeFile(value.file)
-      return addKnowledgeText({ title: value.title.trim(), content: value.content.trim() })
+      const endsOn = value.endsOn || null
+      if (value.mode === 'url') return addKnowledgeUrl(value.url.trim(), endsOn)
+      if (value.mode === 'file' && value.file) return addKnowledgeFile(value.file, endsOn)
+      return addKnowledgeText({ title: value.title.trim(), content: value.content.trim(), endsOn })
     },
     onSuccess: (source) => {
       toast.success(`Added ${source.title} (${source.chars.toLocaleString()} characters)`)
@@ -351,6 +366,7 @@ function AddForm({
       content: '',
       url: '',
       file: null,
+      endsOn: '',
     } as z.input<typeof addForm>,
     validators: { onChange: addForm },
     onSubmit: ({ value }) => add.mutateAsync(value),
@@ -444,6 +460,17 @@ function AddForm({
           </form.Field>
         )}
 
+        <form.AppField name="endsOn">
+          {(field) => (
+            <field.TextField
+              label="Until"
+              type="date"
+              min={today()}
+              className="[&_input]:w-44"
+              description={UNTIL_HINT}
+            />
+          )}
+        </form.AppField>
         <form.FormError error={add.error} />
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onDone}>
@@ -466,15 +493,17 @@ function EditForm({ source, onDone }: { source: KnowledgeSource; onDone: () => v
 const editForm = z.object({
   title: updateKnowledgeBody.shape.title.unwrap(),
   content: updateKnowledgeBody.shape.content.unwrap(),
+  endsOn: z.string(),
 })
 
 function EditFields({ source, onDone }: { source: KnowledgeSource & { content: string }; onDone: () => void }) {
   const queryClient = useQueryClient()
   const save = useMutation({
-    mutationFn: ({ title, content }: z.infer<typeof editForm>) =>
+    mutationFn: ({ title, content, endsOn }: z.infer<typeof editForm>) =>
       updateKnowledge(source.id, {
         ...(title.trim() !== source.title && { title: title.trim() }),
         ...(content.trim() !== source.content && { content: content.trim() }),
+        ...(endsOn !== (source.endsOn ?? '') && { endsOn: endsOn || null }),
       }),
     onSuccess: () => {
       toast.success('Saved')
@@ -483,13 +512,16 @@ function EditFields({ source, onDone }: { source: KnowledgeSource & { content: s
     },
   })
   const form = useAppForm({
-    defaultValues: { title: source.title, content: source.content },
+    defaultValues: { title: source.title, content: source.content, endsOn: source.endsOn ?? '' },
     validators: { onChange: editForm },
     onSubmit: ({ value }) => save.mutateAsync(value),
   })
   const dirty = useStore(
     form.store,
-    (s) => s.values.title.trim() !== source.title || s.values.content.trim() !== source.content,
+    (s) =>
+      s.values.title.trim() !== source.title ||
+      s.values.content.trim() !== source.content ||
+      s.values.endsOn !== (source.endsOn ?? ''),
   )
 
   return (
@@ -518,6 +550,17 @@ function EditFields({ source, onDone }: { source: KnowledgeSource & { content: s
               />
             )
           }
+        </form.AppField>
+        <form.AppField name="endsOn">
+          {(field) => (
+            <field.TextField
+              label="Until"
+              type="date"
+              min={today()}
+              className="[&_input]:w-44"
+              description={UNTIL_HINT}
+            />
+          )}
         </form.AppField>
         {source.kind === 'text' && <KnowledgeHistory sourceId={source.id} onRestored={onDone} />}
         <form.FormError error={save.error} />

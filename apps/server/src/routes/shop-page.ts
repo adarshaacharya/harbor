@@ -9,6 +9,7 @@ import {
   getWorkspace,
   inboxes,
   inShop,
+  knowledgeInForce,
   knowledgeSources,
   listProducts,
   organizations,
@@ -107,7 +108,7 @@ async function shopData(db: Db, slug: string): Promise<Shop | null> {
   const help = await db
     .select({ id: knowledgeSources.id, title: knowledgeSources.title, content: knowledgeSources.content })
     .from(knowledgeSources)
-    .where(and(eq(knowledgeSources.public, true), eq(knowledgeSources.enabled, true)))
+    .where(and(eq(knowledgeSources.public, true), knowledgeInForce))
     .orderBy(asc(knowledgeSources.title))
   return { settings, slug, products, chat: await chatLinks(db), help, stars: await reviewSummaries(db) }
 }

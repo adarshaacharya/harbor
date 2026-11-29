@@ -32,6 +32,7 @@ import {
   notesForAi,
   playbooks,
   referralOffer,
+  skillInForce,
   sql,
   stampCard,
   workspaceSettings,
@@ -192,7 +193,7 @@ async function shopInstructions(settings: AiSettingsRow, trial?: TrialChange, ag
   const [{ activePlaybooks = 0 } = {}] = await db
     .select({ activePlaybooks: sql<number>`count(*)::int` })
     .from(playbooks)
-    .where(eq(playbooks.enabled, true))
+    .where(skillInForce)
   const shop = await getWorkspace(db)
   const hours = shopStatus(shop.businessHours, shop.timezone)
   const who = settings.assistantName

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { skillInForce } from './ends.ts'
 import type { Db } from './index.ts'
 import { playbooks } from './schema.ts'
 
@@ -13,9 +13,9 @@ const plain = (s: string) =>
     .trim()
 
 /**
- * Finds the line the agent quoted in one of the shop's skills that are on, so an ask can say "Returns, line 3".
- * Read here, never taken on the agent's word: a quote that isn't in a skill (made up, or too short to tell) gives
- * nothing, and the ask simply shows no rule.
+ * Finds the line the agent quoted in one of the shop's skills in force (on, not ended), so an ask can say "Returns,
+ * line 3". Read here, never taken on the agent's word: a quote that isn't in a skill (made up, or too short to tell)
+ * gives nothing, and the ask simply shows no rule.
  */
 export async function citeRule(db: Db, quote: string | undefined): Promise<RuleCitation | undefined> {
   const wanted = plain(quote ?? '')
@@ -23,7 +23,7 @@ export async function citeRule(db: Db, quote: string | undefined): Promise<RuleC
   const skills = await db
     .select({ name: playbooks.name, instructions: playbooks.instructions })
     .from(playbooks)
-    .where(eq(playbooks.enabled, true))
+    .where(skillInForce)
   for (const skill of skills) {
     const lines = skill.instructions.split('\n')
     const at = lines.findIndex((l) => plain(l).includes(wanted) || (plain(l).length >= 12 && wanted.includes(plain(l))))

@@ -2885,20 +2885,29 @@ export type KnowledgeSource = {
   /** The first few lines, for the list. */
   preview: string
   error: string | null
+  /** The last day it applies, in the shop's timezone (YYYY-MM-DD); null for always. */
+  endsOn: string | null
+  /** Past its last day: the AI no longer reads it. */
+  ended: boolean
   updatedAt: string
 }
 export type KnowledgeSourceDetail = KnowledgeSource & { content: string }
 
+/** The last day a knowledge entry or skill applies, in the shop's timezone; null for always. */
+export const endsOnField = z.iso.date('Pick a day').nullable()
+
 export const knowledgeTextBody = z.object({
   title: z.string().trim().min(1).max(120),
   content: z.string().trim().min(1).max(50_000),
+  endsOn: endsOnField.optional(),
 })
-export const knowledgeUrlBody = z.object({ url: z.url().max(500).startsWith('http') })
+export const knowledgeUrlBody = z.object({ url: z.url().max(500).startsWith('http'), endsOn: endsOnField.optional() })
 export const updateKnowledgeBody = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   content: z.string().trim().min(1).max(200_000).optional(),
   enabled: z.boolean().optional(),
   public: z.boolean().optional(),
+  endsOn: endsOnField.optional(),
 })
 
 export type PlaygroundTurn = { role: 'user' | 'assistant'; content: string }
@@ -3315,6 +3324,10 @@ export type Playbook = {
   source: 'user' | 'ai'
   /** What must have happened in the chat before the AI may take an action. */
   checks: SkillCheck[]
+  /** The last day it applies, in the shop's timezone (YYYY-MM-DD); null for always. */
+  endsOn: string | null
+  /** Past its last day: no agent loads it. */
+  ended: boolean
   runs: { total: number; last7d: number; lastAt: string | null }
 }
 
@@ -3346,6 +3359,8 @@ export const playbookBody = z.object({
     .max(Object.keys(SKILL_CHECK_ACTIONS).length)
     .refine((list) => new Set(list.map((c) => c.action)).size === list.length, 'Each action once')
     .default([]),
+  /** Left out: kept as it is. */
+  endsOn: endsOnField.optional(),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
 

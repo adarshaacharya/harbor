@@ -1,6 +1,7 @@
 import { createTool } from '@mastra/core/tools'
 import {
   addShopEvent,
+  and,
   type Db,
   desc,
   drawGiveaway,
@@ -14,6 +15,7 @@ import {
   posts,
   products,
   searchProducts,
+  skillInForce,
 } from '@omni/db'
 import { checkPost, draftAiPost, postAccounts } from '@omni/posts/service'
 import { captionFor, POST_CHANNELS, POST_RULES, type PostChannel } from '@omni/shared'
@@ -79,18 +81,18 @@ export async function ensurePostingSkills(db: Db) {
 export async function postingSkillText(db: Db) {
   await ensurePostingSkills(db)
   const rows = await db
-    .select({ name: playbooks.name, instructions: playbooks.instructions, enabled: playbooks.enabled })
+    .select({ name: playbooks.name, instructions: playbooks.instructions })
     .from(playbooks)
     .where(
-      inArray(
-        playbooks.name,
-        POSTING_SKILLS.map((s) => s.name),
+      and(
+        skillInForce,
+        inArray(
+          playbooks.name,
+          POSTING_SKILLS.map((s) => s.name),
+        ),
       ),
     )
-  return rows
-    .filter((r) => r.enabled)
-    .map((r) => `${r.name}:\n${r.instructions}`)
-    .join('\n\n')
+  return rows.map((r) => `${r.name}:\n${r.instructions}`).join('\n\n')
 }
 
 const when = (iso: string | null | undefined, timeZone: string) =>

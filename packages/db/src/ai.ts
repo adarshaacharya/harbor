@@ -1,5 +1,6 @@
 import { type KnowledgeVersion, ONE_KEY_GATEWAYS } from '@omni/shared'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { inForceSql, knowledgeInForce } from './ends.ts'
 import type { Db } from './index.ts'
 import { restoreRevision } from './revisions.ts'
 import { type AiEachSetup, aiSettings, knowledgeChunks, knowledgeSources, revisions } from './schema.ts'
@@ -182,7 +183,7 @@ export const MIN_SIMILARITY = 0.12
 /**
  * Passages matching any word of the query, ranked by full-text rank plus trigram similarity (which
  * also catches spelling variants such as "delivary"), joined with passages close in meaning when the
- * query's embedding is given. Disabled sources are skipped.
+ * query's embedding is given. Sources that are off or ended are skipped.
  */
 export async function searchKnowledge(db: Db, query: string, limit = 5, near?: QueryVector): Promise<KnowledgeHit[]> {
   const words = [
@@ -199,7 +200,7 @@ export async function searchKnowledge(db: Db, query: string, limit = 5, near?: Q
   const byMeaning = await db.execute<KnowledgeHit & { id: string }>(sql`
     select c.id, s.title, c.content, (1 - (c.embedding <=> ${vec}::vector))::float as score
     from knowledge_chunks c
-    join knowledge_sources s on s.id = c.source_id and s.enabled
+    join knowledge_sources s on s.id = c.source_id and ${inForceSql('s')}
     where c.embedding_model = ${near.model} and 1 - (c.embedding <=> ${vec}::vector) > ${MIN_SIMILARITY}
     order by c.embedding <=> ${vec}::vector
     limit ${limit * 2}`)
@@ -216,7 +217,7 @@ async function searchKnowledgeWords(db: Db, words: string[], limit: number) {
   const result = await db.execute<KnowledgeHit & { id: string }>(sql`
     select c.id, s.title, c.content, (ts_rank(c.search, q) + coalesce(${fuzzy}, 0))::float as score
     from knowledge_chunks c
-    join knowledge_sources s on s.id = c.source_id and s.enabled
+    join knowledge_sources s on s.id = c.source_id and ${inForceSql('s')}
     cross join to_tsquery('simple', ${tsquery}) q
     where c.search @@ q or ${fuzzy} > 0.45
     order by score desc
@@ -241,7 +242,7 @@ export async function knowledgeForPrompt(
     .from(knowledgeSources)
     .where(
       and(
-        eq(knowledgeSources.enabled, true),
+        knowledgeInForce,
         sql`${knowledgeSources.content} <> ''`,
         without ? sql`${knowledgeSources.id} <> ${without}` : undefined,
       ),

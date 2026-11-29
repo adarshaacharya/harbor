@@ -6,7 +6,9 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import { Link2, MoreHorizontal, Pencil, Plus, Trash2, Unlink, Workflow } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -26,6 +28,7 @@ import { useAbility } from '@/hooks/use-ability'
 import { deletePlaybook, playbooksQuery, savePlaybook, testsAfterEditsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContentSection, SettingsBox } from '../components/content-section'
+import { endsText, today } from '../components/ends'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 import { useCheckedSkillSave } from './checked-save'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
@@ -249,10 +252,12 @@ export function PlaybookRow({
     onError: (err) => toast.error(err.message),
   })
   const enabled = toggle.isPending ? Boolean(toggle.variables) : playbook.enabled
+  const inUse = enabled && !playbook.ended
   const checkCount = playbook.checks.reduce((n, c) => n + c.needs.length, 0)
+  const ends = endsText(playbook)
 
   return (
-    <div className={cn('flex items-start gap-3 border-b px-4 py-3.5 last:border-b-0', !enabled && 'bg-muted/40')}>
+    <div className={cn('flex items-start gap-3 border-b px-4 py-3.5 last:border-b-0', !inUse && 'bg-muted/40')}>
       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
         <Workflow className="size-4" />
       </span>
@@ -263,8 +268,11 @@ export function PlaybookRow({
         disabled={!agent && !canEdit}
         className="flex min-w-0 flex-1 flex-col gap-0.5 text-start disabled:cursor-default"
       >
-        <span className={cn('font-medium', enabled ? 'text-foreground' : 'text-muted-foreground')}>
+        <span
+          className={cn('flex items-center gap-2 font-medium', inUse ? 'text-foreground' : 'text-muted-foreground')}
+        >
           {playbook.name}
+          {playbook.ended && <Badge variant="outline">Ended</Badge>}
         </span>
         <span className="line-clamp-2 text-xs text-muted-foreground">When: {playbook.trigger}</span>
         <span className="text-xs text-muted-foreground tabular-nums">
@@ -272,6 +280,7 @@ export function PlaybookRow({
             ? `Followed ${playbook.runs.last7d} times this week · last ${formatDistanceToNowStrict(new Date(playbook.runs.lastAt ?? Date.now()), { addSuffix: true })}`
             : 'Not used yet'}
           {checkCount > 0 && ` · ${checkCount} ${checkCount === 1 ? 'check' : 'checks'}`}
+          {ends && ` · ${ends}`}
           {!agent && (
             <>
               {' · '}
@@ -385,10 +394,12 @@ function SkillSheet({
                     {playbook.runs.total ? `${playbook.runs.last7d} times this week` : 'Not used yet'}
                   </dd>
                 </div>
-                {!playbook.enabled && (
+                {(!playbook.enabled || playbook.endsOn) && (
                   <div className="flex gap-2">
                     <dt className="w-20 shrink-0">Status</dt>
-                    <dd className="text-foreground">Off for all agents</dd>
+                    <dd className="text-foreground first-letter:uppercase">
+                      {playbook.enabled ? endsText(playbook) : 'Off for all agents'}
+                    </dd>
                   </div>
                 )}
               </dl>
@@ -448,7 +459,7 @@ function costOf(tests: number, all: number, allCost: number | null | undefined) 
 }
 
 // The server's rules; enabled is kept as it is.
-const playbookForm = playbookBody.pick({ name: true, trigger: true, instructions: true })
+const playbookForm = playbookBody.pick({ name: true, trigger: true, instructions: true }).extend({ endsOn: z.string() })
 
 function PlaybookForm({
   value,
@@ -492,7 +503,12 @@ function PlaybookForm({
     w.trigger.trim() !== existing.trigger ||
     w.instructions.trim() !== existing.instructions
   const form = useAppForm({
-    defaultValues: { name: start.name, trigger: start.trigger, instructions: start.instructions },
+    defaultValues: {
+      name: start.name,
+      trigger: start.trigger,
+      instructions: start.instructions,
+      endsOn: existing?.endsOn ?? '',
+    },
     validators: { onChange: playbookForm },
     onSubmit: async ({ value }) => {
       const body = {
@@ -502,6 +518,7 @@ function PlaybookForm({
         enabled,
         agents,
         checks: fromDraft(checks),
+        endsOn: value.endsOn || null,
       }
       const skip = skipCheck.current
       skipCheck.current = false
@@ -545,6 +562,17 @@ function PlaybookForm({
               minRows={4}
               placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
               description="The AI can label the chat, assign it to a teammate by name, leave a team note or @mention someone, plan a follow-up, send a payment link, or hand over to a person."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="endsOn">
+          {(field) => (
+            <field.TextField
+              label="Until"
+              type="date"
+              min={today()}
+              className="[&_input]:w-44"
+              description="Optional. The AI stops using it after this day."
             />
           )}
         </form.AppField>

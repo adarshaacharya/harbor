@@ -23,6 +23,7 @@ import {
   conversations,
   createProduct,
   type Db,
+  endsAtFor,
   eq,
   fulfillOrder,
   getAgentCached,
@@ -60,6 +61,7 @@ import {
   type AskRisk,
   COURIER_INFO,
   COURIERS,
+  endsOnField,
   formatMoney,
   higherRisk,
   parseCsv,
@@ -1874,7 +1876,19 @@ const skillInput = z.object({
     .array(z.enum(['sales', 'assistant']))
     .default(['sales'])
     .describe('sales = customer chats (usual); assistant = you, the Operations agent'),
+  until: endsOnField
+    .optional()
+    .describe(
+      'Only when the owner says it ends ("until 5 Dec", "this week only"): its last day, YYYY-MM-DD in the shop’s ' +
+        'timezone. After it no agent uses the skill. Leave out otherwise.',
+    ),
 })
+
+/** "2026-12-05" → "5 Dec 2026", the day as the owner reads it. */
+const dayText = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${day}T00:00:00Z`),
+  )
 
 async function checkSkill(input: z.infer<typeof skillInput>): Promise<ChangeCheck> {
   const parsed = playbookBody.pick({ name: true, trigger: true, instructions: true }).safeParse(input)
@@ -1884,6 +1898,8 @@ async function checkSkill(input: z.infer<typeof skillInput>): Promise<ChangeChec
     .from(playbooks)
     .where(sql`lower(${playbooks.name}) = ${input.name.trim().toLowerCase()}`)
   if (taken) return { error: `There is already a skill called “${input.name}”` }
+  if (input.until && ((await endsAtFor(db(), input.until))?.getTime() ?? 0) <= Date.now())
+    return { error: `${dayText(input.until)} has passed; ask the owner for a later day` }
   // The card can be built from the raw call, before the schema fills in the default.
   const who = (input.agents ?? ['sales']).map((a) => (a === 'sales' ? 'customer chats' : 'you in Ask')).join(' and ')
   return {
@@ -1893,6 +1909,7 @@ async function checkSkill(input: z.infer<typeof skillInput>): Promise<ChangeChec
       rows: [
         { name: 'When', to: input.trigger.trim() },
         { name: 'Used in', to: who },
+        ...(input.until ? [{ name: 'Until', to: dayText(input.until) }] : []),
       ],
       notes: input.instructions.trim().split('\n').filter(Boolean),
     },
@@ -1918,10 +1935,11 @@ const addSkill = changeTool({
         instructions: input.instructions.trim(),
         agents: input.agents ?? ['sales'],
         enabled: true,
+        endsAt: await endsAtFor(db(), input.until ?? null),
       })
     return {
       ok: true,
-      done: `Added the skill “${input.name.trim()}”. It applies from the next chat.`,
+      done: `Added the skill “${input.name.trim()}”. It applies from the next chat${input.until ? ` until ${dayText(input.until)}` : ''}.`,
       link: '/agents?tab=skills',
     }
   },

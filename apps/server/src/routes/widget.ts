@@ -14,6 +14,7 @@ import {
   inArray,
   inboxes,
   inShop,
+  knowledgeInForce,
   knowledgeSources,
   messages,
   sql,
@@ -103,7 +104,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     const help = await db
       .select({ title: knowledgeSources.title })
       .from(knowledgeSources)
-      .where(and(eq(knowledgeSources.public, true), eq(knowledgeSources.enabled, true)))
+      .where(and(eq(knowledgeSources.public, true), knowledgeInForce))
       .orderBy(asc(knowledgeSources.title))
       .limit(SUGGESTIONS)
     return c.json({

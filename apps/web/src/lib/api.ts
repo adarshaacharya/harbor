@@ -997,21 +997,22 @@ export const knowledgeVersionsQuery = (id: string) =>
 export const restoreKnowledge = (id: string, versionId: string) =>
   request<KnowledgeSource>(`/knowledge/${id}/restore/${versionId}`, { method: 'POST' })
 
-export const addKnowledgeText = (body: { title: string; content: string }) =>
+export const addKnowledgeText = (body: { title: string; content: string; endsOn?: string | null }) =>
   request<KnowledgeSource>('/knowledge', { method: 'POST', body: JSON.stringify(body) })
 
-export const addKnowledgeUrl = (url: string) =>
-  request<KnowledgeSource>('/knowledge/url', { method: 'POST', body: JSON.stringify({ url }) })
+export const addKnowledgeUrl = (url: string, endsOn?: string | null) =>
+  request<KnowledgeSource>('/knowledge/url', { method: 'POST', body: JSON.stringify({ url, endsOn }) })
 
-export function addKnowledgeFile(file: File) {
+export function addKnowledgeFile(file: File, endsOn?: string | null) {
   const body = new FormData()
   body.append('file', file)
+  if (endsOn) body.append('endsOn', endsOn)
   return request<KnowledgeSource>('/knowledge/file', { method: 'POST', body })
 }
 
 export const updateKnowledge = (
   id: string,
-  body: { title?: string; content?: string; enabled?: boolean; public?: boolean },
+  body: { title?: string; content?: string; enabled?: boolean; public?: boolean; endsOn?: string | null },
 ) => request<KnowledgeSource>(`/knowledge/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const refreshKnowledge = (id: string) => request<KnowledgeSource>(`/knowledge/${id}/refresh`, { method: 'POST' })

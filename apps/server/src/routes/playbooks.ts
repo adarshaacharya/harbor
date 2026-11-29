@@ -5,7 +5,10 @@ import {
   approvals,
   asc,
   type Db,
+  endsAtFor,
+  endsOnOf,
   eq,
+  getWorkspace,
   inArray,
   messages,
   playbookHistory,
@@ -13,14 +16,21 @@ import {
   restorePlaybookVersion,
   sql,
 } from '@omni/db'
-import { type Playbook, playbookBody, ruleDraftBody, skillCheckBody, suggestChecksBody } from '@omni/shared'
+import {
+  type Playbook,
+  type PlaybookBody,
+  playbookBody,
+  ruleDraftBody,
+  skillCheckBody,
+  suggestChecksBody,
+} from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 type Stats = { playbook_id: string; total: number; last7d: number; last_at: string | null }
 
-const toItem = (row: typeof playbooks.$inferSelect, s?: Stats): Playbook => ({
+const toItem = (row: typeof playbooks.$inferSelect, timezone: string, s?: Stats): Playbook => ({
   id: row.id,
   name: row.name,
   trigger: row.trigger,
@@ -29,14 +39,22 @@ const toItem = (row: typeof playbooks.$inferSelect, s?: Stats): Playbook => ({
   agents: row.agents,
   source: row.source,
   checks: row.checks,
+  ...endsOnOf(row.endsAt, timezone),
   runs: { total: s?.total ?? 0, last7d: s?.last7d ?? 0, lastAt: s?.last_at ? new Date(s.last_at).toISOString() : null },
 })
 
 /** Plain-language procedures the AI follows, with how often it followed each. */
 export function playbookRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
+  const item = async (row: typeof playbooks.$inferSelect) => toItem(row, (await getWorkspace(db)).timezone)
+  /** The body as columns: an "until" day becomes its end in the shop's timezone; left out, the end stays. */
+  const values = async ({ endsOn, ...body }: PlaybookBody) => ({
+    ...body,
+    ...(endsOn !== undefined && { endsAt: await endsAtFor(db, endsOn) }),
+  })
 
   app.get('/', can('read', 'Workspace'), async (c) => {
+    const { timezone } = await getWorkspace(db)
     const [rows, stats] = await Promise.all([
       db.select().from(playbooks).orderBy(asc(playbooks.createdAt)),
       db.execute<Stats>(sql`select playbook_id, count(*)::int as total,
@@ -44,23 +62,26 @@ export function playbookRoutes({ db }: { db: Db }) {
         from playbook_runs group by playbook_id`),
     ])
     const byId = new Map(stats.rows.map((s) => [s.playbook_id, s]))
-    return c.json(rows.map((r) => toItem(r, byId.get(r.id))))
+    return c.json(rows.map((r) => toItem(r, timezone, byId.get(r.id))))
   })
 
   app.post('/', can('update', 'Workspace'), zValidator('json', playbookBody), async (c) => {
-    const [row] = await db.insert(playbooks).values(c.req.valid('json')).returning()
+    const [row] = await db
+      .insert(playbooks)
+      .values(await values(c.req.valid('json')))
+      .returning()
     if (!row) return c.json({ error: 'Could not save' }, 500)
-    return c.json(toItem(row), 201)
+    return c.json(await item(row), 201)
   })
 
   app.put('/:id', can('update', 'Workspace'), zValidator('json', playbookBody), async (c) => {
     const [row] = await db
       .update(playbooks)
-      .set(c.req.valid('json'))
+      .set(await values(c.req.valid('json')))
       .where(eq(playbooks.id, c.req.param('id')))
       .returning()
     if (!row) return c.json({ error: 'Playbook not found' }, 404)
-    return c.json(toItem(row))
+    return c.json(await item(row))
   })
 
   // A skill's new words checked before they're saved: the tests it can change run with them in place. Nothing is
@@ -101,7 +122,7 @@ export function playbookRoutes({ db }: { db: Db }) {
   app.post('/:id/restore/:versionId', can('update', 'Workspace'), async (c) => {
     const row = await restorePlaybookVersion(db, c.req.param('id'), c.req.param('versionId'))
     if (!row) return c.json({ error: 'Version not found' }, 404)
-    return c.json(toItem(row))
+    return c.json(await item(row))
   })
 
   app.delete('/:id', can('update', 'Workspace'), async (c) => {
