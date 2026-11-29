@@ -161,9 +161,17 @@ export function AgentBuilderStart() {
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => setForm(true)} className="text-muted-foreground hover:text-foreground">
-          Fill in a form instead
-        </button>
+        <div className="flex items-center gap-4">
+          <Link to="/agents/new/rules" className="font-medium text-foreground hover:underline">
+            Bring your rules
+          </Link>
+          <span aria-hidden className="text-faint-foreground">
+            ·
+          </span>
+          <button type="button" onClick={() => setForm(true)} className="text-muted-foreground hover:text-foreground">
+            Fill in a form instead
+          </button>
+        </div>
       </div>
       <Dialog open={form} onOpenChange={setForm}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">

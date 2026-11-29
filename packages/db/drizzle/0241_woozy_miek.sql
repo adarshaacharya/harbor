@@ -1,0 +1,2 @@
+ALTER TABLE "agents" ADD COLUMN "made_from_id" uuid;--> statement-breakpoint
+ALTER TABLE "agents" ADD CONSTRAINT "agents_made_from_id_knowledge_sources_id_fk" FOREIGN KEY ("made_from_id") REFERENCES "public"."knowledge_sources"("id") ON DELETE set null ON UPDATE no action;

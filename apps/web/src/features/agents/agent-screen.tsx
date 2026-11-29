@@ -210,7 +210,10 @@ export function AgentSkills({ agent }: { agent: AgentSummary }) {
   )
 }
 
-/** Its model (and for the team's agents, the cheaper one jobs run on), what it cost this month and its own limit. */
+/**
+ * Its model (and for the team's agents, the cheaper one jobs run on), what it cost this month, its own limit, and the
+ * shop's rules it was made from.
+ */
 export function Details({ agent }: { agent: AgentSummary }) {
   const cap = agent.monthlyLimitUsd ?? agent.shopLimitUsd
   return (
@@ -242,6 +245,16 @@ export function Details({ agent }: { agent: AgentSummary }) {
         <dd className="min-w-0">
           <LimitValue agent={agent} />
         </dd>
+        {agent.madeFrom && (
+          <>
+            <dt className="text-muted-foreground">Made from</dt>
+            <dd className="min-w-0 truncate">
+              <Link to="/agents" search={{ tab: 'knowledge' }} className="text-foreground hover:underline">
+                {agent.madeFrom.title}
+              </Link>
+            </dd>
+          </>
+        )}
       </dl>
     </Part>
   )

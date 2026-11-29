@@ -88,6 +88,7 @@ import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedTodayIndexRouteImport } from './routes/_authenticated/today/index'
 import { Route as AuthenticatedTrainIndexRouteImport } from './routes/_authenticated/train/index'
 import { Route as AuthenticatedAgentsAgentIdBuildRouteImport } from './routes/_authenticated/agents/$agentId_.build'
+import { Route as AuthenticatedAgentsNewRulesRouteImport } from './routes/_authenticated/agents/new_.rules'
 import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './routes/_authenticated/settings/connectors/index'
 import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
 import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes/_authenticated/settings/connectors/new'
@@ -547,6 +548,12 @@ const AuthenticatedAgentsAgentIdBuildRoute =
     path: '/agents/$agentId/build',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAgentsNewRulesRoute =
+  AuthenticatedAgentsNewRulesRouteImport.update({
+    id: '/agents/new_/rules',
+    path: '/agents/new/rules',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsConnectorsIndexRoute =
   AuthenticatedSettingsConnectorsIndexRouteImport.update({
     id: '/connectors/',
@@ -687,6 +694,7 @@ export interface FileRoutesByFullPath {
   '/today/': typeof AuthenticatedTodayIndexRoute
   '/train/': typeof AuthenticatedTrainIndexRoute
   '/agents/$agentId/build': typeof AuthenticatedAgentsAgentIdBuildRoute
+  '/agents/new/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -775,6 +783,7 @@ export interface FileRoutesByTo {
   '/today': typeof AuthenticatedTodayIndexRoute
   '/train': typeof AuthenticatedTrainIndexRoute
   '/agents/$agentId/build': typeof AuthenticatedAgentsAgentIdBuildRoute
+  '/agents/new/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -867,6 +876,7 @@ export interface FileRoutesById {
   '/_authenticated/today/': typeof AuthenticatedTodayIndexRoute
   '/_authenticated/train/': typeof AuthenticatedTrainIndexRoute
   '/_authenticated/agents/$agentId_/build': typeof AuthenticatedAgentsAgentIdBuildRoute
+  '/_authenticated/agents/new_/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/_authenticated/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -959,6 +969,7 @@ export interface FileRouteTypes {
     | '/today/'
     | '/train/'
     | '/agents/$agentId/build'
+    | '/agents/new/rules'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
@@ -1047,6 +1058,7 @@ export interface FileRouteTypes {
     | '/today'
     | '/train'
     | '/agents/$agentId/build'
+    | '/agents/new/rules'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
@@ -1138,6 +1150,7 @@ export interface FileRouteTypes {
     | '/_authenticated/today/'
     | '/_authenticated/train/'
     | '/_authenticated/agents/$agentId_/build'
+    | '/_authenticated/agents/new_/rules'
     | '/_authenticated/settings/connectors/$connectorId'
     | '/_authenticated/settings/connectors/new'
     | '/_authenticated/settings/connectors/sheet'
@@ -1722,6 +1735,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentsAgentIdBuildRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/agents/new_/rules': {
+      id: '/_authenticated/agents/new_/rules'
+      path: '/agents/new/rules'
+      fullPath: '/agents/new/rules'
+      preLoaderRoute: typeof AuthenticatedAgentsNewRulesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/connectors/': {
       id: '/_authenticated/settings/connectors/'
       path: '/connectors'
@@ -1945,6 +1965,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTodayIndexRoute: typeof AuthenticatedTodayIndexRoute
   AuthenticatedTrainIndexRoute: typeof AuthenticatedTrainIndexRoute
   AuthenticatedAgentsAgentIdBuildRoute: typeof AuthenticatedAgentsAgentIdBuildRoute
+  AuthenticatedAgentsNewRulesRoute: typeof AuthenticatedAgentsNewRulesRoute
   AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
@@ -1984,6 +2005,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTodayIndexRoute: AuthenticatedTodayIndexRoute,
   AuthenticatedTrainIndexRoute: AuthenticatedTrainIndexRoute,
   AuthenticatedAgentsAgentIdBuildRoute: AuthenticatedAgentsAgentIdBuildRoute,
+  AuthenticatedAgentsNewRulesRoute: AuthenticatedAgentsNewRulesRoute,
   AuthenticatedAgentsAgentIdEventsNewRoute:
     AuthenticatedAgentsAgentIdEventsNewRoute,
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute:

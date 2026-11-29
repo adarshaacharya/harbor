@@ -110,6 +110,8 @@ export async function createAgent(
     icon?: AgentIcon
     /** The Library entry it comes from. */
     templateKey?: string
+    /** The knowledge entry holding the shop's rules it was made from. */
+    madeFromId?: string
     job: string
     steps?: string[]
     /** Customer agents: when it hands the chat to the team. */

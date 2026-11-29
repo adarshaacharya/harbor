@@ -1,13 +1,16 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  addAgentTests,
   addRoutineFromTemplate,
   agentNote,
   agentPrompt,
   agentTestsPass,
   findTemplate,
+  linesOfRules,
   listAppChats,
   proposeSetup,
   questionsAsked,
+  readRules,
 } from '@omni/ai'
 import {
   type AgentRow,
@@ -24,11 +27,13 @@ import {
   getAiSettings,
   getWorkspace,
   inArray,
+  knowledgeSources,
   playbooks,
   routines,
   saveAgent,
   sql,
 } from '@omni/db'
+import { log } from '@omni/log'
 import {
   type AgentActivityItem,
   type AgentActivityPage,
@@ -41,15 +46,22 @@ import {
   applySetupBody,
   CHANNELS,
   createAgentBody,
+  createFromRulesBody,
+  KNOWLEDGE_FILE_TYPES,
   MAX_AGENT_STEPS,
+  MAX_KNOWLEDGE_FILE_BYTES,
   pauseAgentBody,
+  type RulesReading,
+  readRulesBody,
   setupAnswersBody,
   updateAgentBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { fileText, SourceError, saveKnowledge } from '../knowledge-files.ts'
 import { markTailored } from './onboarding.ts'
 
 const CHANNEL_NAMES: Record<(typeof CHANNELS)[number], string> = {
@@ -248,6 +260,18 @@ export function agentRoutes({ db }: { db: Db }) {
           ).map((c) => [c.id, c.name])
         : [],
     )
+    // The rules each agent was made from ("Bring your rules"), by title.
+    const sourceIds = [...new Set(rows.flatMap((r) => (r.madeFromId ? [r.madeFromId] : [])))]
+    const sources = new Map(
+      sourceIds.length
+        ? (
+            await db
+              .select({ id: knowledgeSources.id, title: knowledgeSources.title })
+              .from(knowledgeSources)
+              .where(inArray(knowledgeSources.id, sourceIds))
+          ).map((k) => [k.id, k.title])
+        : [],
+    )
     const own = (r: AgentRow) => {
       return {
         id: r.key,
@@ -258,6 +282,10 @@ export function agentRoutes({ db }: { db: Db }) {
         builtIn: r.builtIn,
         steps: r.steps,
         handOver: r.handOver,
+        madeFrom:
+          r.madeFromId && sources.has(r.madeFromId)
+            ? { id: r.madeFromId, title: sources.get(r.madeFromId) ?? '' }
+            : null,
         topics: r.topics,
         neverRules: r.neverRules,
         status: r.status,
@@ -486,6 +514,80 @@ export function agentRoutes({ db }: { db: Db }) {
     }
     await markTailored(db)
     return c.json({ ok: true })
+  })
+
+  // "Bring your rules": a pasted policy read into an agent draft, each part with the lines it came from. Nothing is
+  // saved until the owner creates it.
+  const reading = async (title: string, text: string): Promise<RulesReading> => {
+    const lines = linesOfRules(text)
+    if (lines.length < 2) throw new SourceError('Add a few more lines: say what should happen')
+    return { title, lines, draft: await readRules(lines) }
+  }
+  const readFailed = (err: unknown) => {
+    if (err instanceof SourceError) return { error: err.message, status: 422 as const }
+    log.warn('[agents] rules not read:', err)
+    return { error: 'Couldn’t read that. Try again, or paste fewer lines.', status: 502 as const }
+  }
+
+  app.post('/rules/read', can('update', 'Workspace'), zValidator('json', readRulesBody), async (c) => {
+    const { title, text } = c.req.valid('json')
+    try {
+      return c.json(await reading(title, text))
+    } catch (err) {
+      const { error, status } = readFailed(err)
+      return c.json({ error }, status)
+    }
+  })
+
+  app.post(
+    '/rules/read-file',
+    can('update', 'Workspace'),
+    bodyLimit({
+      maxSize: MAX_KNOWLEDGE_FILE_BYTES + 64 * 1024,
+      onError: (c) => c.json({ error: 'Files can be up to 10 MB' }, 413),
+    }),
+    async (c) => {
+      const file = (await c.req.formData()).get('file')
+      if (!(file instanceof File)) return c.json({ error: 'Choose a file' }, 400)
+      const known =
+        (KNOWLEDGE_FILE_TYPES as readonly string[]).includes(file.type) || /\.(pdf|txt|md)$/i.test(file.name)
+      if (!known) return c.json({ error: 'Use a PDF or a text file, or paste the words' }, 415)
+      try {
+        const title = file.name.replace(/\.[^.]+$/, '').slice(0, 120) || 'Your rules'
+        return c.json(await reading(title, await fileText(file)))
+      } catch (err) {
+        const { error, status } = readFailed(err)
+        return c.json({ error }, status)
+      }
+    },
+  )
+
+  // The checked draft becomes an agent: a draft that takes no chats until its tests pass, with the document kept as
+  // knowledge so its answers can quote it.
+  app.post('/rules', can('update', 'Workspace'), zValidator('json', createFromRulesBody), async (c) => {
+    const body = c.req.valid('json')
+    const source = await saveKnowledge(db, {
+      kind: 'text',
+      title: body.title,
+      content: body.lines.join('\n'),
+      createdByUserId: c.get('user').id,
+    })
+    const customer = body.kind === 'customer'
+    const row = await createAgent(db, {
+      name: body.name,
+      icon: body.icon,
+      madeFromId: source.id,
+      job: body.job,
+      kind: body.kind,
+      topics: [body.topics, body.notFor && `Not for: ${body.notFor}`].filter(Boolean).join('. ').slice(0, 500),
+      // A team agent has no Never list that replies are checked against, so its never-lines join its steps.
+      steps: [...body.steps.map((p) => p.text), ...(customer ? [] : body.never.map((p) => p.text))].slice(0, 20),
+      handOver: body.handOver.map((p) => p.text),
+      neverRules: customer ? [...new Set(body.never.map((p) => p.text))] : [],
+      toolGroups: body.toolGroups,
+    })
+    if (customer && body.tests.length) await addAgentTests(row.key, body.tests)
+    return c.json({ id: row.key }, 201)
   })
 
   // A new agent that works for the team.

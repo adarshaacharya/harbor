@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { agentHandOver, agentSteps } from './agent-words.ts'
+import { agentHandOver, agentSteps, MAX_AGENT_STEPS, MAX_HAND_OVERS } from './agent-words.ts'
 import { type AllowOptions, allowChoice } from './asks.ts'
 import type { CourierStage } from './couriers.ts'
 import { POST_VIDEO_PATH } from './posts.ts'
@@ -5597,6 +5597,61 @@ export const CUSTOMER_TOOL_GROUPS = [
 ] as const
 export type CustomerToolGroup = (typeof CUSTOMER_TOOL_GROUPS)[number]['id']
 const customerToolGroup = z.enum(CUSTOMER_TOOL_GROUPS.map((g) => g.id) as [CustomerToolGroup, ...CustomerToolGroup[]])
+// --- From your rules: a policy document becomes an agent -------------------------------------------------------
+
+/** The most of a document the reader takes, so one read stays one call. */
+export const MAX_RULES_LINES = 400
+export const MAX_RULES_CHARS = 40_000
+
+/** The document's lines (numbered from 1) each part came from. */
+const rulesLines = z.array(z.number().int().min(1).max(MAX_RULES_LINES)).max(20)
+const rulesPart = z.object({ text: z.string().trim().min(2).max(500), lines: rulesLines })
+export type RulesPart = z.infer<typeof rulesPart>
+
+/**
+ * What a shop's own rules (a returns policy, a delivery note) say an agent should do, each part with the lines it
+ * came from (Manifest's Studio). Read by the AI, then checked and changed by the owner before anything is made.
+ */
+export const rulesDraft = z.object({
+  kind: z.enum(['customer', 'owner']),
+  name: z.string().trim().min(2).max(40),
+  icon: z.enum(AGENT_ICONS),
+  job: z.string().trim().max(160),
+  /** When it steps in, and what it is not for (another agent's job). */
+  topics: z.string().trim().max(500),
+  notFor: z.string().trim().max(300),
+  steps: z.array(rulesPart).max(MAX_AGENT_STEPS),
+  handOver: z.array(rulesPart).max(MAX_HAND_OVERS),
+  never: z.array(rulesPart).max(20),
+  toolGroups: z.array(customerToolGroup),
+  /** Facts it will quote from the document, which is kept as knowledge: return windows, fees, addresses. */
+  facts: z.array(rulesPart).max(30),
+  /** What an agent needs and the document doesn't say, asked one at a time. */
+  questions: z.array(z.object({ question: z.string().trim().min(5).max(300), lines: rulesLines })).max(3),
+  /** Test chats it comes with: a customer's message and what a good reply must do. */
+  tests: z
+    .array(z.object({ customer: z.string().trim().min(2).max(300), expect: z.string().trim().min(5).max(300) }))
+    .max(6),
+})
+export type RulesDraft = z.infer<typeof rulesDraft>
+
+/** A pasted document to read; a file goes as a form instead. `title` names the knowledge entry it becomes. */
+export const readRulesBody = z.object({
+  title: z.string().trim().min(1).max(120),
+  text: z
+    .string()
+    .min(20, 'Paste a little more of your rules')
+    .max(MAX_RULES_CHARS, 'That is too long; paste one policy'),
+})
+export type RulesReading = { title: string; lines: string[]; draft: RulesDraft }
+
+/** Make the agent from the checked draft: its words, tests, and the document kept as knowledge. */
+export const createFromRulesBody = rulesDraft.omit({ questions: true }).extend({
+  title: z.string().trim().min(1).max(120),
+  lines: z.array(z.string().max(2000)).min(1).max(MAX_RULES_LINES),
+})
+export type CreateFromRulesBody = z.infer<typeof createFromRulesBody>
+
 /** A new customer agent starts able to look, not to change anything. */
 export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'order-lookup']
 
@@ -5787,6 +5842,8 @@ export type AgentSummary = {
   steps: string[]
   /** Customer agents: when it hands the chat to the team. */
   handOver: string[]
+  /** The shop's own rules it was made from, kept as a knowledge entry; null when it wasn't. */
+  madeFrom: { id: string; title: string } | null
   /** Customer agents: when it steps in, in the owner's words. */
   topics: string
   /** Customer agents: what it must never say or do; checked in every reply before it is sent. */

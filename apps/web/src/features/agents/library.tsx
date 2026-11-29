@@ -8,7 +8,7 @@ import {
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Check, ChevronRight, PenLine, Search } from 'lucide-react'
+import { Check, ChevronRight, FileUp, PenLine, Search } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '@/components/agents/agent-avatar'
@@ -49,17 +49,30 @@ export function LibraryTab() {
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-5 pb-12 md:px-6">
-      <Link
-        to="/agents/new"
-        className="flex items-center gap-3 rounded-[10px] border px-4 py-3 transition-colors hover:bg-accent/60"
-      >
-        <IconTile icon="bot" size="lg" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium text-foreground">Make your own</span>
-          <span className="truncate text-muted-foreground">Say what it should do and how you’ll know it worked.</span>
-        </span>
-        <PenLine className="size-4 text-muted-foreground" />
-      </Link>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          to="/agents/new/rules"
+          className="flex items-center gap-3 rounded-[10px] border px-4 py-3 transition-colors hover:bg-accent/60"
+        >
+          <IconTile icon="book" size="lg" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium text-foreground">Bring your rules</span>
+            <span className="truncate text-muted-foreground">Paste or upload your policy. It becomes an agent.</span>
+          </span>
+          <FileUp className="size-4 text-muted-foreground" />
+        </Link>
+        <Link
+          to="/agents/new"
+          className="flex items-center gap-3 rounded-[10px] border px-4 py-3 transition-colors hover:bg-accent/60"
+        >
+          <IconTile icon="bot" size="lg" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium text-foreground">Make your own</span>
+            <span className="truncate text-muted-foreground">Say what it should do and how you’ll know it worked.</span>
+          </span>
+          <PenLine className="size-4 text-muted-foreground" />
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-3 border-b md:flex-row md:items-end md:justify-between">
         <nav aria-label="Library sections" className="no-scrollbar -mb-px flex gap-5 overflow-x-auto">

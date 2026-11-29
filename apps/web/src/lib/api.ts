@@ -71,6 +71,7 @@ import type {
   CreateBookingBody,
   CreateBroadcastBody,
   CreateContactBody,
+  CreateFromRulesBody,
   CreateGoalBody,
   CreateOrderBody,
   CreateProductBody,
@@ -172,6 +173,7 @@ import type {
   RoutineTemplate,
   RuleDraft,
   RuleDraftBody,
+  RulesReading,
   SalePageItem,
   SecurityEvent,
   SegmentRules,
@@ -1641,6 +1643,18 @@ export const importProducts = (body: ImportProductsBody) =>
 
 /** The Agents page: each agent's status, last 7 days and cost this month. */
 /** Starts a draft agent for the Agent Architect to build. */
+/** "Bring your rules": a pasted policy or a file read into an agent draft; nothing is saved. */
+export const readRules = (body: { title: string; text: string }) =>
+  request<RulesReading>('/agents/rules/read', { method: 'POST', body: JSON.stringify(body) })
+export const readRulesFile = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<RulesReading>('/agents/rules/read-file', { method: 'POST', body })
+}
+/** The checked draft becomes an agent (a draft until its tests pass); its rules are kept as knowledge. */
+export const createFromRules = (body: CreateFromRulesBody) =>
+  request<{ id: string }>('/agents/rules', { method: 'POST', body: JSON.stringify(body) })
+
 export const startAgentBuild = (kind: 'customer' | 'owner') =>
   request<{ id: string }>('/ai/architect', { method: 'POST', body: JSON.stringify({ kind }) })
 /** The owner's chat with the Architect for one agent, to pick up where they left off. */

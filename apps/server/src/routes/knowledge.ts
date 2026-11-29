@@ -24,12 +24,11 @@ import {
 } from '@omni/shared'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { extractText, getDocumentProxy } from 'unpdf'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { fileText, MAX_CONTENT_CHARS, SourceError, saveKnowledge } from '../knowledge-files.ts'
 
 const MAX_PAGE_BYTES = 3 * 1024 * 1024
-const MAX_CONTENT_CHARS = 200_000
 const FETCH_TIMEOUT_MS = 12_000
 
 type Row = typeof knowledgeSources.$inferSelect
@@ -48,8 +47,6 @@ const toItem = (row: Row, timezone: string): KnowledgeSource => ({
   ...endsOnOf(row.endsAt, timezone),
   updatedAt: row.updatedAt.toISOString(),
 })
-
-class SourceError extends Error {}
 
 async function assertPublic(raw: string) {
   try {
@@ -112,33 +109,12 @@ async function fetchPage(raw: string) {
   throw new SourceError('Too many redirects')
 }
 
-async function fileText(file: File) {
-  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer())).catch(() => {
-      throw new SourceError('That PDF could not be opened')
-    })
-    const { text } = await extractText(pdf, { mergePages: true })
-    if (!text.trim()) throw new SourceError('That PDF has no text in it (scanned pages are not read yet)')
-    return text
-  }
-  return file.text()
-}
-
 export function knowledgeRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
   // Each entry as the owner's screens show it: its end as a day in the shop's timezone.
   const item = async (row: Row) => toItem(row, (await getWorkspace(db)).timezone)
 
-  async function save(values: typeof knowledgeSources.$inferInsert) {
-    const content = (values.content ?? '').slice(0, MAX_CONTENT_CHARS)
-    const [row] = await db
-      .insert(knowledgeSources)
-      .values({ ...values, content })
-      .returning()
-    if (!row) throw new Error('knowledge insert failed')
-    await rebuildChunks(db, row.id, content, row.title)
-    return row
-  }
+  const save = (values: typeof knowledgeSources.$inferInsert) => saveKnowledge(db, values)
 
   app.get('/', can('read', 'Workspace'), async (c) => {
     const rows = await db.select().from(knowledgeSources).orderBy(desc(knowledgeSources.createdAt))

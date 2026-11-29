@@ -117,6 +117,7 @@ export { tryLearning } from './learning-trial.ts'
 export { addFromLibrary, agentTestsPass, listLibrary } from './library/index.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { generateReply, type ReplyInput } from './reply.ts'
+export { linesOfRules, readRules } from './rules-reader.ts'
 
 import { shopWritingModel } from './model.ts'
 
@@ -199,6 +200,7 @@ export { proposeSetup } from './setup.ts'
 export { suggestSkillChecks } from './skill-checks.ts'
 export { draftSkillRule } from './skill-rule.ts'
 export {
+  addAgentTests,
   checkSkillEdit,
   createTestChat,
   listTestChats,
