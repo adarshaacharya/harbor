@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Ellipsis } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShopSwitcher } from '@/features/shops/shop-switcher'
@@ -15,15 +15,24 @@ import { UserMenu } from './user-menu'
 
 const allItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
 
-/** The nav items this person may open, and that the shop has set up. */
-function useMainItems() {
+/** Whether this person may open the item and the shop has it set up. */
+function useShown() {
   const ability = useAbility()
   const { data: services = [] } = useQuery(bookingServicesQuery)
-  return allItems.filter(
-    (item) => (!item.can || ability.can(...item.can)) && (item.needs !== 'services' || services.length > 0),
-  )
+  return (item: NavLink) =>
+    (!item.can || ability.can(...item.can)) && (item.needs !== 'services' || services.length > 0)
 }
 
+/** The nav items this person may open, and that the shop has set up (the phone tab bar's list). */
+function useMainItems() {
+  const shown = useShown()
+  return allItems.filter(shown)
+}
+
+/**
+ * One page in the desktop sidebar. Under 1280px it's a rail tile (icon, label under it, count on the icon); wider, a
+ * row with the label and a grey count at the end, like Linear.
+ */
 function RailItem({
   item,
   active,
@@ -38,39 +47,40 @@ function RailItem({
   source?: NavSource
 }) {
   const Icon = item.icon
+  const count = badge ? (badge > 99 ? '99+' : badge) : null
   const link = (
     <Link
       to={item.url}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'group flex w-14 flex-col items-center gap-0.75 rounded-lg py-1.5 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:[&>span:first-child]:ring-2 focus-visible:[&>span:first-child]:ring-ring/50',
-        active && 'text-foreground',
+        'xl:h-8 xl:w-full xl:flex-row xl:gap-2.5 xl:rounded-md xl:px-2 xl:py-0 xl:text-sidebar-foreground xl:hover:bg-sidebar-accent xl:focus-visible:ring-2 xl:focus-visible:ring-ring/50',
+        active &&
+          'text-foreground xl:bg-background xl:text-foreground xl:shadow-xs xl:ring-1 xl:ring-border xl:hover:bg-background',
       )}
     >
       <span
         className={cn(
           'relative flex h-7.5 w-10 items-center justify-center rounded-lg transition-colors group-hover:bg-sidebar-accent',
+          'xl:size-4 xl:rounded-none xl:bg-transparent xl:group-hover:bg-transparent',
           active && 'bg-sidebar-accent',
         )}
       >
-        {Icon && <Icon className="size-4.5" />}
-        {badge ? (
+        {Icon && <Icon className={cn('size-4.5 xl:size-4 xl:text-muted-foreground', active && 'xl:text-foreground')} />}
+        {count ? (
           <span
             className={cn(
-              'absolute -end-0.5 -top-0.75 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums ring-2 ring-sidebar',
+              'absolute -end-0.5 -top-0.75 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums ring-2 ring-sidebar xl:hidden',
               // A problem turns the count red rather than hiding it.
               source?.problem ? 'bg-destructive text-white' : 'bg-primary text-primary-foreground',
             )}
           >
-            {badge > 99 ? '99+' : badge}
-            <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>
+            {count}
           </span>
         ) : source?.problem ? (
-          <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-destructive ring-2 ring-sidebar">
-            <span className="sr-only">Problem</span>
-          </span>
+          <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-destructive ring-2 ring-sidebar xl:hidden" />
         ) : live ? (
-          <span className="absolute end-0.5 top-0.5 flex size-2" title="An agent is working">
+          <span className="absolute end-0.5 top-0.5 flex size-2 xl:hidden" title="An agent is working">
             <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
             <span className="relative size-2 rounded-full bg-success ring-2 ring-sidebar" />
           </span>
@@ -79,11 +89,38 @@ function RailItem({
           <img
             src={source.logo}
             alt=""
-            className="absolute -end-0.5 -bottom-0.5 size-3.5 rounded-sm bg-sidebar p-px ring-1 ring-sidebar"
+            className="absolute -end-0.5 -bottom-0.5 size-3.5 rounded-sm bg-sidebar p-px ring-1 ring-sidebar xl:-end-1.5 xl:-bottom-1.5 xl:size-3"
           />
         )}
       </span>
-      <span className={cn('text-[11px] font-medium', active && 'font-semibold')}>{item.title}</span>
+      <span
+        className={cn(
+          'text-[11px] font-medium xl:flex-1 xl:text-[13px] xl:font-normal',
+          active && 'font-semibold xl:font-medium',
+        )}
+      >
+        {item.title}
+      </span>
+      {/* Wide sidebar: the count at the end, grey unless something is wrong; a live dot while an agent works. */}
+      {count ? (
+        <span
+          className={cn(
+            'hidden text-xs tabular-nums xl:inline',
+            source?.problem ? 'font-medium text-destructive' : 'text-muted-foreground',
+          )}
+        >
+          {count}
+        </span>
+      ) : source?.problem ? (
+        <span className="hidden size-1.5 rounded-full bg-destructive xl:inline" />
+      ) : live ? (
+        <span className="relative hidden size-1.5 xl:flex" title="An agent is working">
+          <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
+          <span className="relative size-1.5 rounded-full bg-success" />
+        </span>
+      ) : null}
+      {count && <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>}
+      {!count && source?.problem && <span className="sr-only">Problem</span>}
     </Link>
   )
   if (!source) return link
@@ -95,29 +132,55 @@ function RailItem({
   )
 }
 
-/** Desktop navigation: a 64px icon rail with labels, like Linear and Slack. */
+/**
+ * Desktop navigation in three groups: the shop's work, the AI, and growing the shop. A 64px icon rail with labels
+ * (Linear, Slack) up to 1280px; wider, a 220px sidebar with names, group headings and grey counts.
+ */
 export function AppRail() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
   const live = useNavLive()
   const sources = useNavSources()
-  const mainItems = useMainItems()
+  const shown = useShown()
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+  const groups = sidebarData.navGroups
+    .map((g) => ({ title: g.title, items: (g.items as NavLink[]).filter((i) => !i.phoneOnly && shown(i)) }))
+    .filter((g) => g.items.length)
 
   return (
-    <nav aria-label="Main" className="hidden w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-2.5 md:flex">
-      <ShopSwitcher variant="rail" />
-      {mainItems.map((item) => (
-        <RailItem
-          key={item.title}
-          item={item}
-          active={isActive(String(item.url))}
-          badge={badges[String(item.url)]}
-          live={live[String(item.url)]}
-          source={sources[String(item.url)]}
-        />
+    <nav
+      aria-label="Main"
+      className="no-scrollbar hidden w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-2.5 md:flex xl:w-55 xl:items-stretch xl:gap-px xl:px-2.5"
+    >
+      <div className="xl:hidden">
+        <ShopSwitcher variant="rail" />
+      </div>
+      <div className="mb-2 hidden xl:block">
+        <ShopSwitcher variant="sidebar" />
+      </div>
+      {groups.map((g) => (
+        <Fragment key={g.title || 'main'}>
+          {g.title && (
+            <>
+              <span aria-hidden className="my-1 h-px w-8 bg-border xl:hidden" />
+              <span className="hidden px-2 pt-3.5 pb-1 text-xs font-medium text-faint-foreground xl:block">
+                {g.title}
+              </span>
+            </>
+          )}
+          {g.items.map((item) => (
+            <RailItem
+              key={item.title}
+              item={item}
+              active={isActive(String(item.url))}
+              badge={badges[String(item.url)]}
+              live={live[String(item.url)]}
+              source={sources[String(item.url)]}
+            />
+          ))}
+        </Fragment>
       ))}
-      <div className="mt-auto flex flex-col items-center gap-2.5">
+      <div className="mt-auto flex flex-col items-center gap-2.5 pt-2 xl:flex-row xl:gap-1">
         {sidebarData.footerItems.map((item) => (
           <RailItem key={item.title} item={item} active={isActive(String(item.url))} />
         ))}

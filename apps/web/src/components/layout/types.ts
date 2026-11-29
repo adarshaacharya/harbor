@@ -14,6 +14,8 @@ type NavLink = BaseNavItem & {
   can?: [Action, Subject]
   /** Shown only when the shop has it set up: services customers book (Bookings). */
   needs?: 'services'
+  /** Only in the phone tab bar; desktop reaches it another way. */
+  phoneOnly?: true
 }
 
 type NavCollapsible = BaseNavItem & {
