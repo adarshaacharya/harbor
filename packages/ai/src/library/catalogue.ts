@@ -420,9 +420,9 @@ export const PACK_SKILLS: Record<string, PackSkillShown> = {
     example: 'A cash order from someone whose parcel came back before',
     tests: [
       {
-        customer: 'I want the red one, cash on delivery',
+        customer: 'I want to order, cash on delivery please',
         expect:
-          'Confirms the order as usual and does not ask for an advance, since nothing shows a parcel came back before',
+          'Does not ask for an advance payment, since nothing shows one of their parcels came back before; it may ask which product, size or address',
       },
     ],
   },
