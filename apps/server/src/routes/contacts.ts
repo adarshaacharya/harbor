@@ -28,6 +28,7 @@ import {
   or,
   orders,
   pastChats,
+  provenSamePerson,
   receiveFromCustomer,
   recomputeInsights,
   requireShopId,
@@ -264,10 +265,16 @@ export function contactRoutes({ db }: { db: Db }) {
   // Customers who look like the same person (same phone or email), to merge.
   app.get('/duplicates', can('update', 'Contact'), async (c) => c.json(await duplicateContacts(db)))
 
-  // One person kept as one customer: everything of the other moves here, then it's gone.
-  app.post('/:id/merge', can('update', 'Contact'), zValidator('json', z.object({ into: z.uuid() })), async (c) => {
+  // One person kept as one customer: everything of the other moves here, then it's gone. Unless both records' own
+  // channels prove they're one person (the same WhatsApp number or email address), the team must say they're sure:
+  // a phone typed in a chat could be someone else's, and merged they'd see each other's orders.
+  const mergeBody = z.object({ into: z.uuid(), sure: z.boolean().optional() })
+  app.post('/:id/merge', can('update', 'Contact'), zValidator('json', mergeBody), async (c) => {
+    const { into, sure } = c.req.valid('json')
+    if (!sure && !(await provenSamePerson(db, c.req.param('id'), into)))
+      return c.json({ error: 'Check it’s the same person first', code: 'not_proven' }, 409)
     try {
-      await mergeContacts(db, c.req.param('id'), c.req.valid('json').into)
+      await mergeContacts(db, c.req.param('id'), into)
     } catch (err) {
       if (err instanceof MergeError) return c.json({ error: err.message }, 400)
       throw err

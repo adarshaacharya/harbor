@@ -1988,21 +1988,22 @@ export const saveReferral = (offer: ReferralOffer | null) =>
 export const orderInvoiceUrl = (orderId: string) =>
   request<{ url: string }>(`/orders/${orderId}/invoice`, { method: 'POST' })
 
+/** Two customers who look like one person; `proven`: their own channel proves the shared detail. */
+export type DuplicatePair = {
+  keep: { id: string; name: string | null; proven: boolean }
+  merge: { id: string; name: string | null; proven: boolean }
+  reason: 'phone' | 'email'
+}
+
 /** Customers who look like one person, the older one first (kept by default). */
 export const duplicatesQuery = queryOptions({
   queryKey: ['contacts', 'duplicates'],
-  queryFn: () =>
-    request<
-      {
-        keep: { id: string; name: string | null }
-        merge: { id: string; name: string | null }
-        reason: 'phone' | 'email'
-      }[]
-    >('/contacts/duplicates'),
+  queryFn: () => request<DuplicatePair[]>('/contacts/duplicates'),
 })
 
-export const mergeContact = (id: string, into: string) =>
-  request<CustomerProfile>(`/contacts/${id}/merge`, { method: 'POST', body: JSON.stringify({ into }) })
+/** `sure`: the team checked it's one person, when their own channels don't prove it. */
+export const mergeContact = (id: string, into: string, sure = false) =>
+  request<CustomerProfile>(`/contacts/${id}/merge`, { method: 'POST', body: JSON.stringify({ into, sure }) })
 
 export type CustomerBalance = {
   owed: number

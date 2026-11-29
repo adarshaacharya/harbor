@@ -89,7 +89,22 @@ async function moveRows(tx: Tx, table: string, column: string, fromId: string, i
   }
 }
 
-/** Customers who look like the same person: the same phone (last 9 digits) or the same email. Pairs, newest first. */
+/**
+ * A phone or email a customer's own channel proves: the WhatsApp number they write from, the address they email from.
+ * One typed in a chat (and saved by the AI) or by a teammate proves nothing: anyone can type someone else's number.
+ */
+const PROVEN = sql`(
+  select contact_id, 'phone' as reason, right(regexp_replace(external_id, '\\D', '', 'g'), 9) as k
+    from contact_identities where channel = 'whatsapp'
+  union all
+  select contact_id, 'email', lower(trim(external_id)) from contact_identities where channel = 'email'
+)`
+
+/**
+ * Customers who look like the same person: the same phone (last 9 digits) or the same email. Pairs, newest first,
+ * each side saying whether its own channel proves the shared detail, so the team checks before merging what one of
+ * them only typed (merged, they'd see each other's orders).
+ */
 export async function duplicateContacts(db: Db) {
   const { rows } = await db.execute<{
     a: string
@@ -97,6 +112,8 @@ export async function duplicateContacts(db: Db) {
     a_name: string | null
     b_name: string | null
     reason: string
+    a_proven: boolean
+    b_proven: boolean
   }>(sql`
     with keyed as (
       select id, name, created_at, 'phone' as reason, right(regexp_replace(phone, '\\D', '', 'g'), 9) as k
@@ -104,16 +121,32 @@ export async function duplicateContacts(db: Db) {
       union all
       select id, name, created_at, 'email', lower(trim(email)) from contacts where email is not null and email <> ''
     )
-    select * from (
+    , proven as ${PROVEN}
+    select pairs.*,
+      exists (select 1 from proven p where p.contact_id = pairs.a and p.reason = pairs.reason and p.k = pairs.k) as a_proven,
+      exists (select 1 from proven p where p.contact_id = pairs.b and p.reason = pairs.reason and p.k = pairs.k) as b_proven
+    from (
       select distinct on (least(x.id, y.id), greatest(x.id, y.id))
-        x.id as a, y.id as b, x.name as a_name, y.name as b_name, x.reason, y.created_at as newest
+        x.id as a, y.id as b, x.name as a_name, y.name as b_name, x.reason, x.k, y.created_at as newest
       from keyed x join keyed y on x.reason = y.reason and x.k = y.k and x.created_at < y.created_at
       order by least(x.id, y.id), greatest(x.id, y.id)
     ) pairs order by newest desc limit 50`)
   // `a` is the older record: the one kept by default.
   return rows.map((r) => ({
-    keep: { id: r.a, name: r.a_name },
-    merge: { id: r.b, name: r.b_name },
+    keep: { id: r.a, name: r.a_name, proven: r.a_proven },
+    merge: { id: r.b, name: r.b_name, proven: r.b_proven },
     reason: r.reason as 'phone' | 'email',
   }))
+}
+
+/**
+ * Whether two customers share a phone or email that both of their own channels prove (the same WhatsApp number, the
+ * same email address they write from). Anything less needs the team to say they're sure before a merge.
+ */
+export async function provenSamePerson(db: Db, a: string, b: string) {
+  const { rows } = await db.execute<{ same: boolean }>(sql`
+    with proven as ${PROVEN}
+    select exists (select 1 from proven x join proven y on x.reason = y.reason and x.k = y.k
+      where x.contact_id = ${a} and y.contact_id = ${b}) as same`)
+  return Boolean(rows[0]?.same)
 }
