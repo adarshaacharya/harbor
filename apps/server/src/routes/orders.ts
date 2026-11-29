@@ -20,6 +20,7 @@ import {
   type OrderChange,
   OrderError,
   orderItems,
+  orderProfit,
   ordersForExport,
   ordersSummary,
   orderTagCounts,
@@ -280,6 +281,12 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     )
     const result = await act(id, () => confirmOrder(db, id, user, { deliveryFee }), notify, user.id)
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
+  })
+
+  // What the order made after what its items cost: the shop's money, so only for those who see it.
+  app.get('/:id/profit', can('read', 'Money'), async (c) => {
+    const profit = await orderProfit(db, c.req.param('id'))
+    return profit ? c.json(profit) : c.json({ error: 'Order not found' }, 404)
   })
 
   app.post('/:id/fulfill', can('update', 'Order'), zValidator('json', fulfillOrderBody), async (c) => {

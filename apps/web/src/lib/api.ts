@@ -121,6 +121,7 @@ import type {
   OrderActionBody,
   OrderChangeBody,
   OrderChangePlan,
+  OrderProfit,
   OrderStatus,
   OrdersSummary,
   OrderTagCount,
@@ -479,6 +480,13 @@ export const productChangesQuery = (productId: string) =>
 /** Puts a batch back as it was (or only `ids` of it); undoing an undo is Redo. */
 export const undoChange = (batchId: string, ids?: string[]) =>
   request<UndoResult>(`/changes/${batchId}/undo`, { method: 'POST', body: JSON.stringify({ ids }) })
+
+/** What an order made after its items' costs (people who see the shop's money). */
+export const orderProfitQuery = (orderId: string) =>
+  queryOptions({
+    queryKey: ['orders', orderId, 'profit'],
+    queryFn: () => request<OrderProfit>(`/orders/${orderId}/profit`),
+  })
 
 /** What each size cost the shop, by variant id (owners and admins). */
 export const variantCostsQuery = (productId: string) =>

@@ -585,7 +585,18 @@ export type MoneyOverview = {
   expenses: ExpenseItem[]
   /** Received orders to suppliers still to pay, oldest first. */
   owed: SupplierBill[]
+  /** Profit on the period's orders in the shop's currency. */
+  profit: SalesProfit
 }
+
+/**
+ * Profit on sales: what orders sold for (after discounts, without tax or delivery) less what their items cost the
+ * shop when sold. Orders with an item that has no cost aren't counted; `uncosted` says how many were left out.
+ */
+export type SalesProfit = { profit: number; sales: number; orders: number; uncosted: number }
+
+/** One order's profit; `profit` is null while some of its items have no cost (`uncosted` of them). */
+export type OrderProfit = { sales: number; cost: number; profit: number | null; uncosted: number }
 
 /** Something the shop spent outside its orders. */
 export type ExpenseItem = {

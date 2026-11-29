@@ -1,4 +1,5 @@
 import { formatMoney, type OrderEvent, type OrderView } from '@omni/shared'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
 import {
@@ -19,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
-import { type OrderAction, orderInvoiceUrl } from '@/lib/api'
+import { type OrderAction, orderInvoiceUrl, orderProfitQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { EditOrderDialog } from './edit-order'
 import { OrderTags } from './order-tags'
@@ -170,7 +171,9 @@ export function OrderDetail({
   onAction: (action: OrderAction) => void
   phone?: boolean
 }) {
-  const canUpdate = useAbility().can('update', 'Order')
+  const ability = useAbility()
+  const canUpdate = ability.can('update', 'Order')
+  const seesMoney = ability.can('read', 'Money')
   const name = orderCustomer(order)
   const cancelled = order.status === 'cancelled'
   const [editing, setEditing] = useState(false)
@@ -287,6 +290,7 @@ export function OrderDetail({
             <dd className={cn('pt-0.5 text-end font-semibold text-foreground', cancelled && 'line-through')}>
               {formatMoney(order.total, order.currency)}
             </dd>
+            {seesMoney && !cancelled && <ProfitRow order={order} />}
           </dl>
         </Section>
 
@@ -418,4 +422,24 @@ async function openInvoice(orderId: string) {
   } catch {
     tab?.close()
   }
+}
+
+/** What the order made after what its items cost the shop; says what's missing while an item has no cost. */
+function ProfitRow({ order }: { order: OrderView }) {
+  const { data } = useQuery(orderProfitQuery(order.id))
+  if (!data) return null
+  return (
+    <>
+      <dt className="text-muted-foreground">Profit</dt>
+      <dd className="text-end">
+        {data.profit === null ? (
+          <span className="text-muted-foreground">
+            No cost on {data.uncosted} {data.uncosted === 1 ? 'item' : 'items'}
+          </span>
+        ) : (
+          <span className={cn(data.profit < 0 && 'text-destructive')}>{formatMoney(data.profit, order.currency)}</span>
+        )}
+      </dd>
+    </>
+  )
 }

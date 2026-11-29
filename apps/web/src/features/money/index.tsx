@@ -96,6 +96,14 @@ export function Money() {
           onClick: () => set({ tab: 'expenses' }),
         },
         {
+          label: 'Profit on sales',
+          value: money(data.profit.profit),
+          hint: data.profit.uncosted
+            ? `${data.profit.uncosted} ${data.profit.uncosted === 1 ? 'order' : 'orders'} left out: add item costs`
+            : 'Sales less what the items cost you',
+          tone: data.profit.profit < 0 || data.profit.uncosted > 0 ? 'warning' : 'default',
+        },
+        {
           label: 'Left after costs',
           value: money(data.totals.left),
           hint: 'Received, less all of the above',

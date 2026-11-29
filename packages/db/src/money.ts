@@ -3,7 +3,9 @@ import type {
   MoneyIn,
   MoneyOut,
   MoneyOverview,
+  OrderProfit,
   PayoutDetail,
+  SalesProfit,
   ToCollect,
   ToCollectOrder,
 } from '@omni/shared'
@@ -135,13 +137,52 @@ export async function expensesIn(db: Db, period: MoneyPeriod): Promise<ExpenseIt
   }))
 }
 
+// What an order sold for, for profit: after its discount, without tax (when prices included it) or delivery.
+const netSales = sql`o.subtotal - o.discount - case when o.tax_included then o.tax else 0 end`
+
+/**
+ * Profit on the orders placed in the period and not cancelled or returned, in the shop's currency. Each line's cost
+ * is what the item cost when it was sold; an order with an item that has no cost is left out, not counted as free.
+ */
+export async function salesProfit(db: Db, { from, to }: MoneyPeriod, currency: string): Promise<SalesProfit> {
+  const { rows } = await db.execute<SalesProfit>(sql`
+    with o as (
+      select ${netSales} as net, sum(i.unit_cost * i.quantity) as cost, bool_and(i.unit_cost is not null) as costed
+      from orders o join order_items i on i.order_id = o.id
+      where o.status in ('confirmed', 'fulfilled') and o.returned_at is null and o.currency = ${currency}
+        and o.created_at >= ${from} and o.created_at < ${to}
+      group by o.id
+    )
+    select coalesce(sum(net - cost) filter (where costed), 0)::float as profit,
+      coalesce(sum(net) filter (where costed), 0)::float as sales,
+      (count(*) filter (where costed))::int as orders,
+      (count(*) filter (where not costed))::int as uncosted
+    from o`)
+  return rows[0] ?? { profit: 0, sales: 0, orders: 0, uncosted: 0 }
+}
+
+/** One order's profit, for the people who see the shop's money. */
+export async function orderProfit(db: Db, id: string): Promise<OrderProfit | undefined> {
+  const { rows } = await db.execute<OrderProfit>(sql`
+    select (${netSales})::float as sales,
+      coalesce(sum(i.unit_cost * i.quantity), 0)::float as cost,
+      case when bool_and(i.unit_cost is not null) then (${netSales} - sum(i.unit_cost * i.quantity))::float end
+        as profit,
+      (count(*) filter (where i.unit_cost is null))::int as uncosted
+    from orders o join order_items i on i.order_id = o.id
+    where o.id = ${id}
+    group by o.id`)
+  return rows[0]
+}
+
 export async function moneyOverview(db: Db, period: MoneyPeriod, currency: string) {
-  const [collect, received, out, spent, owed] = await Promise.all([
+  const [collect, received, out, spent, owed, profit] = await Promise.all([
     toCollect(db),
     moneyIn(db, period),
     moneyOut(db, period),
     expensesIn(db, period),
     supplierBills(db),
+    salesProfit(db, period, currency),
   ])
   const byCurrency = (list: { currency: string; value: number }[]) => {
     const sums: Record<string, number> = {}
@@ -177,6 +218,7 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
     out: out.map((o) => ({ ...o, currency: o.currency || currency })),
     expenses: spent,
     owed,
+    profit,
   } satisfies MoneyOverview
 }
 

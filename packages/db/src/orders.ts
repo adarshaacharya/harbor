@@ -324,7 +324,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
       if (!created) throw new Error('order insert failed')
       order = created
     }
-    await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order.id })))
+    await tx.insert(orderItems).values(await withCosts(tx, lines, order.id))
     await addEvent(tx, {
       orderId: order.id,
       kind: existing ? 'updated' : 'placed',
@@ -640,6 +640,30 @@ export async function countOrdersByStatus(db: Db) {
 }
 
 /** Locks the order row and checks it is in one of the allowed states. */
+/**
+ * Order lines ready to save, each with what one cost the shop: the cost a line already had when the item stays on a
+ * changed order (it was sold at that cost), else the variant's cost price now.
+ */
+async function withCosts<L extends { variantId: string | null }>(
+  tx: Tx,
+  lines: L[],
+  orderId: string,
+  kept: { variantId: string | null; unitCost: number | null }[] = [],
+) {
+  const ids = lines.flatMap((l) => (l.variantId ? [l.variantId] : []))
+  const now = ids.length
+    ? await tx
+        .select({ id: productVariants.id, cost: productVariants.costPrice })
+        .from(productVariants)
+        .where(inArray(productVariants.id, ids))
+    : []
+  const cost = (variantId: string | null) =>
+    kept.find((k) => k.variantId === variantId && k.unitCost !== null)?.unitCost ??
+    now.find((v) => v.id === variantId)?.cost ??
+    null
+  return lines.map((l) => ({ ...l, orderId, unitCost: cost(l.variantId) }))
+}
+
 async function lockOrder(tx: Tx, id: string, allowed: OrderStatus[], action: string) {
   const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for('update')
   if (!order) return undefined
@@ -1211,7 +1235,7 @@ export async function changeOrder(db: Db, id: string, actor: OrderActor, change:
         }
       }
       await tx.delete(orderItems).where(eq(orderItems.orderId, id))
-      await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: id })))
+      await tx.insert(orderItems).values(await withCosts(tx, lines, id, oldLines))
     }
     const paymentStatus =
       order.amountPaid <= 0 ? 'unpaid' : order.amountPaid >= plan.total ? 'paid' : ('partial' as const)

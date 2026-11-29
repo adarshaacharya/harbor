@@ -654,6 +654,11 @@ export const orderItems = pgTable(
     quantity: integer('quantity').notNull(),
     /** Ordered beyond stock as a pre-order: confirming doesn't take it off stock, cancelling doesn't put it back. */
     preorder: boolean('preorder').notNull().default(false),
+    /**
+     * What one cost the shop when it was sold (the variant's cost price then), for profit. Null when no cost was set.
+     * Owner-only, like the cost price: never shown to customers or the customer AI.
+     */
+    unitCost: numeric('unit_cost', { precision: 12, scale: 2, mode: 'number' }),
   },
   (t) => [index('order_items_order_idx').on(t.orderId)],
 )
