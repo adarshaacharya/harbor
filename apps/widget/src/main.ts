@@ -363,11 +363,51 @@ class OmnichannelWidget extends HTMLElement {
     return box
   }
 
-  /** Server paths ("/uploads/…") resolved against the inbox server, since the widget runs on another site. */
+  /** Server paths ("/uploads/…") resolved against the inbox server, since the widget runs on another site. Photos
+   * sent as product cards are drawn as cards instead. */
   private fileUrls(m: WidgetMessage) {
     return m.attachments
-      .filter((a) => a.url && (a.type === 'image' || a.type === 'sticker'))
+      .filter((a) => a.url && !a.card && (a.type === 'image' || a.type === 'sticker'))
       .map((a) => `${this.api}${a.url}`)
+  }
+
+  /**
+   * Product cards the shop sent: photo, name, price, what's in stock, why it was picked, and a button that opens the
+   * product's page or says they want to order it.
+   */
+  private cards(m: WidgetMessage) {
+    const cards = m.attachments.filter((a) => a.url && a.card)
+    if (!cards.length) return null
+    const row = document.createElement('div')
+    row.className = 'cards'
+    for (const { url, card } of cards) {
+      if (!card) continue
+      const el = document.createElement('div')
+      el.className = 'card'
+      const img = Object.assign(document.createElement('img'), { src: `${this.api}${url}`, alt: '', loading: 'lazy' })
+      img.addEventListener('load', () => this.scrollToEnd(), { once: true })
+      const body = document.createElement('div')
+      body.className = 'card-body'
+      body.append(
+        Object.assign(document.createElement('b'), { textContent: card.title }),
+        Object.assign(document.createElement('span'), {
+          className: 'card-price',
+          textContent: [card.price, card.stock].filter(Boolean).join(' · '),
+        }),
+      )
+      if (card.why)
+        body.append(Object.assign(document.createElement('span'), { className: 'card-why', textContent: card.why }))
+      const button = card.link
+        ? Object.assign(document.createElement('a'), { href: card.link, target: '_blank', rel: 'noopener' })
+        : Object.assign(document.createElement('button'), { type: 'button' })
+      button.className = 'card-button'
+      button.textContent = card.button
+      if (!card.link) button.addEventListener('click', () => void this.send(`${card.button}: ${card.title}`))
+      body.append(button)
+      el.append(img, body)
+      row.append(el)
+    }
+    return row
   }
 
   /** Documents, audio and video the shop sent, with their full addresses. */
@@ -406,7 +446,15 @@ class OmnichannelWidget extends HTMLElement {
     }
     list.replaceChildren(
       this.bubble('business', this.config.greeting),
-      ...this.messages.map((m) => this.bubble(m.from, m.content, '', this.fileUrls(m), this.sentFiles(m))),
+      ...this.messages.flatMap((m) => {
+        const cards = this.cards(m)
+        const bubble = this.bubble(m.from, m.content, '', this.fileUrls(m), this.sentFiles(m))
+        if (!cards) return [bubble]
+        const li = document.createElement('li')
+        li.className = 'msg business has-cards'
+        li.append(cards)
+        return m.content ? [li, bubble] : [li]
+      }),
       ...this.pending.map((p) => this.bubble('visitor', p.content, 'sending', p.previews)),
     )
     if (this.messages.length === 0 && this.pending.length === 0 && this.config.suggestions.length > 0)

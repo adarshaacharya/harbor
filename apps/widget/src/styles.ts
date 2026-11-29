@@ -151,6 +151,16 @@ header {
 .files audio, .files video { width: 100%; max-width: 260px; border-radius: 10px; }
 .files .file { display: block; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.05); color: inherit; text-decoration: none; word-break: break-all; }
 .msg.has-media .caption { padding: 5px 9px 4px; }
+/* Product cards: a row the customer scrolls sideways, each with its photo, name, price, stock, why, and a button. */
+.msg.has-cards { max-width: 100%; padding: 0; background: transparent; }
+.cards { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; white-space: normal; }
+.card { flex: none; width: 168px; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--omni-surface); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.card img { width: 100%; aspect-ratio: 1; object-fit: cover; background: rgba(0, 0, 0, 0.06); }
+.card-body { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 10px; font-size: 13px; }
+.card-body b { font-weight: 600; line-height: 1.3; }
+.card-price { font-size: 12px; opacity: 0.7; }
+.card-why { font-size: 12px; padding: 4px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.05); }
+.card-button { margin-top: 4px; padding: 7px; border-radius: 9px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
 .suggestions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .suggestions button {
   font: inherit;

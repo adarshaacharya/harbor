@@ -38,6 +38,7 @@ import { contactRoutes } from './routes/contacts.ts'
 import { courierRoutes } from './routes/couriers.ts'
 import { customerFieldRoutes } from './routes/customer-fields.ts'
 import { discountRoutes } from './routes/discounts.ts'
+import { discoveryRoutes } from './routes/discovery.ts'
 import { goalRoutes } from './routes/goals.ts'
 import { inboxRoutes } from './routes/inboxes.ts'
 import { invoiceRoutes } from './routes/invoice.ts'
@@ -248,6 +249,7 @@ app.route('/api/today', todayRoutes({ db }))
 app.route('/api/bookings', bookingRoutes({ db }))
 app.route('/api/agents', agentRoutes({ db }))
 app.route('/api/library', libraryRoutes())
+app.route('/api/discovery', discoveryRoutes({ db }))
 app.route('/api/system', systemRoutes({ db }))
 app.route('/api/goals', goalRoutes({ db }))
 app.route('/api/questions', questionRoutes({ db, boss }))

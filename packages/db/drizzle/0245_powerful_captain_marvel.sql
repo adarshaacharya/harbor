@@ -1,0 +1,1 @@
+ALTER TABLE "product_searches" ADD COLUMN "reasons" jsonb DEFAULT '{}'::jsonb NOT NULL;

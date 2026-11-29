@@ -19,6 +19,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
+import { DiscoveryTab } from './discovery-tab'
 import { LibraryTab } from './library'
 import type { AgentsPageTab } from './meta'
 import { NewAgentButton } from './new-agent'
@@ -43,6 +44,7 @@ export function AgentsPage() {
     { id: 'agents', label: 'Agents', count: agents.length },
     { id: 'library', label: 'Library', count: library.length },
     { id: 'test', label: 'Test', count: failing },
+    { id: 'discovery', label: 'Discovery' },
     { id: 'skills', label: 'Skills', count: playbooks.length },
     { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
   ]
@@ -87,6 +89,7 @@ export function AgentsPage() {
       )}
       {tab === 'library' && <LibraryTab />}
       {tab === 'test' && <TestTab />}
+      {tab === 'discovery' && <DiscoveryTab />}
       {tab === 'skills' && (
         <div className="max-w-5xl px-4 pt-5 pb-12 md:px-6">
           <SettingsPlaybooks openSkill={skill} />

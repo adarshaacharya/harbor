@@ -127,7 +127,11 @@ export function whatsappCards(cards: ProductCard[], text: string) {
   const withLinks = cards.every((c) => c.link)
   const button = (c: ProductCard) => c.button.slice(0, 20)
   const replyId = (c: ProductCard) => `${ORDER_REPLY}${c.productId}:${c.title}`.slice(0, 256)
-  const label = (c: ProductCard) => `*${c.title}*\n${c.price}`
+  // Name and price, then what's in stock and why it was picked, each on its own line when there is one.
+  const label = (c: ProductCard) =>
+    [`*${c.title}*`, [c.price, c.stock].filter(Boolean).join(' · '), c.why ? `_${c.why}_` : '']
+      .filter(Boolean)
+      .join('\n')
   const header = (c: ProductCard) => ({ type: 'image', image: { link: c.imageLink } })
 
   if (cards.length === 1) {

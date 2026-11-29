@@ -215,6 +215,10 @@ export type ProductCard = {
   link?: string
   /** The photo at an address the channel can fetch, when it has one. */
   imageLink?: string
+  /** What is in stock, from the catalogue, e.g. "M, L in stock" or "Only 2 left". */
+  stock?: string
+  /** Why the AI picked it for this customer, in one short line (Discovery's reason each). */
+  why?: string
 }
 
 export const PHOTO_KINDS = ['product', 'payment', 'damage', 'screenshot', 'other'] as const
@@ -5665,6 +5669,40 @@ export type ProductMustHaves = z.infer<typeof productMustHaves>
 
 /** How many products were left at each step of a search: all active, matching the words or meaning, fitting. */
 export type ProductFunnel = { active: number; matched: number; fit: number; shown: number }
+
+/** One product search as the Discovery page shows it. */
+export type DiscoverySearch = {
+  id: string
+  at: string
+  query: string
+  mustHaves: ProductMustHaves
+  funnel: ProductFunnel
+  missed: string | null
+  agentKey: string
+  /** Who searched: the chat and its customer, when the search was in one. */
+  chat: { id: string; customer: string | null; channel: string | null } | null
+  shown: {
+    id: string
+    name: string
+    price: number | null
+    currency: string
+    image: string | null
+    why: string | null
+  }[]
+  /** The first order in that chat after the search. */
+  order: { id: string; number: number; total: number; currency: string } | null
+}
+export type DiscoveryPage = { items: DiscoverySearch[]; next: string | null }
+export type DiscoveryStats = {
+  searches: number
+  chats: number
+  found: number
+  ordered: number
+  orderedTotal: number
+  currency: string
+}
+/** What customers wanted that nothing fit, most asked first. */
+export type DiscoveryMiss = { query: string; times: number; why: string | null; last: string }
 
 // --- From your rules: a policy document becomes an agent -------------------------------------------------------
 

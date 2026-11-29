@@ -143,8 +143,12 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
     example: '“Something for a wedding, under 5,000?”',
     topics: 'Looking for a product by occasion, style, colour or budget, and comparing products',
     steps: [
-      'Ask at most two questions (occasion, budget, colour) before suggesting.',
-      'Show two or three options that are in stock with their photos, and say in one line why each fits.',
+      'Ask at most two questions (occasion, budget, size or colour) before suggesting.',
+      'Search with the budget, size and colour as must-haves and the rest as words.',
+      'Show two or three that fit as cards, with one short reason each.',
+      'If nothing fits, say why plainly and offer the nearest; never stretch the budget.',
+      'Offer to compare two on price, material and what comes with them, from the product details only.',
+      'Offer what goes well with their pick, once.',
     ],
     toolGroups: ['products'],
     tests: [

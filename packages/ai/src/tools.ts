@@ -41,6 +41,7 @@ import {
   messages,
   noteGap,
   noteMissedSearch,
+  noteSearchReasons,
   notifyTeam,
   notifyUsers,
   OFFER_HOURS,
@@ -392,6 +393,17 @@ function priceRange(prices: number[], currency: string) {
     : `${formatMoney(low, currency)} – ${formatMoney(high, currency).replace(/^[^\d]*/, '')}`
 }
 
+/** What a card says about stock, from the catalogue: the sizes in stock, or how few are left. */
+function stockLine(product: { durationMinutes: number | null; variants: { label: string; stock: number }[] }) {
+  if (product.durationMinutes) return undefined
+  const inStock = product.variants.filter((v) => v.stock > 0)
+  const left = inStock.reduce((n, v) => n + v.stock, 0)
+  if (!inStock.length) return 'Out of stock'
+  if (left <= 2) return `Only ${left} left`
+  const named = inStock.map((v) => v.label).filter((l) => l !== 'Default')
+  return named.length ? `${named.slice(0, 4).join(', ')} in stock` : undefined
+}
+
 export const sendProductCardsTool = createTool({
   id: 'send-product-cards',
   description:
@@ -407,12 +419,20 @@ export const sendProductCardsTool = createTool({
       .min(2)
       .max(20)
       .describe('The button’s words in the customer’s language, the same on every card, e.g. "Buy" or "Order this"'),
+    reasons: z
+      .array(z.string().max(80))
+      .max(MAX_MESSAGE_IMAGES)
+      .optional()
+      .describe(
+        'One short line per product, in the same order: why it fits this customer, e.g. "Maroon silk, made for weddings"',
+      ),
   }),
   outputSchema: z.object({ ok: z.boolean(), cards: z.number(), error: z.string().optional() }),
-  execute: async ({ productIds, button }, context) => {
+  execute: async ({ productIds, button, reasons = [] }, context) => {
     const { photos: outbox, cards } = replyOutbox(context.requestContext)
     const db = getDb()
     const skipped: string[] = []
+    const why = new Map(productIds.map((id, i) => [id, reasons[i]?.trim() ?? '']))
     for (const id of new Set(productIds)) {
       const product = await getProduct(db, id)
       const photo = product?.images[0]
@@ -430,12 +450,18 @@ export const sendProductCardsTool = createTool({
           product.currency,
         ),
         button,
+        ...(stockLine(product) ? { stock: stockLine(product) } : {}),
+        ...(why.get(product.id) ? { why: why.get(product.id) } : {}),
         ...(product.pageUrl ? { link: product.pageUrl } : {}),
         // A synced store's own photo link is public; an upload is only when the app is.
         imageLink: product.storePhotoLinks[0] ?? publicLink(photo),
       }
     }
     const sent = productIds.length - skipped.length
+    // The reasons go on the chat's latest search too, for the Product finder's page.
+    const conversationId = context.requestContext?.get('conversationId')
+    if (typeof conversationId === 'string' && !isTest(context))
+      await noteSearchReasons(db, conversationId, Object.fromEntries([...why].filter(([, w]) => w)))
     return {
       ok: sent > 0,
       cards: sent,

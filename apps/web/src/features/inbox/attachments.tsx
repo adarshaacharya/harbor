@@ -67,7 +67,7 @@ export function MessageAttachments({ attachments, align }: { attachments: Attach
   )
 }
 
-/** Product cards the AI sent: photo, name, price and the button the customer saw. */
+/** Product cards the AI sent: photo, name, price, what's in stock, why it picked it, and the button the customer saw. */
 function ProductCards({ cards }: { cards: Attachment[] }) {
   return (
     <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
@@ -77,7 +77,12 @@ function ProductCards({ cards }: { cards: Attachment[] }) {
             <img src={url} alt="" loading="lazy" className="aspect-square w-full bg-muted object-cover" />
             <div className="flex flex-col gap-0.5 px-3 pt-2 pb-1">
               <span className="line-clamp-2 text-sm font-medium">{card.title}</span>
-              <span className="text-xs text-muted-foreground">{card.price}</span>
+              <span className="text-xs text-muted-foreground">
+                {[card.price, card.stock].filter(Boolean).join(' · ')}
+              </span>
+              {card.why && (
+                <span className="mt-1 rounded-md bg-muted px-1.5 py-1 text-xs text-foreground">{card.why}</span>
+              )}
             </div>
             {card.link ? (
               <a

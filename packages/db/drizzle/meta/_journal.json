@@ -1716,6 +1716,13 @@
       "when": 1795977415083,
       "tag": "0244_quick_justin_hammer",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1795978151585,
+      "tag": "0245_powerful_captain_marvel",
+      "breakpoints": true
     }
   ]
 }

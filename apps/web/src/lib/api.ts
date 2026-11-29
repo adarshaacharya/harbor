@@ -88,6 +88,9 @@ import type {
   conversationHandlerBody,
   DiscountCode,
   DiscountCodeBody,
+  DiscoveryMiss,
+  DiscoveryPage,
+  DiscoveryStats,
   ExpenseBody,
   FulfillOrderBody,
   GiveawayDraw,
@@ -1656,6 +1659,27 @@ export const importProducts = (body: ImportProductsBody) =>
 
 /** The Agents page: each agent's status, last 7 days and cost this month. */
 /** Starts a draft agent for the Agent Architect to build. */
+/** Discovery: the AI's product searches, newest first, with what each showed and the order that followed. */
+export const discoverySearchesQuery = queryOptions({
+  queryKey: ['discovery', 'searches'],
+  queryFn: () => request<DiscoveryPage>('/discovery/searches'),
+})
+export const discoveryStatsQuery = queryOptions({
+  queryKey: ['discovery', 'stats'],
+  queryFn: () => request<DiscoveryStats>('/discovery/stats'),
+})
+export const discoveryMissesQuery = queryOptions({
+  queryKey: ['discovery', 'not-found'],
+  queryFn: () => request<DiscoveryMiss[]>('/discovery/not-found'),
+})
+/** The shop's picking rules: plain lines the AI follows after a customer's must-haves. */
+export const pickingRulesQuery = queryOptions({
+  queryKey: ['discovery', 'rules'],
+  queryFn: () => request<{ rules: string[] }>('/discovery/rules'),
+})
+export const savePickingRules = (rules: string[]) =>
+  request<{ rules: string[] }>('/discovery/rules', { method: 'PUT', body: JSON.stringify({ rules }) })
+
 /** "Bring your rules": a pasted policy or a file read into an agent draft; nothing is saved. */
 export const readRules = (body: { title: string; text: string }) =>
   request<RulesReading>('/agents/rules/read', { method: 'POST', body: JSON.stringify(body) })

@@ -2968,6 +2968,8 @@ export const productSearches = pgTable(
     shownIds: uuid('shown_ids').array().notNull().default(sql`'{}'::uuid[]`),
     /** When nothing fit: the must-have that emptied it, in plain words. */
     missed: text('missed'),
+    /** Why the AI picked each product it showed, by product id, from the cards it sent. */
+    reasons: jsonb('reasons').$type<Record<string, string>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('product_searches_created_idx').on(t.shopId, t.createdAt)],

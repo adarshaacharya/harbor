@@ -1,4 +1,12 @@
-import { type ProductFunnel, type ProductMustHaves, SALES_PACE_DAYS, variantOptions } from '@omni/shared'
+import {
+  type DiscoveryMiss,
+  type DiscoveryPage,
+  type DiscoveryStats,
+  type ProductFunnel,
+  type ProductMustHaves,
+  SALES_PACE_DAYS,
+  variantOptions,
+} from '@omni/shared'
 import { inArray, sql } from 'drizzle-orm'
 import { fuseRanked, MIN_SIMILARITY, type QueryVector, vectorLiteral } from './ai.ts'
 import { type CatalogProduct, productsWithVariants } from './catalog.ts'
@@ -236,4 +244,138 @@ export async function recordProductSearch(
     shownIds: values.found.products.map((p) => p.id),
     missed: values.found.missed,
   })
+}
+
+/**
+ * Keeps why the AI picked each product it showed as cards, on the chat's latest search: the Product finder's page
+ * shows them next to what was shown.
+ */
+export async function noteSearchReasons(db: Db, conversationId: string, reasons: Record<string, string>) {
+  if (!Object.keys(reasons).length) return
+  await db.execute(sql`
+    update product_searches set reasons = reasons || ${JSON.stringify(reasons)}::jsonb
+    where id = (select id from product_searches where conversation_id = ${conversationId}
+      and created_at > now() - interval '30 minutes' order by created_at desc limit 1)`)
+}
+
+/** The shop's product searches, newest first, each with its chat, what it showed and the order that followed. */
+export async function listProductSearches(
+  db: Db,
+  opts: { before?: string; limit?: number } = {},
+): Promise<DiscoveryPage> {
+  const limit = opts.limit ?? 30
+  const { rows } = await db.execute<{
+    id: string
+    at: string
+    query: string
+    must_haves: ProductMustHaves
+    funnel: ProductFunnel
+    missed: string | null
+    agent_key: string
+    shown_ids: string[]
+    reasons: Record<string, string>
+    conversation_id: string | null
+    customer: string | null
+    channel: string | null
+    order_id: string | null
+    order_number: number | null
+    order_total: number | null
+    order_currency: string | null
+  }>(sql`
+    select s.id, s.created_at as at, s.query, s.must_haves, s.funnel, s.missed, s.agent_key, s.shown_ids, s.reasons,
+      s.conversation_id, ct.name as customer, i.channel,
+      o.id as order_id, o.number as order_number, o.total::float as order_total, o.currency as order_currency
+    from product_searches s
+    left join conversations c on c.id = s.conversation_id
+    left join contacts ct on ct.id = c.contact_id
+    left join inboxes i on i.id = c.inbox_id
+    left join lateral (
+      select id, number, total, currency from orders
+      where conversation_id = s.conversation_id and created_at >= s.created_at and status <> 'cancelled'
+      order by created_at limit 1
+    ) o on s.conversation_id is not null
+    where ${opts.before ? sql`s.created_at < ${opts.before}` : sql`true`}
+    order by s.created_at desc
+    limit ${limit + 1}`)
+  const page = rows.slice(0, limit)
+  const ids = [...new Set(page.flatMap((r) => r.shown_ids))]
+  const shown = ids.length ? await productsWithVariants(db, ids) : []
+  return {
+    items: page.map((r) => ({
+      id: r.id,
+      at: new Date(r.at).toISOString(),
+      query: r.query,
+      mustHaves: r.must_haves,
+      funnel: r.funnel,
+      missed: r.missed,
+      agentKey: r.agent_key,
+      chat: r.conversation_id ? { id: r.conversation_id, customer: r.customer, channel: r.channel } : null,
+      shown: r.shown_ids.flatMap((id) => {
+        const p = shown.find((x) => x.id === id)
+        if (!p) return []
+        const prices = p.variants.map((v) => v.price)
+        return [
+          {
+            id,
+            name: p.name,
+            price: prices.length ? Math.min(...prices) : null,
+            currency: p.currency,
+            image: p.images[0] ?? null,
+            why: r.reasons[id] ?? null,
+          },
+        ]
+      }),
+      order:
+        r.order_id && r.order_number !== null
+          ? { id: r.order_id, number: r.order_number, total: r.order_total ?? 0, currency: r.order_currency ?? '' }
+          : null,
+    })),
+    next: rows.length > limit ? (page.at(-1)?.at ? new Date(page.at(-1)?.at ?? '').toISOString() : null) : null,
+  }
+}
+
+/** The last 7 days of product searches: how many, how many found a fit, and the orders that followed. */
+export async function discoveryStats(db: Db): Promise<DiscoveryStats> {
+  const { rows } = await db.execute<{
+    searches: number
+    chats: number
+    found: number
+    ordered: number
+    total: number
+    currency: string | null
+  }>(sql`
+    with s as (select * from product_searches where created_at > now() - interval '7 days'),
+    o as (
+      select distinct on (o.id) o.id, o.total, o.currency from s
+      join orders o on o.conversation_id = s.conversation_id and o.created_at >= s.created_at and o.status <> 'cancelled'
+    )
+    select (select count(*) from s)::int as searches,
+      (select count(distinct conversation_id) from s)::int as chats,
+      (select count(*) from s where (funnel->>'shown')::int > 0)::int as found,
+      (select count(*) from o)::int as ordered,
+      (select coalesce(sum(total), 0) from o)::float as total,
+      (select currency from o limit 1) as currency`)
+  const r = rows[0]
+  const { rows: shop } = await db.execute<{ currency: string }>(sql`select currency from workspace_settings limit 1`)
+  return {
+    searches: r?.searches ?? 0,
+    chats: r?.chats ?? 0,
+    found: r?.found ?? 0,
+    ordered: r?.ordered ?? 0,
+    orderedTotal: r?.total ?? 0,
+    currency: r?.currency ?? shop[0]?.currency ?? '',
+  }
+}
+
+/** What customers wanted in the last 30 days that nothing fit, most asked first. */
+export async function discoveryMisses(db: Db): Promise<DiscoveryMiss[]> {
+  const { rows } = await db.execute<{ query: string; times: number; why: string | null; last: string }>(sql`
+    select lower(query) as query, count(*)::int as times, (array_agg(missed order by created_at desc))[1] as why,
+      max(created_at) as last
+    from product_searches
+    where created_at > now() - interval '30 days' and (funnel->>'shown')::int = 0
+    group by lower(query)
+    order by times desc, last desc
+    limit 50`)
+  return rows.map((r) => ({ ...r, last: new Date(r.last).toISOString() }))
 }
