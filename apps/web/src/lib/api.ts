@@ -1,4 +1,6 @@
 import type {
+  Ability,
+  AbilitySwitched,
   ActionTemplate,
   AddTeammateBody,
   AgentActivityPage,
@@ -2195,6 +2197,15 @@ export const correctReply = (messageId: string, text: string) =>
   })
 
 /** The Library: ready-made agents, skills and routines, with what the shop has added and still needs. */
+/** What the shop assistant can do (Library agents and skills, and the owner's own), with whether each is on. */
+export const abilitiesQuery = queryOptions({
+  queryKey: ['abilities'],
+  queryFn: () => request<Ability[]>('/abilities'),
+})
+/** Switches an ability on (its tests may run first, and it stays off unless they pass) or off. */
+export const switchAbility = (key: string, on: boolean) =>
+  request<AbilitySwitched>(`/abilities/${encodeURIComponent(key)}`, { method: 'POST', body: JSON.stringify({ on }) })
+
 export const libraryQuery = queryOptions({
   queryKey: ['library'],
   queryFn: () => request<LibraryItem[]>('/library'),

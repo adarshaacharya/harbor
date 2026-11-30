@@ -249,7 +249,7 @@ export function PauseButton({ paused }: { paused: boolean }) {
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Pause the sales agent?</AlertDialogTitle>
+            <AlertDialogTitle>Pause the shop assistant?</AlertDialogTitle>
             <AlertDialogDescription>
               It stops replying on every channel; new messages wait for your team. Resume any time.
             </AlertDialogDescription>

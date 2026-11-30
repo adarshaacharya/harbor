@@ -111,7 +111,7 @@ function Step({ step }: { step: AiRunStep }) {
 function Source({ source, tools }: { source: ReplySource; tools: AiRunStep[] }) {
   const used = tools.flatMap((t) => (t.kind === 'tool' && t.tool !== 'skill' ? [t] : []))
   const rows: { k: string; v: ReactNode; depth: number; aside?: string }[] = [
-    { k: 'Agent', v: source.agent ?? 'Sales agent', depth: 0 },
+    { k: 'Agent', v: source.agent ?? 'Shop assistant', depth: 0 },
     ...source.skills.map((s) => ({ k: 'Skill', v: `${s.name} · v${s.version}`, depth: 1 })),
     ...source.steps.map((step) => ({ k: 'Step', v: `“${step}”`, depth: 2 })),
     ...used.map((t) => ({ k: 'Tool', v: t.label, depth: 2, aside: seconds(t.ms) })),

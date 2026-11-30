@@ -535,7 +535,7 @@ export function Composer({
                 ? 'Your team and the AI see this note. The customer never does.'
                 : 'Only your team sees notes. The customer and the AI never do.'
               : aiOn
-                ? 'The sales agent keeps replying until you hand the chat to someone.'
+                ? 'The shop assistant keeps replying until you hand the chat to someone.'
                 : 'Enter to send · Shift+Enter for a new line'}
           </span>
           <Button

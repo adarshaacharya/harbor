@@ -29,7 +29,7 @@ test('a held action shows its risk and deadline, and Approve can allow it for 30
   await page.screenshot({ path: test.info().outputPath('card.png') })
 
   await card.getByRole('button', { name: 'Approve for longer' }).click()
-  await page.getByRole('menuitem', { name: /Always for Sales agent/ }).hover()
+  await page.getByRole('menuitem', { name: /Always for Shop assistant/ }).hover()
   await page.getByRole('menuitem', { name: '30 days' }).click()
   await expect(page.getByText('It won’t ask for 30 days.')).toBeVisible()
   expect(sent).toEqual({ allow: { scope: 'agent', days: 30 } })

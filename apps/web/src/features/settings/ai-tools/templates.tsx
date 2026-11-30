@@ -26,7 +26,7 @@ import { ToolRow } from '.'
 
 type Template = ActionTemplate & { fits: boolean; added: boolean }
 
-const AGENT_NAME = { sales: 'Sales agent', assistant: 'Operations agent' } as const
+const AGENT_NAME = { sales: 'Shop assistant', assistant: 'Operations agent' } as const
 
 /** Each provider's logo, by template key (from Simple Icons, or the provider's own site). */
 export const LOGOS: Record<string, string> = {

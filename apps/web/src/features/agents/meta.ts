@@ -3,7 +3,7 @@ import type { BuiltInAgentId } from '@omni/shared'
 /** What each built-in agent is called and does, until its row loads. */
 export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; when: string; initial: string }> = {
   sales: {
-    name: 'Sales agent',
+    name: 'Shop assistant',
     job: 'Talks to your customers, answers, bargains and takes orders.',
     when: 'A customer writes',
     initial: 'S',

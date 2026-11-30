@@ -6094,6 +6094,44 @@ export type LibraryItem = {
   added: { id: string } | null
 }
 
+/**
+ * One thing the shop assistant can do, as the Agents page shows it (Manifest's agent grid): a Library entry or one the
+ * owner made, whether it runs as a skill of the assistant or as its own agent (the owner never needs to know which).
+ */
+export type Ability = {
+  /** `library:<key>`, `skill:<id>` or `agent:<key>`. */
+  key: string
+  kind: 'agent' | 'skill'
+  name: string
+  does: string
+  /** Library section, or `own` for one the owner made. */
+  section: LibrarySection | 'own'
+  icon: AgentIcon
+  /** Its page once it's in the shop: the skill's id or the agent's key. */
+  ref: string | null
+  on: boolean
+  /** An agent that's off: the customers it answers while it's tried first. */
+  trying: number
+  /** What the shop must set up first; empty when nothing. */
+  needs: { label: string; link: string }[]
+  /** Chats it was used in, last 7 days; null when it isn't in the shop. */
+  chats: number | null
+  /** Of the chats checked in the last 30 days, how many were right; null when none were checked. */
+  right: { checked: number; right: number } | null
+  tests: { passed: number; total: number }
+  /** For the example chat: a customer message, what it did (one grey line), its reply. */
+  example: string | null
+  did: string | null
+  reply: string | null
+  steps: string[]
+  uses: { label: string; changes: boolean }[]
+}
+
+/** Turning an ability on or off. On may run its tests first, and stays off unless they pass. */
+export const switchAbilityBody = z.object({ on: z.boolean() })
+/** When it stays off: why, in plain words, and the tests' result. */
+export type AbilitySwitched = { on: boolean; ref: string | null; error?: string }
+
 /** What adding an entry made: the agent's key, the skill's or the routine's id, and the tests it brought. */
 export type LibraryAdded = { kind: LibraryKind; id: string; tests: number }
 

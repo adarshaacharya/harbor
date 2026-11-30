@@ -16,7 +16,7 @@ import {
 import { useAbility } from '@/hooks/use-ability'
 import { agentsQuery } from '@/lib/api'
 
-/** The agent's name as the team page shows it ("Sales agent"), for "Always for …". */
+/** The agent’s name as the team page shows it ("Shop assistant"), for "Always for …". */
 function useAgentName(key: string | undefined) {
   const { data: agents = [] } = useQuery({ ...agentsQuery, enabled: Boolean(key) })
   if (!key) return null

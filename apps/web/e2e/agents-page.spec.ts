@@ -15,7 +15,7 @@ test('the agents page shows how the AI is doing and each agent with its icon', a
   await expect(page.getByRole('heading', { name: 'Works for you' })).toBeVisible()
 
   // Each agent wears a line icon, not a coloured letter.
-  const sales = page.getByRole('link', { name: /Sales agent/ })
+  const sales = page.getByRole('link', { name: /Shop assistant/ })
   await expect(sales.locator('svg').first()).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('agents-wide.png') })
 

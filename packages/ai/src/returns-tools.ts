@@ -146,7 +146,7 @@ export const startReturnTool = createTool({
         'returns',
       ).catch(() => false)
       if (agrees) {
-        await acceptReturn(db, null, row.id, { name: 'Sales agent' })
+        await acceptReturn(db, null, row.id, { name: 'Shop assistant' })
         return {
           ok: true,
           status: 'accepted',

@@ -18,9 +18,9 @@ export type AgentRow = typeof agents.$inferSelect
 /** The built-in agents, made for a shop the first time its agents are read. */
 const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'icon' | 'job' | 'kind'>> = {
   sales: {
-    name: 'Sales agent',
+    name: 'Shop assistant',
     icon: 'message-circle',
-    job: 'Talks to your customers, answers, bargains and takes orders.',
+    job: 'The one AI your customers talk to: answers, sells, takes orders and helps after the sale.',
     kind: 'customer',
   },
   assistant: {

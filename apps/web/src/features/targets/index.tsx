@@ -172,7 +172,7 @@ const STEP_ASK: Record<TargetStep['kind'], string> = {
   post: 'Draft a post',
   code: 'Make a discount code',
   routine: 'Set up a routine',
-  rule: 'Add a rule for the sales agent',
+  rule: 'Add a rule for the shop assistant',
 }
 
 /** The message a step opens the assistant with; the owner reads it and sends it. */

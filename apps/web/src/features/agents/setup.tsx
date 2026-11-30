@@ -142,7 +142,7 @@ export function SetupChoices({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <Section title="Sales agent">
+      <Section title="Shop assistant">
         <Row
           checked={choice.tone}
           onChange={(tone) => onChange({ ...choice, tone })}

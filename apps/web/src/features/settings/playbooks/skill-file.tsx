@@ -227,7 +227,7 @@ function CheckSkillFile({ read, onClose }: { read: SkillFileRead | null; onClose
               </Part>
             )}
             <FlagList flags={flags} checking={checked.isPending} />
-            <TestList tests={skill.tests} none="None. Your Sales agent’s tests run with it instead." />
+            <TestList tests={skill.tests} none="None. Your shop assistant’s tests run with it instead." />
             {read.leftOut.length > 0 && <p className="text-muted-foreground">Left out: {read.leftOut.join(' · ')}.</p>}
           </div>
         )}

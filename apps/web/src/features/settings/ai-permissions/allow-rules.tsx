@@ -33,7 +33,7 @@ const ACTION: Record<string, string> = {
 
 const what = (r: AllowRule) => ACTION[r.action] ?? r.action.replaceAll('-', ' ')
 const where = (r: AllowRule) =>
-  r.scope === 'chat' ? 'In one Ask chat' : r.scopeId === 'sales' ? 'Sales agent' : `Agent: ${r.scopeId}`
+  r.scope === 'chat' ? 'In one Ask chat' : r.scopeId === 'sales' ? 'Shop assistant' : `Agent: ${r.scopeId}`
 
 /**
  * The wider yeses the owner gave from cards ("Always allow" until a date, or for one chat), so nothing goes ahead on

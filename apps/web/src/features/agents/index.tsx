@@ -9,21 +9,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsKnowledge } from '@/features/settings/knowledge'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useAbility } from '@/hooks/use-ability'
-import {
-  agentsOverviewQuery,
-  agentsQuery,
-  knowledgeQuery,
-  libraryQuery,
-  playbooksQuery,
-  testChatsQuery,
-} from '@/lib/api'
+import { agentsOverviewQuery, agentsQuery, knowledgeQuery, playbooksQuery, testChatsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { Abilities } from './abilities'
 import { useAgentFile } from './agent-file'
 import { ShopBasics } from './ai-profile'
 import { ArtifactsTab } from './artifacts/tab'
 import { DiscoveryTab } from './discovery-tab'
 import { WhatTheAiKnows } from './knows'
-import { LibraryTab } from './library'
 import type { AgentsPageTab } from './meta'
 import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
@@ -35,18 +28,18 @@ import { BuiltIn } from './wakes-on'
  * works, its last 7 days and its cost this month. Open one to change how it works.
  */
 export function AgentsPage() {
-  const { tab = 'agents', skill } = getRouteApi('/_authenticated/agents/').useSearch()
+  const { tab: asked = 'agents', skill } = getRouteApi('/_authenticated/agents/').useSearch()
+  // The Library is the abilities on the Agents tab now; old links land there.
+  const tab = asked === 'library' ? 'agents' : asked
   const { data: agents = [] } = useQuery(agentsQuery)
   const { data: playbooks = [] } = useQuery(playbooksQuery)
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
-  const { data: library = [] } = useQuery(libraryQuery)
   const { data: tests = [] } = useQuery(testChatsQuery)
   const failing = tests.filter((t) => t.last && !t.last.passed).length
   const canEdit = useAbility().can('update', 'Workspace')
   const agentFile = useAgentFile()
   const tabs: { id: AgentsPageTab; label: string; count?: number }[] = [
     { id: 'agents', label: 'Agents', count: agents.length },
-    { id: 'library', label: 'Library', count: library.length },
     { id: 'test', label: 'Test', count: failing },
     { id: 'discovery', label: 'Discovery' },
     { id: 'skills', label: 'Skills', count: playbooks.length },
@@ -91,11 +84,13 @@ export function AgentsPage() {
         <>
           <Overview agents={agents} />
           {/* An agent file dropped on the list is added too. */}
-          {canEdit ? agentFile.drop(<AgentList />) : <AgentList />}
+          <AgentList only={(a) => a.id === 'sales'} head />
+          {/* An agent file dropped on the abilities is added too. */}
+          {canEdit ? agentFile.drop(<Abilities />) : <Abilities />}
+          <AgentList only={(a) => a.kind === 'owner'} />
         </>
       )}
       {canEdit && agentFile.element}
-      {tab === 'library' && <LibraryTab />}
       {tab === 'test' && <TestTab />}
       {tab === 'discovery' && <DiscoveryTab />}
       {tab === 'skills' && (
@@ -165,23 +160,27 @@ function Meter({ value }: { value: number }) {
 
 const COLUMNS = 'md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.5fr)_80px_110px] md:gap-4'
 
-function AgentList() {
-  const { data: agents, isPending } = useQuery(agentsQuery)
-  if (isPending || !agents) return <Skeleton className="mx-4 mt-4 h-56 rounded-xl md:mx-6" />
+/** Agents as rows: `only` picks which (the shop assistant, or the team's), `head` adds the column names. */
+function AgentList({ only, head = false }: { only: (a: AgentSummary) => boolean; head?: boolean }) {
+  const { data: all, isPending } = useQuery(agentsQuery)
+  if (isPending || !all) return <Skeleton className="mx-4 mt-4 h-14 rounded-xl md:mx-6" />
+  const agents = all.filter(only)
   return (
-    <div className="pb-12">
-      <div
-        className={cn(
-          'hidden h-9 items-center border-b px-4 text-xs font-medium text-muted-foreground md:px-6',
-          COLUMNS,
-        )}
-      >
-        <span>Agent</span>
-        <span>Works on</span>
-        <span>Last 7 days</span>
-        <span className="text-end">This month</span>
-        <span>Status</span>
-      </div>
+    <div className={head ? '' : 'pt-4 pb-12'}>
+      {head && (
+        <div
+          className={cn(
+            'hidden h-9 items-center border-b px-4 text-xs font-medium text-muted-foreground md:px-6',
+            COLUMNS,
+          )}
+        >
+          <span>Agent</span>
+          <span>Works on</span>
+          <span>Last 7 days</span>
+          <span className="text-end">This month</span>
+          <span>Status</span>
+        </div>
+      )}
       {agents.map((a, i) => {
         // One heading per kind: the agents that talk to customers, then the ones that work for the team.
         const group = a.kind !== agents[i - 1]?.kind && GROUPS[a.kind]

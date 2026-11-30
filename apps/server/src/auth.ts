@@ -1,6 +1,7 @@
 import { cimd } from '@better-auth/cimd'
 import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { mcp } from '@better-auth/mcp'
+import { addFromLibrary } from '@omni/ai'
 import { addStarterAgents, eq, getDb, inShop, schema, workspaceSettings } from '@omni/db'
 import { emailConfigured, env } from '@omni/env'
 import { log } from '@omni/log'
@@ -233,6 +234,8 @@ export const auth = betterAuth({
             await db.insert(workspaceSettings).values({ name: shop.name }).onConflictDoNothing()
             // Marketing, Stock and Money agents, ready for the operations agent to hand work to.
             await addStarterAgents(db)
+            // The one ability every shop needs from day one: knowing when to call a person.
+            await addFromLibrary('call-a-person', '').catch((err) => log.warn('[shops] starter skill', err))
           })
         },
       },

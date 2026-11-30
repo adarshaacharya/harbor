@@ -179,7 +179,7 @@ export function AssistantSheet() {
   return (
     <Sheet open={Boolean(chatId)} onOpenChange={(open) => !open && panel.close()}>
       <SheetContent showCloseButton={false} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetTitle className="sr-only">Shop assistant</SheetTitle>
+        <SheetTitle className="sr-only">Ask</SheetTitle>
         <SheetDescription className="sr-only">Ask about your shop, or tell it what to change.</SheetDescription>
         {/* Each chat mounts fresh with its own saved messages (and picks up a reply still being written). */}
         {chatId && (
@@ -321,7 +321,7 @@ function ChatView({
   // On the page a saved chat goes by its own name, like a document; the panel says who you're talking to.
   const { data: chats = [] } = useQuery(assistantChatsQuery)
   const named = page ? chats.find((c) => c.id === id)?.title : undefined
-  const title = named ?? (agent === 'assistant' ? 'Shop assistant' : nameOf(agent))
+  const title = named ?? nameOf(agent)
 
   /** The reply ended: the saved chat has the added messages where the assistant read them. */
   async function showWithAdded() {
