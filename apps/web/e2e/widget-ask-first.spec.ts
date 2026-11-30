@@ -17,10 +17,12 @@ test('the website chat asks name and phone or email first, then sends them with 
         json: { name: 'Test shop', greeting: 'Hi!', color: '#D4441F', suggestions: [], askFirst: true },
       })
     if (url.endsWith('/session')) return route.fulfill({ json: { token: 'visitor.sig' } })
-    if (route.request().method() === 'POST') {
+    // Messages only: the widget also counts the page it's on (/visit).
+    if (route.request().method() === 'POST' && url.endsWith('/messages')) {
       sent.push(route.request().postDataJSON())
       return route.fulfill({ status: 202, json: { ok: true } })
     }
+    if (route.request().method() === 'POST') return route.fulfill({ json: { ok: true } })
     return route.fulfill({ json: [] })
   })
   await page.route(`${api}/e2e-ask`, (route) =>
