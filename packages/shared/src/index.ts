@@ -5956,6 +5956,7 @@ export const LIBRARY_NEEDS = {
   courier: { label: 'A courier connected', link: '/settings/connectors' },
   payment: { label: 'A way to get paid', link: '/settings/payments' },
   services: { label: 'Services to book', link: '/products' },
+  stores: { label: 'A page with your shops’ addresses', link: '/agents?tab=knowledge' },
 } as const
 export type LibraryNeed = keyof typeof LIBRARY_NEEDS
 
@@ -5977,6 +5978,9 @@ export type LibraryItem = {
   /** What it can do: for an agent, its tool groups; for a routine, whether it messages customers. */
   uses: { label: string; changes: boolean }[]
   needs: { need: LibraryNeed; label: string; link: string; met: boolean }[]
+  /** For a customer message: what the AI did (one grey line) and its reply, shown as an example chat. */
+  did: string | null
+  reply: string | null
   /** Test chats it comes with. */
   tests: number
   /** Shown for skills that are usual where the shop is, e.g. "Nepal". */

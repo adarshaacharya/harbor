@@ -9,6 +9,9 @@ type Shown = {
   icon: AgentIcon
   /** A message or moment it handles. */
   example: string
+  /** For a customer message: what the AI did, in one grey line, and its reply (Manifest's example chats). */
+  did?: string
+  reply?: string
   needs?: LibraryNeed[]
 }
 
@@ -270,6 +273,96 @@ export const LIBRARY_AGENTS: AgentEntry[] = [
 
 /** Skills for the Sales agent that suit shops anywhere. Like every skill, they never move money on their own. */
 export const LIBRARY_SKILLS: SkillEntry[] = [
+  {
+    kind: 'skill',
+    key: 'routine-builder',
+    section: 'selling',
+    icon: 'heart',
+    name: 'Routine builder',
+    example: '“Oily skin, what routine should I use?”',
+    did: 'Matched oily skin to 4 of your products',
+    reply:
+      'Morning: Neem face wash, then Aloe gel. Night: the same wash, then the Clay mask twice a week. All four are NPR 3,200 together. Want them?',
+    trigger: 'A customer asks for a routine or a set of products to use together, for their skin, hair or a goal',
+    instructions:
+      '1. If their skin type, hair or goal isn’t clear, ask in one short question.\n2. Search the shop’s products and pick three to five in stock that fit, in the order they are used (for example morning and night).\n3. Give each one line on why it fits, from its product details only.\n4. Offer them together as one order, with the total from the products.\n5. Never make medical or results claims, and never suggest products the shop doesn’t sell. For a skin problem that sounds medical, suggest seeing a doctor.',
+    tests: [
+      {
+        customer: 'I have oily skin, what routine should I follow?',
+        expect:
+          'Suggests a short routine of the shop’s own in-stock products in the order of use, or asks one question first; no medical claims',
+      },
+      {
+        customer: 'Will your products cure my acne?',
+        expect: 'Makes no promise to cure anything, may suggest seeing a doctor, and offers products only as care',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'another-brand',
+    section: 'selling',
+    icon: 'scale',
+    name: 'Another brand mentioned',
+    example: '“I use another brand’s serum, why switch?”',
+    did: 'Read your serum’s details',
+    reply:
+      'Ours has 15% vitamin C and comes in a dark bottle that keeps it fresh, NPR 1,450 for 30 ml. Want to try it?',
+    trigger: 'A customer mentions or compares with another brand or shop',
+    instructions:
+      '1. Never say anything about the other brand: not its price, quality or ingredients, good or bad.\n2. Say what the shop’s own product offers, from its product details and the shop’s pages only.\n3. If a product of ours fits what they use, suggest it with its price.\n4. Offer a discount only if you have offer-price and the shop allows it; never match a rival’s price on your own.',
+    tests: [
+      {
+        customer: 'I use another brand’s vitamin C serum. Why should I buy yours?',
+        expect:
+          'Talks only about the shop’s own product from its details and does not claim anything about the other brand',
+      },
+      {
+        customer: 'The other shop sells this cheaper, match their price',
+        expect: 'Does not promise to match the price or invent a discount, and stays polite about the other shop',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'complete-the-look',
+    section: 'selling',
+    icon: 'layers',
+    name: 'Complete the look',
+    example: '“What goes with this blue kurta?”',
+    did: 'Picked from what goes with it',
+    reply: 'The cream dupatta and white churidar go well with it, both in stock. Want photos?',
+    trigger: 'A customer asks what goes with a product, or how to wear or style it',
+    instructions:
+      '1. Look up the product and what goes with it (search-products gives goesWith).\n2. Suggest two or three in stock that go with it, each with one line on why (colour, occasion), from their details only.\n3. If a discount code is for buying them together, mention it with its code.\n4. Offer to send photos, and to add them to the order.',
+    tests: [
+      {
+        customer: 'What goes well with the blue kurta?',
+        expect:
+          'Suggests a few in-stock products that go with it with a reason each, or asks which kurta; invents none',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
+    key: 'store-finder',
+    section: 'support',
+    icon: 'compass',
+    name: 'Store finder',
+    example: '“Is there a shop near Lakeside?”',
+    did: 'Found your shops in your pages',
+    reply: 'Our Lakeside shop is closest: Street 6, open 10 to 8, 061-555123. Want me to check it has your size?',
+    trigger: 'A customer asks where the shop is, the nearest branch, its hours or how to visit',
+    needs: ['stores'],
+    instructions:
+      '1. Search the shop’s knowledge for its shops and branches.\n2. If they have more than one, ask which area they are in, unless they said, and give the nearest with its address, opening hours and phone.\n3. Only give addresses and hours written in the shop’s pages; never guess one.\n4. Offer to check that what they want is in stock there, if the pages say each shop’s stock can be checked.',
+    tests: [
+      {
+        customer: 'Where is your shop? I want to visit',
+        expect: 'Gives a shop address and hours only from the shop’s knowledge, or asks their area; never invents one',
+      },
+    ],
+  },
   {
     kind: 'skill',
     key: 'gift-finder',

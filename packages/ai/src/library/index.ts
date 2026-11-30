@@ -48,7 +48,10 @@ const stepsOf = (text: string) =>
     .map((line) => line.replace(/^\s*(\d+[.)]|-)\s*/, '').trim())
     .filter(Boolean)
 
-/** Which needs the shop meets now: a channel connected, a courier, a way to get paid, a service to book. */
+/**
+ * Which needs the shop meets now: a channel connected, a courier, a way to get paid, a service to book, a page
+ * about its shops (its title names stores, branches or outlets).
+ */
 async function needsMet(): Promise<Record<LibraryNeed, boolean>> {
   const { rows } = await getDb().execute<Record<LibraryNeed, boolean>>(sql`select
     exists (select 1 from inboxes where channel = 'whatsapp' and config->>'disconnectedAt' is null) as whatsapp,
@@ -56,8 +59,11 @@ async function needsMet(): Promise<Record<LibraryNeed, boolean>> {
     exists (select 1 from courier_accounts where enabled) as courier,
     exists (select 1 from payment_methods where enabled)
       or exists (select 1 from payment_providers where enabled) as payment,
-    exists (select 1 from products where duration_minutes is not null and active) as services`)
-  return rows[0] ?? { whatsapp: false, instagram: false, courier: false, payment: false, services: false }
+    exists (select 1 from products where duration_minutes is not null and active) as services,
+    exists (select 1 from knowledge_sources where title ~* '(store|shop|branch|outlet|location|showroom)s?\\M') as stores`)
+  return (
+    rows[0] ?? { whatsapp: false, instagram: false, courier: false, payment: false, services: false, stores: false }
+  )
 }
 
 const needsOf = (list: LibraryNeed[] | undefined, met: Record<LibraryNeed, boolean>) =>
@@ -100,6 +106,8 @@ export async function listLibrary(): Promise<LibraryItem[]> {
     name: a.name,
     does: a.job,
     example: a.example,
+    did: a.did ?? null,
+    reply: a.reply ?? null,
     steps: a.steps,
     handOver: a.handOver ?? [],
     uses: CUSTOMER_TOOL_GROUPS.filter((g) => a.toolGroups.includes(g.id)).map((g) => ({
@@ -119,6 +127,8 @@ export async function listLibrary(): Promise<LibraryItem[]> {
     name: s.name,
     does: s.trigger,
     example: s.example,
+    did: s.did ?? null,
+    reply: s.reply ?? null,
     steps: stepsOf(s.instructions),
     handOver: [],
     uses: [],
@@ -139,6 +149,8 @@ export async function listLibrary(): Promise<LibraryItem[]> {
         name: template.name,
         does: r.does,
         example: r.example,
+        did: null,
+        reply: null,
         steps: stepsOf(template.instructions),
         handOver: [],
         uses: [

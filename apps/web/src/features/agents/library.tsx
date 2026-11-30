@@ -242,6 +242,19 @@ function LibrarySheet({ item, onClose }: { item: LibraryItem; onClose: () => voi
       </SheetHeader>
 
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-5">
+        {item.did && item.reply && (
+          <Part title="For example">
+            <div className="flex flex-col gap-1.5 rounded-[10px] border p-3">
+              <span className="max-w-[85%] self-end rounded-2xl rounded-br-sm bg-foreground px-3 py-1.5 text-background">
+                {item.example.replace(/^“|”$/g, '')}
+              </span>
+              <span className="ps-1 font-mono text-[11px] text-faint-foreground">{item.did}</span>
+              <span className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3 py-1.5 text-foreground">
+                {item.reply}
+              </span>
+            </div>
+          </Part>
+        )}
         <Part title="What it does">
           <ol className="flex flex-col gap-2">
             {item.steps.map((step, i) => (
