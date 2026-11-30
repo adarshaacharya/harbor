@@ -1,5 +1,5 @@
 import { and, artifactRuns, desc, eq, getDb } from '@omni/db'
-import type { ArtifactCard } from '@omni/shared'
+import type { ArtifactCard, ArtifactCompare } from '@omni/shared'
 import { ArtifactProblem, answerArtifact } from './engine.ts'
 
 /**
@@ -25,8 +25,10 @@ function parseReply(replyId: string | undefined) {
  * the waiting step's, with reply ids.
  */
 export function artifactStepMessage(card: ArtifactCard, intro = '') {
-  const lastAnswer = card.steps.findLastIndex((s) => s.done && (s.kind === 'ask' || s.kind === 'input'))
-  const since = card.steps.slice(lastAnswer + 1).filter((s) => s.done)
+  const lastAnswer = card.steps.findLastIndex(
+    (s) => s.done && (s.kind === 'ask' || s.kind === 'input' || s.kind === 'compare'),
+  )
+  const since = card.steps.slice(lastAnswer + 1).filter((s) => s.done && s.text)
   const waiting = card.steps.find((s) => !s.done)
   const lines = [
     intro,
@@ -36,15 +38,28 @@ export function artifactStepMessage(card: ArtifactCard, intro = '') {
         ? `*${card.title}*`
         : '',
     ...since.map((s) => `${s.text}${s.kind !== 'show' && s.ok !== false ? ' ✓' : ''}${s.link ? `\n${s.link}` : ''}`),
-    waiting?.text ?? '',
+    waiting?.compare ? compareAsText(waiting.compare) : (waiting?.text ?? ''),
     card.status === 'done' && card.done ? `${card.done} ✓` : '',
   ].filter(Boolean)
   const choices =
-    waiting?.kind === 'ask' && waiting.choices?.length
+    (waiting?.kind === 'ask' || waiting?.kind === 'compare') && waiting.choices?.length
       ? waiting.choices.map((c) => ({ id: artifactReplyId(card.runId, c.id), label: c.label }))
       : null
   return { text: lines.join('\n'), choices, waiting }
 }
+
+/** Products side by side, written out for a chat: a short block each, its rows on one line. */
+const compareAsText = (compare: ArtifactCompare) =>
+  compare.products
+    .map(
+      (p) =>
+        `*${p.name}*\n${compare.rows
+          .map((row, i) => [row, p.cells[i]] as const)
+          .filter(([, cell]) => cell && cell !== '–')
+          .map(([row, cell]) => `${row}: ${cell}`)
+          .join(' · ')}`,
+    )
+    .join('\n\n')
 
 /** The choices written out, for channels with no buttons (email): the customer replies with one. */
 export const choicesAsText = (choices: { label: string }[]) =>
@@ -74,13 +89,13 @@ export async function answerFromChat(input: { conversationId: string; replyId?: 
         )
         .orderBy(desc(artifactRuns.startedAt))
         .limit(1)
-  if (!run || run.status !== 'open') return null
+  if (run?.status !== 'open') return null
   const waiting = run.steps.find((s) => !s.done)
   if (!waiting) return null
   const typed = input.text.trim()
   const answer = tapped
     ? tapped.choiceId
-    : waiting.kind === 'ask'
+    : waiting.kind === 'ask' || waiting.kind === 'compare'
       ? waiting.choices?.find((c) => c.label.toLowerCase() === typed.toLowerCase())?.id
       : waiting.kind === 'input' && typed
         ? typed

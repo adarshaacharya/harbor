@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core/tools'
 import { and, artifactRuns, artifacts, desc, eq, getDb, gt, isNotNull } from '@omni/db'
 import type { ArtifactChannel, ArtifactDefinition, Channel } from '@omni/shared'
-import { artifactNeedsOrder } from '@omni/shared'
+import { artifactNeedsOrder, artifactNeedsProducts, MAX_COMPARE_PRODUCTS } from '@omni/shared'
 import { z } from 'zod'
 import { ArtifactProblem, startArtifact } from './engine.ts'
 
@@ -32,10 +32,10 @@ export async function artifactsPrompt(channel: Channel | undefined) {
   const list = await openableArtifacts(channel)
   if (!list.length) return ''
   return [
-    'Artifacts: tap-through cards that finish a job without typing, the shop’s own way. When the customer’s message fits one, open it with open-artifact instead of asking its questions in words. For one that works on an order, find their order first and pass its number.',
+    'Artifacts: tap-through cards that finish a job without typing, the shop’s own way. When the customer’s message fits one, open it with open-artifact instead of asking its questions in words. For one that works on an order, find their order first and pass its number. For one that compares products, find them with search-products first and pass their productIds.',
     ...list.map(
       (a) =>
-        `- ${a.key}: opens for ${a.definition.opens_on}${a.definition.not_for ? `; not for ${a.definition.not_for}` : ''}${artifactNeedsOrder(a.definition) ? ' (needs the order number)' : ''}`,
+        `- ${a.key}: opens for ${a.definition.opens_on}${a.definition.not_for ? `; not for ${a.definition.not_for}` : ''}${artifactNeedsOrder(a.definition) ? ' (needs the order number)' : ''}${artifactNeedsProducts(a.definition) ? ` (needs 2 or ${MAX_COMPARE_PRODUCTS} productIds, each with a short line on what it’s good for)` : ''}`,
     ),
   ].join('\n')
 }
@@ -59,15 +59,28 @@ export async function artifactNote(conversationId: string) {
     .limit(1)
   if (!run) return ''
   const answered = run.steps
-    .filter((s) => s.done)
+    .filter((s) => s.done && s.text)
     .map((s) => `${s.text}: ${s.answer ?? (s.ok === false ? `no (${s.text})` : 'yes')}`)
     .join('; ')
+  // The catalogue ids of what they picked, so the AI can order it without searching again.
+  const ids = run.definition.steps
+    .flatMap((s) =>
+      'compare' in s && run.answers[s.id]
+        ? [`productId ${run.answers[s.id]}`]
+        : 'choices' in s && s.choices === 'picked_variants' && run.answers[s.id]
+          ? [`variantId ${run.answers[s.id]}`]
+          : [],
+    )
+    .join(', ')
+  const next = run.definition.steps.find((s) => 'do' in s && s.do === 'continue_chat' && run.answers[s.id])
   if (run.status === 'open') {
     const waiting = run.steps.find((s) => !s.done)
     return `The customer has the “${run.definition.title}” card open${waiting ? `, waiting at “${waiting.text}”` : ''}${answered ? ` (so far: ${answered})` : ''}. If they wrote instead of tapping, answer them in words; the card stays open for them.`
   }
   if (run.status === 'done') {
     const outcome = run.steps.at(-1)?.text ?? ''
+    if (next && 'do' in next)
+      return `The customer finished the “${run.definition.title}” card: ${answered}${ids ? ` (${ids})` : ''}. Carry on from there in the chat${next.note ? `: ${next.note}` : ''}. Don’t ask its questions again.`
     return `The customer finished the “${run.definition.title}” card: ${answered}. Outcome: ${outcome}. Don’t ask its questions again.`
   }
   return ''
@@ -83,14 +96,28 @@ export const openArtifactTool = createTool({
   description:
     'Open one of the shop’s artifacts (listed in your instructions) in this chat: a card the customer taps through ' +
     'to finish a job, like a return or exchange, the shop’s own way. When it works on an order, pass the order ' +
-    'number you found with check-orders or find-order. Your reply goes with the card: one short line ("You can sort ' +
-    'it right here."), never its questions or steps.',
+    'number you found with check-orders or find-order; when it compares products, pass the productIds you found ' +
+    'with search-products. Your reply goes with the card: one short line ("You can sort it right here."), never ' +
+    'its questions, steps, prices or details.',
   inputSchema: z.object({
     artifact: z.string().describe('Its key from the list in your instructions'),
     orderNumber: z.number().int().positive().optional().describe('The order it is about, when it needs one'),
+    productIds: z
+      .array(z.uuid())
+      .min(2)
+      .max(MAX_COMPARE_PRODUCTS)
+      .optional()
+      .describe('The products to compare, from search-products, when it compares them'),
+    goodFor: z
+      .array(z.string().max(60))
+      .max(MAX_COMPARE_PRODUCTS)
+      .optional()
+      .describe(
+        'One short line per product, in the same order: what it’s good for, from its description, e.g. "Weddings, evenings"',
+      ),
   }),
   outputSchema: z.object({ ok: z.boolean(), error: z.string().optional(), note: z.string().optional() }),
-  execute: async ({ artifact, orderNumber }, context) => {
+  execute: async ({ artifact, orderNumber, productIds, goodFor = [] }, context) => {
     const rc = context.requestContext
     const conversationId = rc?.get('conversationId')
     const contactId = rc?.get('contactId')
@@ -101,6 +128,8 @@ export const openArtifactTool = createTool({
     if (!found) return { ok: false, error: 'That artifact can’t open in this chat. Help them in words.' }
     if (artifactNeedsOrder(found.definition) && !orderNumber)
       return { ok: false, error: 'It needs their order number: find the order first.' }
+    if (artifactNeedsProducts(found.definition) && (productIds?.length ?? 0) < 2)
+      return { ok: false, error: 'It needs the products to compare: find them with search-products first.' }
     const db = getDb()
     const test = rc?.get('test') === true
     // One card at a time: an older one still open is closed (never by a test run, which leaves real ones alone).
@@ -121,6 +150,7 @@ export const openArtifactTool = createTool({
         conversationId,
         contactId,
         orderNumber,
+        products: productIds?.map((id, i) => ({ id, why: goodFor[i] })),
         test,
       })
       rc?.set('artifactRun', card.runId)

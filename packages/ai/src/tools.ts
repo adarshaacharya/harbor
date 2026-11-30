@@ -385,7 +385,7 @@ export const sendProductPhotosTool = createTool({
 })
 
 /** "NPR 1,800", or "NPR 1,500 – 2,000" when its sizes cost different amounts. */
-function priceRange(prices: number[], currency: string) {
+export function priceRange(prices: number[], currency: string) {
   const low = Math.min(...prices)
   const high = Math.max(...prices)
   return low === high

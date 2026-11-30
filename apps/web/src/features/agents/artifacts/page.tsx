@@ -5,7 +5,9 @@ import {
   type ArtifactStep,
   artifactDefinition,
   artifactNeedsOrder,
+  artifactNeedsProducts,
   artifactProblems,
+  MAX_COMPARE_PRODUCTS,
   stepKind,
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -21,6 +23,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ArtifactCardView } from '@/features/artifacts/card'
+import { PickProducts } from '@/features/artifacts/pick-products'
 import { useAbility } from '@/hooks/use-ability'
 import {
   answerArtifactTry,
@@ -216,6 +219,7 @@ type Act = ReturnType<typeof useArtifactAction>
 const KIND: Record<ReturnType<typeof stepKind>, { label: string; tone: string }> = {
   ask: { label: 'Tap', tone: 'bg-ai-soft text-ai' },
   input: { label: 'Type', tone: 'bg-ai-soft text-ai' },
+  compare: { label: 'Compare', tone: 'bg-ai-soft text-ai' },
   check: { label: 'Check', tone: 'bg-success/10 text-success' },
   show: { label: 'Show', tone: 'bg-muted text-muted-foreground' },
   do: { label: 'Do', tone: 'bg-success/10 text-success' },
@@ -268,9 +272,9 @@ function StepBody({ step }: { step: ArtifactStep }) {
       <>
         <span className="font-medium text-foreground">{step.ask}</span>
         <span className="flex flex-wrap gap-1.5">
-          {step.choices === 'order_items' ? (
+          {step.choices === 'order_items' || step.choices === 'picked_variants' ? (
             <span className="rounded-md px-2 py-0.5 text-xs shadow-[inset_0_0_0_1px] shadow-border">
-              Items from their order
+              {step.choices === 'order_items' ? 'Items from their order' : 'Sizes of the one they picked, in stock'}
             </span>
           ) : (
             step.choices.map((c) => (
@@ -288,6 +292,23 @@ function StepBody({ step }: { step: ArtifactStep }) {
       <span className="font-medium text-foreground">
         {step.input} <span className="font-normal text-muted-foreground">· {step.kind}</span>
       </span>
+    )
+  if ('compare' in step)
+    return (
+      <>
+        <span className="font-medium text-foreground">
+          2 or {MAX_COMPARE_PRODUCTS} products side by side
+          <span className="font-normal text-muted-foreground"> · the AI picks them for the chat</span>
+        </span>
+        <span className="flex flex-wrap gap-1.5">
+          {step.compare.map((r) => (
+            <span key={r.row} className="rounded-md px-2 py-0.5 text-xs shadow-[inset_0_0_0_1px] shadow-border">
+              {r.label}
+            </span>
+          ))}
+          <span className="rounded-md bg-primary px-2 py-0.5 text-xs text-primary-foreground">{step.pick}</span>
+        </span>
+      </>
     )
   if ('policy_check' in step)
     return (
@@ -312,7 +333,12 @@ function StepBody({ step }: { step: ArtifactStep }) {
           ? 'Cancel the order'
           : step.do === 'handover'
             ? 'Hand the chat to the team'
-            : `Add the label “${step.label}”`}
+            : step.do === 'continue_chat'
+              ? 'The AI carries on in the chat'
+              : `Add the label “${step.label}”`}
+      {step.do === 'continue_chat' && step.note && (
+        <span className="block text-xs font-normal text-muted-foreground">{step.note}</span>
+      )}
       {step.do === 'cancel_order' && (
         <span className="block text-xs font-normal text-muted-foreground">
           Only before it’s sent. A paid order, or when you haven’t let the AI change orders, goes to you.
@@ -486,15 +512,21 @@ function Opens({ definition }: { definition: ArtifactDefinition }) {
   )
 }
 
-/** Try it as a customer would, on a real order: the waiting version (or the one in use). Nothing is booked. */
+/** Try it as a customer would, on a real order (or products to compare): the waiting version (or the one in use). Nothing is booked. */
 function TryIt({ artifact, definition }: { artifact: ArtifactItem; definition: ArtifactDefinition }) {
   const needsOrder = artifactNeedsOrder(definition)
+  const needsProducts = artifactNeedsProducts(definition)
   const { data: orders = [] } = useQuery({ ...artifactOrdersQuery(artifact.id), enabled: needsOrder })
   const [order, setOrder] = useState<number | null>(null)
+  const [products, setProducts] = useState<string[]>([])
   const [card, setCard] = useState<ArtifactCard | null>(null)
   const [error, setError] = useState<string | null>(null)
   const start = useMutation({
-    mutationFn: () => tryArtifact(artifact.id, order ?? undefined),
+    mutationFn: () =>
+      tryArtifact(artifact.id, {
+        orderNumber: order ?? undefined,
+        productIds: needsProducts ? products : undefined,
+      }),
     onSuccess: (c) => {
       setCard(c)
       setError(null)
@@ -527,10 +559,11 @@ function TryIt({ artifact, definition }: { artifact: ArtifactItem; definition: A
             ))}
           </select>
         )}
+        {needsProducts && <PickProducts value={products} onChange={setProducts} />}
         <Button
           size="sm"
           variant="outline"
-          disabled={(needsOrder && !order) || start.isPending}
+          disabled={(needsOrder && !order) || (needsProducts && products.length < 2) || start.isPending}
           onClick={() => start.mutate()}
         >
           {card ? 'Start again' : 'Start'}

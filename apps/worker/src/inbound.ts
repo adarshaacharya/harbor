@@ -144,10 +144,11 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
     )
   }
   // A tap on an artifact's choices, or a reply that answers the step it's waiting on: the next step runs with no AI
-  // and goes out as the next message (the website's card updates in place). Anything else, the AI answers.
+  // and goes out as the next message (the website's card updates in place). Anything else, the AI answers, and so
+  // does a tap that finishes a card handing back to it (after a compare, say).
   if (stored && !consent && item.channel !== 'widget') {
     const card = await answerFromChat({ conversationId: stored.conversationId, replyId: item.replyId, text: item.text })
-    if (card) {
+    if (card && !card.continues) {
       await sendAiMessage(db, boss, { conversationId: stored.conversationId, text: '', artifactRunId: card.runId })
       return
     }

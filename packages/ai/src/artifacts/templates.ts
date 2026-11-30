@@ -145,4 +145,28 @@ export const ARTIFACT_TEMPLATES: Record<string, { name: string; definition: Arti
       ],
     },
   },
+  compare_products: {
+    name: 'Compare products',
+    definition: {
+      artifact: 'compare_products',
+      title: 'Compare',
+      opens_on: 'The customer can’t choose between two or three products, or asks which one is better',
+      not_for: 'Looking for products in the first place',
+      channels: ['web', 'whatsapp', 'instagram', 'messenger', 'email'],
+      steps: [
+        {
+          id: 'pick',
+          compare: [
+            { row: 'price', label: 'Price' },
+            { row: 'stock', label: 'In stock' },
+            { row: 'why', label: 'Good for' },
+            { row: 'rating', label: 'Reviews' },
+          ],
+          pick: 'Pick this',
+        },
+        { id: 'size', ask: 'Which one?', choices: 'picked_variants' },
+        { id: 'order', do: 'continue_chat', note: 'Take their order for what they picked' },
+      ],
+    },
+  },
 }

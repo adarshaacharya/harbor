@@ -1,0 +1,1 @@
+ALTER TABLE "artifact_runs" ADD COLUMN "products" jsonb;

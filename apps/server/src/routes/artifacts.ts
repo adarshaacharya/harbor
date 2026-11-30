@@ -34,6 +34,7 @@ import {
   artifactNeedsOrder,
   artifactProblems,
   createArtifactBody,
+  MAX_COMPARE_PRODUCTS,
   redraftArtifactBody,
   saveArtifactDraftBody,
 } from '@omni/shared'
@@ -264,13 +265,13 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
   app.post(
     '/:id/try',
     can('update', 'Workspace'),
-    zValidator('json', z.object({ orderNumber: z.number().int().positive().optional() })),
+    zValidator('json', z.object({ orderNumber: z.number().int().positive().optional(), productIds })),
     async (c) => {
       const row = await byId(c.req.param('id'))
       if (!row) return c.notFound()
       const definition: ArtifactDefinition | null = row.draft ?? row.definition
       if (!definition) return c.json({ error: 'Nothing to try yet' }, 400)
-      const { orderNumber } = c.req.valid('json')
+      const { orderNumber, productIds: products } = c.req.valid('json')
       const [order] = orderNumber
         ? await db
             .select({ conversationId: orders.conversationId, contactId: orders.contactId })
@@ -287,6 +288,7 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
             conversationId: order?.conversationId ?? undefined,
             contactId: order?.contactId ?? undefined,
             orderNumber,
+            products: products?.map((id) => ({ id })),
             test: true,
           }),
         )
@@ -300,11 +302,14 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
   app.post(
     '/:id/send',
     can('update', 'Conversation'),
-    zValidator('json', z.object({ conversationId: z.uuid(), orderNumber: z.number().int().positive().optional() })),
+    zValidator(
+      'json',
+      z.object({ conversationId: z.uuid(), orderNumber: z.number().int().positive().optional(), productIds }),
+    ),
     async (c) => {
       const row = await byId(c.req.param('id'))
       if (!row?.definition || !row.enabled) return c.json({ error: 'Turn it on first' }, 400)
-      const { conversationId, orderNumber } = c.req.valid('json')
+      const { conversationId, orderNumber, productIds: products } = c.req.valid('json')
       const [chat] = await db
         .select({ contactId: conversations.contactId, channel: inboxes.channel })
         .from(conversations)
@@ -321,7 +326,13 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
           .update(artifactRuns)
           .set({ status: 'left', endedAt: new Date() })
           .where(and(eq(artifactRuns.conversationId, conversationId), eq(artifactRuns.status, 'open')))
-        const card = await startArtifact({ artifactId: row.id, conversationId, contactId: chat.contactId, orderNumber })
+        const card = await startArtifact({
+          artifactId: row.id,
+          conversationId,
+          contactId: chat.contactId,
+          orderNumber,
+          products: products?.map((id) => ({ id })),
+        })
         await sendAiMessage(db, boss, {
           conversationId,
           text: '',
@@ -355,6 +366,9 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
 
   return app
 }
+
+/** The products a compare step lines up, picked by hand (trying it, or a teammate sending it). */
+const productIds = z.array(z.uuid()).max(MAX_COMPARE_PRODUCTS).optional()
 
 /** A free key for a new artifact: the AI's name, or with a number when taken. */
 async function freeKey(db: Db, base: string) {

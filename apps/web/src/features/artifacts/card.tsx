@@ -1,4 +1,4 @@
-import type { ArtifactCard, ArtifactCardStep } from '@omni/shared'
+import type { ArtifactCard, ArtifactCardStep, ArtifactCompare } from '@omni/shared'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 const KIND_LABEL: Record<ArtifactCardStep['kind'], string> = {
   ask: 'Pick',
   input: 'Type',
+  compare: 'Compare',
   check: 'Check',
   show: 'Note',
   do: 'Done',
@@ -42,16 +43,19 @@ export function ArtifactCardView({
         )}
       </header>
       <ol className="flex flex-col">
-        {card.steps.map((s, i) => (
-          <Step key={s.id} step={s} n={i + 1} onAnswer={onAnswer} busy={busy} />
-        ))}
+        {/* A step with nothing to show (handing back to the AI) leaves no line. */}
+        {card.steps
+          .filter((s) => s.text || s.kind === 'compare')
+          .map((s, i) => (
+            <Step key={s.id} step={s} n={i + 1} onAnswer={onAnswer} busy={busy} />
+          ))}
       </ol>
       {error && (
         <p role="alert" className="border-t px-3 py-2 text-destructive">
           {error}
         </p>
       )}
-      {card.status === 'done' && (
+      {card.status === 'done' && !card.continues && (
         <p className="m-3 mt-1 rounded-[9px] bg-success/10 px-2.5 py-2 font-medium text-success">
           {card.done ?? 'Done'} <Check className="inline size-3.5" />
         </p>
@@ -77,11 +81,12 @@ function Step({
     <li className="flex flex-col gap-1.5 border-t px-3 py-2.5 first:border-t-0">
       <div className="flex items-center font-mono text-[10px] tracking-[0.05em] text-muted-foreground uppercase">
         {n} · {KIND_LABEL[step.kind]}
-        {step.done && (step.kind === 'ask' || step.kind === 'input') && (
+        {step.done && (step.kind === 'ask' || step.kind === 'input' || step.kind === 'compare') && (
           <span className="ms-auto text-success">✓ Done</span>
         )}
       </div>
       {(step.kind === 'ask' || step.kind === 'input') && <span className="text-foreground">{step.text}</span>}
+      {step.compare && <CompareTable compare={step.compare} step={step} onAnswer={onAnswer} busy={busy} />}
       {step.kind === 'ask' && (
         <div className="flex flex-wrap gap-1.5">
           {step.choices?.map((c) => {
@@ -135,6 +140,73 @@ function Step({
         </a>
       )}
     </li>
+  )
+}
+
+/**
+ * Products side by side: a column each (photo, name), then each row's label across the card and its cells under
+ * it, and a button under each product. Once picked, the picked one's button stays filled and the others fade.
+ */
+function CompareTable({
+  compare,
+  step,
+  onAnswer,
+  busy,
+}: {
+  compare: ArtifactCompare
+  step: ArtifactCardStep
+  onAnswer?: (answer: string) => void
+  busy?: boolean
+}) {
+  const cols = { gridTemplateColumns: `repeat(${compare.products.length}, minmax(0, 1fr))` }
+  const photos = compare.products.some((p) => p.photo)
+  const faded = (id: string) => step.done && compare.products.find((p) => p.id === id)?.name !== step.answer
+  return (
+    <div className="grid gap-x-2.5 gap-y-1" style={cols}>
+      {compare.products.map((p) => (
+        <div key={p.id} className={cn('flex flex-col gap-1.5', faded(p.id) && 'opacity-60')}>
+          {photos &&
+            (p.photo ? (
+              <img src={p.photo} alt="" className="aspect-square w-full rounded-[8px] bg-muted object-cover" />
+            ) : (
+              <span className="aspect-square w-full rounded-[8px] bg-muted" />
+            ))}
+          <span className="line-clamp-2 text-[12px] font-medium leading-snug text-foreground">{p.name}</span>
+        </div>
+      ))}
+      {compare.rows.map((row, r) => (
+        <div key={row} className="contents">
+          <span className="col-span-full mt-1.5 font-mono text-[10px] tracking-[0.05em] text-muted-foreground uppercase">
+            {row}
+          </span>
+          {compare.products.map((p) => (
+            <span key={p.id} className={cn('text-[12px] leading-snug text-foreground', faded(p.id) && 'opacity-60')}>
+              {p.cells[r]}
+            </span>
+          ))}
+        </div>
+      ))}
+      {compare.products.map((p) => {
+        const picked = step.done && !faded(p.id)
+        return (
+          <button
+            key={p.id}
+            type="button"
+            aria-label={`${compare.pick}: ${p.name}`}
+            disabled={step.done || busy || !onAnswer}
+            onClick={() => onAnswer?.(p.id)}
+            className={cn(
+              'mt-2 rounded-full px-2 py-1 text-[12px] font-medium transition-colors',
+              picked || !step.done
+                ? 'bg-primary text-primary-foreground enabled:hover:bg-primary/90'
+                : 'text-foreground opacity-60 shadow-[inset_0_0_0_1px] shadow-border',
+            )}
+          >
+            {picked ? '✓' : compare.pick}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

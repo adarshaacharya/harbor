@@ -3104,6 +3104,8 @@ export const artifactRuns = pgTable(
     contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
     /** The order it opened for, when it works on one. */
     orderNumber: integer('order_number'),
+    /** The products it opened with, when it compares them, each with the AI's line on what it's good for. */
+    products: jsonb('products').$type<{ id: string; why?: string }[]>(),
     /** Mastra's workflow run, paused at each step that waits for the customer. */
     workflowRunId: text('workflow_run_id'),
     status: text('status').$type<'open' | 'done' | 'left'>().notNull().default('open'),

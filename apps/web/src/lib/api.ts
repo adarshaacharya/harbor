@@ -1548,11 +1548,13 @@ export const setArtifactOn = (id: string, on: boolean) =>
   request<ArtifactItem>(`/artifacts/${id}/enabled`, { method: 'POST', body: JSON.stringify({ on }) })
 export const deleteArtifact = (id: string) => request<void>(`/artifacts/${id}`, { method: 'DELETE' })
 /** Tries it as a customer would, on a real order: nothing is booked. */
-export const tryArtifact = (id: string, orderNumber?: number) =>
-  request<ArtifactCard>(`/artifacts/${id}/try`, { method: 'POST', body: JSON.stringify({ orderNumber }) })
+export const tryArtifact = (id: string, body: { orderNumber?: number; productIds?: string[] }) =>
+  request<ArtifactCard>(`/artifacts/${id}/try`, { method: 'POST', body: JSON.stringify(body) })
 /** A teammate sends an artifact's card into a chat. */
-export const sendArtifact = (id: string, body: { conversationId: string; orderNumber?: number }) =>
-  request<ArtifactCard>(`/artifacts/${id}/send`, { method: 'POST', body: JSON.stringify(body) })
+export const sendArtifact = (
+  id: string,
+  body: { conversationId: string; orderNumber?: number; productIds?: string[] },
+) => request<ArtifactCard>(`/artifacts/${id}/send`, { method: 'POST', body: JSON.stringify(body) })
 export const answerArtifactTry = (runId: string, answer: string) =>
   request<ArtifactCard>(`/artifacts/runs/${runId}/answer`, { method: 'POST', body: JSON.stringify({ answer }) })
 

@@ -9,6 +9,7 @@ import {
   eq,
   getDb,
   getPermissions,
+  getProduct,
   inShop,
   logAiActivity,
   OrderError,
@@ -20,17 +21,20 @@ import {
   type ARTIFACT_INPUTS,
   type ArtifactCard,
   type ArtifactCardStep,
+  type ArtifactCompare,
   type ArtifactDefinition,
   type ArtifactStep,
+  artifactNeedsProducts,
   artifactProblems,
   type CourierStage,
   formatMoney,
+  MAX_COMPARE_PRODUCTS,
   stepKind,
 } from '@omni/shared'
 import { z } from 'zod'
 import { getMastra } from '../index.ts'
 import { acceptReturn, askOwnerAboutReturn, ReturnProblem, returnableOrder, startReturn } from '../returns.ts'
-import { addLabel, handOver } from '../tools.ts'
+import { addLabel, handOver, priceRange } from '../tools.ts'
 
 /**
  * The artifact engine. An artifact's JSON becomes a Mastra dynamic workflow (a definition as data, no code): one step
@@ -92,8 +96,30 @@ async function orderOf(run: Run) {
   return order
 }
 
-/** The choices an ask step offers now: its own (those whose `when` fits), or the order's items still returnable. */
+/** The product the customer picked in the run's compare step. */
+async function pickedProduct(run: Run) {
+  const compare = run.definition.steps.find((s) => 'compare' in s)
+  const id = compare ? run.answers[compare.id] : undefined
+  const product = id ? await getProduct(getDb(), id) : undefined
+  if (!product?.active) throw new ArtifactProblem('Pick a product first')
+  return product
+}
+
+/**
+ * The choices an ask step offers now: its own (those whose `when` fits), the order's items still returnable, or the
+ * options of the picked product that can be ordered (in stock, or any when it takes pre-orders).
+ */
 async function choicesOf(run: Run, step: Extract<ArtifactStep, { ask: string }>) {
+  if (step.choices === 'picked_variants') {
+    const product = await pickedProduct(run)
+    const open = product.variants.filter((v) => v.stock > 0 || product.preorderDays || product.durationMinutes)
+    const prices = new Set(open.map((v) => v.price))
+    return open.map((v) => ({
+      id: v.id,
+      label: truncate(v.label, 24),
+      ...(prices.size > 1 ? { detail: formatMoney(v.price, product.currency) } : {}),
+    }))
+  }
   if (step.choices !== 'order_items')
     return step.choices.filter((c) => applies(c.when, run.answers)).map((c) => ({ id: c.id, label: c.label }))
   const order = await orderOf(run)
@@ -121,6 +147,15 @@ async function runStep(runId: string, stepId: string, answer?: string): Promise<
   if ('ask' in step) {
     const choices = await choicesOf(run, step)
     if (!choices.length) throw new ArtifactProblem('Nothing to choose from')
+    // A product with one option (one size): nothing to ask, it's that one, and the card doesn't show the question.
+    const only = step.choices === 'picked_variants' && choices.length === 1 ? choices[0] : undefined
+    if (only) {
+      await getDb()
+        .update(artifactRuns)
+        .set({ answers: { ...run.answers, [step.id]: only.id } })
+        .where(eq(artifactRuns.id, run.id))
+      return {}
+    }
     const picked = answer === undefined ? undefined : choices.find((c) => c.id === answer)
     if (answer !== undefined && !picked) throw new ArtifactProblem('That choice isn’t on the card')
     if (!picked) {
@@ -131,6 +166,24 @@ async function runStep(runId: string, stepId: string, answer?: string): Promise<
     await setCardStep(
       run,
       { id: step.id, kind, text: step.ask, choices, answer: picked.label, done: true },
+      { ...run.answers, [step.id]: picked.id },
+    )
+    return {}
+  }
+
+  if ('compare' in step) {
+    const compare = await compareOf(run, step)
+    const choices = compare.products.map((p) => ({ id: p.id, label: truncate(p.name, 24) }))
+    const wait: ArtifactCardStep = { id: step.id, kind, text: step.pick, choices, compare, done: false }
+    if (answer === undefined) {
+      await setCardStep(run, wait)
+      return { wait }
+    }
+    const picked = choices.find((c) => c.id === answer)
+    if (!picked) throw new ArtifactProblem('That product isn’t on the card')
+    await setCardStep(
+      run,
+      { ...wait, answer: compare.products.find((p) => p.id === picked.id)?.name ?? picked.label, done: true },
       { ...run.answers, [step.id]: picked.id },
     )
     return {}
@@ -178,12 +231,78 @@ async function runStep(runId: string, stepId: string, answer?: string): Promise<
     return {}
   }
 
+  // Handing back to the AI: nothing on the card; what they picked goes into the chat for the AI to answer.
+  if (step.do === 'continue_chat') {
+    await setCardStep(run, { id: step.id, kind, text: '', done: true }, { ...run.answers, [step.id]: picksOf(run) })
+    return {}
+  }
+
   // An action, through the app's own code.
   run = await loadRun(runId)
   const outcome = await act(run, step)
   await setCardStep(run, { id: step.id, kind, text: outcome.text, ok: outcome.ok, done: true })
   return {}
 }
+
+/**
+ * The products a run lines up, from the catalogue as it is now: a cell per row (its price, what's in stock, its
+ * reviews, the AI's line on what it's good for), "–" where there's nothing to say for one of them.
+ */
+async function compareOf(run: Run, step: Extract<ArtifactStep, { compare: unknown }>): Promise<ArtifactCompare> {
+  const db = getDb()
+  const products: ArtifactCompare['products'] = []
+  for (const { id, why } of run.products ?? []) {
+    const p = await getProduct(db, id)
+    if (!p?.active) continue
+    const inStock = p.variants.filter((v) => v.stock > 0)
+    const cell: Record<(typeof step.compare)[number]['row'], string> = {
+      price: p.variants.length
+        ? priceRange(
+            (inStock.length ? inStock : p.variants).map((v) => v.price),
+            p.currency,
+          )
+        : '–',
+      stock: stockCell(p),
+      rating: p.ratingCount ? `${p.rating?.toFixed(1)} ★ (${p.ratingCount})` : '–',
+      why: why?.trim() || '–',
+    }
+    products.push({
+      id: p.id,
+      name: p.name,
+      // Our own copy of its photo, which the website and the app can always load.
+      ...(p.images[0] ? { photo: p.images[0] } : {}),
+      cells: step.compare.map((r) => cell[r.row]),
+    })
+  }
+  if (products.length < 2) throw new ArtifactProblem('Two of its products are no longer for sale')
+  // A row with nothing to say for any of them (no reviews yet) is left out.
+  const kept = step.compare.flatMap((_, i) => (products.some((p) => p.cells[i] !== '–') ? [i] : []))
+  return {
+    rows: kept.map((i) => step.compare[i]?.label ?? ''),
+    products: products.map((p) => ({ ...p, cells: kept.map((i) => p.cells[i] ?? '–') })),
+    pick: step.pick,
+  }
+}
+
+/** What's in stock, short enough for a column: its sizes ("M, L"), how many options, or how few are left. */
+function stockCell(p: { durationMinutes: number | null; variants: { label: string; stock: number }[] }) {
+  if (p.durationMinutes) return '–'
+  const inStock = p.variants.filter((v) => v.stock > 0)
+  const left = inStock.reduce((n, v) => n + v.stock, 0)
+  if (!inStock.length) return 'Out of stock'
+  if (left <= 2) return `Only ${left} left`
+  const named = inStock.map((v) => v.label).filter((l) => l !== 'Default')
+  if (!named.length) return 'Yes'
+  const list = named.join(', ')
+  return list.length <= 28 ? list : `${named.length} options`
+}
+
+/** What the customer picked on the card, said for them when the AI carries on: "Maroon silk kurta · M". */
+const picksOf = (run: Run) =>
+  run.steps
+    .filter((s) => s.done && s.answer && (s.kind === 'ask' || s.kind === 'input' || s.kind === 'compare'))
+    .map((s) => s.answer)
+    .join(' · ')
 
 /** Runs a `do` step and says what happened, in the customer's words. Owner previews book nothing. */
 async function act(run: Run, step: Extract<ArtifactStep, { do: string }>): Promise<{ text: string; ok: boolean }> {
@@ -194,6 +313,7 @@ async function act(run: Run, step: Extract<ArtifactStep, { do: string }>): Promi
     return { text: 'Noted', ok: true }
   }
   if (step.do === 'cancel_order') return cancelFromArtifact(run, step.reason)
+  if (step.do === 'continue_chat') return { text: '', ok: true }
   if (step.do === 'handover') {
     if (!run.test && conversationId)
       await handOver(db, conversationId, 'ai-chose', step.note ?? `From the “${run.definition.title}” artifact`)
@@ -448,6 +568,8 @@ export async function startArtifact(input: {
   conversationId?: string
   contactId?: string
   orderNumber?: number
+  /** The products a compare step lines up, picked by the AI (or the owner trying it), each with a line on it. */
+  products?: { id: string; why?: string }[]
   test?: boolean
 }) {
   const db = getDb()
@@ -457,6 +579,7 @@ export async function startArtifact(input: {
   if (!definition) throw new ArtifactProblem('Approve it first')
   const problems = artifactProblems(definition)
   if (problems.length) throw new ArtifactProblem(problems[0]?.problem ?? 'It can’t run')
+  const products = artifactNeedsProducts(definition) ? await productsFor(input.products ?? []) : null
   const [run] = await db
     .insert(artifactRuns)
     .values({
@@ -466,6 +589,7 @@ export async function startArtifact(input: {
       conversationId: input.conversationId ?? null,
       contactId: input.contactId ?? null,
       orderNumber: input.orderNumber ?? null,
+      products,
       test: input.test ?? false,
     })
     .returning()
@@ -477,6 +601,16 @@ export async function startArtifact(input: {
   return settle(run.id, result)
 }
 
+/** The products to line up: two or three, each for sale, each once. */
+async function productsFor(list: { id: string; why?: string }[]) {
+  const unique = list.filter((p, i) => list.findIndex((q) => q.id === p.id) === i)
+  if (unique.length < 2 || unique.length > MAX_COMPARE_PRODUCTS)
+    throw new ArtifactProblem(`It needs 2 or ${MAX_COMPARE_PRODUCTS} products to compare`)
+  for (const p of unique)
+    if (!(await getProduct(getDb(), p.id))?.active) throw new ArtifactProblem('One of those products isn’t for sale')
+  return unique.map((p) => ({ id: p.id, ...(p.why?.trim() ? { why: p.why.trim().slice(0, 60) } : {}) }))
+}
+
 /** The customer's answer to the step waiting on the card (a tap's choice id, or what they typed). */
 export async function answerArtifact(runId: string, answer: string) {
   const run = await loadRun(runId)
@@ -485,7 +619,7 @@ export async function answerArtifact(runId: string, answer: string) {
   if (!waiting || !run.workflowRunId) throw new ArtifactProblem('Nothing is waiting for an answer')
   // The step checks the answer before the workflow moves on, so a wrong tap leaves the card as it was.
   const step = run.definition.steps.find((s) => s.id === waiting.id)
-  if (step && 'ask' in step && !waiting.choices?.some((c) => c.id === answer))
+  if (step && ('ask' in step || 'compare' in step) && !waiting.choices?.some((c) => c.id === answer))
     throw new ArtifactProblem('That choice isn’t on the card')
   if (step && 'input' in step) {
     const ok = inputOk[step.kind].safeParse(answer)

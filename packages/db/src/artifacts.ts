@@ -14,7 +14,14 @@ export const toArtifactCard = (run: Run): ArtifactCard => ({
   status: run.status,
   steps: run.steps,
   done: run.status === 'done' ? (run.definition.done ?? null) : null,
+  continues: run.status === 'done' ? continuesWith(run) : null,
 })
+
+/** A finished run that hands back to the AI: what the customer picked, said for them in the chat. */
+function continuesWith(run: Run) {
+  const step = run.definition.steps.find((s) => 'do' in s && s.do === 'continue_chat' && run.answers[s.id])
+  return step ? (run.answers[step.id] ?? null) : null
+}
 
 /** The cards of some runs, by run id: for messages that opened them. */
 export async function artifactCards(db: Db, runIds: (string | null)[]) {

@@ -1,4 +1,4 @@
-import { artifactNeedsOrder } from '@omni/shared'
+import { artifactNeedsOrder, artifactNeedsProducts } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -13,10 +13,12 @@ import {
 } from '@/components/ui/dialog'
 import { artifactsQuery, contactOrdersQuery, sendArtifact } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { PickProducts } from './pick-products'
 
 /**
  * A teammate sends one of the shop's artifacts into a website chat (helping with a return, say): the customer taps
- * through it there. Only the ones that are on; one that works on an order asks which of this customer's orders.
+ * through it there. Only the ones that are on; one that works on an order asks which of this customer's orders, one
+ * that compares asks which products.
  */
 export function SendArtifactDialog({
   open,
@@ -35,10 +37,17 @@ export function SendArtifactDialog({
   const ready = (data?.artifacts ?? []).filter((a) => a.enabled && a.definition?.channels.includes('web'))
   const [picked, setPicked] = useState<string | null>(null)
   const [order, setOrder] = useState<number | null>(null)
+  const [products, setProducts] = useState<string[]>([])
   const artifact = ready.find((a) => a.id === picked)
   const needsOrder = artifact?.definition ? artifactNeedsOrder(artifact.definition) : false
+  const needsProducts = artifact?.definition ? artifactNeedsProducts(artifact.definition) : false
   const send = useMutation({
-    mutationFn: () => sendArtifact(picked ?? '', { conversationId, orderNumber: order ?? undefined }),
+    mutationFn: () =>
+      sendArtifact(picked ?? '', {
+        conversationId,
+        orderNumber: order ?? undefined,
+        productIds: needsProducts ? products : undefined,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       toast.success('Card sent')
@@ -84,6 +93,7 @@ export function SendArtifactDialog({
                 ))}
               </select>
             )}
+            {needsProducts && <PickProducts value={products} onChange={setProducts} />}
           </div>
         ) : (
           <p className="text-muted-foreground">No cards are on yet. Turn one on in Agents › Artifacts.</p>
@@ -92,7 +102,10 @@ export function SendArtifactDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button disabled={!picked || (needsOrder && !order) || send.isPending} onClick={() => send.mutate()}>
+          <Button
+            disabled={!picked || (needsOrder && !order) || (needsProducts && products.length < 2) || send.isPending}
+            onClick={() => send.mutate()}
+          >
             Send
           </Button>
         </DialogFooter>

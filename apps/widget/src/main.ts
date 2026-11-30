@@ -395,12 +395,14 @@ class OmnichannelWidget extends HTMLElement {
       )
     el.append(head)
     const list = document.createElement('ol')
-    for (const step of card.steps) {
+    // A step with nothing to show (handing back to the AI) leaves no line.
+    for (const step of card.steps.filter((s) => s.text || s.compare)) {
       const row = document.createElement('li')
       row.className = `artifact-step ${step.kind}${step.done ? ' done' : ''}${step.ok === false ? ' no' : ''}`
       if (step.kind === 'ask' || step.kind === 'input')
         row.append(Object.assign(document.createElement('span'), { className: 'artifact-q', textContent: step.text }))
-      if (step.kind === 'ask') {
+      if (step.compare) row.append(this.compareTable(card, step))
+      else if (step.kind === 'ask') {
         const chips = Object.assign(document.createElement('div'), { className: 'artifact-chips' })
         for (const choice of step.choices ?? []) {
           const chip = Object.assign(document.createElement('button'), { type: 'button', textContent: choice.label })
@@ -456,7 +458,8 @@ class OmnichannelWidget extends HTMLElement {
           textContent: this.artifactError.message,
         }),
       )
-    if (card.status === 'done')
+    // Handed back to the AI: its reply carries on from the card, so no done line.
+    if (card.status === 'done' && !card.continues)
       el.append(
         Object.assign(document.createElement('p'), {
           className: 'artifact-done',
@@ -464,6 +467,54 @@ class OmnichannelWidget extends HTMLElement {
         }),
       )
     return el
+  }
+
+  /**
+   * Products side by side: a column each (photo, name), each row's label across the card with its cells under it,
+   * and a button under each product. Once picked, the others fade.
+   */
+  private compareTable(card: ArtifactCard, step: ArtifactCard['steps'][number]) {
+    const compare = step.compare
+    const grid = Object.assign(document.createElement('div'), { className: 'artifact-compare' })
+    if (!compare) return grid
+    grid.style.gridTemplateColumns = `repeat(${compare.products.length}, minmax(0, 1fr))`
+    const faded = (name: string) => (step.done && name !== step.answer ? ' faded' : '')
+    const photos = compare.products.some((p) => p.photo)
+    const photo = (path: string) => (/^https?:/.test(path) ? path : `${this.api}${path}`)
+    for (const p of compare.products) {
+      const head = Object.assign(document.createElement('div'), { className: `artifact-product${faded(p.name)}` })
+      if (photos)
+        head.append(
+          p.photo
+            ? Object.assign(document.createElement('img'), { src: photo(p.photo), alt: '', loading: 'lazy' })
+            : Object.assign(document.createElement('span'), { className: 'artifact-photo' }),
+        )
+      head.append(Object.assign(document.createElement('b'), { textContent: p.name }))
+      grid.append(head)
+    }
+    compare.rows.forEach((label, r) => {
+      grid.append(Object.assign(document.createElement('span'), { className: 'artifact-row', textContent: label }))
+      for (const p of compare.products)
+        grid.append(
+          Object.assign(document.createElement('span'), {
+            className: `artifact-cell${faded(p.name)}`,
+            textContent: p.cells[r] ?? '',
+          }),
+        )
+    })
+    for (const p of compare.products) {
+      const picked = step.done && p.name === step.answer
+      const button = Object.assign(document.createElement('button'), {
+        type: 'button',
+        textContent: picked ? '✓' : compare.pick,
+      })
+      button.className = `artifact-pick${step.done && !picked ? ' faded' : ''}`
+      button.setAttribute('aria-label', `${compare.pick}: ${p.name}`)
+      button.disabled = step.done || card.status !== 'open'
+      button.addEventListener('click', () => void this.answerArtifact(card.runId, p.id))
+      grid.append(button)
+    }
+    return grid
   }
 
   private async answerArtifact(runId: string, answer: string) {

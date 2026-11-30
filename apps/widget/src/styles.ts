@@ -178,6 +178,16 @@ header {
 .artifact-input input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--omni-border); font: inherit; }
 .artifact-input button { padding: 0 12px; border-radius: 9px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; cursor: pointer; }
 .artifact-error { margin: 0; padding: 8px 12px; border-top: 1px solid var(--omni-border); color: #c23a22; }
+.artifact-compare { display: grid; column-gap: 10px; row-gap: 3px; }
+.artifact-product { display: flex; flex-direction: column; gap: 6px; }
+.artifact-product img, .artifact-photo { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; object-fit: cover; background: var(--omni-border); }
+.artifact-product b { font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--omni-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.artifact-row { grid-column: 1 / -1; margin-top: 6px; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--omni-muted); }
+.artifact-cell { font-size: 12px; line-height: 1.35; color: var(--omni-text); }
+.artifact-pick { margin-top: 8px; padding: 5px 8px; border-radius: 999px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.artifact-pick:disabled { cursor: default; }
+.artifact-pick.faded { background: var(--omni-bg); color: var(--omni-text); box-shadow: inset 0 0 0 1px var(--omni-border); }
+.faded { opacity: 0.55; }
 .artifact-done { margin: 4px 12px 12px; padding: 8px 10px; border-radius: 9px; background: #eaf5ee; color: #17804a; font-weight: 500; }
 .card-button { margin-top: 4px; padding: 7px; border-radius: 9px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
 .suggestions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

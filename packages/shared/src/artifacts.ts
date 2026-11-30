@@ -26,8 +26,15 @@ export const ARTIFACT_ACTIONS = {
   cancel_order: 'Cancel the order (before it’s sent)',
   handover: 'Hand the chat to the team',
   add_label: 'Add a label to the chat',
+  continue_chat: 'Let the AI carry on in the chat',
 } as const
 export type ArtifactAction = keyof typeof ARTIFACT_ACTIONS
+
+/** The most products a compare step lines up: three fit side by side in a phone's chat. */
+export const MAX_COMPARE_PRODUCTS = 3
+
+/** What a compare step can show for each product, all from the catalogue except `why`, the AI's line for this chat. */
+export const COMPARE_ROWS = ['price', 'stock', 'rating', 'why'] as const
 
 /** What a return can ask for (RETURN_WANTS). */
 const wants = z.enum(['refund', 'exchange', 'replace'])
@@ -54,8 +61,15 @@ export const artifactStep = z.union([
   z.object({
     ...base,
     ask: z.string().trim().min(2).max(120),
-    /** Fixed choices, or the items of the order the artifact opened for. */
-    choices: z.union([z.literal('order_items'), z.array(choice).min(1).max(MAX_ARTIFACT_CHOICES)]),
+    /**
+     * Fixed choices, the items of the order the artifact opened for, or the options (sizes, colours) in stock of the
+     * product picked in the compare step.
+     */
+    choices: z.union([
+      z.literal('order_items'),
+      z.literal('picked_variants'),
+      z.array(choice).min(1).max(MAX_ARTIFACT_CHOICES),
+    ]),
   }),
   z.object({
     ...base,
@@ -76,6 +90,19 @@ export const artifactStep = z.union([
   }),
   z.object({
     ...base,
+    /**
+     * Two or three products side by side, the ones the AI opened it with; the customer taps one. Each row is one
+     * thing about them, with its label in the shop's words, e.g. { "row": "price", "label": "Price" }.
+     */
+    compare: z
+      .array(z.object({ row: z.enum(COMPARE_ROWS), label: z.string().trim().min(1).max(20) }))
+      .min(1)
+      .max(COMPARE_ROWS.length),
+    /** The button under each product, e.g. "Pick this". */
+    pick: z.string().trim().min(2).max(20),
+  }),
+  z.object({
+    ...base,
     /** Where the order stands, worked out by code: confirmed, with the courier, delivered, with its tracking link. */
     order_status: z.literal(true),
   }),
@@ -88,7 +115,7 @@ export const artifactStep = z.union([
     reason: stepId.optional(),
     wants: stepId.optional(),
     window: stepId.optional(),
-    /** add_label: the label; handover: the note for the team. */
+    /** add_label: the label; handover: the note for the team; continue_chat: what the AI does next. */
     label: z.string().trim().min(1).max(40).optional(),
     note: z.string().trim().min(1).max(200).optional(),
   }),
@@ -115,11 +142,13 @@ export const stepKind = (s: ArtifactStep) =>
     ? 'ask'
     : 'input' in s
       ? 'input'
-      : 'policy_check' in s
-        ? 'check'
-        : 'show' in s || 'order_status' in s
-          ? 'show'
-          : 'do'
+      : 'compare' in s
+        ? 'compare'
+        : 'policy_check' in s
+          ? 'check'
+          : 'show' in s || 'order_status' in s
+            ? 'show'
+            : 'do'
 
 /**
  * What's wrong with an artifact beyond its shape, in plain words, each with the step it's about; empty when it can
@@ -181,12 +210,18 @@ export function artifactProblems(def: ArtifactDefinition): { step: string | null
       ref('wants', 'choice of what they want')
       if (s.window) ref('window', 'window check')
     }
+    if ('compare' in s && [...seen.values()].some((e) => 'compare' in e))
+      problems.push({ step: s.id, problem: 'One compare step per artifact' })
+    if ('compare' in s && new Set(s.compare.map((r) => r.row)).size !== s.compare.length)
+      problems.push({ step: s.id, problem: 'Each row once' })
+    if ('choices' in s && s.choices === 'picked_variants' && ![...seen.values()].some((e) => 'compare' in e))
+      problems.push({ step: s.id, problem: 'A compare step must come before it, to pick the product' })
     if ('do' in s && s.do === 'add_label' && !s.label) problems.push({ step: s.id, problem: 'Say the label to add' })
     if ('do' in s && s.do === 'cancel_order' && s.reason && !seen.has(s.reason))
       problems.push({ step: s.id, problem: `“${s.reason}” must be a step before this one` })
     seen.set(s.id, s)
   }
-  if (!def.steps.some((s) => 'ask' in s || 'input' in s))
+  if (!def.steps.some((s) => 'ask' in s || 'input' in s || 'compare' in s))
     problems.push({ step: null, problem: 'It needs at least one step the customer answers' })
   return problems
 }
@@ -201,10 +236,21 @@ export const artifactNeedsOrder = (def: ArtifactDefinition) =>
       ('do' in s && (s.do === 'start_return' || s.do === 'cancel_order')),
   )
 
+/** Whether an artifact lines up products: it then opens with the two or three the AI picked for the chat. */
+export const artifactNeedsProducts = (def: ArtifactDefinition) => def.steps.some((s) => 'compare' in s)
+
+/** The products a compare step lines up, as the card draws them: a column each, a cell per row. */
+export type ArtifactCompare = {
+  rows: string[]
+  products: { id: string; name: string; photo?: string; cells: string[] }[]
+  /** The button under each. */
+  pick: string
+}
+
 /** One step of a run as the customer sees it: the card shows every step so far, then the one waiting. */
 export type ArtifactCardStep = {
   id: string
-  kind: 'ask' | 'input' | 'check' | 'show' | 'do'
+  kind: 'ask' | 'input' | 'compare' | 'check' | 'show' | 'do'
   /** The question, the message or the outcome line. */
   text: string
   /** For a step waiting on the customer: what they can pick, or what they type. */
@@ -216,6 +262,8 @@ export type ArtifactCardStep = {
   ok?: boolean
   /** A page to open with it, e.g. the courier's tracking page. */
   link?: string
+  /** A compare step's products side by side; its choices are the products. */
+  compare?: ArtifactCompare
   done: boolean
 }
 
@@ -230,6 +278,11 @@ export type ArtifactCard = {
   steps: ArtifactCardStep[]
   /** Its last line once done. */
   done: string | null
+  /**
+   * Finished and handed back to the AI (a continue_chat step): what the customer picked, said for them in the chat
+   * ("Maroon silk kurta · M"), so the AI answers it. Null otherwise.
+   */
+  continues: string | null
 }
 
 /** About a draft: the words it came from, which lines each step came from, and the AI's one question on a gap. */

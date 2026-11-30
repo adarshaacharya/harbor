@@ -264,7 +264,11 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
         .where(and(eq(artifactRuns.id, runId), eq(conversations.inboxId, inbox.id), eq(artifactRuns.test, false)))
       if (!mine) return c.json({ error: 'Card not found' }, 404)
       try {
-        return c.json(await answerArtifact(runId, c.req.valid('json').answer))
+        const card = await answerArtifact(runId, c.req.valid('json').answer)
+        // Handed back to the AI (after a compare, say): what they picked goes into the chat as theirs, and the AI
+        // answers it as it does any message.
+        if (card.continues) await queueVisitorMessage({ inboxKey: key, visitorId, text: card.continues })
+        return c.json(card)
       } catch (err) {
         if (err instanceof ArtifactProblem) return c.json({ error: err.message, card: await artifactCard(runId) }, 400)
         throw err
@@ -279,14 +283,16 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
     if (!messageLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many messages' }, 429)
     if (!(await findInbox(key))) return c.json({ error: 'Unknown widget' }, 404)
+    const { text, images, visitor } = c.req.valid('json')
+    await queueVisitorMessage({ inboxKey: key, visitorId, text, images, visitor })
+    return c.json({ ok: true }, 202)
+  })
 
+  /** A visitor's message, stored as a raw event and processed by the worker like a WhatsApp webhook. */
+  async function queueVisitorMessage(input: Omit<WidgetInboundPayload, 'messageId' | 'sentAt'>) {
     const payload: WidgetInboundPayload = {
-      inboxKey: key,
-      visitorId,
+      ...input,
       messageId: `widget:${randomUUID()}`,
-      text: c.req.valid('json').text,
-      images: c.req.valid('json').images,
-      visitor: c.req.valid('json').visitor,
       sentAt: new Date().toISOString(),
     }
     const [event] = await db
@@ -294,8 +300,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .values({ source: 'widget', payload })
       .returning({ id: webhookEvents.id })
     if (event) await boss.send(QUEUES.inboundWebhook, { eventId: event.id } satisfies InboundWebhookJob)
-    return c.json({ ok: true }, 202)
-  })
+  }
 
   return app
 }
