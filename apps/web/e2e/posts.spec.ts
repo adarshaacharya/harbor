@@ -33,7 +33,8 @@ test('the calendar shows the week by hour, and the month', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByText('Your best times')).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'No date' })).toContainText('Draping reels got the most likes')
-  await expect(page.locator('[data-slot]').first()).toBeVisible()
+  // An hour slot of the week (data-slot is its date and hour; other UI pieces carry their own data-slot names).
+  await expect(page.locator('[data-slot^="20"]').first()).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('week.png') })
 
   await page.getByRole('button', { name: 'month', exact: true }).click()

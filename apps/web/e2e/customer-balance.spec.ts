@@ -43,8 +43,9 @@ test('a customer’s balance adds up, and a payment settles the oldest order fir
 
     // Pays a bit more than the first order: it's settled, the rest goes on the second.
     const pay = totals[0]! + 10
+    await section.getByRole('button', { name: 'Record payment' }).click()
     await section.getByLabel('Amount received').fill(String(pay))
-    await section.getByRole('button', { name: 'Record' }).click()
+    await section.getByRole('button', { name: 'Record', exact: true }).click()
     await expect(page.getByText(/Recorded on orders #\d+, #\d+/)).toBeVisible()
     const after = (await page.request.get(`/api/contacts/${customer.id}/balance`).then((r) => r.json())) as {
       owed: number

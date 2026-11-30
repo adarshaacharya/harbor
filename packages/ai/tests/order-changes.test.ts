@@ -24,6 +24,7 @@ import {
   orders,
   placeOrder,
   previewOrderChange,
+  products,
   productVariants,
   sql,
 } from '@omni/db'
@@ -54,8 +55,8 @@ type Who = { contactId: string; conversationId: string }
 type ToolResult = { ok: boolean; status?: string; note: string; changes?: string[] }
 
 /**
- * A product of the shop's own with two options, 4+ in stock each, and made-up customers with orders of its first
- * option. Everything made is removed after, and the stock and the shop's permissions put back.
+ * A product made for the test with two options, 10 in stock each, and made-up customers with orders of its first
+ * option. Everything made is removed after, and the shop's permissions put back.
  */
 function inShopWithOrders(fn: (shop: Awaited<ReturnType<typeof fixture>>) => Promise<void>) {
   return inDevShop(async () => {
@@ -70,19 +71,25 @@ function inShopWithOrders(fn: (shop: Awaited<ReturnType<typeof fixture>>) => Pro
 
 async function fixture() {
   const db = getDb()
-  const { rows } = await db.execute<{ a: string; b: string }>(sql`
-    select (array_agg(v.id::text order by v.id))[1] as a, (array_agg(v.id::text order by v.id))[2] as b
-    from product_variants v join products p on p.id = v.product_id
-    where p.source_id is null and p.external_id is null and p.active and v.stock >= 4
-    group by p.id having count(*) >= 2 limit 1`)
-  const pick = rows[0]
-  if (!pick) throw new Error('The dev shop needs a product with two options, 4+ in stock each')
+  const [product] = await db
+    .insert(products)
+    .values({ name: 'Test order-changes kurta', currency: 'NPR', optionNames: ['Size'] })
+    .returning({ id: products.id })
+  if (!product) throw new Error('No product')
+  const [a, b] = await db
+    .insert(productVariants)
+    .values([
+      { productId: product.id, label: 'M', price: 2500, stock: 10 },
+      { productId: product.id, label: 'L', price: 2500, stock: 10 },
+    ])
+    .returning({ id: productVariants.id })
+  if (!a || !b) throw new Error('No options')
+  const pick = { a: a.id, b: b.id }
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs an inbox')
   const stockOf = async (id: string) =>
     (await db.select({ stock: productVariants.stock }).from(productVariants).where(eq(productVariants.id, id)))[0]
       ?.stock ?? -1
-  const startStock = { a: await stockOf(pick.a), b: await stockOf(pick.b) }
   const { permissions } = await getAiSettings(db)
   const made = { contacts: [] as string[], conversations: [] as string[], orders: [] as string[] }
 
@@ -139,8 +146,7 @@ async function fixture() {
     if (made.orders.length) await db.delete(orders).where(inArray(orders.id, made.orders))
     if (made.conversations.length) await db.delete(conversations).where(inArray(conversations.id, made.conversations))
     if (made.contacts.length) await db.delete(contacts).where(inArray(contacts.id, made.contacts))
-    await db.update(productVariants).set({ stock: startStock.a }).where(eq(productVariants.id, pick.a))
-    await db.update(productVariants).set({ stock: startStock.b }).where(eq(productVariants.id, pick.b))
+    await db.delete(products).where(eq(products.id, product.id))
   }
   return { db, pick, stockOf, customer, newOrder, say, tool, payOver, orderChanges, cleanUp }
 }
