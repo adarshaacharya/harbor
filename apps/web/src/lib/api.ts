@@ -75,6 +75,7 @@ import type {
   ConversationCounts,
   ConversationFilters,
   ConversationListItem,
+  CopiedToShop,
   CourierSetting,
   CreateAgentBody,
   CreateBookingBody,
@@ -1219,6 +1220,12 @@ export const agentFileFlags = (agent: AgentFile) =>
 /** Adds the checked agent as a draft. */
 export const importAgent = (body: ImportAgentBody) =>
   request<{ id: string }>('/agents/file', { method: 'POST', body: JSON.stringify(body) })
+/** Copies a skill or customer agent to another shop the person runs: off, or a draft, there until its tests pass. */
+export const copyToShop = (kind: 'skill' | 'agent', id: string, shopId: string) =>
+  request<CopiedToShop>(`/${kind === 'skill' ? 'playbooks' : 'agents'}/${id}/copy`, {
+    method: 'POST',
+    body: JSON.stringify({ shopId }),
+  })
 /** Adds the checked skill, off until its tests pass. */
 export const importSkill = (body: ImportSkillBody) =>
   request<Playbook>('/playbooks/file', { method: 'POST', body: JSON.stringify(body) })

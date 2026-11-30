@@ -45,4 +45,6 @@ if (!member)
     createdAt: new Date(),
   })
 console.log(`Test owner ready: ${E2E_EMAIL}`)
+// The e2e setup reads this to keep the test owner in this shop when they have others too.
+console.log(`E2E_SHOP=${shopId}`)
 process.exit(0)

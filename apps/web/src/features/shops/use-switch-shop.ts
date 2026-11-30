@@ -10,12 +10,13 @@ import { setShopId } from '@/lib/shop'
 export function useSwitchShop() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  /** `setup`: a shop just created, straight into its setup at the shop step. */
-  return async (shopId: string, { setup = false }: { setup?: boolean } = {}) => {
+  /** `setup`: a shop just created, straight into its setup at the shop step. `open`: where to land instead of the inbox. */
+  return async (shopId: string, { setup = false, open }: { setup?: boolean; open?: () => Promise<unknown> } = {}) => {
     setShopId(shopId)
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'shops' })
     void queryClient.invalidateQueries({ queryKey: ['shops'] })
     void authClient.organization.setActive({ organizationId: shopId })
-    await (setup ? navigate({ to: '/onboarding', search: { step: 'shop' } }) : navigate({ to: '/inbox' }))
+    if (open) await open()
+    else await (setup ? navigate({ to: '/onboarding', search: { step: 'shop' } }) : navigate({ to: '/inbox' }))
   }
 }

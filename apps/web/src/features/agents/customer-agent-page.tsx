@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Download } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { CopyToShop } from '@/features/shops/copy-to-shop'
 import { useAbility } from '@/hooks/use-ability'
 import { agentFileLink } from '@/lib/api'
 import { Status } from '.'
@@ -54,6 +55,7 @@ export function CustomerAgentScreen({
               </Link>
             </Button>
           )}
+          {canEdit && <CopyToShop kind="agent" id={agent.id} />}
           <Button size="sm" variant="outline" asChild className="max-md:hidden">
             <a href={agentFileLink(agent.id)} download>
               <Download data-icon="inline-start" />

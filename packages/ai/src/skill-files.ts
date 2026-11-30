@@ -1,6 +1,6 @@
 import { RequestContext } from '@mastra/core/request-context'
 import { collectSkillForPublish, type SkillSource } from '@mastra/core/workspace'
-import { asc, eq, getDb, playbooks, testChats } from '@omni/db'
+import { asc, eq, getDb, inShop, playbooks, testChats } from '@omni/db'
 import { log } from '@omni/log'
 import {
   MAX_SKILL_FILE_TESTS,
@@ -389,4 +389,16 @@ export async function importSkill(fileName: string, skill: SkillFile) {
   if (!row) throw new Error('skill insert failed')
   const tests = await addTests(skill.tests, null, row.id)
   return { row, tests }
+}
+
+/**
+ * Copies a skill to another of the owner's shops: what Download then Add from file would do, without the file. It
+ * arrives off there until its tests pass in that shop (its products and prices differ). `from` names where it came
+ * from (this shop), shown on it.
+ */
+export async function copySkillTo(id: string, shopId: string, from: string) {
+  const file = await skillDownload(id)
+  if (!file) return null
+  const { skill } = await readSkillFile(file.bytes)
+  return inShop(shopId, async () => (await importSkill(from, skill)).row)
 }

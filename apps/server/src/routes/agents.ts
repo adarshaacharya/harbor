@@ -8,6 +8,7 @@ import {
   agentPrompt,
   agentTestsPass,
   checkAgentSteps,
+  copyAgentTo,
   findTemplate,
   freeAgentName,
   importAgent,
@@ -66,6 +67,8 @@ import {
   agentSteps,
   applySetupBody,
   CHANNELS,
+  type CopiedToShop,
+  copyToShopBody,
   createAgentBody,
   createFromRulesBody,
   importAgentBody,
@@ -85,7 +88,7 @@ import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
-import { can } from '../authorize.ts'
+import { can, editableShop } from '../authorize.ts'
 import { fileText, SourceError, saveKnowledge } from '../knowledge-files.ts'
 import { markTailored } from './onboarding.ts'
 
@@ -734,6 +737,15 @@ export function agentRoutes({ db }: { db: Db }) {
   app.post('/file/flags', can('update', 'Workspace'), zValidator('json', agentFile), async (c) =>
     c.json({ flags: await agentFlags(c.req.valid('json')) }),
   )
+
+  // Copies a customer agent to another shop the person runs: a draft there with its skills and tests.
+  app.post('/:id/copy', can('update', 'Workspace'), zValidator('json', copyToShopBody), async (c) => {
+    const target = editableShop(c.get('shops'), c.req.valid('json').shopId, c.get('shop')?.id)
+    if (!target) return c.json({ error: 'You can only copy to another shop you own or run' }, 403)
+    const row = await copyAgentTo(c.req.param('id'), target.id, c.get('shop')?.name ?? 'another shop')
+    if (!row) return c.json({ error: 'Only agents you made that talk to customers can be copied' }, 404)
+    return c.json({ id: row.key, shop: target.name } satisfies CopiedToShop)
+  })
 
   // Adds the agent the owner checked, as a draft that goes live only once its tests pass.
   app.post('/file', can('update', 'Workspace'), zValidator('json', importAgentBody), async (c) => {

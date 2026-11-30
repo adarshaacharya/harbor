@@ -1,3 +1,4 @@
+import type { ShopSummary } from '@omni/shared'
 import type { Action, Subject } from '@omni/shared/ability'
 import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
@@ -11,3 +12,7 @@ export const can = (action: Action, subject: Subject) =>
   })
 
 export const forbidden = (c: Context) => c.json({ error: 'You do not have permission to do that' }, 403)
+
+/** Another shop the person runs (owner or admin), to copy something into; undefined when it isn't one. */
+export const editableShop = (shops: ShopSummary[], shopId: string, current: string | undefined) =>
+  shops.find((s) => s.id === shopId && s.id !== current && (s.role === 'owner' || s.role === 'admin'))

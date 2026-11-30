@@ -3609,6 +3609,11 @@ export type SkillFileRead = {
 export const importSkillBody = z.object({ fileName: z.string().trim().min(1).max(200), skill: skillFile })
 export type ImportSkillBody = z.infer<typeof importSkillBody>
 
+/** Copying a skill or agent to another of the person's shops (one they own or run). */
+export const copyToShopBody = z.object({ shopId: z.string().trim().min(1).max(100) })
+/** Where the copy landed: its id there and that shop's name. */
+export type CopiedToShop = { id: string; shop: string }
+
 /** The skill's words, for the AI to suggest its "must happen before" lines from. */
 export const suggestChecksBody = playbookBody.pick({ name: true, trigger: true, instructions: true })
 export type SuggestChecksBody = z.infer<typeof suggestChecksBody>

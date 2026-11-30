@@ -71,7 +71,7 @@ import { AiUsageExporter } from './usage.ts'
 
 // Turns agent streams into the AI SDK UI stream for the browser's chat (useChat).
 export { toAISdkStream } from '@mastra/ai-sdk'
-export { agentDownload, agentFlags, freeAgentName, importAgent, readAgentFile } from './agent-files.ts'
+export { agentDownload, agentFlags, copyAgentTo, freeAgentName, importAgent, readAgentFile } from './agent-files.ts'
 export { ApprovalError, decideApproval } from './approvals.ts'
 export {
   ConnectorError,
@@ -207,6 +207,7 @@ export { proposeSetup } from './setup.ts'
 export { suggestSkillChecks } from './skill-checks.ts'
 export {
   contactFlags,
+  copySkillTo,
   flagSkillLines,
   freeSkillName,
   importSkill,

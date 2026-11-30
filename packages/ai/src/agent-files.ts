@@ -1,4 +1,4 @@
-import { and, asc, createAgent, eq, getAgents, getDb, isNull, playbooks, sql, testChats } from '@omni/db'
+import { and, asc, createAgent, eq, getAgents, getDb, inShop, isNull, playbooks, sql, testChats } from '@omni/db'
 import {
   AGENT_FILE_VERSION,
   AGENT_ICONS,
@@ -346,4 +346,12 @@ export async function importAgent(fileName: string, agent: AgentFile) {
     if (added) await addTests(skill.tests, row.key, added.id)
   }
   return row
+}
+
+/** Copies a customer agent to another of the owner's shops, as Download then Add from file: a draft there. */
+export async function copyAgentTo(key: string, shopId: string, from: string) {
+  const file = await agentDownload(key)
+  if (!file) return null
+  const { agent } = await readAgentFile(file.bytes)
+  return inShop(shopId, () => importAgent(from, agent))
 }

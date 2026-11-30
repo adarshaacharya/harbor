@@ -12,6 +12,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { PlaybookForm } from '@/features/settings/playbooks'
 import { SkillHistory } from '@/features/settings/playbooks/history'
+import { CopyToShop } from '@/features/shops/copy-to-shop'
 import { useAbility } from '@/hooks/use-ability'
 import {
   agentsQuery,
@@ -85,6 +86,7 @@ function SkillScreen({ skill }: { skill: Playbook }) {
             <Button size="sm" variant="outline" onClick={() => setVersions(true)}>
               Versions
             </Button>
+            {canEdit && <CopyToShop kind="skill" id={skill.id} />}
             <Button asChild size="sm" variant="outline">
               <a href={skillFileLink(skill.id)} download>
                 <Download data-icon="inline-start" />

@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import {
   checkSkillEdit,
   contactFlags,
+  copySkillTo,
   draftSkillRule,
   flagSkillLines,
   freeSkillName,
@@ -36,7 +37,9 @@ import {
 } from '@omni/db'
 import {
   type ChangeRequest,
+  type CopiedToShop,
   changeRequestBody,
+  copyToShopBody,
   importSkillBody,
   type Playbook,
   type PlaybookBody,
@@ -51,7 +54,7 @@ import {
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AuthEnv } from '../auth.ts'
-import { can } from '../authorize.ts'
+import { can, editableShop } from '../authorize.ts'
 
 type Stats = { playbook_id: string; total: number; last7d: number; last_at: string | null }
 type Version = { version: number; savedBy: Playbook['savedBy'] }
@@ -176,6 +179,16 @@ export function playbookRoutes({ db }: { db: Db }) {
   app.post('/file/flags', can('update', 'Workspace'), zValidator('json', skillFile), async (c) =>
     c.json({ flags: await flagSkillLines(c.req.valid('json')) }),
   )
+
+  // Copies a skill to another shop the person runs, as Download then Add from file would: off there until its tests
+  // pass. Their role there is checked, not here.
+  app.post('/:id/copy', can('update', 'Workspace'), zValidator('json', copyToShopBody), async (c) => {
+    const target = editableShop(c.get('shops'), c.req.valid('json').shopId, c.get('shop')?.id)
+    if (!target) return c.json({ error: 'You can only copy to another shop you own or run' }, 403)
+    const row = await copySkillTo(c.req.param('id'), target.id, c.get('shop')?.name ?? 'another shop')
+    if (!row) return c.json({ error: 'Skill not found' }, 404)
+    return c.json({ id: row.id, shop: target.name } satisfies CopiedToShop)
+  })
 
   // Adds the skill the owner checked: off until its tests pass.
   app.post('/file', can('update', 'Workspace'), zValidator('json', importSkillBody), async (c) => {
