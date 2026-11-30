@@ -58,6 +58,7 @@ import {
   photoTranscriberAgent,
   postPhotoReaderAgent,
   productPhotoReaderAgent,
+  videoReaderAgent,
 } from './photos.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { SHOP_SCORERS } from './scorers.ts'
@@ -108,7 +109,6 @@ export { type RemindResult, remindToPay } from './follow-ups/collect.ts'
 export { beginFollowUp, endFollowUp, wakeFollowUp } from './follow-ups/run.ts'
 export { followUpsOnEvent, followUpsOnReply } from './follow-ups/stops.ts'
 export { followedSteps } from './followed-steps.ts'
-export { replySource } from './reply-source.ts'
 export type { GoalDecision, GoalStep } from './goal-tools.ts'
 export { goingInCircles } from './guardrails/loop-guard.ts'
 export { addHardCases, HARD_CASES } from './hard-cases.ts'
@@ -120,6 +120,7 @@ export { tryLearning } from './learning-trial.ts'
 export { addFromLibrary, agentTestsPass, listLibrary } from './library/index.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
 export { generateReply, type ReplyInput } from './reply.ts'
+export { replySource } from './reply-source.ts'
 export { linesOfRules, readRules } from './rules-reader.ts'
 
 import { shopWritingModel } from './model.ts'
@@ -177,6 +178,7 @@ export {
   MAX_SORTED_PHOTOS,
   PhotoError,
   readPhoto,
+  readVideo,
 } from './photos.ts'
 export { runPracticeChat } from './practice.ts'
 export { reviewChat } from './quality.ts'
@@ -331,6 +333,7 @@ export function getMastra(): Mastra {
         decisions: decisionsAgent,
         modelCheck: modelCheckAgent,
         photoReader: photoReaderAgent,
+        videoReader: videoReaderAgent,
         architect: architectAgent,
         documentReader: documentReaderAgent,
         photoTranscriber: photoTranscriberAgent,

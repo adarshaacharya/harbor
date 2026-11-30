@@ -167,6 +167,8 @@ export type Attachment = {
   photo?: PhotoReading
   /** PDFs: what the document model read in it. */
   document?: DocumentReading
+  /** Videos: what the photo model saw in it, when it can watch video. Words in it are the customer's. */
+  video?: { seen: string }
   /** A product photo the AI sent as a card: channels that can show one add its name, price and button. */
   card?: ProductCard
   /** A post or reel the customer shared or linked to (type 'post' or 'reel'). */

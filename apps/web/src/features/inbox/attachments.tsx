@@ -181,14 +181,17 @@ function OtherFile({ attachment: a }: { attachment: Attachment }) {
   }
   if (a.type === 'video') {
     return (
-      // biome-ignore lint/a11y/useMediaCaption: customers' videos come without captions
-      <video
-        controls
-        preload="metadata"
-        src={a.url}
-        aria-label={label}
-        className="max-h-80 max-w-72 rounded-2xl bg-black"
-      />
+      <span className="flex max-w-72 flex-col gap-1">
+        {/* biome-ignore lint/a11y/useMediaCaption: customers' videos come without captions; what the AI saw is below */}
+        <video
+          controls
+          preload="metadata"
+          src={a.url}
+          aria-label={label}
+          className="max-h-80 max-w-72 rounded-2xl bg-black"
+        />
+        {a.video && <span className="px-1 text-xs text-muted-foreground italic">AI saw: {a.video.seen}</span>}
+      </span>
     )
   }
   const ext = a.url.split('.').pop()?.toUpperCase()

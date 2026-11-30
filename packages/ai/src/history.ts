@@ -76,7 +76,7 @@ export function describeReaction(a: Attachment) {
 export function describeFiles(attachments: Attachment[], fromCustomer: boolean) {
   if (attachments.length === 0) return ''
   const read = attachments.filter(
-    (a) => a.transcript?.trim() || a.photo || a.document || a.card || a.post || a.reaction || a.emoji,
+    (a) => a.transcript?.trim() || a.photo || a.document || a.video || a.card || a.post || a.reaction || a.emoji,
   )
   const lines = read.map((a) =>
     a.reaction
@@ -89,9 +89,11 @@ export function describeFiles(attachments: Attachment[], fromCustomer: boolean) 
             ? `[Sent a card: ${a.card.title}, ${a.card.price}, button "${a.card.button}"]`
             : a.photo
               ? describePhoto(a.photo, fromCustomer)
-              : a.document
-                ? describeDocument(a.document, a.name, fromCustomer)
-                : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
+              : a.video
+                ? `[${fromCustomer ? 'Customer sent' : 'Sent'} a video. It shows: ${a.video.seen}]`
+                : a.document
+                  ? describeDocument(a.document, a.name, fromCustomer)
+                  : `[${fromCustomer ? 'Customer sent a voice note' : 'Voice note'}: "${a.transcript?.trim()}"]`,
   )
   const rest = attachments.filter((a) => !read.includes(a))
   if (rest.length) {

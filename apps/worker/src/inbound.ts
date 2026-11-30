@@ -6,6 +6,7 @@ import {
   joinRunningReply,
   readDocument,
   readPhoto,
+  readVideo,
   replyRunning,
   TRICK_FROM,
   transcribe,
@@ -274,7 +275,8 @@ async function withReadings(db: Db, attachments: Attachment[]) {
       const audio = a.type === 'audio' || a.mimeType?.startsWith('audio/')
       const image = a.type === 'image' || (a.type !== 'sticker' && a.mimeType?.startsWith('image/'))
       const pdf = a.mimeType === 'application/pdf'
-      if (!audio && !image && !pdf) return a
+      const video = a.type === 'video' || a.mimeType?.startsWith('video/')
+      if (!audio && !image && !pdf && !video) return a
       const file = await readUpload(a.url).catch(() => undefined)
       if (!file) return a
       if (audio) {
@@ -284,6 +286,10 @@ async function withReadings(db: Db, attachments: Attachment[]) {
       if (pdf) {
         const document = await readDocument(db, file)
         return document ? { ...a, document } : a
+      }
+      if (video) {
+        const seen = await readVideo(db, file)
+        return seen ? { ...a, video: seen } : a
       }
       const photo = await readPhoto(db, file)
       return photo ? { ...a, photo } : a
