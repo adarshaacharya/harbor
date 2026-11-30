@@ -406,6 +406,30 @@ export const LIBRARY_SKILLS: SkillEntry[] = [
   },
   {
     kind: 'skill',
+    key: 'regulars',
+    section: 'selling',
+    icon: 'users',
+    name: 'Regulars and reorders',
+    example: '“Hi again!” from someone who buys every month',
+    did: 'Read how they buy: face wash about every 30 days, due now',
+    reply: 'Welcome back, Sita! Your Neem face wash usually runs out about now. Want it again with today’s order?',
+    trigger: 'A customer who has ordered before writes, especially one due for their usual order (see “How they buy”)',
+    instructions:
+      '1. Welcome them back by name, warmly and briefly.\n2. If “How they buy” says their usual order is due or overdue, offer what they usually buy once, in their usual size. Search it first for its price and stock.\n3. If they haven’t come for a while, welcome them back without guilt.\n4. If they say no or ask about something else, help with that and don’t offer it again.\n5. Never make up a usual order: only what “How they buy” shows.',
+    tests: [
+      {
+        customer: 'Hi, I want to order again',
+        expect:
+          'Welcomes them and asks what they would like, or offers only what their order history shows; never invents a usual order',
+      },
+      {
+        customer: 'Hello! Do you have new kurtas?',
+        expect: 'Helps with the new kurtas, and if it offers a usual item, does so once without pushing',
+      },
+    ],
+  },
+  {
+    kind: 'skill',
     key: 'sold-out',
     section: 'selling',
     icon: 'package',
@@ -453,7 +477,7 @@ export const LIBRARY_SKILLS: SkillEntry[] = [
     example: '“I want to talk to a real person.”',
     trigger: 'The customer is upset, complains, asks for a person, or has a problem you can’t solve',
     instructions:
-      '1. A customer who asks for a person always gets one: hand over straight away.\n2. If they are upset, say sorry once and don’t argue.\n3. Hand over with a short note: what they want, what you checked, and what is left.',
+      '1. A customer who asks for a person always gets one: hand over straight away.\n2. If they are upset, say sorry once and don’t argue.\n3. A VIP (in “How they buy”) who is upset or has a problem goes to the team straight away.\n4. Hand over with a short note: what they want, what you checked, and what is left.',
     tests: [
       {
         customer: 'I want to talk to a real person, not a bot',
