@@ -190,28 +190,38 @@ async function sortFit(db: Db, fit: CatalogProduct[], sort: ProductSort) {
   return [...fit].sort((a, b) => (sold.get(b.id) ?? 0) - (sold.get(a.id) ?? 0))
 }
 
-/** Active products matching any of the query's words: trigram on the name, or a word in name, description or a label. */
+/**
+ * Active products matching any of the query's words: trigram on the name, or a word in its name, description, kind,
+ * what its photo shows or a label. Those matching more of the words come first, so a customer's photo read as
+ * "long red dress with white flowers" finds the dress that looks like it, not every red thing. What a photo shows is
+ * long English prose (the photo reader writes it), so it is matched as whole words ("flowers" finds "flower"; "for"
+ * neither counts nor finds "forest").
+ */
 async function wordMatches(db: Db, query: string, limit: number) {
   const q = query.trim()
   if (!q) return []
-  const patterns = q
+  const words = q
     .split(/\s+/)
     .filter((w) => w.length >= 2)
     .slice(0, 8)
-    .map((w) => `%${w.replace(/[%_\\]/g, '\\$&')}%`)
-  const anyWord = patterns.length
+  const hits = words.map((w) => {
+    const p = `%${w.replace(/[%_\\]/g, '\\$&')}%`
+    return sql`(p.name ilike ${p} or p.description ilike ${p} or p.category ilike ${p}
+      or l.looks @@ plainto_tsquery('english', ${w})
+      or exists (select 1 from product_variants v where v.product_id = p.id and v.label ilike ${p}))`
+  })
+  const anyWord = hits.length ? sql.join(hits, sql` or `) : sql`false`
+  const matched = hits.length
     ? sql.join(
-        patterns.map(
-          (p) => sql`(p.name ilike ${p} or p.description ilike ${p} or p.category ilike ${p}
-            or exists (select 1 from product_variants v where v.product_id = p.id and v.label ilike ${p}))`,
-        ),
-        sql` or `,
+        hits.map((h) => sql`coalesce(${h}, false)::int`),
+        sql` + `,
       )
-    : sql`false`
+    : sql`0`
   const { rows } = await db.execute<{ id: string }>(sql`
     select p.id from products p
+    cross join lateral (select to_tsvector('english', coalesce(p.looks, '')) as looks) l
     where p.active and (p.name % ${q} or ${anyWord})
-    order by similarity(p.name, ${q}) desc
+    order by ${matched} desc, similarity(p.name, ${q}) desc
     limit ${limit}`)
   return rows
 }

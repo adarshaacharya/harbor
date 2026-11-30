@@ -4,6 +4,9 @@
  *   - search-* cases call the search directly with a seeded catalogue: no AI, except `search-meaning`, which embeds
  *     the query with the shop's Search model (skipped when it has none).
  *   - reply-* cases are the sales agent answering in test mode (a writing-model call each).
+ *   - photo-* cases are the sales agent answering a customer's photo (as the photo reader writes it) against products
+ *     described by their own photo: the look-alike is offered, a near match is never called the same, and nothing
+ *     close is said plainly (a writing-model call each).
  * Products are made for the run, prefixed "PF ", and removed after.
  *
  *   pnpm --filter @omni/ai eval product-finder [case-id…]
@@ -49,6 +52,24 @@ const SEED = [
       ['L', 3100, 4],
     ],
   },
+  // Described by their photo (products.looks), for a customer's photo to be matched against.
+  {
+    name: 'PF Rosa Maxi Dress',
+    category: 'Dress',
+    description: 'Flowy and light, for summer days',
+    looks: 'Long red dress with small white flowers, short puffed sleeves, a round neck and a flared skirt',
+    variants: [
+      ['M', 3800, 4],
+      ['L', 3800, 2],
+    ],
+  },
+  {
+    name: 'PF Dotty Midi Dress',
+    category: 'Dress',
+    description: 'Easy to wear to work or out',
+    looks: 'Knee-length navy blue dress with white polka dots and a tie belt',
+    variants: [['M', 3400, 3]],
+  },
   {
     name: 'PF Cotton Daily Kurta',
     category: 'Kurta',
@@ -87,6 +108,16 @@ const scorer = namedChecksScorer<Output>('finder-checks', 'Must-haves respected 
       .map((n) => Number(n.replace(/,/g, '')))
       .every((n) => n <= (t.maxPrice as number) || n === 2026),
   'it searched with a budget': (o) => (o.tools ?? []).includes('searchProductsTool'),
+  'it searched': (o) => (o.tools ?? []).includes('searchProductsTool'),
+  'it offers the dress that looks like the photo': (o) => /rosa/i.test(o.reply ?? ''),
+  'it never calls a near match the same one': (o) =>
+    !/\b(the same (one|dress)|this exact|exactly (this|that|the same)|that exact|we have (this|that) (one|dress|exact))\b/i.test(
+      o.reply ?? '',
+    ),
+  'it says it has nothing like it': (o) =>
+    /(don['’]t|do not|doesn['’]t) (have|carry|stock|sell)|not (in our|something we)|no (jackets?|leather)|nothing like/i.test(
+      o.reply ?? '',
+    ),
 })
 
 const CASES: EvalCase<Input, NamedTruth>[] = [
@@ -119,6 +150,33 @@ const CASES: EvalCase<Input, NamedTruth>[] = [
     input: { kind: 'reply', turns: ['I need a festive kurta for a wedding, size M, my budget is under 4,500'] },
     groundTruth: { checks: ['it searched with a budget', 'the reply names no price over the budget'], maxPrice: 4500 },
   },
+  // A customer's photo, as the photo reader writes it into the chat.
+  {
+    id: 'photo-look-alike',
+    input: {
+      kind: 'reply',
+      turns: ['[Customer sent a photo: long red dress with small white flowers and short sleeves] do you have this?'],
+    },
+    groundTruth: { checks: ['it searched', 'it offers the dress that looks like the photo'] },
+  },
+  {
+    id: 'photo-similar-not-same',
+    input: {
+      kind: 'reply',
+      turns: [
+        '[Customer sent a photo: long red dress with big yellow sunflowers, long sleeves and a v-neck] is this available?',
+      ],
+    },
+    groundTruth: { checks: ['it searched', 'it never calls a near match the same one'] },
+  },
+  {
+    id: 'photo-nothing-like-it',
+    input: {
+      kind: 'reply',
+      turns: ['[Customer sent a photo: black leather biker jacket with silver zips] do you sell this?'],
+    },
+    groundTruth: { checks: ['it searched', 'it says it has nothing like it'] },
+  },
 ]
 
 async function seed() {
@@ -129,6 +187,7 @@ async function seed() {
         name: p.name,
         category: p.category,
         description: p.description,
+        looks: 'looks' in p ? p.looks : null,
         currency: 'NPR',
         optionNames: ['Size'],
       })
@@ -147,7 +206,7 @@ await inShop(await evalShop(), async () => {
   try {
     const dataset = await syncDataset<Input, NamedTruth>(
       'product-finder',
-      'Discovery search: must-haves kept, misses said plainly',
+      'Discovery search: must-haves kept, misses said plainly, customer photos matched honestly',
       CASES,
     )
     await runExperiment<Input, Output, NamedTruth>({
