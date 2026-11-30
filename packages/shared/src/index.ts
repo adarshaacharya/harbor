@@ -790,6 +790,9 @@ export type PhotoProductDraft = {
 /** A new product as the server saves it, defaults filled in. */
 export type NewProduct = z.output<typeof createProductBody>
 
+/** At most this many details per product. */
+export const MAX_PRODUCT_DETAILS = 12
+
 export const updateProductBody = z
   .object({
     name: z.string().trim().min(1).max(200),
@@ -821,6 +824,10 @@ export const updateProductBody = z
     supplierId: z.uuid().nullable(),
     /** Products that go well with it, in order; the AI suggests them. */
     pairsWith: z.array(z.uuid()).max(MAX_PAIRS),
+    /** What it is, name → value; an empty object clears them. */
+    details: z
+      .record(z.string().trim().min(1).max(40), z.string().trim().min(1).max(120))
+      .refine((d) => Object.keys(d).length <= MAX_PRODUCT_DETAILS, `Up to ${MAX_PRODUCT_DETAILS} details`),
   })
   .partial()
 export type UpdateProductBody = z.infer<typeof updateProductBody>
@@ -873,7 +880,15 @@ export type ProductItem = {
   supplierId: string | null
   /** Products the owner says go well with it, in their order. */
   pairsWith: string[]
+  /** What it is, name → value ("Fabric": "Cotton"), for search and the AI. */
+  details: Record<string, string>
 }
+
+/** Details the AI suggests for a product from its words and photo, for the team to check before saving. */
+export type ProductDetailsSuggestion = { details: { name: string; value: string; from: 'text' | 'photo' }[] }
+
+/** "Fill in details": the next product for sale with none yet, and how far along the shop is. */
+export type ProductDetailsNext = { product: ProductItem | null; done: number; total: number }
 
 /** One field the owner or the AI changed, as its history shows it. */
 export type ChangeItem = {

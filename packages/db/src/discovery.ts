@@ -21,11 +21,12 @@ export type ProductSort = (typeof PRODUCT_SORTS)[number]
 const CANDIDATES = 60
 
 /**
- * What the worker embeds for a product: its name, kind, description and option labels, as one text. Compared with
+ * What the worker embeds for a product: its name, kind, description, option labels and details, as one text. Compared with
  * what was last embedded, so only a changed product costs a call.
  */
 export const productSearchText = sql<string>`concat_ws('. ', ${products.name}, ${products.category}, ${products.description},
-  'Options: ' || (select string_agg(distinct v.label, ', ') from product_variants v where v.product_id = ${products.id}))`
+  'Options: ' || (select string_agg(distinct v.label, ', ') from product_variants v where v.product_id = ${products.id}),
+  (select string_agg(d.key || ': ' || d.value, '. ') from jsonb_each_text(${products.details}) d))`
 
 type Variant = CatalogProduct['variants'][number]
 const lower = (s: string) => s.trim().toLowerCase()

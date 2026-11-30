@@ -1,8 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
-import { draftProductFromPhotos, groupProductPhotos, PhotoError } from '@omni/ai'
+import { draftProductFromPhotos, groupProductPhotos, PhotoError, suggestProductDetails } from '@omni/ai'
 import { activeStore, fetchImages } from '@omni/connectors'
 import {
   and,
+  asc,
   boughtTogether,
   createProduct,
   type Db,
@@ -16,6 +17,7 @@ import {
   listPriceSuggestions,
   listProducts,
   makeChanges,
+  notInArray,
   PriceSuggestionError,
   productReviews,
   products,
@@ -23,6 +25,7 @@ import {
   productVariants,
   queryProducts,
   SYNCED_PRODUCT_ERROR,
+  sql,
   stockHistory,
   syncedVariantIds,
   variantCosts,
@@ -31,6 +34,7 @@ import {
   createProductBody,
   importProductsBody,
   type PhotoProductDraft,
+  type ProductDetailsNext,
   parseTableQuery,
   productDraftsBody,
   stocktakeBody,
@@ -43,6 +47,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { modelError } from './ai.ts'
 
 /** Products drafted from photos at once: each is one photo-model call. */
 const DRAFTS_AT_ONCE = 4
@@ -139,7 +144,7 @@ export function productRoutes({ db }: { db: Db }) {
   })
 
   app.patch('/:id', can('update', 'Product'), zValidator('json', updateProductBody), async (c) => {
-    const { supplierId, pairsWith, ...body } = c.req.valid('json')
+    const { supplierId, pairsWith, details, ...body } = c.req.valid('json')
     // A synced product's details come from its sheet; photos, on/off and its supplier are still the shop's here.
     const sheetOwned = Object.keys(body).some((k) => k !== 'active' && k !== 'images')
     if (sheetOwned && (await isSyncedProduct(db, c.req.param('id'))))
@@ -157,12 +162,58 @@ export function productRoutes({ db }: { db: Db }) {
       const picks = wanted.filter((p) => found.some((f) => f.id === p))
       await db.update(products).set({ pairsWith: picks }).where(eq(products.id, id))
     }
+    // What it is (fabric, fit, care) is the shop's own selling detail too, kept on synced products as well.
+    if (details !== undefined) await db.update(products).set({ details }).where(eq(products.id, id))
     const made = await makeChanges(db, [{ kind: 'product', id, set: body }], { userId: c.get('user').id, via: 'app' })
     const product = await getProduct(db, id)
     if (!product) return c.json({ error: 'Product not found' }, 404)
     // The save's batch, for its Undo.
     return c.json({ ...product, ...(made.changed ? { changeId: made.batchId } : {}) })
   })
+
+  // "Fill in details": the AI reads the product's words and first photo and suggests its details; nothing is saved.
+  app.post('/:id/details/suggest', can('update', 'Product'), async (c) => {
+    try {
+      return c.json(await suggestProductDetails(db, c.req.param('id')))
+    } catch (err) {
+      return c.json({ error: modelError(err) }, 502)
+    }
+  })
+
+  // The next product for sale with no details yet (after the ones skipped), and how many have them.
+  app.get(
+    '/details/next',
+    can('read', 'Product'),
+    zValidator('query', z.object({ skip: z.string().max(4000).optional() })),
+    async (c) => {
+      const skip = (c.req.valid('query').skip ?? '').split(',').filter((id) => /^[0-9a-f-]{36}$/.test(id))
+      const [counts] = await db
+        .select({
+          total: sql<number>`count(*)::int`,
+          done: sql<number>`(count(*) filter (where ${products.details} <> '{}'::jsonb))::int`,
+        })
+        .from(products)
+        .where(eq(products.active, true))
+      const [next] = await db
+        .select({ id: products.id })
+        .from(products)
+        .where(
+          and(
+            eq(products.active, true),
+            sql`${products.details} = '{}'::jsonb`,
+            skip.length ? notInArray(products.id, skip) : undefined,
+          ),
+        )
+        .orderBy(asc(products.createdAt))
+        .limit(1)
+      const product = next ? await getProduct(db, next.id) : null
+      return c.json({
+        product: product ?? null,
+        done: counts?.done ?? 0,
+        total: counts?.total ?? 0,
+      } satisfies ProductDetailsNext)
+    },
+  )
 
   // Products its customers bought in the same order, for picking what goes well with it.
   app.get('/:id/bought-together', can('read', 'Product'), async (c) => {

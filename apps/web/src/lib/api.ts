@@ -162,6 +162,8 @@ import type {
   PracticePersonaId,
   PracticeResult,
   PriceSuggestion,
+  ProductDetailsNext,
+  ProductDetailsSuggestion,
   ProductItem,
   ProductsSummary,
   PurchaseOrderView,
@@ -490,6 +492,16 @@ export const setVariantPhoto = (productId: string, variantId: string, image: str
 
 export const deleteProduct = (productId: string) => request<void>(`/products/${productId}`, { method: 'DELETE' })
 
+/** Details the AI suggests for a product from its words and photo; nothing is saved. */
+export const suggestProductDetails = (productId: string) =>
+  request<ProductDetailsSuggestion>(`/products/${productId}/details/suggest`, { method: 'POST' })
+/** The next product for sale with no details yet, after the ones skipped. */
+export const productDetailsNextQuery = (skip: string[]) =>
+  queryOptions({
+    queryKey: ['products', 'details-next', skip],
+    queryFn: () =>
+      request<ProductDetailsNext>(`/products/details/next${toQuery({ skip: skip.join(',') || undefined })}`),
+  })
 export const updateProduct = (productId: string, body: UpdateProductBody) =>
   request<SavedProduct>(`/products/${productId}`, { method: 'PATCH', body: JSON.stringify(body) })
 

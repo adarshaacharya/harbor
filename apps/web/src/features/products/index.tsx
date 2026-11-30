@@ -20,6 +20,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  ListChecks,
   Minus,
   MoreHorizontal,
   Package,
@@ -82,6 +83,7 @@ import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
 import { cn } from '@/lib/utils'
 import { savedToast } from '../changes/undo'
+import { FillDetails } from './details'
 import { PhotoDrafts } from './photo-drafts'
 import { PriceIdeas } from './price-ideas'
 import { ProductThumb } from './product-thumb'
@@ -176,6 +178,7 @@ export function Products() {
   const { data: workspace } = useQuery(workspaceQuery)
   const [fromPhotos, setFromPhotos] = useState(false)
   const [counting, setCounting] = useState(false)
+  const [filling, setFilling] = useState(false)
 
   const [rows, setRows] = useState<ProductItem[]>([])
   const [rowCount, setRowCount] = useState(0)
@@ -248,6 +251,12 @@ export function Products() {
               </Link>
             </Button>
             {canUpdate && total > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => setFilling(true)}>
+                <ListChecks data-icon="inline-start" />
+                Fill in details
+              </Button>
+            )}
+            {canUpdate && total > 0 && (
               <Button variant="ghost" size="sm" onClick={() => setCounting(true)}>
                 <ClipboardList data-icon="inline-start" />
                 Count stock
@@ -299,6 +308,7 @@ export function Products() {
       </Dialog>
 
       <Stocktake open={counting} onClose={() => setCounting(false)} />
+      <FillDetails open={filling} onClose={() => setFilling(false)} />
 
       {!summary && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" />}
       {summary && total > 0 && <StatStrip stats={productStats(summary, pickFilter)} />}

@@ -119,6 +119,7 @@ export { joinedReply, joinRunningReply, oneReplyAtATime, replyRunning, whileRepl
 export { tryLearning } from './learning-trial.ts'
 export { addFromLibrary, agentTestsPass, listLibrary } from './library/index.ts'
 export { type McpCaller, runAsMcpCaller, shopMcpServer } from './mcp.ts'
+export { suggestProductDetails } from './product-details.ts'
 export { generateReply, type ReplyInput } from './reply.ts'
 export { replySource } from './reply-source.ts'
 export { linesOfRules, readRules } from './rules-reader.ts'
