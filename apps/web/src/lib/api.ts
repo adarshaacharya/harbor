@@ -985,6 +985,13 @@ export const remindCustomers = (contactIds: string[]) =>
 export const payoutQuery = (id: string) =>
   queryOptions({ queryKey: ['money', 'payout', id], queryFn: () => request<PayoutDetail>(`/money/payouts/${id}`) })
 
+/** "Was this helpful?" on or off. */
+export const askRatingQuery = queryOptions({
+  queryKey: ['reports', 'ask-rating'],
+  queryFn: () => request<{ ask: boolean }>('/reports/ai/ask-rating'),
+})
+export const saveAskRating = (ask: boolean) =>
+  request<{ ask: boolean }>('/reports/ai/ask-rating', { method: 'PUT', body: JSON.stringify({ ask }) })
 /** Reports › AI results: six months of what the AI did on its own. */
 export const aiResultsQuery = queryOptions({
   queryKey: ['reports', 'ai'],

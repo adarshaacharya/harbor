@@ -641,6 +641,10 @@ class OmnichannelWidget extends HTMLElement {
     )
     if (this.messages.length === 0 && this.pending.length === 0 && this.config.suggestions.length > 0)
       list.append(this.suggestions())
+    // Choices under the last message ("Was this helpful?"): a tap sends the label.
+    const last = this.messages.at(-1)
+    if (last?.from === 'business' && last.choices?.length && !this.pending.length)
+      list.append(this.choiceChips(last.choices))
     if (this.code) list.append(this.codeAsk(this.code))
     // Gave a way to reach them already: no second ask.
     else if (!this.emailAsked && !this.details && this.started) list.append(this.emailAsk())
@@ -786,6 +790,20 @@ class OmnichannelWidget extends HTMLElement {
       this.renderMessages()
       ;(this.$('textarea') as HTMLTextAreaElement).focus()
     })
+    return li
+  }
+
+  /** Choices the shop's message offers, as chips; gone once the visitor answers. */
+  private choiceChips(choices: { id: string; label: string }[]) {
+    const li = document.createElement('li')
+    li.className = 'suggestions'
+    for (const c of choices) {
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.textContent = c.label
+      chip.addEventListener('click', () => void this.send(c.label))
+      li.append(chip)
+    }
     return li
   }
 

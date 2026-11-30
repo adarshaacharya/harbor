@@ -1,38 +1,41 @@
 import { rememberChat, reviewChat } from '@omni/ai'
-import { aiLimitCached, aiModelReady, type Db, getAiSettingsCached, inShop } from '@omni/db'
+import { aiLimitCached, aiModelReady, askRating, type Db, getAiSettingsCached, inShop } from '@omni/db'
 import { log } from '@omni/log'
 import type { ChatEventJob, ShopEventType } from '@omni/shared'
+import type { PgBoss } from 'pg-boss'
 
 /**
  * The app's own listeners for chat events (shop_events, detected in detectShopEvents; routines listen to the
  * same table). Each event becomes one job; its listeners run in order, in the chat's shop, and a failing
  * listener doesn't stop the others.
  */
-type Listener = { name: string; run: (db: Db, conversationId: string) => Promise<unknown> }
+type Listener = { name: string; run: (db: Db, conversationId: string, queue: PgBoss) => Promise<unknown> }
 
 /** AI listeners only run when the shop's AI is on, has a model, and is under its spending limit. */
 const whenAiReady =
   (run: Listener['run']): Listener['run'] =>
-  async (db, conversationId) => {
+  async (db, conversationId, queue) => {
     const settings = await getAiSettingsCached(db)
     if (!settings.enabled || !aiModelReady(settings) || (await aiLimitCached(db)).paused) return
-    await run(db, conversationId)
+    await run(db, conversationId, queue)
   }
 
 const memory: Listener = { name: 'memory', run: whenAiReady(rememberChat) }
 const quality: Listener = { name: 'quality', run: whenAiReady(reviewChat) }
+/** "Was this helpful?" once a chat the AI handled alone goes quiet (no AI call). */
+const rating: Listener = { name: 'rating', run: (db, conversationId, queue) => askRating(db, queue, conversationId) }
 
 const LISTENERS: Partial<Record<ShopEventType, Listener[]>> = {
   // Memory first: the quality check doesn't need it, but a customer's next message does.
-  'chat.idle': [memory, quality],
+  'chat.idle': [memory, quality, rating],
   'chat.busy': [memory],
 }
 
 export const hasChatListeners = (type: ShopEventType) => Boolean(LISTENERS[type]?.length)
 
-export async function processChatEvent(db: Db, job: ChatEventJob) {
+export async function processChatEvent(db: Db, queue: PgBoss, job: ChatEventJob) {
   for (const listener of LISTENERS[job.type as ShopEventType] ?? []) {
-    await inShop(job.shopId, () => listener.run(db, job.conversationId)).catch((err) =>
+    await inShop(job.shopId, () => listener.run(db, job.conversationId, queue)).catch((err) =>
       log.error(
         `[chat-events] ${listener.name} on ${job.type} ${job.conversationId}:`,
         err instanceof Error ? err.message : err,

@@ -80,6 +80,8 @@ export async function sendAiMessage(
     agentKey?: string
     /** The artifact it opens: its card is drawn with the message. */
     artifactRunId?: string
+    /** Choices to tap under it; the tapped id comes back as the reply. */
+    choices?: { id: string; label: string }[]
   },
 ) {
   const [sent] = await db
@@ -94,6 +96,7 @@ export async function sendAiMessage(
       content: input.text,
       aiTraceId: input.traceId ?? null,
       artifactRunId: input.artifactRunId ?? null,
+      choices: input.choices ?? null,
       attachments: (input.photos ?? []).map((url) => ({
         type: 'image',
         url,

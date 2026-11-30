@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
-import { adReport, type Db, linkReport, sql, workspaceSettings } from '@omni/db'
+import { adReport, type Db, linkReport, ratingsLately, sql, workspaceSettings } from '@omni/db'
 import {
   type AiResults,
   type Channel,
@@ -10,6 +10,7 @@ import {
   reportQuery,
 } from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -140,6 +141,25 @@ async function deliveryStats(db: Db, from: Date): Promise<DeliveryReport> {
 export function reportRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
+  // "Was this helpful?" on or off for the shop.
+  app.get('/ai/ask-rating', can('read', 'Report'), async (c) => {
+    const [row] = await db.select({ ask: workspaceSettings.askRating }).from(workspaceSettings)
+    return c.json({ ask: row?.ask ?? true })
+  })
+  app.put(
+    '/ai/ask-rating',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ ask: z.boolean() })),
+    async (c) => {
+      const { ask } = c.req.valid('json')
+      await db
+        .insert(workspaceSettings)
+        .values({ askRating: ask })
+        .onConflictDoUpdate({ target: workspaceSettings.shopId, set: { askRating: ask } })
+      return c.json({ ask })
+    },
+  )
+
   // AI results: six months of what the AI did on its own, from the shop's own data.
   app.get('/ai', can('read', 'Report'), async (c) => {
     const [months, asks, shop] = await Promise.all([
@@ -199,7 +219,7 @@ export function reportRoutes({ db }: { db: Db }) {
         flagged: m.flagged,
       })),
       asks: asks.rows.map((a) => ({ title: a.title, share: all ? a.chats / all : 0, quote: a.quote })),
-      rated: null,
+      rated: await ratingsLately(db),
       website: null,
     } satisfies AiResults)
   })

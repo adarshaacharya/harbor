@@ -351,6 +351,8 @@ export const messages = pgTable(
     /** The Decisions model's answers on a customer message, when it ran (see triage/decide.ts). */
     checks: jsonb('checks').$type<MessageChecks>(),
     /** AI replies: the Mastra trace behind it, for the "Why?" inspector. */
+    /** Choices to tap under the message (WhatsApp buttons, quick replies, chips on the website); id comes back. */
+    choices: jsonb('choices').$type<{ id: string; label: string }[]>(),
     /**
      * Which of the agent's steps an AI reply followed, and its hand-over reason, matched the first time someone opens
      * "Why this answer" (one Decisions-model call per reply, then kept). `lines` are the matched words themselves
@@ -707,6 +709,24 @@ export const orderItems = pgTable(
  * chat, the orders on that phone or email open to it. The worker makes each code and keeps only its hash.
  */
 /** Suggested fixes the team waved off in the Inspector ("handover:<reason>", "wrong:<skill id>"), so they stay gone. */
+/** "Was this helpful?" answers from customers, once a chat the AI handled went quiet (Reports › AI results). */
+export const chatRatings = pgTable(
+  'chat_ratings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    helpful: boolean('helpful').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('chat_ratings_created_idx').on(t.shopId, t.createdAt)],
+)
+
 export const dismissedFixes = pgTable(
   'dismissed_fixes',
   {
@@ -1026,6 +1046,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   stamps: jsonb('stamps').$type<StampCard>(),
   /** Points: one per amount spent, each worth an amount off later; null is off. */
   points: jsonb('points').$type<PointsCard>(),
+  /** Ask "Was this helpful?" once a chat the AI handled alone goes quiet. */
+  askRating: boolean('ask_rating').notNull().default(true),
   /** Sales tax on orders and invoices; null for none. */
   tax: jsonb('tax').$type<ShopTax>(),
   /** The next order number; each shop counts from #1001. */

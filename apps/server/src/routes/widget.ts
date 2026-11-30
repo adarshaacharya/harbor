@@ -236,6 +236,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
             // Only stored files; a teammate's view of a failed download means nothing to the visitor.
             attachments: m.attachments.filter((a) => a.url),
             artifact: m.artifactRunId ? (cards.get(m.artifactRunId) ?? null) : null,
+            ...(m.choices?.length ? { choices: m.choices } : {}),
             createdAt: m.createdAt.toISOString(),
           }),
         ),

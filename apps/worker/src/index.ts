@@ -161,7 +161,7 @@ await boss.work<CodeSendJob>(QUEUES.codeSend, async ([job]) => {
 })
 // Chat events (went quiet, still going) for memory and quality checks.
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {
-  if (job) await processChatEvent(db, job.data)
+  if (job) await processChatEvent(db, boss, job.data)
 })
 // Webhook deliveries: sent, retried on their schedule, and resent on request.
 await boss.work<WebhookSendJob>(QUEUES.webhookSend, async ([job]) => {

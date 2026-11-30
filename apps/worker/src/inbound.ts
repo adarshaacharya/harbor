@@ -29,6 +29,7 @@ import {
   lte,
   messages,
   messageTemplates,
+  recordRating,
   sendAiMessage,
   setBroadcastConsent,
   shopForAccount,
@@ -156,6 +157,18 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
     // A one-time code typed back: checked here in code, before the AI answers.
     if (item.text) await checkCodeMessage(db, stored.conversationId, item.text)
   }
+  // An answer to "Was this helpful?": recorded, and no AI reply follows it.
+  if (
+    stored &&
+    !consent &&
+    (await recordRating(db, {
+      conversationId: stored.conversationId,
+      contactId: stored.contactId,
+      text: item.text,
+      replyId: item.replyId,
+    }))
+  )
+    return
   // A tap on an artifact's choices, or a reply that answers the step it's waiting on: the next step runs with no AI
   // and goes out as the next message (the website's card updates in place). Anything else, the AI answers, and so
   // does a tap that finishes a card handing back to it (after a compare, say).

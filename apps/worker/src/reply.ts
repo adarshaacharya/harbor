@@ -391,6 +391,10 @@ export async function processSend(db: Db, adapters: Adapters, messageId: string)
       content = step.text
       choices = step.choices
       if (choices && !adapter.sendChoices) content = `${content}\n\n${choicesAsText(choices)}`
+    } else if (row.message.choices?.length && row.inbox.channel !== 'widget') {
+      // A message with its own choices ("Was this helpful?"): buttons where the channel has them, else written out.
+      choices = row.message.choices
+      if (!adapter.sendChoices) content = `${content}\n\n${choicesAsText(choices)}`
     }
     if (adapter.sendEmail) {
       const thread = await emailThread(db, row.conversation.id, messageId)

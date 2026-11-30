@@ -1624,6 +1624,8 @@ export type WidgetMessage = {
   attachments: Attachment[]
   /** An artifact card the shop sent: the visitor taps through it. */
   artifact: ArtifactCard | null
+  /** Choices to tap under it ("Was this helpful?"); a tap sends the label. */
+  choices?: { id: string; label: string }[]
   createdAt: string
 }
 

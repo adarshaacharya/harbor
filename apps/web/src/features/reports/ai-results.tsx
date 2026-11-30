@@ -1,9 +1,12 @@
 import { type AiResults, formatMoney } from '@omni/shared'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
+import { toast } from 'sonner'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { Skeleton } from '@/components/ui/skeleton'
-import { aiResultsQuery } from '@/lib/api'
+import { Switch } from '@/components/ui/switch'
+import { useAbility } from '@/hooks/use-ability'
+import { aiResultsQuery, askRatingQuery, saveAskRating } from '@/lib/api'
 import { Panel } from '.'
 import { BarChart, type BarRow, Legend, type Series } from './charts'
 
@@ -87,6 +90,7 @@ export function AiResultsView() {
         </Panel>
       </div>
       {data.website && <Website website={data.website} />}
+      <AskRating />
       <div className="px-4 md:px-7">
         <Panel title="What customers ask about" description="Last 30 days">
           {data.asks.length ? (
@@ -153,5 +157,32 @@ function Website({ website: w }: { website: NonNullable<AiResults['website']> })
         </div>
       </Panel>
     </div>
+  )
+}
+
+/** Whether customers are asked "Was this helpful?" once a chat the AI handled alone goes quiet. */
+function AskRating() {
+  const queryClient = useQueryClient()
+  const canEdit = useAbility().can('update', 'Workspace')
+  const { data } = useQuery(askRatingQuery)
+  const save = useMutation({
+    mutationFn: (ask: boolean) => saveAskRating(ask),
+    onSuccess: (r) => queryClient.setQueryData(askRatingQuery.queryKey, r),
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return null
+  return (
+    <label className="mx-4 flex items-center gap-3 rounded-[10px] border px-4 py-3 md:mx-7">
+      <span className="flex flex-1 flex-col">
+        <span className="font-medium text-foreground">Ask “Was this helpful?”</span>
+        <span className="text-xs text-muted-foreground">Once, when a chat the AI handled alone goes quiet.</span>
+      </span>
+      <Switch
+        checked={save.isPending ? Boolean(save.variables) : data.ask}
+        disabled={!canEdit || save.isPending}
+        onCheckedChange={(v) => save.mutate(v)}
+        aria-label="Ask Was this helpful"
+      />
+    </label>
   )
 }
