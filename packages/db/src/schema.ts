@@ -350,6 +350,12 @@ export const messages = pgTable(
     /** The Decisions model's answers on a customer message, when it ran (see triage/decide.ts). */
     checks: jsonb('checks').$type<MessageChecks>(),
     /** AI replies: the Mastra trace behind it, for the "Why?" inspector. */
+    /**
+     * Which of the agent's steps an AI reply followed, and its hand-over reason, matched the first time someone opens
+     * "Why this answer" (one Decisions-model call per reply, then kept). `lines` are the matched words themselves
+     * (the agent's steps, or lines of the skill it used when the agent has none), kept as they were then.
+     */
+    followed: jsonb('followed').$type<{ steps: number[]; handOver: number | null; lines?: string[] }>(),
     aiTraceId: text('ai_trace_id'),
     /** An artifact the message opened (a card the customer taps through), drawn with it wherever the chat shows. */
     artifactRunId: uuid('artifact_run_id').references((): AnyPgColumn => artifactRuns.id, { onDelete: 'set null' }),

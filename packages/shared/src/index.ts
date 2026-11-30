@@ -4195,7 +4195,20 @@ export type AiRunStep =
       ms: number
     }
 
+/** Where a reply came from, Manifest's "message source": agent → skill → step → tools → hand-over → cost. */
+export type ReplySource = {
+  agent: string | null
+  skills: { name: string; version: number }[]
+  /** The agent's steps the reply followed, in its own words. */
+  steps: string[]
+  /** The hand-over reason that fits, when it handed the chat over. */
+  handOver: string | null
+  costUsd: number | null
+}
+
 export type AiRunExplanation = {
+  /** Only for a customer reply. */
+  source?: ReplySource
   model: string
   startedAt: string
   durationMs: number

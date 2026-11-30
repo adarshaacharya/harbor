@@ -1,5 +1,13 @@
 import { zValidator } from '@hono/zod-validator'
-import { DRAFT_ASKS, explainTrace, recordFeedback, suggestReply, summarizeChat, translateMessage } from '@omni/ai'
+import {
+  DRAFT_ASKS,
+  explainTrace,
+  recordFeedback,
+  replySource,
+  suggestReply,
+  summarizeChat,
+  translateMessage,
+} from '@omni/ai'
 import {
   agentStatus,
   and,
@@ -688,7 +696,9 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     if (!message?.traceId) return c.json({ error: 'No AI trace for this message' }, 404)
     const explained = await explainTrace(message.traceId)
     if (!explained) return c.json({ error: 'The trace is no longer available' }, 404)
-    return c.json(explained)
+    // Where it came from: agent, skill, the step it followed, hand-over reason, cost.
+    const source = await replySource(db, c.req.param('id'), explained).catch(() => undefined)
+    return c.json({ ...explained, source })
   })
 
   app.get('/users', async (c) => {

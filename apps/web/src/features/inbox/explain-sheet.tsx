@@ -1,4 +1,4 @@
-import type { AiRunStep } from '@omni/shared'
+import { type AiRunStep, formatUsd, type ReplySource } from '@omni/shared'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, CircleCheck, Lightbulb } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -104,6 +104,52 @@ function Step({ step }: { step: AiRunStep }) {
   )
 }
 
+/**
+ * Where the reply came from, as a short tree (Manifest's message source): the agent, the skill and its version, the
+ * agent's step it followed in its own words, the tools it used, the hand-over reason, and what it cost.
+ */
+function Source({ source, tools }: { source: ReplySource; tools: AiRunStep[] }) {
+  const used = tools.flatMap((t) => (t.kind === 'tool' && t.tool !== 'skill' ? [t] : []))
+  const rows: { k: string; v: ReactNode; depth: number; aside?: string }[] = [
+    { k: 'Agent', v: source.agent ?? 'Sales agent', depth: 0 },
+    ...source.skills.map((s) => ({ k: 'Skill', v: `${s.name} · v${s.version}`, depth: 1 })),
+    ...source.steps.map((step) => ({ k: 'Step', v: `“${step}”`, depth: 2 })),
+    ...used.map((t) => ({ k: 'Tool', v: t.label, depth: 2, aside: seconds(t.ms) })),
+    ...(source.handOver ? [{ k: 'Hand-over', v: `“${source.handOver}”`, depth: 2 }] : []),
+  ]
+  return (
+    <section aria-label="Where it came from" className="flex flex-col gap-2">
+      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Where it came from</h3>
+      <dl className="flex flex-col divide-y divide-dashed rounded-lg border px-3 py-1 text-[13px]">
+        {rows.map((r, i) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered record
+            key={i}
+            className="flex items-baseline gap-3 py-1.5"
+            style={{ paddingInlineStart: r.depth * 14 }}
+          >
+            <dt className="w-16 shrink-0 font-mono text-[10.5px] tracking-wide text-faint-foreground uppercase">
+              {r.k}
+            </dt>
+            <dd className="min-w-0 flex-1 text-foreground">{r.v}</dd>
+            {r.aside && <span className="font-mono text-[11px] text-faint-foreground">{r.aside}</span>}
+          </div>
+        ))}
+        {source.costUsd !== null && (
+          <div className="flex items-baseline gap-3 py-1.5">
+            <dt className="w-16 shrink-0 font-mono text-[10.5px] tracking-wide text-faint-foreground uppercase">
+              Cost
+            </dt>
+            <dd className="text-foreground tabular-nums">
+              {source.costUsd < 0.01 ? `$${source.costUsd.toFixed(4)}` : formatUsd(source.costUsd)}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  )
+}
+
 /** “Why?” for one AI reply: its thinking, every tool it used, and what it was told. */
 export function ExplainSheet({
   messageId,
@@ -151,6 +197,7 @@ export function ExplainSheet({
                   </span>
                 ))}
               </div>
+              {data.source && <Source source={data.source} tools={data.steps} />}
               <section className="flex flex-col gap-2.5">
                 <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Steps</h3>
                 {data.steps.length === 0 ? (
