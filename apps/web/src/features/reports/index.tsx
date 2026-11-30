@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar, channelMeta } from '@/features/inbox/channel'
 import { reportQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { AiResultsView } from './ai-results'
 import { BarChart, type BarRow, HourHeatmap, Legend, type Series } from './charts'
 
 const route = getRouteApi('/_authenticated/reports/')
@@ -89,7 +90,7 @@ function Delta({
   )
 }
 
-function Panel({
+export function Panel({
   title,
   description,
   action,
@@ -161,10 +162,28 @@ function summaryStats(r: ReportData): Stat[] {
 const dayLabel = (date: string, days: number) => format(parseISO(date), days > 7 ? 'd MMM' : 'EEE')
 
 export function Reports() {
-  const days = route.useSearch().days ?? 30
+  const { days = 30, view } = route.useSearch()
   const navigate = route.useNavigate()
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const { data, isPending, isError, error } = useQuery(reportQuery({ days, tz }))
+  const { data, isPending, isError, error } = useQuery({ ...reportQuery({ days, tz }), enabled: view !== 'ai' })
+  const views = (
+    <ViewTabs
+      label="Report"
+      value={view ?? 'overview'}
+      onChange={(v) => void navigate({ search: (s) => ({ ...s, view: v === 'ai' ? 'ai' : undefined }), replace: true })}
+      tabs={[
+        { value: 'overview', label: 'Overview' },
+        { value: 'ai', label: 'AI results' },
+      ]}
+    />
+  )
+  if (view === 'ai')
+    return (
+      <div className="@container/reports flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
+        <PageHeader className="mb-4" title="Reports" description="What the AI did on its own." actions={views} />
+        <AiResultsView />
+      </div>
+    )
 
   return (
     <div className="@container/reports flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
@@ -173,15 +192,18 @@ export function Reports() {
         title="Reports"
         description="How your chats, AI and sales are going."
         actions={
-          <ViewTabs
-            label="Time range"
-            value={String(days)}
-            onChange={(v) => {
-              const next = Number(v) as (typeof REPORT_RANGES)[number]
-              void navigate({ search: { days: next === 30 ? undefined : next }, replace: true })
-            }}
-            tabs={REPORT_RANGES.map((d) => ({ value: String(d), label: `${d} days` }))}
-          />
+          <>
+            {views}
+            <ViewTabs
+              label="Time range"
+              value={String(days)}
+              onChange={(v) => {
+                const next = Number(v) as (typeof REPORT_RANGES)[number]
+                void navigate({ search: (s) => ({ ...s, days: next === 30 ? undefined : next }), replace: true })
+              }}
+              tabs={REPORT_RANGES.map((d) => ({ value: String(d), label: `${d} days` }))}
+            />
+          </>
         }
       />
 

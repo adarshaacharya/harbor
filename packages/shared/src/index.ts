@@ -6215,6 +6215,44 @@ export type AgentsKnows = {
   }[]
 }
 
+/**
+ * Reports › AI results (Manifest's case-study numbers, from the shop's own data): month by month for six months, how
+ * many chats the AI solved with no person, the orders it took, product chats that ended in an order, checks it
+ * passed; what customers ask about with a quote; ratings and the website numbers once there are some.
+ */
+export type AiResults = {
+  currency: string
+  months: {
+    /** First day of the month, YYYY-MM-DD. */
+    month: string
+    /** Customer chats the AI answered, and how many of them it handed to the team. */
+    chats: number
+    handed: number
+    /** Orders the AI placed (not cancelled) and what they came to. */
+    orders: number
+    sales: number
+    /** Chats where it searched products, and how many ended in an order within a week. */
+    productChats: number
+    productChatsOrdered: number
+    /** Chats the Inspector checked, and how many it flagged. */
+    checked: number
+    flagged: number
+  }[]
+  asks: { title: string; share: number; quote: string | null }[]
+  /** "Was this helpful?" answers in the last 30 days; null until anyone answered. */
+  rated: { helpful: number; total: number } | null
+  /** The website chat's page numbers in the last 30 days, when it counts them; null otherwise. */
+  website: {
+    visitors: number
+    chatted: number
+    /** Of visitors who chatted and who didn't: how many bought, and added to cart (Shopify only). */
+    boughtChatted: number
+    boughtNot: number
+    cartChatted: number | null
+    cartNot: number | null
+  } | null
+}
+
 /** The Agents page's top strip: how the shop's AI is doing, at a glance. */
 export type AgentsOverview = {
   /** Customer chats the AI answered in the last 7 days, and how many of those it handed to the team. */

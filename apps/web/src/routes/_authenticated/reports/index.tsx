@@ -9,6 +9,8 @@ export const Route = createFileRoute('/_authenticated/reports/')({
       .union(REPORT_RANGES.map((d) => z.literal(d)) as [z.ZodLiteral<7>, z.ZodLiteral<30>, z.ZodLiteral<90>])
       .optional()
       .catch(undefined),
+    /** AI results instead of the overview. */
+    view: z.literal('ai').optional().catch(undefined),
   }),
   component: Reports,
 })

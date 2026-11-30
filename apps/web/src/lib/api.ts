@@ -20,6 +20,7 @@ import type {
   AiPermissions,
   AiPhotoBody,
   AiQuickSetupBody,
+  AiResults,
   AiRunExplanation,
   AiSettings,
   AiTool,
@@ -984,6 +985,11 @@ export const remindCustomers = (contactIds: string[]) =>
 export const payoutQuery = (id: string) =>
   queryOptions({ queryKey: ['money', 'payout', id], queryFn: () => request<PayoutDetail>(`/money/payouts/${id}`) })
 
+/** Reports › AI results: six months of what the AI did on its own. */
+export const aiResultsQuery = queryOptions({
+  queryKey: ['reports', 'ai'],
+  queryFn: () => request<AiResults>('/reports/ai'),
+})
 export const reportQuery = (params: ReportQuery) =>
   queryOptions({
     queryKey: ['reports', params],

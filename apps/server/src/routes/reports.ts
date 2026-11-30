@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { adReport, type Db, linkReport, sql, workspaceSettings } from '@omni/db'
 import {
+  type AiResults,
   type Channel,
   type DeliveryOutcomes,
   type DeliveryReport,
@@ -138,6 +139,70 @@ async function deliveryStats(db: Db, from: Date): Promise<DeliveryReport> {
 
 export function reportRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
+
+  // AI results: six months of what the AI did on its own, from the shop's own data.
+  app.get('/ai', can('read', 'Report'), async (c) => {
+    const [months, asks, shop] = await Promise.all([
+      db.execute<{
+        month: string
+        chats: number
+        handed: number
+        orders: number
+        sales: number
+        product_chats: number
+        product_chats_ordered: number
+        checked: number
+        flagged: number
+      }>(sql`
+        with m as (
+          select generate_series(date_trunc('month', now()) - interval '5 months', date_trunc('month', now()), interval '1 month') as start
+        )
+        select to_char(m.start, 'YYYY-MM-DD') as month,
+          (select count(distinct a.conversation_id)::int from ai_activity a where a.kind in ('replied', 'nudged')
+            and a.created_at >= m.start and a.created_at < m.start + interval '1 month') as chats,
+          (select count(distinct a.conversation_id)::int from ai_activity a where a.kind = 'handed_over'
+            and a.created_at >= m.start and a.created_at < m.start + interval '1 month') as handed,
+          (select count(*)::int from orders o where o.created_by = 'ai' and o.status <> 'cancelled'
+            and o.created_at >= m.start and o.created_at < m.start + interval '1 month') as orders,
+          (select coalesce(sum(o.total), 0)::float from orders o where o.created_by = 'ai' and o.status <> 'cancelled'
+            and o.created_at >= m.start and o.created_at < m.start + interval '1 month') as sales,
+          (select count(distinct s.conversation_id)::int from product_searches s where s.conversation_id is not null
+            and s.created_at >= m.start and s.created_at < m.start + interval '1 month') as product_chats,
+          (select count(distinct s.conversation_id)::int from product_searches s where s.conversation_id is not null
+            and s.created_at >= m.start and s.created_at < m.start + interval '1 month'
+            and exists (select 1 from orders o where o.conversation_id = s.conversation_id and o.status <> 'cancelled'
+              and o.created_at >= s.created_at and o.created_at < s.created_at + interval '7 days')) as product_chats_ordered,
+          (select count(*)::int from chat_reviews r where r.signals <> '{}'::jsonb
+            and r.created_at >= m.start and r.created_at < m.start + interval '1 month') as checked,
+          (select count(*)::int from chat_reviews r where r.signals <> '{}'::jsonb and r.flagged
+            and r.created_at >= m.start and r.created_at < m.start + interval '1 month') as flagged
+        from m order by m.start`),
+      db.execute<{ title: string; chats: number; quote: string | null }>(sql`
+        select title, sum(chats)::int as chats,
+          (array_agg(quotes->0->>'text' order by day desc) filter (where jsonb_array_length(quotes) > 0))[1] as quote
+        from customer_themes where day > (now() - interval '30 days')::date
+        group by title order by 2 desc limit 6`),
+      db.select({ currency: workspaceSettings.currency }).from(workspaceSettings),
+    ])
+    const all = asks.rows.reduce((n, a) => n + a.chats, 0)
+    return c.json({
+      currency: shop[0]?.currency ?? 'USD',
+      months: months.rows.map((m) => ({
+        month: m.month,
+        chats: m.chats,
+        handed: Math.min(m.handed, m.chats),
+        orders: m.orders,
+        sales: m.sales,
+        productChats: m.product_chats,
+        productChatsOrdered: m.product_chats_ordered,
+        checked: m.checked,
+        flagged: m.flagged,
+      })),
+      asks: asks.rows.map((a) => ({ title: a.title, share: all ? a.chats / all : 0, quote: a.quote })),
+      rated: null,
+      website: null,
+    } satisfies AiResults)
+  })
 
   app.get('/', can('read', 'Report'), zValidator('query', reportQuery), async (c) => {
     const { days, tz } = c.req.valid('query')
