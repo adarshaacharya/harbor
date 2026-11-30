@@ -1,4 +1,4 @@
-import { embedderFor, embedWith } from '@omni/ai'
+import { embedderFor, embedWith, readPhoto } from '@omni/ai'
 import {
   aiLimitCached,
   and,
@@ -19,6 +19,7 @@ import {
   sql,
 } from '@omni/db'
 import { log } from '@omni/log'
+import { readUpload } from '@omni/storage'
 
 const CHECK_MS = 60_000
 /** Rows embedded per shop and table per run; a backlog catches up a little every minute. */
@@ -32,8 +33,42 @@ const stale = (
   model: string,
 ) => or(isNull(column), ne(column, model))
 
+/** Product photos described per shop and run: one photo-model call each, so a big catalogue catches up slowly. */
+const PHOTOS_PER_RUN = 10
+
+/**
+ * Describes the first photo of products whose photo is new or changed, once, with the shop's photo model: what it
+ * shows joins the text search embeds, so a customer's photo finds products that look like it. Nothing when the shop
+ * has no photo model, or is paused at its AI limit (readPhoto then reads nothing).
+ */
+async function describePhotos(db: Db) {
+  const waiting = await db
+    .select({ id: products.id, image: sql<string>`${products.images}[1]` })
+    .from(products)
+    .where(
+      and(
+        eq(products.active, true),
+        sql`cardinality(${products.images}) > 0`,
+        sql`${products.looksOf} is distinct from ${products.images}[1]`,
+      ),
+    )
+    .limit(PHOTOS_PER_RUN)
+  for (const p of waiting) {
+    const file = await readUpload(p.image).catch(() => undefined)
+    if (!file) {
+      await db.update(products).set({ looksOf: p.image }).where(eq(products.id, p.id))
+      continue
+    }
+    const read = await readPhoto(db, file)
+    // No photo model (or paused): leave the rest for a later run.
+    if (!read) return
+    await db.update(products).set({ looks: read.caption, looksOf: p.image }).where(eq(products.id, p.id))
+  }
+}
+
 /** Embeds a shop's new or changed messages, knowledge passages and products with its embedding model. */
 async function embedShop(db: Db) {
+  await describePhotos(db).catch((err) => log.warn('[embeddings] photos not described', err))
   const embedder = embedderFor(await getAiSettingsCached(db))
   // At a pausing monthly limit, new rows wait; search falls back to words for them meanwhile.
   if (!embedder || (await aiLimitCached(db)).paused) return

@@ -43,6 +43,8 @@ export type CatalogProduct = {
   pairsWith: string[]
   /** What it is, name → value, for search and the AI. */
   details: Record<string, string>
+  /** What its first photo shows, described once by the photo model. */
+  looks: string | null
   variants: {
     id: string
     label: string
@@ -88,6 +90,7 @@ async function withVariants(db: Db, rows: (typeof products.$inferSelect)[]): Pro
     supplierId: p.supplierId,
     pairsWith: p.pairsWith,
     details: p.details,
+    looks: p.looks,
     synced: p.sourceId !== null,
     variants: variants
       .filter((v) => v.productId === p.id)

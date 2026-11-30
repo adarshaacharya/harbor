@@ -282,6 +282,7 @@ export const searchProductsTool = createTool({
         goesWith: z
           .array(z.object({ productId: z.string(), name: z.string(), why: z.string() }))
           .describe('What goes well with it: the shop’s picks, or what its customers bought with it'),
+        looks: z.string().nullable().describe('What its photo shows, to compare with a photo the customer sent'),
         details: z
           .record(z.string(), z.string())
           .describe('What it is, by name (Fabric, Fit, Care…): the shop’s own facts, use them when comparing'),
@@ -342,6 +343,7 @@ export const searchProductsTool = createTool({
         reviews: (quotes[i] ?? []).map((r) => ({ stars: r.rating, said: r.text ?? '' })),
         // Not the products already found: the AI has those.
         goesWith: (pairs.get(p.id) ?? []).filter((g) => !found.some((f) => f.id === g.productId)),
+        looks: p.looks ?? null,
         details: p.details ?? {},
         bundles: bundles.get(p.id) ?? [],
         booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,

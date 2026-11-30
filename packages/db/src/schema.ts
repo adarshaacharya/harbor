@@ -495,6 +495,12 @@ export const products = pgTable(
     /** Who the shop buys it from, for restocking. */
     supplierId: uuid('supplier_id').references((): AnyPgColumn => suppliers.id, { onDelete: 'set null' }),
     /**
+     * What its first photo shows (colour, pattern, cut), described once by the photo model so a customer's photo can
+     * find it by meaning (Manifest's image input), and which photo that was, to describe it again when it changes.
+     */
+    looks: text('looks'),
+    looksOf: text('looks_of'),
+    /**
      * What the product is, as name → value ("Fabric": "Cotton"): written by the team or filled in by the AI from the
      * description and photo, then checked by the team. Read by search and the AI.
      */
