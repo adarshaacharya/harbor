@@ -5493,6 +5493,16 @@ export type InspectorFlag = {
 }
 
 /**
+ * The Inspector's suggested fixes besides the weekly suggestions (learnings): hand-overs grouped by the reason the
+ * AI gave, and skills with wrong answers waiting, each counted over the period (Manifest's "suggested improvements").
+ */
+export type InspectorFixes = {
+  days: number
+  handovers: { key: string; reason: string; chats: number; conversationIds: string[] }[]
+  wrong: { key: string; skillId: string; skill: string; chats: number; conversationIds: string[] }[]
+}
+
+/**
  * The Inspector (Manifest's Auditor): how the AI did over the last days. Chats checked and how many were right, by
  * agent and by skill; what customers asked about; and the flagged chats, waiting ones first.
  */

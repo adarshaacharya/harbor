@@ -15,6 +15,7 @@ import { ruleFrom, useRuleOffer } from '@/features/inbox/keep-rule'
 import { useAbility } from '@/hooks/use-ability'
 import { createTestChat, inspectorQuery, qualitySummaryQuery, setReviewVerdict } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { SuggestedFixes } from './fixes'
 
 const pct = (right: number, all: number) => (all ? Math.round((100 * right) / all) : null)
 
@@ -73,6 +74,7 @@ function Report({ report: r }: { report: InspectorReport }) {
   return (
     <div className="flex flex-col pb-12">
       <StatStrip stats={stats} className="mx-0 mt-0 rounded-none border-x-0 border-t-0 md:mx-0" />
+      <SuggestedFixes days={r.days as 7 | 30} />
       {r.flags.length ? (
         <div className="grid border-b md:grid-cols-[340px_1fr]">
           <ul

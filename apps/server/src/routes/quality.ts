@@ -1,10 +1,24 @@
 import { zValidator } from '@hono/zod-validator'
 import { recordFeedback } from '@omni/ai'
-import { and, chatReviews, type Db, desc, eq, getAgents, gt, isNotNull, lte, messages, sql } from '@omni/db'
+import {
+  and,
+  chatReviews,
+  type Db,
+  desc,
+  dismissedFixes,
+  eq,
+  getAgents,
+  gt,
+  isNotNull,
+  lte,
+  messages,
+  sql,
+} from '@omni/db'
 import {
   type ChatIssueKind,
   type ChatReview,
   type ChatReviewIssue,
+  type InspectorFixes,
   type InspectorReport,
   type QualitySummary,
   reviewVerdictBody,
@@ -12,6 +26,7 @@ import {
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
+import { can } from '../authorize.ts'
 
 const WEEK_MS = 7 * 24 * 60 * 60_000
 
@@ -162,6 +177,73 @@ export function qualityRoutes({ db }: { db: Db }) {
         themes: themeRows.rows,
         flags,
       } satisfies InspectorReport)
+    },
+  )
+
+  // Suggested fixes: hand-overs the AI chose (or its replies were stopped), grouped by the reason it gave, and skills
+  // whose chats were flagged and wait for a look; at least two chats each, without the ones the team waved off.
+  app.get(
+    '/fixes',
+    zValidator(
+      'query',
+      z.object({
+        days: z.coerce
+          .number()
+          .pipe(z.union([z.literal(7), z.literal(30)]))
+          .default(7),
+      }),
+    ),
+    async (c) => {
+      const { days } = c.req.valid('query')
+      const since = new Date(Date.now() - days * 24 * 60 * 60_000)
+      const [handovers, wrong] = await Promise.all([
+        db.execute<{ reason: string; chats: number; ids: string[] }>(sql`
+        select trim(data->>'reason') as reason, count(distinct conversation_id)::int as chats,
+          (array_agg(distinct conversation_id))[1:5] as ids
+        from ai_activity
+        where kind = 'handed_over' and created_at > ${since} and data->>'handover' in ('ai-chose', 'guardrail')
+          and coalesce(trim(data->>'reason'), '') <> ''
+          and not exists (select 1 from dismissed_fixes d where d.key = 'handover:' || lower(trim(ai_activity.data->>'reason')))
+        group by 1 having count(distinct conversation_id) >= 2 order by 2 desc limit 6`),
+        db.execute<{ id: string; name: string; chats: number; ids: string[] }>(sql`
+        select p.id, p.name, count(distinct r.id)::int as chats, (array_agg(distinct r.conversation_id))[1:5] as ids
+        from chat_reviews r
+        join playbook_runs pr on pr.conversation_id = r.conversation_id and pr.created_at <= r.covers_until
+        join playbooks p on p.id = pr.playbook_id
+        where r.created_at > ${since} and r.flagged and r.verdict is null
+          and not exists (select 1 from dismissed_fixes d where d.key = 'wrong:' || p.id)
+        group by p.id, p.name having count(distinct r.id) >= 2 order by 3 desc limit 6`),
+      ])
+      return c.json({
+        days,
+        handovers: handovers.rows.map((h) => ({
+          key: `handover:${h.reason.toLowerCase()}`,
+          reason: h.reason,
+          chats: h.chats,
+          conversationIds: h.ids,
+        })),
+        wrong: wrong.rows.map((w) => ({
+          key: `wrong:${w.id}`,
+          skillId: w.id,
+          skill: w.name,
+          chats: w.chats,
+          conversationIds: w.ids,
+        })),
+      } satisfies InspectorFixes)
+    },
+  )
+
+  // "Dismiss" on a suggested fix: it stays gone.
+  app.post(
+    '/fixes/dismiss',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ key: z.string().min(3).max(400) })),
+    async (c) => {
+      await db
+        .insert(dismissedFixes)
+        .values({ key: c.req.valid('json').key })
+        .onConflictDoNothing()
+      return c.json({ ok: true })
     },
   )
 

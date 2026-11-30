@@ -699,6 +699,18 @@ export const orderItems = pgTable(
  * One-time codes that prove a customer owns a phone (sent by WhatsApp) or an email: once one is typed back in the
  * chat, the orders on that phone or email open to it. The worker makes each code and keeps only its hash.
  */
+/** Suggested fixes the team waved off in the Inspector ("handover:<reason>", "wrong:<skill id>"), so they stay gone. */
+export const dismissedFixes = pgTable(
+  'dismissed_fixes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    key: text('key').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('dismissed_fixes_key_uq').on(t.shopId, t.key)],
+)
+
 export const chatCodes = pgTable(
   'chat_codes',
   {

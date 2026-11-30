@@ -105,6 +105,7 @@ import type {
   ImportProductsBody,
   InboxItem,
   InsightsRange,
+  InspectorFixes,
   InspectorReport,
   JobDraftItem,
   KnowledgeSource,
@@ -323,6 +324,14 @@ export const chatReviewQuery = (conversationId: string) =>
 
 /** The Inspector page: how the AI did over the last 7 or 30 days, and the flagged chats. */
 /** The Inspector's report; with `skill`, only chats where the AI followed that skill. */
+/** The Inspector's suggested fixes besides the weekly suggestions: hand-over reasons and skills with wrong answers. */
+export const inspectorFixesQuery = (days: 7 | 30) =>
+  queryOptions({
+    queryKey: ['inspector', 'fixes', days],
+    queryFn: () => request<InspectorFixes>(`/quality/fixes${toQuery({ days })}`),
+  })
+export const dismissFix = (key: string) =>
+  request<{ ok: true }>('/quality/fixes/dismiss', { method: 'POST', body: JSON.stringify({ key }) })
 export const inspectorQuery = (days: 7 | 30, skill?: string) =>
   queryOptions({
     queryKey: ['inspector', days, skill ?? null],

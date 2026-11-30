@@ -11,7 +11,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { diffWordsWithSpace } from 'diff'
 import { BookOpen, ChevronDown, CircleHelp, PowerOff, Workflow } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
@@ -105,16 +105,15 @@ export function SalesMemory() {
           <NightlyRun />
         </div>
         {isPending ? (
-          <Skeleton className="h-32 rounded-xl" />
-        ) : pending.length ? (
-          <ul className="flex flex-col divide-y rounded-xl border">
-            {pending.map((item) => (
-              <Suggestion key={item.id} item={item} />
-            ))}
-          </ul>
+          <Skeleton className="h-10 rounded-xl" />
         ) : (
-          <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
-            Nothing to review. It reads your chats each week; what it picks up shows here.
+          <p className="text-muted-foreground">
+            {pending.length
+              ? 'Ranked with the rest of what to fix, in the Inspector.'
+              : 'Nothing to review. It reads your chats each week; what it picks up shows in the Inspector.'}{' '}
+            <Link to="/inspector" className="font-medium text-foreground underline underline-offset-2">
+              Open the Inspector
+            </Link>
           </p>
         )}
       </section>
@@ -242,7 +241,7 @@ const suggestionForm = approveLearningBody.extend({ trigger: z.string() })
  * One suggestion, shown as it would be used. Approve as is, or edit first. An unanswered question always shows
  * its answer box, since answering is the point.
  */
-function Suggestion({ item }: { item: Learning }) {
+export function Suggestion({ item, chip }: { item: Learning; chip?: ReactNode }) {
   const queryClient = useQueryClient()
   const router = useRouter()
   const canDecide = useAbility().can('update', 'Workspace')
@@ -362,6 +361,7 @@ function Suggestion({ item }: { item: Learning }) {
         <div className="flex items-start gap-3 px-4 py-3">
           <CollapsibleTrigger className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md text-start focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <span className="flex min-w-0 items-center gap-2">
+              {chip}
               <span className="line-clamp-1 font-medium text-foreground group-data-[state=open]/card:line-clamp-none">
                 {item.kind === 'gap' ? item.content : item.title}
               </span>
