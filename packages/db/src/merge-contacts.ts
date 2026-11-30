@@ -95,13 +95,18 @@ async function moveRows(tx: Tx, table: string, column: string, fromId: string, i
 
 /**
  * A phone or email a customer's own channel proves: the WhatsApp number they write from, the address they email from.
- * One typed in a chat (and saved by the AI) or by a teammate proves nothing: anyone can type someone else's number.
+ * So does one they proved with a one-time code. One typed in a chat (and saved by the AI) or by a teammate proves
+ * nothing: anyone can type someone else's number.
  */
 const PROVEN = sql`(
   select contact_id, 'phone' as reason, right(regexp_replace(external_id, '\\D', '', 'g'), 9) as k
     from contact_identities where channel = 'whatsapp'
   union all
   select contact_id, 'email', lower(trim(external_id)) from contact_identities where channel = 'email'
+  union all
+  select contact_id, case when via = 'email' then 'email' else 'phone' end,
+    case when via = 'email' then lower(target) else right(regexp_replace(target, '\\D', '', 'g'), 9) end
+    from chat_codes where verified_at is not null
 )`
 
 /**

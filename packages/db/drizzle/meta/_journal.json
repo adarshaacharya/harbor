@@ -1765,6 +1765,13 @@
       "when": 1795997994124,
       "tag": "0251_elite_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1796020241455,
+      "tag": "0252_icy_maggott",
+      "breakpoints": true
     }
   ]
 }

@@ -370,6 +370,9 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
           components: [
             ...(params.header.length ? [{ type: 'header', parameters: params.header.map(asText) }] : []),
             ...(params.body.length ? [{ type: 'body', parameters: params.body.map(asText) }] : []),
+            ...(params.button?.length
+              ? [{ type: 'button', sub_type: 'url', index: '0', parameters: params.button.map(asText) }]
+              : []),
           ],
         },
       }),

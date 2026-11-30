@@ -22,6 +22,7 @@ const GROUP_TOOLS: Record<Exclude<CustomerToolGroup, 'apis' | 'bookings'>, strin
   'order-lookup': [
     'check-orders',
     'find-order',
+    'send-code',
     'invoice-link',
     'mark-delivered',
     'delivery-confirmed',

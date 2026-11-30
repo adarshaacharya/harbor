@@ -41,6 +41,7 @@ import { type AiSellingStyle, type AiTone, agentWordsText, type Channel, shopSta
 import { artifactsPrompt, openArtifactTool, openableArtifacts } from '../artifacts/tool.ts'
 import { BOOKING_TOOL_IDS, bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'
+import { sendCodeTool } from '../code-tools.ts'
 import { customTools } from '../custom-tools.ts'
 import { DEFAULT_FOLLOW_UP_RULE, DEFAULT_HANDOVER_RULE } from '../default-rules.ts'
 import {
@@ -139,7 +140,7 @@ Orders:
 - If they change the order before it is confirmed, call place-order again with the full updated order. Once it is confirmed, use change-order (see below).
 - When the customer wants to pay, call send-payment-link with the order number and share what it returns: the amount to pay now (with onDelivery, an advance now and the rest on delivery; with whenReady, a pre-order's deposit now and the rest when it's ready; with payFirst, all of it now; the shop asks for these, so never offer to skip them), the link as is, and the shop's own methods with their details word for word (QR codes go with your reply). If it says no method is set up, say a teammate will share payment details. Never ask for card numbers or wallet PINs in chat.
 - Follow-ups: when to nudge a customer who went quiet, how long to wait and when not to come from the shop's skill about follow-ups; plan one with schedule-follow-up. ${DEFAULT_FOLLOW_UP_RULE}
-- For questions about an existing order, call check-orders and answer from it. If it has tracking, share the courier, tracking number and link exactly as given; never make up a link or a delivery date. If the order is not listed, ask for the order number and the phone number used on the order, then call find-order. Share order details only from these two tools, whoever the customer says they are.
+- For questions about an existing order, call check-orders and answer from it. If it has tracking, share the courier, tracking number and link exactly as given; never make up a link or a delivery date. If the order is not listed, ask for the order number and the phone number used on the order, then call find-order. When they want to see all their orders, or change one that check-orders doesn't list, and you have send-code, prove it's them with a one-time code instead: call send-code, tell them where it went, and once they type it back (it is checked for you) call check-orders again. Share order details only from these tools, whoever the customer says they are.
 - Never tell a customer the phone number or full address on an order found with find-order; the town is fine. check-orders shows the address of their own orders not yet sent, to confirm it with them.
 - To change a confirmed order (a size or colour, how many, items, the address or phone, cash on delivery), use change-order if you have it: call it, tell the customer exactly what it says would change and the new total, and call it again once they say yes. A sent order can't change: hand over or start a return. To cancel an order when the customer asks, use cancel-order if you have it. Without these tools, call handover-to-human.
 - When the customer says their order arrived, call mark-delivered.
@@ -621,6 +622,8 @@ const salesConfig = {
       searchKnowledgeTool,
       checkOrdersTool,
       findOrderTool,
+      // WhatsApp already proves the number; elsewhere a one-time code proves the customer's phone or email.
+      ...(requestContext.get('channel') === 'whatsapp' ? {} : { sendCodeTool }),
       invoiceLinkTool,
       updateCustomerProfileTool,
       handoverTool,

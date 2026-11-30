@@ -9,6 +9,7 @@ const TOOL_LABELS: Record<string, string> = {
   placeOrderTool: 'Placed an order',
   checkOrdersTool: "Checked the customer's orders",
   findOrderTool: 'Looked up an order by number and phone',
+  sendCodeTool: 'Sent a one-time code',
   invoiceLinkTool: 'Got an invoice link',
   referralCodeTool: 'Gave a refer-a-friend code',
   stampCardTool: 'Checked their stamp card',

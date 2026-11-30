@@ -50,6 +50,7 @@ import {
 import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
+import { checkCodeMessage } from './chat-codes.ts'
 import { processComment } from './comments.ts'
 import { reactionAttachment, takeBackReactions } from './reactions.ts'
 import { noteReceipts } from './receipts.ts'
@@ -151,6 +152,8 @@ async function processMessage(db: Db, boss: PgBoss, adapter: ChannelAdapter, ite
     await noteReceipts(db, stored, attachments).catch((err) =>
       log.warn('[receipts] note failed:', err instanceof Error ? err.message : err),
     )
+    // A one-time code typed back: checked here in code, before the AI answers.
+    if (item.text) await checkCodeMessage(db, stored.conversationId, item.text)
   }
   // A tap on an artifact's choices, or a reply that answers the step it's waiting on: the next step runs with no AI
   // and goes out as the next message (the website's card updates in place). Anything else, the AI answers, and so

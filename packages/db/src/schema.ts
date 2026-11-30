@@ -684,6 +684,40 @@ export const orderItems = pgTable(
  * A customer in a chat trying to open an order that isn't theirs by the chat (order number + the phone on it).
  * Matched rows open that order for the chat; failed ones count toward the limits in order-access.ts.
  */
+/**
+ * One-time codes that prove a customer owns a phone (sent by WhatsApp) or an email: once one is typed back in the
+ * chat, the orders on that phone or email open to it. The worker makes each code and keeps only its hash.
+ */
+export const chatCodes = pgTable(
+  'chat_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    via: text('via').$type<'whatsapp' | 'email'>().notNull(),
+    /** The phone (standard form) or email (lower case) the code goes to. */
+    target: text('target').notNull(),
+    /** HMAC of the code; null until the worker has made it. */
+    codeHash: text('code_hash'),
+    tries: integer('tries').notNull().default(0),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    /** Why it didn't go out, in plain words. */
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('chat_codes_conversation_idx').on(t.conversationId, t.createdAt),
+    index('chat_codes_target_idx').on(t.shopId, t.target, t.createdAt),
+  ],
+)
+
 export const orderChecks = pgTable(
   'order_checks',
   {

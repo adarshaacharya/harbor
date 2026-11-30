@@ -143,7 +143,8 @@ export type OutboundTemplate = {
   to: string
   name: string
   language: string
-  params: { header: string[]; body: string[] }
+  /** button: the text for a URL or copy-code button's {{1}} (a one-time code goes in the body and here). */
+  params: { header: string[]; body: string[]; button?: string[] }
 }
 
 /** One email with everything in it: text, files and the headers that keep it in the customer's thread. */

@@ -6,10 +6,18 @@ import {
   standardPhone,
   withFactSources,
 } from '@omni/shared'
-import { and, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, ne, type SQL, sql } from 'drizzle-orm'
 import { checkFieldValues, fieldsOf, withFieldValues } from './customer-fields.ts'
 import type { Db } from './index.ts'
-import { contactIdentities, contacts, conversations, inboxes, messages, workspaceSettings } from './schema.ts'
+import {
+  chatCodes,
+  contactIdentities,
+  contacts,
+  conversations,
+  inboxes,
+  messages,
+  workspaceSettings,
+} from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -57,6 +65,11 @@ export async function getCustomerProfile(
     .select({ channel: contactIdentities.channel, externalId: contactIdentities.externalId })
     .from(contactIdentities)
     .where(eq(contactIdentities.contactId, contactId))
+  // Phones and emails they proved with a one-time code in a chat.
+  const proven = await db
+    .selectDistinct({ target: chatCodes.target })
+    .from(chatCodes)
+    .where(and(eq(chatCodes.contactId, contactId), isNotNull(chatCodes.verifiedAt)))
   return {
     id: contact.id,
     name: contact.name,
@@ -64,6 +77,7 @@ export async function getCustomerProfile(
     email: contact.email,
     attributes: contact.attributes ?? {},
     identities,
+    codeVerified: proven.map((p) => p.target),
     labels: contact.labels,
     optedOut: contact.optedOutAt !== null,
     blocked: contact.blockedAt !== null,

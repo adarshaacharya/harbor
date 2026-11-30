@@ -42,6 +42,7 @@ import {
   type CatalogPushJob,
   type CatalogSyncJob,
   type ChatEventJob,
+  type CodeSendJob,
   type CommentReplyJob,
   type InboundWebhookJob,
   type OwnerAnswerJob,
@@ -57,6 +58,7 @@ import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
 import { startCatalogSync, startLeftCartChecks } from './catalog-sync.ts'
 import { cleanOldChanges } from './changes.ts'
+import { sendChatCode } from './chat-codes.ts'
 import { processChatEvent } from './chat-events.ts'
 import { sendApprovedCommentReply } from './comments.ts'
 import { nightlyCustomerThemes } from './customer-themes.ts'
@@ -152,6 +154,10 @@ onFrequentChecks(() => testsAfterEdits(db))
 // A held comment reply a teammate approved: sent on the channel, and its ask marked done.
 await boss.work<CommentReplyJob>(QUEUES.commentReply, async ([job]) => {
   if (job) await inShop(job.data.shopId, () => sendApprovedCommentReply(db, adapters, job.data))
+})
+// One-time codes a customer asked for in a chat, made and sent by WhatsApp or email.
+await boss.work<CodeSendJob>(QUEUES.codeSend, async ([job]) => {
+  if (job) await inShop(job.data.shopId, () => sendChatCode(db, job.data))
 })
 // Chat events (went quiet, still going) for memory and quality checks.
 await boss.work<ChatEventJob>(QUEUES.chatEvent, async ([job]) => {

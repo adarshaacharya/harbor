@@ -8,10 +8,12 @@ import {
   artifactCards,
   artifactRuns,
   asc,
+  chatCodes,
   contactIdentities,
   contacts,
   conversations,
   type Db,
+  desc,
   eq,
   getAiSettingsCached,
   inArray,
@@ -20,11 +22,15 @@ import {
   knowledgeInForce,
   knowledgeSources,
   messages,
+  requestCode,
+  requireShopId,
   sql,
+  waitingCode,
   webhookEvents,
 } from '@omni/db'
 import { env } from '@omni/env'
 import {
+  type CodeSendJob,
   factValues,
   type InboundWebhookJob,
   QUEUES,
@@ -59,7 +65,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       origin: '*',
       allowHeaders: ['Content-Type', 'Authorization', 'X-Omni-Page'],
       allowMethods: ['GET', 'POST'],
-      exposeHeaders: ['X-Chat-Mode'],
+      exposeHeaders: ['X-Chat-Mode', 'X-Code-Sent-To', 'X-Code-Resend-At'],
     }),
   )
   // The widget key says which shop's inbox this is; everything after runs inside that shop.
@@ -178,6 +184,12 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     if (convIds.length === 0) return c.json([])
     const latest = [...convIds].sort((a, b) => (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0))[0]
     if (latest && !latest.aiEnabled) c.header('X-Chat-Mode', 'team')
+    // A one-time code this chat waits for: the page shows a box to type it, and when another can be sent.
+    const code = latest && (await waitingCode(db, latest.id))
+    if (code) {
+      c.header('X-Code-Sent-To', encodeURIComponent(code.to))
+      c.header('X-Code-Resend-At', code.resendAt.toISOString())
+    }
     // They're on the page: a reply now reaches them here, not by email. Written at most every 20 seconds.
     if (latest) {
       const page = c.req.header('x-omni-page')
@@ -256,6 +268,33 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .set({ email, attributes: { ...current.attributes, sources } })
       .where(eq(contacts.id, identity.contactId))
     return c.json({ ok: true })
+  })
+
+  // "Resend" under the code box: another code to the same phone or email, with the same limits. No AI.
+  app.post('/:key/code/resend', async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    if (!messageLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many requests' }, 429)
+    const [last] = await db
+      .select({
+        conversationId: chatCodes.conversationId,
+        contactId: chatCodes.contactId,
+        via: chatCodes.via,
+        target: chatCodes.target,
+      })
+      .from(chatCodes)
+      .innerJoin(contactIdentities, eq(contactIdentities.contactId, chatCodes.contactId))
+      .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
+      .orderBy(desc(chatCodes.createdAt))
+      .limit(1)
+    if (!last) return c.json({ error: 'No code to send again' }, 404)
+    const asked = await requestCode(db, last)
+    if (!asked.ok) return c.json({ error: asked.why }, 429)
+    await boss.send(QUEUES.codeSend, { shopId: requireShopId(), codeId: asked.id } satisfies CodeSendJob, {
+      retryLimit: 0,
+    })
+    return c.json({ to: asked.to })
   })
 
   // A photo the visitor attaches; its path is then sent in the message body.

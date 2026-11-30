@@ -249,7 +249,12 @@ textarea::placeholder { color: var(--omni-muted); }
 
 footer { text-align: center; font-size: 11px; color: var(--omni-muted); padding: 0 0 10px; }
 footer a { color: inherit; font-weight: 600; text-decoration: none; }
-.email-ask, .details { list-style: none; align-self: stretch; }
+.email-ask, .details, .code-ask { list-style: none; align-self: stretch; }
+.code-ask form { border: 1px solid var(--omni-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+.code-ask input { height: 42px; border: 1px solid var(--omni-border); border-radius: 8px; padding: 0 10px; background: var(--omni-bg); color: var(--omni-text); font: 600 20px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .45em; text-align: center; }
+.code-ask input:focus { outline: 2px solid var(--omni-accent); outline-offset: -1px; }
+.code-ask .resend { justify-self: start; border: 0; background: none; padding: 0; color: var(--omni-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.code-ask .resend:disabled { color: var(--omni-muted); font-weight: 400; cursor: default; }
 .details form { border: 1px solid var(--omni-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
 .details input { height: 34px; border: 1px solid var(--omni-border); border-radius: 8px; padding: 0 8px; font: inherit; background: var(--omni-bg); color: var(--omni-text); }
 .details button { height: 34px; border: 0; border-radius: 8px; background: var(--omni-accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }

@@ -161,6 +161,9 @@ function ProfileView({
   const emailProven = profile.identities.some(
     (i) => i.channel === 'email' && i.externalId.trim().toLowerCase() === profile.email?.trim().toLowerCase(),
   )
+  // Proved with a one-time code in a chat.
+  const phoneByCode = profile.codeVerified.some((t) => samePhone(t, profile.phone))
+  const emailByCode = profile.codeVerified.includes(profile.email?.trim().toLowerCase() ?? '')
   const channels = [...new Set(profile.identities.map((i) => channelMeta[i.channel].label))]
   const edit = (
     <Button size="icon-sm" variant="ghost" aria-label="Edit customer" onClick={onEdit}>
@@ -199,14 +202,24 @@ function ProfileView({
           <Row
             label="Phone"
             value={profile.phone}
-            hint={phoneProven ? <Proven by="WhatsApp" /> : <Source source={src.phone} />}
+            hint={
+              phoneProven ? (
+                <Proven by="WhatsApp" />
+              ) : phoneByCode ? (
+                <Proven by="Code" />
+              ) : (
+                <Source source={src.phone} />
+              )
+            }
           />
         )}
         {withHeader && (
           <Row
             label="Email"
             value={profile.email}
-            hint={emailProven ? <Proven by="Email" /> : <Source source={src.email} />}
+            hint={
+              emailProven ? <Proven by="Email" /> : emailByCode ? <Proven by="Code" /> : <Source source={src.email} />
+            }
           />
         )}
         <Row label="Address" value={a.address} hint={<Source source={src.address} />} />

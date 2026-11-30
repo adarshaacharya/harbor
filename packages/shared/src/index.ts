@@ -43,6 +43,7 @@ export const QUEUES = {
   catalogProduct: 'catalog.product',
   webhookSend: 'webhook.send',
   commentReply: 'comment.reply',
+  codeSend: 'code.send',
 } as const
 
 /** Queues that need more than pg-boss's standard policy: one sync per sheet queued or running at a time. */
@@ -63,6 +64,11 @@ export type AiReplyJob = { conversationId: string; messageId: string }
 /** Send a comment reply a teammate approved (with their edit, if any). */
 export type CommentReplyJob = { shopId: string; approvalId: string; text: string }
 export type SendMessageJob = { messageId: string }
+/**
+ * Make and send a one-time code (chat_codes row), by WhatsApp or email. Without one, only makes sure the shop's
+ * WhatsApp code message is set up with Meta.
+ */
+export type CodeSendJob = { shopId: string; codeId?: string }
 export type BroadcastJob = { broadcastId: string }
 /** A teammate answered a question the AI asked; the AI passes it on to the customer. */
 export type OwnerAnswerJob = { questionId: string }
@@ -1238,6 +1244,8 @@ export type CustomerProfile = {
   email: string | null
   attributes: CustomerAttributes
   identities: { channel: Channel; externalId: string }[]
+  /** Phones and emails they proved with a one-time code in a chat. */
+  codeVerified: string[]
   labels: string[]
   optedOut: boolean
   /** Blocked by the team: the chat stays closed and the AI never answers. */

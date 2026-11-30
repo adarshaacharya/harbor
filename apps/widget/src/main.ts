@@ -54,6 +54,9 @@ class OmnichannelWidget extends HTMLElement {
   private given: { name: string; reach: string } | null = null
   /** A returning customer, from the session: welcomed by name, and not asked for an email that's on file. */
   private known: WidgetSession['known']
+  /** A one-time code the chat waits for: where it went and when another can go; what they've typed so far. */
+  private code: { to: string; resendAt: number } | null = null
+  private codeTyped = ''
   private timer: ReturnType<typeof setTimeout> | undefined
   private readonly root: ShadowRoot
 
@@ -118,7 +121,13 @@ class OmnichannelWidget extends HTMLElement {
       })
       if (res.ok) {
         this.setMode(res.headers.get('X-Chat-Mode') === 'team' ? 'team' : 'ai')
-        this.receive((await res.json()) as WidgetMessage[])
+        const to = res.headers.get('X-Code-Sent-To')
+        const resendAt = Date.parse(res.headers.get('X-Code-Resend-At') ?? '')
+        const code = to ? { to: decodeURIComponent(to), resendAt: Number.isNaN(resendAt) ? 0 : resendAt } : null
+        const codeChanged = JSON.stringify(code) !== JSON.stringify(this.code)
+        this.code = code
+        if (codeChanged && !code) this.codeTyped = ''
+        this.receive((await res.json()) as WidgetMessage[], codeChanged)
       }
     } catch {}
     this.timer = setTimeout(() => void this.poll(), this.open ? OPEN_POLL_MS : CLOSED_POLL_MS)
@@ -133,7 +142,7 @@ class OmnichannelWidget extends HTMLElement {
     this.renderMessages()
   }
 
-  private receive(next: WidgetMessage[]) {
+  private receive(next: WidgetMessage[], redraw = false) {
     const businessCount = (list: WidgetMessage[]) => list.filter((m) => m.from === 'business').length
     const newBusiness = businessCount(next) - businessCount(this.messages)
     // A card that moved on (answered here or in another tab) is drawn again too.
@@ -151,7 +160,7 @@ class OmnichannelWidget extends HTMLElement {
     if (newBusiness > 0) this.typingSince = 0
     if (!this.open && this.seenCount < businessCount(next)) this.unread = businessCount(next) - this.seenCount
     if (this.open) this.seenCount = businessCount(next)
-    if (changed || newBusiness > 0) this.renderMessages()
+    if (changed || redraw || newBusiness > 0) this.renderMessages()
     this.renderBadge()
   }
 
@@ -632,8 +641,9 @@ class OmnichannelWidget extends HTMLElement {
     )
     if (this.messages.length === 0 && this.pending.length === 0 && this.config.suggestions.length > 0)
       list.append(this.suggestions())
+    if (this.code) list.append(this.codeAsk(this.code))
     // Gave a way to reach them already: no second ask.
-    if (!this.emailAsked && !this.details && this.started) list.append(this.emailAsk())
+    else if (!this.emailAsked && !this.details && this.started) list.append(this.emailAsk())
     if (this.typingSince && Date.now() - this.typingSince < TYPING_TIMEOUT_MS) {
       const typing = this.bubble('business', '', 'typing')
       typing.setAttribute('aria-label', t.typing)
@@ -662,6 +672,62 @@ class OmnichannelWidget extends HTMLElement {
       localStorage.setItem(`${this.storageKey}:email`, value)
     } catch {}
     this.renderMessages()
+  }
+
+  /**
+   * A box for the one-time code the shop sent (by WhatsApp or email): six digits, pasted or typed, sent as their
+   * message once complete, where the server checks it. Resend asks for another, after a short wait.
+   */
+  private codeAsk(code: { to: string; resendAt: number }) {
+    const li = document.createElement('li')
+    li.className = 'code-ask'
+    li.innerHTML = `
+      <form>
+        <label for="omni-code">${t.codeAsk(code.to)}</label>
+        <input id="omni-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••">
+        <button type="button" class="resend"></button>
+      </form>`
+    const input = li.querySelector('input') as HTMLInputElement
+    input.value = this.codeTyped
+    const submit = () => {
+      const digits = input.value.replace(/\D/g, '')
+      if (digits.length !== 6) return
+      this.codeTyped = ''
+      this.code = null
+      void this.send(digits)
+    }
+    input.addEventListener('input', () => {
+      this.codeTyped = input.value
+      submit()
+    })
+    ;(li.querySelector('form') as HTMLFormElement).addEventListener('submit', (e) => {
+      e.preventDefault()
+      submit()
+    })
+    const resend = li.querySelector('.resend') as HTMLButtonElement
+    const tick = () => {
+      const wait = Math.ceil((code.resendAt - Date.now()) / 1000)
+      resend.disabled = wait > 0
+      resend.textContent = wait > 0 ? t.resendIn(wait) : t.resend
+      // Stops once the box is drawn again (a new one counts on its own).
+      if (wait > 0) setTimeout(() => li.isConnected && tick(), 1000)
+    }
+    tick()
+    resend.addEventListener('click', async () => {
+      resend.disabled = true
+      const res = await fetch(`${this.api}/api/widget/${this.key}/code/resend`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.token}` },
+      }).catch(() => null)
+      if (!res?.ok) {
+        const body = (await res?.json().catch(() => null)) as { error?: string } | null
+        this.showError(body?.error ?? t.codeFailed)
+        resend.disabled = false
+        return
+      }
+      void this.poll()
+    })
+    return li
   }
 
   /** Asked once, after their first message: an email so a reply still reaches them after they leave. */

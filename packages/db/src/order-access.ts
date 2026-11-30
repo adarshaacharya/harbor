@@ -1,9 +1,10 @@
 import { samePhone } from '@omni/shared'
 import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
+import { verifiedTargets } from './chat-codes.ts'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'
 import { listOrders } from './orders.ts'
-import { contactIdentities, orderChecks, orders, returns } from './schema.ts'
+import { contactIdentities, contacts, orderChecks, orders, returns } from './schema.ts'
 
 /**
  * Which orders a customer in a chat may hear about and change, decided here in code so no message can talk the AI
@@ -13,9 +14,11 @@ import { contactIdentities, orderChecks, orders, returns } from './schema.ts'
  *   - channel: the order's phone is the customer's WhatsApp number, which WhatsApp itself vouches for;
  *   - claimed: opened in this chat with the order number and the phone on it, the way Shopify chat and Tidio ask
  *     for number + email, with limits against guessing. Anyone holding the parcel slip knows both, so (like Fin,
- *     which asks for a code before changing data) a claimed order can be read, but changes go to the team.
+ *     which asks for a code before changing data) a claimed order can be read, but changes go to the team;
+ *   - verified: on a phone or email the customer proved in this chat with a one-time code (chat-codes.ts), as
+ *     Manifest opens a verified customer's order history. Changes follow the shop's permissions, as for channel.
  */
-export type OrderTrust = 'own' | 'channel' | 'claimed'
+export type OrderTrust = 'own' | 'channel' | 'verified' | 'claimed'
 
 export const ORDER_CHECK_LIMITS = {
   /** Wrong tries in one chat before a teammate takes over. */
@@ -39,7 +42,7 @@ async function vouchedPhones(db: Db, contactId: string) {
 
 /** Every order this chat may see, with how it was proved (the strongest way wins). */
 async function chatOrderTrust(db: Db, { conversationId, contactId }: ChatIds, limit: number) {
-  const [own, phones, opened] = await Promise.all([
+  const [own, phones, opened, proven] = await Promise.all([
     db
       .select({ id: orders.id })
       .from(orders)
@@ -51,6 +54,7 @@ async function chatOrderTrust(db: Db, { conversationId, contactId }: ChatIds, li
       .select({ id: orderChecks.orderId })
       .from(orderChecks)
       .where(and(eq(orderChecks.conversationId, conversationId), eq(orderChecks.matched, true))),
+    verifiedOrderIds(db, conversationId, limit),
   ])
   // The last 7 digits narrow the search; samePhone decides.
   const tails = phones.map((p) => p.replace(/\D/g, '').slice(-7)).filter((t) => t.length === 7)
@@ -62,9 +66,49 @@ async function chatOrderTrust(db: Db, { conversationId, contactId }: ChatIds, li
     : []
   const trust = new Map<string, OrderTrust>()
   for (const o of opened) if (o.id) trust.set(o.id, 'claimed')
+  for (const id of proven) trust.set(id, 'verified')
   for (const o of byPhone) if (phones.some((p) => samePhone(p, o.phone))) trust.set(o.id, 'channel')
   for (const o of own) trust.set(o.id, 'own')
   return trust
+}
+
+/**
+ * Orders on the phones and emails this chat proved with a one-time code: a phone on the order, or an email on the
+ * profile of the customer who placed it (or that they email from). Newest first.
+ */
+async function verifiedOrderIds(db: Db, conversationId: string, limit: number) {
+  const proven = await verifiedTargets(db, conversationId)
+  if (!proven.length) return []
+  const phones = proven.filter((p) => p.via === 'whatsapp').map((p) => p.target)
+  const emails = proven.filter((p) => p.via === 'email').map((p) => p.target.toLowerCase())
+  const tails = phones.map((p) => p.replace(/\D/g, '').slice(-7)).filter((t) => t.length === 7)
+  const [byPhone, byEmail] = await Promise.all([
+    tails.length
+      ? db
+          .select({ id: orders.id, phone: orders.phone })
+          .from(orders)
+          .where(inArray(sql`right(regexp_replace(${orders.phone}, '[^0-9]', '', 'g'), 7)`, tails))
+          .orderBy(desc(orders.createdAt))
+          .limit(limit * 4)
+      : [],
+    emails.length
+      ? db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(
+            sql`${orders.contactId} in (
+              select ${contacts.id} from ${contacts} where lower(${contacts.email}) in ${emails}
+              union select ${contactIdentities.contactId} from ${contactIdentities}
+                where ${contactIdentities.channel} = 'email' and lower(${contactIdentities.externalId}) in ${emails})`,
+          )
+          .orderBy(desc(orders.createdAt))
+          .limit(limit)
+      : [],
+  ])
+  return [
+    ...byPhone.filter((o) => phones.some((p) => samePhone(p, o.phone))).map((o) => o.id),
+    ...byEmail.map((o) => o.id),
+  ].slice(0, limit)
 }
 
 /** The customer's orders this chat may talk about, newest first. */
@@ -80,6 +124,8 @@ export async function orderAccess(db: Db, { orderNumber, ...chat }: ChatIds & { 
   if (order.contactId === chat.contactId) return { order, trust: 'own' as OrderTrust }
   const phones = await vouchedPhones(db, chat.contactId)
   if (phones.some((p) => samePhone(p, order.phone))) return { order, trust: 'channel' as OrderTrust }
+  if ((await verifiedOrderIds(db, chat.conversationId, 100)).includes(order.id))
+    return { order, trust: 'verified' as OrderTrust }
   const [opened] = await db
     .select({ id: orderChecks.id })
     .from(orderChecks)

@@ -1,6 +1,6 @@
 import type { TracingContext } from '@mastra/core/observability'
 import { RequestContext } from '@mastra/core/request-context'
-import { conversations, customerAgentsFor, eq, getDb, trialChangesFor } from '@omni/db'
+import { codeNote, conversations, customerAgentsFor, eq, getDb, trialChangesFor } from '@omni/db'
 import type { Channel } from '@omni/shared'
 import { artifactNote } from './artifacts/tool.ts'
 import { latestMessage, syncChat } from './chat-memory.ts'
@@ -95,7 +95,10 @@ export async function generateReply({
   // The newest message as input: it is already in the thread under the same id, so it is not stored twice.
   const latest = await latestMessage(db, conversationId)
   // A card open or just finished in this chat (artifacts): what the AI must know before it answers.
-  const context = [note, await artifactNote(conversationId)].filter(Boolean).join('\n')
+  // And a one-time code waiting, just checked, or not sent.
+  const context = [note, await artifactNote(conversationId), await codeNote(db, conversationId)]
+    .filter(Boolean)
+    .join('\n')
   const write = () =>
     agent.generate(latest ? [latest] : [], {
       requestContext,
