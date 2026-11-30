@@ -2,6 +2,8 @@ import type {
   ActionTemplate,
   AddTeammateBody,
   AgentActivityPage,
+  AgentFile,
+  AgentFileRead,
   AgentId,
   AgentSummary,
   AgentsKnows,
@@ -103,6 +105,7 @@ import type {
   GiveawayDraw,
   GoalItem,
   HandoverNote,
+  ImportAgentBody,
   ImportContactsBody,
   ImportProductsBody,
   ImportSkillBody,
@@ -1202,6 +1205,20 @@ export const readSkillFile = (file: File) => {
 /** The lines of a skill from a file worth a look, including what the AI sees as risky. */
 export const skillFileFlags = (skill: SkillFile) =>
   request<{ flags: SkillFileFlag[] }>('/playbooks/file/flags', { method: 'POST', body: JSON.stringify(skill) })
+/** A customer agent as a file to share (its words, skills and tests), saved by the browser. */
+export const agentFileLink = (id: string) => `/api/agents/${id}/file`
+/** An agent file read for the owner to check before adding it. */
+export const readAgentFile = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<AgentFileRead>('/agents/file/read', { method: 'POST', body })
+}
+/** The lines of an agent from a file worth a look, including what the AI sees as risky. */
+export const agentFileFlags = (agent: AgentFile) =>
+  request<{ flags: SkillFileFlag[] }>('/agents/file/flags', { method: 'POST', body: JSON.stringify(agent) })
+/** Adds the checked agent as a draft. */
+export const importAgent = (body: ImportAgentBody) =>
+  request<{ id: string }>('/agents/file', { method: 'POST', body: JSON.stringify(body) })
 /** Adds the checked skill, off until its tests pass. */
 export const importSkill = (body: ImportSkillBody) =>
   request<Playbook>('/playbooks/file', { method: 'POST', body: JSON.stringify(body) })

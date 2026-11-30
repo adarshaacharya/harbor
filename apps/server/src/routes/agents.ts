@@ -2,16 +2,22 @@ import { zValidator } from '@hono/zod-validator'
 import {
   addAgentTests,
   addRoutineFromTemplate,
+  agentDownload,
+  agentFlags,
   agentNote,
   agentPrompt,
   agentTestsPass,
   checkAgentSteps,
   findTemplate,
+  freeAgentName,
+  importAgent,
   linesOfRules,
   listAppChats,
   proposeSetup,
   questionsAsked,
+  readAgentFile,
   readRules,
+  SkillFileError,
   testsMeetGoLive,
 } from '@omni/ai'
 import {
@@ -47,12 +53,14 @@ import { log } from '@omni/log'
 import {
   type AgentActivityItem,
   type AgentActivityPage,
+  type AgentFileRead,
   type AgentId,
   type AgentSummary,
   type AgentsKnows,
   type AgentsOverview,
   type AiActivityKind,
   agentActivityParams,
+  agentFile,
   agentHandOver,
   agentMemoryBody,
   agentSteps,
@@ -60,12 +68,14 @@ import {
   CHANNELS,
   createAgentBody,
   createFromRulesBody,
+  importAgentBody,
   KNOWLEDGE_FILE_TYPES,
   MAX_AGENT_STEPS,
   MAX_KNOWLEDGE_FILE_BYTES,
   pauseAgentBody,
   type RulesReading,
   readRulesBody,
+  SKILL_FILE_MAX_BYTES,
   setupAnswersBody,
   startTrialBody,
   updateAgentBody,
@@ -303,6 +313,7 @@ export function agentRoutes({ db }: { db: Db }) {
           r.madeFromId && sources.has(r.madeFromId)
             ? { id: r.madeFromId, title: sources.get(r.madeFromId) ?? '' }
             : null,
+        importedFrom: r.importedFrom,
         topics: r.topics,
         neverRules: r.neverRules,
         status: r.status,
@@ -678,6 +689,56 @@ export function agentRoutes({ db }: { db: Db }) {
   // A new agent that works for the team.
   app.post('/', can('update', 'Workspace'), zValidator('json', createAgentBody), async (c) => {
     const row = await createAgent(db, c.req.valid('json'))
+    return c.json({ id: row.key }, 201)
+  })
+
+  // A customer agent as a file to share: its words, tool groups, skills and tests; no code, nothing about the shop.
+  app.get('/:id/file', can('read', 'Workspace'), async (c) => {
+    const file = await agentDownload(c.req.param('id'))
+    if (!file) return c.json({ error: 'Only agents you made that talk to customers can be downloaded' }, 404)
+    return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${file.fileName}"`,
+    })
+  })
+
+  // An agent file read for the owner to check before adding it. No AI: the risky-line check is its own call.
+  app.post(
+    '/file/read',
+    can('update', 'Workspace'),
+    bodyLimit({
+      maxSize: SKILL_FILE_MAX_BYTES + 64 * 1024,
+      onError: (c) => c.json({ error: 'This file is too big. Agents are under 1 MB.' }, 413),
+    }),
+    async (c) => {
+      const file = (await c.req.formData()).get('file')
+      if (!(file instanceof File)) return c.json({ error: 'Choose a file' }, 400)
+      try {
+        const { agent, leftOut, notes } = await readAgentFile(new Uint8Array(await file.arrayBuffer()))
+        const read: AgentFileRead = {
+          fileName: file.name.slice(0, 200),
+          agent,
+          flags: notes,
+          leftOut,
+          name: await freeAgentName(agent.name),
+        }
+        return c.json(read)
+      } catch (err) {
+        if (err instanceof SkillFileError) return c.json({ error: err.message }, 400)
+        throw err
+      }
+    },
+  )
+
+  // The lines of an agent from a file worth a look: links and contacts, and what the Decisions model sees as risky.
+  app.post('/file/flags', can('update', 'Workspace'), zValidator('json', agentFile), async (c) =>
+    c.json({ flags: await agentFlags(c.req.valid('json')) }),
+  )
+
+  // Adds the agent the owner checked, as a draft that goes live only once its tests pass.
+  app.post('/file', can('update', 'Workspace'), zValidator('json', importAgentBody), async (c) => {
+    const { fileName, agent } = c.req.valid('json')
+    const row = await importAgent(fileName, agent)
     return c.json({ id: row.key }, 201)
   })
 

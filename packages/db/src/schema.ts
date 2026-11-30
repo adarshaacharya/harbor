@@ -1151,6 +1151,8 @@ export const agents = pgTable(
     icon: text('icon').$type<AgentIcon>().notNull().default('bot'),
     /** The Library entry it was added from, so the Library knows it is in the shop. */
     templateKey: text('template_key'),
+    /** The file it was added from (another shop's agent); null when made here. */
+    importedFrom: text('imported_from'),
     /** The shop's own rules it was made from ("Bring your rules"), kept as a knowledge entry. */
     madeFromId: uuid('made_from_id').references((): AnyPgColumn => knowledgeSources.id, { onDelete: 'set null' }),
     /** One line on what it does, shown under its name. */

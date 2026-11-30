@@ -1842,6 +1842,13 @@
       "when": 1796068126262,
       "tag": "0262_lovely_sentinels",
       "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1796070159481,
+      "tag": "0263_rare_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

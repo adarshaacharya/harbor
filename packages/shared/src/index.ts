@@ -6207,6 +6207,44 @@ export const createAgentBody = withTopics(newAgentFields)
 export const newAgentForm = withTopics(newAgentFields.required())
 export type CreateAgentBody = z.input<typeof createAgentBody>
 
+/** An agent file holds at most this many skills. */
+export const MAX_AGENT_FILE_SKILLS = 10
+/** Bumped when what an agent file holds changes (tools it needs from Connectors come next), so old files still read. */
+export const AGENT_FILE_VERSION = 1
+
+/**
+ * A customer agent as a file, in Mastra's file-based agent layout but only its words: instructions.md (its job, when
+ * it steps in, steps, never rules, hand-over), agent.json (name, icon, tool groups, tests) and skills/ in the Agent
+ * Skills format. No code, nothing about the shop (models, limits, testers, customers).
+ */
+export const agentFile = z.object({
+  name: z.string().trim().min(2).max(40),
+  icon: z.enum(AGENT_ICONS),
+  job: z.string().trim().max(160),
+  topics: agentTopics.min(3),
+  steps: agentSteps,
+  handOver: agentHandOver,
+  neverRules: z.array(z.string().trim().min(3).max(200)).max(20),
+  toolGroups: z.array(customerToolGroup),
+  tests: skillFile.shape.tests,
+  skills: z.array(skillFile).max(MAX_AGENT_FILE_SKILLS),
+})
+export type AgentFile = z.infer<typeof agentFile>
+
+/** An agent file read, for the owner to check before adding it. */
+export type AgentFileRead = {
+  fileName: string
+  agent: AgentFile
+  flags: SkillFileFlag[]
+  leftOut: string[]
+  /** The name it gets: its own, or with a number when the shop has an agent called that. */
+  name: string
+}
+
+/** Adding an agent read from a file: as the owner saw it. */
+export const importAgentBody = z.object({ fileName: z.string().trim().min(1).max(200), agent: agentFile })
+export type ImportAgentBody = z.infer<typeof importAgentBody>
+
 /** The AI that works in the shop, as the owner sees it: one row per agent on the Agents page. */
 export type AgentSummary = {
   id: AgentId
@@ -6224,6 +6262,8 @@ export type AgentSummary = {
   handOver: string[]
   /** The shop's own rules it was made from, kept as a knowledge entry; null when it wasn't. */
   madeFrom: { id: string; title: string } | null
+  /** The file it was added from (another shop's agent); null when made here. */
+  importedFrom: string | null
   /** Customer agents: when it steps in, in the owner's words. */
   topics: string
   /** Customer agents: what it must never say or do; checked in every reply before it is sent. */

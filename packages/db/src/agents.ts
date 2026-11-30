@@ -112,6 +112,8 @@ export async function createAgent(
     templateKey?: string
     /** The knowledge entry holding the shop's rules it was made from. */
     madeFromId?: string
+    /** The file it was added from (another shop's agent). */
+    importedFrom?: string
     job: string
     steps?: string[]
     /** Customer agents: when it hands the chat to the team. */

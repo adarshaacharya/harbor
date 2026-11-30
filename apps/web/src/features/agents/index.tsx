@@ -18,6 +18,7 @@ import {
   testChatsQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useAgentFile } from './agent-file'
 import { ShopBasics } from './ai-profile'
 import { ArtifactsTab } from './artifacts/tab'
 import { DiscoveryTab } from './discovery-tab'
@@ -42,6 +43,7 @@ export function AgentsPage() {
   const { data: tests = [] } = useQuery(testChatsQuery)
   const failing = tests.filter((t) => t.last && !t.last.passed).length
   const canEdit = useAbility().can('update', 'Workspace')
+  const agentFile = useAgentFile()
   const tabs: { id: AgentsPageTab; label: string; count?: number }[] = [
     { id: 'agents', label: 'Agents', count: agents.length },
     { id: 'library', label: 'Library', count: library.length },
@@ -60,6 +62,7 @@ export function AgentsPage() {
           canEdit && (
             <>
               <SuggestSetupButton />
+              {agentFile.button}
               <NewAgentButton />
             </>
           )
@@ -87,9 +90,11 @@ export function AgentsPage() {
       {tab === 'agents' && (
         <>
           <Overview agents={agents} />
-          <AgentList />
+          {/* An agent file dropped on the list is added too. */}
+          {canEdit ? agentFile.drop(<AgentList />) : <AgentList />}
         </>
       )}
+      {canEdit && agentFile.element}
       {tab === 'library' && <LibraryTab />}
       {tab === 'test' && <TestTab />}
       {tab === 'discovery' && <DiscoveryTab />}

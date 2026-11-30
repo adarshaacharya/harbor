@@ -1,8 +1,10 @@
 import type { AgentSummary } from '@omni/shared'
 import { Link } from '@tanstack/react-router'
+import { Download } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useAbility } from '@/hooks/use-ability'
+import { agentFileLink } from '@/lib/api'
 import { Status } from '.'
 import { Overview } from './agent-parts'
 import { AgentScreen, AgentSkills, Details, SidePanel } from './agent-screen'
@@ -52,12 +54,25 @@ export function CustomerAgentScreen({
               </Link>
             </Button>
           )}
+          <Button size="sm" variant="outline" asChild className="max-md:hidden">
+            <a href={agentFileLink(agent.id)} download>
+              <Download data-icon="inline-start" />
+              Download
+            </a>
+          </Button>
           {canEdit && <GoLiveButton agent={agent} />}
           {canEdit && menu}
         </>
       }
       aside={{ label: 'Try it', content: <PlaygroundChat agentKey={agent.id} /> }}
     >
+      {agent.importedFrom && agent.status === 'draft' && (
+        <p className="flex items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5">
+          <span className="size-1.5 shrink-0 rounded-full bg-warning" />
+          <span className="text-foreground">A draft until its tests pass.</span>
+          <span className="min-w-0 truncate text-muted-foreground">Added from {agent.importedFrom}.</span>
+        </p>
+      )}
       <TrialCard agent={agent} />
       <AgentInstructions key={[...agent.steps, '|', ...agent.handOver, '|', agent.topics].join('\n')} agent={agent} />
       <NeverRules key={agent.neverRules.join('|')} agent={agent} />
