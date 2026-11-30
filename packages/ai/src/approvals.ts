@@ -271,11 +271,12 @@ async function applyApproval(
     }
   }
 
-  // A thank-you the owner approved (a referral, a full stamp card): a one-time code only this customer can use,
+  // A thank-you the owner approved (a referral, a full stamp card, points they asked to use): a one-time code only
+  // this customer can use,
   // sent in their chat. The amount was fixed when it was asked, so the owner approved exactly what goes out.
   if (item.kind === 'reward') {
     const p = item.payload as RewardAsk
-    const code = await saveThankYouCode(db, p.contactId, p.off, p.note)
+    const code = await saveThankYouCode(db, p.contactId, p.off, p.note, p.points)
     await sendAiMessage(db, queue, { conversationId: chatId, text: p.message.replace('{code}', code) })
     return `Sent ${code}`
   }

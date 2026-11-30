@@ -3,6 +3,7 @@ import {
   type DiscountKind,
   discountCodeBody,
   formatMoney,
+  type PointsCard,
   type ReferralOffer,
   type StampCard,
 } from '@omni/shared'
@@ -25,8 +26,10 @@ import { useAbility } from '@/hooks/use-ability'
 import {
   deleteDiscountCode,
   discountCodesQuery,
+  pointsCardQuery,
   referralQuery,
   saveDiscountCode,
+  savePointsCard,
   saveReferral,
   saveStampCard,
   stampCardQuery,
@@ -77,6 +80,7 @@ export function SettingsDiscounts() {
       <div className="grid gap-3 md:grid-cols-2">
         <ReferFriend currency={currency} canManage={canManage} />
         <StampCardSection currency={currency} canManage={canManage} />
+        <PointsSection currency={currency} canManage={canManage} />
       </div>
       {isPending && <Skeleton className="h-32 w-full" />}
       {!isPending && codes.length === 0 && (
@@ -538,6 +542,99 @@ function StampCardForm({
           size="sm"
           className="self-start"
           disabled={!changed || saving || (on && !(orders >= 2 && orders <= 50 && validOff(reward)))}
+          onClick={() => onSave(next)}
+        >
+          Save
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/**
+ * Points (Manifest's Reward Point Finder): one point for every amount spent on confirmed orders, each worth an
+ * amount off later. The AI tells customers their points; using them waits for you on Today, every time.
+ */
+function PointsSection({ currency, canManage }: { currency: string; canManage: boolean }) {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(pointsCardQuery)
+  const save = useMutation({
+    mutationFn: (card: PointsCard | null) => savePointsCard(card),
+    onSuccess: ({ card }) => {
+      queryClient.setQueryData(pointsCardQuery.queryKey, { card })
+      toast.success(card ? 'Points are on' : 'Points are off')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!data) return <Skeleton className="h-20 w-full" />
+  return (
+    <PointsForm
+      key={JSON.stringify(data.card)}
+      card={data.card}
+      currency={currency}
+      canManage={canManage}
+      onSave={(c) => save.mutate(c)}
+      saving={save.isPending}
+    />
+  )
+}
+
+function PointsForm({
+  card,
+  currency,
+  canManage,
+  onSave,
+  saving,
+}: {
+  card: PointsCard | null
+  currency: string
+  canManage: boolean
+  onSave: (card: PointsCard | null) => void
+  saving: boolean
+}) {
+  const [on, setOn] = useState(Boolean(card))
+  const [per, setPer] = useState(card?.per ?? 100)
+  const [worth, setWorth] = useState(card?.worth ?? 1)
+  const next = on ? { per, worth } : null
+  const changed = JSON.stringify(next) !== JSON.stringify(card)
+  const number = (label: string, value: number, set: (n: number) => void) => (
+    <input
+      type="number"
+      min={0}
+      step="any"
+      aria-label={label}
+      value={value || ''}
+      disabled={!canManage}
+      onChange={(e) => set(Number(e.target.value))}
+      className="h-8 w-24 rounded-md border bg-background px-2 text-end tabular-nums"
+    />
+  )
+  return (
+    <section aria-label="Points" className="flex flex-col gap-3 rounded-xl border p-4 text-[13px]">
+      <div className="flex items-center gap-3">
+        <span className="flex-1 font-medium">Points</span>
+        <Switch checked={on} onCheckedChange={setOn} disabled={!canManage} aria-label="Points on" />
+      </div>
+      {on && (
+        <>
+          <label className="flex items-center gap-2">
+            <span className="w-36 shrink-0 text-muted-foreground">1 point for every</span>
+            {number('Spent per point', per, setPer)}
+            <span className="text-muted-foreground">{currency} spent</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="w-36 shrink-0 text-muted-foreground">Each point is worth</span>
+            {number('Worth of a point', worth, setWorth)}
+            <span className="text-muted-foreground">{currency} off</span>
+          </label>
+          <p className="text-xs text-muted-foreground">Using points waits for you on Today.</p>
+        </>
+      )}
+      {canManage && (
+        <Button
+          size="sm"
+          className="self-start"
+          disabled={!changed || saving || (on && !(per > 0 && worth > 0))}
           onClick={() => onSave(next)}
         >
           Save

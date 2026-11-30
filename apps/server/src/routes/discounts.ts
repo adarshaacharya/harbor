@@ -4,14 +4,16 @@ import {
   DiscountCodeTaken,
   deleteDiscountCode,
   listDiscountCodes,
+  pointsCard,
   referralCodeFor,
   referralOffer,
   saveDiscountCode,
+  savePointsCard,
   saveReferralOffer,
   saveStampCard,
   stampCard,
 } from '@omni/db'
-import { discountCodeBody, referralOfferBody, stampCardBody } from '@omni/shared'
+import { discountCodeBody, pointsCardBody, referralOfferBody, stampCardBody } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
@@ -45,6 +47,19 @@ export function discountRoutes({ db }: { db: Db }) {
     async (c) => {
       const { card } = c.req.valid('json')
       await saveStampCard(db, card)
+      return c.json({ card })
+    },
+  )
+
+  // Points: one per amount spent, each worth an amount off later; using them waits for the owner. Null when off.
+  app.get('/points', can('read', 'Order'), async (c) => c.json({ card: await pointsCard(db) }))
+  app.put(
+    '/points',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ card: pointsCardBody.nullable() })),
+    async (c) => {
+      const { card } = c.req.valid('json')
+      await savePointsCard(db, card)
       return c.json({ card })
     },
   )

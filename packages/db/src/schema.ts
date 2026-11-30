@@ -63,6 +63,7 @@ import type {
   OrderField,
   PaymentMethodKind,
   PhotoProviderId,
+  PointsCard,
   PostChannel,
   PostPhotoNote,
   PostResult,
@@ -791,6 +792,8 @@ export const discountCodes = pgTable(
     referrerId: uuid('referrer_id').references(() => contacts.id, { onDelete: 'cascade' }),
     /** A bundle: the code works only when the order has every one of these products. */
     products: uuid('products').array().notNull().default(sql`'{}'::uuid[]`),
+    /** Made from a customer's points: how many it used. */
+    points: integer('points'),
     endsAt: timestamp('ends_at', { withTimezone: true }),
     enabled: boolean('enabled').notNull().default(true),
     /** What it's for, in the owner's words; the AI reads it. */
@@ -1015,6 +1018,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   referral: jsonb('referral').$type<ReferralOffer>(),
   /** Stamp card: every Nth order earns a thank-you the owner approves; null is off. */
   stamps: jsonb('stamps').$type<StampCard>(),
+  /** Points: one per amount spent, each worth an amount off later; null is off. */
+  points: jsonb('points').$type<PointsCard>(),
   /** Sales tax on orders and invoices; null for none. */
   tax: jsonb('tax').$type<ShopTax>(),
   /** The next order number; each shop counts from #1001. */

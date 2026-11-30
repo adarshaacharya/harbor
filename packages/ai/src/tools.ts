@@ -13,6 +13,7 @@ import {
   alertIfAiFailing,
   and,
   askOrderAdvance,
+  askPointsUse,
   autoAssign,
   bargainFloor,
   bundlesFor,
@@ -53,8 +54,10 @@ import {
   orderChecks,
   orders,
   ordersForChat,
+  PointsError,
   PRODUCT_SORTS,
   placeOrder,
+  pointsFor,
   priceOffers,
   products,
   productVariants,
@@ -1350,6 +1353,49 @@ export const referralCodeTool = createTool({
     return {
       code: mine.code,
       friendGets: `${f.kind === 'percent' ? `${f.value}%` : formatMoney(f.value, currency)} off their first order`,
+    }
+  },
+})
+
+export const pointsTool = createTool({
+  id: 'points',
+  outputValidation: 'warn',
+  description:
+    'This customer’s points: how many they have and what they are worth off an order. Use when they ask about ' +
+    'points, rewards or loyalty. To use them, pass use with how many they want to use: the shop approves it and ' +
+    'then sends them a code; never say it is done before that.',
+  inputSchema: z.object({
+    use: z.number().int().min(1).optional().describe('Only when the customer asked to use this many points'),
+  }),
+  outputSchema: z.object({
+    points: z.number().optional(),
+    worth: z.string().optional(),
+    asked: z.string().optional(),
+    note: z.string().optional(),
+  }),
+  execute: async ({ use }, context) => {
+    if (isTest(context))
+      return use ? { asked: `${use} points, waiting for the shop` } : { points: 240, worth: 'NPR 120' }
+    const db = getDb()
+    const contactId = fromContext(context, 'contactId')
+    const { currency } = await getWorkspace(db)
+    if (use) {
+      try {
+        const asked = await askPointsUse(db, { contactId, conversationId: conversationIdFrom(context), points: use })
+        return {
+          asked: `${asked.points} points (${asked.value} off) asked of the shop; a code comes once they approve`,
+        }
+      } catch (err) {
+        if (err instanceof PointsError) return { note: err.message }
+        throw err
+      }
+    }
+    const status = await pointsFor(db, contactId)
+    if (!status) return { note: 'The shop has no points.' }
+    return {
+      points: status.points,
+      worth: formatMoney(status.worth, currency),
+      ...(status.waiting ? { note: `${status.waiting} more are waiting for the shop to approve` } : {}),
     }
   },
 })

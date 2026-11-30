@@ -1800,6 +1800,13 @@
       "when": 1796026107257,
       "tag": "0256_windy_texas_twister",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1796026535440,
+      "tag": "0257_abnormal_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

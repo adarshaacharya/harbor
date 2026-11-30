@@ -150,6 +150,7 @@ import type {
   Playbook,
   PlaybookBody,
   PlaybookVersion,
+  PointsCard,
   Post,
   PostAccount,
   PostAccountBody,
@@ -2033,6 +2034,14 @@ export const stampCardQuery = queryOptions({
 
 export const saveStampCard = (card: StampCard | null) =>
   request<{ card: StampCard | null }>('/discounts/stamps', { method: 'PUT', body: JSON.stringify({ card }) })
+
+export const pointsCardQuery = queryOptions({
+  queryKey: ['discounts', 'points'],
+  queryFn: () => request<{ card: PointsCard | null }>('/discounts/points'),
+})
+
+export const savePointsCard = (card: PointsCard | null) =>
+  request<{ card: PointsCard | null }>('/discounts/points', { method: 'PUT', body: JSON.stringify({ card }) })
 
 export const saveReferral = (offer: ReferralOffer | null) =>
   request<{ offer: ReferralOffer | null }>('/discounts/referral', { method: 'PUT', body: JSON.stringify({ offer }) })

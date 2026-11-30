@@ -2304,6 +2304,16 @@ export const stampCardBody = z.object({
 })
 export type StampCard = z.infer<typeof stampCardBody>
 
+/**
+ * Points (Manifest's Reward Point Finder): one point for every `per` spent on confirmed orders, each worth `worth`
+ * off a later order. Using them always waits for the owner.
+ */
+export const pointsCardBody = z.object({
+  per: z.number().positive('More than 0').max(1_000_000),
+  worth: z.number().positive('More than 0').max(1_000_000),
+})
+export type PointsCard = z.infer<typeof pointsCardBody>
+
 export const discountCodeBody = z
   .object({
     code: z

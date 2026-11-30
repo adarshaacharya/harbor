@@ -17,6 +17,7 @@ const GROUP_TOOLS: Record<Exclude<CustomerToolGroup, 'apis' | 'bookings'>, strin
     'check-coupon',
     'referral-code',
     'stamp-card',
+    'points',
     'delivery-fee',
   ],
   'order-lookup': [

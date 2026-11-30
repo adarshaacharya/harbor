@@ -1,4 +1,11 @@
-import { type DiscountCode, type DiscountCodeBody, formatMoney, type ReferralOffer, type StampCard } from '@omni/shared'
+import {
+  type DiscountCode,
+  type DiscountCodeBody,
+  formatMoney,
+  type PointsCard,
+  type ReferralOffer,
+  type StampCard,
+} from '@omni/shared'
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { requestApproval } from './approvals.ts'
 import type { Db } from './index.ts'
@@ -177,12 +184,18 @@ export async function listDiscountCodes(db: Db): Promise<DiscountCode[]> {
 export class DiscountCodeTaken extends Error {}
 
 /** A one-time code only this customer can use (a referral thank-you): "THANKS" and four digits. */
-export async function saveThankYouCode(db: Db, contactId: string, off: ReferralOffer['reward'], note: string) {
+export async function saveThankYouCode(
+  db: Db,
+  contactId: string,
+  off: ReferralOffer['reward'],
+  note: string,
+  points?: number,
+) {
   for (let tries = 0; tries < 5; tries++) {
     const code = `THANKS${Math.floor(1000 + Math.random() * 9000)}`
     const [made] = await db
       .insert(discountCodes)
-      .values({ code, kind: off.kind, value: off.value, perCustomer: 1, maxUses: 1, contactId, note })
+      .values({ code, kind: off.kind, value: off.value, perCustomer: 1, maxUses: 1, contactId, note, points })
       .onConflictDoNothing()
       .returning({ code: discountCodes.code })
     if (made) return made.code
@@ -290,8 +303,11 @@ export type RewardAsk = {
   off: ReferralOffer['reward']
   note: string
   message: string
-  reason: 'referral' | 'stamps'
-  orderId: string
+  reason: 'referral' | 'stamps' | 'points'
+  /** The order that earned it; none for points a customer asked to use. */
+  orderId?: string
+  /** Points it uses, kept on the code it makes. */
+  points?: number
 }
 
 const offText = (off: ReferralOffer['reward'], currency: string) =>
@@ -327,6 +343,69 @@ export async function saveStampCard(db: Db, card: StampCard | null) {
       target: workspaceSettings.shopId,
       set: { stamps: card },
     })
+}
+
+export async function pointsCard(db: Db | Tx) {
+  const [row] = await db.select({ points: workspaceSettings.points }).from(workspaceSettings)
+  return row?.points ?? null
+}
+
+export async function savePointsCard(db: Db, card: PointsCard | null) {
+  await db
+    .insert(workspaceSettings)
+    .values({ points: card })
+    .onConflictDoUpdate({ target: workspaceSettings.shopId, set: { points: card } })
+}
+
+/**
+ * A customer's points: one for every `per` spent on confirmed orders (not cancelled), less the points codes made
+ * from them used and any waiting for the owner. Undefined when the shop has no points.
+ */
+export async function pointsFor(db: Db | Tx, contactId: string) {
+  const card = await pointsCard(db)
+  if (!card) return undefined
+  const [row] = await db
+    .select({
+      spent: sql<number>`(select coalesce(sum(o.total), 0)::float from ${orders} o where o.contact_id = ${contactId} and o.status in ('confirmed', 'fulfilled'))`,
+      used: sql<number>`(select coalesce(sum(d.points), 0)::int from ${discountCodes} d where d.contact_id = ${contactId} and d.points is not null)`,
+      waiting: sql<number>`(select coalesce(sum((a.payload->>'points')::int), 0)::int from ${approvals} a where a.kind = 'reward' and a.status = 'pending' and a.payload->>'reason' = 'points' and a.payload->>'contactId' = ${contactId})`,
+    })
+    .from(sql`(select 1) as one`)
+  const earned = Math.floor((row?.spent ?? 0) / card.per)
+  const points = Math.max(0, earned - (row?.used ?? 0) - (row?.waiting ?? 0))
+  return { points, worth: Math.floor(points * card.worth * 100) / 100, waiting: row?.waiting ?? 0, card }
+}
+
+export class PointsError extends Error {}
+
+/**
+ * A customer wants to use points: what they take off waits for the owner on Today, as every money move does.
+ * Approved, a one-time code for that amount goes to them in the chat.
+ */
+export async function askPointsUse(db: Db, input: { contactId: string; conversationId: string; points: number }) {
+  const status = await pointsFor(db, input.contactId)
+  if (!status) throw new PointsError('The shop has no points.')
+  const points = Math.floor(input.points)
+  if (points < 1) throw new PointsError('Use at least one point.')
+  if (points > status.points) throw new PointsError(`They have ${status.points} points.`)
+  const [shop] = await db.select({ currency: workspaceSettings.currency }).from(workspaceSettings)
+  const currency = shop?.currency ?? 'USD'
+  const value = Math.floor(points * status.card.worth * 100) / 100
+  const [who] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, input.contactId))
+  await requestApproval(db, {
+    kind: 'reward',
+    conversationId: input.conversationId,
+    summary: `${who?.name ?? 'A customer'} wants to use ${points} points: ${formatMoney(value, currency)} off their next order.`,
+    payload: {
+      contactId: input.contactId,
+      off: { kind: 'amount', value },
+      note: `Points · ${points}`,
+      message: `Here is ${formatMoney(value, currency)} off your next order, from your points: {code}`,
+      reason: 'points',
+      points,
+    } satisfies RewardAsk,
+  })
+  return { points, value: formatMoney(value, currency) }
 }
 
 /**
