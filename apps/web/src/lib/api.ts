@@ -198,6 +198,7 @@ import type {
   SheetPreview,
   ShopChange,
   ShopifyConnectBody,
+  ShopSiteRead,
   ShopSummary,
   ShopTax,
   ShopTeammate,
@@ -1710,6 +1711,9 @@ export const disconnectApp = (id: string) => request<{ ok: true }>(`/agent-token
 
 export const revokeAgentToken = (id: string) => request<{ ok: true }>(`/agent-tokens/${id}`, { method: 'DELETE' })
 
+/** "Your website" at setup: reads the shop's site and keeps its useful pages as the AI's knowledge. */
+export const readShopSite = (url: string) =>
+  request<ShopSiteRead>('/onboarding/site', { method: 'POST', body: JSON.stringify({ url }) })
 export const onboardingQuery = queryOptions({
   queryKey: ['onboarding'],
   queryFn: () => request<OnboardingStatus>('/onboarding'),

@@ -1,5 +1,4 @@
 import { zValidator } from '@hono/zod-validator'
-import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
 import {
   type Db,
   desc,
@@ -27,9 +26,7 @@ import { bodyLimit } from 'hono/body-limit'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { fileText, MAX_CONTENT_CHARS, SourceError, saveKnowledge } from '../knowledge-files.ts'
-
-const MAX_PAGE_BYTES = 3 * 1024 * 1024
-const FETCH_TIMEOUT_MS = 12_000
+import { fetchPage } from '../web-pages.ts'
 
 type Row = typeof knowledgeSources.$inferSelect
 
@@ -47,67 +44,6 @@ const toItem = (row: Row, timezone: string): KnowledgeSource => ({
   ...endsOnOf(row.endsAt, timezone),
   updatedAt: row.updatedAt.toISOString(),
 })
-
-async function assertPublic(raw: string) {
-  try {
-    return await assertPublicUrl(raw)
-  } catch (err) {
-    if (err instanceof UnsafeUrlError) throw new SourceError(err.message)
-    throw err
-  }
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
-
-/** Readable text from a web page: drops scripts, styles, navigation and footers, keeps headings and paragraphs as lines. */
-function htmlToText(html: string) {
-  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim()
-  const body = html
-    .replace(/<(script|style|noscript|svg|nav|footer|header|form|iframe)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)[^>]*>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '\n• ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, code: string) => {
-      if (code.startsWith('#')) {
-        const n = code[1]?.toLowerCase() === 'x' ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1))
-        return Number.isFinite(n) ? String.fromCodePoint(n) : m
-      }
-      return ENTITIES[code.toLowerCase()] ?? m
-    })
-    .replace(/[ \t\f\v]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-  return { title, text: body }
-}
-
-/** Follows up to three redirects by hand, checking each hop is a public address. */
-async function fetchPage(raw: string) {
-  let url = await assertPublic(raw)
-  for (let hop = 0; hop < 4; hop++) {
-    const res = await fetch(url, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { 'User-Agent': 'OmniInbox/1.0 (knowledge import)', Accept: 'text/html,text/plain' },
-    }).catch(() => {
-      throw new SourceError('The website did not respond')
-    })
-    const location = res.headers.get('location')
-    if (res.status >= 300 && res.status < 400 && location) {
-      url = await assertPublic(new URL(location, url).toString())
-      continue
-    }
-    if (!res.ok) throw new SourceError(`The website answered ${res.status}`)
-    const type = res.headers.get('content-type') ?? ''
-    if (!/text\/html|text\/plain|application\/xhtml/.test(type)) throw new SourceError('That link is not a web page')
-    if (Number(res.headers.get('content-length') ?? 0) > MAX_PAGE_BYTES) throw new SourceError('That page is too large')
-    const body = await res.text()
-    if (body.length > MAX_PAGE_BYTES) throw new SourceError('That page is too large')
-    return type.includes('text/plain') ? { title: undefined, text: body.trim() } : htmlToText(body)
-  }
-  throw new SourceError('Too many redirects')
-}
 
 export function knowledgeRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()

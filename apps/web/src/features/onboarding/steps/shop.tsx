@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils'
 import { ShopPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
+import { SiteReader } from './site-reader'
 import { PLACEHOLDER_SHOP } from './you'
 
 const shopForm = z.object({
@@ -111,6 +112,7 @@ export function ShopStep({
         <form.FormError error={error} />
         <form id="shop-step" onSubmit={submitWith(form)} noValidate>
           <FieldGroup>
+            <SiteReader onName={(name) => !form.state.values.name.trim() && form.setFieldValue('name', name)} />
             <form.AppField name="logo">
               {(field) => (
                 <Field>

@@ -1,3 +1,4 @@
+import { zValidator } from '@hono/zod-validator'
 import {
   aiModelReady,
   aiPhotoReady,
@@ -14,8 +15,11 @@ import {
 } from '@omni/db'
 import type { OnboardingStatus } from '@omni/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { SourceError } from '../knowledge-files.ts'
+import { readSite } from '../site-reader.ts'
 
 /** Each step is done when its data exists, so setup done elsewhere (Settings, another tab) counts too. */
 export async function onboardingStatus(db: Db): Promise<OnboardingStatus> {
@@ -69,6 +73,21 @@ export function onboardingRoutes({ db }: { db: Db }) {
   app.get('/', async (c) => c.json(await onboardingStatus(db)))
 
   // Teammates are optional: moving past the step counts, with or without adding anyone.
+  // "Your website": read the shop's site, keep its useful pages as knowledge, and say what store it runs on.
+  app.post(
+    '/site',
+    can('update', 'Workspace'),
+    zValidator('json', z.object({ url: z.string().trim().min(4).max(300) })),
+    async (c) => {
+      try {
+        return c.json(await readSite(db, c.req.valid('json').url, c.get('user').id))
+      } catch (err) {
+        if (err instanceof SourceError) return c.json({ error: err.message }, 422)
+        throw err
+      }
+    },
+  )
+
   app.post('/team', can('update', 'Workspace'), async (c) => {
     const { onboarding } = await getWorkspace(db)
     if (!onboarding.teamAt) {

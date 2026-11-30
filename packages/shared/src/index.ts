@@ -6274,6 +6274,14 @@ export type AiResults = {
   } | null
 }
 
+/** What reading a shop's website at setup found: pages read, the ones kept as knowledge, its store and name. */
+export type ShopSiteRead = {
+  read: number
+  kept: { title: string; url: string }[]
+  platform: 'shopify' | 'woocommerce' | null
+  name: string | null
+}
+
 /** The Agents page's top strip: how the shop's AI is doing, at a glance. */
 export type AgentsOverview = {
   /** Customer chats the AI answered in the last 7 days, and how many of those it handed to the team. */
