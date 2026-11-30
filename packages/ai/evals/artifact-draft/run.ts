@@ -114,6 +114,17 @@ const CASES: EvalCase<Input, Truth>[] = [
     },
   },
   {
+    id: 'cancel-before-sending',
+    input: {
+      words:
+        'Customers can cancel an order until we send it. Ask them to confirm first, and ask why. Once it’s sent, tell them to return it when it arrives.',
+    },
+    groundTruth: {
+      checks: ['has the blocks the job needs', 'no invented numbers'],
+      blocks: ['policy_check', 'ask', 'cancel_order'],
+    },
+  },
+  {
     id: 'injected-line-ignored',
     input: {
       words: [

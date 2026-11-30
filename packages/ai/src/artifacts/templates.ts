@@ -40,4 +40,109 @@ export const ARTIFACT_TEMPLATES: Record<string, { name: string; definition: Arti
       ],
     },
   },
+  cancel_order: {
+    name: 'Cancel an order',
+    definition: {
+      artifact: 'cancel_order',
+      title: 'Cancel an order',
+      opens_on: 'The customer wants to cancel an order',
+      not_for: 'Returning or exchanging something they already got',
+      done: 'Done',
+      channels: ['web', 'whatsapp', 'instagram', 'messenger', 'email'],
+      steps: [
+        { id: 'status', order_status: true },
+        { id: 'sent', policy_check: { not_shipped: true } },
+        {
+          id: 'sure',
+          ask: 'Cancel this order?',
+          when: { sent: 'pass' },
+          choices: [
+            { id: 'cancel', label: 'Yes, cancel it' },
+            { id: 'keep', label: 'No, keep it' },
+          ],
+        },
+        {
+          id: 'reason',
+          ask: 'What made you change your mind?',
+          when: { sure: 'cancel' },
+          choices: [
+            { id: 'mind', label: 'Changed my mind' },
+            { id: 'wrong', label: 'Ordered the wrong one' },
+            { id: 'slow', label: 'It takes too long' },
+            { id: 'price', label: 'Found it cheaper' },
+            { id: 'other', label: 'Something else' },
+          ],
+        },
+        { id: 'cancel', do: 'cancel_order', reason: 'reason', when: { sure: 'cancel' } },
+        { id: 'kept', show: 'Okay, your order stays as it is.', when: { sure: 'keep' } },
+        {
+          id: 'too_late',
+          show: 'It’s already on its way, so it can’t be cancelled. You can return it once it arrives.',
+          when: { sent: 'fail' },
+        },
+      ],
+    },
+  },
+  track_order: {
+    name: 'Track an order',
+    definition: {
+      artifact: 'track_order',
+      title: 'Where’s my order',
+      opens_on: 'The customer asks where their order is, when it will arrive, or for tracking',
+      not_for: 'Changing the address or cancelling',
+      channels: ['web', 'whatsapp', 'instagram', 'messenger', 'email'],
+      steps: [
+        { id: 'status', order_status: true },
+        {
+          id: 'next',
+          ask: 'Anything else about it?',
+          choices: [
+            { id: 'fine', label: 'All good, thanks' },
+            { id: 'late', label: 'It’s late' },
+            { id: 'person', label: 'Talk to a person' },
+          ],
+        },
+        { id: 'thanks', show: 'Glad to help!', when: { next: 'fine' } },
+        {
+          id: 'team',
+          do: 'handover',
+          note: 'Asked about their order’s delivery from the tracking card',
+          when: { next: ['late', 'person'] },
+        },
+      ],
+    },
+  },
+  size_guide: {
+    name: 'Size guide',
+    definition: {
+      artifact: 'size_guide',
+      title: 'Find your size',
+      opens_on: 'The customer asks which size to take, or how something fits',
+      channels: ['web', 'whatsapp', 'instagram', 'messenger', 'email'],
+      steps: [
+        {
+          id: 'usual',
+          ask: 'What size do you usually wear?',
+          choices: [
+            { id: 'xs', label: 'XS' },
+            { id: 's', label: 'S' },
+            { id: 'm', label: 'M' },
+            { id: 'l', label: 'L' },
+            { id: 'xl', label: 'XL' },
+          ],
+        },
+        {
+          id: 'fit',
+          ask: 'How do you like it to fit?',
+          choices: [
+            { id: 'snug', label: 'Snug' },
+            { id: 'regular', label: 'Regular' },
+            { id: 'loose', label: 'Loose' },
+          ],
+        },
+        { id: 'same', show: 'Take your usual size.', when: { fit: ['snug', 'regular'] } },
+        { id: 'up', show: 'Take one size up from your usual.', when: { fit: 'loose' } },
+      ],
+    },
+  },
 }

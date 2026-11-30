@@ -109,3 +109,41 @@ test('a ready artifact is added, tried on a real order, edited as JSON and appro
     await page.request.delete(`/api/artifacts/${id}`)
   }
 })
+
+test('the ready "Track an order" shows where an order is, on a real order', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const list = (await page.request.get('/api/artifacts').then((r) => r.json())) as { artifacts: ArtifactItem[] }
+  for (const a of list.artifacts.filter((a) => a.key === 'track_order'))
+    await page.request.delete(`/api/artifacts/${a.id}`)
+  await page.goto('/agents?tab=artifacts')
+  const ready = page.getByRole('region', { name: 'Ready to add' })
+  await expect(ready.getByText('Cancel an order', { exact: true })).toBeVisible()
+  await expect(ready.getByText('Size guide', { exact: true })).toBeVisible()
+  await ready
+    .locator('div')
+    .filter({ hasText: /^Track an order/ })
+    .getByRole('button', { name: 'Add' })
+    .click()
+  await expect(page).toHaveURL(/\/agents\/artifacts\//)
+  const id = page.url().split('/').pop() ?? ''
+  try {
+    await expect(page.getByRole('list', { name: 'Steps' }).getByText('Where the order is')).toBeVisible()
+    const orders = (await page.request.get(`/api/artifacts/${id}/orders`).then((r) => r.json())) as {
+      number: number
+      status: string
+    }[]
+    const sent = orders.find((o) => o.status === 'fulfilled')
+    test.skip(!sent, 'The sample data has no sent order with a chat')
+    if (!sent) return
+    const tryIt = page.getByRole('complementary', { name: 'Try it' })
+    await tryIt.getByLabel('Order to try it on').selectOption(String(sent.number))
+    await tryIt.getByRole('button', { name: 'Start' }).click()
+    const card = tryIt.getByRole('region', { name: 'Where’s my order' })
+    await expect(card.getByText(/^Sent|Delivered|On the way|Out for delivery/)).toBeVisible()
+    await card.getByRole('button', { name: 'All good, thanks' }).click()
+    await expect(card.getByText('Glad to help!')).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('track-try.png') })
+  } finally {
+    await page.request.delete(`/api/artifacts/${id}`)
+  }
+})

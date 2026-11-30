@@ -1,7 +1,21 @@
 import { createHash } from 'node:crypto'
 import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
-import { artifactRuns, artifacts, currentShopId, eq, getDb, getPermissions, inShop, toArtifactCard } from '@omni/db'
+import {
+  artifactRuns,
+  artifacts,
+  cancelOrder,
+  currentShopId,
+  eq,
+  getDb,
+  getPermissions,
+  inShop,
+  logAiActivity,
+  OrderError,
+  orderAccess,
+  requestApproval,
+  toArtifactCard,
+} from '@omni/db'
 import {
   type ARTIFACT_INPUTS,
   type ArtifactCard,
@@ -9,6 +23,7 @@ import {
   type ArtifactDefinition,
   type ArtifactStep,
   artifactProblems,
+  type CourierStage,
   formatMoney,
   stepKind,
 } from '@omni/shared'
@@ -157,6 +172,12 @@ async function runStep(runId: string, stepId: string, answer?: string): Promise<
     return {}
   }
 
+  if ('order_status' in step) {
+    const { text, link } = await orderStatusLine(run)
+    await setCardStep(run, { id: step.id, kind, text, ...(link ? { link } : {}), done: true })
+    return {}
+  }
+
   // An action, through the app's own code.
   run = await loadRun(runId)
   const outcome = await act(run, step)
@@ -172,6 +193,7 @@ async function act(run: Run, step: Extract<ArtifactStep, { do: string }>): Promi
     if (!run.test && conversationId && step.label) await addLabel(conversationId, step.label)
     return { text: 'Noted', ok: true }
   }
+  if (step.do === 'cancel_order') return cancelFromArtifact(run, step.reason)
   if (step.do === 'handover') {
     if (!run.test && conversationId)
       await handOver(db, conversationId, 'ai-chose', step.note ?? `From the “${run.definition.title}” artifact`)
@@ -231,6 +253,86 @@ async function act(run: Run, step: Extract<ArtifactStep, { do: string }>): Promi
   }
   await askOwnerAboutReturn(db, row, `${definition.title} artifact, v${run.version}`)
   return { text: 'Sent to the team; they’ll reply soon', ok: true }
+}
+
+/** The order a run is about, as this chat may see it (orderAccess), or a plain reason it can't. */
+async function chatOrderOf(run: Run) {
+  if (!run.orderNumber || !run.conversationId || !run.contactId) throw new ArtifactProblem('It needs an order')
+  const access = await orderAccess(getDb(), {
+    conversationId: run.conversationId,
+    contactId: run.contactId,
+    orderNumber: run.orderNumber,
+  })
+  if (!access) throw new ArtifactProblem(`Order #${run.orderNumber} isn’t one of this customer’s orders`)
+  return access
+}
+
+const STAGE_TEXT: Record<CourierStage, string> = {
+  booked: 'Booked with the courier, waiting for pickup',
+  moving: 'On the way',
+  out_for_delivery: 'Out for delivery today',
+  attempt_failed: 'The courier couldn’t deliver it and will try again',
+  delivered: 'Delivered',
+  returned: 'Came back to the shop',
+  cancelled: 'The delivery was cancelled',
+}
+
+/** Where the order stands, in the customer's words, from the order and its courier's last status. */
+async function orderStatusLine(run: Run): Promise<{ text: string; link?: string }> {
+  const { order } = await chatOrderOf(run)
+  const day = (d: Date) => d.toLocaleDateString('en', { day: 'numeric', month: 'short' })
+  const via = order.courier ? ` with ${order.courier}` : ''
+  const text =
+    order.status === 'cancelled'
+      ? `Order #${order.number} was cancelled`
+      : order.deliveredAt
+        ? `Delivered ${day(order.deliveredAt)}`
+        : order.courierStage
+          ? `${STAGE_TEXT[order.courierStage]}${order.courierStage === 'moving' || order.courierStage === 'booked' ? via : ''}`
+          : order.status === 'fulfilled'
+            ? `Sent${order.fulfilledAt ? ` ${day(order.fulfilledAt)}` : ''}${via}`
+            : order.status === 'confirmed'
+              ? 'Confirmed, getting ready to send'
+              : 'Received, waiting to be confirmed'
+  return { text, ...(order.trackingUrl ? { link: order.trackingUrl } : {}) }
+}
+
+/**
+ * Cancels the order from the artifact: the customer tapped to confirm, so no second guess about whether they meant
+ * it. The rest is the cancel-order tool's rules: a sent order can't be cancelled here; a paid one (its money back is
+ * the owner's), one only opened with its number and phone, or a shop that hasn't let the AI change orders goes to
+ * the team.
+ */
+async function cancelFromArtifact(run: Run, reasonStep?: string): Promise<{ text: string; ok: boolean }> {
+  const db = getDb()
+  const { order, trust } = await chatOrderOf(run)
+  if (order.status === 'cancelled') return { text: 'It’s already cancelled', ok: true }
+  if (order.status === 'fulfilled') return { text: 'It’s already sent, so it can’t be cancelled here', ok: false }
+  const reason = run.steps.find((s) => s.id === reasonStep)?.answer ?? `From the “${run.definition.title}” artifact`
+  if (run.test) return { text: 'Would be cancelled (a preview: nothing changes)', ok: true }
+  if (!run.conversationId) throw new ArtifactProblem('It needs a chat')
+  const paid = order.amountPaid > 0
+  if ((await getPermissions(db)).orderChanges !== 'auto' || paid || trust === 'claimed') {
+    await requestApproval(db, {
+      kind: 'order_change',
+      conversationId: run.conversationId,
+      summary: `Cancel order #${order.number} (${formatMoney(order.total, order.currency)}${paid ? `, ${formatMoney(order.amountPaid, order.currency)} paid` : ''}) · ${reason} · ${run.definition.title} artifact`,
+      payload: { orderId: order.id, action: 'cancel', reason },
+    })
+    return { text: 'Sent to the team; they’ll cancel it shortly', ok: true }
+  }
+  try {
+    await cancelOrder(db, order.id, { ai: true, name: `${run.definition.title} artifact` }, reason)
+  } catch (err) {
+    if (err instanceof OrderError) return { text: `${err.message}; a teammate will check`, ok: false }
+    throw err
+  }
+  await logAiActivity(db, {
+    conversationId: run.conversationId,
+    kind: 'order_changed',
+    summary: `Cancelled order #${order.number}: ${reason}`,
+  })
+  return { text: 'Cancelled', ok: true }
 }
 
 /** The tool every artifact step runs, registered on Mastra: it pauses on steps the customer answers. */

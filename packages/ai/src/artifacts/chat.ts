@@ -35,7 +35,7 @@ export function artifactStepMessage(card: ArtifactCard, intro = '') {
       : lastAnswer < 0
         ? `*${card.title}*`
         : '',
-    ...since.map((s) => `${s.text}${s.kind !== 'show' && s.ok !== false ? ' ✓' : ''}`),
+    ...since.map((s) => `${s.text}${s.kind !== 'show' && s.ok !== false ? ' ✓' : ''}${s.link ? `\n${s.link}` : ''}`),
     waiting?.text ?? '',
     card.status === 'done' && card.done ? `${card.done} ✓` : '',
   ].filter(Boolean)

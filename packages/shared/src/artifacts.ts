@@ -23,6 +23,7 @@ export const ARTIFACT_INPUTS = ['text', 'number', 'phone', 'email', 'date'] as c
  */
 export const ARTIFACT_ACTIONS = {
   start_return: 'Book a return or exchange',
+  cancel_order: 'Cancel the order (before it’s sent)',
   handover: 'Hand the chat to the team',
   add_label: 'Add a label to the chat',
 } as const
@@ -75,8 +76,14 @@ export const artifactStep = z.union([
   }),
   z.object({
     ...base,
+    /** Where the order stands, worked out by code: confirmed, with the courier, delivered, with its tracking link. */
+    order_status: z.literal(true),
+  }),
+  z.object({
+    ...base,
     do: z.enum(Object.keys(ARTIFACT_ACTIONS) as [ArtifactAction, ...ArtifactAction[]]),
-    /** start_return: the steps that hold the item, the reason, what they want and the window check. */
+    /** start_return: the steps that hold the item, the reason, what they want and the window check. cancel_order:
+     * the step that holds the reason. */
     items: stepId.optional(),
     reason: stepId.optional(),
     wants: stepId.optional(),
@@ -104,7 +111,15 @@ export const artifactDefinition = z.object({
 export type ArtifactDefinition = z.infer<typeof artifactDefinition>
 
 export const stepKind = (s: ArtifactStep) =>
-  'ask' in s ? 'ask' : 'input' in s ? 'input' : 'policy_check' in s ? 'check' : 'show' in s ? 'show' : 'do'
+  'ask' in s
+    ? 'ask'
+    : 'input' in s
+      ? 'input'
+      : 'policy_check' in s
+        ? 'check'
+        : 'show' in s || 'order_status' in s
+          ? 'show'
+          : 'do'
 
 /**
  * What's wrong with an artifact beyond its shape, in plain words, each with the step it's about; empty when it can
@@ -167,6 +182,8 @@ export function artifactProblems(def: ArtifactDefinition): { step: string | null
       if (s.window) ref('window', 'window check')
     }
     if ('do' in s && s.do === 'add_label' && !s.label) problems.push({ step: s.id, problem: 'Say the label to add' })
+    if ('do' in s && s.do === 'cancel_order' && s.reason && !seen.has(s.reason))
+      problems.push({ step: s.id, problem: `“${s.reason}” must be a step before this one` })
     seen.set(s.id, s)
   }
   if (!def.steps.some((s) => 'ask' in s || 'input' in s))
@@ -178,7 +195,10 @@ export function artifactProblems(def: ArtifactDefinition): { step: string | null
 export const artifactNeedsOrder = (def: ArtifactDefinition) =>
   def.steps.some(
     (s) =>
-      ('choices' in s && s.choices === 'order_items') || 'policy_check' in s || ('do' in s && s.do === 'start_return'),
+      ('choices' in s && s.choices === 'order_items') ||
+      'policy_check' in s ||
+      'order_status' in s ||
+      ('do' in s && (s.do === 'start_return' || s.do === 'cancel_order')),
   )
 
 /** One step of a run as the customer sees it: the card shows every step so far, then the one waiting. */
@@ -194,6 +214,8 @@ export type ArtifactCardStep = {
   answer?: string
   /** A check or action that didn't go their way, shown in a quieter colour. */
   ok?: boolean
+  /** A page to open with it, e.g. the courier's tracking page. */
+  link?: string
   done: boolean
 }
 

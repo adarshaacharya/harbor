@@ -436,6 +436,16 @@ class OmnichannelWidget extends HTMLElement {
           }),
         )
       }
+      if (step.link) {
+        const link = Object.assign(document.createElement('a'), {
+          className: 'artifact-link',
+          href: step.link,
+          target: '_blank',
+          rel: 'noopener',
+          textContent: 'Track it',
+        })
+        row.append(link)
+      }
       list.append(row)
     }
     el.append(list)

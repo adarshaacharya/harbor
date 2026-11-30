@@ -173,6 +173,7 @@ header {
 .artifact-chip.picked { background: var(--omni-accent); color: #fff; box-shadow: none; opacity: 1; }
 .artifact-line { font-weight: 500; color: #17804a; }
 .artifact-step.no .artifact-line, .artifact-step.show .artifact-line { color: var(--omni-muted); font-weight: 400; }
+.artifact-link { width: fit-content; color: var(--omni-text); font-size: 12px; font-weight: 500; }
 .artifact-input { display: flex; gap: 6px; }
 .artifact-input input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--omni-border); font: inherit; }
 .artifact-input button { padding: 0 12px; border-radius: 9px; border: 0; background: var(--omni-accent); color: #fff; font: inherit; cursor: pointer; }

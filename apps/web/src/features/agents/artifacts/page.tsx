@@ -298,13 +298,26 @@ function StepBody({ step }: { step: ArtifactStep }) {
       </span>
     )
   if ('show' in step) return <span className="text-foreground">{step.show}</span>
+  if ('order_status' in step)
+    return (
+      <span className="font-medium text-foreground">
+        Where the order is <span className="font-normal text-muted-foreground">· with the tracking link</span>
+      </span>
+    )
   return (
     <span className="font-medium text-foreground">
       {step.do === 'start_return'
         ? 'Book the return or exchange'
-        : step.do === 'handover'
-          ? 'Hand the chat to the team'
-          : `Add the label “${step.label}”`}
+        : step.do === 'cancel_order'
+          ? 'Cancel the order'
+          : step.do === 'handover'
+            ? 'Hand the chat to the team'
+            : `Add the label “${step.label}”`}
+      {step.do === 'cancel_order' && (
+        <span className="block text-xs font-normal text-muted-foreground">
+          Only before it’s sent. A paid order, or when you haven’t let the AI change orders, goes to you.
+        </span>
+      )}
       {step.do === 'start_return' && (
         <span className="block text-xs font-normal text-muted-foreground">
           Accepted when it fits your rules and you let the AI decide returns; otherwise, and money back always, it goes

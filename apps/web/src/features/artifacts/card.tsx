@@ -124,6 +124,16 @@ function Step({
           {step.ok !== false && step.kind !== 'show' && ' ✓'}
         </span>
       )}
+      {step.link && (
+        <a
+          href={step.link}
+          target="_blank"
+          rel="noopener"
+          className="w-fit text-[12px] font-medium text-foreground underline underline-offset-2"
+        >
+          Track it
+        </a>
+      )}
     </li>
   )
 }
