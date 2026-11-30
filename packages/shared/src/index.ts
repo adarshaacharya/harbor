@@ -2284,6 +2284,8 @@ export type DiscountCode = {
   endsAt: string | null
   enabled: boolean
   note: string
+  /** A bundle: the products the order must have. */
+  products: string[]
   used: number
   createdAt: string
 }
@@ -2319,6 +2321,8 @@ export const discountCodeBody = z
     endsAt: z.iso.datetime().nullable(),
     enabled: z.boolean(),
     note: z.string().trim().max(300),
+    /** A bundle: the code works only when the order has all of these products. */
+    products: z.array(z.uuid()).max(5, 'Up to 5 products').default([]),
   })
   .refine((b) => b.kind !== 'percent' || b.value <= 100, { message: '100% at most', path: ['value'] })
 export type DiscountCodeBody = z.infer<typeof discountCodeBody>

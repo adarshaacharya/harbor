@@ -267,6 +267,7 @@ export async function placeOrder(db: Db, input: PlaceOrderInput) {
         subtotal,
         contactId: input.contactId,
         notOrderId: existing?.id,
+        variantIds: lines.map((l) => l.variantId),
       })
       if (check.works) off = { discount: check.amount, discountCode: check.code }
       else if (input.discountCode) throw new OrderError(`Code ${check.code}: ${check.reason}`)
@@ -1162,7 +1163,12 @@ async function planChange(tx: Tx | Db, order: typeof orders.$inferSelect, change
   const off =
     subtotal === order.subtotal
       ? { discount: order.discount, discountCode: order.discountCode }
-      : await rediscount(tx, order, subtotal)
+      : await rediscount(
+          tx,
+          order,
+          subtotal,
+          lines.map((l) => l.variantId),
+        )
   if (order.discountCode && !off.discountCode) changes.push(`Code ${order.discountCode} no longer applies`)
   else if (off.discount !== order.discount) changes.push(`Discount: ${fmt(order.discount)} → ${fmt(off.discount)}`)
   Object.assign(set, off)

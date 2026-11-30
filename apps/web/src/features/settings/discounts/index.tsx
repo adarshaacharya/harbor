@@ -20,6 +20,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { FieldGroup } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { PickProducts } from '@/features/artifacts/pick-products'
 import { useAbility } from '@/hooks/use-ability'
 import {
   deleteDiscountCode,
@@ -46,6 +47,7 @@ const codeForm = z
     endsOn: z.string(),
     note: rules.note,
     enabled: z.boolean(),
+    products: z.array(z.string()),
   })
   .refine((v) => v.kind !== 'percent' || v.value <= 100, { message: '100% at most', path: ['value'] })
 
@@ -218,6 +220,7 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
       endsOn: code?.endsAt ? code.endsAt.slice(0, 10) : '',
       note: code?.note ?? '',
       enabled: code?.enabled ?? true,
+      products: code?.products ?? [],
     },
     validators: { onChange: codeForm },
     onSubmit: ({ value: v }) =>
@@ -233,6 +236,7 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
         endsAt: v.endsOn ? new Date(`${v.endsOn}T23:59:59`).toISOString() : null,
         enabled: v.enabled,
         note: v.note.trim(),
+        products: v.products,
       }),
   })
 
@@ -287,6 +291,26 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
               {(f) => <f.TextField label="Uses per customer" type="number" min={1} />}
             </form.AppField>
           </div>
+          <form.Field name="products">
+            {(f) => (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="code-products" className="font-medium text-foreground">
+                  Bought together
+                </label>
+                <PickProducts
+                  id="code-products"
+                  value={f.state.value}
+                  onChange={f.handleChange}
+                  max={5}
+                  placeholder="Any products"
+                  className="h-9 flex-none"
+                />
+                <span className="text-xs text-muted-foreground">
+                  Optional. Works only when the order has all of these: a bundle.
+                </span>
+              </div>
+            )}
+          </form.Field>
           <form.AppField name="note">
             {(f) => (
               <f.TextField

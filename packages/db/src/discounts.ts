@@ -1,8 +1,17 @@
 import { type DiscountCode, type DiscountCodeBody, formatMoney, type ReferralOffer, type StampCard } from '@omni/shared'
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { requestApproval } from './approvals.ts'
 import type { Db } from './index.ts'
-import { approvals, contacts, conversations, discountCodes, orders, workspaceSettings } from './schema.ts'
+import {
+  approvals,
+  contacts,
+  conversations,
+  discountCodes,
+  orders,
+  products,
+  productVariants,
+  workspaceSettings,
+} from './schema.ts'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Row = typeof discountCodes.$inferSelect
@@ -44,7 +53,15 @@ export type CodeCheck =
  */
 export async function checkDiscountCode(
   db: Db | Tx,
-  input: { code: string; subtotal: number; contactId: string; notOrderId?: string; currency?: string },
+  input: {
+    code: string
+    subtotal: number
+    contactId: string
+    notOrderId?: string
+    currency?: string
+    /** The order's items; left out when there is no order yet (the code is only looked up). */
+    variantIds?: (string | null)[]
+  },
 ): Promise<CodeCheck> {
   const code = normalCode(input.code)
   const [row] = await db.select().from(discountCodes).where(eq(discountCodes.code, code))
@@ -69,6 +86,22 @@ export async function checkDiscountCode(
       .limit(1)
     if (ordered) return { works: false, code, row, reason: 'Friend codes are for a first order' }
   }
+  // A bundle: every product it names must be in the order.
+  if (row.products.length && input.variantIds) {
+    const ids = input.variantIds.filter((v): v is string => Boolean(v))
+    const inOrder = ids.length
+      ? await db
+          .select({ productId: productVariants.productId })
+          .from(productVariants)
+          .where(inArray(productVariants.id, ids))
+      : []
+    const have = new Set(inOrder.map((v) => v.productId))
+    const missing = row.products.filter((p) => !have.has(p))
+    if (missing.length) {
+      const names = await db.select({ name: products.name }).from(products).where(inArray(products.id, missing))
+      return { works: false, code, row, reason: `It needs ${names.map((n) => n.name).join(' and ')} in the order too` }
+    }
+  }
   if (input.subtotal < row.minOrder) {
     return { works: false, code, row, reason: `The items must come to at least ${row.minOrder}` }
   }
@@ -86,6 +119,7 @@ export async function rediscount(
   tx: Db | Tx,
   order: { id: string; contactId: string; discountCode: string | null },
   subtotal: number,
+  variantIds?: (string | null)[],
 ) {
   if (!order.discountCode) return { discount: 0, discountCode: null }
   const check = await checkDiscountCode(tx, {
@@ -93,6 +127,7 @@ export async function rediscount(
     subtotal,
     contactId: order.contactId,
     notOrderId: order.id,
+    variantIds,
   })
   return check.works ? { discount: check.amount, discountCode: check.code } : { discount: 0, discountCode: null }
 }
@@ -132,6 +167,7 @@ export async function listDiscountCodes(db: Db): Promise<DiscountCode[]> {
       endsAt: r.endsAt?.toISOString() ?? null,
       enabled: r.enabled,
       note: r.note,
+      products: r.products,
       used: usedBy.get(r.code) ?? 0,
       createdAt: r.createdAt.toISOString(),
     }))
@@ -345,6 +381,48 @@ export async function askStampReward(db: Db | Tx, orderId: string) {
       orderId,
     } satisfies RewardAsk,
   })
+}
+
+/**
+ * The bundles each product is part of (codes that need several products together), for the AI to offer when it
+ * shows the product: the code, what it takes off, and the other products it needs.
+ */
+export async function bundlesFor(db: Db, productIds: string[]) {
+  const found = new Map<string, { code: string; off: string; with: string[] }[]>()
+  if (!productIds.length) return found
+  const rows = await db
+    .select()
+    .from(discountCodes)
+    .where(
+      and(
+        eq(discountCodes.enabled, true),
+        sql`cardinality(${discountCodes.products}) > 1`,
+        sql`${discountCodes.products} && ${sql`array[${sql.join(
+          productIds.map((id) => sql`${id}`),
+          sql`, `,
+        )}]::uuid[]`}`,
+        sql`(${discountCodes.endsAt} is null or ${discountCodes.endsAt} > now())`,
+        sql`${discountCodes.contactId} is null`,
+      ),
+    )
+  if (!rows.length) return found
+  const names = new Map(
+    (
+      await db
+        .select({ id: products.id, name: products.name })
+        .from(products)
+        .where(inArray(products.id, [...new Set(rows.flatMap((r) => r.products))]))
+    ).map((p) => [p.id, p.name]),
+  )
+  const [shop] = await db.select({ currency: workspaceSettings.currency }).from(workspaceSettings)
+  for (const r of rows) {
+    const off = r.kind === 'percent' ? `${r.value}% off the items` : `${r.value} ${shop?.currency ?? ''} off the items`
+    for (const id of r.products.filter((p) => productIds.includes(p))) {
+      const others = r.products.filter((p) => p !== id).map((p) => names.get(p) ?? 'another product')
+      found.set(id, [...(found.get(id) ?? []), { code: r.code, off: off.trim(), with: others }])
+    }
+  }
+  return found
 }
 
 /** Adds a code, or changes one when `id` is given. Two codes can't share a name. */

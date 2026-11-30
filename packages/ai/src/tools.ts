@@ -15,6 +15,7 @@ import {
   askOrderAdvance,
   autoAssign,
   bargainFloor,
+  bundlesFor,
   checkDiscountCode,
   checkOrder,
   contacts,
@@ -278,6 +279,9 @@ export const searchProductsTool = createTool({
         goesWith: z
           .array(z.object({ productId: z.string(), name: z.string(), why: z.string() }))
           .describe('What goes well with it: the shop’s picks, or what its customers bought with it'),
+        bundles: z
+          .array(z.object({ code: z.string(), off: z.string(), with: z.array(z.string()) }))
+          .describe('Codes that take something off when it is bought with these other products: offer them'),
         variants: z.array(
           z.object({
             variantId: z.string(),
@@ -313,6 +317,10 @@ export const searchProductsTool = createTool({
       getDb(),
       found.map((p) => p.id),
     )
+    const bundles = await bundlesFor(
+      db,
+      found.map((p) => p.id),
+    )
     return {
       funnel: search.funnel,
       missed: search.missed,
@@ -328,6 +336,7 @@ export const searchProductsTool = createTool({
         reviews: (quotes[i] ?? []).map((r) => ({ stars: r.rating, said: r.text ?? '' })),
         // Not the products already found: the AI has those.
         goesWith: (pairs.get(p.id) ?? []).filter((g) => !found.some((f) => f.id === g.productId)),
+        bundles: bundles.get(p.id) ?? [],
         booking: p.durationMinutes ? `A ${p.durationMinutes}-minute service customers book a time for` : null,
         preorder: p.preorderDays
           ? `Can be ordered when out of stock: ready about ${p.preorderDays} days after ordering${

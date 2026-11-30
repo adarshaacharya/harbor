@@ -1,0 +1,1 @@
+ALTER TABLE "discount_codes" ADD COLUMN "products" uuid[] DEFAULT '{}'::uuid[] NOT NULL;

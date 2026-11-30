@@ -8,18 +8,40 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { productsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-/** The products a compare card lines up, when it's opened by hand (trying it, or a teammate sending it): 2 or 3. */
-export function PickProducts({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+/**
+ * A few of the shop's products, picked from a searchable list: the ones a compare card lines up (2 or 3) or a
+ * bundle needs.
+ */
+export function PickProducts({
+  value,
+  onChange,
+  max = MAX_COMPARE_PRODUCTS,
+  placeholder = `Pick 2 or ${MAX_COMPARE_PRODUCTS} products`,
+  id,
+  className,
+}: {
+  value: string[]
+  onChange: (ids: string[]) => void
+  max?: number
+  placeholder?: string
+  id?: string
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const { data: catalogue = [] } = useQuery(productsQuery)
   const names = value.map((id) => catalogue.find((p) => p.id === id)?.name).filter(Boolean)
-  const full = value.length >= MAX_COMPARE_PRODUCTS
+  const full = value.length >= max
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="min-w-0 flex-1 justify-between font-normal">
+        <Button
+          id={id}
+          variant="outline"
+          size="sm"
+          className={cn('min-w-0 flex-1 justify-between font-normal', className)}
+        >
           <span className={cn('truncate', !names.length && 'text-muted-foreground')}>
-            {names.length ? names.join(', ') : `Pick 2 or ${MAX_COMPARE_PRODUCTS} products`}
+            {names.length ? names.join(', ') : placeholder}
           </span>
           <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
         </Button>

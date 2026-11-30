@@ -789,6 +789,8 @@ export const discountCodes = pgTable(
     contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
     /** A refer-a-friend code: the customer who shares it. Friends use it on a first order; never its owner. */
     referrerId: uuid('referrer_id').references(() => contacts.id, { onDelete: 'cascade' }),
+    /** A bundle: the code works only when the order has every one of these products. */
+    products: uuid('products').array().notNull().default(sql`'{}'::uuid[]`),
     endsAt: timestamp('ends_at', { withTimezone: true }),
     enabled: boolean('enabled').notNull().default(true),
     /** What it's for, in the owner's words; the AI reads it. */
