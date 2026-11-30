@@ -53,6 +53,7 @@ import type {
   CatalogSyncRun,
   ChangeBatch,
   ChangeItem,
+  ChangeRequest,
   ChatLinkBody,
   ChatLinkItem,
   ChatReview,
@@ -1173,6 +1174,16 @@ export const playbooksQuery = queryOptions({
   queryFn: () => request<Playbook[]>('/playbooks'),
 })
 
+/** Teammates' changes waiting on a skill. */
+export const skillChangesQuery = (playbookId: string) =>
+  queryOptions({
+    queryKey: ['playbooks', playbookId, 'changes'],
+    queryFn: () => request<ChangeRequest[]>(`/playbooks/${playbookId}/changes`),
+  })
+export const askSkillChange = (playbookId: string, body: { trigger: string; instructions: string }) =>
+  request<{ id: string }>(`/playbooks/${playbookId}/changes`, { method: 'POST', body: JSON.stringify(body) })
+export const decideSkillChange = (id: string, approve: boolean) =>
+  request<unknown>(`/playbooks/changes/${id}/${approve ? 'approve' : 'send-back'}`, { method: 'POST' })
 export const savePlaybook = (body: PlaybookBody, id?: string) =>
   request<Playbook>(id ? `/playbooks/${id}` : '/playbooks', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
 

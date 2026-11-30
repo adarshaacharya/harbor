@@ -6282,6 +6282,22 @@ export type ShopSiteRead = {
   name: string | null
 }
 
+/** A teammate's change to a skill, waiting for an owner or admin. */
+export type ChangeRequest = {
+  id: string
+  playbookId: string
+  before: { trigger: string; instructions: string }
+  after: { trigger: string; instructions: string }
+  status: 'waiting' | 'approved' | 'sent_back'
+  requestedBy: string | null
+  createdAt: string
+}
+
+export const changeRequestBody = z.object({
+  trigger: z.string().trim().min(3).max(500),
+  instructions: z.string().trim().min(3).max(1500),
+})
+
 /** The Agents page's top strip: how the shop's AI is doing, at a glance. */
 export type AgentsOverview = {
   /** Customer chats the AI answered in the last 7 days, and how many of those it handed to the team. */

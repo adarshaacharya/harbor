@@ -25,6 +25,7 @@ import {
 import { cn } from '@/lib/utils'
 import { SidePanel } from './agent-screen'
 import { PlaygroundChat } from './playground'
+import { AskSkillChange, SkillChangesWaiting } from './skill-changes'
 import { useAgents } from './use-agents'
 
 /**
@@ -96,10 +97,11 @@ function SkillScreen({ skill }: { skill: Playbook }) {
               <span className="text-muted-foreground">{savedLine(skill)}</span>
             </div>
             <SkillNumbers skill={skill} />
+            {canEdit && <SkillChangesWaiting skill={skill} />}
             {canEdit ? (
               <PlaybookForm key={`${skill.id}:${skill.version}`} value={skill} page onDone={() => {}} />
             ) : (
-              <ReadOnly skill={skill} />
+              <AskSkillChange key={`${skill.id}:${skill.version}`} skill={skill} />
             )}
             <SkillArtifact skill={skill} canEdit={canEdit} />
             <SkillFlags skill={skill} />
@@ -265,21 +267,6 @@ function Result({ test }: { test: TestChat }) {
     <span className="rounded-[5px] bg-success/10 px-1.5 text-xs font-medium text-success">Pass</span>
   ) : (
     <span className="rounded-[5px] bg-destructive/10 px-1.5 text-xs font-medium text-destructive">Fail</span>
-  )
-}
-
-function ReadOnly({ skill }: { skill: Playbook }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <span className="font-medium text-foreground">When</span>
-        <p>{skill.trigger}</p>
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="font-medium text-foreground">Do</span>
-        <p className="whitespace-pre-wrap">{skill.instructions}</p>
-      </div>
-    </div>
   )
 }
 

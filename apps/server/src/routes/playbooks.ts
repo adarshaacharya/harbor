@@ -4,20 +4,27 @@ import {
   and,
   approvals,
   asc,
+  changeRequests,
   type Db,
   endsAtFor,
   endsOnOf,
   eq,
   getWorkspace,
   inArray,
+  isShopMember,
   messages,
+  notifyUsers,
   playbookHistory,
   playbooks,
   restorePlaybookVersion,
+  shopRole,
   skillVersions,
   sql,
+  users,
 } from '@omni/db'
 import {
+  type ChangeRequest,
+  changeRequestBody,
   type Playbook,
   type PlaybookBody,
   playbookBody,
@@ -91,6 +98,103 @@ export function playbookRoutes({ db }: { db: Db }) {
       .returning()
     if (!row) return c.json({ error: 'Playbook not found' }, 404)
     return c.json(await item(row))
+  })
+
+  // A teammate's change waiting for an owner or admin (Manifest's governance): the ones waiting on this skill.
+  app.get('/:id/changes', can('read', 'Workspace'), async (c) => {
+    const rows = await db
+      .select({ row: changeRequests, by: users.name })
+      .from(changeRequests)
+      .leftJoin(users, eq(users.id, changeRequests.requestedByUserId))
+      .where(and(eq(changeRequests.playbookId, c.req.param('id')), eq(changeRequests.status, 'waiting')))
+      .orderBy(asc(changeRequests.createdAt))
+    return c.json(
+      rows.map(
+        ({ row, by }): ChangeRequest => ({
+          id: row.id,
+          playbookId: row.playbookId,
+          before: row.before,
+          after: row.after,
+          status: row.status,
+          requestedBy: by,
+          createdAt: row.createdAt.toISOString(),
+        }),
+      ),
+    )
+  })
+
+  // A teammate (who can't change skills) asks for a change; owners and admins hear about it on their bell.
+  app.post('/:id/changes', can('read', 'Workspace'), zValidator('json', changeRequestBody), async (c) => {
+    const [skill] = await db
+      .select()
+      .from(playbooks)
+      .where(eq(playbooks.id, c.req.param('id')))
+    if (!skill) return c.json({ error: 'Skill not found' }, 404)
+    const user = c.get('user')
+    const [row] = await db
+      .insert(changeRequests)
+      .values({
+        playbookId: skill.id,
+        before: { trigger: skill.trigger, instructions: skill.instructions },
+        after: c.req.valid('json'),
+        requestedByUserId: user.id,
+      })
+      .returning()
+    const deciders = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(isShopMember(), sql`${shopRole()} in ('owner', 'admin')`))
+    await notifyUsers(
+      db,
+      deciders.map((d) => d.id),
+      {
+        kind: 'approval',
+        actorType: 'user',
+        actorUserId: user.id,
+        body: `${user.name} asked to change the skill “${skill.name}”`,
+      },
+    )
+    return c.json({ id: row?.id }, 201)
+  })
+
+  // Approved: the skill takes the words asked for, as its next version (kept in history, with Go back).
+  app.post('/changes/:rid/approve', can('update', 'Workspace'), async (c) => {
+    const [request] = await db
+      .select()
+      .from(changeRequests)
+      .where(eq(changeRequests.id, c.req.param('rid')))
+    if (request?.status !== 'waiting') return c.json({ error: 'Already decided' }, 409)
+    const [row] = await db.update(playbooks).set(request.after).where(eq(playbooks.id, request.playbookId)).returning()
+    await db
+      .update(changeRequests)
+      .set({ status: 'approved', decidedByUserId: c.get('user').id, decidedAt: new Date() })
+      .where(eq(changeRequests.id, request.id))
+    if (request.requestedByUserId)
+      await notifyUsers(db, [request.requestedByUserId], {
+        kind: 'approval',
+        actorType: 'user',
+        actorUserId: c.get('user').id,
+        body: `Your change to “${row?.name ?? 'a skill'}” is live`,
+      })
+    return c.json(row ? await item(row) : null)
+  })
+
+  // Sent back: nothing changes; the teammate hears it wasn't used.
+  app.post('/changes/:rid/send-back', can('update', 'Workspace'), async (c) => {
+    const [request] = await db
+      .update(changeRequests)
+      .set({ status: 'sent_back', decidedByUserId: c.get('user').id, decidedAt: new Date() })
+      .where(and(eq(changeRequests.id, c.req.param('rid')), eq(changeRequests.status, 'waiting')))
+      .returning()
+    if (!request) return c.json({ error: 'Already decided' }, 409)
+    if (request.requestedByUserId)
+      await notifyUsers(db, [request.requestedByUserId], {
+        kind: 'approval',
+        actorType: 'user',
+        actorUserId: c.get('user').id,
+        body: 'Your change to a skill was sent back',
+      })
+    return c.json({ ok: true })
   })
 
   // A skill's new words checked before they're saved: the tests it can change run with them in place. Nothing is

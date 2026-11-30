@@ -764,6 +764,30 @@ export const sitePurchases = pgTable(
   ],
 )
 
+/**
+ * A teammate's change to a skill, waiting for an owner or admin (Manifest's governance: build, then approve): the
+ * words they want, approved into a new version or sent back. Owners and admins change skills directly.
+ */
+export const changeRequests = pgTable(
+  'change_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    playbookId: uuid('playbook_id')
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    /** The words as they were when asked, and the words wanted. */
+    before: jsonb('before').$type<{ trigger: string; instructions: string }>().notNull(),
+    after: jsonb('after').$type<{ trigger: string; instructions: string }>().notNull(),
+    status: text('status').$type<'waiting' | 'approved' | 'sent_back'>().notNull().default('waiting'),
+    requestedByUserId: text('requested_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('change_requests_playbook_idx').on(t.playbookId, t.status)],
+)
+
 export const dismissedFixes = pgTable(
   'dismissed_fixes',
   {
