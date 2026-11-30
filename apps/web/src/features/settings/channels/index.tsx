@@ -669,6 +669,7 @@ const widgetForm = z.object({
   greeting: createWidgetInboxBody.shape.greeting.unwrap(),
   color: createWidgetInboxBody.shape.color.unwrap(),
   askFirst: z.boolean(),
+  countVisits: z.boolean(),
 })
 
 /** Adds a website chat, or changes one (`existing`): the key, and so the pasted snippet, stays the same. */
@@ -701,6 +702,7 @@ function WidgetDialog({
       greeting: typeof config.greeting === 'string' ? config.greeting : 'Hi! How can we help you today?',
       color: typeof config.color === 'string' ? config.color : '#D4441F',
       askFirst: config.askFirst === true,
+      countVisits: config.countVisits !== false,
     },
     validators: { onChange: widgetForm },
     onSubmit: ({ value }) => save.mutateAsync({ ...value, name: value.name.trim(), greeting: value.greeting.trim() }),
@@ -771,6 +773,14 @@ function WidgetDialog({
                   <field.SwitchField
                     label="Ask name and phone or email first"
                     description="So you can reach them after they leave."
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="countVisits">
+                {(field) => (
+                  <field.SwitchField
+                    label="Count visits and sales"
+                    description="Anonymous. Shows who bought after chatting, in Reports."
                   />
                 )}
               </form.AppField>

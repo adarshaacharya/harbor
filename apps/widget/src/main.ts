@@ -41,6 +41,7 @@ class OmnichannelWidget extends HTMLElement {
     color: '#D4441F',
     suggestions: [],
     askFirst: false,
+    countVisits: true,
   }
   private messages: WidgetMessage[] = []
   /** Messages shown before the server has stored them; previews are local object URLs. */
@@ -80,6 +81,7 @@ class OmnichannelWidget extends HTMLElement {
       this.applyTheme()
       this.renderMessages()
       void this.poll()
+      if (this.config.countVisits !== false) void this.countVisit()
     } catch (err) {
       console.warn('[omnichannel] widget failed to start', err)
     }
@@ -110,6 +112,47 @@ class OmnichannelWidget extends HTMLElement {
     try {
       localStorage.setItem(this.storageKey, this.token)
     } catch {}
+  }
+
+  /**
+   * Counts this page for the shop's "chatted vs didn't" numbers (anonymous: the id this browser keeps). On Shopify it
+   * also puts that id on the cart, so the order it becomes is linked, and notes whether the cart has anything in it.
+   * WooCommerce's "order received" page reports its order (the server checks it with the store), and any other site
+   * can report one with `omnichannel.purchase(order, total)` on its thank-you page.
+   */
+  private async countVisit() {
+    const visitorId = this.token.split('.')[0] ?? ''
+    const post = (path: string, body: object) =>
+      fetch(`${this.api}/api/widget/${this.key}/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
+        body: JSON.stringify(body),
+      }).catch(() => undefined)
+    let cart = false
+    const shopify = (window as unknown as { Shopify?: unknown }).Shopify
+    if (shopify) {
+      try {
+        const now = (await (await fetch('/cart.js')).json()) as {
+          item_count?: number
+          attributes?: Record<string, string>
+        }
+        cart = (now.item_count ?? 0) > 0
+        if (now.attributes?._omni_visitor !== visitorId)
+          await fetch('/cart/update.js', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ attributes: { _omni_visitor: visitorId } }),
+          })
+      } catch {}
+    }
+    void post('visit', { cart })
+    const received = /\/order-received\/(\d+)/.exec(location.pathname)
+    const orderKey = new URLSearchParams(location.search).get('key')
+    if (received?.[1] && orderKey) void post('purchase', { source: 'woocommerce', order: received[1], key: orderKey })
+    ;(window as unknown as { omnichannel?: object }).omnichannel = {
+      purchase: (order: string | number, total?: number) =>
+        post('purchase', { source: 'site', order: String(order), total }),
+    }
   }
 
   private async poll() {

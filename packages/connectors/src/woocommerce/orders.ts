@@ -126,6 +126,8 @@ export async function pushWooOrder(db: Db, source: Source, job: CatalogPushJob) 
 type WooOrder = {
   id: number
   number: string
+  /** The key in the "order received" page's link, known only to the buyer's browser. */
+  order_key?: string
   status: string
   currency: string
   total: string
@@ -225,6 +227,21 @@ export async function findWooOrder(db: Db, orderNumber: number) {
  * Refunds a store order after the owner approved it: back through the payment gateway when it can refund
  * automatically, else only recorded in the store (the owner pays it back). The store restocks the items.
  */
+/**
+ * An order a website chat visitor reached the "order received" page for, checked with the store: its id and the key
+ * from that page's link must match, so nobody can claim another's order. Null when it doesn't, or there's no store.
+ */
+export async function wooOrderWithKey(db: Db, orderId: string, key: string) {
+  const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
+  if (source?.kind !== 'woocommerce') return null
+  const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as WooStore
+  const order = await wooFetch<WooOrder>(store, `orders/${orderId}`)
+    .then((r) => r.data)
+    .catch(() => null)
+  if (!order?.order_key || order.order_key !== key) return null
+  return { id: String(order.id), total: Number(order.total) }
+}
+
 export async function wooRefund(db: Db, input: { storeOrderId: number; amount: number; reason: string }) {
   const [source] = await db.select().from(catalogSources).where(eq(catalogSources.enabled, true)).limit(1)
   if (source?.kind !== 'woocommerce' || !source.enabled) throw new ConnectorProblem('No online store is connected.')

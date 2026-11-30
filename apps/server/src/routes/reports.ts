@@ -138,6 +138,45 @@ async function deliveryStats(db: Db, from: Date): Promise<DeliveryReport> {
   return { ...t, couriers: couriers.rows, cities: cities.rows }
 }
 
+/**
+ * The website chat's last 30 days, while it counts visits: visitors, how many chatted (wrote at least once), and of
+ * each group how many bought (a purchase linked to them) and had something in their cart (Shopify). Null before any.
+ */
+async function websiteNumbers(db: Db): Promise<AiResults['website']> {
+  const { rows } = await db.execute<{
+    visitors: number
+    chatted: number
+    bought_chatted: number
+    bought_not: number
+    cart_chatted: number
+    cart_not: number
+    carts: boolean
+  }>(sql`
+    with v as (
+      select visitor_id, bool_or(cart) as cart,
+        exists (select 1 from contact_identities ci where ci.channel = 'widget' and ci.external_id = site_visits.visitor_id) as chatted
+      from site_visits where day > (now() - interval '30 days')::date group by visitor_id
+    ), b as (select distinct visitor_id from site_purchases where created_at > now() - interval '30 days')
+    select count(*)::int as visitors,
+      (count(*) filter (where chatted))::int as chatted,
+      (count(*) filter (where chatted and visitor_id in (select visitor_id from b)))::int as bought_chatted,
+      (count(*) filter (where not chatted and visitor_id in (select visitor_id from b)))::int as bought_not,
+      (count(*) filter (where chatted and cart))::int as cart_chatted,
+      (count(*) filter (where not chatted and cart))::int as cart_not,
+      bool_or(cart) as carts
+    from v`)
+  const w = rows[0]
+  if (!w?.visitors) return null
+  return {
+    visitors: w.visitors,
+    chatted: w.chatted,
+    boughtChatted: w.bought_chatted,
+    boughtNot: w.bought_not,
+    cartChatted: w.carts ? w.cart_chatted : null,
+    cartNot: w.carts ? w.cart_not : null,
+  }
+}
+
 export function reportRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
@@ -220,7 +259,7 @@ export function reportRoutes({ db }: { db: Db }) {
       })),
       asks: asks.rows.map((a) => ({ title: a.title, share: all ? a.chats / all : 0, quote: a.quote })),
       rated: await ratingsLately(db),
-      website: null,
+      website: await websiteNumbers(db),
     } satisfies AiResults)
   })
 

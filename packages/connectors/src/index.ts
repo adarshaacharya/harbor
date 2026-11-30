@@ -27,6 +27,7 @@ export {
   addShopifyWebhooks,
   productOfInventoryItem,
   removeShopifyWebhooks,
+  shopifyOrderVisitor,
   verifyShopifySignature,
 } from './shopify/webhooks.ts'
 export {
@@ -47,6 +48,6 @@ export { refreshStoreStock, STORE_KINDS, syncCatalog, syncStoreProduct } from '.
 export { type WooCredentials, type WooStore, wooBaseUrl, wooFetch } from './woocommerce/api.ts'
 export { previewWooStore, readWooCatalog } from './woocommerce/catalog.ts'
 export { hasWooStore, wooCheckout, wooCoupon } from './woocommerce/checkout.ts'
-export { findWooOrder, type StoreOrderView, wooRefund } from './woocommerce/orders.ts'
+export { findWooOrder, type StoreOrderView, wooOrderWithKey, wooRefund } from './woocommerce/orders.ts'
 export { type DeliveryZone, wooDeliveryZones } from './woocommerce/shipping.ts'
 export { addWooWebhooks, removeWooWebhooks, verifyWooSignature } from './woocommerce/webhooks.ts'

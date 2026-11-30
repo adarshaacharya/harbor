@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { zValidator } from '@hono/zod-validator'
 import { ArtifactProblem, answerArtifact, artifactCard } from '@omni/ai'
+import { wooOrderWithKey } from '@omni/connectors'
 import {
   aiOn,
   and,
@@ -24,6 +25,8 @@ import {
   messages,
   requestCode,
   requireShopId,
+  sitePurchases,
+  siteVisits,
   sql,
   waitingCode,
   webhookEvents,
@@ -39,6 +42,8 @@ import {
   type WidgetMessage,
   type WidgetSession,
   widgetMessageBody,
+  widgetPurchaseBody,
+  widgetVisitBody,
   withFactSources,
 } from '@omni/shared'
 import { type Context, Hono } from 'hono'
@@ -125,6 +130,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       color: config.color ?? '#D4441F',
       suggestions: help.map((h) => h.title),
       askFirst: config.askFirst ?? false,
+      countVisits: config.countVisits ?? true,
     } satisfies WidgetConfig)
   })
 
@@ -268,6 +274,47 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .update(contacts)
       .set({ email, attributes: { ...current.attributes, sources } })
       .where(eq(contacts.id, identity.contactId))
+    return c.json({ ok: true })
+  })
+
+  // A page the visitor is on, counted once a day per visitor (anonymous), while the website chat counts visits.
+  app.post('/:key/visit', zValidator('json', widgetVisitBody), async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    if (!sessionLimit(clientIp(c))) return c.json({ error: 'Too many requests' }, 429)
+    const inbox = await findInbox(key)
+    if ((inbox?.config as Partial<WidgetConfig> | undefined)?.countVisits === false) return c.json({ ok: false })
+    const cart = c.req.valid('json').cart === true
+    await db
+      .insert(siteVisits)
+      .values({ visitorId, day: sql`current_date`, cart })
+      .onConflictDoUpdate({
+        target: [siteVisits.shopId, siteVisits.visitorId, siteVisits.day],
+        set: { pages: sql`${siteVisits.pages} + 1`, cart: sql`${siteVisits.cart} or ${cart}` },
+      })
+    return c.json({ ok: true })
+  })
+
+  // A purchase on the shop's site by this visitor: WooCommerce's "order received" page (checked with the store), or
+  // a line the owner put on their thank-you page. Counted once per order.
+  app.post('/:key/purchase', zValidator('json', widgetPurchaseBody), async (c) => {
+    const key = c.req.param('key')
+    const visitorId = visitorFrom(key, c.req.header('authorization'))
+    if (!visitorId) return c.json({ error: 'Invalid visitor token' }, 401)
+    if (!messageLimit(`${visitorId}:${clientIp(c)}`)) return c.json({ error: 'Too many requests' }, 429)
+    const inbox = await findInbox(key)
+    if ((inbox?.config as Partial<WidgetConfig> | undefined)?.countVisits === false) return c.json({ ok: false })
+    const body = c.req.valid('json')
+    const order =
+      body.source === 'woocommerce'
+        ? await wooOrderWithKey(db, body.order, body.key)
+        : { id: body.order, total: body.total ?? null }
+    if (!order) return c.json({ error: 'No such order' }, 404)
+    await db
+      .insert(sitePurchases)
+      .values({ visitorId, source: body.source, orderRef: order.id, total: order.total })
+      .onConflictDoNothing()
     return c.json({ ok: true })
   })
 

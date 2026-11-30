@@ -727,6 +727,43 @@ export const chatRatings = pgTable(
   (t) => [index('chat_ratings_created_idx').on(t.shopId, t.createdAt)],
 )
 
+/**
+ * Website chat visitors, one row a visitor a day (anonymous: the id the widget keeps in their browser), for
+ * Reports › AI results: visitors who chatted against those who didn't. Only while the website chat counts visits.
+ */
+export const siteVisits = pgTable(
+  'site_visits',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    visitorId: text('visitor_id').notNull(),
+    day: date('day').notNull(),
+    pages: integer('pages').notNull().default(1),
+    /** Their cart had something in it (Shopify stores). */
+    cart: boolean('cart').notNull().default(false),
+  },
+  (t) => [uniqueIndex('site_visits_visitor_day_uq').on(t.shopId, t.visitorId, t.day)],
+)
+
+/** Purchases on the shop's own site by a website chat visitor: from Shopify (cart attribute), WooCommerce or the site. */
+export const sitePurchases = pgTable(
+  'site_purchases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    visitorId: text('visitor_id').notNull(),
+    source: text('source').$type<'shopify' | 'woocommerce' | 'site'>().notNull(),
+    /** The store's order id or number. */
+    orderRef: text('order_ref').notNull(),
+    total: numeric('total', { precision: 12, scale: 2, mode: 'number' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('site_purchases_order_uq').on(t.shopId, t.source, t.orderRef),
+    index('site_purchases_created_idx').on(t.shopId, t.createdAt),
+  ],
+)
+
 export const dismissedFixes = pgTable(
   'dismissed_fixes',
   {

@@ -1606,6 +1606,8 @@ export type WidgetConfig = {
   suggestions: string[]
   /** Ask the visitor's name and phone or email before the chat starts. */
   askFirst: boolean
+  /** Count visits and sales on the shop's site (anonymous), for chatted-vs-didn't in AI results. */
+  countVisits: boolean
 }
 
 /** A visitor's session: their token, and for a returning customer what lets the chat welcome them back. */
@@ -1634,6 +1636,22 @@ export const widgetVisitorBody = z.object({
   name: z.string().trim().max(80).optional(),
   reach: z.string().trim().max(200).optional(),
 })
+
+/** A page the website chat was on, counted once a day per visitor; `cart` when the shop's cart has something in it. */
+export const widgetVisitBody = z.object({ cart: z.boolean().optional() })
+
+/**
+ * A purchase on the shop's own site by a website chat visitor: WooCommerce's "order received" page (its order and
+ * key, checked with the store), or a line the owner adds to their thank-you page (taken as given).
+ */
+export const widgetPurchaseBody = z.discriminatedUnion('source', [
+  z.object({ source: z.literal('woocommerce'), order: z.string().regex(/^\d{1,12}$/), key: z.string().max(80) }),
+  z.object({
+    source: z.literal('site'),
+    order: z.string().trim().min(1).max(80),
+    total: z.number().min(0).max(100_000_000).optional(),
+  }),
+])
 
 export const widgetMessageBody = z
   .object({
@@ -1664,6 +1682,7 @@ export const createWidgetInboxBody = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/, 'Hex colour, e.g. #D4441F')
     .default('#D4441F'),
   askFirst: z.boolean().default(false),
+  countVisits: z.boolean().default(true),
 })
 export type CreateWidgetInboxBody = z.infer<typeof createWidgetInboxBody>
 

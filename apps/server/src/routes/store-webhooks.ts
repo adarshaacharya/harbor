@@ -1,11 +1,12 @@
 import {
   productOfInventoryItem,
   type ShopifyStore,
+  shopifyOrderVisitor,
   verifyShopifySignature,
   verifyWooSignature,
   type WooCredentials,
 } from '@omni/connectors'
-import { catalogSources, type Db, decryptSecret, eq, inShop, shopOf } from '@omni/db'
+import { catalogSources, type Db, decryptSecret, eq, inShop, shopOf, sitePurchases } from '@omni/db'
 import { type CatalogProductJob, QUEUES } from '@omni/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
@@ -13,7 +14,7 @@ import type { PgBoss } from 'pg-boss'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * Stores telling us a product changed: /webhooks/store/<woocommerce|shopify>/<source id>. Checked against the secret we gave
+ * Stores telling us a product changed (and Shopify, a new order): /webhooks/store/<woocommerce|shopify>/<source id>. Checked against the secret we gave
  * the store, then that one product syncs in the worker. Answers fast; the store retries on errors.
  */
 export function storeWebhookRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
@@ -66,11 +67,31 @@ export function storeWebhookRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       if (source?.kind !== 'shopify' || !source.enabled) return 'gone'
       const store = JSON.parse(decryptSecret(source.credentialsEncrypted)) as ShopifyStore
       if (!store.clientSecret || !verifyShopifySignature(raw, signature, store.clientSecret)) return 'unsigned'
-      let body: { id?: number; inventory_item_id?: number }
+      let body: {
+        id?: number
+        inventory_item_id?: number
+        total_price?: string
+        note_attributes?: { name?: string; value?: unknown }[]
+      }
       try {
         body = JSON.parse(raw)
       } catch {
         return 'unsigned'
+      }
+      // A new order: when the website chat's visitor id rode on the cart, it counts as that visitor's purchase.
+      if (c.req.header('x-shopify-topic') === 'orders/create') {
+        const visitorId = shopifyOrderVisitor(body)
+        if (visitorId && body.id)
+          await db
+            .insert(sitePurchases)
+            .values({
+              visitorId,
+              source: 'shopify',
+              orderRef: String(body.id),
+              total: body.total_price ? Number(body.total_price) : null,
+            })
+            .onConflictDoNothing()
+        return null
       }
       const productId = body.inventory_item_id
         ? await productOfInventoryItem(store, body.inventory_item_id).catch(() => null)

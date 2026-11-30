@@ -28,7 +28,25 @@ export async function addShopifyWebhooks(store: ShopifyStore, uri: string) {
     }
     ids.push(made.id)
   }
+  // New orders, for the website chat's "chatted vs didn't" sales (the visitor id rides on the cart's attributes). It
+  // needs the app's read_orders scope; without it, product sync still works and sales just aren't linked.
+  const orders = await shopifyQuery<{
+    webhookSubscriptionCreate: { webhookSubscription: { id: string } | null }
+  }>(
+    store,
+    `mutation($sub: WebhookSubscriptionInput!) {
+      webhookSubscriptionCreate(topic: ORDERS_CREATE, webhookSubscription: $sub) { webhookSubscription { id } userErrors { message } } }`,
+    { sub: { uri, format: 'JSON' } },
+  ).catch(() => null)
+  const ordersId = orders?.webhookSubscriptionCreate.webhookSubscription?.id
+  if (ordersId) ids.push(ordersId)
   return { ids }
+}
+
+/** The website chat visitor an order came from: the cart attribute the widget set, or null. */
+export function shopifyOrderVisitor(order: { note_attributes?: { name?: string; value?: unknown }[] }) {
+  const v = order.note_attributes?.find((a) => a.name === '_omni_visitor')?.value
+  return typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null
 }
 
 /** Removes our subscriptions; one already gone, or a store that can't be reached, is skipped. */
