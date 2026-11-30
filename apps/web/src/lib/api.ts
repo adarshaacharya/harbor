@@ -4,6 +4,7 @@ import type {
   AgentActivityPage,
   AgentId,
   AgentSummary,
+  AgentsKnows,
   AgentsOverview,
   AgentTrials,
   AiChecksBody,
@@ -1774,6 +1775,11 @@ export const agentsQuery = queryOptions({
   queryFn: () => request<AgentSummary[]>('/agents'),
 })
 /** The Agents page's top strip. */
+/** What the AI knows: what it reads, and what customers asked about lately. */
+export const agentsKnowsQuery = queryOptions({
+  queryKey: ['agents', 'knows'],
+  queryFn: () => request<AgentsKnows>('/agents/knows'),
+})
 export const agentsOverviewQuery = queryOptions({
   queryKey: ['agents', 'overview'],
   queryFn: () => request<AgentsOverview>('/agents/overview'),

@@ -487,6 +487,11 @@ export const products = pgTable(
     syncState: jsonb('sync_state').$type<{ hash: string; imageUrls: string[]; removed?: boolean }>(),
     /** Who the shop buys it from, for restocking. */
     supplierId: uuid('supplier_id').references((): AnyPgColumn => suppliers.id, { onDelete: 'set null' }),
+    /**
+     * What the product is, as name → value ("Fabric": "Cotton"): written by the team or filled in by the AI from the
+     * description and photo, then checked by the team. Read by search and the AI.
+     */
+    details: jsonb('details').$type<Record<string, string>>().notNull().default({}),
     /** Products the owner says go well with it (a belt with jeans, gift wrap with anything): the AI suggests them. */
     pairsWith: uuid('pairs_with').array().notNull().default(sql`'{}'::uuid[]`),
     /** Meaning of its name, kind, description and options, for search by meaning; filled in by the worker. */

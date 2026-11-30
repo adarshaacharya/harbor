@@ -1772,6 +1772,13 @@
       "when": 1796020241455,
       "tag": "0252_icy_maggott",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1796024758979,
+      "tag": "0253_tiny_mojo",
+      "breakpoints": true
     }
   ]
 }

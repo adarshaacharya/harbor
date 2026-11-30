@@ -6134,6 +6134,29 @@ export type AgentSummary = {
   days: { date: string; values: Record<string, number> }[]
 }
 
+/**
+ * What the AI has to work with (Manifest's "knowledge model"): counts of what it reads, and what customers asked
+ * about lately, each topic with a real quote, its chats and whether the AI handled it.
+ */
+export type AgentsKnows = {
+  products: { total: number; forSale: number; withDetails: number }
+  pages: number
+  skills: { total: number; on: number }
+  fields: { total: number; private: number }
+  /** Customers the AI remembers something about. */
+  remembered: number
+  topics: {
+    title: string
+    chats: number
+    /** Of all chats grouped into topics in the period, 0–1. */
+    share: number
+    quote: string | null
+    /** covered: the AI answered; unknown: it noted it didn't know; handed: it handed many of these over. */
+    status: 'covered' | 'unknown' | 'handed'
+    conversationIds: string[]
+  }[]
+}
+
 /** The Agents page's top strip: how the shop's AI is doing, at a glance. */
 export type AgentsOverview = {
   /** Customer chats the AI answered in the last 7 days, and how many of those it handed to the team. */

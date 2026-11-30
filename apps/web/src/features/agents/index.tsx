@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { ShopBasics } from './ai-profile'
 import { ArtifactsTab } from './artifacts/tab'
 import { DiscoveryTab } from './discovery-tab'
+import { WhatTheAiKnows } from './knows'
 import { LibraryTab } from './library'
 import type { AgentsPageTab } from './meta'
 import { NewAgentButton } from './new-agent'
@@ -100,6 +101,7 @@ export function AgentsPage() {
       {tab === 'artifacts' && <ArtifactsTab />}
       {tab === 'knowledge' && (
         <div className="flex max-w-5xl flex-col gap-6 px-4 pt-5 pb-12 md:px-6">
+          <WhatTheAiKnows />
           <ShopBasics />
           <SettingsKnowledge />
         </div>
