@@ -11,9 +11,18 @@
  *
  *   pnpm --filter @omni/ai eval product-finder [case-id…]
  */
-import { findProducts, ilike, inShop, products, productVariants } from '@omni/db'
+import {
+  eq,
+  findProducts,
+  getAiSettingsCached,
+  ilike,
+  inShop,
+  productSearchText,
+  products,
+  productVariants,
+} from '@omni/db'
 import type { ProductMustHaves } from '@omni/shared'
-import { embedQuery } from '../../src/embeddings.ts'
+import { embedderFor, embedQuery, embedWith } from '../../src/embeddings.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'
 import { db, evalShop, talk } from '../sales-chat.ts'
@@ -198,11 +207,35 @@ async function seed() {
       .values(p.variants.map(([label, price, stock]) => ({ productId: row.id, label, price, stock })))
   }
 }
+/**
+ * Embeds the seeded products as the worker would, so search by meaning sees them like the shop's own (else the
+ * shop's embedded products, found by both meaning and words, push them out). No Search model: words only.
+ */
+async function embedSeed() {
+  const embedder = embedderFor(await getAiSettingsCached(db))
+  if (!embedder) return
+  const rows = await db
+    .select({ id: products.id, text: productSearchText })
+    .from(products)
+    .where(ilike(products.name, 'PF %'))
+  const vectors = await embedWith(
+    embedder,
+    rows.map((r) => r.text),
+    'search-indexing',
+  )
+  for (const [i, row] of rows.entries())
+    await db
+      .update(products)
+      .set({ embedding: vectors[i], embeddingModel: embedder.id, embeddedText: row.text })
+      .where(eq(products.id, row.id))
+}
+
 const clean = () => db.delete(products).where(ilike(products.name, 'PF %'))
 
 await inShop(await evalShop(), async () => {
   await clean()
   await seed()
+  await embedSeed()
   try {
     const dataset = await syncDataset<Input, NamedTruth>(
       'product-finder',
