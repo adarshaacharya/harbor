@@ -3513,6 +3513,10 @@ export type Playbook = {
   version: number
   /** Who saved the version in use: a teammate, or the AI with the teammate who approved it. */
   savedBy: { name: string | null; ai: boolean; at: string } | null
+  /** The file it was added from; null when written in the shop. */
+  importedFrom: string | null
+  /** Added from a file and never on yet: turning it on runs its tests, and it stays off unless they pass. */
+  needsTests: boolean
 }
 
 /** Actions a skill can hold back until its "must happen before" lines are done, by the tool that does each. */
@@ -3560,6 +3564,50 @@ export const playbookBody = z.object({
   tone: z.string().trim().max(200).optional(),
 })
 export type PlaybookBody = z.infer<typeof playbookBody>
+
+/** A skill file (a .zip, or a bare SKILL.md) is at most this big; it holds at most this many tests. */
+export const SKILL_FILE_MAX_BYTES = 1_000_000
+export const MAX_SKILL_FILE_TESTS = 10
+
+/**
+ * A skill as a file: its words in the open Agent Skills format (SKILL.md) and its tests (tests.json). What Download
+ * saves and Add from file reads; nothing about the shop (its pages, agents, customers) travels with it.
+ */
+export const skillFile = z.object({
+  name: playbookBody.shape.name,
+  trigger: playbookBody.shape.trigger,
+  instructions: playbookBody.shape.instructions,
+  handOver: z.array(z.string().trim().min(3).max(200)).max(MAX_SKILL_HAND_OVERS),
+  tone: z.string().trim().max(200),
+  tests: z
+    .array(
+      z.object({
+        customer: z.string().trim().min(1).max(1000),
+        expect: z.string().trim().min(5).max(300),
+        persona: z.string().trim().min(1).max(500).optional(),
+      }),
+    )
+    .max(MAX_SKILL_FILE_TESTS),
+})
+export type SkillFile = z.infer<typeof skillFile>
+
+/** A line of a skill from a file worth a look before it's added: the words, and why in plain words. */
+export type SkillFileFlag = { quote: string; why: string }
+
+/** A skill file read, for the owner to check before adding it. */
+export type SkillFileRead = {
+  fileName: string
+  skill: SkillFile
+  flags: SkillFileFlag[]
+  /** What the file had that isn't added: other files, settings for other apps. */
+  leftOut: string[]
+  /** The name it gets: its own, or with a number when the shop already has one called that. */
+  name: string
+}
+
+/** Adding a skill read from a file: as the owner saw it. */
+export const importSkillBody = z.object({ fileName: z.string().trim().min(1).max(200), skill: skillFile })
+export type ImportSkillBody = z.infer<typeof importSkillBody>
 
 /** The skill's words, for the AI to suggest its "must happen before" lines from. */
 export const suggestChecksBody = playbookBody.pick({ name: true, trigger: true, instructions: true })

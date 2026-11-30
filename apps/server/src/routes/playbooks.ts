@@ -1,5 +1,17 @@
 import { zValidator } from '@hono/zod-validator'
-import { checkSkillEdit, draftSkillRule, suggestSkillChecks } from '@omni/ai'
+import {
+  checkSkillEdit,
+  contactFlags,
+  draftSkillRule,
+  flagSkillLines,
+  freeSkillName,
+  importSkill,
+  readSkillFile,
+  SkillFileError,
+  skillDownload,
+  suggestSkillChecks,
+  testsMeetGoLive,
+} from '@omni/ai'
 import {
   and,
   approvals,
@@ -25,14 +37,19 @@ import {
 import {
   type ChangeRequest,
   changeRequestBody,
+  importSkillBody,
   type Playbook,
   type PlaybookBody,
   playbookBody,
   ruleDraftBody,
+  SKILL_FILE_MAX_BYTES,
+  type SkillFileRead,
   skillCheckBody,
+  skillFile,
   suggestChecksBody,
 } from '@omni/shared'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
@@ -55,6 +72,8 @@ const toItem = (row: typeof playbooks.$inferSelect, timezone: string, s?: Stats,
   runs: { total: s?.total ?? 0, last7d: s?.last7d ?? 0, lastAt: s?.last_at ? new Date(s.last_at).toISOString() : null },
   version: v?.version ?? 1,
   savedBy: v?.savedBy ?? null,
+  importedFrom: row.importedFrom,
+  needsTests: row.needsTests,
 })
 
 /** Plain-language procedures the AI follows, with how often it followed each. */
@@ -91,13 +110,78 @@ export function playbookRoutes({ db }: { db: Db }) {
   })
 
   app.put('/:id', can('update', 'Workspace'), zValidator('json', playbookBody), async (c) => {
+    const id = c.req.param('id')
+    const body = c.req.valid('json')
+    const [was] = await db
+      .select({ enabled: playbooks.enabled, needsTests: playbooks.needsTests })
+      .from(playbooks)
+      .where(eq(playbooks.id, id))
+    if (!was) return c.json({ error: 'Playbook not found' }, 404)
+    // A skill added from a file goes on only once its tests pass with it in place (as a Library agent goes live).
+    const turningOn = was.needsTests && body.enabled && !was.enabled
+    if (turningOn) {
+      const run = await checkSkillEdit({ id, ...body })
+      if (!(await testsMeetGoLive(run)))
+        return c.json({ error: `Only ${run.passed} of ${run.total} tests pass. Fix it, then turn it on.`, run }, 409)
+    }
     const [row] = await db
       .update(playbooks)
-      .set(await values(c.req.valid('json')))
-      .where(eq(playbooks.id, c.req.param('id')))
+      .set({ ...(await values(body)), ...(turningOn && { needsTests: false }) })
+      .where(eq(playbooks.id, id))
       .returning()
     if (!row) return c.json({ error: 'Playbook not found' }, 404)
     return c.json(await item(row))
+  })
+
+  // A skill as a file to share (SKILL.md in the open Agent Skills format, with its tests): nothing about the shop.
+  app.get('/:id/file', can('read', 'Workspace'), async (c) => {
+    const file = await skillDownload(c.req.param('id'))
+    if (!file) return c.json({ error: 'Skill not found' }, 404)
+    return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${file.fileName}"`,
+    })
+  })
+
+  // A skill file read for the owner to check before adding it: its words, links and contacts in it, what's left out.
+  // No AI: the risky-line check is its own call, so the sheet opens at once.
+  app.post(
+    '/file/read',
+    can('update', 'Workspace'),
+    bodyLimit({
+      maxSize: SKILL_FILE_MAX_BYTES + 64 * 1024,
+      onError: (c) => c.json({ error: 'This file is too big. Skills are under 1 MB.' }, 413),
+    }),
+    async (c) => {
+      const file = (await c.req.formData()).get('file')
+      if (!(file instanceof File)) return c.json({ error: 'Choose a file' }, 400)
+      try {
+        const { skill, leftOut } = await readSkillFile(new Uint8Array(await file.arrayBuffer()))
+        const read: SkillFileRead = {
+          fileName: file.name.slice(0, 200),
+          skill,
+          flags: contactFlags(skill),
+          leftOut,
+          name: await freeSkillName(skill.name),
+        }
+        return c.json(read)
+      } catch (err) {
+        if (err instanceof SkillFileError) return c.json({ error: err.message }, 400)
+        throw err
+      }
+    },
+  )
+
+  // The lines of a skill from a file worth a look (links and contacts, and what the Decisions model sees as risky).
+  app.post('/file/flags', can('update', 'Workspace'), zValidator('json', skillFile), async (c) =>
+    c.json({ flags: await flagSkillLines(c.req.valid('json')) }),
+  )
+
+  // Adds the skill the owner checked: off until its tests pass.
+  app.post('/file', can('update', 'Workspace'), zValidator('json', importSkillBody), async (c) => {
+    const { fileName, skill } = c.req.valid('json')
+    const { row } = await importSkill(fileName, skill)
+    return c.json(await item(row), 201)
   })
 
   // A teammate's change waiting for an owner or admin (Manifest's governance): the ones waiting on this skill.

@@ -2,6 +2,7 @@ import { type AgentId, chatIssueLabel, type Playbook, pct, type TestChat } from 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
@@ -20,6 +21,7 @@ import {
   playbooksQuery,
   playbookVersionsQuery,
   savePlaybook,
+  skillFileLink,
   testChatsQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -83,6 +85,12 @@ function SkillScreen({ skill }: { skill: Playbook }) {
             <Button size="sm" variant="outline" onClick={() => setVersions(true)}>
               Versions
             </Button>
+            <Button asChild size="sm" variant="outline">
+              <a href={skillFileLink(skill.id)} download>
+                <Download data-icon="inline-start" />
+                Download
+              </a>
+            </Button>
           </>
         }
       />
@@ -96,6 +104,17 @@ function SkillScreen({ skill }: { skill: Playbook }) {
               </span>
               <span className="text-muted-foreground">{savedLine(skill)}</span>
             </div>
+            {skill.needsTests && (
+              <div className="flex items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5">
+                {toggle.isPending ? <Spinner /> : <span className="size-1.5 shrink-0 rounded-full bg-warning" />}
+                <span className="text-foreground">
+                  {toggle.isPending ? 'Running its tests…' : 'Off until its tests pass.'}
+                </span>
+                <span className="min-w-0 truncate text-muted-foreground">
+                  Added from {skill.importedFrom}. Turning it on runs them first.
+                </span>
+              </div>
+            )}
             <SkillNumbers skill={skill} />
             {canEdit && <SkillChangesWaiting skill={skill} />}
             {canEdit ? (

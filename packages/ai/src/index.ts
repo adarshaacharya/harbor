@@ -204,6 +204,15 @@ export { dropOldToolRuns } from './run-once.ts'
 export { putInSandbox, runInSandbox, sandboxHealth } from './sandbox.ts'
 export { proposeSetup } from './setup.ts'
 export { suggestSkillChecks } from './skill-checks.ts'
+export {
+  contactFlags,
+  flagSkillLines,
+  freeSkillName,
+  importSkill,
+  readSkillFile,
+  SkillFileError,
+  skillDownload,
+} from './skill-files.ts'
 export { draftSkillRule } from './skill-rule.ts'
 export {
   addAgentTests,

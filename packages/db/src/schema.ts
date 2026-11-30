@@ -1615,6 +1615,10 @@ export const playbooks = pgTable('playbooks', {
   handOver: text('hand_over').array().notNull().default(sql`'{}'::text[]`),
   /** How to sound while following it, in the owner's words; empty keeps the agent's tone. */
   tone: text('tone').notNull().default(''),
+  /** The file it was added from (another shop's, or anyone's in the Agent Skills format); null when written here. */
+  importedFrom: text('imported_from'),
+  /** Added from a file and not yet on: turning it on runs its tests first, and it stays off unless they pass. */
+  needsTests: boolean('needs_tests').notNull().default(false),
   ...timestamps,
 })
 

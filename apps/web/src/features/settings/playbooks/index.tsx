@@ -34,6 +34,7 @@ import { useCheckedSkillSave } from './checked-save'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
 import { SkillExtras, type SkillExtrasValue } from './extras'
 import { SkillHistory } from './history'
+import { useSkillFile } from './skill-file'
 import { BrokenTests } from './test-check'
 
 /** A starting point: the words, and the agents it's for when not the sales agent. */
@@ -116,6 +117,7 @@ export function SettingsPlaybooks({ agent, openSkill }: { agent?: AgentId; openS
   const canEdit = useAbility().can('update', 'Workspace')
   const [editing, setEditing] = useState<Editing>(null)
   const [attaching, setAttaching] = useState(false)
+  const skillFile = useSkillFile()
   // On an agent's page a skill opens read-only; a skill is edited on its own page.
   const [viewing, setViewing] = useState<Playbook | null>(null)
   const open = (p: Playbook) => void navigate({ to: '/agents/skills/$skillId', params: { skillId: p.id } })
@@ -127,6 +129,20 @@ export function SettingsPlaybooks({ agent, openSkill }: { agent?: AgentId; openS
   const closeEditor = () => setEditing(null)
   const unused = EXAMPLES.filter((e) => !all.some((p) => p.name.toLowerCase() === e.name.toLowerCase()))
   const others = agent ? all.filter((p) => !p.agents.includes(agent)) : []
+  const list = items.length > 0 && (
+    <SettingsBox>
+      {items.map((p) => (
+        <PlaybookRow
+          key={p.id}
+          playbook={p}
+          canEdit={canEdit}
+          onEdit={() => (agent ? setViewing(p) : open(p))}
+          learned={learned.get(p.id)}
+          agent={agent}
+        />
+      ))}
+    </SettingsBox>
+  )
 
   return (
     <ContentSection
@@ -144,28 +160,19 @@ export function SettingsPlaybooks({ agent, openSkill }: { agent?: AgentId; openS
             Attach skill
           </Button>
         ) : (
-          <Button onClick={() => setEditing('new')} className="max-md:h-10">
-            <Plus data-icon="inline-start" />
-            New skill
-          </Button>
+          <div className="flex gap-2">
+            {skillFile.button}
+            <Button onClick={() => setEditing('new')} className="max-md:h-10">
+              <Plus data-icon="inline-start" />
+              New skill
+            </Button>
+          </div>
         ))
       }
     >
       {isPending && <Skeleton className="h-40" />}
-      {items.length > 0 && (
-        <SettingsBox>
-          {items.map((p) => (
-            <PlaybookRow
-              key={p.id}
-              playbook={p}
-              canEdit={canEdit}
-              onEdit={() => (agent ? setViewing(p) : open(p))}
-              learned={learned.get(p.id)}
-              agent={agent}
-            />
-          ))}
-        </SettingsBox>
-      )}
+      {/* A skill file dropped on the list is added too (the whole library only). */}
+      {canEdit && !agent ? skillFile.drop(list) : list}
       {!isPending && agent && items.length === 0 && (
         <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">
           No skills yet. Attach one from the library.

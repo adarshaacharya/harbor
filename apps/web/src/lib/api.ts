@@ -105,6 +105,7 @@ import type {
   HandoverNote,
   ImportContactsBody,
   ImportProductsBody,
+  ImportSkillBody,
   InboxItem,
   InsightsRange,
   InspectorFixes,
@@ -206,6 +207,9 @@ import type {
   SignIn,
   SkillCheck,
   SkillCheckBody,
+  SkillFile,
+  SkillFileFlag,
+  SkillFileRead,
   SocialCommentItem,
   SocialPost,
   StampCard,
@@ -1186,6 +1190,21 @@ export const decideSkillChange = (id: string, approve: boolean) =>
   request<unknown>(`/playbooks/changes/${id}/${approve ? 'approve' : 'send-back'}`, { method: 'POST' })
 export const savePlaybook = (body: PlaybookBody, id?: string) =>
   request<Playbook>(id ? `/playbooks/${id}` : '/playbooks', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+
+/** A skill as a file to share (SKILL.md and its tests), saved by the browser. */
+export const skillFileLink = (id: string) => `/api/playbooks/${id}/file`
+/** A skill file read for the owner to check before adding it. */
+export const readSkillFile = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<SkillFileRead>('/playbooks/file/read', { method: 'POST', body })
+}
+/** The lines of a skill from a file worth a look, including what the AI sees as risky. */
+export const skillFileFlags = (skill: SkillFile) =>
+  request<{ flags: SkillFileFlag[] }>('/playbooks/file/flags', { method: 'POST', body: JSON.stringify(skill) })
+/** Adds the checked skill, off until its tests pass. */
+export const importSkill = (body: ImportSkillBody) =>
+  request<Playbook>('/playbooks/file', { method: 'POST', body: JSON.stringify(body) })
 
 export const suggestSkillChecks = (skill: SuggestChecksBody) =>
   request<{ checks: SkillCheck[] }>('/playbooks/suggest-checks', { method: 'POST', body: JSON.stringify(skill) })
