@@ -1,14 +1,17 @@
 import {
   type CustomerProfile,
+  type FactSource,
+  factKey,
   formatMoney,
   type LedgerItem,
+  samePhone,
   type UpdateContactBody,
   updateContactBody,
 } from '@omni/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Ban, Bell, Brain, CalendarClock, HandCoins, Link2, Lock, Pencil, ShoppingBag } from 'lucide-react'
-import { useState } from 'react'
+import { Ban, Bell, Brain, CalendarClock, Check, HandCoins, Link2, Lock, Pencil, ShoppingBag } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { submitWith, useAppForm } from '@/components/form'
@@ -73,38 +76,65 @@ export function CustomerPanel({
   )
 }
 
-function Row({ label, value, locked }: { label: string; value?: string | null; locked?: boolean }) {
+/** Where a fact came from, e.g. "WhatsApp · 3 Nov" or "Team · 2 Sep". */
+function sourceLabel(source: FactSource | undefined) {
+  if (!source) return null
+  return `${source.channel ? channelMeta[source.channel].label : 'Team'} · ${format(new Date(source.at), 'd MMM')}`
+}
+
+function Source({ source }: { source: FactSource | undefined }) {
+  const label = sourceLabel(source)
+  return label ? <span className="text-[11.5px] whitespace-nowrap text-faint-foreground">{label}</span> : null
+}
+
+/** A phone or email the customer's own channel proves: the WhatsApp number or email address they write from. */
+function Proven({ by }: { by: string }) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-2 py-1">
+    <span className="flex items-center gap-0.5 text-[11.5px] font-medium whitespace-nowrap text-success-foreground">
+      <Check className="size-3" />
+      {by}
+    </span>
+  )
+}
+
+function Row({
+  label,
+  value,
+  locked,
+  hint,
+}: {
+  label: string
+  value?: string | null
+  locked?: boolean
+  /** Where it came from, or how it's proven. */
+  hint?: ReactNode
+}) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr_auto] items-baseline gap-2 py-1">
       <dt className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <span className="truncate">{label}</span>
         {locked && <Lock aria-label="Private" className="size-3 shrink-0" />}
       </dt>
       <dd className="min-w-0 text-[13px] break-words">{value || <span className="text-faint-foreground">—</span>}</dd>
+      {value ? hint : null}
     </div>
   )
 }
 
-function Chips({
-  label,
-  values,
-  variant = 'secondary',
-}: {
-  label: string
-  values: string[]
-  variant?: 'secondary' | 'outline'
-}) {
+/** Remembered facts as chips, each with where and when it was said under it. */
+function Chips({ label, values }: { label: string; values: { text: string; source?: FactSource }[] }) {
   if (values.length === 0) return null
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap gap-1">
+      <ul aria-label={label} className="flex flex-wrap gap-1">
         {values.map((v) => (
-          <Badge key={v} variant={variant} className="font-normal">
-            {v}
-          </Badge>
+          <li key={v.text} className="flex flex-col rounded-md border px-2 py-0.5 leading-snug">
+            <span className="text-[12.5px]">{v.text}</span>
+            <Source source={v.source} />
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }
@@ -121,8 +151,16 @@ function ProfileView({
   onEdit: () => void
 }) {
   const a = profile.attributes
+  const src = a.sources ?? {}
   const name = profile.name ?? profile.phone ?? 'Unknown'
-  const sizes = Object.entries(a.sizes ?? {}).map(([type, size]) => `${type} · ${size}`)
+  const sizes = Object.entries(a.sizes ?? {}).map(([type, size]) => ({
+    text: `${type} · ${size}`,
+    source: src[factKey.size(type)],
+  }))
+  const phoneProven = profile.identities.some((i) => i.channel === 'whatsapp' && samePhone(i.externalId, profile.phone))
+  const emailProven = profile.identities.some(
+    (i) => i.channel === 'email' && i.externalId.trim().toLowerCase() === profile.email?.trim().toLowerCase(),
+  )
   const channels = [...new Set(profile.identities.map((i) => channelMeta[i.channel].label))]
   const edit = (
     <Button size="icon-sm" variant="ghost" aria-label="Edit customer" onClick={onEdit}>
@@ -157,25 +195,48 @@ function ProfileView({
         </div>
       )}
       <dl className="flex flex-col">
-        {withHeader && <Row label="Phone" value={profile.phone} />}
-        {withHeader && <Row label="Email" value={profile.email} />}
-        <Row label="Address" value={a.address} />
-        <Row label="City" value={a.city} />
-        <Row label="Language" value={a.language} />
+        {withHeader && (
+          <Row
+            label="Phone"
+            value={profile.phone}
+            hint={phoneProven ? <Proven by="WhatsApp" /> : <Source source={src.phone} />}
+          />
+        )}
+        {withHeader && (
+          <Row
+            label="Email"
+            value={profile.email}
+            hint={emailProven ? <Proven by="Email" /> : <Source source={src.email} />}
+          />
+        )}
+        <Row label="Address" value={a.address} hint={<Source source={src.address} />} />
+        <Row label="City" value={a.city} hint={<Source source={src.city} />} />
+        <Row label="Language" value={a.language} hint={<Source source={src.language} />} />
         {profile.fields.map((f) => (
-          <Row key={f.id} label={f.name} value={f.value} locked={f.private} />
+          <Row
+            key={f.id}
+            label={f.name}
+            value={f.value}
+            locked={f.private}
+            hint={<Source source={src[factKey.field(f.id)]} />}
+          />
         ))}
       </dl>
 
       <Chips label="Sizes" values={sizes} />
-      <Chips label="Preferences" values={a.preferences ?? []} variant="outline" />
+      <Chips
+        label="Preferences"
+        values={(a.preferences ?? []).map((p) => ({ text: p, source: src[factKey.preference(p)] }))}
+      />
 
       {(a.notes?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">Notes</span>
           <ul className="flex list-disc flex-col gap-1 ps-4 text-[13px]">
             {a.notes?.map((n) => (
-              <li key={n}>{n}</li>
+              <li key={n}>
+                {n} <Source source={src[factKey.note(n)]} />
+              </li>
             ))}
           </ul>
         </div>

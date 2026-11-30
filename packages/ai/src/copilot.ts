@@ -399,7 +399,7 @@ export async function rememberChat(db: Db, conversationId: string) {
     return false
   }
   const changes = profileChanges(update)
-  const saved = changes && (await mergeCustomerProfile(db, chat.contactId, changes))
+  const saved = changes && (await mergeCustomerProfile(db, chat.contactId, changes, { conversationId }))
   if (changes && saved) {
     await db.insert(messages).values({
       conversationId,

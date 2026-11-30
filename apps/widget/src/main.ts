@@ -1,4 +1,4 @@
-import type { ArtifactCard, WidgetConfig, WidgetMessage } from '@omni/shared'
+import type { ArtifactCard, WidgetConfig, WidgetMessage, WidgetSession } from '@omni/shared'
 import { RTL, widgetWords } from './i18n.ts'
 import { styles } from './styles.ts'
 
@@ -52,6 +52,8 @@ class OmnichannelWidget extends HTMLElement {
   /** "team" once a teammate handles the chat: no instant-reply promise and no typing dots. */
   private mode: 'ai' | 'team' = 'ai'
   private given: { name: string; reach: string } | null = null
+  /** A returning customer, from the session: welcomed by name, and not asked for an email that's on file. */
+  private known: WidgetSession['known']
   private timer: ReturnType<typeof setTimeout> | undefined
   private readonly root: ShadowRoot
 
@@ -99,7 +101,9 @@ class OmnichannelWidget extends HTMLElement {
       body: JSON.stringify(saved ? { token: saved } : {}),
     })
     if (!res.ok) throw new Error(`session ${res.status}`)
-    this.token = ((await res.json()) as { token: string }).token
+    const session = (await res.json()) as WidgetSession
+    this.token = session.token
+    this.known = session.known
     try {
       localStorage.setItem(this.storageKey, this.token)
     } catch {}
@@ -602,11 +606,11 @@ class OmnichannelWidget extends HTMLElement {
     this.$('.panel').classList.toggle('asking', this.asking)
     const list = this.$('.messages')
     if (this.asking) {
-      list.replaceChildren(this.bubble('business', this.config.greeting), this.detailsAsk())
+      list.replaceChildren(this.bubble('business', this.greeting), this.detailsAsk())
       return
     }
     list.replaceChildren(
-      this.bubble('business', this.config.greeting),
+      this.bubble('business', this.greeting),
       ...this.messages.flatMap((m) => {
         // A card whose artifact was deleted leaves nothing to show.
         if (!m.content && !m.attachments.length && !m.artifact) return []
@@ -639,7 +643,13 @@ class OmnichannelWidget extends HTMLElement {
     this.scrollToEnd()
   }
 
+  /** The shop's greeting, or a welcome back by name for a returning customer. */
+  private get greeting() {
+    return this.known?.firstName ? t.welcomeBack(this.known.firstName) : this.config.greeting
+  }
+
   private get emailAsked() {
+    if (this.known?.hasEmail) return true
     try {
       return localStorage.getItem(`${this.storageKey}:email`) !== null
     } catch {

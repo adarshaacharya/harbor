@@ -25,12 +25,15 @@ import {
 } from '@omni/db'
 import { env } from '@omni/env'
 import {
+  factValues,
   type InboundWebhookJob,
   QUEUES,
   type WidgetConfig,
   type WidgetInboundPayload,
   type WidgetMessage,
+  type WidgetSession,
   widgetMessageBody,
+  withFactSources,
 } from '@omni/shared'
 import { type Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -128,8 +131,28 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     const { token } = c.req.valid('json')
     const existing = token ? visitorFrom(key, `Bearer ${token}`) : null
     const visitorId = existing ?? randomUUID()
-    return c.json({ token: `${visitorId}.${sign(key, visitorId)}` })
+    return c.json({
+      token: `${visitorId}.${sign(key, visitorId)}`,
+      known: existing ? await knownVisitor(existing) : undefined,
+    } satisfies WidgetSession)
   })
+
+  /**
+   * A returning visitor, by the token their browser kept: only a first name to welcome them and whether an email is
+   * on file. The same browser already shows them their whole chat, so this tells it nothing new.
+   */
+  async function knownVisitor(visitorId: string) {
+    const [contact] = await db
+      .select({ name: contacts.name, email: contacts.email })
+      .from(contactIdentities)
+      .innerJoin(contacts, eq(contacts.id, contactIdentities.contactId))
+      .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
+    if (!contact) return undefined
+    const first = contact.name?.trim().split(/\s+/)[0] ?? ''
+    // Not a handle, a number or an address someone saved as the name.
+    const firstName = /^\p{L}[\p{L}\p{M}'’.-]{0,29}$/u.test(first) ? first : null
+    return { firstName, hasEmail: Boolean(contact.email) }
+  }
 
   app.get('/:key/messages', async (c) => {
     const key = c.req.param('key')
@@ -219,9 +242,18 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
       .where(and(eq(contactIdentities.channel, 'widget'), eq(contactIdentities.externalId, visitorId)))
     // They write first, so the contact exists; asked before that, there is no one to save it on.
     if (!identity) return c.json({ error: 'Send a message first' }, 409)
+    const [current] = await db.select().from(contacts).where(eq(contacts.id, identity.contactId))
+    if (!current) return c.json({ error: 'Send a message first' }, 409)
+    const email = c.req.valid('json').email
+    const sources = withFactSources(
+      factValues(current, current.attributes),
+      factValues({ ...current, email }, current.attributes),
+      current.attributes.sources,
+      { channel: 'widget', at: new Date().toISOString(), by: 'customer' },
+    )
     await db
       .update(contacts)
-      .set({ email: c.req.valid('json').email })
+      .set({ email, attributes: { ...current.attributes, sources } })
       .where(eq(contacts.id, identity.contactId))
     return c.json({ ok: true })
   })

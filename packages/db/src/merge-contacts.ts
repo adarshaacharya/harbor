@@ -42,7 +42,11 @@ export async function mergeContacts(db: Db, fromId: string, intoId: string) {
         name: into.name ?? from.name,
         phone: into.phone ?? from.phone,
         email: into.email ?? from.email,
-        attributes: { ...from.attributes, ...into.attributes },
+        attributes: {
+          ...from.attributes,
+          ...into.attributes,
+          sources: { ...from.attributes.sources, ...into.attributes.sources },
+        },
         privateFields: { ...from.privateFields, ...into.privateFields },
         labels: [...new Set([...into.labels, ...from.labels])],
         optedOutAt: into.optedOutAt ?? from.optedOutAt,

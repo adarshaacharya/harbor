@@ -50,11 +50,13 @@ import {
   contactListQuery,
   createContactBody,
   csvCell,
+  factValues,
   importContactsBody,
   normalizePhone,
   parseTableQuery,
   segmentRulesSchema,
   updateContactBody,
+  withFactSources,
 } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -423,14 +425,27 @@ export function contactRoutes({ db }: { db: Db }) {
     // ones are kept apart, where no AI reads them.
     const checked = fields && (await checkFieldValues(db, fields, 'team'))
 
+    const next = {
+      ...current.attributes,
+      ...attributes,
+      ...(checked && { fields: withFieldValues(current.attributes.fields, checked.open) }),
+    }
+    const names = {
+      name: name !== undefined ? name : current.name,
+      phone: phone !== undefined ? phone : current.phone,
+      email: email !== undefined ? email : current.email,
+    }
+    // What the team changed is marked as theirs; what they left alone keeps where it came from.
+    next.sources = withFactSources(
+      factValues(current, current.attributes),
+      factValues(names, next),
+      current.attributes.sources,
+      { channel: null, at: new Date().toISOString(), by: 'team' },
+    )
     await db
       .update(contacts)
       .set({
-        attributes: {
-          ...current.attributes,
-          ...attributes,
-          ...(checked && { fields: withFieldValues(current.attributes.fields, checked.open) }),
-        },
+        attributes: next,
         ...(checked && { privateFields: withFieldValues(current.privateFields, checked.private) }),
         ...(name !== undefined && { name }),
         ...(phone !== undefined && { phone }),

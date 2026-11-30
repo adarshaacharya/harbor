@@ -506,7 +506,9 @@ export const updateCustomerProfileTool = createTool({
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async (input, context) => {
     if (isTest(context)) return { ok: true }
-    const saved = await mergeCustomerProfile(getDb(), fromContext(context, 'contactId'), input)
+    const saved = await mergeCustomerProfile(getDb(), fromContext(context, 'contactId'), input, {
+      conversationId: conversationIdFrom(context),
+    })
     return { ok: Boolean(saved) }
   },
 })
@@ -677,12 +679,17 @@ export const placeOrderTool = createTool({
         })
       }
       // Remember delivery details for next time, so the customer is not asked again.
-      await mergeCustomerProfile(db, contactId, {
-        name: input.customerName,
-        phone: input.phone,
-        address: input.address,
-        ...(input.city ? { city: input.city } : {}),
-      })
+      await mergeCustomerProfile(
+        db,
+        contactId,
+        {
+          name: input.customerName,
+          phone: input.phone,
+          address: input.address,
+          ...(input.city ? { city: input.city } : {}),
+        },
+        { conversationId },
+      )
       return {
         ok: true,
         orderNumber: order.number,

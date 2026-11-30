@@ -37,7 +37,16 @@ import {
   workspaceSettings,
 } from '@omni/db'
 import { log } from '@omni/log'
-import { type AiReplyJob, type Attachment, type Channel, QUEUES, standardPhone, WINDOWED_CHANNELS } from '@omni/shared'
+import {
+  type AiReplyJob,
+  type Attachment,
+  type Channel,
+  factValues,
+  QUEUES,
+  standardPhone,
+  WINDOWED_CHANNELS,
+  withFactSources,
+} from '@omni/shared'
 import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
@@ -338,13 +347,20 @@ async function storeInboundMessage(db: Db, m: InboundMessage, attachments: Attac
       ? standardPhone(m.contactPhone, (await tx.select({ c: workspaceSettings.country }).from(workspaceSettings))[0]?.c)
       : null
     if (!contactId) {
+      const given = {
+        name: m.contactName ?? null,
+        phone: m.channel === 'whatsapp' && /^\d+$/.test(m.from) ? m.from : givenPhone,
+        email: m.channel === 'email' ? m.from : (m.contactEmail ?? null),
+      }
+      // Where each detail came from: this channel, from the customer.
+      const sources = withFactSources(new Map(), factValues(given, {}), undefined, {
+        channel: m.channel,
+        at: new Date().toISOString(),
+        by: 'customer',
+      })
       const [contact] = await tx
         .insert(contacts)
-        .values({
-          name: m.contactName ?? null,
-          phone: m.channel === 'whatsapp' && /^\d+$/.test(m.from) ? m.from : givenPhone,
-          email: m.channel === 'email' ? m.from : (m.contactEmail ?? null),
-        })
+        .values({ ...given, attributes: { sources } })
         .returning({ id: contacts.id })
       if (!contact) throw new Error('contact insert failed')
       contactId = contact.id

@@ -1,4 +1,11 @@
-import { type CustomerAttributes, type CustomerProfile, standardPhone } from '@omni/shared'
+import {
+  type CustomerAttributes,
+  type CustomerProfile,
+  type FactSource,
+  factValues,
+  standardPhone,
+  withFactSources,
+} from '@omni/shared'
 import { and, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import { checkFieldValues, fieldsOf, withFieldValues } from './customer-fields.ts'
 import type { Db } from './index.ts'
@@ -94,9 +101,20 @@ export type ProfileUpdate = Partial<Pick<CustomerProfile, 'name' | 'phone' | 'em
  * Merges what the AI learned into the profile: scalars overwrite, sizes merge by key,
  * forgotten preferences and notes are removed, new ones append without duplicates (latest 12 kept).
  */
-export async function mergeCustomerProfile(db: Db, contactId: string, update: ProfileUpdate) {
+export async function mergeCustomerProfile(
+  db: Db,
+  contactId: string,
+  update: ProfileUpdate,
+  /** The chat it was said in, for where each fact came from. */
+  from: { conversationId?: string; by?: FactSource['by'] } = {},
+) {
   const [shop] = await db.select({ country: workspaceSettings.country }).from(workspaceSettings)
   const phone = update.phone ? (standardPhone(update.phone, shop?.country) ?? update.phone) : update.phone
+  const source: FactSource = {
+    channel: from.conversationId ? await chatChannel(db, from.conversationId) : null,
+    at: new Date().toISOString(),
+    by: from.by ?? 'ai',
+  }
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(contacts).where(eq(contacts.id, contactId)).for('update')
     if (!current) return undefined
@@ -112,6 +130,12 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
       notes: appendUnique(without(attrs.notes, update.forget), update.notes),
       fields: withFieldValues(attrs.fields, fields),
     }
+    const names = {
+      name: update.name !== undefined ? update.name : current.name,
+      phone: update.phone !== undefined ? phone : current.phone,
+      email: update.email !== undefined ? update.email : current.email,
+    }
+    next.sources = withFactSources(factValues(current, attrs), factValues(names, next), attrs.sources, source)
     await tx
       .update(contacts)
       .set({
@@ -123,6 +147,16 @@ export async function mergeCustomerProfile(db: Db, contactId: string, update: Pr
       .where(eq(contacts.id, contactId))
     return next
   })
+}
+
+/** The channel a chat is on. */
+export async function chatChannel(db: Db | Tx, conversationId: string) {
+  const [row] = await db
+    .select({ channel: inboxes.channel })
+    .from(conversations)
+    .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
+    .where(eq(conversations.id, conversationId))
+  return row?.channel ?? null
 }
 
 /** Renders the profile as plain lines for the agent's instructions. Empty fields are left out. */

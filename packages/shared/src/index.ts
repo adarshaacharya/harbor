@@ -1129,6 +1129,14 @@ export type RealtimeEvent =
     }
   | { type: 'ping' }
 
+/** Where a remembered fact came from: the channel it was said on (none for the team's own edits), when, and who. */
+export const factSource = z.object({
+  channel: z.enum(CHANNELS).nullable(),
+  at: z.string(),
+  by: z.enum(['ai', 'team', 'customer']),
+})
+export type FactSource = z.infer<typeof factSource>
+
 /** Structured customer memory, stored on contacts.attributes. */
 export const customerAttributes = z.object({
   address: z.string().trim().max(300).optional(),
@@ -1140,8 +1148,59 @@ export const customerAttributes = z.object({
   notes: z.array(z.string().trim().max(300)).max(30).optional(),
   /** Values for the shop's own customer fields, by field id. */
   fields: z.record(z.string(), z.string().trim().max(200)).optional(),
+  /** Where and when each fact was said, by fact key (factKeys); written by the server, never sent by a form. */
+  sources: z.record(z.string(), factSource).optional(),
 })
 export type CustomerAttributes = z.infer<typeof customerAttributes>
+
+/** The key a fact's source is kept under: one per detail, size, preference, note and shop field. */
+export const factKey = {
+  size: (type: string) => `size:${type.toLowerCase()}`,
+  preference: (text: string) => `pref:${text.toLowerCase()}`,
+  note: (text: string) => `note:${text.toLowerCase()}`,
+  field: (id: string) => `field:${id}`,
+}
+
+/** Every fact a customer profile holds, by its key, with its value: what sources are kept for. */
+export function factValues(
+  contact: { name?: string | null; phone?: string | null; email?: string | null },
+  a: CustomerAttributes,
+) {
+  const facts = new Map<string, string>()
+  const put = (key: string, value: string | null | undefined) => {
+    if (value) facts.set(key, value)
+  }
+  put('name', contact.name)
+  put('phone', contact.phone)
+  put('email', contact.email)
+  put('address', a.address)
+  put('city', a.city)
+  put('language', a.language)
+  for (const [type, size] of Object.entries(a.sizes ?? {})) put(factKey.size(type), size)
+  for (const p of a.preferences ?? []) put(factKey.preference(p), p)
+  for (const n of a.notes ?? []) put(factKey.note(n), n)
+  for (const [id, value] of Object.entries(a.fields ?? {})) put(factKey.field(id), value)
+  return facts
+}
+
+/**
+ * The sources after a change: a fact that is new or changed gets `source`, an unchanged one keeps its own, and one
+ * that's gone (forgotten, cleared) loses it.
+ */
+export function withFactSources(
+  before: Map<string, string>,
+  after: Map<string, string>,
+  sources: Record<string, FactSource> | undefined,
+  source: FactSource,
+) {
+  const next: Record<string, FactSource> = {}
+  for (const [key, value] of after) {
+    const kept = sources?.[key]
+    if (before.get(key) === value && kept) next[key] = kept
+    else if (before.get(key) !== value) next[key] = source
+  }
+  return next
+}
 
 /** One of the shop's own customer fields, with one customer's value (null when not known yet). */
 export type CustomerFieldValue = {
@@ -1503,7 +1562,7 @@ export type BroadcastItem = {
 }
 
 /** Staff edits from the inbox replace the given fields wholesale. */
-export const updateContactBody = customerAttributes.extend({
+export const updateContactBody = customerAttributes.omit({ sources: true }).extend({
   name: z.string().trim().max(200).nullable().optional(),
   phone: z.string().trim().max(40).nullable().optional(),
   email: z.email().max(200).nullable().optional(),
@@ -1522,6 +1581,13 @@ export type WidgetConfig = {
   suggestions: string[]
   /** Ask the visitor's name and phone or email before the chat starts. */
   askFirst: boolean
+}
+
+/** A visitor's session: their token, and for a returning customer what lets the chat welcome them back. */
+export type WidgetSession = {
+  token: string
+  /** A returning customer: their first name (when it looks like one) and whether there's an email on file. */
+  known?: { firstName: string | null; hasEmail: boolean }
 }
 
 export type WidgetMessage = {
