@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { env } from '@omni/env'
+import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { drizzle } from 'drizzle-orm/node-postgres'
-import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import * as schema from './schema.ts'
 import { scopePoolToShops } from './tenant.ts'
@@ -107,13 +107,47 @@ export function getDb(): Db {
 }
 
 /**
- * Creates extensions and schemas the app relies on, then applies Drizzle migrations.
+ * Creates extensions and schemas the app relies on, then applies the Drizzle migrations that haven't run yet.
  * Mastra keeps its own tables in the separate `mastra` schema.
+ *
+ * Each migration commits on its own, where Drizzle's `migrate()` runs every waiting one in a single transaction.
+ * A fresh install has all of them waiting, and Postgres won't let a migration use an enum value that an earlier
+ * one added until that one has committed. The table of what has run is Drizzle's own, in its format.
  */
 export async function migrateDb(db: Db = getDb()) {
-  await db.$client.query('create extension if not exists vector')
-  await db.$client.query('create extension if not exists pg_trgm')
-  await db.$client.query('create schema if not exists mastra')
-  const migrationsFolder = env.MIGRATIONS_DIR ?? fileURLToPath(new URL('../drizzle', import.meta.url))
-  await migrate(db, { migrationsFolder })
+  const client = await db.$client.connect()
+  try {
+    // One at a time: a second server starting at the same moment waits here, then finds nothing left to do.
+    await client.query(`select pg_advisory_lock(hashtext('omni:migrate'))`)
+    await client.query('create extension if not exists vector')
+    await client.query('create extension if not exists pg_trgm')
+    await client.query('create schema if not exists mastra')
+    await client.query('create schema if not exists drizzle')
+    await client.query(
+      'create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)',
+    )
+    const { rows } = await client.query<{ created_at: string }>(
+      'select created_at from drizzle.__drizzle_migrations order by created_at desc limit 1',
+    )
+    const last = rows[0] ? Number(rows[0].created_at) : null
+    const migrationsFolder = env.MIGRATIONS_DIR ?? fileURLToPath(new URL('../drizzle', import.meta.url))
+    for (const migration of readMigrationFiles({ migrationsFolder })) {
+      if (last !== null && last >= migration.folderMillis) continue
+      await client.query('begin')
+      try {
+        for (const statement of migration.sql) await client.query(statement)
+        await client.query('insert into drizzle.__drizzle_migrations (hash, created_at) values ($1, $2)', [
+          migration.hash,
+          migration.folderMillis,
+        ])
+        await client.query('commit')
+      } catch (err) {
+        await client.query('rollback')
+        throw err
+      }
+    }
+  } finally {
+    await client.query(`select pg_advisory_unlock(hashtext('omni:migrate'))`).catch(() => undefined)
+    client.release()
+  }
 }
