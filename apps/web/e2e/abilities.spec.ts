@@ -1,4 +1,4 @@
-import type { Ability, Playbook, TestChat } from '@omni/shared'
+import type { Ability, Playbook } from '@omni/shared'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -10,15 +10,11 @@ import { expect, test } from '@playwright/test'
 test('abilities switch on and off, an agent stays off when its tests fail, and one needing setup says so', async ({
   page,
 }) => {
-  // The skill and the tests it brought (they'd stay behind without it and fill the shop's test cap).
+  // Removing the skill removes the tests it brought.
   const remove = async () => {
     const skills = (await page.request.get('/api/playbooks').then((r) => r.json())) as Playbook[]
-    const tests = (await page.request.get('/api/learning/tests').then((r) => r.json())) as TestChat[]
-    for (const s of skills.filter((s) => s.name === 'Routine builder')) {
-      for (const t of tests.filter((t) => t.playbookId === s.id))
-        await page.request.delete(`/api/learning/tests/${t.id}`)
+    for (const s of skills.filter((s) => s.name === 'Routine builder'))
       await page.request.delete(`/api/playbooks/${s.id}`)
-    }
   }
   await remove()
   await page.setViewportSize({ width: 1440, height: 900 })

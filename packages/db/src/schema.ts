@@ -2407,8 +2407,8 @@ export const testChats = pgTable(
     toolMocks: jsonb('tool_mocks').$type<TestToolMock[]>().notNull().default([]),
     /** The customer agent it tests (agents.key), speaking as that agent; empty for the sales agent. */
     agentKey: text('agent_key'),
-    /** The skill it tests, when it belongs to one: saving that skill runs these first. */
-    playbookId: uuid('playbook_id').references((): AnyPgColumn => playbooks.id, { onDelete: 'set null' }),
+    /** The skill it tests, when it belongs to one: saving that skill runs these first, and removing it removes them. */
+    playbookId: uuid('playbook_id').references((): AnyPgColumn => playbooks.id, { onDelete: 'cascade' }),
     /**
      * How the customer behaves (Intercom's simulated customer): with it, an AI plays the customer for a few turns
      * against the agent and the whole chat is judged; without it, one reply to the message is.

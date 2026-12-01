@@ -1856,6 +1856,13 @@
       "when": 1796074136698,
       "tag": "0264_shop_assistant_name",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796101937560,
+      "tag": "0265_vengeful_black_panther",
+      "breakpoints": true
     }
   ]
 }
