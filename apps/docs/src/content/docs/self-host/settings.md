@@ -17,7 +17,12 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | `PUBLIC_URL` | The address people open, e.g. https://inbox.example.com | `http://localhost:3000` |
 | `BETTER_AUTH_SECRET` | Signs sign-in sessions. Make one with: openssl rand -base64 32 | — |
 | `ENCRYPTION_KEY` | Encrypts saved keys and tokens. Keep it safe: without it, saved keys cannot be read. Make one with: openssl rand -base64 32 | — |
-| `SANDBOX_TOKEN` | Lets the app run jobs in its sandbox (spreadsheets, charts, PDFs for the owner's assistant). Make one with: openssl rand -base64 32 | — |
+
+## Sandbox
+
+| Setting | What it does | Example or default |
+| --- | --- | --- |
+| `SANDBOX_TOKEN` | Where the owner's assistant makes spreadsheets, charts and PDFs. Docker Compose needs it; on a host without the sandbox service, leave it empty and those jobs are off. Make one with: openssl rand -base64 32 | — |
 | `SANDBOX_URL` | Only outside Docker Compose, e.g. on Railway: http://sandbox.railway.internal:8000 |  |
 
 ## File storage (optional)
@@ -42,7 +47,7 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 
 | Setting | What it does | Example or default |
 | --- | --- | --- |
-| `OWNER_EMAIL` | Only this email can create the owner account on a fresh install. | — |
+| `OWNER_EMAIL` | Only this email can create the owner account on a fresh install. Without it, the owner account is created with the setup link the server prints when it starts. | — |
 
 ## Google: Connect with Google for Sheets (optional)
 
@@ -67,11 +72,18 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | `TRUST_PROXY` | true behind a reverse proxy or Cloudflare Tunnel, so rate limits use the real client IP | `false` |
 | `ALLOW_SIGNUP` | true lets anyone sign up and start their own shop (a hosted install) | `false` |
 | `DB_PASSWORD` | Docker Compose only: the database password | `omni` |
+| `APP_VERSION` | Docker Compose only: the release to run, e.g. v1.2.0 (default: the newest) | `latest` |
+| `DOMAIN` | Docker Compose only: HTTPS for your domain, set up by itself. Set these three, PUBLIC_URL to https://<domain> and TRUST_PROXY to true. | `shop.example.com` |
+| `COMPOSE_PROFILES` |   | `https` |
+| `APP_BIND` |   | `127.0.0.1` |
 
 ## Advanced
 
 | Setting | What it does | Example or default |
 | --- | --- | --- |
+| `LOG_LEVEL` | Least important log lines printed: debug, info, warn or error (default info) | `info` |
+| `AI_LOG_DAYS` | Days of AI logs kept (what the AI did, step by step); older ones are cleared nightly | `14` |
+| `AI_LOG_DATABASE_URL` | A separate Postgres for AI logs on a busy install (default: the main database) |  |
 | `PUSH_CONTACT` | Contact address push services may use (default: first admin) |  |
 | `ENCRYPTION_KEYS_OLD` | Changing ENCRYPTION_KEY: put the old one here (comma-separated), run pnpm --filter @omni/db secrets:rotate, then remove it. |  |
 | `META_GRAPH_VERSION` | The Meta Graph API version the channels call. | `v25.0` |

@@ -5,7 +5,12 @@ WORKDIR /app
 # Flat node_modules so bundled workspace code resolves its npm deps from /app/node_modules.
 RUN echo "node-linker=hoisted" > .npmrc
 
-FROM base AS build
+# The built files are plain JavaScript, the same for every chip, so a release for both Intel/AMD and ARM servers
+# builds them once, on the build machine's own chip.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
+RUN corepack enable
+WORKDIR /app
+RUN echo "node-linker=hoisted" > .npmrc
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @omni/server --filter @omni/worker --filter @omni/web --filter @omni/widget build

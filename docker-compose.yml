@@ -1,10 +1,19 @@
+# `docker compose pull` gets the released images; `docker compose up -d --build` builds them from this folder.
 services:
   app:
+    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}:${APP_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/Dockerfile
     command: ["node", "apps/server/dist/index.js"]
-    ports: ["3000:3000"]
+    # With the https profile on, Caddy is the door and this port is only open on the server itself.
+    ports: ["${APP_BIND:-0.0.0.0}:3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
     env_file: .env
     environment:
       DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
@@ -22,6 +31,7 @@ services:
     restart: unless-stopped
 
   worker:
+    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}:${APP_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -42,6 +52,7 @@ services:
   # Runs the owner assistant's file jobs (spreadsheets, charts, PDFs). Only the app and worker can reach it, it
   # has no internet, and it gets just its token: no database, keys or .env.
   sandbox:
+    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}-sandbox:${APP_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/sandbox.Dockerfile
@@ -61,13 +72,28 @@ services:
     cpus: 2
     restart: unless-stopped
 
+  # HTTPS for a domain, only with the https profile (COMPOSE_PROFILES=https and DOMAIN in .env): it gets and
+  # renews the certificate by itself and passes everything on to the app.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:-localhost}", "--to", "app:3000"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./data/caddy:/data
+    depends_on:
+      app:
+        condition: service_started
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: omni
       POSTGRES_PASSWORD: ${DB_PASSWORD:-omni}
       POSTGRES_DB: omni
-    ports: ["5432:5432"]
+    # Only this machine can reach the database (for backups and tools), never the internet.
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     healthcheck:

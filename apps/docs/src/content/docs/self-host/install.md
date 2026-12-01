@@ -1,29 +1,48 @@
 ---
 title: Install
-description: Run it with Docker Compose on your own server.
+description: Run it with Docker on your own server.
 sidebar:
   order: 1
 ---
 
 You need a server with Docker (2 GB of memory is enough to start) and, for WhatsApp and the other channels, a public HTTPS address.
 
+## One command
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
+```
+
+It downloads the newest release into `~/omnichannel`, makes `.env` with its secrets, asks for your address and your email, starts everything and prints the address to open. Give it a domain that points to the server (`--url shop.example.com`) and HTTPS is set up by itself. It is safe to run again, and you can read the script before running it.
+
+## From the code
+
 ```bash
 git clone <this repository> omnichannel && cd omnichannel
-cp .env.example .env
-# fill in the Required block: DATABASE_URL is set for Compose; make the three secrets with
-#   openssl rand -base64 32
+sh scripts/setup.sh    # makes .env with its secrets
 docker compose up -d --build
 ```
+
+Then set `PUBLIC_URL` in `.env` to the address people will open, and keep a copy of `.env` somewhere safe: without its `ENCRYPTION_KEY`, saved keys and tokens can't be read.
 
 Compose starts five services: `db` (Postgres with pgvector), `app` (the web app and API on port 3000), `worker` (messages, AI replies, routines), and `sandbox` (the assistant's file jobs, on a private network). Database migrations run when the app starts.
 
 ## The first visit
 
-Open `PUBLIC_URL`. A fresh install starts setup, and whoever creates the first account becomes the owner, so do it right after installing. To reserve the install for one person, set `OWNER_EMAIL` before the first visit. The server log also prints the setup address.
+Open `PUBLIC_URL`. A fresh install starts setup, and the first account becomes the owner. So a stranger can't take it first:
+
+- With `OWNER_EMAIL` set (the installer asks for it), only that email can create the owner account.
+- Without it, you need the setup link. The server prints it when it starts: `docker compose logs app`.
 
 ## Check it
 
-**Settings → System** shows whether the database, worker, sandbox, file storage and email are working, and what to do when one isn't.
+**Settings → System** shows whether the database, worker, sandbox, file storage, email and your address are working, and what to do when one isn't. When the app itself won't open, the same list from the command line:
+
+```bash
+docker compose exec app node apps/server/dist/doctor.js
+```
+
+Hosts can watch `/ready`, which answers once the database is reachable.
 
 ## Reach it from the internet while testing
 

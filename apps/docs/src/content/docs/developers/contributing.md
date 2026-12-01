@@ -7,7 +7,7 @@ sidebar:
 
 ```bash
 pnpm install
-cp .env.example .env    # point DATABASE_URL at a local Postgres with pgvector
+pnpm bootstrap           # makes .env with its secrets and starts the database (needs Docker)
 pnpm dev                 # server :3000, worker, web :5173, sandbox
 pnpm typecheck && pnpm lint
 ```

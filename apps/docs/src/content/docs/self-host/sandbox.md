@@ -26,4 +26,6 @@ pnpm --filter @omni/sandbox test:attacks
 
 Run `docker/sandbox.Dockerfile` as its own service on a private network, give it the same `SANDBOX_TOKEN`, and set `SANDBOX_URL` on the app and worker, e.g. `http://sandbox.railway.internal:8000` on Railway.
 
+On a host that can't run it, leave `SANDBOX_TOKEN` empty: everything else works, and the assistant says it can't make files.
+
 In development, `pnpm dev` starts it with your local `python3`. There it isn't walled off, so don't run untrusted jobs locally.

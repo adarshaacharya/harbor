@@ -7,6 +7,14 @@ sidebar:
 
 ## Upgrade
 
+Installed with the one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --upgrade
+```
+
+It backs up first, then moves to the newest release. Installed from the code:
+
 ```bash
 git pull
 docker compose up -d --build
@@ -17,6 +25,12 @@ Migrations run when the app starts. Read the release notes first for anything th
 ## Back up
 
 Two things hold everything: the database and the files.
+
+```bash
+sh scripts/install.sh --backup --dir .    # the database, the files and .env, into backups/
+```
+
+Or only the database, by hand:
 
 ```bash
 docker compose exec db pg_dump -U omni omni > backup.sql

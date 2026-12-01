@@ -16,23 +16,33 @@ Free, open-source, self-hosted inbox for WhatsApp, Instagram, Messenger, email a
 
 ## Quick start (Docker)
 
+On a server, one command installs the newest release (see the [install guide](apps/docs/src/content/docs/self-host/install.md)):
+
 ```bash
-cp .env.example .env   # fill in the required settings at the top
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
+```
+
+From the code:
+
+```bash
+sh scripts/setup.sh    # makes .env with its secrets
 docker compose up -d --build
 open http://localhost:3000
 ```
 
-The first visit opens setup: create the owner account, then name the shop, connect AI and the rest. Set `OWNER_EMAIL` to reserve the install for one email.
+The first visit opens setup: create the owner account, then name the shop, connect AI and the rest. Only `OWNER_EMAIL` can create the owner account; without it, use the setup link the server prints when it starts.
 
 ## Local development
 
-Requires Node 24, pnpm 10 and PostgreSQL 17 with the `vector` extension.
+Requires Node 24, pnpm 10 and Docker (for the database).
 
 ```bash
 pnpm install
-cp .env.example .env   # set DATABASE_URL to your local database
+pnpm bootstrap         # makes .env with its secrets and starts the database
 pnpm dev               # server :3000, worker, web :5173
 ```
+
+To use your own PostgreSQL 17 with the `vector` extension instead, run `sh scripts/setup.sh` and set `DATABASE_URL` in `.env`.
 
 The server applies migrations on start. After changing `packages/db/src/schema.ts`, run `pnpm db:generate` to create a new migration.
 
@@ -44,7 +54,7 @@ With `SMTP_URL` and `EMAIL_FROM` set, the app emails password resets and teammat
 
 ## Sandbox
 
-The owner's assistant makes charts, Excel exports and PDFs, and reads spreadsheets, in a sandbox: a separate service (`apps/sandbox`, image `docker/sandbox.Dockerfile`) with Python and the data packages. Docker Compose runs it on a private network with no internet, a read-only system and no keys except `SANDBOX_TOKEN`; each shop's session runs as its own user with time and memory limits. On other hosts, run it as its own service and set `SANDBOX_URL`. In development, `pnpm dev` starts it with your local `python3` (`pip install pandas openpyxl xlsxwriter matplotlib reportlab pdfplumber`); there it isn't walled off, so don't run untrusted jobs locally. Settings → System shows whether it works.
+The owner's assistant makes charts, Excel exports and PDFs, and reads spreadsheets, in a sandbox: a separate service (`apps/sandbox`, image `docker/sandbox.Dockerfile`) with Python and the data packages. Docker Compose runs it on a private network with no internet, a read-only system and no keys except `SANDBOX_TOKEN`; each shop's session runs as its own user with time and memory limits. On other hosts, run it as its own service and set `SANDBOX_URL`, or leave `SANDBOX_TOKEN` empty to run without it. In development, `pnpm dev` starts it with your local `python3` (`pip install pandas openpyxl xlsxwriter matplotlib reportlab pdfplumber`); there it isn't walled off, so don't run untrusted jobs locally. Settings → System shows whether it works.
 
 ## Keys and secrets
 
@@ -83,6 +93,7 @@ docker/       Dockerfile
 
 | Command            | What it does                             |
 | ------------------ | ---------------------------------------- |
+| `pnpm bootstrap`   | Make `.env` and start the database       |
 | `pnpm dev`         | Run server, worker and web in watch mode |
 | `pnpm build`       | Build all apps                           |
 | `pnpm typecheck`   | Type-check every package                 |
